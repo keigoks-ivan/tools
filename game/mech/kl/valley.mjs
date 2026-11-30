@@ -9,7 +9,7 @@ const centres={
   kampung:[800188,349956,640,790],bintang:[801227,348178,330,940],titiwangsa:[800818,351662,220,-940],
   klcc:[801402,349440,80,80],
 };
-const frames={};
+const frames={penang:{coast:true,east:[1,0,0],south:[0,1,0],bearing:180}};
 for(const [key,[e,n,x,z]] of Object.entries(centres)){
   const [te,tn]=centres.klcc;
   const angle=key==='klcc'?Math.PI:Math.atan2(te-e,tn-n)+Math.atan2(x,z);
@@ -24,6 +24,10 @@ export async function loadValley(){
   if(data.byteLength!==113*113*2)throw Error('吉隆坡高程格式錯誤');
   const sample=(x,y)=>data.getInt16(2*(y*113+x),true);
   return (x,z,district)=>{
+    if(district==='penang'){
+      const inland=Math.max(0,Math.min(1,(-x-620)/950));
+      return inland*(170+78*Math.cos(z/470)+49*Math.sin(x/280+z/210));
+    }
     const f=valleyFrame(district);
     const coord=row=>Math.max(0,Math.min(111.9999,(row[0]*x+row[1]*z+row[2])/200));
     const u=coord(f.east),v=coord(f.south),i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j;
@@ -34,13 +38,13 @@ export function valleySurface(A){
   const texture=new THREE.TextureLoader(new THREE.LoadingManager()).load(new URL('./klang-valley.webp',import.meta.url).href);
   texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=4;
   const mat=new THREE.MeshStandardMaterial({roughness:.95,map:A.grassD});
-  const east={value:new THREE.Vector3()},south={value:new THREE.Vector3()};
-  mat.userData.setDistrict=f=>{east.value.fromArray(f.east);south.value.fromArray(f.south);};
+  const coast={value:0},east={value:new THREE.Vector3()},south={value:new THREE.Vector3()};
+  mat.userData.setDistrict=f=>{coast.value=f.coast?1:0;east.value.fromArray(f.east);south.value.fromArray(f.south);};
   mat.userData.setDistrict(frames.brickfields);
   mat.onBeforeCompile=shader=>{
-    Object.assign(shader.uniforms,{valley:{value:texture},east,south});
+    Object.assign(shader.uniforms,{valley:{value:texture},east,south,coast});
     shader.vertexShader='varying vec2 groundXZ;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ngroundXZ=position.xz;');
-    shader.fragmentShader='varying vec2 groundXZ;uniform sampler2D valley;uniform vec3 east,south;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+    shader.fragmentShader='varying vec2 groundXZ;uniform sampler2D valley;uniform float coast;uniform vec3 east,south;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
       vec3 p=vec3(groundXZ,1.);
       vec2 uv=vec2(dot(p,east),dot(p,south))/${span}.;
       vec3 region=texture2D(valley,vec2(uv.x,1.-uv.y)).rgb;
@@ -49,7 +53,7 @@ export function valleySurface(A){
       vec3 canopy=mix(vec3(.036,.080,.049),vec3(.082,.138,.074),turf.g);
       region=mix(region,canopy,max(border,smoothstep(.64,.95,min(region.r,min(region.g,region.b)))));
       float transition=smoothstep(615.,860.,max(abs(groundXZ.x),abs(groundXZ.y)));
-      diffuseColor.rgb*=mix(turf*vec3(.77,.86,.66),region*1.32,transition);
+      diffuseColor.rgb*=mix(turf*vec3(.77,.86,.66),mix(region*1.32,canopy,coast),transition);
     `);
   };
   return mat;

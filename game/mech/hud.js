@@ -346,7 +346,8 @@ export class HUD {
     const BS = C.boss;
     if (BS && !BS.dead) {
       const by = this.tp(0, 0.5)[1] - 34 * s, bw = 360 * s, r = Math.max(0, BS.ap / BS.apMax);
-      this.text(BS.bossName || 'ACE', W / 2, by - 8 * s, 15, 'am', 1, 'center', 700, SANS);
+      const bossLabel=BS.shieldEscort && !BS.shieldEscort.dead ? BS.bossName+'・護盾連結中' : BS.bossName;
+      this.text(bossLabel || 'ACE', W / 2, by - 8 * s, 15, 'am', 1, 'center', 700, SANS);
       this.bar(W / 2 - bw / 2, by, bw, 5 * s, r, r < 0.3 ? 'rd' : 'am', true);
     }
     // ---- 無線電對白（下方、AP 列上面）

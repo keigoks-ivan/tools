@@ -6,9 +6,9 @@ import {buildKL} from '../kl/district.mjs';
 import {prepareStages} from '../combat.js';
 import {World} from '../env.js';
 
-test('all seven Kuala Lumpur routes have seven reachable sectors and a convoy that resumes at checkpoints',()=>{
+test('all eight campaign routes have seven reachable sectors and a convoy that resumes at checkpoints',()=>{
   const stages=prepareStages(KL_STAGES);
-  assert.equal(new Set(stages.map(s=>s.route.district)).size,7);
+  assert.equal(new Set(stages.map(s=>s.route.district)).size,8);
   for(const stage of stages){
     const route=stage.route,enc=stage.enc,world=Object.create(World.prototype),root=new Group();
     Object.assign(world,{A:{},fieldRoute:route,height:()=>0,boxes:[],grid:new Map(),cellSize:60});
@@ -124,4 +124,38 @@ test('KL street flankers enter on opposite ground lanes and pick the open lane i
   assert.ok(side(0).z>v.z);
   world.collide=()=>true;
   assert.equal(side(0),null);
+});
+
+test('Penang separates the waterfront and inland streets, and all eight chapters have overlapping waves',()=>{
+  const stages=prepareStages(KL_STAGES);
+  assert.equal(stages[3].route.district,'penang');assert.equal(stages.at(-1).route.district,'klcc');
+  for(const stage of stages){
+    const E=stage.enc;
+    assert.ok(E.waveDeadline>=8 && E.waveDeadline<=14);
+    assert.ok(E.over>=2 && E.secs.filter(s=>s.waves.length>=2).length>=4);
+  }
+  const route=stages[3].route,world=Object.create(World.prototype),root=new Group();
+  Object.assign(world,{A:{},fieldRoute:route,height:()=>0,boxes:[],grid:new Map(),cellSize:60});
+  buildKL(world,root);
+  assert.ok(root.getObjectByName('檳城海峽')?.isMesh);
+  assert.equal(root.getObjectByName('star'),undefined,'KL twin towers are absent on the island');
+  assert.ok(world.support(365,160,1,4)>2,'covered ferry pier supports the mech');
+  const fleet=root.getObjectByName('海峽接駁船'),matrix=new Matrix4();
+  const pose=i=>{fleet.getMatrixAt(i,matrix);return matrix.clone();};
+  const first=pose(0),second=pose(1);
+  world.klConvoy.update(5,5,false);assert.deepEqual(pose(0),first);
+  world.klConvoy.update(5,6,false);assert.notDeepEqual(pose(0),first);assert.deepEqual(pose(1),second);
+  world.klConvoy.update(5,6,true);assert.notDeepEqual(pose(1),second);
+  world.klConvoy.reset(0);assert.deepEqual(pose(0),first);assert.deepEqual(pose(1),second);
+});
+
+test('an active shield escort reduces damage and stagger until the player destroys it',async()=>{
+  const {Combat}=await import('../combat.js');
+  const C=Object.create(Combat.prototype),escort={dead:false};
+  const boss={shieldEscort:escort,stag:0,stagT:0,K:{stag:500},ap:500,apMax:500,m:{impact(){}}};
+  Object.assign(C,{stats:{hits:0,score:0},od:{active:true},quiet:true});
+  const pos=new Vector3();
+  C.damageEnemy(boss,100,60,pos,pos);assert.equal(boss.ap,465);assert.equal(boss.stag,21);
+  escort.dead=true;
+  C.damageEnemy(boss,100,60,pos,pos);assert.equal(boss.ap,365);assert.equal(boss.stag,81);
 });

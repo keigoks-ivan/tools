@@ -241,6 +241,7 @@ async function game() {
   // 視角：false＝駕駛艙（第一人稱）、true＝機體後方（看得到整台機體）；記住上次的選擇
   const saveKey = k => {
     if(simulation && /^(cleared|best\d+|view)$/.test(k))return 'mech.sim.'+k;
+    if(kl && /^(cleared|best[4-8])$/.test(k))return 'mech.kl.strait.'+k;
     if(kl && /^(cleared|best\d+|view)$/.test(k))return 'mech.kl.'+k;
     if(ikaruga && /^(cleared|best\d+|view)$/.test(k))return 'mech.ikaruga.'+k;
     if(!taipei || !/^(cleared|best\d+|view)$/.test(k))return 'mech.'+k;
@@ -248,6 +249,17 @@ async function game() {
     return 'mech.taipei.'+k;
   };
   const store0 = (k, d) => { try { const v = localStorage.getItem(saveKey(k)); const n = v === null ? d : +v; return Number.isFinite(n) ? n : d; } catch (e) { return d; } };
+  // Keep the old district ranks with their missions after inserting Penang.
+  if(kl)try{
+    if(localStorage.getItem(saveKey('cleared'))===null){
+      const old=Math.max(0,Math.min(7,Number(localStorage.getItem('mech.kl.cleared'))||0));
+      for(let n=4;n<=7;n++){
+        const rank=localStorage.getItem('mech.kl.best'+n);
+        if(rank!==null)localStorage.setItem(saveKey('best'+(n+1)),rank);
+      }
+      localStorage.setItem(saveKey('cleared'),old>=3?old+1:old);
+    }
+  }catch{}
   // Chapters 1–2 are shared. Keep the original third chapter's rank with Xinyi.
   if(taipei)try{
     if(localStorage.getItem(saveKey('cleared'))===null){
@@ -324,7 +336,11 @@ async function game() {
   const RELAY_OUTCOMES = ['', 'intact', 'damaged'];
   const cleared = () => (q.has('all') ? STAGES.length : store.get('cleared', 0));
   const unplayedExercise = () => STAGES.findIndex((_,i)=>!store.get('best'+(i+1),0))+1;
-  const nextStage = () => simulation ? unplayedExercise() || 1 : Math.min(STAGES.length, cleared() + 1);
+  const nextStage = () => {
+    if(simulation)return unplayedExercise() || 1;
+    if(kl && !q.has('all') && cleared()>=3 && !store.get('best4',0))return 4;
+    return Math.min(STAGES.length,cleared()+1);
+  };
   function lastLineURL(relay) {
     const url = new URL('./lastline/', location.href);
     if (relay) { url.searchParams.set('from', 'mech'); url.searchParams.set('relay', relay); }
@@ -332,9 +348,9 @@ async function game() {
     return url.href;
   }
   function renderStages() {
-    const nx = nextStage();
+    const nx = nextStage(), unlocked=cleared()+1;
     $('stages').innerHTML = STAGES.map((D, i) => {
-      const n = i + 1, lock = !simulation && n > nx, best = store.get('best' + n, 0);
+      const n = i + 1, lock = !simulation && n > unlocked, best = store.get('best' + n, 0);
       return `<button class="stg${lock ? ' lock' : ''}${n === nx ? ' next' : ''}" data-s="${n}"${lock ? ' disabled' : ''}>`
         + `${D.enc ? `<em>${D.fieldLabel || '遭遇戰'}</em>` : ''}<b>${n}</b><span>${lock ? 'LOCKED' : D.name}</span>${best ? `<i>${RANKS[best]}</i>` : ''}</button>`;
     }).join('');

@@ -760,6 +760,7 @@ export class Combat {
     if (e.dead || (support && !frontline && (e === this.boss || e.bossName || e.fleeAt))) return;
     if (e.fleeAt && e.ap - dmg <= e.apMax * e.fleeAt) { e.ap = e.apMax * e.fleeAt; this.flee(e); return; }
     if (e.stagT > 0 && !crit) dmg *= 1.4;
+    if (e.shieldEscort && !e.shieldEscort.dead) { dmg *= .35; stag *= .35; }
     const air = e.harborAir;
     if (air?.exposed > 0) { dmg *= 1.25; stag *= 1.2; }
     if (air?.shiftT > 0) dmg *= 0.25;

@@ -44,7 +44,7 @@ export function parse(R, n) {
     const a = P[c.at - 1], b = P[c.at], d = P[c.at + 1];
     const turn = !!d && Math.abs((b.x - a.x) * (d.z - b.z) - (b.z - a.z) * (d.x - b.x)) > 1;
     return { i, at: c.at, s: b.s, turn, tip: c.tip, posts:c.posts?.map(p=>p.call ? {...p,call:{...p.call,wave:L(p.call.wave)}} : p), strike:c.strike, releaseFerry:c.releaseFerry, last: i === N - 1, trig: i === N - 1 ? R.fin : 58, pre: L(c.pre), waves: [c.amb, c.amb2, c.amb3].filter(Boolean).map(L),
-      go: c.go, lines: c.lines, talkClear: c.clear, hold: c.hold, gap: c.gap, waveGap: c.waveGap,
+      go: c.go, lines: c.lines, talkClear: c.clear, hold: c.hold, gap: c.gap, waveGap: c.waveGap ?? R.waveGap,
       boss: c.boss ? { ...c.boss, halfWave: L(c.boss.halfWave), lowWave: L(c.boss.lowWave) } : null,
       beats: (c.beats || []).map(b => ({ ...b, spawn: L(b.spawn) })), targets: c.targets };
   });
@@ -68,7 +68,7 @@ export function parse(R, n) {
     if (!edges.has(k) && !bars.some((b) => b.k === k)) bars.push({ k, gi, gj, di, dj });
   }
   if (R.district) bars.length = 0;
-  return { n, pts: P, len: end.s, secs, cp: R.cp, par: R.par, over: R.over || 1, edges, bars, blocked: new Set(bars.map((b) => b.k)) };
+  return { n, pts: P, len: end.s, secs, cp: R.cp, par: R.par, over: R.over || 1, waveDeadline:R.waveDeadline ?? 28, edges, bars, blocked: new Set(bars.map((b) => b.k)) };
 }
 // 給 stageWeight 用的「敵機清單」（每區一批）
 export const encGroups = (E) => E.secs.map((c) => [...c.pre, ...c.waves.flat()].map((o) => o.kind));
@@ -412,7 +412,7 @@ export class Encounter {
       const holding = c.hold && this.holdT < c.hold;
       if (c.hold) { const was = this.holdT < c.hold; this.holdT += dt; if (was && this.holdT >= c.hold) C.note('守住了　清掉剩下的', 'gr'); }
       if (holding) { if (!this.queue.length && (mine <= E.over || this.beatT > (c.gap || 18))) this.ambush(this.beat % c.waves.length + 1, true); }
-      else if (!c.hold && this.beat < c.waves.length) { if (!this.queue.length && this.beatT >= (c.waveGap || 0) && (mine <= E.over || this.beatT > 28)) this.ambush(this.beat + 1); }
+      else if (!c.hold && this.beat < c.waves.length) { if (!this.queue.length && this.beatT >= (c.waveGap || 0) && (mine <= E.over || this.beatT > E.waveDeadline)) this.ambush(this.beat + 1); }
       else if (!c.strike && !this.queue.length && this.cleared(c) && this.tgDone()) { this.clrT += dt; if (this.clrT > 0.7) return this.clear(c); }
       else this.clrT = 0;
     }
@@ -449,6 +449,10 @@ export class Encounter {
       C.lines(c.lines, true);   // 開打的喊話：插隊
       this.holdT = 0; this.bossTalk = 0; this.bossOver = false;
       this.fightT = 0; this.beatSeen.clear();
+      if (c.boss?.escort) {
+        const guard=c.boss.escort;
+        this.queue.push({kind:guard.kind,where:guard.where,k:0,t:1.1,at:null,escort:guard.name});
+      }
       if (c.boss && !c.boss.post) this.queue.push({ kind: c.boss.kind || 'ace', where: c.boss.where || 'drop', k: 0, t: 1.1, at: null, boss: true });
     } else C.say('REINFORCEMENTS', `敵方增援 ×${L.length}`, 2.4, 'am');
     C.audio.ui('wave');
@@ -479,10 +483,12 @@ export class Encounter {
       if(q.at.deck){
         e.pos.set(q.at.x,q.at.y,q.at.z);e.dropping=false;e.grounded=true;e.vel.set(0,0,0);
       }
+      if (q.escort) { e.label=q.escort; this.escort=e; }
       if (q.boss) {   // 頭目：血量加倍、上方顯示名字與血條；可以設定剩幾成撤退
         const bd = this.cur.boss;
         e.ap = e.apMax = Math.round(e.apMax * (bd.ap || 2)); e.bossName = bd.name; if(this.cur.strike)e.label=bd.name; e.fleeAt = bd.flee || 0;
         e.onFlee = () => C.lines(bd.fled, true);
+        if (bd.escort) e.shieldEscort=this.escort;
         this.bossE = C.boss = e;
       }
       if (e.kind === 'tank') e.pref = rand(70, 130);   // 伏兵戰車要逼近到轉角看得到你，不在 200 m 外繞圈
@@ -600,19 +606,23 @@ export class Encounter {
   clear(c) {
     const C = this.C, pl = C.player, E = this.E;
     this.mine = []; this.used.clear(); this.warn.length = 0;
-    this.bossE = null; if (C.boss && C.boss.dead) C.boss = null;
+    this.escort = null; this.bossE = null; if (C.boss && C.boss.dead) C.boss = null;
     C.lines(c.talkClear);
     if (c.last) { this.state = 'done'; return true; }
     C.say('AREA CLEAR', `區域 ${c.i + 1}/${this.N} 壓制完成`, 2.4, 'gr');
     C.audio.ui('confirm');
     // 補給：AP、機體部位、彈匣
-    const add = Math.floor(Math.min(pl.apMax - pl.ap, pl.apMax * HEAL));
+    const checkpoint=[].concat(E.cp).includes(this.sec+1);
+    const fieldRepair=C.def.battlefield==='kl';
+    const heal=fieldRepair ? (checkpoint ? .13 : .05) : HEAL;
+    const add = Math.floor(Math.min(pl.apMax - pl.ap, pl.apMax * heal));
     if (add > 0) { pl.ap = Math.min(pl.apMax, pl.ap + add); C.stats.healed += add; }
-    for (const k in C.parts) C.parts[k] = Math.min(1, C.parts[k] + 0.25);
-    C.rifle.ammo = C.rifle.mag; C.rifle.reload = -1;
-    C.note(add > 0 ? `補給　AP +${add}` : '補給完成', 'gr');
+    for (const k in C.parts) C.parts[k] = Math.min(1, C.parts[k] + (fieldRepair && !checkpoint ? .10 : .25));
+    if (!fieldRepair || checkpoint) { C.rifle.ammo = C.rifle.mag; C.rifle.reload = -1; }
+    const service=fieldRepair && !checkpoint ? '應急修補' : '補給';
+    C.note(add > 0 ? `${service}　AP +${add}` : service+'完成', 'gr');
     this.sec++; this.state = 'move'; this.beat = 0;
-    if ([].concat(E.cp).includes(this.sec)) {
+    if (checkpoint) {
       const q = pointAt(E, c.s + 5);
       const surface=C.def.battlefield==='tokyo' && q.z>116 ? {y:C.world.support(q.x,q.z,1,3)} : {};
       C.cp = { sec: this.sec, ...(this.course===undefined?{}:{klCourse:this.course}), x: q.x, z: q.z, ...surface, yaw: Math.atan2(q.dx, q.dz), stats: JSON.parse(JSON.stringify(C.stats)), used: 0 };
@@ -874,7 +884,9 @@ export class Encounter {
     this.deviceHint=priority ? '摧毀'+priority.bossName : '';
     const signal=this.dispatchers?.find(e=>!e.dead && !e.frontActor.dispatched);
     const lookout=c?.posts && this.mine.find(e=>e.frontActor?.station && !e.dead);
-    const ranged=signal || priority || (this.bossE?.frontActor?.station && !this.bossE.dead ? this.bossE : lookout);
+    const shieldEscort=this.bossE?.shieldEscort;
+    const guard=shieldEscort && !shieldEscort.dead && !this.bossE.dead ? shieldEscort : null;
+    const ranged=guard || signal || priority || (this.bossE?.frontActor?.station && !this.bossE.dead ? this.bossE : lookout);
     if(ranged){this.strikeMarker??=new THREE.Vector3();this.deviceHint='擊破'+ranged.label;}
     if(signal){
       const state=signal.frontActor,call=state.station.call;

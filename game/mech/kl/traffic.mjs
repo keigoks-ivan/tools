@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 // All four buses share one geometry and draw call. They follow cleared streets at their own speed.
-export function createConvoy(root,route){
+export function createConvoy(root,route,ferries=null){
   const cube=new THREE.BoxGeometry(),wheel=new THREE.CylinderGeometry(.53,.53,.26,12).rotateX(Math.PI/2);
   const parts=[],color=new THREE.Color(),body=0xd4ceba,trim=0x9a4c43,glass=0x354954;
   function part(g,x,y,z,w,h,d,tint){
@@ -67,8 +67,9 @@ export function createConvoy(root,route){
       ({pts,dist,lane}=useDetour?detour:streets);
       return useDetour?alternate:route;
     },
-    reset(sec){traveled=target(sec);draw();},
+    reset(sec){ferries?.reset(sec);traveled=target(sec);draw();},
     update(dt,sec,done){
+      ferries?.update(dt,sec,done);
       const remaining=target(done?route.secs.length:sec)-traveled;
       if(remaining<=.01)return;
       traveled+=Math.min(remaining,dt*Math.min(18,2.5+remaining*.7));draw();

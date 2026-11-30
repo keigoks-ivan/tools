@@ -7,9 +7,10 @@ import {instancedCarMaterial} from '../car-material.js';
 import {districtLandmark,twinTowers} from './landmarks.mjs';
 import {valleyFrame} from './valley.mjs';
 import {createConvoy} from './traffic.mjs';
+import {buildPenang,createFerries} from './penang.mjs';
 import {buildPark} from './park.mjs';
 
-const districts=['brickfields','market','merdeka','kampung','bintang','titiwangsa','klcc'];
+const districts=['brickfields','market','merdeka','kampung','bintang','titiwangsa','klcc','penang'];
 const pastels=[0xcebd9c,0xa8bcad,0xc99e8f,0xc2b693,0x9bb9bf,0xd0c6b3];
 const plaster=0xd8ceb7,shade=0x484e4a,iron=0x637276,terracotta=0x945d4c;
 function archGeometry(){
@@ -258,7 +259,7 @@ export function buildKL(world,root){
       }
       box(x+w*.30,4.9,front+side*.53,1.05,.72,.65,0xa6aaa0);
     }
-    if(signs.length<24 && rand()<.11)sign(pick(business),x,4.37,front+side*.45,side>0?0:Math.PI,w*.84);
+    if(signs.length<(id==='penang'?12:24) && rand()<.11)sign(pick(business),x,4.37,front+side*.45,side>0?0:Math.PI,w*.84);
   }
   function village(x,z,k){
     const h=4.3*k,w=9.4*k,d=13*k,base=1.48*k;
@@ -292,6 +293,7 @@ export function buildKL(world,root){
   // Asphalt is continuous at junctions. Segments meet at a shared edge to avoid coplanar surfaces.
   for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++){
     const x=i*160,z=j*160,open=lakeBlock(x,z);
+    if(id==='penang' && x>320)continue;
     const park=id==='klcc' && x>=0 && x<320 && z>=0 && z<320;
     if(park){
       ground('grass',x+80,z+80,160,160,.20,0xb1bf89,7);
@@ -303,7 +305,7 @@ export function buildKL(world,root){
       continue;
     }
     if(!open || x===-160 || z===-160)ground('road',x,z,28,28,.14,0xf0efea);
-    const east=!open || z===-160,south=!open || x===-160;
+    const east=(!open || z===-160) && !(id==='penang' && x===320),south=!open || x===-160;
     if(east && i<4){
       ground('road',x+80,z,132,28,.14,0xf0eeea);
       for(let q=24;q<150;q+=16)put('paint',x+q,.18,z,6,.055,.15,0xdddac7);
@@ -312,7 +314,7 @@ export function buildKL(world,root){
       ground('road',x,z+80,28,132,.14,0xe6e5df);
       for(let q=24;q<150;q+=16)put('paint',x,.18,z+q,.15,.055,6,0xdddac7);
     }
-    if(i>=4||j>=4)continue;
+    if(i>=4||j>=4 || id==='penang' && x>=320)continue;
     const cx=x+80,cz=z+80;
     if(open){
       ground('grass',cx,cz,160,160,.095,0xc3cb98,9);
@@ -332,6 +334,10 @@ export function buildKL(world,root){
         box(cx+side*35,.168,cz-66.8,1.8,.035,.48,0x515957);
         for(let j=0;j<8;j++)box(cx+side*35-.73+j*.2,.195,cz-66.8,.054,.035,.45,iron);
       }
+    }
+    if(id==='penang'){
+      if(x<160 && Math.abs(cz)<550){tree(cx+13,cz+18,1.1);tree(cx-37,cz,1.2);}
+      continue;
     }
     if(landmarkBlock(cx,cz))continue;
     const urban=id==='klcc'||id==='bintang',near=Math.abs(cx)<515 && Math.abs(cz)<515;
@@ -403,45 +409,49 @@ export function buildKL(world,root){
       for(let f=-4;f<=4;f++)put('paint',x+f*1.15,.20,z+11,.55,.035,3.1,0xd6d3c1);
     }
   }
-  // Distance is compressed, but the low roofs and the skyline stay on separate depth planes.
-  for(let i=0;i<102;i++){
-    const a=i*2.399+.23*rand(),r=800+rand()*150,x=r*Math.cos(a),z=r*Math.sin(a);
-    tower(x,z,21+rand()*28,20+rand()*30,24+rand()**2*134,rand()<.53?0:1,true);
-  }
-  // Project the Merdeka precinct into the same compass frame as the valley,
-  // compressing its distance onto the outer skyline beyond the playable streets.
-  const klccFrame=valleyFrame('klcc');
-  const de=klccFrame.east[2]-1260-frame.east[2],ds=klccFrame.south[2]+1780-frame.south[2];
-  const vx=frame.east[0]*de+frame.south[0]*ds,vz=frame.east[1]*de+frame.south[1]*ds;
-  const distance=Math.hypot(vx,vz),mx118=vx/distance*962,mz118=vz/distance*962;
-  const ring118=(y,r,shift,turn)=>Array.from({length:8},(_,i)=>{
-    const a=i*Math.PI/4+turn;return [mx118+shift+Math.cos(a)*r,y,mz118+Math.sin(a)*r*.82];
-  });
-  let lower=ring118(0,33,0,0);
-  for(const [y,r,shift,turn] of [[113,34,-2,.12],[221,29,3,-.06],[271,19,8,.1],[299,5,16,0]]){
-    const upper=ring118(y,r,shift,turn);
-    for(let i=0;i<8;i++){
-      const next=(i+1)%8,a=lower[next],b=lower[i],c=upper[i],d=upper[next];
-      facades[0].quad([a,b,c,d],[[0,a[1]/30],[1,b[1]/30],[1,c[1]/30],[0,d[1]/30]],i%3===0?0x93b7c5:0xc0d4d8);
-      beam(a,c,.62,.62,0x99b3bc);
+  const props={put,box,wall,sign,beam,ground,ribbon,lake,tree,facade,cityWall,roof,shophouse,village,panel};
+  if(id==='penang'){
+    buildPenang(props);
+  }else{
+    // Distance is compressed, but the low roofs and the skyline stay on separate depth planes.
+    for(let i=0;i<102;i++){
+      const a=i*2.399+.23*rand(),r=800+rand()*150,x=r*Math.cos(a),z=r*Math.sin(a);
+      tower(x,z,21+rand()*28,20+rand()*30,24+rand()**2*134,rand()<.53?0:1,true);
     }
-    lower=upper;
+    // Project the Merdeka precinct into the same compass frame as the valley,
+    // compressing its distance onto the outer skyline beyond the playable streets.
+    const klccFrame=valleyFrame('klcc');
+    const de=klccFrame.east[2]-1260-frame.east[2],ds=klccFrame.south[2]+1780-frame.south[2];
+    const vx=frame.east[0]*de+frame.south[0]*ds,vz=frame.east[1]*de+frame.south[1]*ds;
+    const distance=Math.hypot(vx,vz),mx118=vx/distance*962,mz118=vz/distance*962;
+    const ring118=(y,r,shift,turn)=>Array.from({length:8},(_,i)=>{
+      const a=i*Math.PI/4+turn;return [mx118+shift+Math.cos(a)*r,y,mz118+Math.sin(a)*r*.82];
+    });
+    let lower=ring118(0,33,0,0);
+    for(const [y,r,shift,turn] of [[113,34,-2,.12],[221,29,3,-.06],[271,19,8,.1],[299,5,16,0]]){
+      const upper=ring118(y,r,shift,turn);
+      for(let i=0;i<8;i++){
+        const next=(i+1)%8,a=lower[next],b=lower[i],c=upper[i],d=upper[next];
+        facades[0].quad([a,b,c,d],[[0,a[1]/30],[1,b[1]/30],[1,c[1]/30],[0,d[1]/30]],i%3===0?0x93b7c5:0xc0d4d8);
+        beam(a,c,.62,.62,0x99b3bc);
+      }
+      lower=upper;
+    }
+    put('spire',mx118+16,332,mz118,2.1,66,2.1,0xbfc7c8);
+    if(id!=='klcc'){
+      const [x,z]=frame.twins;twinTowers(props,x,z,.73,false);
+    }
+    // Menara KL's narrow shaft, glazed observation head and antenna break up the office skyline.
+    const [mx,mz]=[[698,495],[695,415],[723,230],[625,-690],[-705,330],[-490,-868],[-748,365]][di];
+    put('pole',mx,82,mz,5.3,164,5.3,0xb8b6a8);
+    put('spire',mx,171,mz,16,15,16,0xaeb2aa,0,Math.PI);
+    put('pole',mx,182,mz,16,10,16,0x546771);
+    for(const h of [176,182,188])put('pole',mx,h,mz,16.1,.95,16.1,0xc4c2b3);
+    put('pole',mx,201,mz,2.3,27,2.3,0xaca79e);put('spire',mx,229,mz,1.5,32,1.5,0xb5aaa0);
+    districtLandmark(props,id);
+    if(id==='klcc')buildPark(props);
   }
-  put('spire',mx118+16,332,mz118,2.1,66,2.1,0xbfc7c8);
-  const props={put,box,wall,sign,beam,ground,ribbon,lake,tree,facade,cityWall,roof};
-  if(id!=='klcc'){
-    const [x,z]=frame.twins;twinTowers(props,x,z,.73,false);
-  }
-  // Menara KL's narrow shaft, glazed observation head and antenna break up the office skyline.
-  const [mx,mz]=[[698,495],[695,415],[723,230],[625,-690],[-705,330],[-490,-868],[-748,365]][di];
-  put('pole',mx,82,mz,5.3,164,5.3,0xb8b6a8);
-  put('spire',mx,171,mz,16,15,16,0xaeb2aa,0,Math.PI);
-  put('pole',mx,182,mz,16,10,16,0x546771);
-  for(const h of [176,182,188])put('pole',mx,h,mz,16.1,.95,16.1,0xc4c2b3);
-  put('pole',mx,201,mz,2.3,27,2.3,0xaca79e);put('spire',mx,229,mz,1.5,32,1.5,0xb5aaa0);
-  districtLandmark(props,id);
-  if(id==='klcc')buildPark(props);
-  const localNames=['BRICKFIELDS','PASAR SENI','DATARAN MERDEKA','KAMPUNG BARU','BUKIT BINTANG','TITIWANGSA','KLCC'];
+  const localNames=['BRICKFIELDS','PASAR SENI','DATARAN MERDEKA','KAMPUNG BARU','BUKIT BINTANG','TITIWANGSA','KLCC','GEORGE TOWN'];
   for(const i of [1,3,6]){
     const [x,z]=route.pts[i];
     for(const side of [-1,1]){
@@ -471,5 +481,5 @@ export function buildKL(world,root){
     }finally{water.visible=true;}
   }
   world.klSigns=signAtlas(root,signs);
-  world.klConvoy=createConvoy(root,route);
+  world.klConvoy=createConvoy(root,route,id==='penang'?createFerries(root):null);
 }
