@@ -2,9 +2,14 @@
 const driver='莉娜・末班車司機', radio='阿迪・調度員';
 const sector=(tip,amb,amb2,extra={})=>({tip,amb,amb2,...extra});
 const priority=(name,kind,ap=1.4)=>({strike:true,boss:{name,kind,ap,where:'out'}});
-function chapter(district,name,en,fieldLabel,pts,brief,start,end,secs,par,music,score,tier){
+// These command mechs use normal weapon damage. Each intact radio can bring in
+// one reserve group; in paired sectors the surviving operator can take over.
+function relay(name,x,z,unit,wave,after,pose={}){
+  return {name,kind:'grunt',x,z,call:{unit,wave,after},...pose};
+}
+function chapter(district,name,en,fieldLabel,pts,brief,start,end,secs,par,music,score,tier,fork){
   return {battlefield:'kl',name,en,fieldLabel,brief,start,end,tip:secs[0].tip,music,score,tier,
-    route:{district,pts:pts.map(([x,z])=>[x*160,z*160]),secs:secs.map((s,i)=>({...s,at:[1,2,3,5,6,7,8][i]})),cp:[2,4,6],arena:95,fin:52,par}};
+    route:{district,fork,pts:pts.map(([x,z])=>[x*160,z*160]),secs:secs.map((s,i)=>({...s,at:[1,2,3,5,6,7,8][i]})),cp:[2,4,6],arena:95,fin:52,par}};
 }
 
 export const KL_STAGES=[
@@ -14,7 +19,7 @@ export const KL_STAGES=[
     [[driver,'誰把我這班勾成回廠了？我連第一站都沒開出去。']],
     [[radio,'四輛都過了。我聽見最後一輛也敲了兩下。'],[driver,'先別畫勾。中央市場還有人等車。']],
     [sector('沿彩色騎樓前的長街逼近，擊破攔住巴士的巡機','grunt@out',null,{posts:[{kind:'grunt',name:'路口哨機',x:330,z:-160}]}),
-     sector('轉進店屋側街，從街角拆開封路車隊','tank@out*2','grunt@side'),
+     sector('先打側街的點名機，阻止封路裝甲車接報','tank@out','brawler@breach',{posts:[relay('點名者',-156,-52,'封路裝甲','tank@out*2 grunt@side',14,{travelZ:24})],go:[[driver,'第二個路口，那台點名機在來回掃車牌。它一開口，裝甲車就來了。']]}),
      sector('先攔下正在抄錄車號的敵機','grunt@side',null,priority('抄號機','grunt')),
      sector('跟著車隊轉兩個路口，留意遮棚後的近戰機','brawler@side tank@out','grunt@drop'),
      sector('越過南端長街，處理兩側來車','grunt@out tank@side','brawler@side'),
@@ -22,18 +27,19 @@ export const KL_STAGES=[
      sector('打通轉乘站出口，讓最後一輛車離站','grunt@side tank@out',null,{boss:{kind:'heavy',where:'out',name:'收班人',ap:1.25}})],
     470,1,'ridgeline',1),
   chapter('market','沒有號碼的月台','UNLISTED STOP','中央市場',
-    [[-3,1],[-1,1],[-1,0],[1,0],[1,-1],[2,-1],[2,1],[3,1],[3,-1]],
+    [[-3,1],[-1,1],[-1,0],[1,0],[1,-1],[2,-1],[3,-1],[3,1],[2,1]],
     ['有張車票從第一輛巴士後門遞上來，上面寫著中央市場的舊集合點。那裡已經撤站了。','莉娜堅持繞回去。一位攤主正用捲閘敲出節奏，希望有人聽見。'],
     [[driver,'我媽那攤就在裡頭。她收店的時候，鐵門也會響成這樣。']],
     [[driver,'不是我媽。是隔壁攤的叔叔。他把她的圍裙帶出來了。'],[radio,'他說她搭了另一列車。廣場那邊。']],
     [sector('沿市場後街開路，逼散巡邏組','tank@out grunt@side','brawler@out'),
      sector('穿過短巷，擊退遮棚下的近襲','brawler@side*2','grunt@drop'),
      sector('在市場正面截斷呼叫增援的轉播車','grunt@out heli@rise',null,priority('巡弋轉播車','tank',6)),
-     sector('繞過市場側翼，在連排店屋之間接敵','heavy@out tank@side','grunt@side*2'),
+     sector('後街有兩座轉訊機；先斷空巡或先斷巷口突擊隊','tank@out','brawler@breach',{posts:[relay('簷雀',314,-130,'空巡隊','heli@rise*2',21,{air:true,y:38,travelZ:17}),relay('閂門',288,-160,'巷口突擊隊','brawler@breach*2',23,{slide:16})],go:[[radio,'簷雀叫飛機，閂門叫突擊隊。先打最不想碰到的那一隊；另一台會接手發報。']]}),
      sector('把轉往集合點的路口打開','ace@drop grunt@out','tank@out*2'),
      sector('街尾有兩層截擊，利用轉角換彈','brawler@side heli@rise','heavy@out'),
      sector('讓末車駛離舊站，擊破殿後的雙肩重機','grunt@drop tank@out','brawler@side',{boss:{kind:'heavy',name:'鐵閘',where:'out',ap:1.5}})],
-    500,2,'encircled',2),
+    500,2,'encircled',2,{sector:3,via:4,alternate:[320,0],street:'市場後街',detour:'外側大道',
+      tip:'從外側大道迎擊空巡，攔下市場轉訊機',amb:'heli@rise*2 grunt@far',amb2:'ace@drop'}),
   chapter('merdeka','草場上的兩列車','TWO COLUMNS','獨立廣場',
     [[-3,0],[-1,0],[-1,-1],[1,-1],[2,-1],[2,0],[2,2],[0,2],[0,1]],
     ['獨立廣場的草坪旁停著兩列一模一樣的巴士。一列滿載乘客，另一列只有引擎熱訊。兩列同時收到發車指令。','有人正利用無人車把追兵引開。再晚一個街口，假車就會把真的車隊堵死。'],
@@ -43,10 +49,11 @@ export const KL_STAGES=[
      sector('轉向草場側路，攔下從背街切入的輕機','brawler@side*2','ace@drop'),
      sector('從廣場邊緣瞄準帶假呼號的領車機','heavy@out',null,priority('假領車','ace')),
      sector('越過長邊路口，應對縱深排列的兩組敵機','heavy@out tank@out*2','grunt@side*2'),
-     sector('切過拱廊外街，擊墜跟拍車隊的敵機','heli@rise*2','ace@out'),
+     sector('分辨兩列車上方的引導機，切斷包抄車隊的呼叫','heli@rise','ace@roof',{posts:[relay('白旗',314,276,'空路攔截','heli@rise ace@drop',19,{air:true,y:47,travelZ:33}),relay('逆旗',291,320,'地面封口','tank@side*2 heavy@out',19,{slide:20})],go:[[driver,'白旗跟著空車繞；逆旗一直往真的末車靠。看它們的位置，挑一條路打。']]}),
      sector('擊破沿草場繞行的封鎖車','grunt@side brawler@out',null,priority('封街四號','tank',10)),
      sector('阻斷敵方旗機接手空車的訊號','heavy@out heli@rise',null,{boss:{kind:'ace',name:'抄表員',where:'drop',ap:1.65,halfWave:'brawler@side*2'}})],
-    535,3,'supply',3),
+    535,3,'supply',3,{sector:3,via:4,alternate:[160,0],street:'草場長邊',detour:'拱廊側街',
+      tip:'拱廊側街視線短，小心從街角逼近的突擊機',amb:'brawler@breach*2',amb2:'grunt@side*2 ace@out'}),
   chapter('kampung','借一盞燈','PORCH LIGHTS','甘榜峇魯',
     [[3,-2],[1,-2],[1,-1],[-1,-1],[-1,0],[0,0],[0,2],[-2,2],[-2,0]],
     ['前車的轉向燈碎了。莉娜的母親在無線電裡報出一戶戶人家的門廊顏色，帶著車隊摸進甘榜峇魯。','她報出自家舊門牌後就不再說話。其餘幾輛車卻從後面一盞接一盞，亮起了方向燈。'],
@@ -57,7 +64,7 @@ export const KL_STAGES=[
      sector('打掉領隊機，讓前車駛入支巷','grunt@out',null,priority('追燈者','brawler')),
      sector('繞過高腳屋街廓，處理從兩端靠近的裝甲','tank@out*2 brawler@side','heavy@out'),
      sector('在開闊路口迎擊越過村落的空中隊','heli@rise*2','ace@drop'),
-     sector('由木屋背街切向前車，擊退近襲','brawler@side*2 grunt@out','tank@out*2'),
+     sector('沿背街追擊傳燈者，搶在它報出前車位置前擊破','brawler@breach grunt@side','ace@drop',{posts:[relay('傳燈者',-275,320,'追車隊','brawler@side*2 tank@out',17,{slide:40})],go:[[driver,'那盞燈在移動。追著燈走的那台，是在找我媽的車。']]}),
      sector('擊破追進巷口的重機，完成前車交接','ace@drop grunt@side',null,{boss:{kind:'heavy',name:'夜獵',where:'out',ap:1.7,halfWave:'heli@rise'}})],
     560,3,'ravine',3),
   chapter('bintang','高架另一側','ABOVE THE QUEUE','武吉免登',
@@ -66,7 +73,7 @@ export const KL_STAGES=[
     [[driver,'廣播能學我的聲音。它學不來我媽罵人。']],
     [[radio,'末車歸隊。湖邊的接應班只聽到半句，他們還在等原地。']],
     [sector('沿單軌側道推進，迎擊橋柱間的敵機','heavy@out grunt@side','tank@out*2'),
-     sector('走完商業大道的長直線，抬頭處理空中截擊','heli@rise*2 ace@drop','grunt@out*2'),
+     sector('高架上方和橋柱之間各有一個轉播源，選擇射線','heli@rise grunt@out','brawler@breach',{posts:[relay('高頻',135,0,'上空截擊','ace@drop heli@rise',18,{air:true,y:47,slide:26}),relay('低頻',180,-3,'側街裝甲','heavy@side tank@out',18,{slide:17})],go:[[radio,'高頻在單軌上方，低頻躲橋柱。你能同時切掉兩路，空中和地面的增援都叫不來。']]}),
      sector('在大型路口截斷模仿司機的發訊機','heavy@out',null,priority('替聲','ace',1.65)),
      sector('翻過商場外側兩個路口，突破近戰護衛','brawler@side*2 tank@out','ace@drop heli@rise'),
      sector('擊破追著末車走的快速攔截機','grunt@out heli@rise',null,priority('剪票機','brawler',1.7)),
@@ -79,7 +86,7 @@ export const KL_STAGES=[
     [[radio,'以前我只會叫你往前開。今天妳看我站哪裡，就知道往哪邊走。']],
     [[driver,'阿迪，手電筒還你。'],[radio,'留給妳。雙峰塔那邊等車的人，比這裡還多。']],
     [sector('沿湖岸外側接近，從樹冠上方搜索哨機','grunt@out heli@rise',null,{posts:[{kind:'ace',name:'湖岸望哨',x:440,z:-160,slide:45}]}),
-     sector('追擊沿開闊長岸切入的兩批飛行器','heli@rise*2','ace@drop heli@far'),
+     sector('從岸線追瞄巡照編隊；擊落報位機可少打一輪空襲','heli@rise*2','ace@drop',{posts:[relay('魚鷹',132,-155,'巡湖編隊','heli@rise*2 ace@drop',16,{air:true,y:49,slide:48,travelZ:19})],go:[[radio,'領飛機正在掃北岸，動得最快的那個亮點就是它。']]}),
      sector('擊落盤旋在水面上方的巡照機','grunt@out',null,{strike:true,boss:{name:'巡照一號',kind:'ace',ap:1.4,post:{x:230,y:44,z:-93,air:true,slide:95}}}),
      sector('繞過東岸，打開通往接應班的道路','tank@out*2 heavy@out','brawler@side*2'),
      sector('由林蔭路回到湖畔，攔下追光隊','ace@drop heli@rise','heavy@out'),
@@ -87,16 +94,16 @@ export const KL_STAGES=[
      sector('在湖的另一側擊破追擊隊長，接應阿迪','ace@side heli@rise',null,{boss:{kind:'heavy',name:'逐光者',where:'out',ap:1.9,halfWave:'ace@drop heli@rise'}})],
     615,4,'airfield',4),
   chapter('klcc','四聲到站鈴','FOUR BELLS','雙峰塔・城中城',
-    [[-3,0],[-1,0],[1,0],[1,1],[2,1],[2,-1],[0,-1],[0,-2],[-2,-2]],
+    [[1.56,1.45],[1,1.45],[0,1.45],[0,0],[0,-1],[-2,-1],[-2,1],[0,1],[.50,1]],
     ['四輛巴士駛進雙峰塔旁的接駁區。調度畫面仍把它們列為空車，只有母親膝上那本老票夾，記著一路多載了多少人。','敵方最後一台旗機正在接近。莉娜拔下駕駛席旁的報站麥克風，交給車上最小的乘客。只要這班車真的到站，就讓她來報。'],
     [[driver,'今天不用看班表。妳看見有人等，就按鈴。']],
     [['小乘客','各位乘客，我們到了。謝謝搭我的車。'],[radio,'我把那四個勾擦掉了。現在，請四位司機自己簽名。'],[driver,'等一下。我媽也要簽。']],
-    [sector('沿城中城外環接戰，在雙塔前方打開進場線','grunt@out heavy@out','heli@rise*2'),
+    [sector('沿會展中心玻璃門廊向西，先打湖畔護送車隊的追蹤機','grunt@out heavy@out','heli@rise',{posts:[relay('倒數者',174,216,'截車編隊','ace@drop tank@out',19,{air:true,y:29,slide:24})],go:[[driver,'我看到 Traders 的窗了。沿公園南側開，四輛都在你身後。']]}),
      sector('接近塔下路口，分開兩側越街的快機','ace@side*2 tank@out','brawler@drop*2'),
-     sector('只要擊破敵隊領車，就能先行突破封鎖','heavy@out heli@rise',null,priority('封環領車','heavy',1.65)),
+     sector('在 Suria 西側打掉封環領車，讓巴士先過街口','heavy@out heli@rise',null,priority('封環領車','heavy',1.65)),
      sector('繞過裙樓與公園街角，擊破先後抵達的三隊護衛','tank@out*2 grunt@side','heavy@out ace@drop',{amb3:'heli@rise brawler@side'}),
      sector('擊落正在重新編組的空中旗機','ace@side tank@out',null,priority('空號','heli',10)),
-     sector('清掉截在末車前方的最後兩批敵機','brawler@side*2 heavy@out','ace@drop heli@rise'),
-     sector('擊破「零班次」，讓四輛車真正到站','grunt@side heli@rise',null,{boss:{kind:'heavy',name:'零班次',where:'out',ap:2.35,halfWave:'ace@drop*2',lowWave:'brawler@side heli@rise',half:[[radio,'第一輛到了。其他三輛還在你後面。']]}})],
+     sector('由西側重返公園；雙路調度正要合圍湖濱站','grunt@side heavy@out','brawler@breach',{posts:[relay('暮鐘',-35,160,'重裝縱隊','heavy@out brawler@side',22,{slide:19}),relay('殘響',9,177,'飛行獵隊','ace@drop heli@rise',22,{air:true,y:48,travelZ:19})],go:[[radio,'暮鐘叫地面隊，殘響在替空中隊指路。電台斷一邊，對面就剩四秒接手。']]}),
+     sector('在音樂噴泉西岸擊破「零班次」，讓四輛巴士進入湖濱廣場','grunt@side heli@rise',null,{boss:{kind:'heavy',name:'零班次',where:'out',ap:2.35,halfWave:'ace@drop*2',lowWave:'brawler@side heli@rise',half:[[radio,'第一輛到了。其他三輛還在你後面。']]}})],
     680,5,'stronghold',5)
 ];

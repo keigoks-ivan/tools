@@ -25,16 +25,29 @@ export function createConvoy(root,route){
   const fleet=new THREE.InstancedMesh(g,material,4);
   fleet.name='末班車隊';fleet.castShadow=fleet.receiveShadow=true;fleet.frustumCulled=false;
   fleet.userData.fieldGeometry=fleet.userData.fieldMaterial=true;root.add(fleet);
-  const pose=new THREE.Object3D(),pts=route.pts,dist=[0];
-  for(let i=1;i<pts.length;i++)dist.push(dist[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));
-  // Miter the left-lane offset once per corner, so all four buses stay in lane through a turn.
-  const lane=pts.map((b,k)=>{
-    const a=pts[Math.max(0,k-1)],c=pts[Math.min(pts.length-1,k+1)];
-    const l=k?dist[k]-dist[k-1]:dist[1],r=k+1<pts.length?dist[k+1]-dist[k]:l;
-    const ux=(k?b[0]-a[0]:c[0]-b[0])/l,uz=(k?b[1]-a[1]:c[1]-b[1])/l;
-    const vx=k+1<pts.length?(c[0]-b[0])/r:ux,vz=k+1<pts.length?(c[1]-b[1])/r:uz;
-    const m=6/(1+ux*vx+uz*vz);
-    return [b[0]+(uz+vz)*m,b[1]-(ux+vx)*m];
+  const pose=new THREE.Object3D();
+  const fork=route.fork;
+  const alternate=fork ? {...route,pts:route.pts.map((pt,i)=>i===fork.via?fork.alternate:pt),
+    secs:route.secs.map((s,i)=>i===fork.sector?{...s,tip:fork.tip,amb:fork.amb,amb2:fork.amb2}:s)} : null;
+  function laneFor(pts){
+    const dist=[0];
+    for(let i=1;i<pts.length;i++)dist.push(dist[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));
+    // Miter the left-lane offset once per corner, so all four buses stay in lane through a turn.
+    const lane=pts.map((b,k)=>{
+      const a=pts[Math.max(0,k-1)],c=pts[Math.min(pts.length-1,k+1)];
+      const l=k?dist[k]-dist[k-1]:dist[1],r=k+1<pts.length?dist[k+1]-dist[k]:l;
+      const ux=(k?b[0]-a[0]:c[0]-b[0])/l,uz=(k?b[1]-a[1]:c[1]-b[1])/l;
+      const vx=k+1<pts.length?(c[0]-b[0])/r:ux,vz=k+1<pts.length?(c[1]-b[1])/r:uz;
+      const m=6/(1+ux*vx+uz*vz);
+      return [b[0]+(uz+vz)*m,b[1]-(ux+vx)*m];
+    });
+    return {pts,dist,lane};
+  }
+  const streets=laneFor(route.pts),detour=alternate&&laneFor(alternate.pts);
+  let {pts,dist,lane}=streets;
+  const gates=fork && [route.pts[fork.via],fork.alternate].map((corner,i)=>{
+    const [x,z]=route.pts[fork.via-1],dx=corner[0]-x,dz=corner[1]-z,k=50/Math.hypot(dx,dz);
+    return {x:x+dx*k,z:z+dz*k,name:i?fork.detour:fork.street};
   });
   let traveled=0;
   function target(sec){return sec>0?dist[route.secs[Math.min(sec,route.secs.length)-1].at]:0;}
@@ -49,9 +62,16 @@ export function createConvoy(root,route){
     fleet.instanceMatrix.needsUpdate=true;
   }
   draw();
-  return {reset(sec){traveled=target(sec);draw();},update(dt,sec,done){
-    const remaining=target(done?route.secs.length:sec)-traveled;
-    if(remaining<=.01)return;
-    traveled+=Math.min(remaining,dt*Math.min(18,2.5+remaining*.7));draw();
-  }};
+  return {fork,gates,
+    setCourse(useDetour){
+      ({pts,dist,lane}=useDetour?detour:streets);
+      return useDetour?alternate:route;
+    },
+    reset(sec){traveled=target(sec);draw();},
+    update(dt,sec,done){
+      const remaining=target(done?route.secs.length:sec)-traveled;
+      if(remaining<=.01)return;
+      traveled+=Math.min(remaining,dt*Math.min(18,2.5+remaining*.7));draw();
+    }
+  };
 }

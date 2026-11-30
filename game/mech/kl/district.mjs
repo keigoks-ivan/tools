@@ -7,6 +7,7 @@ import {instancedCarMaterial} from '../car-material.js';
 import {districtLandmark,twinTowers} from './landmarks.mjs';
 import {valleyFrame} from './valley.mjs';
 import {createConvoy} from './traffic.mjs';
+import {buildPark} from './park.mjs';
 
 const districts=['brickfields','market','merdeka','kampung','bintang','titiwangsa','klcc'];
 const pastels=[0xcebd9c,0xa8bcad,0xc99e8f,0xc2b693,0x9bb9bf,0xd0c6b3];
@@ -19,12 +20,16 @@ function archGeometry(){
 }
 function starPrism(){
   const s=new THREE.Shape();
-  for(let i=0;i<16;i++){
-    const a=i*Math.PI/8,r=i%2?.789:1,x=r*Math.cos(a),y=r*Math.sin(a);
-    if(i)s.lineTo(x,y);else s.moveTo(x,y);
+  const point=(a,r)=>[r*Math.cos(a),r*Math.sin(a)];
+  s.moveTo(1,0);
+  for(let i=0;i<8;i++){
+    const a=i*Math.PI/4;
+    s.lineTo(...point(a+.12,.885));
+    s.quadraticCurveTo(...point(a+Math.PI/8,1.065),...point(a+Math.PI/4-.12,.885));
+    s.lineTo(...point(a+Math.PI/4,1));
   }
   s.closePath();
-  return new THREE.ExtrudeGeometry(s,{depth:1,bevelEnabled:false}).translate(0,0,-.5).rotateX(-Math.PI/2);
+  return new THREE.ExtrudeGeometry(s,{depth:1,bevelEnabled:false,curveSegments:3}).translate(0,0,-.5).rotateX(-Math.PI/2);
 }
 // An entire palm crown is one repeated mesh. Split leaflets leave sky visible through the tips.
 function palmCrown(){
@@ -62,20 +67,50 @@ export function buildKL(world,root){
     world.klStreetTexture=new THREE.TextureLoader(new THREE.LoadingManager()).load(url.href);
     world.klStreetTexture.colorSpace=THREE.SRGBColorSpace;world.klStreetTexture.anisotropy=4;
   }
+  if(typeof document!=='undefined' && !world.klCityTexture){
+    world.klCityTexture=new THREE.TextureLoader(new THREE.LoadingManager()).load(new URL('./metropolitan.webp',import.meta.url).href);
+    world.klCityTexture.colorSpace=THREE.SRGBColorSpace;world.klCityTexture.anisotropy=4;
+  }
+  const cityFaces=new Faces(standard(.57,.16,{vertexColors:true,map:world.klCityTexture??null}));
   const streetFaces=new Faces(standard(.81,.06,{vertexColors:true,map:world.klStreetTexture??null}));
-  function panel(pts,tile,tint){
+  function panel(pts,tile,tint,faces=streetFaces){
     const x=(tile%2)*.5,y=tile<2?.5:0,lo=.0015,hi=.4985;
-    streetFaces.quad(pts,[[x+lo,y+lo],[x+hi,y+lo],[x+hi,y+hi],[x+lo,y+hi]],tint);
+    faces.quad(pts,[[x+lo,y+lo],[x+hi,y+lo],[x+hi,y+hi],[x+lo,y+hi]],tint);
   }
   function cladding(x,z,w,d,base,h,tile,tint){
     const a=x-w/2,b=x+w/2,c=z-d/2,e=z+d/2;
     for(const [u,v] of [[[a,e],[b,e]],[[b,c],[a,c]],[[a,c],[a,e]],[[b,e],[b,c]]])
       panel([[u[0],base,u[1]],[v[0],base,v[1]],[v[0],base+h,v[1]],[u[0],base+h,u[1]]],tile,tint);
   }
+  function cityWall(x,z,w,d,h,tile,tint=0xffffff,base=0){
+    const a=x-w/2,b=x+w/2,c=z-d/2,e=z+d/2;
+    for(const [u,v] of [[[a,e],[b,e]],[[b,c],[a,c]],[[a,c],[a,e]],[[b,e],[b,c]]]){
+      const nx=Math.max(1,Math.round(Math.hypot(v[0]-u[0],v[1]-u[1])/(tile===2?19:24)));
+      const ny=Math.max(1,Math.round(h/(tile===2?6:18)));
+      const point=(i,j)=>[u[0]+(v[0]-u[0])*i/nx,base+h*j/ny,u[1]+(v[1]-u[1])*i/nx];
+      for(let j=0;j<ny;j++)for(let i=0;i<nx;i++)
+        panel([point(i,j),point(i+1,j),point(i+1,j+1),point(i,j+1)],tile,tint,cityFaces);
+    }
+  }
+  function roof(x,z,w,d,y){
+    const nx=Math.ceil(w/36),nz=Math.ceil(d/36);
+    for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){
+      const a=x-w/2+i*w/nx,b=a+w/nx,c=z-d/2+j*d/nz,e=c+d/nz;
+      panel([[a,y,c],[a,y,e],[b,y,e],[b,y,c]],3,0xe2e0d8,cityFaces);
+    }
+  }
+  const turf=standard(.96,0,{vertexColors:true,map:world.A?.grassD??null});
+  if(turf.map)turf.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+      vec2 uv=vMapUv;
+      float blades=texture2D(map,uv).g+texture2D(map,uv*.37+vec2(.16,.43)).g;
+      float mottling=sin(uv.x*1.8+sin(uv.y*1.1))*cos(uv.y*.61);
+      diffuseColor.rgb*=vec3(.23,.37,.13)*(.85+.27*blades+.13*mottling);`);
+  };
   const floors={
     road:new Faces(fieldMaterial(world,0xa6a8a3,.84,.085,'asphalt',true)),
     pavement:new Faces(fieldMaterial(world,0xd1cdba,.88,.04,'precast',true)),
-    grass:new Faces(new THREE.MeshStandardMaterial({vertexColors:true,map:world.A?.grassD??null,roughness:.96})),
+    grass:new Faces(turf),
   };
   const batches=new Map(),signs=[],pose=new THREE.Object3D(),col=new THREE.Color();
   const bucket=(key,geo,material,owned=true)=>batches.set(key,{geo,material,owned,matrices:[],colors:[]});
@@ -88,6 +123,19 @@ export function buildKL(world,root){
   bucket('dial',new THREE.SphereGeometry(1,16,8),standard(.64,.15));
   bucket('star',starPrism(),standard(.29,.54));
   bucket('spire',new THREE.ConeGeometry(1,1,16),standard(.27,.63));
+  if(id==='klcc'){
+    const arc=new THREE.QuadraticBezierCurve3(new THREE.Vector3(0,0,0),new THREE.Vector3(.45,2,0),new THREE.Vector3(1,0,0));
+    const spray=standard(.31,.08,{emissive:0x405052});
+    const clock={value:0};
+    spray.onBeforeCompile=shader=>{
+      shader.uniforms.fountainTime=clock;
+      shader.vertexShader='uniform float fountainTime;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        transformed.y*=.88+.12*sin(fountainTime*2.1+instanceMatrix[3].x*.3+instanceMatrix[0].z*4.);`);
+    };
+    bucket('jet',new THREE.TubeGeometry(arc,14,.06,5,false),spray);
+    batches.get('jet').onRender=()=>{clock.value=performance.now()*.001;};
+  }
   bucket('frond',palmCrown(),standard(.85,0,{side:THREE.DoubleSide}));
   if(typeof document!=='undefined'){
     world.prepareFoliage();
@@ -111,12 +159,23 @@ export function buildKL(world,root){
     const pts=[[x-w/2,y,z-d/2],[x-w/2,y,z+d/2],[x+w/2,y,z+d/2],[x+w/2,y,z-d/2]];
     floors[k].quad(pts,pts.map(v=>[v[0]/scale,v[2]/scale]),tint);
   }
-  function lake(outline,color){
+  function ribbon(kind,points,width,y,tint,scale){
+    const edges=points.map(([x,z],i)=>{
+      const a=points[Math.max(0,i-1)],b=points[Math.min(points.length-1,i+1)];
+      const dx=b[0]-a[0],dz=b[1]-a[1],k=width*.5/Math.hypot(dx,dz);
+      return [[x+dz*k,y,z-dx*k],[x-dz*k,y,z+dx*k]];
+    });
+    for(let i=1;i<edges.length;i++){
+      const pts=[...edges[i-1],edges[i][1],edges[i][0]];
+      floors[kind].quad(pts,pts.map(([x,,z])=>[x/scale,z/scale]),tint);
+    }
+  }
+  function lake(outline,color,name='tasik',level=.31){
     const s=new THREE.Shape(outline.map(([x,z])=>new THREE.Vector2(x,-z)));
-    const g=new THREE.ShapeGeometry(s).rotateX(-Math.PI/2).translate(0,.31,0);
+    const g=new THREE.ShapeGeometry(s).rotateX(-Math.PI/2).translate(0,level,0);
     const m=new THREE.Mesh(g,standard(.16,.48,{color,normalMap:world.A?.asphN??null,normalScale:new THREE.Vector2(.10,.19)}));
     const uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)/22,uv.getY(i)/11);
-    m.name='tasik';m.receiveShadow=true;m.userData.fieldGeometry=m.userData.fieldMaterial=true;root.add(m);
+    m.name=name;m.receiveShadow=true;m.userData.fieldGeometry=m.userData.fieldMaterial=true;root.add(m);
   }
   function tree(x,z,k=1,palm=false){
     const angle=rand()*6.28;
@@ -135,7 +194,30 @@ export function buildKL(world,root){
   }
   function tower(x,z,w,d,h,style,far=false){
     const paint=pick([0xe1e1d5,0xc7d3cd,0xd3c9c0,0xc5ced1]);
-    facade(x,z,w,d,h,style,paint);box(x,h+.35,z,w+.6,.7,d+.6,0x8d9795);
+    const contemporary=!far && (di===4 || di===6) && h>49;
+    if(contemporary){
+      // Chamfered curtain walls catch the light at different angles. Vertically
+      // continuous UVs keep the mullion spacing consistent through each setback.
+      const levels=[[0,.98],[h*.18,.98],[h*.18,.87],[h*.79,.87],[h*.79,.76],[h,.76]];
+      const outline=[[-.37,.5],[.37,.5],[.5,.37],[.5,-.37],[.37,-.5],[-.37,-.5],[-.5,-.37],[-.5,.37]];
+      for(let j=1;j<levels.length;j++){
+        const [y0,k0]=levels[j-1],[y1,k1]=levels[j];
+        for(let i=0;i<8;i++){
+          const a=outline[i],b=outline[(i+1)%8],xyz=(v,y,k)=>[x+v[0]*w*k,y,z+v[1]*d*k];
+          const pts=[xyz(a,y0,k0),xyz(b,y0,k0),xyz(b,y1,k1),xyz(a,y1,k1)];
+          const repeat=Math.hypot((b[0]-a[0])*w,(b[1]-a[1])*d)/tileWidths[style];
+          facades[style].quad(pts,[[0,y0/32],[repeat,y0/32],[repeat,y1/32],[0,y1/32]],paint);
+        }
+      }
+      box(x,h+.22,z,w*.57,.44,d*.72,iron);
+      box(x,h+.22,z,w*.73,.44,d*.55,iron);
+      for(const side of [-1,1]){
+        box(x,4.7,z+side*d*.51,w*.72,.32,4.6,0xaab7ae);
+        for(const u of [-.29,.29])box(x+u*w,2.35,z+side*(d*.5+1.2),.32,4.7,.32,iron);
+      }
+    }else{
+      facade(x,z,w,d,h,style,paint);box(x,h+.35,z,w+.6,.7,d+.6,0x8d9795);
+    }
     if(far && h>52){
       const upper=h*(.06+rand()*.15);
       facade(x,z,w*.69,d*.74,upper,style,paint,h+.7);
@@ -145,11 +227,11 @@ export function buildKL(world,root){
     if(!far){
       wall(x,z,w,d,h+.7);
       box(x+2,h+1.65,z-2,w*.47,2.6,d*.48,0x9a9e96);
-      if(h>45)for(let y=8;y<h-2;y+=style===0?12:8){
+      if(h>45&&!contemporary)for(let y=8;y<h-2;y+=style===0?12:8){
         box(x,y,z-d/2,w*.96,.48,1.1,0xa9b0a9);
         if(style!==0)box(x,y+.67,z-d/2-.4,w*.89,.8,.16,0x88938f);
       }
-      if(h>90){
+      if(h>90&&!contemporary){
         facade(x,z,w*.71,d*.72,8.6,style,paint,h+.7);
         box(x,h+9.5,z,w*.72,.46,d*.73,0x9faaa9);
       }
@@ -165,6 +247,17 @@ export function buildKL(world,root){
     for(const off of [-.46,.46])box(x+w*off,1.84,front+side*2.68,.34,3.67,.42,plaster);
     const a=x-w/2,b=x+w/2,c=z-d/2,e=z+d/2;
     panel([[a,h+.24,c],[a,h+.62,e],[b,h+.62,e],[b,h+.24,c]],3,0xdbd7c7);
+    if(Math.abs(x)<275 && Math.abs(z)<320){
+      // Projecting party walls and recessed louvres give the five-foot way depth at street level.
+      box(x-w*.47,h*.53,front+side*.16,.3,h, .46,plaster);
+      for(const off of [-.25,0,.25]){
+        const xx=x+w*off;
+        box(xx,h*.70,front+side*.21,w*.19,h*.27,.24,0x536965);
+        box(xx,h*.55,front+side*.39,w*.22,.21,.64,plaster);
+        box(xx,h*.85,front+side*.34,w*.23,.28,.57,tint);
+      }
+      box(x+w*.30,4.9,front+side*.53,1.05,.72,.65,0xa6aaa0);
+    }
     if(signs.length<24 && rand()<.11)sign(pick(business),x,4.37,front+side*.45,side>0?0:Math.PI,w*.84);
   }
   function village(x,z,k){
@@ -185,12 +278,30 @@ export function buildKL(world,root){
     box(x,base,z-d*.60,w*.75,.35,d*.24,paint);
     box(x,base+h*.82,z-d*.60,w*.85,.25,d*.30,0x907963,0,-.18);
     for(const sx of [-1,1])box(x+sx*w*.34,base+h*.42,z-d*.70,.18,h*.85,.18,paint);
+    if(Math.abs(x)<360 && Math.abs(z)<360){
+      for(let j=0;j<4;j++)box(x,base*(1-(j+.5)/4)/2,z-d*.73-j*.36,2.1*k,base*(1-(j+.5)/4),.44,0x847663);
+      for(const sx of [-1,1]){
+        box(x+sx*w*.265,base+1.05,z-d*.705,w*.23,.14,.16,plaster);
+        for(let j=0;j<4;j++)box(x+sx*w*(.17+j*.057),base+.56,z-d*.705,.10,1.05,.10,paint);
+        box(x+sx*w*.51,base+h*.74,z+d*.15,.9,.16,2.4,plaster,0,0,sx*.19);
+      }
+    }
   }
   const lakeBlock=(x,z)=>id==='titiwangsa' && x>=-160 && x<320 && z>=-160 && z<320;
   const landmarkBlock=(x,z)=>x===80 && z===80 && ['klcc','market','merdeka','bintang'].includes(id) || id==='merdeka'&&x===80&&z===-80;
   // Asphalt is continuous at junctions. Segments meet at a shared edge to avoid coplanar surfaces.
   for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++){
     const x=i*160,z=j*160,open=lakeBlock(x,z);
+    const park=id==='klcc' && x>=0 && x<320 && z>=0 && z<320;
+    if(park){
+      ground('grass',x+80,z+80,160,160,.20,0xb1bf89,7);
+      if(x===0||z===0)ground('road',x,z,28,28,.29,0xe0ddd5);
+      if(z===0)ground('road',x+80,z,132,28,.29,0xe0ddd5);
+      if(x===0)ground('road',x,z+80,28,132,.29,0xe0ddd5);
+      if(x===160)ground('road',320,z+80,28,132,.29,0xe0ddd5);
+      if(z===160)ground('road',x+80,320,132,28,.29,0xe0ddd5);
+      continue;
+    }
     if(!open || x===-160 || z===-160)ground('road',x,z,28,28,.14,0xf0efea);
     const east=!open || z===-160,south=!open || x===-160;
     if(east && i<4){
@@ -212,7 +323,7 @@ export function buildKL(world,root){
       continue;
     }
     const green=id==='kampung'||landmarkBlock(cx,cz)&&id==='merdeka'&&cz<0;
-    ground(green?'grass':'pavement',cx,cz,132,132,.20,green?0xd1cd99:0xe6e1d5,green?10:5);
+    ground(green?'grass':'pavement',cx,cz,132,132,.20,green?0xd1cd99:(di===4||di===6?0xb4b1a5:0xd7cdb9),green?10:5);
     // Concrete kerbs, storm grates and shaded five-foot ways separate foot traffic from the carriageway.
     for(const side of [-1,1]){
       box(cx,.18,cz+side*66,132,.36,.34,0xaaaba0);
@@ -241,11 +352,51 @@ export function buildKL(world,root){
         tower(cx+side*(29+rand()*3),cz+(rand()-.5)*52,w,d,h,urban&&rand()>.30?0:Math.floor(rand()*4));
       }
     }
+    if(urban || !near){
+      // Street-facing podiums occupy the setback between the tower plots and the pavement.
+      // Keep the front row continuous but break the roofline at the service lane.
+      for(const side of [-1,1]){
+        const px=cx+side*18,pz=cz+side*51,w=54+(Math.abs(i+j)%3)*6,d=18,h=6.2;
+        cityWall(px,pz,w,d,h,2,0xe0e1da);roof(px,pz,w,d,h+.03);wall(px,pz,w,d,h);
+        box(px,h+.26,pz+side*d/2,w+.4,.49,.85,0xc1bdae);
+        if(near){
+          box(px,3.9,pz+side*(d*.5+1.1),w*.89,.22,2.6,0xa9b8b9);
+          for(const off of [-.37,0,.37])box(px+w*off,1.95,pz+side*(d*.5+2),.24,3.9,.24,iron);
+        }
+      }
+    }
+    if(urban){
+      for(const side of [-1,1]){
+        const px=cx+side*55,pz=cz-side*19;
+        const levels=10+((i+5)*7+(j+5)*3)%17;
+        cityWall(px,pz,16,37,levels,1,0xc6d2d2);
+        roof(px,pz,16,37,levels+.03);wall(px,pz,16,37,levels);
+        ground('grass',px,cz+side*9,11,13,.24,0x9daa79,4);
+        if(near){
+          tree(px+2,cz+side*9,1.1);tree(px-2,cz+side*13,.8);
+          for(let h=4;h<levels;h+=4.4)box(px+side*8,h,pz,.65,.33,36.6,0xa6b1aa);
+        }
+      }
+    }
     for(const side of [-1,1]){
       tree(cx+side*54,cz-61,.89+rand()*.32,!(id==='titiwangsa')&&rand()<.44);
       if(near && rand()<.72)put('car',cx+side*24,.18,cz-69,1,1,1,pick([0xa3adaa,0xa64742,0xd2cfc2,0x52646e]),side>0?Math.PI:0);
     }
     if(near){
+      if((di===4||di===6||di===0) && Math.abs(x)<365 && Math.abs(z)<365){
+        // Stop bars, signal heads and shaded bus shelters at selected junctions.
+        box(x+6.5,.23,z-15,11,.035,.45,0xd4d0bd);
+        put('pole',x+14.8,3.6,z-15,.16,7.2,.16,iron);
+        box(x+11.1,7.05,z-15,7.7,.22,.24,iron);
+        box(x+7.6,6.2,z-15,.62,1.7,.48,0x34423f);
+        put('dial',x+7.6,6.65,z-15.26,.17,.17,.08,0xbc5a48);
+        if((i+j)%2===0){
+          box(x+18,3.6,z+53,4.6,.27,11.8,0xa5ada5);
+          pane(x+19.8,1.85,z+53,.12,3.45,10.8,0x768d8d);
+          for(const off of [-4.7,0,4.7])box(x+19.9,1.82,z+53+off,.19,3.5,.2,iron);
+          box(x+18.6,.9,z+53,1.1,.26,8.6,0x816f5c);
+        }
+      }
       const px=x+16.2,pz=z+19;
       put('pole',px,4.4,pz,.16,8.8,.16,iron);
       box(px-1.24,8.9,pz,2.75,.17,.20,iron);box(px-2.75,8.81,pz,.93,.17,.37,0xd3cdb1);
@@ -257,7 +408,27 @@ export function buildKL(world,root){
     const a=i*2.399+.23*rand(),r=800+rand()*150,x=r*Math.cos(a),z=r*Math.sin(a);
     tower(x,z,21+rand()*28,20+rand()*30,24+rand()**2*134,rand()<.53?0:1,true);
   }
-  const props={put,box,wall,sign,beam,ground,lake,tree,facade};
+  // Project the Merdeka precinct into the same compass frame as the valley,
+  // compressing its distance onto the outer skyline beyond the playable streets.
+  const klccFrame=valleyFrame('klcc');
+  const de=klccFrame.east[2]-1260-frame.east[2],ds=klccFrame.south[2]+1780-frame.south[2];
+  const vx=frame.east[0]*de+frame.south[0]*ds,vz=frame.east[1]*de+frame.south[1]*ds;
+  const distance=Math.hypot(vx,vz),mx118=vx/distance*962,mz118=vz/distance*962;
+  const ring118=(y,r,shift,turn)=>Array.from({length:8},(_,i)=>{
+    const a=i*Math.PI/4+turn;return [mx118+shift+Math.cos(a)*r,y,mz118+Math.sin(a)*r*.82];
+  });
+  let lower=ring118(0,33,0,0);
+  for(const [y,r,shift,turn] of [[113,34,-2,.12],[221,29,3,-.06],[271,19,8,.1],[299,5,16,0]]){
+    const upper=ring118(y,r,shift,turn);
+    for(let i=0;i<8;i++){
+      const next=(i+1)%8,a=lower[next],b=lower[i],c=upper[i],d=upper[next];
+      facades[0].quad([a,b,c,d],[[0,a[1]/30],[1,b[1]/30],[1,c[1]/30],[0,d[1]/30]],i%3===0?0x93b7c5:0xc0d4d8);
+      beam(a,c,.62,.62,0x99b3bc);
+    }
+    lower=upper;
+  }
+  put('spire',mx118+16,332,mz118,2.1,66,2.1,0xbfc7c8);
+  const props={put,box,wall,sign,beam,ground,ribbon,lake,tree,facade,cityWall,roof};
   if(id!=='klcc'){
     const [x,z]=frame.twins;twinTowers(props,x,z,.73,false);
   }
@@ -269,6 +440,7 @@ export function buildKL(world,root){
   for(const h of [176,182,188])put('pole',mx,h,mz,16.1,.95,16.1,0xc4c2b3);
   put('pole',mx,201,mz,2.3,27,2.3,0xaca79e);put('spire',mx,229,mz,1.5,32,1.5,0xb5aaa0);
   districtLandmark(props,id);
+  if(id==='klcc')buildPark(props);
   const localNames=['BRICKFIELDS','PASAR SENI','DATARAN MERDEKA','KAMPUNG BARU','BUKIT BINTANG','TITIWANGSA','KLCC'];
   for(const i of [1,3,6]){
     const [x,z]=route.pts[i];
@@ -278,13 +450,15 @@ export function buildKL(world,root){
     }
   }
   for(const [name,f] of Object.entries(floors))f.finish(root,name,false);
+  cityFaces.finish(root,'吉隆坡商業立面');
   streetFaces.finish(root,'吉隆坡街屋立面');
   facades.forEach((f,i)=>f.finish(root,'frontage-'+i));
   for(const [name,b] of batches){
     if(!b.matrices.length){if(b.owned)b.geo.dispose();if(name!=='tree')b.material.dispose();continue;}
     const m=new THREE.InstancedMesh(b.geo,b.material,b.matrices.length);
     b.matrices.forEach((mat,i)=>{m.setMatrixAt(i,mat);m.setColorAt(i,col.setHex(b.colors[i]));});
-    m.name=name;m.receiveShadow=true;m.castShadow=name!=='paint';m.userData.fieldGeometry=b.owned;m.userData.fieldMaterial=name!=='tree';
+    m.name=name;m.receiveShadow=true;m.castShadow=name!=='paint'&&name!=='jet';
+    if(b.onRender)m.onBeforeRender=b.onRender;m.userData.fieldGeometry=b.owned;m.userData.fieldMaterial=name!=='tree';
     if(name==='tree'){m.customDepthMaterial=world.fieldTreeDepth;m.userData.fieldTree=true;m.visible=!!world.fieldFoliageReady;}
     m.computeBoundingSphere();root.add(m);
   }
@@ -292,7 +466,7 @@ export function buildKL(world,root){
   if(water && world.renderer){
     water.visible=false;
     try{
-      world.klReflections=world.captureCarEnvironment(new THREE.Vector3(45,2,78));
+      world.klReflections=world.captureCarEnvironment(id==='klcc'?new THREE.Vector3(162,2,148):new THREE.Vector3(45,2,78));
       water.material.envMap=world.klReflections.texture;water.material.envMapIntensity=1.3;
     }finally{water.visible=true;}
   }

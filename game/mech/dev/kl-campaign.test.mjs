@@ -32,3 +32,96 @@ test('all seven Kuala Lumpur routes have seven reachable sectors and a convoy th
     world.klConvoy.reset(0);fleet.getMatrixAt(0,m);assert.ok(m.equals(start));
   }
 });
+
+test('command mechs patrol open ground or air in each district and the park approach stays driveable',()=>{
+  for(const stage of prepareStages(KL_STAGES)){
+    const world=Object.create(World.prototype),root=new Group(),route=stage.route;
+    Object.assign(world,{A:{},fieldRoute:route,height:()=>0,boxes:[],grid:new Map(),cellSize:60});
+    buildKL(world,root);
+    const signals=stage.enc.secs.flatMap(sec=>sec.posts??[]).filter(p=>p.call);
+    assert.ok(signals.length,stage.name);
+    for(const p of signals){
+      assert.ok(p.call.wave.length>0 && p.call.after>4);
+      for(const n of [-1,-.5,0,.5,1]){
+        const pos=new Vector3(p.x+(p.slide||0)*n,p.y||0,p.z+(p.travelZ||0)*n);
+        assert.ok(!world.collide(pos,2,pos.y),p.name+' obstructed at '+pos.toArray());
+      }
+    }
+    if(route.district==='klcc'){
+      assert.ok(root.getObjectByName('tasik').isMesh);
+      assert.equal(root.getObjectByName('jet').count,30);
+      assert.ok(root.getObjectByName('吉隆坡商業立面').geometry.index.count>1000);
+      const fleet=root.getObjectByName('末班車隊'),matrix=new Matrix4(),pos=new Vector3();
+      for(let i=0;i<450;i++){
+        world.klConvoy.update(.5,7,true);
+        for(let j=0;j<4;j++){
+          fleet.getMatrixAt(j,matrix);pos.setFromMatrixPosition(matrix);
+          assert.ok(!world.collide(pos,1.4,0),'bus intersects a building at '+pos.toArray());
+        }
+      }
+    }
+  }
+});
+
+test('two radio operators can both be silenced, or the survivor makes exactly one reserve call',async()=>{
+  const {Encounter}=await import('../encounter.js');
+  const sector=prepareStages(KL_STAGES)[1].enc.secs.find(s=>s.posts?.length===2);
+  const setup=()=>{
+    const sent=[],enc=Object.create(Encounter.prototype);
+    Object.assign(enc,{dispatchers:sector.posts.map(station=>({label:station.name,frontActor:{station}})),state:'move',fightT:0,
+      C:{lines(){},note(){}},reinforce:wave=>sent.push(wave)});
+    return {enc,sent};
+  };
+  for(const first of [0,1]){
+    const {enc,sent}=setup(),other=1-first;
+    enc.dispatchers[first].dead=true;enc.updateDispatch();
+    enc.state='fight';enc.updateDispatch();
+    enc.fightT=3.9;enc.updateDispatch();assert.equal(sent.length,0);
+    enc.fightT=4;enc.updateDispatch();enc.updateDispatch();assert.deepEqual(sent,[sector.posts[other].call.wave]);
+  }
+  const {enc,sent}=setup();
+  enc.dispatchers.forEach(e=>e.dead=true);enc.state='fight';enc.fightT=30;enc.updateDispatch();assert.equal(sent.length,0);
+  const overdue=setup();overdue.enc.state='fight';overdue.enc.fightT=40;overdue.enc.updateDispatch();assert.equal(overdue.sent.length,2);
+});
+
+test('the two bus diversions use distinct streets and opposition, then rejoin clear of buildings',()=>{
+  for(const stage of KL_STAGES.filter(s=>s.route.fork)){
+    const world=Object.create(World.prototype),root=new Group(),route=stage.route,fork=route.fork;
+    Object.assign(world,{A:{},fieldRoute:route,height:()=>0,boxes:[],grid:new Map(),cellSize:60});
+    buildKL(world,root);
+    const convoy=world.klConvoy,fleet=root.getObjectByName('末班車隊'),m=new Matrix4(),pos=new Vector3(),ends=[];
+    assert.equal(convoy.gates.length,2);
+    for(const detour of [false,true]){
+      const course=convoy.setCourse(detour);
+      assert.deepEqual(course.pts[fork.via],detour?fork.alternate:route.pts[fork.via]);
+      assert.equal(course.secs[fork.sector].amb,detour?fork.amb:route.secs[fork.sector].amb);
+      convoy.reset(fork.sector);
+      let nearest=Infinity;
+      for(let i=0;i<200;i++){
+        convoy.update(.35,fork.sector+1,false);
+        for(let bus=0;bus<4;bus++){
+          fleet.getMatrixAt(bus,m);pos.setFromMatrixPosition(m);
+          assert.ok(Number.isFinite(pos.x) && !world.collide(pos,1.4,0),stage.name+' bus at '+pos.toArray());
+          const [x,z]=course.pts[fork.via];nearest=Math.min(nearest,Math.hypot(pos.x-x,pos.z-z));
+        }
+      }
+      assert.ok(nearest<14);
+      convoy.reset(fork.sector+3);fleet.getMatrixAt(0,m);ends.push(m.clone());
+    }
+    assert.deepEqual(ends[0].elements,ends[1].elements);
+  }
+});
+
+test('KL street flankers enter on opposite ground lanes and pick the open lane if one is blocked',async()=>{
+  const {Encounter}=await import('../encounter.js');
+  const stage=prepareStages(KL_STAGES)[0],enc=Object.create(Encounter.prototype);
+  const world={height:()=>0,collide:()=>false};
+  Object.assign(enc,{E:stage.enc,sec:0,C:{def:stage,world,player:{pos:new Vector3(-480,0,-160)}}});
+  const v=enc.E.pts[enc.cur.at];
+  const side=k=>enc.pSide({k,kind:'grunt'},enc.cur.s,v);
+  assert.equal(side(0).ground,true);assert.equal(side(0).z-v.z,v.z-side(1).z);
+  world.collide=p=>p.z<v.z;
+  assert.ok(side(0).z>v.z);
+  world.collide=()=>true;
+  assert.equal(side(0),null);
+});

@@ -11,6 +11,15 @@ export function twinTowers(p,x,z,k=1,near=true){
       for(let y=low+2;y<high;y+=near?3.6:9)put('star',cx,y*k,cz,(r+.53)*k,(near?.88:1.3)*k,(r+.53)*k,steel);
       put('star',cx,high*k,cz,(r+.25)*k,1.1*k,(r+.25)*k,steel);
     }
+    // The round annex breaks the silhouette below the crown; the metal banding
+    // follows both volumes instead of ending on a single flat tower face.
+    const ux=cx-side*12.2*k,uz=cz+side*8.4*k;
+    for(const [lo,hi,r] of [[15,147,11],[147,190,9.1],[190,219,6.5]]){
+      put('pole',ux,(lo+hi)*k/2,uz,r*k,(hi-lo)*k,r*k,glass);
+      for(let y=lo+2;y<hi;y+=near?4.4:12)put('pole',ux,y*k,uz,(r+.2)*k,.71*k,(r+.2)*k,steel);
+    }
+    for(const [y,r,h] of [[324,6,3.1],[331,5,1.8],[338,3.5,1.2],[347,2.4,.8]])
+      put('pole',cx,y*k,cz,r*k,h*k,r*k,steel);
     put('spire',cx,341*k,cz,5.6*k,21*k,5.6*k,steel);
     put('pole',cx,357*k,cz,.68*k,14*k,.68*k,steel);
     if(near)wall(cx,cz,36*k,38*k,330*k);
@@ -112,7 +121,14 @@ export function districtLandmark(p,id){
       const a=outline[i],b=outline[(i+1)%outline.length];
       beam([a[0],.45,a[1]],[b[0],.45,b[1]],4.1,.42,0xbba988);
     }
+    const path=outline.map(([x,z])=>[45+(x-45)*1.055,78+(z-78)*1.055]);
+    p.ribbon('road',[...path,path[0]],3.8,.37,0xb69d7d,4);
     box(-111,.9,172,37,1.1,6,0x957e5c);
+    for(let i=0;i<20;i++)box(-128+i*1.75,1.47,172,.13,.04,5.9,0x635646);
+    for(let i=0;i<outline.length;i+=3){
+      const [x,z]=outline[i];
+      for(let j=0;j<4;j++)put('frond',x+j*.63,.49,z,.28,.55,.32,0x80935c,i+j);
+    }
     for(let i=0;i<outline.length;i+=2){
       const [a,b]=outline[i],x=45+(a-45)*1.10,z=78+(b-78)*1.10;
       p.tree(x,z,1.4+.43*Math.sin(i*2.43),i%6===0);

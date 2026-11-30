@@ -585,6 +585,24 @@ export class HUD {
       this.sk('rd', a, 1.8);
       this.text('!', p.x, p.y + 2 * s, 13, 'rd', a, 'center', 700);
     }
+    const convoy=EN.C?.world?.klConvoy;
+    if (convoy?.fork?.sector === EN.sec && EN.state === 'move' && EN.course === undefined) {
+      this.text('選擇街口・車隊跟隨', W / 2, y + this.fontSize(15) + 5, 15, 'am', 1, 'center', 700, SANS);
+      for (const gate of convoy.gates) {
+        const at = this.proj(_o.set(gate.x, 10, gate.z), {});
+        if (!at.front || at.x < 65 || at.x > W - 65 || at.y < 35 || at.y > H - 40)
+          this.edgeMark(at, 'am', gate.name, W, H);
+        else this.text('◇ '+gate.name, at.x, at.y, 16, 'am', 1, 'center', 700, SANS);
+      }
+    }
+    if (EN.dispatchers?.length > 1) {
+      for (const contact of EN.dispatchers) {
+        if (contact.dead || contact.frontActor.dispatched) continue;
+        const at = this.proj(contact.chest(_o), {});
+        if (at.front && at.x > 60 && at.x < W - 60 && at.y > 60 && at.y < H - 60)
+          this.text(contact.label + '・' + contact.frontActor.station.call.unit, at.x, at.y - 25 * s, 13, 'am', .95, 'center', 700, SANS);
+      }
+    }
     if (!EN.wp) return;
     if (!front && hl == null && !(EN.tg && EN.tg.length && EN.state === 'fight')) this.text(`${EN.deviceHint || '前進 ▶'} ${Math.round(EN.dist)}m`, W / 2, y, 15, 'cy', 0.8 + 0.2 * Math.sin(this.t * 4), 'center', 700, SANS);
     if (scoped) return;

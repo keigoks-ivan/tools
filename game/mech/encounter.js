@@ -43,7 +43,7 @@ export function parse(R, n) {
   const secs = R.secs.map((c, i) => {
     const a = P[c.at - 1], b = P[c.at], d = P[c.at + 1];
     const turn = !!d && Math.abs((b.x - a.x) * (d.z - b.z) - (b.z - a.z) * (d.x - b.x)) > 1;
-    return { i, at: c.at, s: b.s, turn, tip: c.tip, posts:c.posts, strike:c.strike, releaseFerry:c.releaseFerry, last: i === N - 1, trig: i === N - 1 ? R.fin : 58, pre: L(c.pre), waves: [c.amb, c.amb2, c.amb3].filter(Boolean).map(L),
+    return { i, at: c.at, s: b.s, turn, tip: c.tip, posts:c.posts?.map(p=>p.call ? {...p,call:{...p.call,wave:L(p.call.wave)}} : p), strike:c.strike, releaseFerry:c.releaseFerry, last: i === N - 1, trig: i === N - 1 ? R.fin : 58, pre: L(c.pre), waves: [c.amb, c.amb2, c.amb3].filter(Boolean).map(L),
       go: c.go, lines: c.lines, talkClear: c.clear, hold: c.hold, gap: c.gap, waveGap: c.waveGap,
       boss: c.boss ? { ...c.boss, halfWave: L(c.boss.halfWave), lowWave: L(c.boss.lowWave) } : null,
       beats: (c.beats || []).map(b => ({ ...b, spawn: L(b.spawn) })), targets: c.targets };
@@ -302,6 +302,12 @@ export class Encounter {
   constructor(C, E, from = 0) {
     this.C = C; this.E = E; this.N = E.secs.length;
     this.sec = clamp(from, 0, this.N - 1);
+    const convoy=C.world?.klConvoy;
+    this.course=from>0 ? C.cp?.klCourse : undefined;
+    if(convoy?.fork){
+      const route=convoy.setCourse(this.course===1);
+      if(this.course===1)this.E=parse(route,E.n);
+    }
     this.state = 'idle'; this.beat = 0; this.beatT = 0; this.clrT = 0; this.t = 0;
     this.prog = this.sec ? E.secs[this.sec - 1].s : 0;   // 沿路線推進了幾公尺（只增不減）
     this.queue = []; this.warn = []; this.mine = []; this.used = new Set();
@@ -361,8 +367,18 @@ export class Encounter {
 
   // 每幀（戰鬥階段）：回傳 true＝最後一區也清完了
   update(dt) {
-    const C = this.C, E = this.E, p = C.player.pos, c = this.cur;
+    const C=this.C,p=C.player.pos,convoy=C.world?.klConvoy;
     if (C.dead || this.state === 'done') return false;
+    if(this.state==='move' && convoy?.fork?.sector===this.sec && this.course===undefined){
+      const choice=convoy.gates.findIndex(g=>Math.hypot(p.x-g.x,p.z-g.z)<28);
+      if(choice>=0){
+        this.course=choice;
+        const route=convoy.setCourse(choice===1);
+        if(choice===1)this.E=parse(route,this.E.n);
+        C.lines([['莉娜・末班車司機','收到，四輛都走'+convoy.gates[choice].name+'。']],true);
+      }
+    }
+    const E=this.E,c=this.cur;
     if (this.front) return this.front.update(dt);
     if (this.training) {
       if (this.training.update(dt)) this.endTraining();
@@ -372,6 +388,7 @@ export class Encounter {
     const pr = project(E, p.x, p.z, this.prog - 40, this.prog + 260);
     if (pr && pr.d < 90) this.prog = Math.max(this.prog, pr.s);
     if (c.posts || c.boss?.post) this.updatePosts(dt);
+    if (this.dispatchers?.length) this.updateDispatch();
     this.updQueue(dt);
     const live = this.alive() + this.queue.length;
     if (live > this.peak) this.peak = live;
@@ -492,7 +509,11 @@ export class Encounter {
       return { ...t, b };
     }).filter(t => t.b);
     if(c.boss?.post)this.spawnPost(c.boss,c.boss.post);
-    for(const post of c.posts || [])this.spawnPost(post,post);
+    this.dispatchers = null;
+    for(const post of c.posts || []){
+      const actor=this.spawnPost(post,post);
+      if(post.call)(this.dispatchers??=[]).push(actor);
+    }
     const cnt = {};
     for (const o of c.pre) {
       cnt[o.where] = (cnt[o.where] ?? -1) + 1;
@@ -515,6 +536,26 @@ export class Encounter {
       this.bossE=C.boss=e;
     }
     this.mine.push(e);
+    return e;
+  }
+  updateDispatch() {
+    const flight=this.dispatchers;
+    const partnerLost=flight.length>1 && flight.some(e=>e.dead);
+    for(const e of flight){
+      const state=e.frontActor,call=state.station.call;
+      if(state.dispatched)continue;
+      if(e.dead){
+        state.dispatched=true;
+        this.C.note(e.label+'失聯・取消'+call.unit,'gr');
+      }else if(this.state==='fight'){
+        // A surviving partner starts its hand-off when the first set goes silent.
+        if(partnerLost && state.callAt===undefined)state.callAt=this.fightT+4;
+        if(this.fightT<Math.min(call.after,state.callAt??Infinity))continue;
+        state.dispatched=true;
+        this.reinforce(call.wave);
+        this.C.lines([['調度台',e.label+'已送出呼叫，'+call.unit+'正在進場。']],true);
+      }
+    }
   }
   updatePosts(dt) {
     const C=this.C, p=C.player.pos;
@@ -526,12 +567,12 @@ export class Encounter {
       if(post.air)e.thrust=stopped?.15:.60;
       const t=state.age+=dt*(stopped?.21:1)*(e.stagT>0?.25:1);
       const speed=post.air?.18:.14;
-      const x=post.x+(post.slide||0)*Math.sin(t*speed), y=post.air?post.y+2.8*Math.sin(t*.37):e.pos.y;
-      e.vel.set((x-e.pos.x)/Math.max(dt,.001),(y-e.pos.y)/Math.max(dt,.001),post.mobile?(post.z-e.pos.z)/Math.max(dt,.001):0);
-      e.pos.set(x,y,post.z);
+      const x=post.x+(post.slide||0)*Math.sin(t*speed), z=post.z+(post.travelZ||0)*Math.sin(t*speed), y=post.air?post.y+2.8*Math.sin(t*.37):e.pos.y;
+      e.vel.set((x-e.pos.x)/Math.max(dt,.001),(y-e.pos.y)/Math.max(dt,.001),(post.mobile||post.travelZ)?(z-e.pos.z)/Math.max(dt,.001):0);
+      e.pos.set(x,y,z);
       // The flying ace turns to present its flank between volleys, exposing its rear module.
       const bank=post.air&&!stopped ? Math.sin(t*speed)*1.6 : 0;
-      e.face=Math.atan2(p.x-x,p.z-post.z)+bank;
+      e.face=Math.atan2(p.x-x,p.z-z)+bank;
       const aim=_u.copy(p);aim.y+=12;
       if((state.scan-=dt)<=0){state.scan=.32;e.los=C.world.raycast(e.chest(_t),aim,null)<0;}
       e.m.animate(dt,{vel:e.vel,grounded:e.grounded,thrust:e.thrust,boost:0,torsoYaw:e.face,aim:Math.abs(bank)>.8?null:aim,groundAt:e.groundAt,stagger:e.stagT,brace:e.fireCd<.9?.7:0});
@@ -574,12 +615,16 @@ export class Encounter {
     if ([].concat(E.cp).includes(this.sec)) {
       const q = pointAt(E, c.s + 5);
       const surface=C.def.battlefield==='tokyo' && q.z>116 ? {y:C.world.support(q.x,q.z,1,3)} : {};
-      C.cp = { sec: this.sec, x: q.x, z: q.z, ...surface, yaw: Math.atan2(q.dx, q.dz), stats: JSON.parse(JSON.stringify(C.stats)), used: 0 };
+      C.cp = { sec: this.sec, ...(this.course===undefined?{}:{klCourse:this.course}), x: q.x, z: q.z, ...surface, yaw: Math.atan2(q.dx, q.dz), stats: JSON.parse(JSON.stringify(C.stats)), used: 0 };
       C.events.push({ t: 0.9, fn: () => C.note('CHECKPOINT　檢查點', 'am') });
     }
     C.events.push({ t: 1.8, fn: () => C.note('前進 ▶', 'cy') });
     this.stock();
     C.lines(this.cur.go);
+    const convoy=C.world?.klConvoy;
+    if(convoy?.fork?.sector===this.sec){
+      C.lines([['阿迪・調度員','前面分路。開進'+convoy.fork.street+'或'+convoy.fork.detour+'的指標，車隊跟你。']],true);
+    }
     return false;
   }
 
@@ -613,7 +658,27 @@ export class Encounter {
     return { x: pt.x, z: pt.z, tx: pt.x - pt.dx * 60, tz: pt.z - pt.dz * 60 };
   }
   pSide(q, base, V) {
-    const p = this.C.player.pos, gi = Math.round(V.x / NODE), gj = Math.round(V.z / NODE);
+    const p = this.C.player.pos;
+    if(this.C.def.battlefield==='kl'){
+      // KL has 160 m blocks and no Kobe roadblocks. Find an open side street
+      // through the real collision grid rather than dropping the flankers vertically.
+      if(Math.abs(V.x-Math.round(V.x/160)*160)>2 || Math.abs(V.z-Math.round(V.z/160)*160)>2)return null;
+      const start=this.E.pts[this.cur.at-1],dx=V.x-start.x,dz=V.z-start.z,length=Math.hypot(dx,dz);
+      const world=this.C.world;
+      for(const side of q.k%2 ? [-1,1] : [1,-1]){
+        const distance=48+11*Math.floor(q.k/2),ux=side*dz/length,uz=-side*dx/length;
+        const x=V.x+distance*ux,z=V.z+distance*uz;
+        if(Math.hypot(x-p.x,z-p.z)<32)continue;
+        let clear=true;
+        for(let step=6;step<=distance;step+=6){
+          _t.set(V.x+ux*step,0,V.z+uz*step);_t.y=world.height(_t.x,_t.z);
+          if(world.collide(_t,3,_t.y)){clear=false;break;}
+        }
+        if(clear)return {x,z,y:world.height(x,z),tx:V.x,tz:V.z,ground:true,how:'side'};
+      }
+      return null;
+    }
+    const gi = Math.round(V.x / NODE), gj = Math.round(V.z / NODE);
     if (Math.abs(V.x - gi * NODE) > 1 || Math.abs(V.z - gj * NODE) > 1 || Math.hypot(p.x - V.x, p.z - V.z) < 40) return null;
     const bs = [];
     for (const b of this.E.bars) {
@@ -807,9 +872,15 @@ export class Encounter {
     const move = this.state === 'move' || this.state === 'idle';
     const priority=c?.strike && this.state==='fight' && this.bossE && !this.bossE.dead ? this.bossE : null;
     this.deviceHint=priority ? '摧毀'+priority.bossName : '';
+    const signal=this.dispatchers?.find(e=>!e.dead && !e.frontActor.dispatched);
     const lookout=c?.posts && this.mine.find(e=>e.frontActor?.station && !e.dead);
-    const ranged=priority || (this.bossE?.frontActor?.station && !this.bossE.dead ? this.bossE : lookout);
+    const ranged=signal || priority || (this.bossE?.frontActor?.station && !this.bossE.dead ? this.bossE : lookout);
     if(ranged){this.strikeMarker??=new THREE.Vector3();this.deviceHint='擊破'+ranged.label;}
+    if(signal){
+      const state=signal.frontActor,call=state.station.call;
+      const remaining=Math.ceil(Math.max(0,Math.min(call.after,state.callAt??Infinity)-this.fightT));
+      this.deviceHint=signal.label+'・截斷'+call.unit+(this.state==='fight'?' '+remaining+'s':'');
+    }
     const target=this.training?.marker || this.front?.marker || (ranged && ranged.chest(this.strikeMarker));
     this.wp = target || (move && wp && !this.front ? { x: wp.x, y: w.height(wp.x, wp.z) + 38, z: wp.z } : null);
     this.dist = target ? C.player.pos.distanceTo(target) : c ? Math.max(0, c.s - this.prog) : 0;
