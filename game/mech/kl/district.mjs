@@ -176,7 +176,7 @@ export function buildKL(world,root){
     const g=new THREE.ShapeGeometry(s).rotateX(-Math.PI/2).translate(0,level,0);
     const m=new THREE.Mesh(g,standard(.16,.48,{color,normalMap:world.A?.asphN??null,normalScale:new THREE.Vector2(.10,.19)}));
     const uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)/22,uv.getY(i)/11);
-    m.name=name;m.receiveShadow=true;m.userData.fieldGeometry=m.userData.fieldMaterial=true;root.add(m);
+    m.name=name;m.receiveShadow=true;m.userData.fieldGeometry=m.userData.fieldMaterial=true;root.add(m);return m;
   }
   function tree(x,z,k=1,palm=false){
     const angle=rand()*6.28;
@@ -259,7 +259,7 @@ export function buildKL(world,root){
       }
       box(x+w*.30,4.9,front+side*.53,1.05,.72,.65,0xa6aaa0);
     }
-    if(signs.length<(id==='penang'?12:24) && rand()<.11)sign(pick(business),x,4.37,front+side*.45,side>0?0:Math.PI,w*.84);
+    if(signs.length<24 && rand()<.11)sign(pick(business),x,4.37,front+side*.45,side>0?0:Math.PI,w*.84);
   }
   function village(x,z,k){
     const h=4.3*k,w=9.4*k,d=13*k,base=1.48*k;
@@ -335,10 +335,7 @@ export function buildKL(world,root){
         for(let j=0;j<8;j++)box(cx+side*35-.73+j*.2,.195,cz-66.8,.054,.035,.45,iron);
       }
     }
-    if(id==='penang'){
-      if(x<160 && Math.abs(cz)<550){tree(cx+13,cz+18,1.1);tree(cx-37,cz,1.2);}
-      continue;
-    }
+    if(id==='penang')continue;
     if(landmarkBlock(cx,cz))continue;
     const urban=id==='klcc'||id==='bintang',near=Math.abs(cx)<515 && Math.abs(cz)<515;
     if(id==='kampung'&&near){
@@ -409,9 +406,10 @@ export function buildKL(world,root){
       for(let f=-4;f<=4;f++)put('paint',x+f*1.15,.20,z+11,.55,.035,3.1,0xd6d3c1);
     }
   }
-  const props={put,box,wall,sign,beam,ground,ribbon,lake,tree,facade,cityWall,roof,shophouse,village,panel};
+  const props={put,box,wall,sign,beam,ground,ribbon,lake,tree,facade,cityWall,roof,panel,towerFaces:cityFaces};
+  let tide;
   if(id==='penang'){
-    buildPenang(props);
+    tide=buildPenang(props,world,root);
   }else{
     // Distance is compressed, but the low roofs and the skyline stay on separate depth planes.
     for(let i=0;i<102;i++){
@@ -481,5 +479,5 @@ export function buildKL(world,root){
     }finally{water.visible=true;}
   }
   world.klSigns=signAtlas(root,signs);
-  world.klConvoy=createConvoy(root,route,id==='penang'?createFerries(root):null);
+  world.klConvoy=createConvoy(root,route,id==='penang'?createFerries(root,tide):null);
 }

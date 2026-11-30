@@ -18,15 +18,23 @@ for(const [key,[e,n,x,z]] of Object.entries(centres)){
 }
 export function valleyFrame(district){return frames[district]||frames.brickfields;}
 export async function loadValley(){
-  const response=await fetch(new URL('./valley.bin',import.meta.url));
+  // The island grid is centred on George Town (5.413 N, 100.336 E). Samples
+  // from Mapzen Terrarium z10/796–797/496 are spaced 410 m, in 4 m height steps.
+  const [response,island]=await Promise.all([
+    fetch(new URL('./valley.bin',import.meta.url)),
+    fetch(new URL('./penang-relief.bin',import.meta.url)).then(async r=>r.ok?new Uint8Array(await r.arrayBuffer()):null).catch(()=>null)
+  ]);
   if(!response.ok)throw Error('吉隆坡高程載入失敗');
   const data=new DataView(await response.arrayBuffer());
   if(data.byteLength!==113*113*2)throw Error('吉隆坡高程格式錯誤');
   const sample=(x,y)=>data.getInt16(2*(y*113+x),true);
   return (x,z,district)=>{
     if(district==='penang'){
-      const inland=Math.max(0,Math.min(1,(-x-620)/950));
-      return inland*(170+78*Math.cos(z/470)+49*Math.sin(x/280+z/210));
+      if(x>=0 || island?.length!==51*101)return 0;
+      const u=Math.max(0,Math.min(49.999,(x+5000)/100)),v=Math.max(0,Math.min(99.999,(z+5000)/100));
+      const i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j,k=j*51+i;
+      const elevation=(island[k]*(1-a)+island[k+1]*a)*(1-b)+(island[k+51]*(1-a)+island[k+52]*a)*b;
+      return Math.max(0,elevation*4-8)*.47;
     }
     const f=valleyFrame(district);
     const coord=row=>Math.max(0,Math.min(111.9999,(row[0]*x+row[1]*z+row[2])/200));
@@ -51,6 +59,11 @@ export function valleySurface(A){
       float border=smoothstep(.445,.50,max(abs(uv.x-.5),abs(uv.y-.5)));
       vec3 turf=texture2D(map,vMapUv).rgb;
       vec3 canopy=mix(vec3(.036,.080,.049),vec3(.082,.138,.074),turf.g);
+      if(coast>.5){
+        float ridge=texture2D(map,vMapUv*.039).g;
+        float crowns=texture2D(map,vMapUv*.19+ridge*.08).r;
+        canopy=mix(vec3(.020,.063,.045),vec3(.14,.235,.119),clamp((ridge*.68+crowns*.55-.22)*2.,0.,1.));
+      }
       region=mix(region,canopy,max(border,smoothstep(.64,.95,min(region.r,min(region.g,region.b)))));
       float transition=smoothstep(615.,860.,max(abs(groundXZ.x),abs(groundXZ.y)));
       diffuseColor.rgb*=mix(turf*vec3(.77,.86,.66),mix(region*1.32,canopy,coast),transition);

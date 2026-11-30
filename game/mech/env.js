@@ -1260,9 +1260,11 @@ export class World {
       terrainUniforms.battlefield.value=F.mode;
       terrainUniforms.hillside.value=profile==='hillside' ? 1 : 0;
     }
-    this.scene.fog.density = F.mode ? profile === 'kl' ? .00046 : profile === 'tokyo' ? .00032 : profile === 'landing' ? .00024 : profile === 'forest' ? .00018 : profile === 'hillside' ? .00069 : .00012 : .00024;
+    const penang=profile==='kl' && route.district==='penang';
+    this.scene.fog.density = F.mode ? profile === 'kl' ? (penang ? .00034 : .00046) : profile === 'tokyo' ? .00032 : profile === 'landing' ? .00024 : profile === 'forest' ? .00018 : profile === 'hillside' ? .00069 : .00012 : .00024;
     this.scene.environmentIntensity=profile==='landing'?.57:F.mode?.43:.7;
-    if(profile==='kl')this.lightDir.set(-.54,.83,-.36).normalize();
+    if(penang)this.lightDir.set(.72,.63,-.45).normalize();
+    else if(profile==='kl')this.lightDir.set(-.54,.83,-.36).normalize();
     else if(profile==='landing')this.lightDir.set(.45,.43,-.78).normalize();
     else if(profile==='hillside')this.lightDir.set(-.53,.77,-.54).normalize();
     else if(F.mode) {
