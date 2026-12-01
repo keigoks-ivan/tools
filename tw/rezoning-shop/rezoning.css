@@ -1,0 +1,38 @@
+/* 重劃區店面比較頁：疊在 ../qingpu-shop/qingpu.css 之上，只放這頁多出來的東西。
+   青埔固定藍 #2563eb（實線）、林口固定橘棕 #c2410c（虛線）。 */
+.rz { --cq: #2563eb; --cl: #c2410c; overflow-x: clip; }
+.rz-claim { font-size: 20px; line-height: 1.6; font-weight: 700; color: var(--ink, #211d18); margin: 4px 0 14px; max-width: 40em; }
+.rz-legend { display: flex; gap: 18px; font-size: 13px; margin: 6px 0 8px; color: var(--ink2, #4a3f36); }
+.rz-legend .lg { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
+.rz-legend .lg i { display: inline-block; width: 30px; height: 0; border-top: 3px solid var(--cq); }
+.rz-legend .lg.l i { border-top: 3px dashed var(--cl); }
+.rz-legend .lg.q { color: var(--cq); }
+.rz-legend .lg.l { color: var(--cl); }
+.rz-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 6px 0 22px; }
+.rz-card { background: #fff; border: 0.5px solid var(--line, #ccd9e8); border-radius: 14px; padding: 12px 14px; min-width: 0; }
+.rz-card .k { font-size: 12px; line-height: 1.5; color: var(--mut, #5a7a9a); margin-bottom: 8px; min-height: 36px; }
+.rz-card .r { display: flex; flex-direction: column; gap: 4px; font-size: 22px; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.rz-card .r small { font-size: 12px; font-weight: 400; color: var(--mut, #857869); }
+.rz-card .r .q { color: var(--cq); border-left: 3px solid var(--cq); padding-left: 8px; }
+.rz-card .r .l { color: var(--cl); border-left: 3px dashed var(--cl); padding-left: 8px; }
+.rz-maps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 8px 0 8px; }
+.rz-mapbox { min-width: 0; }
+.rz-mapcap { font-size: 13px; font-weight: 700; margin-bottom: 4px; }
+.rz-mapcap.q { color: var(--cq); }
+.rz-mapcap.l { color: var(--cl); }
+.rz-map { height: 300px; width: 100%; border: 0.5px solid #ccd9e8; border-radius: 12px; z-index: 0; }
+.rz-tip { background: rgba(255,255,255,.88); border: 0; box-shadow: none; font-size: 11px; font-weight: 700; color: #211d18; padding: 1px 5px; }
+.rz-tip:before { display: none; }
+table.rz-tbl th.hq { color: var(--cq); border-bottom: 2px solid var(--cq); }
+table.rz-tbl th.hl { color: var(--cl); border-bottom: 2px dashed var(--cl); }
+table.rz-tbl td:first-child, table.rz-tbl th:first-child { text-align: left; min-width: 150px; }
+table.rz-tbl tr.bd td { font-weight: 700; }
+.fig h3 { font-weight: 600; }
+@media (max-width: 900px) { .rz-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+  .rz-maps { grid-template-columns: minmax(0, 1fr); }
+  .rz-map { height: 240px; }
+  .rz-claim { font-size: 17px; }
+  .rz-card .r { font-size: 19px; }
+  table.rz-tbl td:first-child, table.rz-tbl th:first-child { min-width: 120px; }
+}

@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-art="a" data-tone="warm">
+<head>
+<meta charset="UTF-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>青埔店面選址・看某個商圈</title>
+<meta name="description" content="青埔三個站區、七個商圈，一個商圈一頁：人口、新店面、同業增減、各路段供給和店面價格。">
+<link rel="stylesheet" href="../../css/style.css">
+<link rel="stylesheet" href="../tw.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&display=swap">
+<link rel="stylesheet" href="qingpu.css?v=20261201d">
+</head>
+<body data-view="area">
+<div id="nav-root"></div>
+<script src="../../js/navbar.js"></script>
+
+<div class="container">
+  <section class="lk-hero">
+  <div class="lk-hero-txt">
+  <div class="page-header">
+    <div class="eyebrow">桃園市中壢區、大園區・店面研究｜資料更新 2026 年 11 月</div>
+    <h1 id="arH1"><span class="h1a">看某個商圈</span></h1>
+    <div class="subtitle">三個站區、七個商圈，一個商圈一頁。選一個商圈，看它的人口、店面開了沒、同業增減、價格和未來建設。</div>
+    <div class="pg-links"><a href="index.html">← 青埔店面選址</a><a href="map.html">點地圖找位置</a><a href="industry.html">我要開某種店</a><span class="cur">看某個商圈</span></div>
+  </div>
+  </div>
+  <div class="lk-hero-map" id="lkHeroMap"></div>
+  </section>
+
+  <div class="pill-k">三個站區</div>
+  <nav class="pills" id="arPillsZ" aria-label="選站區"></nav>
+  <div class="pill-k">七個商圈</div>
+  <nav class="pills" id="arPillsS" aria-label="選商圈"></nav>
+
+  <div class="area-card" id="arCard"></div>
+  <div class="stat-row" id="arStats" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))"></div>
+
+  <div class="ar-mapbar"><h3 class="sub-h" style="margin:0">商圈範圍</h3><a class="btn-line" id="arOpen" href="map.html">在全螢幕地圖打開</a></div>
+  <div id="arMap" role="application" aria-label="商圈範圍地圖"></div>
+  <p class="fine" id="arMapNote"></p>
+
+  <h2 class="section-heading">人口與同業</h2>
+  <div class="fig-grid">
+    <div class="fig"><h3 id="ar1H">—</h3><div class="cap">人口（2016～2025 年底，2022 年底資料缺期）</div><div class="chart" id="ar1"></div></div>
+    <div class="fig"><h3 id="ar2H">—</h3><div class="cap">開在店面的商家，每年新設減關閉（2016～2025）</div><div class="chart" id="ar2"></div></div>
+  </div>
+  <p class="fine">各商圈人口是把內政部最小統計區的人口，依重疊面積分攤到商圈，假設統計區內住戶平均分布。店面型商家指餐飲、零售、美容美髮、補習教育、生活服務等通常開在一樓店面的行業，批發業與登記為投資有價證券、創業投資的公司不計。關閉以經濟部核准歇業、解散的日期為準，搬走的商家沒有算成關閉。</p>
+
+  <h2 class="section-heading">供給</h2>
+  <div class="fig-grid">
+    <div class="fig"><h3 id="ar3H">—</h3><div class="cap">每年完工的店面大樓數（2016～2026，依實價登錄的完工年）</div><div class="chart" id="ar3"></div></div>
+    <div class="fig"><h3 id="ar4H">—</h3><div class="cap">還沒登記完工的住家和已賣出的預售店面，依預計完工年（2025～2029）；顏色深淺在同一層級的商圈用同一個比例</div><div class="chart-html" id="ar4"></div></div>
+  </div>
+  <p class="fine" id="supNote">預計完工年用建照年加 2 年推估，可能偏早。已賣出的預售店面只算到實價登錄有登記的，住家戶數只算建照有寫戶數的建案，兩個都是最少的數字。</p>
+  <div id="arRoadSec">
+    <h3 class="sub-h">各路段的店面供給</h3>
+    <p class="fine" id="roadNote">2016 年後完工指 2016～2026 年完工、有一樓店面成交或租賃紀錄的大樓棟數，2015 年前完工指更早完工的棟數。還沒交屋的住家和已賣出預售店面的算法跟上面一樣。長條跟完整報告的各路段表用同一個比例，可以直接比較。「路段不明」是建案沒有寫路名。</p>
+    <div id="roadCards"></div>
+  </div>
+
+  <div id="arOccSec">
+    <h3 class="sub-h" id="arOccH">店面開了沒</h3>
+    <div class="ar-occ" id="arOcc"></div>
+    <div class="prose" id="arOccP"></div>
+    <p class="fine" id="arOccNote"></p>
+  </div>
+
+  <section id="arSurvSec" class="slot" data-slot="survival" hidden></section>
+
+  <h2 class="section-heading">未來建設</h2>
+  <h3 class="sub-h" id="arFutH">—</h3>
+  <div id="arFut"></div>
+  <p class="fine" id="arFutNote">顏色是進度：黑色已完成或已開幕，橘色施工中，藍色已核定、招商中，或結果查不到，灰色是提案或研議中。「附近」是離商圈邊界 500 公尺內。站前三案的地圖點只量到概略位置，誤差 300 到 500 公尺，只能當區域示意。只列查得到公開來源的項目，來源和特區外的清單在<a href="index.html#future">完整報告</a>。上面的商圈地圖也畫了這些點。</p>
+
+  <h2 class="section-heading">價格：買還是租</h2>
+  <div class="fine" style="margin-bottom:6px">成交中位數、2024 年以來成交中位數、租金中位數、毛報酬率（同棟或同路段、前後兩年內的成交和租賃配對），括號內是筆數；不到 10 筆寫「樣本不足」，滑過看上一層的數字。</div>
+  <div class="tbl-wrap"><table class="dt" id="tblYield"></table></div>
+
+  <div id="arRpSec">
+    <h3 class="sub-h" id="arRpH">各路段的價格</h3>
+    <div class="radius-bar seg-bar" id="roadPriceSwitch" role="group" aria-label="路段價格的屋齡"><span class="rb-k">屋齡</span><button type="button" data-fl="2016後完工" class="on">2016 年後完工</button><button type="button" data-fl="全部">不分屋齡</button></div>
+    <div id="roadPrice"></div>
+    <p class="fine" id="roadPriceNote"></p>
+  </div>
+
+  <h3 class="sub-h" id="arRsH">買店面過去賺多少</h3>
+  <div class="prose" id="arRs"></div>
+
+  <section id="arQp01Sec" class="slot" data-slot="qp01" hidden></section>
+
+  <h3 class="sub-h">還可以這樣看</h3>
+  <div class="pg-more">
+    <a class="entry-card" href="map.html" style="--ec:#ea580c"><span class="ec-t">點地圖找位置</span><span class="ec-d">在地圖上點一個位置，看半徑內的住戶、所得、同業和行情。</span><span class="ec-go" aria-hidden="true">→</span></a>
+    <a class="entry-card" href="industry.html" style="--ec:#2563eb"><span class="ec-t">我要開某種店</span><span class="ec-d">先選行業，並排看七個商圈的同業和行情。</span><span class="ec-go" aria-hidden="true">→</span></a>
+  </div>
+  <div class="foot-link"><a href="index.html">回到青埔店面選址完整報告</a></div>
+</div>
+
+<footer class="footer">A project by <span>InvestMQuest</span></footer>
+<script src="qingpu.js?v=20261201d"></script>
+<script src="qingpu-pages.js?v=20261201d"></script>
+</body>
+</html>

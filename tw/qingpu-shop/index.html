@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-art="a" data-tone="warm">
+<head>
+<meta charset="UTF-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>青埔店面選址</title>
+<meta name="description" content="青埔店面選址：三個站區、七個商圈的人口、店家與行情">
+<link rel="stylesheet" href="../../css/style.css">
+<link rel="stylesheet" href="../tw.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&display=swap">
+<link rel="stylesheet" href="qingpu.css?v=20261201d">
+</head>
+<body data-view="report">
+<div id="nav-root"></div>
+<script src="../../js/navbar.js"></script>
+
+<div class="container">
+
+  <section class="lk-hero">
+  <div class="lk-hero-txt">
+  <div class="page-header">
+    <h1><span class="h1a">青埔店面選址</span><span class="h1c">：</span><span class="h1b">三個站區、七個商圈的人口、店家與行情</span></h1>
+    <div class="subtitle">在地圖上點任一點，看周圍住多少人、所得多少、有幾家同業、店面賣多少租多少。</div>
+  </div>
+  </div>
+  <div class="lk-hero-map" id="lkHeroMap"></div>
+  </section>
+
+  <div class="stat-row" id="statRow">
+    <div class="stat"><div class="n" id="st_pop">—</div><div class="l">青埔特區人口（2025 年底）</div></div>
+    <div class="stat"><div class="n" id="st_shops">—</div><div class="l">店面型商家</div></div>
+    <div class="stat"><div class="n" id="st_sale">—</div><div class="l" id="st_sale_l">新店面成交每坪</div></div>
+    <div class="stat"><div class="n" id="st_rent">—</div><div class="l" id="st_rent_l">新店面月租每坪</div></div>
+  </div>
+
+  <div class="prose intro">
+    <p class="intro-k">三個站區</p>
+    <ul>
+      <li><span class="akey" style="--c:#2563eb">A18 高鐵站前</span>人最多、店最多：人口 <span data-v="pop_A18"></span> 人，店面型商家 <span data-v="shops_A18"></span> 家。2016 年後完工的店面成交每坪 <span data-v="sale_A18"></span> 萬，2024 年以來 <span data-v="saler_A18"></span> 萬。</li>
+      <li>站前核心 <span class="akey" style="--c:#1e40af">QP01</span> 最貴、店最密：每坪 <span data-v="sale_QP01"></span> 萬，每千位居民 <span data-v="k_QP01"></span> 家店面型商家，其他小區在 <span data-v="k_lo"></span> 到 <span data-v="k_hi"></span> 家之間。</li>
+      <li><span class="akey" style="--c:#ea580c">A19 體育園區</span>住戶多、價格低一截：人口 <span data-v="pop_A19"></span> 人，其中 QP05 有 <span data-v="pop_QP05"></span> 人，是七個小區最多。店面成交每坪 <span data-v="sale_A19"></span> 萬，月租每坪 <span data-v="rent_A19"></span> 元。</li>
+      <li>球場和會展中心旁的 <span class="akey" style="--c:#c2410c">QP04</span> 開價最高：591 一樓新店面開價是同口徑成交的兩倍。</li>
+      <li><span class="akey" style="--c:#0d9488">A17 領航</span>店面老、成交少：2016 年後完工有店面的大樓只有 <span data-v="b16_A17"></span> 棟，成交每坪 <span data-v="sale_A17"></span> 萬，只有 <span data-v="saleN_A17"></span> 筆。</li>
+    </ul>
+    <p class="intro-k">全青埔</p>
+    <ul>
+      <li>人口從 2016 年底的 <span data-v="pop16"></span> 人增加到 2025 年底的 <span data-v="pop25"></span> 人，2025 年一年還多 <span data-v="g2425"></span>%。</li>
+      <li>2016 年後完工、一樓有店面的大樓 <span data-v="b16_ALL"></span> 棟。還沒登記完工的建案 <span data-v="pipe_u"></span> 戶，另有 <span data-v="pipe_o"></span> 戶建照較早、看不出交屋了沒。</li>
+      <li>各里綜合所得中位數約 <span data-v="inc_lo"></span> 萬到 <span data-v="inc_hi"></span> 萬元（112 年度），中壢區全區 56.5 萬元，大園區全區 52.0 萬元。</li>
+      <li>高鐵桃園站 2025 年進站 <span data-v="thsr_in"></span> 萬人次，比 2019 年多 <span data-v="thsr_g"></span>%。</li>
+      <li>一樓店面每坪約是同棟樓上住家的 <span data-v="upr1"></span> 倍。</li>
+    </ul>
+    <p class="intro-k">租店、買店的人</p>
+    <ul>
+      <li>買來收租：毛報酬率中位數 <span data-v="yield"></span>%（<span data-v="yield_n"></span> 筆配對）；同一間店面前後兩次成交，年化漲 <span data-v="turn_ann"></span>%，加上租金每年約 <span data-v="turn_tot"></span>%。</li>
+      <li>看開價要打折：591 一樓新店面開價每坪 <span data-v="ask"></span> 萬，比 2024 年以來同口徑成交高 <span data-v="gap"></span>%。</li>
+      <li>開了沒：一樓店面門牌只有 <span data-v="occ_pct"></span>% 有營業登記，估計約三成空著。</li>
+      <li>缺什麼：小吃麵店在四個小區都比對照組少；站前的新商場和辦公大樓最早 2028 年以後才完工。</li>
+    </ul>
+  </div>
+
+  <nav class="toc" id="toc" aria-label="目錄"><span class="toc-k">目錄</span><a href="#finder">選址工具</a><a href="#overview">商圈比較</a><a href="#qp01">站前專題</a><a href="#demand">需求</a><a href="#gaps">缺什麼店</a><a href="#survival">開店能撐多久</a><a href="#supply">供給</a><a href="#occupancy">開了沒</a><a href="#future">未來建設</a><a href="#buyrent">價格</a><a href="#roadprice">路段與轉手</a><a href="#sources">資料來源</a></nav>
+
+  <!-- ===== 選址工具（含地圖） ===== -->
+  <h2 class="section-heading" id="finder">選址工具</h2>
+  <div class="sec-sub">點一個位置，看周圍的住戶、所得、人流和同業</div>
+  <div class="prose">
+    <p>在地圖上點一下，選半徑 300、500 或 1,000 公尺，下方（電腦版在右側）會列出這個範圍內的：</p>
+    <ol>
+      <li>住戶：人口、戶數、年齡結構（0～9、10～19 歲……70 歲以上），以及跟 2019 年底比的增減</li>
+      <li>所得：範圍內各里 112 年度綜合所得中位數、平均數（依人口加權）</li>
+      <li>人流替代指標：最近的機場捷運站、距離、日均運量走勢；到高鐵桃園站的距離；範圍內公車站數</li>
+      <li>店家：餐飲、零售、美容美髮、其他生活服務各幾家，以及 2021～2025 年設立、現在仍營業的家數</li>
+      <li>店面行情：範圍內 2023 年以來一樓店面的成交、租金中位數（各含筆數），591 一樓目前的出售、出租掛牌</li>
+      <li>未來住戶：範圍內還沒登記完工的建案戶數與預計完工年</li>
+    </ol>
+  </div>
+
+  <div class="sec-sub" id="map-sec" style="margin-bottom:6px">店面、掛牌、同業在哪裡</div>
+  <div class="map-links"><a class="btn-line" href="map.html">開全螢幕地圖</a><a href="industry.html">我要開某種店：先選行業，看七個商圈</a><a href="area.html">看某個商圈：一個商圈一頁</a></div>
+  <div class="layer-bar" id="layerBar" role="group" aria-label="圖層開關"></div>
+  <div class="radius-bar" id="radiusBar" role="group" aria-label="分析半徑">
+    <span class="rb-k">半徑</span>
+    <button type="button" data-r="300">300 公尺</button>
+    <button type="button" data-r="500" class="on">500 公尺</button>
+    <button type="button" data-r="1000">1,000 公尺</button>
+    <span class="rb-c" id="centerLabel"></span>
+  </div>
+  <div class="finder">
+    <div class="finder-map"><div id="map" role="application" aria-label="青埔店面地圖"></div></div>
+    <div class="finder-panel" id="catchPanel" aria-live="polite"></div>
+  </div>
+  <p class="fine">座標是用門牌比對 OpenStreetMap 推出來的，有些只對到路段，位置可能差幾百公尺。三個大區是房仲和媒體通用的分法，但沒有人給過道路界線。七個小區的邊界是本頁依都市計畫分區畫的。店家圖層來自財政部稅籍和經濟部商業、公司登記，只畫營業中、門牌對得到的店家。站前一帶很多商家的門牌對不到點，地圖上的店會比實際少。</p>
+  <div class="fine"><ul>
+    <li>住戶人口來自內政部最小統計區。每格人口依格內門牌點的分布，分到 100 公尺的方格再加總。青埔大社區多在 2015 年以後蓋好，如果落在面積很大的格子裡，位置會不準。所以圓圈內的人口跟商圈卡片的人口算法不同，數字會有出入。</li>
+    <li>所得只有里的資料，範圍內的所得是各里數字依人口加權。青航里、青園里 2026 年 3 月才從青埔里分出來，所得用的是舊青埔里的數字。</li>
+    <li>人流沒有逐街的資料，這裡用捷運站運量、高鐵站距離和公車站數代替。用手機訊號推估的人流，細到里要付費購買，本頁沒有用。</li>
+    <li>店家用的是登記地址，許多公司登記在住家，家數不等於實際開店數。批發業不算店面型商家。</li>
+  </ul></div>
+
+  <!-- ===== 商圈比較 ===== -->
+  <h2 class="section-heading" id="overview">商圈比較</h2>
+  <div class="sec-sub">三個站區、七個商圈並排比較</div>
+  <div class="tbl-wrap"><table class="dt wide" id="tblOverview"></table></div>
+  <p class="fine">591 出租的坪數是使用坪數，實價登錄是含公設的面積，所以 591 的每坪月租看起來會高約一半。表裡已經用一樓出售物件的公設比中位數 33% 換算。有效成交不到 10 筆的格子不放中位數，改看上一層。</p>
+
+  <h3 class="sub-h" id="areas">各商圈</h3>
+  <div class="area-grid">
+    <div class="area-card" data-a="A18">
+      <h3><a href="area.html?a=A18">A18 高鐵站前（QP01、QP02、QP03、QP06）</a></h3>
+      <div class="claim">人和店都最多，但四個小區的價格差兩倍以上</div>
+      <ul>
+        <li>人口 <span data-v="pop_A18"></span> 人，比 2019 年底多 <span data-v="chg_A18"></span>%，三個站區裡增加最快。</li>
+        <li>店面型商家 <span data-v="shops_A18"></span> 家，每千位居民 <span data-v="k_A18"></span> 家。</li>
+        <li>2016 年後完工的店面成交每坪 <span data-v="sale_A18"></span> 萬（<span data-v="saleN_A18"></span> 筆），2024 年以來 <span data-v="saler_A18"></span> 萬（<span data-v="salerN_A18"></span> 筆）。月租每坪 <span data-v="rent_A18"></span> 元（<span data-v="rentN_A18"></span> 筆）。</li>
+        <li>還沒登記完工的建案 <span data-v="pu_A18"></span> 戶。</li>
+        <li><a class="akey-a" href="area.html?a=QP01"><span class="akey" style="style="--c:#1e40af"">QP01</span></a> 高鐵站前商圈：每坪 <span data-v="sale_QP01"></span> 萬（<span data-v="saleN_QP01"></span> 筆），全區最貴。人口從 2019 年底的 <span data-v="pop19_QP01"></span> 人增加到 <span data-v="pop_QP01"></span> 人，每戶 <span data-v="hh_QP01"></span> 人，多是小坪數住宅。每千位居民 <span data-v="k_QP01"></span> 家店面型商家，約是其他小區的兩倍。591 開價只比 2024 年以來的成交高 <span data-v="gap_QP01"></span>%。</li>
+        <li><a class="akey-a" href="area.html?a=QP02"><span class="akey" style="style="--c:#3b82f6"">QP02</span></a> 青商路站東住商帶：人口 <span data-v="pop_QP02"></span> 人，六年變成將近 3 倍。每坪 <span data-v="sale_QP02"></span> 萬（<span data-v="saleN_QP02"></span> 筆）。591 出租開價換算後每坪 <span data-v="l591r_QP02"></span> 元，七個小區最高。</li>
+        <li><a class="akey-a" href="area.html?a=QP03"><span class="akey" style="style="--c:#60a5fa"">QP03</span></a> 青埔國小與致遠路生活圈：每坪 <span data-v="sale_QP03"></span> 萬（<span data-v="saleN_QP03"></span> 筆）。0～9 歲占 <span data-v="a09_QP03"></span>%，七個小區最高。</li>
+        <li><a class="akey-a" href="area.html?a=QP06"><span class="akey" style="style="--c:#7f9ff0"">QP06</span></a> 春德路與領航北路北側住宅區：每坪 <span data-v="sale_QP06"></span> 萬（<span data-v="saleN_QP06"></span> 筆），全區最便宜。每千位居民 <span data-v="k_QP06"></span> 家店面型商家，全區最少。將近一半面積是公園、河川和灌溉用地。</li>
+      </ul>
+      <div class="concl">要人潮選 QP01，價格也最高。QP06 便宜，但附近住戶少。</div>
+    </div>
+    <div class="area-card" data-a="A19">
+      <h3><a href="area.html?a=A19">A19 體育園區（QP04、QP05）</a></h3>
+      <div class="claim">住戶多、店面價格比站前低，活動人潮集中在球場一帶</div>
+      <ul>
+        <li>人口 <span data-v="pop_A19"></span> 人。2016 年後完工的店面成交每坪 <span data-v="sale_A19"></span> 萬（<span data-v="saleN_A19"></span> 筆），比 A18 低 <span data-v="diff_A19"></span> 萬。2024 年以來 <span data-v="saler_A19"></span> 萬（<span data-v="salerN_A19"></span> 筆）。</li>
+        <li>月租每坪 <span data-v="rent_A19"></span> 元（<span data-v="rentN_A19"></span> 筆），毛報酬率 <span data-v="y2_A19"></span>%（<span data-v="yieldN_A19"></span> 筆）。</li>
+        <li>還沒登記完工的建案 <span data-v="pu_A19"></span> 戶。</li>
+        <li><a class="akey-a" href="area.html?a=QP05"><span class="akey" style="style="--c:#fb923c"">QP05</span></a> 領航北路二段西側住宅區：人口 <span data-v="pop_QP05"></span> 人，2016 年後完工有店面的大樓 <span data-v="b16_QP05"></span> 棟，兩項都是七個小區最多。每坪 <span data-v="sale_QP05"></span> 萬（<span data-v="saleN_QP05"></span> 筆），2024 年以來 <span data-v="saler_QP05"></span> 萬（<span data-v="salerN_QP05"></span> 筆）。</li>
+        <li><a class="akey-a" href="area.html?a=QP04"><span class="akey" style="style="--c:#c2410c"">QP04</span></a> A19 體育園區商圈：樂天桃園棒球場、桃園會展中心、環球購物中心都在這裡。A19 站日均運量從 2019 年平均的 <span data-v="a19_19"></span> 人次增加到 2026 年 10 月的 <span data-v="a19_26"></span> 人次。591 一樓新店面開價是 2021 年以來同口徑成交的兩倍。2016 年後完工有店面的大樓只有 <span data-v="b16_QP04"></span> 棟。</li>
+      </ul>
+      <div class="concl">住戶在 QP05，活動人潮在 QP04。QP04 的開價跟成交差很遠，出價前要先查成交。</div>
+    </div>
+    <div class="area-card" data-a="A17">
+      <h3><a href="area.html?a=A17">A17 領航（QP07）</a></h3>
+      <div class="claim">店面多是 2015 年以前的大樓，成交價最低、樣本也最少</div>
+      <ul>
+        <li>人口 <span data-v="pop_A17"></span> 人，比 2019 年底多一倍以上。</li>
+        <li>有店面成交或租賃紀錄的大樓 <span data-v="ball_A17"></span> 棟，2016 年後完工的只有 <span data-v="b16_A17"></span> 棟。</li>
+        <li>成交每坪 <span data-v="sale_A17"></span> 萬（<span data-v="saleN_A17"></span> 筆），月租每坪 <span data-v="rent_A17"></span> 元（<span data-v="rentN_A17"></span> 筆），毛報酬率 <span data-v="y2_A17"></span>%（<span data-v="yieldN_A17"></span> 筆）。</li>
+        <li>A17 站日均運量 <span data-v="a17_26"></span> 人次（2026 年 10 月），三站最少。</li>
+        <li>這一帶受機場航道限高，大樓多在 7 到 10 層（工商時報 2026-03-07 引房仲說法）。</li>
+      </ul>
+      <div class="concl">找便宜店面可以看這裡，但行情要多查幾筆。</div>
+    </div>
+  </div>
+
+  <!-- ===== 站前專題 ===== -->
+  <section id="qp01Wrap" hidden>
+  <h2 class="section-heading" id="qp01">站前專題</h2>
+  <div class="sec-sub">站前的一樓店面只能在東側買，北段最貴</div>
+  <div class="prose">
+    <p>站前 QP01 以高鐵站前路分東西兩邊，東側再以青雲路分南北，切成三塊。站前 2016 年後完工的 <span data-v="qk_sales_n"></span> 筆一樓店面成交全部在東側，高鐵站、Outlet、置地廣場所在的西側一筆都沒有。西側土地是產業專用區和高鐵車站專用區，沒有商業區；<span data-v="qk_W_shops"></span> 家店面型商家多是車站、Outlet、置地廣場裡的承租店。想買一樓店面只能看東側，西側只能租商場裡的店位。</p>
+    <p>東側北段是青峰路一段、青昇路一帶，面積只有 <span data-v="qk_EN_ha"></span> 公頃。2016 年後完工的店面每坪 <span data-v="qk_EN_sale"></span> 萬（<span data-v="qk_EN_saleN"></span> 筆），2024 年以來 <span data-v="qk_EN_sale24"></span> 萬（<span data-v="qk_EN_sale24N"></span> 筆）。人口從 2019 年底的 <span data-v="qk_EN_pop19"></span> 人增加到 2025 年底的 <span data-v="qk_EN_pop25"></span> 人；<span data-v="qk_EN_shops"></span> 家店面型商家，一樓門牌 <span data-v="qk_EN_door_n"></span> 個裡 <span data-v="qk_EN_door_occ"></span> 個有營業登記。</p>
+    <p>東側南段是青心路、領航南路三段、高鐵站前東路一帶。2016 年後完工的店面每坪 <span data-v="qk_ES_sale"></span> 萬（<span data-v="qk_ES_saleN"></span> 筆），2024 年以來 <span data-v="qk_ES_sale24"></span> 萬（<span data-v="qk_ES_sale24N"></span> 筆）。2024 年以來的 <span data-v="qk_ES_sale24N"></span> 筆有 <span data-v="qk_ES_qx_n"></span> 筆在青心路，每坪中位數 <span data-v="qk_ES_qx_med"></span> 萬；這之前南段的成交都在青峰路一段、領航南路三段、高鐵站前東路一段，每坪 <span data-v="qk_ES_old_lo"></span> 到 <span data-v="qk_ES_old_hi"></span> 萬。所以 <span data-v="qk_ES_qx_med"></span> 萬是成交換到比較便宜的路，不是同一條路跌價。南段店最多：<span data-v="qk_ES_shops"></span> 家店面型商家，2021 到 2025 年淨增 <span data-v="qk_ES_net"></span> 家，三塊最多；但一樓門牌 <span data-v="qk_ES_door_n"></span> 個只有 <span data-v="qk_ES_door_occ"></span> 個有營業登記，還有 <span data-v="qk_ES_units"></span> 戶在蓋，預計 <span data-v="qk_ES_year"></span> 年交屋。三塊裡只有南段的租賃夠 10 筆，每坪每月 <span data-v="qk_ES_rent"></span> 元（<span data-v="qk_ES_rentN"></span> 筆）。</p>
+  </div>
+  <div id="qp01Box"></div>
+  </section>
+
+  <!-- ===== 需求 ===== -->
+  <h2 class="section-heading" id="demand">需求</h2>
+  <div class="sec-sub">人還在快速搬進來，站前增加最多</div>
+  <div class="prose"><p>青埔特區人口 2025 年底 <span data-v="pop25"></span> 人，是 2016 年底的 <span data-v="mult"></span> 倍，2025 年一年還多 <span data-v="g2425"></span>%。增加最快的是站前 QP01，六年從 <span data-v="pop19_QP01"></span> 人變成 <span data-v="pop_QP01"></span> 人。</p><p>外來人流主要靠高鐵。高鐵桃園站 2025 年進站 <span data-v="thsr_in"></span> 萬人次，比 2019 年多 <span data-v="thsr_g"></span>%。機捷三站加起來每天約 <span data-v="mrt_sum"></span> 萬人次，A18 占<span data-v="mrt_a18"></span>。</p><p>店家也在增加。<span data-v="net_y"></span> 年店面型商家新設減關閉，淨增 <span data-v="net_all"></span> 家，其中 A18 占 <span data-v="net_a18"></span> 家。</p></div>
+  <div class="fig"><h3>青埔人口 9 年增為 4.1 倍，A18 增加最快</h3><div class="cap">圖 2：三個站區人口（2016～2025 年底）。2022 年底的資料缺期</div>
+    <div class="radius-bar seg-bar" id="sw1" role="group" aria-label="圖 2 層級"><span class="rb-k">看</span><button type="button" data-fl="z" class="on">三個站區</button><button type="button" data-fl="s">七個小區</button></div>
+    <div class="chart" id="fig1"></div></div>
+  <div class="fig"><h3 id="fig2t"></h3><div class="cap">圖 3：每年新設減關閉的店面型商家（2016～2025）。關閉以經濟部核准歇業、解散的日期為準，搬走的商家沒有算成關閉</div>
+    <div class="radius-bar seg-bar" id="sw2" role="group" aria-label="圖 3 層級"><span class="rb-k">看</span><button type="button" data-fl="z" class="on">三個站區</button><button type="button" data-fl="s">七個小區</button></div><div class="chart" id="fig2"></div></div>
+  <div class="fig"><h3>A19 站運量是 2019 年的 3 倍，A18 仍是最大站</h3><div class="cap">圖 4：機場捷運 A17、A18、A19 站每月日均運量（2019 年 1 月～2026 年 10 月）；右圖為高鐵桃園站每年進站人次（2017～2025）</div><div class="fig3-grid"><div class="chart" id="fig3a"></div><div class="chart" id="fig3b"></div></div></div>
+  <div class="fine"><ul>
+    <li>各商圈人口是把內政部最小統計區的人口，依重疊面積分攤到商圈，假設統計區內住戶平均分布。</li>
+    <li>店面型商家指餐飲、零售、美容美髮、補習教育、生活服務等通常開在一樓店面的行業，批發業不算，登記為投資有價證券、創業投資的公司也不算。</li>
+    <li>商家資料合併財政部稅籍、經濟部公司與商業登記。許多公司把登記地址設在住家，商家數不等於實際開店數。</li>
+  </ul></div>
+
+  <!-- ===== 業態缺口 ===== -->
+  <h2 class="section-heading" id="gaps">業態缺口</h2>
+  <div class="sec-sub">站前以外，吃飯和生活服務的店偏少</div>
+  <div class="map-links"><a href="industry.html">想看某一種行業在七個商圈的家數、五年增減和租金：我要開某種店</a></div>
+  <div class="prose">
+    <p>青埔營業中的店面型商家每千位居民 <span data-v="g_all"></span> 家，站前最密：QP01 每千位居民 <span data-v="g_qp01"></span> 家，其他六個小區合起來 <span data-v="g_qp01_oth"></span> 家。照其他小區的密度，QP01 應該有 <span data-v="g_qp01_exp"></span> 家，實際 <span data-v="g_qp01_n"></span> 家，多出的 <span data-v="g_qp01_ex"></span> 家大多是零售和餐飲，客人是高鐵和 Outlet 的外來客。站前每千位居民有 <span data-v="g_rest_q"></span> 家餐廳、<span data-v="g_conv_q"></span> 家便利商店，其他小區只有 <span data-v="g_rest_o"></span> 家和 <span data-v="g_conv_o"></span> 家；小吃麵店兩邊都是 <span data-v="g_noodle"></span> 家。</p>
+    <p>所以下面拿來比的是 QP01 以外的其他小區。比法：用其他小區的每千人家數乘上本區人口，得到「照其他小區的密度應該有幾家」，再跟實際家數比。只算一樓商家、改用 2024 年底人口、對照的小區輪流拿掉一個，都一樣少，才列進下表。</p>
+  </div>
+  <div class="fig"><h3>表 2：各小區比其他小區少的店</h3><div class="cap">家數是跟其他小區比少幾家，四捨五入到整數；括號是對照的小區輪流拿掉一個之後的範圍；只列少 3 家以上的</div>
+    <div class="tbl-wrap"><table class="dt gp" id="tblGaps"></table></div></div>
+  <p class="fine">QP06 餐飲、仲介也偏少，但整區不到 3,000 人，只當參考；QP01 只有早餐店少約 2 家。</p>
+  <div class="prose">
+    <p>站前以外，吃飯和生活服務的店最常偏少。QP02 和 QP04 的餐飲各少約 8 家和 9 家，QP07 的洗衣、修理、按摩這類生活服務少約 8 家。QP05 人口七個小區最多，卻一家銀行都沒有，照其他小區的密度應該有約 5 家。</p>
+    <p>這張表只說「比其他小區少」，不代表開了就有生意。QP02 緊鄰站前，居民可能走到站前買，零售和餐飲少有一部分可能是這個原因。青埔人口還在快速增加，店家落後人口是常態：2021 到 2025 年每年新設的店面型商家 <span data-v="g_setups"></span> 家。QP07 近兩年新設變多，缺口可能在縮小；QP02、QP04 每年新設 12～22 家，沒有加快。</p>
+  </div>
+  <div class="fig"><h3>圖 5：七個小區每千位居民的店面型商家家數</h3><div class="cap">顏色是跟「其他小區」的差距，少＝橘、多＝藍；灰色是應有家數不到 3 家，不比。滑過格子看家數</div>
+    <div class="radius-bar seg-bar" id="sw4g" role="group" aria-label="圖 5 樓層"><span class="rb-k">看</span><button type="button" data-fl="all" class="on">全部樓層</button><button type="button" data-fl="floor1">只算一樓</button></div>
+    <div class="tbl-wrap"><table class="dt heat" id="tblHeat"></table></div></div>
+
+  <!-- ===== 開店存活率 ===== -->
+  <section id="survWrap" hidden>
+  <h2 class="section-heading" id="survival">開店存活率</h2>
+  <div class="sec-sub">小店開 3 年，約四分之一已經關了，零售關得最快</div>
+  <div class="prose">
+    <p>2014 年以後在青埔特區設立的店面型商家，我們追蹤開店後幾年還在。只看行號（個人或合夥開的小店，<span data-v="sv_n"></span> 家），3 年後還在營業的約 <span data-v="sv_s3_lo"></span>% 到 <span data-v="sv_s3_hi"></span>%，5 年後約 <span data-v="sv_s5_lo"></span>% 到 <span data-v="sv_s5_hi"></span>%。範圍兩端的差別，在於搬出特區、沒辦歇業的店算不算關店。</p>
+    <p>做什麼比開在哪裡重要。行號裡，零售開店 3 年後還在的約 <span data-v="sv_ret_lo"></span>% 到 <span data-v="sv_ret_hi"></span>%，餐飲約 <span data-v="sv_food_lo"></span>% 到 <span data-v="sv_food_hi"></span>%。細類裡關得最快的是食品菸酒店，3 年後約 <span data-v="sv_tob_lo"></span>% 到 <span data-v="sv_tob_hi"></span>% 還在；飲料咖啡店約 <span data-v="sv_bev_lo"></span>%，餐廳、小吃、早餐、便當這類餐館約 <span data-v="sv_meal_lo"></span>% 到 <span data-v="sv_meal_hi"></span>%。美容美髮、洗衣修理這類生活服務，滿 3 年的行號不到 30 家，不給 3 年存活率；但拿整條存活曲線比，零售關得比它們快，統計上站得住。三個站區、七個小區之間的存活率看不出差別，統計上也站不住。</p>
+  </div>
+  <div id="survBox"></div>
+  <div class="fine"><ul>
+    <li>存活率用 Kaplan-Meier 法算：還在營業、還沒滿 N 年的店，算到資料截止日為止，不當成關店也不丟掉。</li>
+    <li>只看 2014 年起設立的店，因為經濟部的歇業清冊 2013 年才開始。設立時地址就在特區內的才算；從外地搬進來的不算，因為它們搬進來之前的關店看不到。</li>
+    <li>公司的存活率不放在主數字。已經關掉的公司只留下登記的營業項目，很多被歸不進店面型，公司的關店會被少算。</li>
+    <li>2022 年以後設立的店占六成，5 年存活率主要反映 2021 年以前開的店。</li>
+  </ul></div>
+  </section>
+
+  <!-- ===== 供給 ===== -->
+  <h2 class="section-heading" id="supply">供給</h2>
+  <div class="sec-sub">新店面大樓 <span data-v="b16_ALL"></span> 棟，還有 <span data-v="pipe_u"></span> 戶住家要交屋</div>
+  <div class="sup-ans">
+    <div class="sa"><div class="sa-q">已經蓋好的新店面大樓</div><div class="sa-n"><span data-v="b16_ALL"></span><small> 棟</small></div><div class="sa-d">2016 年後完工或預售、一樓有店面。A18 <span data-v="b16_A18"></span> 棟、A19 <span data-v="b16_A19"></span> 棟、A17 <span data-v="b16_A17"></span> 棟。</div></div>
+    <div class="sa"><div class="sa-q">還沒登記完工的住家</div><div class="sa-n"><span data-v="pipe_u"></span><small> 戶</small></div><div class="sa-d"><span data-v="pipe_c"></span> 個建案，建照在 2023 年 10 月以後。A19 <span data-v="pu_A19"></span> 戶、A18 <span data-v="pu_A18"></span> 戶。</div></div>
+    <div class="sa"><div class="sa-q">建照較早、看不出交屋了沒</div><div class="sa-n"><span data-v="pipe_o"></span><small> 戶</small></div><div class="sa-d"><span data-v="pipe_oc"></span> 個建案還沒有第一次登記，可能已經蓋好、只是還沒登記。</div></div>
+  </div>
+  <div class="fig"><h3>新店面大樓有一半是 2023 到 2025 年完工</h3><div class="cap">圖 8：各商圈 2016～2026 年完工、有一樓店面成交或租賃紀錄的大樓（完工年依實價登錄）。滑過長條看每年棟數</div>
+    <div class="radius-bar seg-bar" id="sw4" role="group" aria-label="圖 8 層級"><span class="rb-k">看</span><button type="button" data-fl="z" class="on">三個站區</button><button type="button" data-fl="s">七個小區</button></div>
+    <div id="sup4"></div></div>
+  <div class="fig"><h3>還沒交屋的住家多在 2026 年完工</h3><div class="cap">圖 9：各站區還沒登記完工的建案戶數，依預計完工年分段。預計完工年用建照年加 2 年推估，可能偏早</div><div id="sup5"></div></div>
+
+  <h3 class="sub-h" id="roadsupply">新店面在哪幾條路</h3>
+  <p class="fine">三個站區各列 2016 年後完工的店面大樓最多、還沒交屋住家最多的路。</p>
+  <div id="supRoads"></div>
+  <details class="sup-more"><summary>看三個站區的所有路段</summary>
+  <div id="roadCards"></div>
+  </details>
+  <div class="fine"><ul>
+    <li>青埔的店面總數只能用推的。桃園市的使用執照資料看不出一樓有幾間店，所以已經蓋好的用「有一樓店面成交或租賃紀錄的大樓」來數，是最少的數字。</li>
+    <li>還沒交屋的住家來自預售屋備查建案，只算建照有寫戶數的建案。已賣出的預售店面只算實價登錄有登記的，同樣是最少的數字。</li>
+  </ul></div>
+
+  <!-- ===== 店面開了沒 ===== -->
+  <h2 class="section-heading" id="occupancy">店面開了沒</h2>
+  <div class="sec-sub">一樓店面門牌只有 <span data-v="occ_pct"></span>% 有營業登記，估計三成空著</div>
+  <div class="prose">
+    <p>特區內有實價登錄一樓店面紀錄的門牌 <span data-v="occ_n"></span> 個，現在有營業中登記的 <span data-v="occ_any"></span> 個，占 <span data-v="occ_pct"></span>%。沒對上的 44% 是空店比例的上限，不是空店比例：有些店沒登記，有些公司把登記放在別處，抽查 20 個沒登記的門牌就有 2 個確定有店。假設沒登記的門牌裡有兩到四成其實有店，實際空著的一樓店面約 26% 到 35%，中間值約三成。這是推估，不是逐間看過。</p>
+    <p>三大區差不多：A17 領航 <span data-v="occ_A17"></span>%、A18 高鐵站前 <span data-v="occ_A18"></span>%、A19 體育園區 <span data-v="occ_A19"></span>%。小區之間差得多，QP04 體育園區商圈 <span data-v="occ_QP04"></span>% 最高，QP03 青埔國小與致遠路 <span data-v="occ_QP03"></span>% 最低。新舊大樓也差不多，2016 年後完工 <span data-v="occ_new16"></span>%，2015 年以前完工 <span data-v="occ_old15"></span>%。</p>
+    <p>現在最空的是剛交屋的大樓。2025 年完工的 <span data-v="occ25_n"></span> 個門牌只有 <span data-v="occ25"></span>% 有登記，2024 年完工的 <span data-v="occ24"></span>%，2023 年完工的 <span data-v="occ23"></span>%。2025 年那批很多還在銷售或剛過戶。</p>
+  </div>
+  <div class="fig"><h3>2019 年以後完工的大樓，店開得比早期快</h3><div class="cap">圖 10：完工後第幾年有營業登記的比例，分完工批次畫線；線是搬遷修正後的中間值，淡色帶是上下界；門牌不到 20 個的年份不畫</div><div class="chart" id="fig7"></div></div>
+  <div class="prose">
+    <p>2018 年以前完工的大樓，第 3 年只有 <span data-v="coh_lo"></span>%～<span data-v="coh_hi"></span>% 的門牌有登記；2019～2021 年完工的 <span data-v="coh1921"></span>%，2022～2024 年完工的 <span data-v="coh2224"></span>%。那幾年特區人口從 2016 年底的 <span data-v="pop16w"></span> 萬增加到 2025 年底的 <span data-v="pop25w"></span> 萬，早期大樓交屋時附近住戶還少。曲線是用現在的登記資料往回推的：搬進來的商家拿掉、搬走的商家補回，修正後差距縮小約三分之一，但沒有消失。</p>
+    <p>591 一樓出租掛牌 <span data-v="v591_n"></span> 筆，<span data-v="v591_pct"></span>% 標「空置中」。有門牌可對的 23 個招租門牌，22 個沒有營業登記。抽查 20 個沒登記的門牌，2 個確定有店，5 個同棟有空置掛牌，13 個從公開資料判斷不出來。</p>
+    <p>地圖圖層「一樓店面有沒有登記」：每個門牌一點，有登記＝實心、沒有＝空心，只放位置，不放店名。</p>
+  </div>
+
+  <!-- ===== 未來建設 ===== -->
+  <h2 class="section-heading" id="future">未來建設</h2>
+  <div class="sec-sub">站前的新商場和辦公大樓，最早也要 2028 年以後</div>
+  <div class="prose">
+    <p>新增的商業樓地板集中在站前 QP01。國泰人壽站前廣場第一期 2025 年 9 月 30 日動土，鐵道局新聞稿沒寫完工年，國泰說 2030 年完工。誠品青埔店新聞說 2028 年第 4 季開幕，但到底開在臻鼎總部還是國泰站前廣場，兩篇報導說法不同。後站的置地廣場 B 區原訂 2026 年底完工，2026 年 7 月新聞報導它疑似超過機場周邊限高，被市府建管處列管，完工時間不確定。</p>
+    <p>這幾案蓋好以後，站前會多一批商場和辦公室。商場會跟一樓店面搶逛街和吃飯的客人，辦公室帶來平日上班人口。2025 年 12 月開幕的大全聯青埔店，地下一樓賣場約 1,500 坪，已經先分走站前一部分日常採買。</p>
+    <p>A19 一帶有兩件事。桃園市立美術館工程進度 96%，文化局說 2026 年第三季竣工、館方說年底，兩邊都說最快 2028 年第一季開館。亞洲矽谷創新研發中心旁的土地正在招商，條件是蓋 200 房以上五星級旅館加商場，2027 年 1 月 25 日截止投標，開發完成時間還沒有。A17 有原住民族語言傳播大樓，新聞說原文會 2027 年進駐，官方日期沒找到。</p>
+  </div>
+  <div class="fig"><h3>表 3：未來建設清單</h3><div class="cap">特區內依預定時間，特區外放表末</div><div class="tbl-wrap"><table class="dt cmp" id="tblFuture"></table></div></div>
+  <div class="fig"><h3>表 4：近年已完工</h3><div class="tbl-wrap"><table class="dt cmp" id="tblDone"></table></div></div>
+  <p class="fine">完工時間只用官方公告的日期當「官方時間」，業者與新聞的說法另外標明。站前三案的地圖點只量到概略位置，誤差 300 到 500 公尺，只能當區域示意。查不到的：新設學校、農田水利署站前兩筆地上權的招商結果、青線的站位。</p>
+  <p class="fine">地圖圖層「未來建設」：特區內有座標的點，點開顯示名稱、時間、來源。</p>
+
+  <!-- ===== 價格 ===== -->
+  <h2 class="section-heading" id="buyrent">價格：買還是租</h2>
+  <div class="sec-sub">成交每坪 <span data-v="sale_ALL"></span> 萬，2024 年以來 <span data-v="saler_ALL"></span> 萬；收租的毛報酬率 <span data-v="yield"></span>%</div>
+  <p class="fine">各商圈成交中位數、2024 年以來成交中位數、租金中位數、毛報酬率（同棟或同路段、前後兩年內的成交和租賃配對），括號內是筆數；不到 10 筆寫「樣本不足」。</p>
+  <div class="tbl-wrap"><table class="dt" id="tblYield"></table></div>
+  <div class="fig"><h3>新店面成交價 2023 年以後明顯上升</h3><div class="cap">圖 11：2016 年後完工的一樓店面，每年有效成交的每坪中位數與筆數（2016～2026）。筆數少的年份只能看方向</div><div class="chart" id="fig6"></div></div>
+  <div class="fine"><ul>
+    <li>2021 年以來的成交，將近四成是預售屋交屋後的過戶，價格是建商當年的定價。</li>
+    <li>車位跟店面一起報價、沒有分開的成交和租賃，用同棟、同站區或全特區的車位價估出車位價扣掉，再算每坪單價。補回成交 30 筆、租賃 67 筆。拿有分開報價的紀錄來測，估出的每坪單價跟實際差距的中位數，成交不到 1%，租賃 2.5% 到 4.5%（店面租賃有拆價的太少，用全部用途的租賃測）。補回的租賃多是 20 多坪的小店面，每坪租金比大店面高，所以租金中位數比只用沒車位的紀錄高。</li>
+    <li>一樓店面每坪淨單價約是同棟樓上住家的 <span data-v="upr"></span> 倍（<span data-v="upn"></span> 筆配對）。</li>
+    <li>591 一樓、屋齡 10 年內的出售開價每坪 <span data-v="ask"></span> 萬，含車位、以權狀坪計；同口徑的成交 2024 年以來 <span data-v="deal"></span> 萬，開價高 <span data-v="gap"></span>%。QP04 的開價是成交的兩倍，QP01 只高 <span data-v="gap_QP01"></span>%。</li>
+  </ul></div>
+
+  <!-- ===== 路段價格與轉手 ===== -->
+  <h2 class="section-heading" id="roadprice">路段價格與轉手</h2>
+  <div class="sec-sub">貴的路每坪是便宜的路的 <span data-v="rp_ratio"></span> 倍，差在離車站多近</div>
+  <div class="prose">
+    <p>2016 年後完工的一樓店面，成交 5 筆以上的路有 <span data-v="rp_n"></span> 條。中位數最低是<span data-v="rp_lo_name"></span>每坪 <span data-v="rp_lo"></span> 萬，最高是<span data-v="rp_hi_name"></span> <span data-v="rp_hi"></span> 萬，差 <span data-v="rp_ratio"></span> 倍，比三大區之間的差距大得多。最貴的三條都在站前：<span data-v="rp_top3"></span>。</p>
+    <p>路寬不是主因。路寬 20 米以上的主要道路每坪 <span data-v="rp_main"></span> 萬，其他道路 <span data-v="rp_other"></span> 萬，低 <span data-v="rp_gap"></span>%。但這是因為主要道路多經過站前：拆到小區後，七個小區有四個是次要道路比較貴，最貴的三條路也都是站前的次要道路。租金看不出差別，主要道路每坪每月 <span data-v="rp_rent_main"></span> 元，其他道路 <span data-v="rp_rent_other"></span> 元。</p>
+    <p>青埔是新開發的方格道路，一樓店面幾乎都在路面上，巷內只有 3 筆成交，沒辦法比巷內和大馬路的價差。</p>
+  </div>
+  <div class="fig"><h3>圖 12：各路段 2016 年後完工的一樓店面成交中位數</h3><div class="cap">成交 5 筆以上的 <span data-v="rp_n"></span> 條路，依價格排序，顏色是大區，括號是筆數</div><div class="chart" id="fig9"></div></div>
+  <div class="prose">
+    <p>同一間店面前後賣過兩次的，可用的有 <span data-v="tn_n"></span> 對。每坪單價年化漲幅中位數 <span data-v="tn_ann"></span>%，<span data-v="tn_up"></span>% 是漲的，持有中位數 <span data-v="tn_hold"></span> 年。再加上租金毛報酬率約 2.7%，每年總共約 <span data-v="tn_tot"></span>%，<span data-v="tn_n"></span> 對裡 <span data-v="tn_win"></span>% 高過 2.8% 的房貸利率。毛報酬率是扣掉稅費、空置、管理費之前的數字，實際拿到的會更少。</p>
+    <p>買進的時點影響很大。預售買進、交屋後再賣的 <span data-v="tn_pre_n"></span> 對，年化只有 <span data-v="tn_pre_ann"></span>%，其中 8 對是 2012 到 2014 年買的。成屋買進再賣的 <span data-v="tn_ex_n"></span> 對，年化 <span data-v="tn_ex_ann"></span>%。2016 年後完工的只有 <span data-v="tn_new_n"></span> 對，持有中位數 <span data-v="tn_new_hold"></span> 年，太少也太短，不拿來下結論。</p>
+  </div>
+  <div class="fig"><h3>表 5：轉手配對</h3><div class="cap">大區配對都不到 15 對，只當參考</div><div class="tbl-wrap"><table class="dt" id="tblTurn"></table></div></div>
+  <p class="fine">道路分級用 591 掛牌寫的臨路寬度（中位數 20 米以上、至少 3 筆標寬度），591 沒寫寬度的看 OpenStreetMap 是不是幹道。轉手配對是同門牌同樓層前後兩次成交，單價扣車位；車位跟店面一起報價的，用同棟或同區的車位價估出來扣掉（估法見價格一節）。</p>
+
+  <!-- ===== 資料來源與限制 ===== -->
+  <h2 class="section-heading" id="sources">資料來源與限制</h2>
+  <ul class="src-list">
+    <li>想跟其他重劃區比較，見<a href="/tw/rezoning-shop/">重劃區店面比較</a>。</li>
+    <li>成交、租賃：內政部實價登錄，買賣契約日到 2026-08-10，租賃到 2026-09-22，預售到 2026-08-15。民國 109 年第 4 季起，買賣紀錄不再標「店面」，本頁用「一樓＋商業用途」認定，會混到少數一樓辦公室。車位沒有分開計價的，用估出的車位價扣掉後算進中位數（方法見價格一節）；只寫總價、沒有車位面積也沒有車位數的 5 筆不算。</li>
+    <li>租賃只有經過仲介或代管的案子必須登錄，屋主自己出租的通常不在裡面。</li>
+    <li>掛牌：591，2026-11-30 抓取，特定區內出售 152 筆、出租 222 筆。開價不等於成交；出售坪數含車位。</li>
+    <li>人口：內政部最小統計區人口（2016～2025 年底，2022 年底缺期），依面積分攤到商圈。</li>
+    <li>所得：財政部綜合所得稅各村里統計，最新是 112 年度。新搬來的家庭多數還沒進統計，青埔里的納稅單位不到戶籍戶數的六成。</li>
+    <li>人流：桃園捷運公司各站月運量、台灣高鐵各站旅運量；公車站位來自 OpenStreetMap。</li>
+    <li>商家：財政部全國營業（稅籍）登記、經濟部公司與商業登記清冊與開放資料 API（2026-11-30）。</li>
+    <li>未完工建案：內政部預售屋備查建案清單。</li>
+    <li>業態缺口用財政部稅籍與經濟部登記的營業中商家（口徑同圖 3）。</li>
+    <li>開店存活率用經濟部商業登記與公司登記的設立、歇業、解散日期，2014 年起設立、2026 年 10 月底截止。</li>
+    <li>店面開了沒用實價登錄一樓店面門牌，對財政部稅籍與經濟部登記的營業中商家（一樓或沒寫樓層）。預售屋沒有真門牌，不算。</li>
+    <li>特定區範圍與土地使用分區：桃園市政府都市發展局都市計畫圖資（2026-11-30 讀取），只用來劃範圍、算各區的分區比例，頁面不放分區圖；以公告的都市計畫書圖為準。</li>
+    <li>商圈：三個站區依房仲與媒體通用說法（19 個來源裡 13 個用機捷三站分區），七個小區由本頁依分區圖劃定，邊界用 OpenStreetMap 道路畫出。</li>
+  </ul>
+</div>
+
+<footer class="footer">A project by <span>InvestMQuest</span></footer>
+
+<script src="qingpu.js?v=20261201d"></script>
+<script>
+(function () {
+  var toc = document.getElementById('toc'); if (!toc) return;
+  var links = [].slice.call(toc.querySelectorAll('a')), secs = links.map(function (a) { return document.getElementById(a.getAttribute('href').slice(1)); });
+  var cur = -1;
+  function spy() {
+    var y = toc.offsetHeight + 24, k = -1;
+    secs.forEach(function (s, i) { if (s && s.getBoundingClientRect().top <= y) k = i; });
+    if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) k = secs.length - 1;
+    if (k === cur) return; cur = k;
+    links.forEach(function (a, i) { a.classList.toggle('on', i === k); if (i === k) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
+    if (k >= 0) { var a = links[k]; toc.scrollTo({ left: a.offsetLeft - toc.clientWidth / 2 + a.offsetWidth / 2, behavior: 'smooth' }); }
+  }
+  window.addEventListener('scroll', spy, { passive: true }); spy();
+  links.forEach(function (a, i) { a.addEventListener('click', function (e) { if (!secs[i]) return; e.preventDefault(); secs[i].scrollIntoView({ behavior: 'smooth', block: 'start' }); history.replaceState(null, '', a.getAttribute('href')); }); });
+})();
+</script>
+</body>
+</html>

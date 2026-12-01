@@ -342,7 +342,7 @@
         var RS = DEEP.road.rs;
         q('arRsH').textContent = '買店面過去賺多少：全林口轉手漲幅每年 ' + fmt(RS.ann, 1) + '%';
         q('arRs').innerHTML = '<p>全林口找得到同一間店面前後兩次成交的有 ' + RS.n + ' 對，每年漲幅中位數 ' + fmt(RS.ann, 1) + '%。漲幅加上租金的毛報酬率，中位數每年 ' + fmt(RS.tot, 1) + '%，' + rd(RS.beat) + '% 的配對高過房貸利率 ' + fmt(RS.rate, 1) + '%。</p>' +
-          (k === 'LK02' ? '<p>中段只有 ' + RS.mid.n + ' 對，每年漲幅中位數 ' + neg(RS.mid.ann) + '%，樣本太少，不能當成中段的行情。</p>' : '<p>' + esc(r.name) + '的配對不到 10 對，沒有分開算。</p>') +
+          (RS.ta && RS.ta[k] && RS.ta[k].n >= 10 ? '<p>' + esc(r.name) + '有 ' + RS.ta[k].n + ' 對，每年漲幅中位數 ' + neg(RS.ta[k].ann) + '%，加上租金 ' + neg(RS.ta[k].tot) + '%。不到 30 對，只當參考。</p>' : '<p>' + esc(r.name) + '的配對不到 10 對，沒有分開算。</p>') +
           '<p class="fine">配對方法和沒扣的稅費寫在<a href="index.html#resale">完整報告</a>。</p>';
 
         document.title = '林口店面選址・' + r.name;
