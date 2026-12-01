@@ -147,7 +147,8 @@ export class ViewModel {
     this.sway.y = lerp(this.sway.y, clamp(look.y * 1.6, -0.1, 0.1), 1 - Math.exp(-dt * 10));
     this.handling?.update(dt,{x:look.x,y:look.y,move:p.moveK,grounded:p.grounded});
     const sp = this.handling?this.handling.moveWeight:p.grounded ? p.moveK : 0;
-    this.bobT += dt * (5.2 + p.sprintK * 3.3) * Math.min(1, sp);
+    // One footstep advances half a cycle; the hands settle on the same contact as the boots.
+    this.bobT = ((p.stepSide ?? 0) + (p.stepPh ?? 0)) * Math.PI;
     this.sprintK = lerp(this.sprintK, p.sprintK, 1 - Math.exp(-dt * (p.sprintK>this.sprintK?handling.sprintIn:handling.sprintOut)));
     this.landK *= Math.exp(-dt * 7);
     this.flashT = (this.flashT || 0) - dt;

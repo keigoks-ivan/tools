@@ -24,7 +24,10 @@ export function createFootOperation(E,G,input) {
         const previous=s.pos.clone(),x=task.pos[0]+i*.65,z=task.pos[1]-i*.7;
         s.pos.set(x,G.solid.floorAt(x,z,1),z);G.solid.pushOut(s.pos,.3,s.pos.y,s.pos.y+1.7,.45);
         s.vel.copy(s.pos).sub(previous).multiplyScalar(1/Math.max(dt,.001));
-        if(s.vel.lengthSq()>.04)s.yaw=s.aimYaw=Math.atan2(s.vel.x,s.vel.z);
+        const walking=Math.hypot(s.vel.x,s.vel.z)>.2;
+        s.crouchT=threat?1:0;
+        if(walking)s.yaw=s.aimYaw=Math.atan2(s.vel.x,s.vel.z);
+        else if(threat || p.distanceToSquared(s.pos)>4)s.aimYaw=Math.atan2(p.x-s.pos.x,p.z-s.pos.z);
         s.update(dt);G.hud.pins.push({p:s.pos,h:2});
       }
       if(!task.done) {

@@ -35,7 +35,7 @@ export class Player {
     this.groundAt = (x, z) => world.support(x, z, .25, this.pos.y);
     this.vel = new THREE.Vector3();
     this.yaw = mech.legYaw; this.pitch = 0;
-    this.grounded = true; this.airT = 0;
+    this.grounded = true; this.airT = 0; this.clearance = 0;
     this.en = P.en; this.enIdle = 0; this.overheat = 0;
     this.qbCd = 0; this.qbT = 0; this.qbDir = new THREE.Vector3();
     this.boosting = 0; this.hovering = 0; this.thrust = 0;
@@ -165,6 +165,7 @@ export class Player {
       this.vel.y = 0;
       if (H.land) H.land(s);
     }
+    this.clearance = Math.max(0, p.y - ground);
     this.speed = Math.hypot(this.vel.x, this.vel.z);
 
     // ---- 踩扁路上的車、推倒樹和路燈
@@ -178,9 +179,9 @@ export class Player {
   }
 
   // 給動作系統的狀態
-  animState(aim) {
+  animState(aim, guard = false) {
     return {
-      vel: this.vel, grounded: this.grounded, boost: this.grounded ? Math.max(this.boosting, this.qbT > 0 ? 1 : 0) : 0,
+      vel: this.vel, grounded: this.grounded, clearance: this.clearance, guard, boost: this.grounded ? Math.max(this.boosting, this.qbT > 0 ? 1 : 0) : 0,
       torsoYaw: this.yaw, pitch: this.pitch, thrust: this.thrust, aim, lean: this.dashT > 0 ? 0.25 : 0, flight: this.flying?1:0, groundAt: this.groundAt,
     };
   }

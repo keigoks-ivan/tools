@@ -18,6 +18,7 @@ function rig(kind='grunt') {
   }
   torso.rotation.order='YXZ';
   const m={root,bones,L:{pelvis:9.75},schemeKey:kind,scale:kind==='heavy'?1.25:1,pose:{boost:0,air:0},land:0,landV:0,legYaw:0,recoil:0,swing:0,thrust:0,flames:[]};
+  if(kind==='hero')m.stance={w:2,toe:.15,fwd:1,bend:.4,knee:.12,chest:0,armL:.18,armR:-.12};
   root.scale.setScalar(m.scale); m.motion=new MechMotion(m); return m;
 }
 function tick(m,st,dt=1/60) { m.root.position.addScaledVector(st.vel,dt); m.motion.update(dt,st); m.root.updateMatrixWorld(true); }
@@ -277,4 +278,25 @@ test('actual enemy bullet and cannon firing trigger recoil without changing thei
   C.hurt=n=>{damage+=n;};
   const e={m:{recoil:0},pos:V()};C.bullet(e,V(),V(0,10,100),100);assert.equal(e.m.recoil,.5);assert.equal(damage,40);
   C.shell(e,V(),V(0,10,100),210,800);assert.equal(e.m.recoil,1.2);assert.equal(C.missiles[0].dmg,800);
+});
+
+test('hero shield, lateral dodges and landing blend through distinct poses at 30 and 60 Hz',()=>{
+  for(const dt of [1/30,1/60]){
+    const m=rig('hero'),s=state();s.aim=V(0,12,80);
+    const run=seconds=>{for(let i=0;i<Math.round(seconds/dt);i++)tick(m,s,dt);};
+    run(1);const ready=m.bones.shoulderL.rotation.x;
+    s.guard=true;run(.7);assert(m.bones.shoulderL.rotation.x<ready-.7);
+    s.guard=false;run(1.4);assert(Math.abs(m.bones.shoulderL.rotation.x-ready)<.035);
+    s.boost=1;
+    for(const side of [1,-1]){
+      s.vel.x=28*side;run(.85);
+      assert((m.bones.kneeL.rotation.x-m.bones.kneeR.rotation.x)*side>.4);
+    }
+    s.vel.x=0;s.boost=0;tick(m,s,dt);assert(m.motion.braking>.75);
+    run(1.4);assert(m.motion.braking<.005);
+    s.grounded=false;s.vel.y=-15;s.clearance=45;run(.8);
+    const tuck=m.bones.kneeR.rotation.x;
+    s.clearance=1.2;run(.32);assert(m.bones.kneeR.rotation.x<tuck-.35);
+    s.grounded=true;s.vel.y=0;tick(m,s,dt);assert(m.motion.touchdown>.6);
+  }
 });

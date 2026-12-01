@@ -10,6 +10,8 @@ const UP = new THREE.Vector3(0, 1, 0), DOWN = new THREE.Vector3(0, -1, 0);
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3();
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion();
 const _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4();
+const footTarget = new THREE.Vector3(), footLocal = new THREE.Vector3(), kneePole = new THREE.Vector3();
+const footRotation = new THREE.Quaternion();
 
 // ---------------------------------------------------------------- 塗裝
 // armor＝硬甲、cloth＝布料、accent＝原本紅條紋、under＝黑色內襯的色偏、eye＝面罩發光（>1 會泛光）
@@ -299,7 +301,9 @@ export class Soldier {
       this.hitAct[name].clampWhenFinished = true;
     }
     this.world = o.world || null;
-    this.feet = Object.fromEntries(['Left', 'Right'].map((side) => [side, { lock: new THREE.Vector3(), planted: false, ground: 0 }]));
+    this.feet = Object.fromEntries(['Left', 'Right'].map((side) => [side, { lock: new THREE.Vector3(), planted: false, ground: 0, yaw: 0 }]));
+    this.pivotFoot = null; this.pivotTime = 0;
+    this.lastVX = 0; this.lastVZ = 0; this.inertiaX = 0; this.inertiaZ = 0;
     this.phase = Math.random(); this.idleT = Math.random() * 2;
     // 狀態
     this.pos = this.root.position;
@@ -377,16 +381,17 @@ export class Soldier {
       this.turning = sp <= 0.3 && Math.abs(dYaw) > 0.08;
       const prev = this.bodyYaw;
       this.bodyYaw = lerpAngle(this.bodyYaw, legYaw, 1 - Math.exp(-dt * (sp > 0.3 ? 9 : 4)));
-      this.turnSp = Math.abs(wrap(this.bodyYaw - prev)) / Math.max(dt, 1e-4);
+      this.turnSp = wrap(this.bodyYaw - prev) / Math.max(dt, 1e-4);
     } else this.turnSp = 0;
     this.root.rotation.y = this.bodyYaw;
     // 換彈計時（左手去彈匣）
     if (this.reloadT >= 0) { this.reloadT += dt; if (this.reloadT > 1.6) this.reloadT = -1; }
     // ---- 走跑混合（相位同步：走和跑用同一個步伐相位）
-    // 原地轉身：用慢步的腳步（轉得越快踏得越快）
-    if (sp < 0.3 && this.turnSp > 0.4) sp = Math.min(cal.speed.Walk * 0.7, this.turnSp * 0.55);
+    // 近處交給左右腳輪流踏轉，遠處以側步片段近似。
+    const pivoting = sp <= .3;
+    if (far && pivoting) sp = Math.min(cal.speed.Walk * .7, Math.abs(this.turnSp) * .55);
     this.crouch = damp(this.crouch, this.crouchT, 8, dt);
-    const angle = sp > 0.3 ? wrap(Math.atan2(this.vel.x, this.vel.z) - this.bodyYaw) : 0;
+    const angle = pivoting ? Math.sign(this.turnSp) * Math.PI / 2 : wrap(Math.atan2(this.vel.x, this.vel.z) - this.bodyYaw);
     const direction = { Walk: Math.max(0, Math.cos(angle)), WalkBack: Math.max(0, -Math.cos(angle)), StrafeLeft: Math.max(0, Math.sin(angle)), StrafeRight: Math.max(0, -Math.sin(angle)) };
     const total = Object.values(direction).reduce((a, v) => a + v, 0);
     for (const n in direction) direction[n] /= total;
@@ -428,6 +433,15 @@ export class Soldier {
     this.root.updateMatrixWorld(true);
     const B = this.B;
     if (!far) this._feet(dt, sp);
+    else {
+      this.pivotFoot = null;
+      this.feet.Left.planted = this.feet.Right.planted = false;
+    }
+    // Filter the change in world velocity. Turning the head alone carries no momentum.
+    const vx = this.vel.x / sc, vz = this.vel.z / sc, decay = Math.exp(-7 * dt);
+    this.inertiaX = clamp(this.inertiaX * decay + (vx - this.lastVX) * .043, -.22, .22);
+    this.inertiaZ = clamp(this.inertiaZ * decay + (vz - this.lastVZ) * .043, -.22, .22);
+    this.lastVX = vx; this.lastVZ = vz;
     // ---- 姿勢權重
     const wantAim = this.mode === 'aim' ? 1 : 0, wantRun = this.mode === 'run' || wRun > 0.5 ? 1 : 0;
     this.aimW = damp(this.aimW, wantAim, 7, dt);
@@ -455,6 +469,11 @@ export class Soldier {
     // 探頭：身體往側邊傾（lean －1 左、＋1 右）
     this.leanK = damp(this.leanK || 0, this.lean || 0, 6, dt);
     if (Math.abs(this.leanK) > 0.01) { _q.setFromAxisAngle(_d.set(Math.sin(this.bodyYaw), 0, Math.cos(this.bodyYaw)), this.leanK * 0.32); rotW(B.Spine1, _q); }
+    const tilt = Math.hypot(this.inertiaX,this.inertiaZ);
+    if (!far && tilt > .006) {
+      _q.setFromAxisAngle(_a.set(this.inertiaZ,0,-this.inertiaX).normalize(), Math.min(.24,tilt));
+      rotW(B.Spine, _q);
+    }
     // 遠處保留雙手握槍，省略腳掌接地與手指細節。
     if (this.weapon) this._placeWeapon(dt, far);
     if (far) return;
@@ -488,17 +507,34 @@ export class Soldier {
     // 低姿：往下 34°、往內 10°；跑步：槍口朝左上
     if (pw > 0.001) { _q.setFromAxisAngle(_a.set(1, 0, 0), 0.6 * pw); _q2.setFromAxisAngle(_b.set(0, 1, 0), 0.18 * pw); outQ.multiply(_q2).multiply(_q); }
     if (rw > 0.001) { _q.setFromAxisAngle(_a.set(0, 1, 0), 0.95 * rw); _q2.setFromAxisAngle(_b.set(1, 0, 0), -0.45 * rw); outQ.multiply(_q).multiply(_q2); _q.setFromAxisAngle(_a.set(0, 0, 1), 0.5 * rw); outQ.multiply(_q); }
+    if (this.reloadT >= 0) {
+      const u = clamp(this.reloadT / 1.6, 0, 1);
+      const inspect = THREE.MathUtils.smoothstep(u, 0, .19) * (1 - THREE.MathUtils.smoothstep(u, .65, 1));
+      outQ.multiply(_q.setFromAxisAngle(_a.set(0,0,1), -.44 * inspect));
+      outQ.multiply(_q.setFromAxisAngle(_a.set(1,0,0), -.18 * inspect));
+    }
     if (recoil > 0) { _q.setFromAxisAngle(_a.set(1, 0, 0), -0.12 * recoil); outQ.multiply(_q); }
   }
 
   // 腳掌接地：保留捕捉的抬腳弧線，支撐期鎖在世界座標；坡面只修正接地腳。
   _feet(dt, speed) {
     const B = this.B, sc = this.root.scale.x, W = this.world;
+    const stationary = speed <= .3;
+    if (!stationary) this.pivotFoot = null;
+    else if (!this.pivotFoot && this.feet.Left.planted && this.feet.Right.planted) {
+      const left = wrap(this.bodyYaw - this.feet.Left.yaw), right = wrap(this.bodyYaw - this.feet.Right.yaw);
+      if (Math.max(Math.abs(left), Math.abs(right)) > .28) {
+        const leftFirst = Math.abs(left) === Math.abs(right) ? left > 0 : Math.abs(left) > Math.abs(right);
+        this.pivotFoot = leftFirst ? 'Left' : 'Right';
+      }
+      this.pivotTime = 0;
+    }
+    if (this.pivotFoot) this.pivotTime = Math.min(1, this.pivotTime + dt / .21);
     const travel = speed > 0.3 ? wrap(Math.atan2(this.vel.x, this.vel.z) - this.bodyYaw) : 0;
     for (const side of ['Left', 'Right']) {
       const foot = B[side + 'Foot'], state = this.feet[side];
-      const p = foot.getWorldPosition(new THREE.Vector3()), fq = foot.getWorldQuaternion(new THREE.Quaternion());
-      const local = this.root.worldToLocal(p.clone());
+      const p = foot.getWorldPosition(footTarget), fq = foot.getWorldQuaternion(footRotation);
+      const local = this.root.worldToLocal(footLocal.copy(p));
       const ankleX = side === 'Left' ? 0.1 : -0.1;
       if (speed > 0.3 && this.crouch > 0.5 && Math.abs(travel) > 0.15) {
         const stride = local.z, lateral = Math.sin(travel);
@@ -508,22 +544,30 @@ export class Soldier {
         p.copy(this.root.localToWorld(local));
       }
       let contact = 0;
-      for (const [name, action] of Object.entries(this.act)) contact += this.cal.contact[name][side] * action.getEffectiveWeight();
-      const lift = Math.max(0, p.y - this.pos.y - contact * sc);
+      for (const name in this.act) contact += this.cal.contact[name][side] * this.act[name].getEffectiveWeight();
+      let lift = Math.max(0, p.y - this.pos.y - contact * sc);
+      const support = lift < 0.045 * sc;
+      if (stationary && state.planted && Math.hypot(p.x - state.lock.x,p.z - state.lock.z) < .4 * sc) {
+        const u = side === this.pivotFoot ? this.pivotTime : 0;
+        const weight = u * u * (3 - 2 * u);
+        p.x = lerp(state.lock.x,p.x,weight); p.z = lerp(state.lock.z,p.z,weight);
+        lift += .093 * sc * Math.sin(Math.PI * u);
+        fq.premultiply(_q.setFromAxisAngle(UP, wrap(state.yaw - this.bodyYaw) * (1 - weight)));
+        if (u === 1) { state.lock.copy(p); state.yaw = this.bodyYaw; this.pivotFoot = null; }
+      } else if (support && state.planted && state.lock.distanceTo(p) < 0.28 * sc) {
+        p.x = state.lock.x; p.z = state.lock.z;
+      } else { state.lock.copy(p); state.yaw = this.bodyYaw; state.planted = support; }
       const ground = W ? W.floorAt(p.x, p.z, this.pos.y + 0.48 * sc) : this.pos.y;
       state.ground = damp(state.ground, ground - this.pos.y, 20, dt);
-      const support = lift < 0.045 * sc;
-      if (support && state.planted && state.lock.distanceTo(p) < 0.28 * sc) {
-        p.x = state.lock.x; p.z = state.lock.z;
-      } else { state.lock.copy(p); state.planted = support; }
       p.y = this.pos.y + state.ground + this.cal.footY * sc + lift;
-      const pole = B[side + 'Leg'].getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(Math.sin(this.bodyYaw), 0, Math.cos(this.bodyYaw)).multiplyScalar(sc));
+      const pole = B[side + 'Leg'].getWorldPosition(kneePole);
+      pole.x += Math.sin(this.bodyYaw) * sc; pole.z += Math.cos(this.bodyYaw) * sc;
       ik2(B[side + 'UpLeg'], B[side + 'Leg'], foot, p, pole);
       if (W && support) {
         const d = 0.12 * sc, ref = this.pos.y + 0.48 * sc;
         const dx = clamp((W.floorAt(p.x + d, p.z, ref) - W.floorAt(p.x - d, p.z, ref)) / (2 * d), -0.65, 0.65);
         const dz = clamp((W.floorAt(p.x, p.z + d, ref) - W.floorAt(p.x, p.z - d, ref)) / (2 * d), -0.65, 0.65);
-        fq.premultiply(new THREE.Quaternion().setFromUnitVectors(UP, new THREE.Vector3(-dx, 1, -dz).normalize()));
+        fq.premultiply(_q.setFromUnitVectors(UP, _a.set(-dx, 1, -dz).normalize()));
       }
       setW(foot, fq);
     }

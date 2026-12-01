@@ -20,7 +20,7 @@ export class Pilot {
     this.grounded = true; this.airT = 0;
     this.sprint = false; this.sprintK = 0;
     this.hp = P.hp; this.shield = P.shield; this.hurtT = 99; this.dead = false;
-    this.stepPh = 0; this.onStep = null; this.onLand = null;
+    this.stepPh = 0; this.stepSide = 0; this.onStep = null; this.onLand = null;
     this.moveK = 0;    // 移動速度 0..1（給晃動、準心擴散）
     this.stam = 0;     // 喘（衝刺累積）
     this.frozen = false;
@@ -31,6 +31,7 @@ export class Pilot {
     this.recovery = { shieldDelay: value('shieldDelay', P.regen), shieldRate: value('shieldRate', P.shieldRate), healthFloor: Math.min(P.hp, value('healthFloor', 40)), healthRate: value('healthRate', 6) };
   }
   reset(p, yaw) {
+    this.stepPh = 0; this.stepSide = 0;
     this.pos.copy(p); this.vel.set(0, 0, 0); this.yaw = yaw; this.pitch = 0;
     this.hp = P.hp; this.shield = P.shield; this.dead = false; this.hurtT = 99; this.crouchK = 0; this.eyeH = P.stand;
     this.pos.y = this.solid.floorAt(p.x, p.z, p.y + 1);
@@ -95,7 +96,7 @@ export class Pilot {
     // 腳步
     if (this.grounded && sp > 0.8) {
       this.stepPh += dt * sp / (this.sprint ? 1.9 : 1.45);
-      if (this.stepPh >= 1) { this.stepPh -= 1; this.onStep && this.onStep(clamp(sp / P.run, 0, 1)); }
+      if (this.stepPh >= 1) { this.stepPh -= 1; this.stepSide ^= 1; this.onStep && this.onStep(clamp(sp / P.run, 0, 1)); }
     }
     this.stam = clamp(this.stam + (this.sprint ? dt * 0.12 : -dt * 0.18), 0, 1);
     // 護盾回充
