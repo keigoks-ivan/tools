@@ -53,6 +53,8 @@
   .area-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin: 12px 0; }
   .area-card { background: #fff; border: 0.5px solid #ccd9e8; border-left: 3px solid #5a7a9a; border-radius: 8px; padding: 14px 16px; }
   .area-card h3 { font-size: 15px; color: #1e3a5f; margin: 0 0 4px; }
+  .rng { font-size: 12px; font-weight: 400; color: #4a6080; margin-left: 6px; }
+  h1 .h1r { display: block; margin: 6px 0 0; font-size: 14px; }
   .area-card .claim { font-size: 13px; font-weight: 600; color: #b45309; margin-bottom: 6px; line-height: 1.6; }
   .area-card ul { margin: 0 0 8px 18px; padding: 0; }
   .area-card li { font-size: 13px; line-height: 1.8; color: #1e3a5f; margin-bottom: 3px; }

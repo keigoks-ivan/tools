@@ -104,7 +104,7 @@
       function isZone(k) { return ZONES.indexOf(k) >= 0; }
       function subsOf(k) { return isZone(k) ? SUBS.filter(function (s) { return ZOF[s] === k; }) : [k]; }
       function zoneOf(k) { return isZone(k) ? k : ZOF[k]; }
-      function dispName(k) { return isZone(k) ? S.zone_name[k] : k + ' ' + S.rows[k].name.replace(/（.*/, ''); }
+      function dispName(k) { return isZone(k) ? S.zone_name[k] : S.rows[k].name; }
       function inArea(lat, lon, k) { return subsOf(k).some(function (s) { return QP.inGeom(lat, lon, geom[s]); }); }
       function dist(lat, lon, k) { return Math.min.apply(null, subsOf(k).map(function (s) { return edgeDist(lat, lon, geom[s]); })); }
       var heroBox = null;
@@ -151,7 +151,7 @@
         var h = '<div class="heat"><div class="heat-t">' + title + '</div><table><thead><tr><th></th>' + years.map(function (y) { return '<th>' + y + '</th>'; }).join('') + '<th class="tot">合計</th></tr></thead><tbody>';
         ord.forEach(function (k) {
           var tot = sum(data[k]);
-          h += '<tr><td class="an"><span class="chip" style="background:' + COL[k] + '"></span>' + esc(k) + '</td>';
+          h += '<tr><td class="an"><span class="chip" style="background:' + COL[k] + '"></span>' + esc(dispName(k)) + '</td>';
           data[k].forEach(function (v) {
             if (!v) { h += '<td class="z">–</td>'; return; }
             var t = v / mx, c = [242, 235, 222], z = [96, 66, 38];
@@ -212,8 +212,8 @@
           var h3 = box.querySelector('h3'); if (h3) h3.textContent = h3.textContent;
         } else if (zcard) {
           var li = null;
-          Array.prototype.forEach.call(zcard.querySelectorAll('li'), function (x) { var ak = x.querySelector('.akey'); if (ak && ak.textContent.trim() === k) li = x; });
-          box.innerHTML = '<h3>' + esc(name) + '</h3><div class="claim">屬於 <a href="area.html?a=' + zk + '" data-a="' + zk + '">' + esc(S.zone_name[zk]) + '</a></div><ul>' + (li ? li.innerHTML.replace(/<a [^>]*class="akey-a"[^>]*>(.*?)<\/a>/g, '$1').replace(/^/, '<li>') + '</li>' : '') + '</ul>';
+          Array.prototype.forEach.call(zcard.querySelectorAll('li'), function (x) { var ak = x.querySelector('.akey'); if (ak && ak.getAttribute('data-k') === k) li = x; });
+          box.innerHTML = '<h3>' + esc(name) + '</h3><div class="claim">屬於 <a href="area.html?a=' + zk + '" data-a="' + zk + '">' + esc(S.zone_name[zk]) + '</a></div><ul>' + (li ? li.innerHTML.replace(/<a [^>]*class="akey-a"[^>]*>.*?<\/a>(<small class="rng">.*?<\/small>)?：?/, '').replace(/^/, '<li>') + '</li>' : '') + '</ul>';
         } else box.innerHTML = '<h3>' + esc(name) + '</h3><p class="fine">商圈說明讀取失敗，請看<a href="index.html#areas">完整報告</a>。</p>';
 
         /* 關鍵數字 */
@@ -313,7 +313,7 @@
         var y = '<thead><tr><th>商圈</th><th>成交中位數（萬／坪）</th><th>2024 年以來成交中位數（萬／坪）</th><th>租金中位數（元／坪／月）</th><th>毛報酬率</th></tr></thead><tbody>';
         ord.forEach(function (id) {
           var rr = S.rows[id], z = isZone(id);
-          y += '<tr class="' + (z ? 'zr' : 'sr') + '"><td><span class="chip" style="background:' + COL[id] + '"></span>' + (z ? '<b>' + esc(id === 'A17' ? 'A17 領航（QP07）' : S.zone_name[id]) + '</b>' : esc(id + ' ' + rr.name)) + '</td><td>' + QP.cell(S, rr, 'sale', fmt) + '</td><td>' + QP.cell(S, rr, 'sale_recent', fmt) + '</td><td>' + QP.cell(S, rr, 'rent', fmt) + '</td><td>' + QP.cell(S, rr, 'yield', QP.y2, '%') + '</td></tr>';
+          y += '<tr class="' + (z ? 'zr' : 'sr') + '"><td><span class="chip" style="background:' + COL[id] + '"></span>' + (z ? '<b>' + esc(S.zone_name[id]) + '</b>' : esc(rr.name)) + '</td><td>' + QP.cell(S, rr, 'sale', fmt) + '</td><td>' + QP.cell(S, rr, 'sale_recent', fmt) + '</td><td>' + QP.cell(S, rr, 'rent', fmt) + '</td><td>' + QP.cell(S, rr, 'yield', QP.y2, '%') + '</td></tr>';
         });
         y += '<tr class="zr"><td><b>青埔特區合計</b></td><td>' + fmt(O2.sale_med) + '（' + O2.sale_n + '）</td><td>' + fmt(O2.sale_recent_med) + '（' + O2.sale_recent_n + '）</td><td>' + fmt(O2.rent_med) + '（' + O2.rent_n + '）</td><td>' + fmt(O2.yield_med, 2) + '%（' + O2.yield_n + '）</td></tr></tbody>';
         q('tblYield').innerHTML = y;
@@ -343,10 +343,10 @@
           '<p class="fine">配對方法和沒扣的稅費寫在<a href="index.html#roadprice">完整報告</a>。</p>';
 
         document.title = '青埔店面選址・' + name;
-        q('arH1').innerHTML = '<span class="h1a">' + esc(name) + '</span><span class="h1c">：</span><span class="h1b">人口、新店面、同業和價格</span>';
+        q('arH1').innerHTML = '<span class="h1a">' + esc(name) + '</span><span class="h1c">：</span><span class="h1b">人口、新店面、同業和價格</span>' + (!zlev && r.range ? '<small class="rng h1r">' + esc(r.range) + '</small>' : '');
       }
 
-      function pill(k) { return '<a class="pill" href="area.html?a=' + k + '" data-a="' + k + '" style="--pc:' + COL[k] + '"><span class="chip" style="background:' + COL[k] + '"></span>' + esc(isZone(k) ? S.zone_name[k] : k + ' ' + S.rows[k].name.replace(/（.*/, '')) + '</a>'; }
+      function pill(k) { return '<a class="pill" href="area.html?a=' + k + '" data-a="' + k + '" style="--pc:' + COL[k] + '"><span class="chip" style="background:' + COL[k] + '"></span>' + esc(isZone(k) ? S.zone_name[k] : S.rows[k].name) + '</a>'; }
       q('arPillsZ').innerHTML = ZONES.map(pill).join('');
       q('arPillsS').innerHTML = SUBS.map(pill).join('');
       function onPill(e) {
@@ -375,12 +375,12 @@
       var s0 = p0.get('s');
       if (s0 !== null && s0 !== 'all' && G[st.g].subs[+s0] && G[st.g].subs[+s0].total_n) st.s = +s0;
       if (p0.get('m') === 'buy') st.m = 'buy';
-      /* 表的列：站區（底下小區的合計）接小區；A17 只有 QP07，一列就夠 */
+      /* 表的列：站區（底下小區的合計）接小區；A17 只有領航一塊，一列就夠 */
       var ORD = [];
       ZONES.forEach(function (z) {
-        if (z === 'A17') { ORD.push({ id: 'A17', lv: 's', name: 'A17 領航（QP07）' }); return; }
+        if (z === 'A17') { ORD.push({ id: 'A17', lv: 's', name: S.zone_name.A17 }); return; }
         ORD.push({ id: z, lv: 'z', name: S.zone_name[z] });
-        SUBS.filter(function (s) { return ZOF[s] === z; }).forEach(function (s) { ORD.push({ id: s, lv: 's', name: s + ' ' + rows[s].name.replace(/（.*/, ''), sub: true }); });
+        SUBS.filter(function (s) { return ZOF[s] === z; }).forEach(function (s) { ORD.push({ id: s, lv: 's', name: rows[s].name, sub: true }); });
       });
 
       var h = '';
@@ -396,7 +396,7 @@
       L.tileLayer(OSM, { maxZoom: 19, referrerPolicy: 'strict-origin', attribution: ATTR }).addTo(map);
       var shopLayer = L.layerGroup().addTo(map), bb = L.latLngBounds([]);
       var areaLayer = L.geoJSON(D.areas, { style: function (f) { var id = f.properties.id; return { color: SC[id], weight: 1.5, fillColor: SC[id], fillOpacity: 0.1 }; } }).addTo(map);
-      areaLayer.eachLayer(function (l) { bb.extend(l.getBounds()); l.bindTooltip(l.feature.properties.id, { permanent: true, direction: 'center', className: 'area-lbl', interactive: false }); });
+      areaLayer.eachLayer(function (l) { bb.extend(l.getBounds()); l.bindTooltip(esc(l.feature.properties.name), { permanent: true, direction: 'center', className: 'area-lbl', interactive: false }); });
       L.geoJSON(D.zones, { interactive: false, style: function (f) { return { color: ZC[f.properties.id], weight: 3, fill: false, opacity: 0.8 }; } }).addTo(map);
       map.fitBounds(bb, { padding: [10, 10] });
       function dot(lat, lon, o) { o.bubblingMouseEvents = false; return L.circleMarker([lat, lon], o); }
@@ -553,7 +553,7 @@
 
     function onResult(x) {
       var o = x.o, w = x.w, s = x.state, sale = o.sale.n ? fmt(o.sale.med, 1) + ' 萬／坪' : '無成交';
-      sum_.innerHTML = '<div class="s-t"><b>' + esc(s.label || (w.area ? w.area.id + ' ' + w.area.name.replace(/（.*/, '') : '商圈範圍外')) + '</b>' + (w.vill && !s.label ? '・' + esc(w.vill) : '') + '<span class="s-r">半徑 ' + fmt(o.R) + ' 公尺</span></div>' +
+      sum_.innerHTML = '<div class="s-t"><b>' + esc(s.label || (w.area ? w.area.name.replace(/（.*/, '') : '商圈範圍外')) + '</b>' + (w.vill && !s.label ? '・' + esc(w.vill) : '') + '<span class="s-r">半徑 ' + fmt(o.R) + ' 公尺</span></div>' +
         '<div class="s-k"><span><i>人口</i><b>' + (o.pop ? fmt(o.pop) : '—') + '</b></span><span><i>營業中店家</i><b>' + fmt(x.bizTotal) + '</b></span><span><i>一樓成交中位數</i><b>' + sale + '</b></span></div>';
       var tp = q('mpTip'); if (tp) tp.classList.add('gone');
       if (mq.matches && sheet === 'hide') setSheet('peek');

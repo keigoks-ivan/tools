@@ -19,6 +19,8 @@
     if (x === null || x === undefined || isNaN(x)) return '—';
     return rnd(x, d || 0).toLocaleString('en-US', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 });
   }
+  /* 上下界進位後相同就只寫一個 */
+  function rng(lo, hi, d) { var a = fmt(lo, d), b = fmt(hi, d); return a === b ? a + '%' : a + '% 到 ' + b + '%'; }
   var SCALE = { n: 1, d: 1, w: 1e4, iw: 10, p: 0.01, ww: 1e4 };
   function fmtSpec(v, spec) {
     var m = /^(n|d|w|iw|p|ww|M|R)(\d)$/.exec(spec);
@@ -47,6 +49,27 @@
     });
   }
 
+  /* ---------- 研究補充（deep/）：衍生值存原值，進位在顯示時一次 ---------- */
+  function buildR(pc, vs, sw) {
+    var Q = pc.inventory.QP_ALL, L = pc.inventory.LK_ALL, M = sw.overlap_median;
+    function pick(list, field, key, pl) { var o = list.filter(function (z) { return z[field] === key; })[0][pl]; return { lo: o.b.surv, hi: o.a.surv, n: o.a.n }; }
+    function two(list, field, key) { return { QP: pick(list, field, key, '青埔'), LK: pick(list, field, key, '林口') }; }
+    var g10 = sw.desc.pop_growth;
+    D.R = {
+      pc: pc, vs: vs,
+      sw: { popg: M['開店後人口年化成長率'], dst: M['離站距離（m）'], den: M['開店時 300m 內店家數'], corr: sw.corr_popg_qp, desc: sw.desc },
+      sv: { g310: two(g10, 'bin', '3～10%'), s1000: two(sw.desc.dist_station, 'bin', '500～1000m') },
+      d: {
+        inc_gap_pct: (pc.income.QP_ALL.per_capita_thousand / pc.income.LK_ALL.per_capita_thousand - 1) * 100,
+        dens_gap_pct: (Q.shops_per1000_pop / L.shops_per1000_pop - 1) * 100,
+        food_pop_gap_pct: (Q['餐飲_per1000_pop'] / L['餐飲_per1000_pop'] - 1) * 100,
+        food_hh_gap_pct: (Q['餐飲_per1000_hh'] / L['餐飲_per1000_hh'] - 1) * 100,
+        visit_mult: vs.qp_per_resident_year / vs.lk_per_resident_year,
+        lk_g10_n: g10.filter(function (z) { return z.bin === '10～20%' || z.bin === '>20%'; }).reduce(function (a, z) { return a + z['林口'].a.n; }, 0)
+      }
+    };
+  }
+
   /* ---------- 表格 ---------- */
   function ok(o) { return o && o.ok && o.n >= 10; }
   function med(o, dg, k) { return ok(o) ? fmt(o.med / (k || 1e4), dg) : '樣本不足（' + (o ? o.n : 0) + ' 筆）'; }
@@ -68,9 +91,10 @@
       { label: '0～9 歲占比', f: function (u) { return fmt(u.demand.age0_9_pct, 1) + '%'; } },
       { label: '30～39 歲占比', f: function (u) { return fmt(u.demand.age30_39_pct, 1) + '%'; } },
       { label: '70 歲以上占比', f: function (u) { return fmt(u.demand.age70p_pct, 1) + '%'; } },
-      { label: '所得中位數（萬元，2023 年所得）', f: function (u) { return fmt(u.demand.income_median_thousand_112 / 10, 1); } }
+      { label: '所得中位數（萬元，2023 年所得）', f: function (u) { return fmt(u.demand.income_median_thousand_112 / 10, 1); } },
+      { label: '每人所得（萬元，2023 年所得）', f: function (u, id) { return fmt(D.R.pc.income[id].per_capita_thousand / 10, 1); } }
     ];
-    document.getElementById('tbl1').innerHTML = head2('項目') + rows(R, function (r, u) { return r.f(u); });
+    document.getElementById('tbl1').innerHTML = head2('項目') + rows(R, function (r, u, id) { return r.f(u, id); });
   }
   function tbl2() {
     var Q = D.units.QP_ALL, L = D.units.LK_ALL, R = [];
@@ -82,15 +106,44 @@
     });
     document.getElementById('tbl2').innerHTML = head2('細類') + rows(R, function (r, u) { var x = u.biz.cats[r.c] && u.biz.cats[r.c].sub[r.s]; return fmt(x ? x.per1000 : 0, 2); });
   }
+  function tblD() {
+    var I = D.R.pc.inventory, Q = I.QP_ALL, L = I.LK_ALL, B = D.R.vs.breakeven;
+    function two(a, b, dg) { return '<td>' + fmt(a, dg) + '</td><td>' + fmt(b, dg) + '</td>'; }
+    function row(label, cells) { return '<tr><td>' + esc(label) + '</td>' + cells + '</tr>'; }
+    function be(label, key) { return row(label, '<td colspan="2" style="text-align:center">' + fmt(B[key].shops, 2) + ' 位</td><td colspan="2" style="text-align:center">' + fmt(B[key].food, 2) + ' 位</td>'); }
+    var h = '<thead><tr><th rowspan="2">算法</th><th colspan="2">全部店面型商家</th><th colspan="2">餐飲</th></tr><tr><th class="hq">青埔</th><th class="hl">林口</th><th class="hq">青埔</th><th class="hl">林口</th></tr></thead>';
+    document.getElementById('tblD').innerHTML = h + '<tbody>' +
+      row('每千位居民（家）', two(Q.shops_per1000_pop, L.shops_per1000_pop, 1) + two(Q['餐飲_per1000_pop'], L['餐飲_per1000_pop'], 1)) +
+      row('每千戶（家）', two(Q.shops_per1000_hh, L.shops_per1000_hh, 1) + two(Q['餐飲_per1000_hh'], L['餐飲_per1000_hh'], 1)) +
+      row('每億元居民所得（家）', two(Q.shops_per_income_pool_100m, L.shops_per_income_pool_100m, 2) + two(Q.food_per_income_pool_100m, L.food_per_income_pool_100m, 2)) +
+      '<tr class="bd"><td colspan="5" style="text-align:left">外地客折成幾位居民，青埔才會比林口少</td></tr>' +
+      be('手機訊號推估人次', 'telecom_visits') + be('高鐵加機捷進出', 'thsr_mrt_riders') + be('只算機捷', 'mrt_only') + '</tbody>';
+  }
+  function tblS() {
+    var dsc = D.R.sw.desc;
+    var R = [
+      ['開店後周邊人口每年增加 3%～10%', dsc.pop_growth, 'bin', '3～10%'],
+      ['離捷運站 500 公尺內', dsc.dist_station, 'bin', '<500m'],
+      ['離捷運站 500～1,000 公尺', dsc.dist_station, 'bin', '500～1000m'],
+      ['人口每年增加不到 10% 且離站 1 公里內', dsc.cross, 'cell', '成長<10%／年、離站≤1km']
+    ];
+    function cell(x) { return x.a.n < 30 ? '家數不足' : rng(x.b.surv, x.a.surv, 1) + '（' + x.a.n + '）'; }
+    var body = R.map(function (r) {
+      var o = r[1].filter(function (z) { return z[r[2]] === r[3]; })[0];
+      if (o['青埔'].a.n < 30 || o['林口'].a.n < 30) return '';
+      return '<tr><td>' + esc(r[0]) + '</td><td>' + cell(o['青埔']) + '</td><td>' + cell(o['林口']) + '</td></tr>';
+    }).join('');
+    document.getElementById('tblS').innerHTML = '<thead><tr><th>條件</th><th class="hq">青埔</th><th class="hl">林口</th></tr></thead><tbody>' + body + '</tbody>';
+  }
   function tbl3() {
     var S = D.surv;
     function cell(pl, key, obs) {
       var x = pl.sub[key], n = obs;
       if (n < 30) return '家數不足';
-      return fmt(x.b * 100, 1) + '% 到 ' + fmt(x.a * 100, 1) + '%（' + n + '）';
+      return rng(x.b * 100, x.a * 100, 1) + '（' + n + '）';
     }
     var R = [
-      ['全部行號', function (p) { return S[p].n3 < 30 ? '家數不足' : fmt(S[p].b.s3 * 100, 1) + '% 到 ' + fmt(S[p].a.s3 * 100, 1) + '%（' + S[p].n3 + '）'; }],
+      ['全部行號', function (p) { return S[p].n3 < 30 ? '家數不足' : rng(S[p].b.s3 * 100, S[p].a.s3 * 100, 1) + '（' + S[p].n3 + '）'; }],
       ['2019～2021 年設立', function (p) { return cell(S[p], 'c1921', S[p].sub.c1921.obs); }],
       ['餐飲', function (p) { return cell(S[p], 'food', S[p].sub.food.obs); }],
       ['零售', function (p) { return cell(S[p], 'retail', S[p].sub.retail.obs); }],
@@ -207,7 +260,7 @@
       legend: legend({ data: ['青埔', '林口'] }), grid: { left: 52, right: 20, top: 44, bottom: 40 },
       tooltip: { trigger: 'axis', axisPointer: { type: 'line' }, formatter: function (ps) {
         var i = Math.round(ps[0].axisValue / 0.25); if (isNaN(i) || i < 0 || i >= t.length) i = 0;
-        return '開店後第 ' + fmt(t[i], 2) + ' 年<br/><span style="color:' + CQ + '">青埔</span> ' + fmt(S.QP.curve_b[i] * 100, 1) + '% 到 ' + fmt(S.QP.curve_a[i] * 100, 1) + '%<br/><span style="color:' + CL + '">林口</span> ' + fmt(S.LK.curve_b[i] * 100, 1) + '% 到 ' + fmt(S.LK.curve_a[i] * 100, 1) + '%';
+        return '開店後第 ' + fmt(t[i], 2) + ' 年<br/><span style="color:' + CQ + '">青埔</span> ' + rng(S.QP.curve_b[i] * 100, S.QP.curve_a[i] * 100, 1) + '<br/><span style="color:' + CL + '">林口</span> ' + rng(S.LK.curve_b[i] * 100, S.LK.curve_a[i] * 100, 1);
       } },
       xAxis: { type: 'value', min: 0, max: 6, interval: 1, name: '開店後第幾年', nameLocation: 'middle', nameGap: 26, nameTextStyle: { color: MUTED }, axisLabel: { color: MUTED }, axisLine: { lineStyle: { color: BASE } }, splitLine: { show: false } },
       yAxis: yAx({ min: 0.4, max: 1, axisLabel: { color: MUTED, formatter: function (v) { return Math.round(v * 100) + '%'; } } }),
@@ -271,11 +324,13 @@
   }
 
   function init() {
-    fillValues(); tbl1(); tbl2(); tbl3(); tbl4(); tbl5();
+    fillValues(); tbl1(); tblD(); tbl2(); tbl3(); tblS(); tbl4(); tbl5();
     fig1('all'); fig2('all'); fig3('all'); fig4(); fig5(); fig6();
     seg('sw1', fig1); seg('sw2', fig2); seg('sw3', fig3);
     maps();
     var t; window.addEventListener('resize', function () { clearTimeout(t); t = setTimeout(function () { charts.forEach(function (c) { c.resize(); }); }, 120); });
   }
-  jget('compare.json').then(function (j) { D = j; init(); }).catch(function (e) { console.error(e); document.body.setAttribute('data-err', String(e)); });
+  function dget(f) { return jget('deep/' + f); }
+  jget('compare.json').then(function (j) { D = j; return Promise.all([dget('percapita.json'), dget('visitors.json'), dget('survival_why.json')]); })
+    .then(function (r) { buildR(r[0], r[1], r[2]); init(); }).catch(function (e) { console.error(e); document.body.setAttribute('data-err', String(e)); });
 })();

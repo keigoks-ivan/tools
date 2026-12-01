@@ -15,6 +15,28 @@
     var u = '?' + params;
     try { (push ? history.pushState : history.replaceState).call(history, null, '', u); } catch (e) { /* 分享站或檔案開啟時可能不能改網址 */ }
   }
+  /* 12-01：開店存活率小段（deep/survival.json，只看行號；沒檔就不顯示） */
+  function loadSurv() { return jget('deep/survival.json').catch(function (e) { console.error('缺 deep/survival.json', e); return null; }); }
+  var SV_SUBMAP = { '餐廳': '餐飲／餐館（餐廳、小吃、早餐、便當）', '小吃麵店': '餐飲／餐館（餐廳、小吃、早餐、便當）', '早餐店': '餐飲／餐館（餐廳、小吃、早餐、便當）', '便當自助餐': '餐飲／餐館（餐廳、小吃、早餐、便當）',
+    '飲料咖啡': '餐飲／飲料咖啡', '便利商店與超市': '零售／便利商店與超市', '食品菸酒': '零售／食品菸酒', '服飾': '零售／服飾', '家電家具與家用品': '零售／家電家具與家用品', '藥妝': '零售／藥妝', '文具書籍運動玩具': '零售／文具書籍運動玩具',
+    '美髮理髮': '美容美髮／美髮理髮', '美甲美睫': '美容美髮／美容美體美甲', '美容美體': '美容美髮／美容美體美甲', '汽機車美容維修': '其他生活服務／汽機車美容維修', '洗衣': '其他生活服務／洗衣', '寵物': '其他生活服務／寵物' };
+  function survIndustry(SV, cat, subName) {
+    var box = q('indSurvSec');
+    if (!SV || cat === '教育') { box.hidden = true; return; }
+    var key = subName ? SV_SUBMAP[subName] : null, r = subName ? (key ? LK.svRec(SV, '細類', key) : null) : LK.svRec(SV, '業態', cat), what = subName ? cat + '・' + subName : '整個' + cat + '業';
+    var note = subName && /^(餐廳|小吃麵店|早餐店|便當自助餐)$/.test(subName) ? '存活率資料把餐廳、小吃麵店、早餐店、便當自助餐合成一類（餐館）。' : '';
+    if (subName && !key) {
+      box.innerHTML = '<h3 class="sub-h">開店能撐多久：' + esc(what) + '</h3><p class="fine">這個細類沒有單獨算存活率。只看行號；公司的關店會被少算，不放進來。算法在<a href="index.html#survival">完整報告</a>。</p>';
+      box.hidden = false; return;
+    }
+    function line(yr) {
+      var rg = LK.svRange(r, yr), n = r ? r['n' + yr] : null;
+      return '<tr><td>開店 ' + yr + ' 年後還在營業</td><td>' + (rg ? '<b>' + LK.rngTxt(rg, ' 到 ') + '</b>' : '<span class="ns">家數不足</span>') + '</td><td>' + (n === null || n === undefined ? '—' : '滿 ' + yr + ' 年可觀察 ' + fmt(n) + ' 家') + '</td></tr>';
+    }
+    box.innerHTML = '<h3 class="sub-h">開店能撐多久：' + esc(what) + '</h3><div class="tbl-wrap"><table class="dt"><thead><tr><th></th><th>範圍（上下界）</th><th>可觀察家數</th></tr></thead><tbody>' + line(3) + line(5) + '</tbody></table></div>' +
+      '<p class="fine">2014 年以後在六個主要商圈設立的店面型商家。只看行號；公司的關店會被少算，不放進來。上界是搬出林口的店算還在營業，下界是算關店。可觀察家數不到 ' + SV.meta.min_n + ' 家寫「家數不足」。' + note + '算法在<a href="index.html#survival">完整報告</a>。</p>';
+    box.hidden = false;
+  }
   function few(n) { return n < 5 ? '<span class="few">樣本少</span>' : ''; }
   function tileMap(id, wheel) {
     var map = L.map(id, { preferCanvas: true, scrollWheelZoom: !!wheel });
@@ -40,7 +62,8 @@
 
   /* ================= 我要開某種店 ================= */
   function bootIndustry() {
-    Promise.all(['industry.json', 'summary.json', 'areas_geo.json', 'bizmap.json', 'edu.json'].map(jget)).then(function (a) {
+    Promise.all(['industry.json', 'summary.json', 'areas_geo.json', 'bizmap.json', 'edu.json'].map(jget).concat([loadSurv()])).then(function (a) {
+      var SV = a[5];
       var IND = a[0], S = a[1], AREAS = a[2], BM = a[3], EDU = a[4], ids = IND.areas, G = {};
       IND.groups.forEach(function (g) { G[g.id] = g; });
       var st = { g: '餐飲', s: -1, m: 'rent' }, p0 = qs();
@@ -139,6 +162,7 @@
         q('indPriceNote').textContent = st.m === 'rent'
           ? '租金是實價登錄一樓店面 2023 年以來的月租中位數，不分行業，跟報告「價格：買還是租」同一份數字。租賃只有經過仲介或代管的案子必須登錄，屋主自己出租的通常不在裡面。'
           : '成交與毛報酬率是實價登錄一樓店面 2023 年以來的數字，不分行業，跟報告「價格：買還是租」同一份。毛報酬率用同棟或同路段、時間相近的成交與租賃配對算出。';
+        survIndustry(SV, g.id, st.s < 0 ? null : p.name);
         draw(g, st.s);
         setUrl('c=' + encodeURIComponent(st.g) + '&s=' + (st.s < 0 ? 'all' : st.s) + '&m=' + st.m);
         document.title = '林口店面選址・我要開某種店：' + title;
@@ -168,8 +192,10 @@
   }
   function bootArea() {
     Promise.all(['summary.json', 'charts.json', 'areas_geo.json', 'upper.json', 'roads.json', 'buildings.json', 'deep.json'].map(jget).concat(
-      fetch('index.html').then(function (r) { if (!r.ok) throw new Error('index.html'); return r.text(); }).then(function (t) { return new DOMParser().parseFromString(t, 'text/html'); }).catch(function () { return null; })
+      fetch('index.html').then(function (r) { if (!r.ok) throw new Error('index.html'); return r.text(); }).then(function (t) { return new DOMParser().parseFromString(t, 'text/html'); }).catch(function () { return null; }),
+      loadSurv()
     )).then(function (a) {
+      var SV = a[8];
       var S = a[0], C = a[1], AREAS = a[2], UPJ = a[3], ROAD = a[4], BLD = a[5], DEEP = a[6], DOC = a[7], ord = S.order;
       LK.setUP(UPJ);
       var cur = null, map = null, yieldMode = '1f', rpMode = '2016後完工';
@@ -317,6 +343,11 @@
           if (OT.new_n < 30) ot += '<p>2016 年後完工的門牌只有 ' + OT.new_n + ' 個，樣本少。</p>';
           q('arOccP').innerHTML = ot;
         }
+
+        /* 開店能撐多久（deep/survival.json；行號開店 3 年存活率上下界，滿 3 年可觀察 30 家以上才顯示） */
+        var sr = SV ? LK.svRec(SV, '商圈', SV.meta.area_names[k]) : null, srg = sr && sr.n3 >= SV.meta.min_n ? LK.svRange(sr, 3) : null;
+        q('arSurvSec').hidden = !srg;
+        if (srg) q('arSurvP').innerHTML = '<p>這個商圈 2014 年以後設立的行號，開店 3 年後還在營業的約 ' + LK.rngTxt(srg, ' 到 ') + '（滿 3 年可觀察 ' + fmt(sr.n3) + ' 家）。各商圈之間的存活率統計上看不出差別。</p>';
 
         /* 未來建設 */
         var fb = futBlock(DEEP.fut, g, r.name);

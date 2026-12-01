@@ -26,7 +26,7 @@
   }
 
   /* ---------------- 深入四節文字裡的數字 ---------------- */
-  var NAMES_GAP = { QP02: 'QP02 青商路站東住商帶', QP04: 'QP04 體育園區商圈', QP07: 'QP07 大園側青峰路與領航站', QP05: 'QP05 領航北路二段西側', QP03: 'QP03 青埔國小與致遠路' };
+  var NAMES_GAP = { QP02: '青商路', QP04: '棒球場', QP07: '領航', QP05: '青埔國中', QP03: '青埔國小' };
   function pct0(x) { return fmt(x * 100); }
   function deepValues(S, C) {
     var G = D.gaps, O = D.occ, R = D.road, X = D.extra, o = {};
@@ -137,8 +137,8 @@
   function tableRows(S) {
     var R = S.rows, out = [];
     S.zone_order.forEach(function (z) {
-      out.push([R[z], z === 'A17' ? 'A17 領航（QP07）' : S.zone_name[z], 'zone', ZC[z]]);
-      if (z !== 'A17') S.order.filter(function (k) { return S.zone_of[k] === z; }).forEach(function (k) { out.push([R[k], k + ' ' + R[k].name, 'sub', SC[k]]); });
+      out.push([R[z], S.zone_name[z], 'zone', ZC[z]]);
+      if (z !== 'A17') S.order.filter(function (k) { return S.zone_of[k] === z; }).forEach(function (k) { out.push([R[k], R[k].name, 'sub', SC[k]]); });
     });
     return out;
   }
@@ -247,7 +247,7 @@
       var el = document.getElementById('fig2'), old = echarts.getInstanceByDom(el);
       if (old) { charts.splice(charts.indexOf(old), 1); old.dispose(); el.style.height = ''; }
       var ids = mode === 'z' ? C.zone_order : C.order;
-      multiples('fig2', { ord: ids, nm: Object.assign({}, C.names, mode === 'z' ? {} : { QP01: 'QP01', QP02: 'QP02', QP03: 'QP03', QP04: 'QP04', QP05: 'QP05', QP06: 'QP06', QP07: 'QP07' }), colors: COL, years: f5.years, data: f5.net_exinv, unit: ' 家', step: 20, sub: function (k) { return f5.years[last] + ' 年 ' + fmt(f5.net_exinv[k][last]) + ' 家'; } });
+      multiples('fig2', { ord: ids, nm: C.names, colors: COL, years: f5.years, data: f5.net_exinv, unit: ' 家', step: 20, sub: function (k) { return f5.years[last] + ' 年 ' + fmt(f5.net_exinv[k][last]) + ' 家'; } });
     }
     fig2('z'); seg('sw2', fig2);
     /* 圖 4 左：機捷三站 */
@@ -357,7 +357,7 @@
     fs.forEach(function (ft) {
       var g = rings(ft.geometry)[0][0], a = 0, cx = 0, cy = 0;
       for (var i = 0; i < g.length - 1; i++) { var c = g[i][0] * g[i + 1][1] - g[i + 1][0] * g[i][1]; a += c; cx += (g[i][0] + g[i + 1][0]) * c; cy += (g[i][1] + g[i + 1][1]) * c; }
-      var q = P(cx / (3 * a), cy / (3 * a)); s += '<text class="hm-l" x="' + q[0].toFixed(1) + '" y="' + (q[1] + 4).toFixed(1) + '" text-anchor="middle">' + ft.properties.id + '</text>';
+      var q = P(cx / (3 * a), cy / (3 * a)); s += '<text class="hm-l" x="' + q[0].toFixed(1) + '" y="' + (q[1] + 4).toFixed(1) + '" text-anchor="middle">' + esc(ft.properties.name) + '</text>';
     });
     box.innerHTML = s + '</svg><div class="hm-cap">粗框是三個站區（A18、A19、A17），色塊是七個小區，圓點是機捷站</div>';
   }
@@ -389,7 +389,7 @@
     map.createPane('pFind').style.zIndex = 640; map.getPane('pFind').style.pointerEvents = 'none';
 
     function areaPopup(r, zr) {
-      var h = '<b>' + esc(r.id + ' ' + r.name) + '</b>（' + esc(S.zone_name[r.zone]) + '）<br>';
+      var h = '<b>' + esc(r.name) + '</b>（' + esc(S.zone_name[r.zone]) + '）<br>';
       h += '人口 ' + fmt(r.pop25) + ' 人（2025 年底），2016 年後完工有店面的大樓 ' + fmt(r.new10_bld) + ' 棟，還沒登記完工 ' + fmt(r.pipe_units) + ' 戶<br>';
       h += '成交中位數：' + (r.sale_ok ? fmt(r.sale_med) + ' 萬／坪（' + r.sale_n + ' 筆）' : '樣本不足（' + r.sale_n + ' 筆）') + '<br>';
       h += '月租中位數：' + (r.rent_ok ? fmt(r.rent_med) + ' 元／坪（' + r.rent_n + ' 筆）' : '樣本不足（' + r.rent_n + ' 筆）') + '<br>';
@@ -498,7 +498,7 @@
     Legend.addTo(map);
     function renderLegend() {
       var h = '';
-      if (on.areas) h += '<div class="g2">' + S.order.map(function (k) { return '<div class="row"><span class="bar" style="background:' + SC[k] + '"></span>' + k + ' ' + esc(R[k].name.replace(/（.*/, '')) + '</div>'; }).join('') + '</div>';
+      if (on.areas) h += '<div class="g2">' + S.order.map(function (k) { return '<div class="row"><span class="bar" style="background:' + SC[k] + '"></span>' + esc(R[k].name) + '</div>'; }).join('') + '</div>';
       if (on.l591) h += '<div class="row"><span class="sw" style="background:#dc2626"></span>591 出售 <span class="sw" style="background:#16a34a"></span>出租</div>';
       if (BIZ.cat) {
         var vs = B.subs[BIZ.cat].map(function (nm, i) { return BIZ.sub[i] && subCount(BIZ.cat, i) ? '<span style="display:inline-flex;align-items:center;gap:4px;margin-right:8px"><span class="sw" style="background:' + BIZCOL[i] + '"></span>' + esc(nm) + '</span>' : ''; }).join('');
@@ -571,7 +571,7 @@
     function few(n) { return n < 5 ? '，樣本少' : ''; }
     function render(o, w) {
       var h = '', A = sum(o.age), A8 = sum(o.age08);
-      h += '<div class="cp-ctx">' + (state.label || (state.demo ? '示範位置' : '你點選的位置')) + '：<b>' + (w.area ? esc(w.area.id + ' ' + D.summary.zone_name[w.area.zone] + '・' + w.area.name) : '商圈範圍外') + '</b>' + (w.vill ? '・' + esc(w.vill) : '') + '<br>分析半徑 <b>' + fmt(o.R) + ' 公尺</b></div>';
+      h += '<div class="cp-ctx">' + (state.label || (state.demo ? '示範位置' : '你點選的位置')) + '：<b>' + (w.area ? esc(D.summary.zone_name[w.area.zone].replace(/^A\d+ /, '') === w.area.name ? D.summary.zone_name[w.area.zone] : D.summary.zone_name[w.area.zone] + '・' + w.area.name) : '商圈範圍外') + '</b>' + (w.vill ? '・' + esc(w.vill) : '') + '<br>分析半徑 <b>' + fmt(o.R) + ' 公尺</b></div>';
       var b = '';
       if (!o.pop) b = '<div class="cp-note">這個範圍內沒有住戶資料。</div>';
       else {
@@ -668,7 +668,7 @@
     });
     document.getElementById('tblGaps').innerHTML = h + '</tbody>';
     function heat(ver) {
-      var ids = D.summary.order, hh = '<thead><tr><th>業態</th>' + ids.map(function (k) { return '<th><span class="chip" style="background:' + SC[k] + '"></span>' + k + '</th>'; }).join('') + '</tr></thead><tbody>';
+      var ids = D.summary.order, hh = '<thead><tr><th>業態</th>' + ids.map(function (k) { return '<th><span class="chip" style="background:' + SC[k] + '"></span>' + esc(D.summary.rows[k].name) + '</th>'; }).join('') + '</tr></thead><tbody>';
       rowsAll.forEach(function (r, i) {
         var cls = r.level === 'sub' ? 'sr' : 'zr';
         hh += '<tr class="' + cls + '"><td>' + (r.level === 'total' ? '<b>全部店面型</b>' : (r.level === 'group' ? '<b>' + esc(r.group) + '</b>' : esc(r.sub))) + '</td>';
@@ -713,7 +713,7 @@
     /* 表 3、表 4 */
     var F = D.fut, byId = {}; F.forEach(function (x) { byId[x.id] = x; });
     function links(x) { return x.urls.map(function (u, i) { return '<a href="' + esc(u) + '" target="_blank" rel="noopener">來源' + (x.urls.length > 1 ? ' ' + (i + 1) : '') + '</a>'; }).join('　'); }
-    function frow(x) { return '<tr><td><b>' + esc(x.name) + '</b></td><td>' + esc(x.category) + '</td><td>' + esc(x.t_off) + '</td><td>' + esc(x.t_claim) + '</td><td>' + esc(x.inside ? x.ta : '特區外') + '</td><td>' + esc(x.imp) + '</td><td>' + links(x) + '</td></tr>'; }
+    function frow(x) { return '<tr><td><b>' + esc(x.name) + '</b></td><td>' + esc(x.category) + '</td><td>' + esc(x.t_off) + '</td><td>' + esc(x.t_claim) + '</td><td>' + esc(x.inside ? String(x.ta).replace(/^QP\d\d/, function (m) { return D.summary.rows[m] ? D.summary.rows[m].name : m; }) : '特區外') + '</td><td>' + esc(x.imp) + '</td><td>' + links(x) + '</td></tr>'; }
     var head = '<thead><tr><th>名稱</th><th>類型</th><th>官方時間</th><th>業者或新聞說法</th><th>在哪</th><th>對店面</th><th>來源連結</th></tr></thead><tbody>';
     var inOrd = ['FC02', 'FC06', 'FC05', 'FC07', 'FC03', 'FC01', 'FC04', 'FC08', 'FC09', 'FC16'], outOrd = ['FC10', 'FC11', 'FC12', 'FC13', 'FC14', 'FC15'];
     document.getElementById('tblFuture').innerHTML = head + inOrd.concat(outOrd).map(function (k) { return frow(byId[k]); }).join('') + '</tbody>';
@@ -827,7 +827,7 @@
       '<li>北段貴、店密：每坪 ' + vk(wan(B.EN.sale_med)) + ' 萬，' + vk(B.EN.area_ha, 1) + ' 公頃裡有 ' + B.EN.shops + ' 家店面型商家，每公頃 ' + vk(B.EN.shops_per_ha, 1) + ' 家，三塊最密。</li>' +
       '<li>南段店開得多，空著的也多：2021 到 2025 年淨增 ' + B.ES.net_2125 + ' 家，但一樓門牌有登記的只有 ' + vk(B.ES.door_occ_pct) + '%，北段 ' + vk(B.EN.door_occ_pct) + '%；' + (f.unbuiltYear || '') + ' 年還有 ' + vk(B.ES.pipe_unbuilt_units) + ' 戶要交屋。</li>' +
       '<li>南段同一塊裡路跟路差很多：青心路每坪約 ' + vk(Math.round(f.qxMed / 5) * 5) + ' 萬，領航南路三段、高鐵站前東路一段 90 萬以上。</li></ul></div>' +
-      '<p class="fine">三塊的人口用 100 公尺格子人口加總後，等比例放大到 QP01 全區 ' + vk(Q.pop_totals.page.p114) + ' 人（格子加總 ' + vk(Q.pop_totals.cell.p114) + ' 人，差在格子分攤方法不同）。界線用道路的折線近似，壓線的門牌依實際位置歸塊。店家到車站的距離是直線距離。</p>';
+      '<p class="fine">三塊的人口用 100 公尺格子人口加總後，等比例放大到站前全區 ' + vk(Q.pop_totals.page.p114) + ' 人（格子加總 ' + vk(Q.pop_totals.cell.p114) + ' 人，差在格子分攤方法不同）。界線用道路的折線近似，壓線的門牌依實際位置歸塊。店家到車站的距離是直線距離。</p>';
     box.innerHTML = h;
     var map = tileMap(id, false), bb = L.latLngBounds([]);
     map.setView([25.0137, 121.2175], 15);

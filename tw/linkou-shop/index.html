@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&display=swap">
-<link rel="stylesheet" href="linkou.css?v=20261201b">
+<link rel="stylesheet" href="linkou.css?v=20261201c">
 </head>
 <body data-view="report">
 <div id="nav-root"></div>
@@ -91,7 +91,7 @@
     </ul>
   </div>
 
-  <nav class="toc" id="toc" aria-label="目錄"><span class="toc-k">目錄</span><a href="#finder">選址工具</a><a href="#overview">商圈比較</a><a href="#mid">中段專題</a><a href="#demand">需求</a><a href="#supply">供給</a><a href="#future">未來建設</a><a href="#buyrent">價格</a><a href="#rules">安親、才藝</a><a href="#sources">資料來源</a></nav>
+  <nav class="toc" id="toc" aria-label="目錄"><span class="toc-k">目錄</span><a href="#finder">選址工具</a><a href="#overview">商圈比較</a><a href="#mid">中段專題</a><a href="#demand">需求</a><a href="#gaps">缺什麼店</a><a href="#survival">開店能撐多久</a><a href="#supply">供給</a><a href="#future">未來建設</a><a href="#buyrent">價格</a><a href="#rules">安親、才藝</a><a href="#sources">資料來源</a></nav>
 
   <!-- ===== 選址工具（含地圖） ===== -->
   <h2 class="section-heading" id="finder">選址工具</h2>
@@ -254,6 +254,41 @@
     <li>商家資料合併財政部稅籍、經濟部公司與商業登記。有 39 家經濟部也查不到現況和行業，本頁沒有算進店面型商家。就算把它們全部當成 2021～2025 年新開的店面型商家，各商圈淨增的排名也不變，中段最多只多 2 家。已不在稅籍的商家，現況和所營事業是 2026 年 12 月逐筆向經濟部商工登記補查的，補查後，已關閉的店面型商家從 133 家增為 1,370 家，各商圈淨增因此比補查前少。許多公司把登記地址設在住家，商家數不等於實際開店數。</li>
   </ul></div>
 
+  <!-- ===== 業態缺口 ===== -->
+  <h2 class="section-heading" id="gaps">業態缺口</h2>
+  <div class="sec-sub">後段吃飯的店最缺，麗園東勢缺房仲和美容</div>
+  <div class="prose">
+    <p>六個主要商圈營業中的店面型商家，每千位居民 <span data-v="g_all"></span> 家。林口舊街最密，<span data-v="g_old"></span> 家；其他五區合起來 <span data-v="g_oth"></span> 家。拿其他四區（扣掉自己和舊街）每千位居民的家數，乘上這一區的人口，算出照人口應該有幾家，再跟實際比。</p>
+    <p>後段缺得最多。餐飲照人口應有 <span data-v="g3_food_exp"></span> 家，實際 <span data-v="g3_food_n"></span> 家，少 <span data-v="g3_food"></span> 家；零售少 <span data-v="g3_ret"></span> 家。細看是餐廳少 <span data-v="g3_rest"></span> 家、便利商店與超市少 <span data-v="g3_conv"></span> 家、早餐店少 <span data-v="g3_bkf"></span> 家。</p>
+    <p>南勢少的也是吃飯的店，餐飲少 <span data-v="g6_food"></span> 家，其中小吃麵店少 <span data-v="g6_noodle"></span> 家。麗園東勢少的是生活服務：房屋仲介少 <span data-v="g5_agent"></span> 家、美容美髮少 <span data-v="g5_beauty"></span> 家、其他生活服務少 <span data-v="g5_other"></span> 家，飲料咖啡店也少 <span data-v="g5_bev"></span> 家。</p>
+    <p>前段、中段缺得少。前段最多是食品菸酒店少 <span data-v="g1_tob"></span> 家，中段最多是汽機車美容維修少 <span data-v="g2_car"></span> 家。前段反而是店多的一區，餐飲比照人口應有的多 <span data-v="g1_food"></span> 家，飲料咖啡店多 <span data-v="g1_bev"></span> 家。</p>
+  </div>
+  <div class="fig"><h3>站得住、而且少 3 家以上的缺口</h3><div class="cap">表 1：依商圈分組。少幾家的括號，是對照的四區逐一拿掉一區後的範圍</div>
+    <div class="tbl-wrap"><table class="dt gp" id="tblGaps"></table></div></div>
+  <div class="fine"><ul>
+    <li>「站得住」要同時符合四條：只算開在一樓或沒寫樓層的店，方向一樣；改用 2024 年底人口，仍然少；對照的四區逐一拿掉一區重算，都仍然少；照人口應有的家數至少 3 家。</li>
+    <li>林口舊街是全區的老商業中心，店特別密，所以不放進對照組；放進去之後，表裡的缺口全部仍然成立。</li>
+    <li>少的不一定是機會：可能是住戶到隔壁商圈消費，也可能是租金或店面格局不合適。這張表只回答「照人口算，這裡的店比別區少」。</li>
+  </ul></div>
+
+  <!-- ===== 開店存活率 ===== -->
+  <h2 class="section-heading" id="survival">開店存活率</h2>
+  <div class="sec-sub">小店開 3 年，約三成已經關了，零售關得最快</div>
+  <div class="prose">
+    <p>2014 年以後在六個主要商圈設立的店面型行號（個人或合夥開的小店）有 <span data-v="sv_n"></span> 家。開店 1 年後還在營業的約 <span data-v="sv_1"></span>，3 年後約 <span data-v="sv_3"></span>，5 年後約 <span data-v="sv_5"></span>；一半的店開不到 <span data-v="sv_med"></span> 年。範圍兩端的差別，在於搬出林口、沒辦歇業的店算不算關店。</p>
+    <p>做什麼比開在哪裡重要。零售開店 3 年後還在的約 <span data-v="sv_ret"></span>，餐飲 <span data-v="sv_food"></span>，美容美髮 <span data-v="sv_beauty"></span>，洗衣、修理、汽機車美容這類生活服務 <span data-v="sv_life"></span>。零售關得比美容美髮、生活服務快，統計上站得住；零售和餐飲的差距不穩。</p>
+    <p>細類裡關得最快的是文具書籍運動玩具店、食品菸酒店和飲料咖啡店，3 年後只剩 <span data-v="sv_slow"></span> 左右；便利商店與超市 <span data-v="sv_conv"></span>、洗衣店 <span data-v="sv_wash"></span>，最耐。</p>
+    <p>各商圈 3 年後還在的比例，從林口舊街的 <span data-v="sv_old"></span>，到麗園東勢的 <span data-v="sv_ly"></span>。但各區的家數不多，統計上看不出差別。</p>
+  </div>
+  <div class="fig"><h3>開店後還在營業的比例</h3><div class="cap">圖 4：行號，橫軸是開店後第 0 到 <span id="svCapAxis"></span> 年。實線是搬走算還在營業的上界，淡色帶往下到搬走算關店的下界</div><div class="chart" id="svCurve"></div></div>
+  <div class="fig"><h3>各業態與細類開店 3 年後還在的比例</h3><div class="cap">圖 5：只看行號，橫條是上下界之間的範圍，括號是滿 3 年可觀察的家數；可觀察不到 30 家的標「家數不足」</div><div id="svBars"></div></div>
+  <div class="fine"><ul>
+    <li>存活率用 Kaplan-Meier 法算：還在營業、還沒滿 N 年的店，算到資料截止日為止，不當成關店也不丟掉。</li>
+    <li>只看 2014 年起設立的店，因為經濟部的歇業清冊 2013 年才開始。設立時地址就在六個主要商圈的才算；從外地搬進來的不算，因為它們搬進來之前的關店看不到。</li>
+    <li>公司的存活率不放在主數字。已經關掉的公司只留下登記的營業項目，很多被歸不進店面型，公司的關店會被少算。</li>
+    <li>檢定用 log-rank，業態兩兩比較用 Bonferroni 校正。</li>
+  </ul></div>
+
   <!-- ===== 供給 ===== -->
   <h2 class="section-heading" id="supply">供給</h2>
   <div class="sec-sub">中段新店面最多，還有 126 間預售店面要交屋</div>
@@ -262,14 +297,14 @@
     <div class="sa"><div class="sa-q">已賣出、還沒交屋的店面</div><div class="sa-n">224<small> 間</small></div><div class="sa-d">預售屋的一樓店面，77% 在 2027、2028 年交屋。中段 126 間，占 56%。</div></div>
     <div class="sa"><div class="sa-q">還沒交屋的住家</div><div class="sa-n">4,596<small> 戶</small></div><div class="sa-d">交屋後帶來新住戶。中段 1,907 戶最多，含文仁安居社宅 1,066 戶。前段 1,713 戶，多在 2027 年交屋。</div></div>
   </div>
-  <div class="fig"><h3>已經蓋好的：中段 84 棟，是前段的兩倍</h3><div class="cap">圖 4：各商圈 2016～2026 年完工、有一樓店面成交或租賃紀錄的大樓（完工年依實價登錄）。滑過長條看每年棟數</div><div id="sup4"></div></div>
-  <div class="fig"><h3>還沒交屋的：店面、住家都是中段最多</h3><div class="cap">圖 5：各商圈未完工建案已賣出的一樓店面和住家戶數，顏色是預計交屋年。住家含中段的文仁安居社宅 1,066 戶，社宅不在預售屋實價登錄，另外加進來</div><div id="sup5"></div></div>
+  <div class="fig"><h3>已經蓋好的：中段 84 棟，是前段的兩倍</h3><div class="cap">圖 6：各商圈 2016～2026 年完工、有一樓店面成交或租賃紀錄的大樓（完工年依實價登錄）。滑過長條看每年棟數</div><div id="sup4"></div></div>
+  <div class="fig"><h3>還沒交屋的：店面、住家都是中段最多</h3><div class="cap">圖 7：各商圈未完工建案已賣出的一樓店面和住家戶數，顏色是預計交屋年。住家含中段的文仁安居社宅 1,066 戶，社宅不在預售屋實價登錄，另外加進來</div><div id="sup5"></div></div>
 
   <h3 class="sub-h" id="roadsupply">新店面在哪幾條路</h3>
   <p class="fine">中段、前段、後段各列新店面大樓最多、已賣出預售店面最多的路。</p>
   <div id="supRoads"></div>
   <details class="sup-more"><summary>看三個商圈的所有路段（含 2015 年前完工的店面大樓、還沒交屋的住家）</summary>
-  <p class="fine" id="roadNote">2016 年後完工指 2016～2026 年完工的店面大樓棟數，2015 年前完工指更早完工的棟數，預售案不計。還沒交屋的住家和已賣出預售店面的算法跟圖 5 一樣，三張表加起來等於圖 4、圖 5 的前段、中段、後段。同一欄的長條在三張表用同一個比例。寫成路口的地址（例如信義路與吉祥路交叉口）算在先寫的那條路。「段別未載」是建案只寫路名、沒寫第幾段，沒有併進任何一段。<span id="roadNoYear"></span></p>
+  <p class="fine" id="roadNote">2016 年後完工指 2016～2026 年完工的店面大樓棟數，2015 年前完工指更早完工的棟數，預售案不計。還沒交屋的住家和已賣出預售店面的算法跟圖 5 一樣，三張表加起來等於圖 6、圖 7 的前段、中段、後段。同一欄的長條在三張表用同一個比例。寫成路口的地址（例如信義路與吉祥路交叉口）算在先寫的那條路。「段別未載」是建案只寫路名、沒寫第幾段，沒有併進任何一段。<span id="roadNoYear"></span></p>
   <div id="roadCards"></div>
   </details>
 
@@ -279,17 +314,18 @@
   <div class="sup-ans">
     <div class="sa"><div class="sa-q">有營業登記的門牌</div><div class="sa-n">56<small>%</small></div><div class="sa-d">1,597 個門牌裡 902 個。新舊大樓差不多，2016 年後完工 58%，更早的 56%。</div></div>
     <div class="sa"><div class="sa-q">估計實際空著的</div><div class="sa-n">約 30<small>%</small></div><div class="sa-d">合理範圍 26% 到 35%。591 上招租、對得到門牌的 25 個，23 個沒有營業中的一樓登記。</div></div>
-    <div class="sa"><div class="sa-q">開店 3 年後還在</div><div class="sa-n">74<small>%</small></div><div class="sa-d">1 年後 92%，5 年後 60%。已經關掉的店，平均開了 4.5 年。</div></div>
+    <div class="sa"><div class="sa-q">開店 3 年後還在</div><div class="sa-n"><span data-v="sv_3_lo"></span><small>% 到 </small><span data-v="sv_3_hi"></span><small>%</small></div><div class="sa-d">只看 2014 年起設立的行號，見<a href="#survival">開店能撐多久</a>。</div></div>
   </div>
-  <div class="fig"><h3>麗園東勢 68% 最高，南勢 45% 最低</h3><div class="cap">圖 6：各商圈一樓店面門牌中，有營業中商家登記的比例（商業登記 2026-11-18）。中段以四維路分兩半，西半是忠孝路到四維路，東半是四維路到中山路。滑過長條看新舊大樓</div><div id="occ6"></div></div>
-  <div class="fig"><h3>新大樓開得慢：完工第 5 年約五成門牌有店</h3><div class="cap">圖 7：依完工年分三批，完工後第 1 到第 7 年有營業登記的門牌比例。2022～2024 年完工的只看得到前 4 年</div><div class="chart" id="occ7"></div></div>
+  <div class="fig"><h3>麗園東勢 68% 最高，南勢 45% 最低</h3><div class="cap">圖 8：各商圈一樓店面門牌中，有營業中商家登記的比例（商業登記 2026-11-18）。中段以四維路分兩半，西半是忠孝路到四維路，東半是四維路到中山路。滑過長條看新舊大樓</div><div id="occ6"></div></div>
+  <div class="fig"><h3>新大樓開得慢：完工第 5 年約四成到五成門牌有店</h3><div class="cap">圖 9：依完工年分三批，完工後第 1 到第 7 年有營業登記的門牌比例。2022～2024 年完工的只看得到前 4 年。已扣掉後來才搬進來的商家，搬走的補回；淡色帶是推定範圍。</div><div class="chart" id="occ7"></div></div>
   <div class="prose"><ul>
-    <li>沒有一批開到八成。2016～2018 年完工那批，第 1 年 27%，第 7 年 57%。2019～2021 年那批，第 5 年 57%。</li>
-    <li>越晚完工的開得越快。2022～2024 年完工的，第 1 年就有 52%。</li>
-    <li>中段 126 間預售店面 2026 到 2028 年交屋。過去新大樓完工第 3 年只有四到五成門牌有店，租店的人可以拿這點談租金。</li>
+    <li>沒有一批開到八成。2016～2018 年完工那批，第 1 年 <span data-v="oc_a1"></span>%，第 7 年 <span data-v="oc_a7"></span>%。2019～2021 年那批，第 5 年 <span data-v="oc_b5"></span>%。</li>
+    <li>越晚完工的開得越快。2022～2024 年完工的，第 1 年就有約 <span data-v="oc_c1"></span>%。</li>
+    <li>中段 126 間預售店面 2026 到 2028 年交屋。過去新大樓完工第 3 年只有三成多到四成半的門牌有店，租店的人可以拿這點談租金。</li>
     <li>同一個門牌換人的不多。2016 年以來登記過 2 家以上的門牌占 28%，3 家以上占 8%，共 123 個。2016 年後完工的大樓，換到 3 家以上的只有 3%。</li>
   </ul></div>
-  <p class="fine">門牌只含有成交或租賃紀錄的店面，建商自持、從沒成交過的看不到。「有營業登記」不等於「有人付租金」。共用門牌、停業沒註銷的商家會讓比例偏高；補習班、診所、店家登記在隔壁門牌會讓比例偏低，後者比較多，所以 44% 是空店的上限。存活只算開在這些門牌上的商家；狀態查不到的 160 家都當作已經離開的話，3 年後還在的是 64%。</p>
+  <p class="fine">門牌只含有成交或租賃紀錄的店面，建商自持、從沒成交過的看不到。「有營業登記」不等於「有人付租金」。共用門牌、停業沒註銷的商家會讓比例偏高；補習班、診所、店家登記在隔壁門牌會讓比例偏低，後者比較多，所以 44% 是空店的上限。</p>
+  <p class="fine">搬家修正：商業登記一家只留一個地址，搬進來的店會被當成一開始就在。後來才搬進這些門牌的 <span data-v="oc_arr"></span> 家，從搬進來之前的年份拿掉；搬走的 <span data-v="oc_dep"></span> 家補回。<span data-v="oc_arr"></span> 家裡有 <span data-v="oc_arr_other"></span> 家查得到設立時在別的地址，其餘 <span data-v="oc_arr_none"></span> 家是設立清冊查不到、推定為搬進來，所以曲線用範圍表示。</p>
 
   <h3 class="sub-h" id="upsupply">二到四樓辦公、商業：新大樓只有 20 棟</h3>
   <div class="prose"><p>2016 年後完工、有二到四樓辦公或商業成交或租賃紀錄的大樓只有 20 棟，中段 11 棟最多。2015 年前完工的有 48 棟，要找樓上的空間，選擇多半在舊大樓。</p></div>
@@ -317,7 +353,7 @@
     <li><b>輕軌。</b>新北段沿文化二路蓋高架，經過前段、中段、後段，還在可行性研究，官方沒有通車年。「2039 年」只出現在議員發言和媒體。施工期間對文化二路店面的影響，官方文件沒有估。從泰山或五股延伸到林口的輕軌，查不到任何提案。</li>
     <li>查不到：好市多、三井 Outlet 三期、長庚擴建，都沒有報導。</li>
   </ul></div>
-  <div class="fig"><h3>社宅、檔案館在中段，AI 園區在工一</h3><div class="cap">圖 8：示意圖，顏色是進度，數字對照圖下的清單。點線是輕軌提案路線的文化二路段，還沒核定。AI 園區的點是園區中心，不是個別基地</div><div class="mid-map fut-map" id="futMap"></div></div>
+  <div class="fig"><h3>社宅、檔案館在中段，AI 園區在工一</h3><div class="cap">圖 10：示意圖，顏色是進度，數字對照圖下的清單。點線是輕軌提案路線的文化二路段，還沒核定。AI 園區的點是園區中心，不是個別基地</div><div class="mid-map fut-map" id="futMap"></div></div>
   <div class="tbl-wrap" id="futTable"></div>
   <p class="fine">資料查到 2026 年 11 月 22 日。時程以政府公布的為準，只有新聞或議員說法的會寫出來。位置用 OpenStreetMap 查地名與道路，誤差約 30 到 200 公尺。</p>
 
@@ -336,6 +372,10 @@
   <div class="radius-bar seg-bar" id="roadPriceSwitch" role="group" aria-label="路段價格的屋齡"><span class="rb-k">屋齡</span><button type="button" data-fl="2016後完工" class="on">2016 年後完工</button><button type="button" data-fl="全部">不分屋齡</button></div>
   <div id="roadPrice"></div>
   <p class="fine">一樓店面每坪成交中位數，只列成交 5 筆以上的路段。用全部年份算，各路的年份範圍不同，長條下面寫筆數和年份。租金拆不到路段：2023 年以來沒有一條路有 5 筆以上的租賃紀錄，租金請看上面的商圈表。</p>
+  <div class="prose">
+    <p>林口有成交的 <span data-v="rd_n"></span> 條路裡，<span data-v="rd_main"></span> 條是主要道路。不分屋齡，主要道路每坪 <span data-v="rd_pm"></span> 萬、其他道路 <span data-v="rd_po"></span> 萬、巷內 <span data-v="rd_pl"></span> 萬。扣掉離 A9 站的距離和完工年份，主要道路仍貴約 <span data-v="rd_prem"></span>%。只看 2023 年以來的成交，六個商圈主要道路只比其他道路貴 <span data-v="rd_rec"></span>%，統計上站不住；月租兩邊差不多。</p>
+    <p>貴的路是便宜的路的 <span data-v="rd_ratio"></span> 倍，差在離 A9 站多遠。成交 5 筆以上的 <span data-v="rd_n33"></span> 條路，最貴的<span data-v="rd_top_name"></span>每坪 <span data-v="rd_top"></span> 萬，最便宜的<span data-v="rd_bot_name"></span> <span data-v="rd_bot"></span> 萬。離 A9 站的距離每多一倍，每坪約便宜 <span data-v="rd_dbl"></span>%。</p>
+  </div>
 
   <h3 class="sub-h" id="resale">買店面過去賺多少：轉手漲幅每年 2.7%</h3>
   <div class="prose"><p>找同一間店面前後兩次成交，有 75 對可以用，持有年數中位數 3.5 年。每年漲幅中位數 2.7%，72% 是漲的，但從每年跌 9.4% 到漲 47.1% 都有。</p>
@@ -343,6 +383,8 @@
     <li>漲幅加上租金的毛報酬率，中位數每年 5.0%，69% 的配對高過下面試算用的房貸利率 2.8%。</li>
     <li>2016 年後完工的有 33 對，加起來每年 5.5%，68% 高過 2.8%。</li>
     <li>中段 24 對，每年漲幅中位數 0.9%。其他商圈各只有 8 到 12 對。</li>
+    <li>預售買進、交屋後轉手的 <span data-v="pr_pre_n"></span> 對，每年漲幅中位數 <span data-v="pr_pre"></span>%，跟成屋買進的 <span data-v="pr_res_n"></span> 對（<span data-v="pr_res"></span>%）差不多。</li>
+    <li>按道路分，主要道路 <span data-v="pr_main_n"></span> 對每年只漲 <span data-v="pr_main"></span>%，巷內 <span data-v="pr_lane_n"></span> 對漲 <span data-v="pr_lane"></span>%。但主要道路的配對有 <span data-v="pr_main_mid"></span> 對在中段，中段整體每年只漲 <span data-v="pr_mid"></span>%；巷內有 <span data-v="pr_lane_ol"></span> 對在舊街和南勢，這兩區每年漲 <span data-v="pr_ol_lo"></span>% 到 <span data-v="pr_ol_hi"></span>%。差距主要來自在哪個商圈，不能當成巷內比較會漲。</li>
     <li>買哪一間的差別，比哪一年買的差別大。</li>
   </ul>
   <p>過去的成交，漲幅加租金的中位數比 2.8% 的資金成本多約 2 個百分點，這還沒扣稅費、管理費和空置期。</p></div>
@@ -371,7 +413,7 @@
       <li>每 100 名國小年齡兒童分到的補習班，後段 0.55 家最少，麗園東勢 2.0 家最多；中段 1.87 家，四維路以東 1.55 家。</li>
     </ul>
   </div>
-  <div class="fig"><h3>6～11 歲 2023 年見頂，0～5 歲 2021 年見頂</h3><div class="cap">圖 9：林口 0～5 歲、6～11 歲兒童數（每年 12 月，2018～2026）</div><div class="chart" id="fig3"></div></div>
+  <div class="fig"><h3>6～11 歲 2023 年見頂，0～5 歲 2021 年見頂</h3><div class="cap">圖 11：林口 0～5 歲、6～11 歲兒童數（每年 12 月，2018～2026）</div><div class="chart" id="fig3"></div></div>
   <div class="tbl-wrap"><table class="dt cmp">
     <thead><tr><th>項目</th><th>安親班（兒童課後照顧服務中心）</th><th>才藝班（短期補習班）</th></tr></thead>
     <tbody>
@@ -423,7 +465,9 @@
     <li>補習班、課後照顧中心：教育部短期補習班資訊管理系統、新北市教育局。</li>
     <li>商家：財政部全國營業（稅籍）登記、經濟部公司與商業登記清冊。</li>
     <li>店面有沒有人開：實價登錄一樓店面的門牌，對財政部營業登記、經濟部公司與商業登記（2026-11-18），同門牌、一樓或沒寫樓層、營業中就算有。「之幾號」當不同門牌。拿 591 招租門牌和教育局補習班名單核對。</li>
-    <li>路段價格、轉手：實價登錄一樓店面買賣，成交到 2026-10-14。道路分主要道路、次要道路、巷內三級。</li>
+    <li>業態缺口：營業中的店面型商家用經濟部商業登記與公司登記（2026-12-01），人口用各商圈 2025 年底人口；照人口應有的家數＝其他四區（不含自己和林口舊街）每千位居民的家數 × 這一區的人口。</li>
+    <li>開店存活率：經濟部商業登記與公司登記的設立、歇業、解散日期，2014 年起設立、2026 年 10 月底截止。</li>
+    <li>路段價格、轉手：實價登錄一樓店面買賣，成交到 2026-10-14。道路分主要道路、其他道路、巷內三級：591 掛牌臨路寬度中位數 20 米以上算主要道路，寬度資料不夠的看開放街圖的道路等級。</li>
     <li>未來建設：住都中心、新北市政府、交通部的公告，以及新聞報導，每項的來源附在未來建設一節。</li>
     <li>商圈範圍：依房仲與新聞的說法劃分，邊界用 OpenStreetMap 道路與門牌點畫出。</li>
     <li>土地使用分區圖：新北市政府資料開放平臺「新北市都市計畫土地使用分區及範圍圖」，2026-02-26 版，政府資料開放授權條款第 1 版。</li>
@@ -435,7 +479,7 @@
 
 <footer class="footer">A project by <span>InvestMQuest</span></footer>
 
-<script src="linkou.js?v=20261201b"></script>
+<script src="linkou.js?v=20261201c"></script>
 <script>
 (function () {
   var toc = document.getElementById('toc'); if (!toc) return;

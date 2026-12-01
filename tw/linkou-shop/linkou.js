@@ -169,7 +169,7 @@
     var narrow = window.innerWidth < 700;
     var sum = function (a) { return a.reduce(function (x, y) { return x + y; }, 0); };
 
-    /* 圖 6：兒童數兩條線，標出各自最高點與最新值 */
+    /* 圖 11：兒童數兩條線，標出各自最高點與最新值 */
     var f3 = C.fig3, L = f3.labels.length;
     function peakOf(a) { var m = Math.max.apply(null, a); return a.indexOf(m); }
     function lineSeries(name, a, col, peakPos) {
@@ -255,11 +255,11 @@
     var nm = C.names, sum = function (a) { return a.reduce(function (x, y) { return x + y; }, 0); };
     var ord = C.order.slice().sort(function (a, b) { return sum(C.fig1.data[b]) - sum(C.fig1.data[a]); });
     var mxOf = function (its) { return Math.max.apply(null, its.map(function (x) { return x.v; }).concat([1])); };
-    /* 圖 4：已經蓋好的 */
+    /* 圖 6：已經蓋好的 */
     var it4 = ord.map(function (k) { var d = C.fig1.data[k]; return { name: nm[k], col: COL[k], v: sum(d),
       tip: C.fig1.years.map(function (y, i) { return d[i] ? y + ' 年 ' + d[i] + ' 棟' : null; }).filter(Boolean).join('、') }; });
     document.getElementById('sup4').innerHTML = supBars(it4, mxOf(it4), ' 棟');
-    /* 圖 5：還沒交屋的，依預計交屋年分段 */
+    /* 圖 7：還沒交屋的，依預計交屋年分段 */
     var f = C.fig2, yrs = f.years;
     function panel(title, key, unit) {
       var its = ord.map(function (k) { var d = f[key][k]; return { name: nm[k], col: COL[k], v: sum(d),
@@ -292,10 +292,10 @@
     var ordU = C.order.slice().sort(function (a, b) { return sum(U.fig1.data[b]) - sum(U.fig1.data[a]); });
     var itU = ordU.map(function (k) { var d = U.fig1.data[k]; return { name: nm[k], col: COL[k], v: sum(d),
       tip: U.fig1.years.map(function (y, i) { return d[i] ? y + ' 年 ' + d[i] + ' 棟' : null; }).filter(Boolean).join('、') }; });
-    document.getElementById('supUp').innerHTML = '<div class="fig"><div class="cap" style="margin-bottom:8px">2016～2026 年完工、有二到四樓辦公或商業成交或租賃紀錄的大樓。長條跟圖 4 用同一個比例</div>' + supBars(itU, mxOf(it4), ' 棟') + '</div>';
+    document.getElementById('supUp').innerHTML = '<div class="fig"><div class="cap" style="margin-bottom:8px">2016～2026 年完工、有二到四樓辦公或商業成交或租賃紀錄的大樓。長條跟圖 6 用同一個比例</div>' + supBars(itU, mxOf(it4), ' 棟') + '</div>';
   }
 
-  /* 圖 5：兩張熱度表（單一藍色，深淺＝數值，格內印數字） */
+  /* 圖 7：兩張熱度表（單一藍色，深淺＝數值，格內印數字） */
   function heatColor(t) {
     var a = [242, 235, 222], z = [96, 66, 38];
     return 'rgb(' + a.map(function (x, i) { return Math.round(x + (z[i] - x) * t); }).join(',') + ')';
@@ -1086,27 +1086,42 @@
   }
 
   /* ---------------- 深入：空店率、路段價格、未來建設（deep.json，105_build_deep_page.py） ---------------- */
-  function buildOcc(O) {
+  function buildOcc(O, OF) {
     var colOf = function (id) { return id === 'LK0B' ? MIDC.E : (id === 'LK02' ? MIDC.W : COL[id]); };
     var it = O.areas.map(function (a) {
       return { name: a.name, col: colOf(a.id), v: Math.round(a.pct),
         tip: a.name + '：' + fmt(a.n) + ' 個門牌。2016 年後完工 ' + fmt(a.new_pct) + '%（' + a.new_n + ' 個），2015 年前完工 ' + fmt(a.old_pct) + '%（' + a.old_n + ' 個）' };
     });
     document.getElementById('occ6').innerHTML = supBars(it, 100, '%');
-    var cv = O.curve, cc = ['#cdb08c', '#8a6440', '#5f4126'];
+    if (OF) buildOccCurve(OF); else console.error('缺 deep/occupancy_fix.json');
+  }
+  /* 圖 9：完工批次曲線。12-01 起用搬家修正後的版本：實線是 mid，淡色帶是 low 到 high；分母不到 20 個門牌的點（plot_ok 為否）不畫 */
+  function buildOccCurve(OF) {
+    var cc = ['#cdb08c', '#8a6440', '#5f4126'], series = [], names = [], R1 = function (p) { return Math.round(p * 100); };
+    function vals(g, v) { return g[v].map(function (p) { return p.plot_ok && p.pct !== null ? p.pct * 100 : null; }); }
+    OF.groups.forEach(function (g, i) {
+      var lo = vals(g, 'fix_low'), mid = vals(g, 'fix_mid'), hi = vals(g, 'fix_high');
+      names.push(g.name);
+      series.push({ name: g.name + '下界', type: 'line', data: lo, stack: g.id, symbol: 'none', lineStyle: { opacity: 0 }, silent: true, tooltip: { show: false } });
+      series.push({ name: g.name + '範圍', type: 'line', data: hi.map(function (v, j) { return v === null || lo[j] === null ? null : v - lo[j]; }), stack: g.id, symbol: 'none', lineStyle: { opacity: 0 }, areaStyle: { color: cc[i], opacity: 0.2 }, silent: true, tooltip: { show: false } });
+      var s = { name: g.name, type: 'line', data: mid, symbol: 'circle', symbolSize: 6, lineStyle: { width: 2.5, color: cc[i] }, itemStyle: { color: cc[i] },
+        endLabel: { show: true, formatter: function (p) { return fmt(Math.round(p.value)) + '%'; }, color: cc[i], fontSize: 11, fontWeight: 600, distance: 6 } };
+      if (i === 0) s.markLine = { silent: true, symbol: 'none', lineStyle: { color: BASE, type: 'dashed', width: 1 }, label: { formatter: '八成', color: MUTED, fontSize: 11, position: 'insideStartTop' }, data: [{ yAxis: 80 }] };
+      series.push(s);
+    });
     mk('occ7', {
-      tooltip: tip('%', function (p) { return '完工後第 ' + p.axisValue + ' 年'; }),
-      legend: LEG, grid: { left: 40, right: 44, top: 40, bottom: 26 },
-      xAxis: xAx({ data: cv.years.map(String), boundaryGap: false, axisLabel: { color: MUTED, fontSize: 11, formatter: function (v) { return '第 ' + v + ' 年'; } } }),
+      tooltip: tip('%', null, { formatter: function (ps) {
+        var j = ps[0].dataIndex, h = '<div style="font-size:11px;color:' + MUTED + ';margin-bottom:6px">完工後第 ' + OF.years[j] + ' 年</div>';
+        OF.groups.forEach(function (g, i) {
+          var m = g.fix_mid[j]; if (!m.plot_ok || m.pct === null) return;
+          h += '<div style="display:flex;align-items:center;gap:14px;line-height:20px"><span style="display:flex;align-items:center"><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:' + cc[i] + ';margin-right:7px"></i>' + g.name + '</span><b style="margin-left:auto;font-variant-numeric:tabular-nums">' + R1(m.pct) + '%（' + R1(g.fix_low[j].pct) + '% 到 ' + R1(g.fix_high[j].pct) + '%）</b></div>';
+        });
+        return h;
+      } }),
+      legend: Object.assign({ data: names }, LEG), grid: { left: 40, right: 44, top: 40, bottom: 26 },
+      xAxis: xAx({ data: OF.years.map(String), boundaryGap: false, axisLabel: { color: MUTED, fontSize: 11, formatter: function (v) { return '第 ' + v + ' 年'; } } }),
       yAxis: yAx({ min: 0, max: 100, interval: 20, axisLabel: { color: MUTED, fontSize: 11, formatter: '{value}%' } }),
-      series: cv.groups.map(function (g, i) {
-        var d = g.pts.map(function (p) { return p[0] === null ? null : Math.round(p[0]); });
-        while (d.length && d[d.length - 1] === null) d.pop();
-        var s = { name: g.name, type: 'line', data: d, symbol: 'circle', symbolSize: 6, lineStyle: { width: 2.5, color: cc[i] }, itemStyle: { color: cc[i] },
-          endLabel: { show: true, formatter: function (p) { return p.value + '%'; }, color: cc[i], fontSize: 11, fontWeight: 600, distance: 6 } };
-        if (i === 0) s.markLine = { silent: true, symbol: 'none', lineStyle: { color: BASE, type: 'dashed', width: 1 }, label: { formatter: '八成', color: MUTED, fontSize: 11, position: 'insideStartTop' }, data: [{ yAxis: 80 }] };
-        return s;
-      })
+      series: series
     }, 300);
   }
   function buildRoadPrice(R, only, mode0) {   /* only：商圈單頁只畫一個商圈，長條比例照樣用全部商圈 */
@@ -1125,7 +1140,7 @@
             '<span class="rp-s">' + r.n + ' 筆，' + yr(r.y) + ' 年</span></div>';
         }).join('') + '</div>';
         else h += '<div class="rhc-z">沒有一條路有 ' + R.min_n + ' 筆以上成交。</div>';
-        h += '<div class="rhc-k">依道路等級</div><div class="rp-lv">' + ['主要道路', '次要道路', '巷內'].map(function (k) {
+        h += '<div class="rhc-k">依道路等級</div><div class="rp-lv">' + ['主要道路', '其他道路', '巷內'].map(function (k) {
           var v = lv[k]; return '<span>' + k + '<b>' + (v && v[0] !== null ? fmt(v[0]) + ' 萬' : '–') + '</b><small>' + (v ? fmt(v[1]) : 0) + ' 筆</small></span>';
         }).join('') + '</div>';
         return h + '</div>';
@@ -1209,10 +1224,140 @@
     document.getElementById('futTable').innerHTML = h + '</tbody></table>';
   }
 
+  /* ---------------- 12-01 補充：業態缺口、開店存活率、路段與轉手的數字（data/deep/*.json，P106_deep_extra.py 裁出） ----------------
+     文字稿標 ★ 的數字都從 JSON 讀、在這裡四捨五入一次，頁面用 <span data-v="鍵"> 接。 */
+  var R0 = function (x) { return Math.round(x); };
+  function pr0(x) { return fmt(Math.round(x * 100)); }
+  function svRec(S, dim, g) { var a = S.groups[dim] || []; for (var i = 0; i < a.length; i++) if (a[i].g === g) return a[i]; return null; }
+  /* 上下界：[下界, 上界]（比例）；可觀察家數不到 min_n（s 是 null）回 null */
+  function svRange(r, yr) {
+    if (!r || r.a['s' + yr] === null || r.b['s' + yr] === null || r.a['s' + yr] === undefined) return null;
+    return [r.b['s' + yr], r.a['s' + yr]];
+  }
+  function rngTxt(rg, sep) { var lo = pr0(rg[0]), hi = pr0(rg[1]); return lo === hi ? lo + '%' : lo + '%' + sep + hi + '%'; }
+  function extraValues(X) {
+    var o = {}, G = X.gaps, S = X.surv, OF = X.occ, RT = X.road, P = RT.pairs;
+    var gm = function (e, lv, nm) {
+      var r = G.lists.filter(function (x) { return x.entity === e && x.level === lv && (lv === 'group' ? x.group : x.sub) === nm; })[0];
+      if (!r) { console.error('缺口缺資料：' + e + ' ' + nm); return { gap_main: 0, expected_main: 0, n: 0 }; }
+      return r;
+    };
+    var miss = function (r) { return fmt(R0(-r.gap_main)); }, over = function (r) { return fmt(R0(r.gap_main)); };
+    o.g_all = fmt(G.total.ALL6.per1000, 1); o.g_old = fmt(G.total.OLD.per1000, 1); o.g_oth = fmt(G.total.OTHER5.per1000, 1);
+    var f3 = gm('LK03', 'group', '餐飲');
+    o.g3_food_exp = fmt(R0(f3.expected_main)); o.g3_food_n = fmt(f3.n); o.g3_food = miss(f3); o.g3_ret = miss(gm('LK03', 'group', '零售'));
+    o.g3_rest = miss(gm('LK03', 'sub', '餐廳')); o.g3_conv = miss(gm('LK03', 'sub', '便利商店與超市')); o.g3_bkf = miss(gm('LK03', 'sub', '早餐店'));
+    o.g6_food = miss(gm('LK06', 'group', '餐飲')); o.g6_noodle = miss(gm('LK06', 'sub', '小吃麵店'));
+    o.g5_agent = miss(gm('LK05', 'sub', '不動產仲介')); o.g5_beauty = miss(gm('LK05', 'group', '美容美髮')); o.g5_other = miss(gm('LK05', 'group', '其他生活服務')); o.g5_bev = miss(gm('LK05', 'sub', '飲料咖啡'));
+    o.g1_tob = miss(gm('LK01', 'sub', '食品菸酒')); o.g2_car = miss(gm('LK02', 'sub', '汽機車美容維修'));
+    o.g1_food = over(gm('LK01', 'group', '餐飲')); o.g1_bev = over(gm('LK01', 'sub', '飲料咖啡'));
+    /* 開店存活率 */
+    var ov = S.overall, mid = function (lo, hi, d) { return fmt(lo, d) + ' 到 ' + fmt(hi, d); };
+    o.sv_n = fmt(ov.a.n);
+    o.sv_1 = rngTxt([ov.b.s1, ov.a.s1], ' 到 '); o.sv_3 = rngTxt([ov.b.s3, ov.a.s3], ' 到 '); o.sv_5 = rngTxt([ov.b.s5, ov.a.s5], ' 到 ');
+    o.sv_med = mid(ov.b.median, ov.a.median, 1);
+    o.sv_3_lo = pr0(ov.b.s3); o.sv_3_hi = pr0(ov.a.s3);
+    var rg = function (dim, g) { var r = svRange(svRec(S, dim, g), 3); if (!r) { console.error('存活率缺資料：' + g); return [0, 0]; } return r; };
+    var txt = function (dim, g) { return rngTxt(rg(dim, g), ' 到 '); };
+    o.sv_ret = txt('業態', '零售'); o.sv_food = txt('業態', '餐飲'); o.sv_beauty = txt('業態', '美容美髮'); o.sv_life = txt('業態', '其他生活服務');
+    var slow = ['零售／文具書籍運動玩具', '零售／食品菸酒', '餐飲／飲料咖啡'].map(function (g) { return rg('細類', g); });
+    o.sv_slow = rngTxt([Math.min.apply(null, slow.map(function (x) { return x[0]; })), Math.max.apply(null, slow.map(function (x) { return x[1]; }))], ' 到 ');
+    o.sv_conv = txt('細類', '零售／便利商店與超市'); o.sv_wash = txt('細類', '其他生活服務／洗衣');
+    o.sv_old = txt('商圈', '林口舊街'); o.sv_ly = txt('商圈', '麗園東勢');
+    /* 店面開了沒：完工批次曲線（搬家修正後的 mid） */
+    var gp = {}; OF.groups.forEach(function (g) { gp[g.id] = g; });
+    var mp = function (id, n) { return pr0(gp[id].fix_mid[n - 1].pct); };
+    o.oc_a1 = mp('2016-2018', 1); o.oc_a7 = mp('2016-2018', 7); o.oc_b5 = mp('2019-2021', 5); o.oc_c1 = mp('2022-2024', 1);
+    o.oc_arr = fmt(OF.fix.arrival_rows); o.oc_dep = fmt(OF.fix.dep_ground_rows); o.oc_arr_other = fmt(OF.fix.arrival_kind['設立在別址']); o.oc_arr_none = fmt(OF.fix.arrival_kind['設立清冊查無']);
+    /* 路段與轉手 */
+    o.rd_n = fmt(RT.n_roads); o.rd_main = fmt(RT.n_main);
+    o.rd_pm = fmt(R0(RT.price_all['主要道路'])); o.rd_po = fmt(R0(RT.price_all['其他道路'])); o.rd_pl = fmt(R0(RT.price_all['巷內']));
+    o.rd_prem = fmt(R0(RT.ols.main_premium * 100)); o.rd_rec = fmt(R0((RT.ratio_six.sale_rec - 1) * 100));
+    o.rd_ratio = fmt(RT.top_bottom.ratio, 1); o.rd_n33 = fmt(RT.top_bottom.n_roads);
+    o.rd_top_name = RT.top_bottom.top.road; o.rd_top = fmt(R0(RT.top_bottom.top.sale_all_med_wan));
+    o.rd_bot_name = RT.top_bottom.bottom.road; o.rd_bot = fmt(R0(RT.top_bottom.bottom.sale_all_med_wan));
+    o.rd_dbl = fmt(R0(-RT.ols.per_doubling * 100));
+    o.pr_pre_n = fmt(P.presale.n_pairs); o.pr_pre = fmt(P.presale.annual_med, 1); o.pr_res_n = fmt(P.resale.n_pairs); o.pr_res = fmt(P.resale.annual_med, 1);
+    o.pr_main_n = fmt(P.main.n_pairs); o.pr_main = fmt(P.main.annual_med, 1); o.pr_lane_n = fmt(P.lane.n_pairs); o.pr_lane = fmt(P.lane.annual_med, 1);
+    o.pr_main_mid = fmt(P.ta_tier.LK02['主要道路']); o.pr_mid = fmt(P.ta_all.LK02.annual_med, 1);
+    o.pr_lane_ol = fmt(P.ta_tier.LK07['巷內'] + P.ta_tier.LK06['巷內']);
+    o.pr_ol_lo = fmt(R0(P.ta_all.LK06.annual_med)); o.pr_ol_hi = fmt(R0(P.ta_all.LK07.annual_med));
+    return o;
+  }
+  function fillValues(o) {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-v]'), function (el) {
+      var k = el.getAttribute('data-v');
+      if (o[k] === undefined) { console.error('頁面數字缺：' + k); return; }
+      el.textContent = o[k];
+    });
+  }
+  /* 表 1：站得住、而且少 3 家以上的缺口（依商圈分組；group 一列加底下的細類） */
+  function buildGaps(G) {
+    var order = ['LK03', 'LK06', 'LK05', 'LK01', 'LK02'], miss = function (x) { return R0(-x.gap_main); }, ab = function (x) { return Math.round(Math.abs(x)); };
+    var h = '<thead><tr><th>商圈</th><th class="l">業態或細類</th><th>實際家數</th><th>照人口應有</th><th>少幾家</th></tr></thead><tbody>', allOld = true;
+    order.forEach(function (e) {
+      var L = G.lists.filter(function (x) { return x.entity === e && x.gap_main < 0 && miss(x) >= 3; });
+      var byGap = function (a, b) { return Math.abs(b.gap_main) - Math.abs(a.gap_main); };
+      var groups = L.filter(function (x) { return x.level === 'group'; }), subs = L.filter(function (x) { return x.level === 'sub'; }), units = [];
+      L.forEach(function (x) {
+        if (x.level === 'group') units.push({ top: x, kids: subs.filter(function (k) { return k.group === x.group; }).sort(byGap) });
+        else if (!groups.some(function (g) { return g.group === x.group; })) units.push({ top: x, kids: [] });
+      });
+      units.sort(function (a, b) { return byGap(a.top, b.top); });
+      var seq = []; units.forEach(function (u) { seq.push([u.top, false]); u.kids.forEach(function (k) { seq.push([k, true]); }); });
+      seq.forEach(function (p, i) {
+        var x = p[0], inner = p[1], isG = x.level === 'group', nm = isG ? x.group : x.sub;
+        var a = Math.min(ab(x.gap_lo), ab(x.gap_hi)), b = Math.max(ab(x.gap_lo), ab(x.gap_hi)), rg = a !== b ? '（' + fmt(a) + '～' + fmt(b) + '）' : '';
+        if (!x.ok_with_old) allOld = false;
+        h += '<tr' + (isG ? ' class="zr"' : '') + '><td>' + (i === 0 ? '<span class="chip" style="background:' + COL[e] + '"></span><b>' + esc(G.areas[e]) + '</b>' : '') + '</td><td class="l' + (inner ? ' in' : '') + '">' + (inner ? '其中' : '') + esc(nm) + '</td><td>' + fmt(x.n) + '</td><td>' + fmt(R0(x.expected_main)) + '</td><td>' + fmt(miss(x)) + rg + '</td></tr>';
+      });
+    });
+    document.getElementById('tblGaps').innerHTML = h + '</tbody>';
+    if (!allOld) console.error('表內有缺口放進林口舊街後不成立，文字稿「全部仍然成立」要改');
+  }
+  /* 圖 4：行號開店後還在營業的比例；圖 5：各業態與細類開店 3 年後還在的比例 */
+  var SV_ROWS = [['業態', '餐飲', '餐飲'], ['業態', '零售', '零售'], ['業態', '美容美髮', '美容美髮'], ['業態', '其他生活服務', '其他生活服務'], ['業態', '補習與教育', '補習與教育'],
+    ['細類', '餐飲／餐館（餐廳、小吃、早餐、便當）', '餐館（餐廳、小吃、早餐、便當）'], ['細類', '餐飲／飲料咖啡', '飲料咖啡'],
+    ['細類', '零售／便利商店與超市', '便利商店與超市'], ['細類', '零售／食品菸酒', '食品菸酒'], ['細類', '零售／服飾', '服飾'], ['細類', '零售／家電家具與家用品', '家電家具與家用品'], ['細類', '零售／藥妝', '藥妝'], ['細類', '零售／文具書籍運動玩具', '文具書籍運動玩具'],
+    ['細類', '美容美髮／美髮理髮', '美髮理髮'], ['細類', '美容美髮／美容美體美甲', '美甲美睫、美容美體'],
+    ['細類', '其他生活服務／汽機車美容維修', '汽機車美容維修'], ['細類', '其他生活服務／洗衣', '洗衣'], ['細類', '其他生活服務／寵物', '寵物']];
+  function buildSurvival(S) {
+    var narrow = window.innerWidth < 700, gy = S.meta.grid_years, lo = S.curve.b.map(function (v) { return v * 100; }), hi = S.curve.a.map(function (v) { return v * 100; });
+    document.getElementById('svCapAxis').textContent = fmt(gy[gy.length - 1]);
+    mk('svCurve', { tooltip: { trigger: 'axis', confine: true, backgroundColor: '#fffdf8', borderWidth: 0, textStyle: { color: INK, fontSize: 12, fontFamily: FONT }, formatter: function (ps) { var i = ps[0].dataIndex; return '開店後第 ' + gy[i] + ' 年<br>還在營業：' + fmt(Math.round(lo[i])) + '% 到 ' + fmt(Math.round(hi[i])) + '%'; } },
+      grid: { left: 44, right: 24, top: 20, bottom: 30 },
+      xAxis: xAx({ data: gy, boundaryGap: false, axisLabel: { color: MUTED, fontSize: 11, interval: function (i) { return gy[i] % 1 === 0; }, formatter: function (v) { return '第 ' + v + ' 年'; } } }),
+      yAxis: yAx({ min: 0, max: 100, interval: 20, axisLabel: { color: MUTED, fontSize: 11, formatter: '{value}%' } }),
+      series: [{ name: '下界', type: 'line', data: lo, stack: 'sv', symbol: 'none', lineStyle: { color: '#8a6440', width: 1.5, type: 'dashed' } },
+        { name: '帶', type: 'line', data: hi.map(function (v, i) { return v - lo[i]; }), stack: 'sv', symbol: 'none', lineStyle: { opacity: 0 }, areaStyle: { color: '#b08b63', opacity: 0.22 }, silent: true, tooltip: { show: false } },
+        { name: '上界', type: 'line', data: hi, symbol: 'circle', symbolSize: 5, lineStyle: { color: '#5f4126', width: 2.5 }, itemStyle: { color: '#5f4126' } }] }, narrow ? 260 : 300);
+    document.getElementById('svBars').innerHTML = svBarsHtml(S);
+  }
+  function svBarsHtml(S) {
+    var h = '';
+    SV_ROWS.forEach(function (d, i) {
+      var r = svRec(S, d[0], d[1]), rg = svRange(r, 3);
+      h += '<div class="sv-r' + (i === 5 ? ' sv-sep' : '') + '"><span class="sv-n">' + esc(d[2]) + '</span>';
+      if (rg) h += '<span class="sv-t"><i style="left:' + (rg[0] * 100).toFixed(1) + '%;width:' + Math.max(1.2, (rg[1] - rg[0]) * 100).toFixed(1) + '%"></i></span><b>' + rngTxt(rg, '～') + '</b><span class="sv-s">（' + r.n3 + ' 家）</span>';
+      else h += '<span class="sv-t sv-no"></span><b class="sv-z">家數不足</b><span class="sv-s">（' + (r ? r.n3 : 0) + ' 家）</span>';
+      h += '</div>';
+    });
+    return '<div class="sv-ax"><span></span><span class="sv-t sv-axis"><em style="left:0">0</em><em style="left:50%">50%</em><em style="left:100%">100%</em></span></div>' + h;
+  }
+  function loadExtra() {
+    var one = function (n) { return jget('deep/' + n + '.json').catch(function (e) { console.error('缺 deep/' + n + '.json', e); return null; }); };
+    return Promise.all(['gaps', 'survival', 'occupancy_fix', 'road_tier'].map(one)).then(function (a) { return { gaps: a[0], surv: a[1], occ: a[2], road: a[3] }; });
+  }
+  function buildExtra(X) {
+    if (!X.gaps || !X.surv || !X.occ || !X.road) return;
+    fillValues(extraValues(X));
+    buildGaps(X.gaps);
+    buildSurvival(X.surv);
+  }
   /* ---------------- 啟動 ---------------- */
   var VIEW = (document.body && document.body.getAttribute('data-view')) || 'report';
   window.LK = { jget: jget, fmt: fmt, esc: esc, sgn: sgn, COLORS: COLORS, FONT: FONT, INK: INK, MUTED: MUTED, multiples: multiples, heatTable: heatTable, buildRoads: buildRoads, buildYieldUp: buildYieldUp, yieldTbl: yieldTbl, attachResize: attachResize, areaStyle: areaStyle, inGeom: inGeom, FLOOR_ONE: FLOOR_ONE,
-    setUP: function (u) { UP = u; }, heroCur: heroCur, supBars: supBars, buildRoadPrice: buildRoadPrice, futLayer: futLayer, TIERC: TIERC, TIERN: TIERN, centroid: centroid, tip: tip, xAx: xAx, yAx: yAx, mk: mk, endDot: endDot, charts: charts };
+    setUP: function (u) { UP = u; }, heroCur: heroCur, supBars: supBars, buildRoadPrice: buildRoadPrice, futLayer: futLayer, TIERC: TIERC, TIERN: TIERN, centroid: centroid, tip: tip, xAx: xAx, loadExtra: loadExtra, svRec: svRec, svRange: svRange, rngTxt: rngTxt, pr0: pr0, svBars: svBarsHtml, yAx: yAx, mk: mk, endDot: endDot, charts: charts };
   if (document.getElementById('lkHeroMap')) heroMap(document.getElementById('lkHeroMap'));
   if (VIEW === 'map') {
     Promise.all(['summary.json', 'areas_geo.json', 'villages_geo.json', 'buildings.json', 'listings591.json', 'edu.json', 'schools.json', 'pipeline.json', 'catch.json', 'bizmap.json', 'upper.json', 'deep.json'].map(jget))
@@ -1221,7 +1366,7 @@
         bootMap({ summary: a[0], areas: a[1], villGeo: a[2], vill: a[2], bld: a[3], l591: a[4], edu: a[5], sch: a[6], pipe: a[7], catchData: a[8], biz: a[9], fut: a[11].fut });
       }).catch(function (e) { console.error('linkou map load', e); });
   } else if (VIEW === 'report') {
-    Promise.all(['summary.json', 'charts.json', 'areas_geo.json', 'villages_geo.json', 'buildings.json', 'listings591.json', 'edu.json', 'schools.json', 'pipeline.json', 'catch.json', 'roads.json', 'bizmap.json', 'upper.json', 'mid.json', 'deep.json'].map(jget))
+    Promise.all(['summary.json', 'charts.json', 'areas_geo.json', 'villages_geo.json', 'buildings.json', 'listings591.json', 'edu.json', 'schools.json', 'pipeline.json', 'catch.json', 'roads.json', 'bizmap.json', 'upper.json', 'mid.json', 'deep.json'].map(jget).concat([loadExtra()]))
       .then(function (a) {
         var S = a[0], C = a[1];
         UP = a[12]; CH = C; ROAD1 = a[10]; SUM1 = S;
@@ -1232,7 +1377,8 @@
         buildSupply(C, a[10], a[12]);
         buildRoads(a[10], '1f');
         buildRoads(null, 'up', null, { cards: 'roadCardsUp', note: 'roadNoteUp' });
-        buildOcc(a[14].occ);
+        buildOcc(a[14].occ, a[15].occ);
+        buildExtra(a[15]);
         buildRoadPrice(a[14].road);
         buildFuture(a[14].fut, a[2]);
         seg('yieldSwitch', setYieldMode);
