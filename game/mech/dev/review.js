@@ -609,14 +609,38 @@ function checkInfantryFootwork(Soldier, kit, T) {
         if (i<hz/5)continue;
         s.B.LeftFoot.getWorldPosition(l);
         s.B.RightFoot.getWorldPosition(r);
-        if (s.feet.Left.planted) assertSilent(l.distanceTo(s.feet.Left.ankle)<.035,'左腳未能踩到支撐點');
-        if (s.feet.Right.planted) assertSilent(r.distanceTo(s.feet.Right.ankle)<.035,'右腳未能踩到支撐點');
+        if (s.feet.Left.planted) assertSilent(l.distanceTo(s.feet.Left.ankle)<.035,`左腳未能踩到支撐點 ${hz}Hz ${vx},${vz} #${i} 誤差 ${l.distanceTo(s.feet.Left.ankle).toFixed(3)}m`);
+        if (s.feet.Right.planted) assertSilent(r.distanceTo(s.feet.Right.ankle)<.035,`右腳未能踩到支撐點 ${hz}Hz ${vx},${vz} #${i} 誤差 ${r.distanceTo(s.feet.Right.ankle).toFixed(3)}m`);
         s.root.worldToLocal(l);s.root.worldToLocal(r);
-        assertSilent(l.x>r.x+.045,'步兵轉身或側移時兩腳交叉');
+        assertSilent(l.x>r.x+.045,`步兵轉身或側移時兩腳交叉 ${hz}Hz ${vx},${vz} #${i} 寬 ${(l.x-r.x).toFixed(3)}m`);
         assertSilent(l.x-r.x<.85,`步兵橫跨距離 ${(l.x-r.x).toFixed(2)}m，${hz}Hz，第 ${i} 格，速度 ${vx},${vz}，朝向 ${heading}`);
         assertSilent([l.y,r.y].every(Number.isFinite),'步兵腳掌座標無效');
         assertSilent(Math.min(l.y,r.y)<kit.cal.footY+.075,'慢速移動時兩腳同時浮空');
       }
+    }
+    // Measure the bend axis in the shin's own frame, independently of body yaw or ground slope.
+    const hip=new T.Vector3(),knee=new T.Vector3(),ankle=new T.Vector3(),axis=new T.Vector3(),rotation=new T.Quaternion();
+    for (const [vx,vz,crouch] of [[0,1.6,0],[0,5.1,0],[1.4,0,1],[0,-1.6,0]]) {
+      s.vel.set(vx,0,vz);s.mode=vz>4?'run':'aim';s.aimYaw=0;s.crouchT=crouch;
+      const references={};
+      let flexMin=180,flexMax=0,lowFrames=0;
+      for (let i=0;i<hz*2;i++) {
+        s.pos.addScaledVector(s.vel,dt);s.pos.y=s.pos.x*.04+s.pos.z*.025;s.update(dt);
+        if (i<hz/2)continue;
+        if (crouch && s.B.Hips.getWorldPosition(hip).y-s.pos.y<.70)lowFrames++;
+        for (const side of ['Left','Right']) {
+          const shin=s.B[side+'Leg'];
+          s.B[side+'UpLeg'].getWorldPosition(hip);shin.getWorldPosition(knee);s.B[side+'Foot'].getWorldPosition(ankle);
+          ankle.sub(knee).normalize();knee.sub(hip).normalize();
+          const flex=knee.angleTo(ankle)*180/Math.PI;
+          flexMin=Math.min(flexMin,flex);flexMax=Math.max(flexMax,flex);
+          axis.crossVectors(knee,ankle).normalize().applyQuaternion(shin.getWorldQuaternion(rotation).invert());
+          references[side]??=axis.clone();
+          assertSilent(references[side].angleTo(axis)<.24,side+' 小腿彎曲時護膝側翻');
+        }
+      }
+      if (crouch) assertSilent(lowFrames<hz*.20,`蹲行時連續以跪姿移動 ${hz}Hz，低姿畫格 ${lowFrames}`);
+      if (vz>4) assertSilent(flexMax>115 && flexMin<35,'跑步未能交替收腿與伸腿');
     }
     s.vel.set(0,0,0);
     for (let i=0;i<hz;i++)s.update(dt);
