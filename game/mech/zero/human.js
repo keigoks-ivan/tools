@@ -12,6 +12,9 @@ const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE
 const _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4();
 const footTarget = new THREE.Vector3(), footLocal = new THREE.Vector3(), kneePole = new THREE.Vector3();
 const footRotation = new THREE.Quaternion();
+const gripRight = new THREE.Vector3(), gripLeft = new THREE.Vector3(), gripCorrection = new THREE.Vector3();
+const rightPole = new THREE.Vector3(), leftPole = new THREE.Vector3();
+const gunRight = new THREE.Vector3(), gunForward = new THREE.Vector3(), gunUp = new THREE.Vector3();
 
 // ---------------------------------------------------------------- 塗裝
 // armor＝硬甲、cloth＝布料、accent＝原本紅條紋、under＝黑色內襯的色偏、eye＝面罩發光（>1 會泛光）
@@ -148,7 +151,7 @@ export class HumanKit {
     g.updateMatrixWorld(true);
     const wp = (b, v = new THREE.Vector3()) => b.getWorldPosition(v);
     const wq = (b, q = new THREE.Quaternion()) => b.getWorldQuaternion(q);
-    const cal = { hand: {}, finger: {} };
+    const cal = { hand: {}, finger: {}, fingerRest: {} };
     for (const side of ['Left', 'Right']) {
       const hand = B[side + 'Hand'];
       const h = wp(hand), mid = wp(B[side + 'HandMiddle1']), idx = wp(B[side + 'HandIndex1']), pky = wp(B[side + 'HandPinky1']), th = wp(B[side + 'HandThumb2']);
@@ -172,6 +175,7 @@ export class HumanKit {
           } else axis = S.clone().multiplyScalar(sign);
           const inv = wq(fb).invert();
           cal.finger[side + f + k] = axis.applyQuaternion(inv).normalize();
+          cal.fingerRest[side + f + k] = fb.quaternion.clone();
         }
       }
     }
@@ -497,16 +501,16 @@ export class Soldier {
     const aimP = _e.copy(chest).addScaledVector(R, 0.13 * sc).addScaledVector(U, 0.13 * sc).addScaledVector(F, -0.04 * sc);
     outP.copy(aimP).multiplyScalar(aw);
     // 低姿：槍托收近胸側，槍口朝下前方
-    outP.addScaledVector(_e.copy(chest).addScaledVector(R, 0.15 * sc).addScaledVector(F, -0.08 * sc), Math.max(0, pw));
+    outP.addScaledVector(_e.copy(chest).addScaledVector(R, 0.15 * sc).addScaledVector(U, -.14 * sc).addScaledVector(F, -0.08 * sc), Math.max(0, pw));
     // 跑步：槍斜抱胸前
     outP.addScaledVector(_e.copy(chest).addScaledVector(R, 0.2 * sc).addScaledVector(U, -0.16 * sc).addScaledVector(F, 0.1 * sc), rw);
     const recoil = this.recoil;
     outP.addScaledVector(F, -0.05 * recoil * sc);
     _m.makeBasis(_a.copy(R).negate(), U, F);   // 槍的 +X 在左（和身體座標一致：右在 −X）
     outQ.setFromRotationMatrix(_m);
-    // 低姿：往下 34°、往內 10°；跑步：槍口朝左上
+    // 巡邏和奔跑時槍口斜下，雙肘留在身側。
     if (pw > 0.001) { _q.setFromAxisAngle(_a.set(1, 0, 0), 0.6 * pw); _q2.setFromAxisAngle(_b.set(0, 1, 0), 0.18 * pw); outQ.multiply(_q2).multiply(_q); }
-    if (rw > 0.001) { _q.setFromAxisAngle(_a.set(0, 1, 0), 0.95 * rw); _q2.setFromAxisAngle(_b.set(1, 0, 0), -0.45 * rw); outQ.multiply(_q).multiply(_q2); _q.setFromAxisAngle(_a.set(0, 0, 1), 0.5 * rw); outQ.multiply(_q); }
+    if (rw > 0.001) { _q.setFromAxisAngle(_a.set(0, 1, 0), 0.71 * rw); _q2.setFromAxisAngle(_b.set(1, 0, 0), 0.26 * rw); outQ.multiply(_q).multiply(_q2); _q.setFromAxisAngle(_a.set(0, 0, 1), 0.18 * rw); outQ.multiply(_q); }
     if (this.reloadT >= 0) {
       const u = clamp(this.reloadT / 1.6, 0, 1);
       const inspect = THREE.MathUtils.smoothstep(u, 0, .19) * (1 - THREE.MathUtils.smoothstep(u, .65, 1));
@@ -556,6 +560,7 @@ export class Soldier {
         if (u === 1) { state.lock.copy(p); state.yaw = this.bodyYaw; this.pivotFoot = null; }
       } else if (support && state.planted && state.lock.distanceTo(p) < 0.28 * sc) {
         p.x = state.lock.x; p.z = state.lock.z;
+        fq.premultiply(_q.setFromAxisAngle(UP, wrap(state.yaw - this.bodyYaw)));
       } else { state.lock.copy(p); state.yaw = this.bodyYaw; state.planted = support; }
       const ground = W ? W.floorAt(p.x, p.z, this.pos.y + 0.48 * sc) : this.pos.y;
       state.ground = damp(state.ground, ground - this.pos.y, 20, dt);
@@ -580,28 +585,42 @@ export class Soldier {
     w.position.copy(this._wp); w.quaternion.copy(this._wq); w.scale.setScalar(sc);
     w.updateMatrixWorld(true);
     // 右手握把、左手護木（換彈時左手去彈匣）
-    const gR = w.localToWorld(_a.copy(this.grip));
+    w.localToWorld(gripRight.copy(this.grip));
     let fore = this.fore;
+    let leftCurl = .78;
     if (this.reloadT >= 0) {
       const t = this.reloadT;
       const k = t < 0.3 ? t / 0.3 : t < 1.1 ? 1 : Math.max(0, 1 - (t - 1.1) / 0.35);
+      leftCurl -= .53 * Math.sin(Math.PI * k);
       fore = _e.copy(this.fore).lerp(_d.set(0, -0.2 - 0.12 * Math.sin(clamp((t - 0.3) / 0.8, 0, 1) * Math.PI), 0.33), k);
     }
-    const gL = w.localToWorld(_b.copy(fore)).clone();
-    const gRc = gR.clone();
-    const Rw = new THREE.Vector3(-1, 0, 0).applyQuaternion(this._wq);
-    const pR = gRc.clone().add(DOWN).addScaledVector(Rw, 1.2 * sc), pL = gL.clone().add(DOWN).addScaledVector(Rw, -0.6 * sc);
-    ik2(B.RightArm, B.RightForeArm, B.RightHand, gRc, pR);
-    ik2(B.LeftArm, B.LeftForeArm, B.LeftHand, gL, pL);
+    w.localToWorld(gripLeft.copy(fore));
+    // Translate the whole rifle towards the shoulders if either wrist would have to detach.
+    B.RightArm.getWorldPosition(rightPole).sub(gripRight);
+    B.LeftArm.getWorldPosition(leftPole).sub(gripLeft);
+    const reach = (this.cal.len.armU + this.cal.len.armL) * sc * .96;
+    const worstSq = Math.max(rightPole.lengthSq(),leftPole.lengthSq());
+    if (worstSq > reach * reach) {
+      const distance = Math.sqrt(worstSq), centered = .5 * rightPole.distanceTo(leftPole);
+      const fraction = centered >= reach ? 1 : (distance - reach) / (distance - centered);
+      gripCorrection.addVectors(rightPole,leftPole).multiplyScalar(.5 * fraction);
+      w.position.add(gripCorrection); w.updateMatrixWorld(true);
+      gripRight.add(gripCorrection); gripLeft.add(gripCorrection);
+    }
+    gunRight.set(-1, 0, 0).applyQuaternion(this._wq);
+    rightPole.copy(gripRight).addScaledVector(DOWN,sc).addScaledVector(gunRight, (.33 + .30 * this.aimW) * sc);
+    leftPole.copy(gripLeft).addScaledVector(DOWN,sc).addScaledVector(gunRight, -(.22 + .16 * this.aimW) * sc);
+    ik2(B.RightArm, B.RightForeArm, B.RightHand, gripRight, rightPole);
+    ik2(B.LeftArm, B.LeftForeArm, B.LeftHand, gripLeft, leftPole);
     // 手型：握把（右）／托護木（左）
-    const F = new THREE.Vector3(0, 0, 1).applyQuaternion(this._wq), U = new THREE.Vector3(0, 1, 0).applyQuaternion(this._wq);
-    const L = Rw.clone().negate();
-    this._hand('Right', F.clone().addScaledVector(U, -0.45), U.clone().negate().addScaledVector(F, 0.35), 0.78, !far);
-    this._hand('Left', Rw.clone().addScaledVector(F, 0.45).addScaledVector(U, 0.2), F.clone().negate(), 0.78, !far);
+    gunForward.set(0, 0, 1).applyQuaternion(this._wq); gunUp.set(0, 1, 0).applyQuaternion(this._wq);
+    const triggerCurl = .12 + .25 * this.aimW + .55 * this.recoil;
+    this._hand('Right', rightPole.copy(gunForward).addScaledVector(gunUp,-.45), leftPole.copy(gunUp).negate().addScaledVector(gunForward,.35), .78, !far, triggerCurl);
+    this._hand('Left', rightPole.copy(gunRight).addScaledVector(gunForward,.45).addScaledVector(gunUp,.2), leftPole.copy(gunForward).negate(), leftCurl, !far);
   }
 
   // 手的世界朝向：D＝手指方向、S＝食指→小指方向；curl＝握拳程度
-  _hand(side, D, S, curl, fingers = true) {
+  _hand(side, D, S, curl, fingers = true, indexCurl = curl) {
     const c = this.kit.cal.hand[side];
     const hand = this.B[side + 'Hand'];
     basisOf(D, S, _m); basisOf(c.D, c.S, _m2); _m2.invert();
@@ -609,7 +628,7 @@ export class Soldier {
     // 標定時 root 沒轉，這裡的 Q 已是世界朝向，所以直接乘標定的手朝向
     _q.multiply(c.Q);
     setW(hand, _q);
-    if (fingers) curlFingers(this.B, this.kit.cal, side, curl);
+    if (fingers) curlFingers(this.B, this.kit.cal, side, curl, indexCurl, true);
   }
 
   // ---- 死亡：切成布娃娃
@@ -630,14 +649,18 @@ export class Soldier {
 }
 
 const EYE_GEO = new THREE.SphereGeometry(1, 12, 8).scale(1.5, 0.45, 0.5);
+const FINGER_BEND = [1.05, 1.1, .75], INDEX_BEND = [.9, .8, .5], THUMB_BEND = [.25, .45, .45];
 
-function curlFingers(B, cal, side, curl) {
+function curlFingers(B, cal, side, curl, indexCurl = curl, fromRest = false) {
   for (const f of ['Index', 'Middle', 'Ring', 'Pinky', 'Thumb']) {
+    const index = f === 'Index' && side === 'Right';
+    const bend = index ? INDEX_BEND : f === 'Thumb' ? THUMB_BEND : FINGER_BEND;
+    const amount = index ? indexCurl : curl;
     for (let k = 1; k <= 3; k++) {
       const fb = B[side + 'Hand' + f + k]; if (!fb) continue;
-      const ax = cal.finger[side + f + k];
-      const ang = f === 'Thumb' ? curl * (k === 1 ? 0.25 : 0.45) : curl * (f === 'Index' && side === 'Right' ? [0.9, 0.8, 0.5][k - 1] : [1.05, 1.1, 0.75][k - 1]);
-      _q.setFromAxisAngle(ax, ang);
+      const joint = side + f + k, ax = cal.finger[joint];
+      _q.setFromAxisAngle(ax, amount * bend[k - 1]);
+      if (fromRest) fb.quaternion.copy(cal.fingerRest[joint]);
       fb.quaternion.multiply(_q);
     }
   }

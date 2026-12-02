@@ -44,6 +44,7 @@ export class Player {
     this.odT = 0;            // 覺醒剩餘秒數（>0 時 EN 不消耗）
     this.lockMove = 0;       // 重落地硬直
     this.speed = 0;
+    this.weaponReadyT = 0;
   }
 
   useEN(n) {
@@ -59,6 +60,8 @@ export class Player {
 
   update(dt, inp) {
     const H = this.hooks, w = this.world;
+    this.weaponReadyT = inp.fire || inp.lockHold || inp.lockRelease || inp.hardLock || inp.cannon || this.m.recoil > .15
+      ? .85 : Math.max(0, this.weaponReadyT - dt);
     if(!inp.hover)this.flightCut=false;
     if(inp.flightBlocked)this.flying=false;
     if(inp.flight && !inp.flightBlocked) {
@@ -179,10 +182,10 @@ export class Player {
   }
 
   // 給動作系統的狀態
-  animState(aim, guard = false) {
+  animState(aim, guard = false, cannonActive = false) {
     return {
       vel: this.vel, grounded: this.grounded, clearance: this.clearance, guard, boost: this.grounded ? Math.max(this.boosting, this.qbT > 0 ? 1 : 0) : 0,
-      torsoYaw: this.yaw, pitch: this.pitch, thrust: this.thrust, aim, lean: this.dashT > 0 ? 0.25 : 0, flight: this.flying?1:0, groundAt: this.groundAt,
+      torsoYaw: this.yaw, pitch: this.pitch, thrust: this.thrust, aim: cannonActive || this.weaponReadyT > 0 ? aim : null, lean: this.dashT > 0 ? 0.25 : 0, flight: this.flying?1:0, groundAt: this.groundAt,
     };
   }
 }

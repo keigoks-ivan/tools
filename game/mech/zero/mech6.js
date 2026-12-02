@@ -485,7 +485,7 @@ export async function startMech(X) {
     // ---- 自機
     player.update(dt, inp);
     if (inHangar(player.pos) && player.pos.y > HANGAR.h - 19) { player.pos.y = HANGAR.h - 19; player.vel.y = Math.min(0, player.vel.y); }   // 機庫屋頂
-    hero.animate(dt, player.animState(C.aimPoint, C.shield.active));
+    hero.animate(dt, player.animState(C.aimPoint, C.shield.active, !!C.cannon.phase));
     if (hero.footfall) {
       const s = clamp(player.speed / 16, 0.35, 1.3);
       au.footstep(s); cockpit.kick('step', s, hero.footfall);

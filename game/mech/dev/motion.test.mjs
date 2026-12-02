@@ -24,6 +24,20 @@ function rig(kind='grunt') {
 function tick(m,st,dt=1/60) { m.root.position.addScaledVector(st.vel,dt); m.motion.update(dt,st); m.root.updateMatrixWorld(true); }
 const state = (vel=V()) => ({vel,grounded:true,boost:0,torsoYaw:0,aim:null});
 
+test('enemy firing poses keep the free wrist below the chest and the weapon elbow low',()=>{
+  for(const kind of ['grunt','ace','heavy','brawler']){
+    const m=rig(kind),st=state(V(6,0,8));st.brace=1;st.aim=V();
+    for(let i=0;i<120;i++){
+      st.aim.copy(m.root.position).add(V(0,13,120));if(i%12===0)m.recoil=.7;
+      tick(m,st);
+      if(i<30)continue;
+      const b=m.bones, wrist=b.elbowL.localToWorld(V(0,-3,0));
+      assert(wrist.y<b.torso.getWorldPosition(V()).y);
+      assert(b.shoulderR.rotation.x>-.73);
+    }
+  }
+});
+
 test('cover, stagger and the advance gesture produce distinct poses and release the free arm',()=>{
   const m=rig('ally'),s=state();s.aim=V(0,12,90);
   const run=n=>{for(let i=0;i<n;i++)tick(m,s);};

@@ -153,7 +153,7 @@ export class BattleLine {
       v.rk+=dt; v.q.setFromAxisAngle(BattleLine.up,v.yaw);
     } else {
       if(dt>0)actor.pose.vel.set((pos.x-x0)/dt,0,(pos.z-z0)/dt).clampLength(0,Math.max(speed,vel.length()));
-      actor.pose.aim=aim;actor.pose.torsoYaw=actor.face;
+      actor.pose.aim=actor.cool<.6 || actor.mech.recoil>.1 ? aim : null;actor.pose.torsoYaw=actor.face;
       actor.pose.brace=brace?1:aim&&actor.cool<.3?.65:0;
       actor.pose.low=brace?.55:0;
       actor.pose.guard=actor.maneuver?.kind==='cover'||actor.fallback;

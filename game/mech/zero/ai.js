@@ -360,8 +360,12 @@ export class Trooper {
     s.lean = 0;
     if (this.phase === 'peek' && this.cover && this.cover.peek) { const side = (this.cover.peek.x - this.cover.x) * Math.cos(s.bodyYaw) - (this.cover.peek.z - this.cover.z) * Math.sin(s.bodyYaw); s.lean = side > 0 ? -1 : 1; }
     s.vel.x = damp(s.vel.x, want.x, 8, dt); s.vel.z = damp(s.vel.z, want.z, 8, dt);
+    const x0=this.pos.x,z0=this.pos.z;
     this.pos.x += s.vel.x * dt; this.pos.z += s.vel.z * dt;
-    G.solid.pushOut(this.pos, 0.32, this.pos.y, this.pos.y + 1.7, 0.45);
+    if (G.solid.pushOut(this.pos, 0.32, this.pos.y, this.pos.y + 1.7, 0.45) && dt > 0) {
+      const maxSpeed = Math.hypot(s.vel.x,s.vel.z);
+      s.vel.set((this.pos.x-x0)/dt,0,(this.pos.z-z0)/dt).clampLength(0,maxSpeed);
+    }
     this.pos.y = G.solid.floorAt(this.pos.x, this.pos.z, this.pos.y + 0.5, 0.1);
     // 卡住：換目標
     if (speed > 0.5) { this.stuckT += dt; if (this.stuckT > 1) { if (this.pos.distanceTo(this.last) < 0.3) { this.cover = null; this.coverT = 0; if (this.patrol) this.pi = (this.pi + 1) % this.patrol.length; } this.stuckT = 0; this.last.copy(this.pos); } }

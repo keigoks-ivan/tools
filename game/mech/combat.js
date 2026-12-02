@@ -1170,10 +1170,11 @@ export class Combat {
         e.warn = 1;
         if (relay.left <= 0) this.finishHarborRelay(e, true);
       } else if (e.stagT <= 0 && e.lunge <= 0) this.enemyFire(e, dt, dist, playerChest);
+      const gunReady = relay || e.burst > 0 || e.charge > 0 || m.recoil > .1 || (e.kind === 'heavy' ? e.altCd : e.fireCd) < .6;
       m.animate(dt, {
         vel: e.walkVelocity, grounded: e.grounded, clearance: e.clearance, groundAt: e.groundAt,
         boost: !e.components?.booster?.disabled && e.grounded && (e.boostT > 0 || e.qbT > 0) ? 1 : 0, flight: e.airborne ? 1 : 0,
-        torsoYaw: e.face, pitch: 0, thrust: e.thrust, aim, low: braced ? .7 : 0,
+        torsoYaw: e.face, pitch: 0, thrust: e.thrust, aim: gunReady ? aim : null, low: braced ? .7 : 0,
         guard: !!e.cover && e.coverT > 0, stagger: e.stagT,
         brace: relay || e.burst > 0 || e.charge > 0 || e.volley > 0 ? 1 : 0,
       });

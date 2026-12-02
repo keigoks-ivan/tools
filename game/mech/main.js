@@ -868,7 +868,7 @@ async function game() {
     if (inCoda) updateCoda(rdt, inp.cannon);
     // 互動當下即交給過場鏡頭，不讓這一幀的 E 在新戰鬥裡變成光波砲。
     if (inCoda && coda.film) { input.endFrame(); return; }
-    hero.animate(dt, player.animState(combat.aimPoint, combat.shield.active));
+    hero.animate(dt, player.animState(combat.aimPoint, combat.shield.active, !!combat.cannon.phase));
     if (hero.footfall) {
       weightBump(WEIGHT.step, clamp(player.speed / 14, 0.4, 1) * (player.boosting ? WEIGHT.step.runK : 1) * (player.grounded ? 1 : 0), hero.footfall);
       const s = clamp(player.speed / 16, 0.35, 1.3);

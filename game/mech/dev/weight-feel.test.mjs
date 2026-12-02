@@ -16,6 +16,20 @@ function run(opts, seq, dt = 1 / 60) {
 }
 const seq = [[40, { my: 1 }], [60, { my: 1, boost: true }], [5, { qb: true, my: 1 }], [60, {}], [20, { mx: 1 }]];
 
+test('looking around keeps the rifle low; shooting and holding a lock bring it up and release it',()=>{
+  const p=new Player(mech(),world), point=new THREE.Vector3(0,15,200);
+  p.update(1/60,{...idle,lookX:.2});
+  assert.equal(p.animState(point).aim,null);
+  for(const key of ['fire','lockHold','cannon']){
+    p.update(1/60,{...idle,[key]:true});
+    assert.equal(p.animState(point).aim,point);
+    for(let i=0;i<30;i++)p.update(1/60,idle);
+    assert.equal(p.animState(point).aim,point);
+    for(let i=0;i<30;i++)p.update(1/60,idle);
+    assert.equal(p.animState(point).aim,null);
+  }
+});
+
 test('預設（不傳 heavy）與舊版參數化結果一致：到全速時間為舊的 rate 30／60', () => {
   const a = run(undefined, seq), b = run({}, seq);
   assert.deepEqual(a.out, b.out);

@@ -11,6 +11,7 @@ const GAITS = {
   falcon: { support: .61, stride: 2.90, max: 5.30, lift: .50, sway: .29, weight: .78, stance: 1.61, bend: .20, pivot: 6.2 },
   ikaruga: { support: .73, stride: 4.25, max: 7.85, lift: .33, sway: .44, weight: 1.32, stance: 1.71, bend: .24, pivot: 3.55 },
   grunt: { support: 0.68, stride: 3.6, max: 7.2, lift: 0.38, sway: 0.42, weight: 1, stance: 1.63, bend: 0.15, pivot: 4.6 },
+  brawler: { support: .64, stride: 3.25, max: 6.35, lift: .50, sway: .37, weight: 1.08, stance: 1.68, bend: .24, pivot: 5.15 },
   ace: { support: 0.62, stride: 3.4, max: 7.2, lift: 0.48, sway: 0.3, weight: 0.8, stance: 1.57, bend: 0.2, pivot: 5.5 },
   heavy: { support: 0.72, stride: 4.2, max: 7.8, lift: 0.28, sway: 0.5, weight: 1.35, stance: 1.72, bend: 0.25, pivot: 3.1 },
 };
@@ -65,7 +66,7 @@ export class MechMotion {
     this.brace = 0; this.braking = 0; this.previousSpeed = 0;
     const b = m.bones, L = m.L;
     this.shoulderZ = b.shoulderR.position.z;
-    this.guard = 0; this.stagger = 0; this.aimReady = 0;
+    this.guard = 0; this.stagger = 0;
     this.landingPrep = 0; this.touchdown = 0; this.descent = 0; this.wasAirborne = false;
     this.signalLeft = 0;
     const th = b.kneeR.position, sh = b.ankleR.position;
@@ -161,7 +162,6 @@ export class MechMotion {
     this.guard = damp(this.guard, st.guard ? 1 : 0, 9, dt);
     if (P) {
       this.stagger = damp(this.stagger, clamp((st.stagger || 0) / .4, 0, 1), 11, dt);
-      this.aimReady = damp(this.aimReady, st.aim ? 1 : 0, st.aim ? 12 : 5, dt);
       this.signalLeft = Math.max(0, this.signalLeft - dt);
     }
     this.touchdown *= Math.exp(-5 * dt);
@@ -531,7 +531,8 @@ export class MechMotion {
       const lp = b.torso.worldToLocal(_v.copy(aim)).sub(sh.position);
       yaw = clamp(Math.atan2(lp.x, lp.z) + 0.04, -1.0, 0.7);
       const pit = clamp(Math.atan2(lp.y + 1.5, Math.hypot(lp.x, lp.z)), -0.9, 1.0);
-      px = -0.95 - pit; ex = -0.62;
+      // Keep the firing line while letting the upper arm hang closer to the ribs.
+      px = -.54 - .65 * pit; ex = -1.03 - .35 * pit;
     } else {
       yaw = 0.25; px = (this.gait ? -.24 : -.45) - pitch * 0.5; ex = this.gait ? -.68 : -.95;
       if (this.gait) px += .12 * Math.cos(this.cyc * TAU - .3) * this.forwardStride * g;
@@ -550,10 +551,10 @@ export class MechMotion {
     const m = this.m, b = m.bones, sh = b.shoulderL, el = b.elbowL;
     const swing = (this.gait ? -(.28 + .22 * smooth(8, 21, this.previousSpeed)) * Math.cos(pc - .3) * this.forwardStride : -.22 * Math.sin(pc) * this.dir) * g * (1 - this.brace * 0.75);
     const HR = !!m.stance;   // 主角機：衝刺時盾舉在身前；空中雙臂稍微張開保持平衡
-    let yaw = .1 + this.brace * .26;
-    let raise = -.12 + swing - Bst * (HR ? 1 : .35) - Air * (HR ? .45 : .2) - this.brace * .65;
+    let yaw = .06 + this.brace * .08;
+    let raise = -.05 + swing - Bst * (HR ? .42 : .23) - Air * .14 - this.brace * .10;
     let spread = (HR ? m.stance.armL : -.1) + (HR ? Air * .3 - Bst * .15 : -Air * .18 - Bst * .08);
-    let elbow = -.45 - g * .15 - Air * .4 - (HR ? Bst * .55 : 0) - this.brace * .55;
+    let elbow = -.23 - g * .16 - Air * .20 - Bst * .22 - this.brace * .15;
     spread += .32 * this.braking;
     elbow -= .24 * this.braking;
     if (HR && !this.gait) {
@@ -564,9 +565,9 @@ export class MechMotion {
       spread += .33 * Math.max(this.landingPrep, this.touchdown);
     }
     if (this.gait) {
-      yaw -= .3 * this.aimReady + .46 * this.guard;
-      raise -= .35 * this.aimReady + .67 * this.guard;
-      elbow -= .24 * this.aimReady + .58 * this.guard;
+      yaw -= .46 * this.guard;
+      raise -= .74 * this.guard;
+      elbow -= .64 * this.guard;
       spread += .45 * this.stagger + .52 * Math.max(this.landingPrep, this.touchdown);
       if (this.signalLeft > 0) {
         const t = 1.2 - this.signalLeft, sweep = smooth(.32, .64, t);

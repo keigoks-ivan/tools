@@ -581,7 +581,8 @@ export class Encounter {
       e.face=Math.atan2(p.x-x,p.z-z)+bank;
       const aim=_u.copy(p);aim.y+=12;
       if((state.scan-=dt)<=0){state.scan=.32;e.los=C.world.raycast(e.chest(_t),aim,null)<0;}
-      e.m.animate(dt,{vel:e.vel,grounded:e.grounded,thrust:e.thrust,boost:0,torsoYaw:e.face,aim:Math.abs(bank)>.8?null:aim,groundAt:e.groundAt,stagger:e.stagT,brace:e.fireCd<.9?.7:0});
+      const gunReady=e.los&&Math.abs(bank)<=.8&&(e.fireCd<.9||e.m.recoil>.1);
+      e.m.animate(dt,{vel:e.vel,grounded:e.grounded,thrust:e.thrust,boost:0,torsoYaw:e.face,aim:gunReady?aim:null,groundAt:e.groundAt,stagger:e.stagT,brace:e.fireCd<.9?.7:0});
       e.fireCd-=dt;
       const dist=e.pos.distanceTo(aim);
       e.warn=!C.dead&&e.los&&Math.abs(bank)<.8&&dist<1120&&e.fireCd<.95?1:0;

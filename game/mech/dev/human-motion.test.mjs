@@ -3,6 +3,21 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { Soldier } from '../zero/human.js';
 
+test('enemy trigger curls independently and a held grip never accumulates finger rotations',()=>{
+  const hand=new THREE.Bone(),index=new THREE.Bone(),ring=new THREE.Bone();
+  new THREE.Group().add(hand);hand.add(index,ring);
+  const D=new THREE.Vector3(1,0,0),S=new THREE.Vector3(0,1,0),axis=new THREE.Vector3(0,0,1);
+  const cal={hand:{Right:{D,S,Q:new THREE.Quaternion()}},finger:{RightIndex1:axis,RightRing1:axis},
+    fingerRest:{RightIndex1:index.quaternion.clone(),RightRing1:ring.quaternion.clone()}};
+  const s=Object.assign(Object.create(Soldier.prototype),{B:{RightHand:hand,RightHandIndex1:index,RightHandRing1:ring},kit:{cal}});
+  const grip=pull=>s._hand('Right',D,S,.78,true,pull);
+  grip(.12);const rest=index.quaternion.clone(),held=ring.quaternion.clone();
+  for(let i=0;i<120;i++)grip(.12);
+  assert(index.quaternion.angleTo(rest)<1e-6);
+  grip(.85);assert(index.quaternion.angleTo(rest)>.5 && ring.quaternion.angleTo(held)<1e-6);
+  grip(.12);assert(index.quaternion.angleTo(rest)<1e-6);
+});
+
 test('run to aim transitions keep the weapon attached at every world position', () => {
   const chest = new THREE.Group();
   const s = Object.assign(Object.create(Soldier.prototype), {
