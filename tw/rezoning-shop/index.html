@@ -14,8 +14,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&display=swap">
-<link rel="stylesheet" href="../qingpu-shop/qingpu.css?v=20261201f">
-<link rel="stylesheet" href="rezoning.css?v=20261201f">
+<link rel="stylesheet" href="../qingpu-shop/qingpu.css?v=20261201g">
+<link rel="stylesheet" href="rezoning.css?v=20261201g">
 </head>
 <body data-view="report">
 <div id="nav-root"></div>
@@ -48,7 +48,7 @@
 
   <div class="prose intro">
     <p>青埔特定區 2025 年底住了 <span data-v="Q.demand.pop_2025|n0"></span> 人，是 2019 年底的 <span data-v="$.d.mult|d1"></span> 倍；林口新市鎮的前、中、後段合起來 <span data-v="L.demand.pop_2025|n0"></span> 人，六年多 <span data-v="L.demand.growth_1925_pct|d0"></span>%。青埔的住戶也比較年輕，30 到 39 歲占 <span data-v="Q.demand.age30_39_pct|d0"></span>%，林口 <span data-v="L.demand.age30_39_pct|d0"></span>%。</p>
-    <p>店面蓋得比人快。2016 年以後完工、一樓有店面的大樓，青埔每千位居民 <span data-v="Q.supply.bld_new16_per1000|d1"></span> 棟，林口 <span data-v="L.supply.bld_new16_per1000|d1"></span> 棟。店家密度兩邊差不多：每千位居民的店面型商家青埔 <span data-v="Q.biz.shops_per1000|d1"></span> 家、林口 <span data-v="L.biz.shops_per1000|d1"></span> 家，按戶算兩地都是每千戶 <span data-v="$.R.pc.inventory.QP_ALL.shops_per1000_hh|d1"></span> 家；一樓店面門牌有營業登記的，青埔 <span data-v="Q.occ.pct|p0"></span>%、林口 <span data-v="L.occ.pct|p0"></span>%。</p>
+    <p>店面蓋得比人快。2016 年以後完工、一樓有店面的大樓，青埔每千位居民 <span data-v="Q.supply.bld_new16_per1000|d1"></span> 棟，林口 <span data-v="L.supply.bld_new16_per1000|d1"></span> 棟。青埔的店多一些：每千位居民的店面型商家青埔 <span data-v="Q.biz.shops_per1000|d1"></span> 家、林口 <span data-v="L.biz.shops_per1000|d1"></span> 家，但青埔的店活得比較久，看不出開得過多；一樓店面門牌有營業登記的，青埔 <span data-v="Q.occ.pct|p0"></span>%、林口 <span data-v="L.occ.pct|p0"></span>%。</p>
     <p>價格看成交年份。2016 年後完工的一樓店面，全部年份的成交中位數林口每坪 <span data-v="L.price.sale_new.med|w0"></span> 萬、青埔 <span data-v="Q.price.sale_new.med|w0"></span> 萬；只看 2024 年以來，青埔 <span data-v="Q.price.sale_new_2024.med|w0"></span> 萬、林口 <span data-v="L.price.sale_new_2024.med|w0"></span> 萬。月租兩邊都在每坪 1,300 到 1,400 元，買店面收租的毛報酬率都在 2.5% 上下。</p>
   </div>
 
@@ -76,7 +76,7 @@
     <p>外地客青埔多很多。2025 年 1 到 10 月，桃園市觀光旅遊局用手機訊號推估，青埔的高鐵商圈和藝術運動園區合計 <span data-v="$.R.vs.qp_total_jan_oct|ww0"></span> 萬人次；林口新市鎮只有三井 Outlet 有統計，<span data-v="$.R.vs.lk_outlet_jan_oct|ww0"></span> 萬人次。換成每位居民，一年青埔 <span data-v="$.R.vs.qp_per_resident_year|n0"></span> 人次、林口 <span data-v="$.R.vs.lk_per_resident_year|n0"></span> 人次，青埔約 <span data-v="$.R.d.visit_mult|d0"></span> 倍。青埔的數字可能含住在附近的人，林口的數字少算了 Outlet 以外的商圈，兩邊都只能看大小。</p>
     <p>外地客花了多少錢，公開資料算不出來。村里層級的手機信令人口要向內政部付費申請，信用卡消費只公布到縣市，也沒有持卡人住在哪裡。</p>
   </div>
-  <div class="fig"><h3>圖 1：兩地人口（2016、2019、2024、2025 年底），青埔、林口各一條線，可切換到站區／三段。2022 年底資料缺期。</h3>
+  <div class="fig"><h3>圖 1：兩地人口</h3><div class="cap">2016、2019、2024、2025 年底。2022 年底的資料缺期</div>
     <div class="radius-bar seg-bar" id="sw1" role="group" aria-label="圖 1 層級"><span class="rb-k">看</span><button type="button" data-fl="all" class="on">兩地合計</button><button type="button" data-fl="sub">站區／三段</button></div>
     <div class="chart" id="fig1"></div></div>
   <div class="fig"><h3>表 1：人口結構並排</h3><div class="tbl-wrap"><table class="dt wide rz-tbl" id="tbl1"></table></div></div>
@@ -89,15 +89,16 @@
     <p>店面型商家指餐飲、零售、美容美髮、補習、生活服務等通常開在一樓店面的行業，批發不算，登記為投資有價證券、創業投資的公司也不算。營業中的店面型商家，青埔 <span data-v="Q.biz.shops|n0"></span> 家、每千位居民 <span data-v="Q.biz.shops_per1000|d1"></span> 家，林口新市鎮 <span data-v="L.biz.shops|n0"></span> 家、<span data-v="L.biz.shops_per1000|d1"></span> 家。只算開在一樓或沒寫樓層的，青埔 <span data-v="Q.biz.f1_per1000|d1"></span> 家、林口 <span data-v="L.biz.f1_per1000|d1"></span> 家。</p>
     <p>業態組成大致一樣，差在幾類。每千位居民的房屋仲介和銀行，青埔 <span data-v="Q.biz.cats.仲介與金融.per1000|d1"></span> 家、林口 <span data-v="L.biz.cats.仲介與金融.per1000|d1"></span> 家；飲料咖啡店青埔 <span data-v="Q.biz.cats.餐飲.sub.飲料咖啡.per1000|d1"></span> 家、林口 <span data-v="L.biz.cats.餐飲.sub.飲料咖啡.per1000|d1"></span> 家；按摩和其他個人服務青埔 <span data-v="Q.biz.cats.其他生活服務.sub.按摩與其他個人服務.per1000|d1"></span> 家、林口 <span data-v="L.biz.cats.其他生活服務.sub.按摩與其他個人服務.per1000|d1"></span> 家。林口的汽機車美容維修比較多，每千位居民 <span data-v="L.biz.cats.其他生活服務.sub.汽機車美容維修.per1000|d1"></span> 家，青埔 <span data-v="Q.biz.cats.其他生活服務.sub.汽機車美容維修.per1000|d1"></span> 家。</p>
     <p>店還在增加。2021 到 2025 年，店面型商家新設減關閉，青埔淨增 <span data-v="Q.biz.net2125|n0"></span> 家、林口 <span data-v="L.biz.net2125|n0"></span> 家；換成每千位居民，青埔 <span data-v="Q.biz.net2125_per1000|d1"></span> 家、林口 <span data-v="L.biz.net2125_per1000|d1"></span> 家。林口後段五年只淨增 <span data-v="LK03.biz.net2125|n0"></span> 家，是六個單位最少。</p>
-    <p>按人頭算，青埔的店多 <span data-v="$.R.d.dens_gap_pct|d0"></span>%；換個算法，差距就不見了。青埔每戶 <span data-v="Q.demand.hh_size_2025|d2"></span> 人、林口 <span data-v="L.demand.hh_size_2025|d2"></span> 人，按戶算兩地都是每千戶 <span data-v="$.R.pc.inventory.QP_ALL.shops_per1000_hh|d1"></span> 家。按居民的所得總額算，每億元所得青埔 <span data-v="$.R.pc.inventory.QP_ALL.shops_per_income_pool_100m|d2"></span> 家、林口 <span data-v="$.R.pc.inventory.LK_ALL.shops_per_income_pool_100m|d2"></span> 家。餐飲也一樣，每千位居民青埔多 <span data-v="$.R.d.food_pop_gap_pct|d0"></span>%，每千戶只多 <span data-v="$.R.d.food_hh_gap_pct|d0"></span>%，每億元所得 <span data-v="$.R.pc.inventory.QP_ALL.food_per_income_pool_100m|d2"></span> 家對 <span data-v="$.R.pc.inventory.LK_ALL.food_per_income_pool_100m|d2"></span> 家。</p>
-    <p>再把外地客算進去，青埔的店就比林口少。只要一位外地客的消費當成 <span data-v="$.R.vs.breakeven.telecom_visits.shops|d2"></span> 位居民，青埔每千人的店家數就會低於林口。只算機場捷運進出的人次，門檻是 <span data-v="$.R.vs.breakeven.mrt_only.shops|d2"></span> 位。青埔店家多，主要是因為家戶多、所得高、外地客多，看不出開得過多。</p>
+    <p>每千位居民的店家，青埔比林口多 <span data-v="$.R.d.dens_gap_pct|d0"></span>%，餐飲多 <span data-v="$.R.d.food_pop_gap_pct|d0"></span>%，但看不出開得過多。店開太多，最先出現的是店撐不久，青埔反而活得比較久：開店 3 年後還在營業的，青埔約 <span data-v="$.surv.QP.b.s3|p0"></span>% 到 <span data-v="$.surv.QP.a.s3|p0"></span>%，林口約 <span data-v="$.surv.LK.b.s3|p0"></span>% 到 <span data-v="$.surv.LK.a.s3|p0"></span>%（見<a href="#survival">開店能撐多久</a>）。一樓店面門牌有營業登記的比例，青埔 <span data-v="Q.occ.pct|p0"></span>%、林口 <span data-v="L.occ.pct|p0"></span>%，差距不大。</p>
+    <p>多出來的店，有一部分可以用居民所得和外地客解釋。青埔每人所得比林口高 <span data-v="$.R.d.inc_gap_pct|d0"></span>%，按居民一年的所得總額算，青埔的店反而少 <span data-v="$.R.d.shop_inc_less_pct|d0"></span>%：青埔每 <span data-v="$.R.pc.inventory.QP_ALL.income_wan_per_shop|n0"></span> 萬元居民年所得有一家店，林口每 <span data-v="$.R.pc.inventory.LK_ALL.income_wan_per_shop|n0"></span> 萬元就有一家；餐飲按所得算只多 <span data-v="$.R.d.food_inc_gap_pct|d0"></span>%。外地客也多，只要一位外地客的消費當成 <span data-v="$.R.vs.breakeven.telecom_visits.shops|d2"></span> 位居民，青埔每千人的店家數就會低於林口；只算機場捷運進出的人次，門檻是 <span data-v="$.R.vs.breakeven.mrt_only.shops|d2"></span> 位。這兩種算法只能當參考：所得是 2023 年的每人所得乘 2025 年人口，報稅所得也不等於在附近花的錢；外地客要折成幾位居民，沒有資料可以定。</p>
+    <p>按戶算不能當依據。按戶算兩地都是每千戶 <span data-v="$.R.pc.inventory.QP_ALL.shops_per1000_hh|d1"></span> 家，是因為青埔每戶 <span data-v="Q.demand.hh_size_2025|d2"></span> 人，比林口的 <span data-v="L.demand.hh_size_2025|d2"></span> 人少 <span data-v="$.R.d.hh_size_less_pct|d0"></span>%，剛好抵掉。但青埔有小孩的年輕家庭比較多（見<a href="#pop">人口</a>），每戶人數卻比林口少，兩件事對不上。2025 年青埔人口增加 <span data-v="Q.demand.growth_2425_pct|d1"></span>%，戶數增加 <span data-v="$.R.d.qp_hh_growth_2425_pct|d1"></span>%，戶數可能因為一家人分開設籍而偏多，手上的資料驗證不了。</p>
   </div>
   <div class="fig"><h3>表 2：店家密度換四種算法</h3><div class="tbl-wrap"><table class="dt rz-tbl" id="tblD"></table></div></div>
-  <div class="fine"><ul><li>居民所得總額＝每人所得 × 2025 年底人口。</li><li>外地客的折算沒有資料可以定，表只列「到多少會翻過來」。高鐵與機捷進出含居民通勤；手機訊號人次可能含居民，也可能重複算。</li></ul></div>
-  <div class="fig"><h3>圖 2：業態每千位居民（橫條，兩地並排：餐飲、零售、美容美髮、其他生活服務、補習與教育、仲介與金融），可切換「全部樓層／開在一樓或沒寫樓層」。</h3>
+  <div class="fine"><ul><li>每幾萬元居民年所得有一家＝居民一年所得總額 ÷ 店家數，所得總額＝每人所得 × 2025 年底人口。這一列越大，店相對所得越少，方向跟前兩列相反。</li><li>每千戶用戶籍資料的戶數，一家人分開設籍會讓戶數偏多，只當參考。</li><li>外地客的折算沒有資料可以定，表只列「到多少會翻過來」。高鐵與機捷進出含居民通勤；手機訊號人次可能含居民，也可能重複算。</li></ul></div>
+  <div class="fig"><h3>圖 2：各業態每千位居民的店家數</h3>
     <div class="radius-bar seg-bar" id="sw2" role="group" aria-label="圖 2 樓層"><span class="rb-k">看</span><button type="button" data-fl="all" class="on">全部樓層</button><button type="button" data-fl="f1">開在一樓或沒寫樓層</button></div>
     <div class="chart" id="fig2"></div></div>
-  <div class="fig"><h3>圖 3：每年淨增的店面型商家（2021～2025，兩地並排長條），可切換到站區／三段。</h3>
+  <div class="fig"><h3>圖 3：每年淨增的店面型商家（2021～2025）</h3>
     <div class="radius-bar seg-bar" id="sw3" role="group" aria-label="圖 3 層級"><span class="rb-k">看</span><button type="button" data-fl="all" class="on">兩地合計</button><button type="button" data-fl="sub">站區／三段</button></div>
     <div class="chart" id="fig3"></div></div>
   <div class="fig"><h3>表 3：主要細類每千位居民（差距大於 0.3 家的列標粗）</h3><div class="tbl-wrap"><table class="dt wide rz-tbl" id="tbl2"></table></div></div>
@@ -120,7 +121,7 @@
     <li>逐家放進存活模型（Cox 比例風險、3 年存活 logistic）一次加一個條件：只看開店前 3 年時，同業密度和人口增加能解釋大部分差距；看整段追蹤期就幾乎解釋不了，重抽樣的範圍也太寬。兩種做法結果不一致，所以頁面不下結論。</li>
     <li>青埔與人口增加快高度重疊（相關係數 <span data-v="$.R.sw.corr|d2"></span>），林口人口每年增加超過 10% 的店只有 <span data-v="$.R.d.lk_g10_n|n0"></span> 家，青埔低於 3% 的一家也沒有，模型只能拿兩地彼此外推。這些都是統計上的對照，不是因果。</li>
   </ul></div>
-  <div class="fig"><h3>圖 4：兩地行號開店後還在營業的比例（同一張圖兩條線，實線是搬走算還在營業的上界，淡色帶往下到搬走算關店的下界；橫軸開店後第 0 到 6 年）。</h3><div class="chart" id="fig4"></div></div>
+  <div class="fig"><h3>圖 4：行號開店後還在營業的比例</h3><div class="cap">實線是搬走算還在營業的上界，淡色帶往下到搬走算關店的下界</div><div class="chart" id="fig4"></div></div>
   <div class="fig"><h3>表 5：開店 3 年後還在營業的比例（上下界，括號是滿 3 年可觀察的家數）</h3><div class="tbl-wrap"><table class="dt rz-tbl" id="tbl3"></table></div></div>
   <div class="fine"><ul>
     <li>存活率用 Kaplan-Meier 法算：還在營業、還沒滿 N 年的店，算到資料截止日 2026 年 10 月底為止，不當成關店也不丟掉。兩地用同一套算法。</li>
@@ -137,7 +138,7 @@
     <p>實價登錄有一樓店面成交或租賃紀錄的門牌，對到營業中的商業登記：青埔 <span data-v="Q.occ.n|n0"></span> 個門牌有 <span data-v="Q.occ.any|n0"></span> 個有登記，<span data-v="Q.occ.pct|p0"></span>%；林口新市鎮 <span data-v="L.occ.n|n0"></span> 個有 <span data-v="L.occ.any|n0"></span> 個，<span data-v="L.occ.pct|p0"></span>%。只看 2016 年後完工的大樓，青埔 <span data-v="Q.occ.new16_pct|p0"></span>%、林口 <span data-v="L.occ.new16_pct|p0"></span>%。沒對到的不全是空店，有些店沒登記，有些公司把登記放在別處。</p>
     <p>分完工年份看，青埔新的那批開得快。2022 到 2024 年完工的大樓，完工後第 3 年底，青埔 <span data-v="$.occ3.QP.2022-2024|p0"></span>% 的門牌有登記，林口 <span data-v="$.occ3.LK.2022-2024|p0"></span>%。2016 到 2018 年完工的那批相反，第 3 年底青埔只有 <span data-v="$.occ3.QP.2016-2018|p0"></span>%、林口 <span data-v="$.occ3.LK.2016-2018|p0"></span>%；青埔那時住戶還少。</p>
   </div>
-  <div class="fig"><h3>圖 5：完工後第幾年有營業登記的比例（三個完工批次，青埔實線、林口虛線；已扣掉後來才搬進來的商家，搬走的補回）。門牌不到 20 個的點不畫。</h3><div class="chart tall" id="fig5"></div></div>
+  <div class="fig"><h3>圖 5：完工後第幾年有營業登記的比例</h3><div class="cap">三個完工批次，青埔實線、林口虛線。已扣掉後來才搬進來的商家，搬走的補回；門牌不到 20 個的點不畫</div><div class="chart tall" id="fig5"></div></div>
   <div class="fine"><ul><li>門牌只含有成交或租賃紀錄的店面，建商自持、從沒成交過的看不到。兩地用同一支程式。青埔資料日 2026-11-30，林口 2026-12-01。</li></ul></div>
 
   <!-- ===== 供給 ===== -->
@@ -160,7 +161,7 @@
     <p>路邊和巷內。兩地用同一條規則分主要道路：591 掛牌的臨路寬度中位數 20 米以上，不夠資料就看開放街圖的道路等級。林口主要道路每坪 <span data-v="L.price.road_tier.主要道路.med|w1"></span> 萬、其他道路 <span data-v="L.price.road_tier.其他道路.med|w1"></span> 萬、巷內 <span data-v="L.price.road_tier.巷內.med|w1"></span> 萬；青埔主要道路 <span data-v="Q.price.road_tier.主要道路.med|w1"></span> 萬、其他道路 <span data-v="Q.price.road_tier.其他道路.med|w1"></span> 萬，青埔沒有巷內店面。林口最貴的路是<span data-v="L.price.road_max.road"></span>，每坪 <span data-v="L.price.road_max.med|w0"></span> 萬（<span data-v="L.price.road_max.n|n0"></span> 筆）；青埔是<span data-v="Q.price.road_max.road"></span>，<span data-v="Q.price.road_max.med|w0"></span> 萬（<span data-v="Q.price.road_max.n|n0"></span> 筆）。</p>
     <p>買店面過去賺多少。找同一間店面前後兩次成交，青埔 <span data-v="Q.repeat.pairs_n|n0"></span> 對、林口新市鎮 <span data-v="L.repeat.pairs_n|n0"></span> 對，每年漲幅中位數青埔 <span data-v="Q.repeat.ann_med|d1"></span>%、林口 <span data-v="L.repeat.ann_med|d1"></span>%。逐對加上所在站區或所在段的毛報酬率，青埔每年 <span data-v="Q.repeat.ann_plus_yield|d1"></span>%、林口 <span data-v="L.repeat.ann_plus_yield|d1"></span>%，高過 2.8% 房貸利率的配對青埔 <span data-v="Q.repeat.above_loan_pct|d0"></span>%、林口 <span data-v="L.repeat.above_loan_pct|d0"></span>%。這還沒扣仲介費、稅、管理費和空置期。</p>
   </div>
-  <div class="fig"><h3>圖 6：逐年成交中位數（2016～2026，兩地兩條線）。</h3><div class="chart" id="fig6"></div></div>
+  <div class="fig"><h3>圖 6：逐年成交中位數（每坪，2016～2026）</h3><div class="chart" id="fig6"></div></div>
   <div class="fig"><h3>表 7：價格並排</h3><div class="tbl-wrap"><table class="dt wide rz-tbl" id="tbl5"></table></div></div>
   <div class="fine"><ul><li>成交每坪扣掉車位，車位沒拆價的用同棟、同區、全區的車位行情估，兩地同一個方法。月租只有仲介成交的案件。591 的坪數是使用坪數，已用一樓出售物件的公設比中位數換算（青埔 33%、林口 32%）。</li></ul></div>
 
@@ -204,7 +205,7 @@
 
 <footer class="footer">A project by <span>InvestMQuest</span></footer>
 
-<script src="rezoning.js?v=20261201f"></script>
+<script src="rezoning.js?v=20261201g"></script>
 <script>
 (function () {
   var toc = document.getElementById('toc'); if (!toc) return;

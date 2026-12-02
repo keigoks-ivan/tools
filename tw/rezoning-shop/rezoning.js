@@ -64,6 +64,10 @@
         dens_gap_pct: (Q.shops_per1000_pop / L.shops_per1000_pop - 1) * 100,
         food_pop_gap_pct: (Q['餐飲_per1000_pop'] / L['餐飲_per1000_pop'] - 1) * 100,
         food_hh_gap_pct: (Q['餐飲_per1000_hh'] / L['餐飲_per1000_hh'] - 1) * 100,
+        shop_inc_less_pct: (1 - Q.shops_per_income_pool_100m / L.shops_per_income_pool_100m) * 100,
+        food_inc_gap_pct: (Q.food_per_income_pool_100m / L.food_per_income_pool_100m - 1) * 100,
+        hh_size_less_pct: (1 - (Q.pop_2025 / Q.hh_2025) / (L.pop_2025 / L.hh_2025)) * 100,
+        qp_hh_growth_2425_pct: (pc.hh.QP_ALL.hh_2025 / pc.hh.QP_ALL.hh_2024 - 1) * 100,
         visit_mult: vs.qp_per_resident_year / vs.lk_per_resident_year,
         lk_g10_n: g10.filter(function (z) { return z.bin === '10～20%' || z.bin === '>20%'; }).reduce(function (a, z) { return a + z['林口'].a.n; }, 0)
       }
@@ -115,7 +119,7 @@
     document.getElementById('tblD').innerHTML = h + '<tbody>' +
       row('每千位居民（家）', two(Q.shops_per1000_pop, L.shops_per1000_pop, 1) + two(Q['餐飲_per1000_pop'], L['餐飲_per1000_pop'], 1)) +
       row('每千戶（家）', two(Q.shops_per1000_hh, L.shops_per1000_hh, 1) + two(Q['餐飲_per1000_hh'], L['餐飲_per1000_hh'], 1)) +
-      row('每億元居民所得（家）', two(Q.shops_per_income_pool_100m, L.shops_per_income_pool_100m, 2) + two(Q.food_per_income_pool_100m, L.food_per_income_pool_100m, 2)) +
+      row('每幾萬元居民年所得有一家（萬元）', two(Q.income_wan_per_shop, L.income_wan_per_shop, 0) + two(Q.income_wan_per_food, L.income_wan_per_food, 0)) +
       '<tr class="bd"><td colspan="5" style="text-align:left">外地客折成幾位居民，青埔才會比林口少</td></tr>' +
       be('手機訊號推估人次', 'telecom_visits') + be('高鐵加機捷進出', 'thsr_mrt_riders') + be('只算機捷', 'mrt_only') + '</tbody>';
   }
