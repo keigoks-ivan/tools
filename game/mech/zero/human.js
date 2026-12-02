@@ -333,6 +333,7 @@ export class Soldier {
       normal:UP.clone(), tilt:new THREE.Quaternion(), rotation:new THREE.Quaternion(), ready:false, planted:true,
     }]));
     this.pivotFoot = null; this.hipDrop = 0; this.footBlend = 0;
+    this.nextStepSide = null; this.nextStepIn = 0; this.supportBias = 0; this.reverseStride = false; this.atRest = true;
     this.lastFootOrigin = new THREE.Vector3();
     this.clipHips = new THREE.Vector3();
     this.clipLegs = SIDES.flatMap(side=>['UpLeg','Leg','Foot','ToeBase'].map(joint=>[this.B[side+joint],new THREE.Quaternion()]));
@@ -413,8 +414,11 @@ export class Soldier {
       const mv = Math.atan2(this.vel.x, this.vel.z);
       const d = wrap(mv - this.aimYaw);
       if (this.mode === 'aim') {
-        // Take diagonal steps when tracking a flank; the chest supplies the remaining aim twist.
-        legYaw = this.aimYaw + Math.sin(d) * (.82 + .36 * THREE.MathUtils.smoothstep(sp,1.8,4.2));
+        // On a diagonal retreat the hips can face away from travel while the chest tracks the target.
+        const alongAim = Math.cos(d);
+        if (alongAim < -.48) this.reverseStride = true;
+        else if (alongAim > -.08) this.reverseStride = false;
+        legYaw = this.aimYaw + clamp(wrap(d + (this.reverseStride ? Math.PI : 0)),-1.04,1.04);
       } else if (Math.abs(d) > 1.95) legYaw = this.aimYaw;
       else legYaw = mv;
     } else legYaw = this.aimYaw;
@@ -453,6 +457,18 @@ export class Soldier {
       stride = lerp(stride,clamp(.30+sp*.26,.60,1.40),Math.min(1,crossSpeed));
     }
     stride = clamp(stride, .64, 2.6);
+    if (pivoting) this.atRest = true;
+    else if (this.atRest) {
+      // Finish the last pivot before choosing which planted boot to release on departure.
+      const left = this.feet.Left, right = this.feet.Right;
+      if (!left.ready || !right.ready) this.atRest = false;
+      else if (left.planted && right.planted) {
+        const leftTrails = (left.lock.x-right.lock.x)*this.vel.x+(left.lock.z-right.lock.z)*this.vel.z < 0;
+        this.phase = leftTrails ? .14 : .64;
+        left.wasSwing = right.wasSwing = false;
+        this.atRest = false;
+      }
+    }
     this.phase = (this.phase + dt * Math.max(sp, 0.001) / stride + 1) % 1;
     this.idleT += dt;
     this.act.Idle.time = this.idleT % this.act.Idle.getClip().duration;
@@ -503,6 +519,7 @@ export class Soldier {
     } else {
       this.pivotFoot = null;
       this.feet.Left.ready = this.feet.Right.ready = false; this.hipDrop = 0;
+      this.nextStepSide = null; this.nextStepIn = 0; this.supportBias = 0;
     }
     // Filter the change in world velocity. Turning the head alone carries no momentum.
     const vx = this.vel.x / sc, vz = this.vel.z / sc, decay = Math.exp(-7 * dt);
@@ -596,39 +613,57 @@ export class Soldier {
     const reach = (this.cal.len.legU+this.cal.len.legL)*sc*.992;
     const aimForward = this.mode==='aim' && moving ? (this.vel.x*Math.sin(this.aimYaw)+this.vel.z*Math.cos(this.aimYaw))/(speed*sc) : 1;
     const forwardCapture = THREE.MathUtils.smoothstep(Math.min(forward,aimForward),.80,.99)*(1-this.crouch);
+    const braced = moving && this.mode==='aim' && aimForward<.68;
+    // Track the next support exchange explicitly. A short swing must not miss the next phase edge.
+    const halfStep = Math.min(clamp(.36-speed*.04,.22,.36),.32/Math.max(.8,Math.abs(lateral)*speed));
+    if (braced) {
+      if (!this.nextStepSide) this.nextStepSide = lateral >= 0 ? 'Left' : 'Right';
+      this.nextStepIn -= dt;
+    } else { this.nextStepSide = null; this.nextStepIn = 0; }
     let lower = 0;
     this.pivotFoot = null;
     if (this.lastFootOrigin.distanceToSquared(this.pos) > 4*sc*sc) {
       this.feet.Left.ready = this.feet.Right.ready = false;
       this.hipDrop = 0;
     }
+    const turnAhead = moving ? 0 : clamp(wrap(this.aimYaw-yaw),-.46,.46);
+    const placementYaw = yaw+turnAhead;
+    const px = moving ? cos : Math.cos(placementYaw), pz = moving ? sin : Math.sin(placementYaw);
     this.lastFootOrigin.copy(this.pos);
     for (const side of SIDES) {
       const footState = this.feet[side], left = side === 'Left', sign = left ? 1 : -1;
       const other = this.feet[left ? 'Right' : 'Left'];
       const phase = (this.phase+(left ? .5 : 0))%1;
       const x = width * sign, z = -.035 + sign * (moving ? .016 : .060);
-      footGoal.set(this.pos.x+(x*cos+z*sin)*sc, 0, this.pos.z+(z*cos-x*sin)*sc);
+      footGoal.set(this.pos.x+(x*px+z*pz)*sc, 0, this.pos.z+(z*px-x*pz)*sc);
       if (!footState.ready || Math.hypot(footState.lock.x-footGoal.x, footState.lock.z-footGoal.z) > 2*sc) {
         footState.lock.copy(footGoal); footState.yaw = yaw; footState.progress = 1; footState.ready = true; footState.planted = true;
         footState.ground = this.pos.y; footState.sampleIn = 0; footState.normal.copy(UP); footState.wasSwing = false;
       }
-      const needsRestep = !moving && (Math.hypot(footGoal.x-footState.lock.x, footGoal.z-footState.lock.z) > .09*sc || Math.abs(wrap(yaw-footState.yaw)) > .29);
+      const needsRestep = !moving && (Math.hypot(footGoal.x-footState.lock.x, footGoal.z-footState.lock.z) > .13*sc || Math.abs(wrap(yaw-footState.yaw)) > .51);
       // A sharp change of travel can leave the old stance behind the hip. Take a short recovery step.
       const trailing = moving && Math.abs(lateral)>.35 && other.planted &&
         (footGoal.x-footState.lock.x)*this.vel.x+(footGoal.z-footState.lock.z)*this.vel.z > .46*speed*sc*sc;
-      const startStep = footState.planted && (moving ? (phase >= support && !footState.wasSwing) || trailing : needsRestep && other.planted);
+      let liftNow = needsRestep && other.planted;
+      if (braced) liftNow = this.nextStepSide === side && other.planted && (this.nextStepIn <= 0 || trailing);
+      else if (moving) liftNow = !this.atRest && ((phase >= support && !footState.wasSwing) || trailing);
+      const startStep = footState.planted && liftNow;
       if (startStep) {
         footState.from.copy(footState.lock); footState.fromYaw = footState.yaw; footState.progress = 0; footState.planted = false;
-        footState.duration = moving ? clamp((1-support)*period, .15, .47) : .19;
-        if (trailing) footState.duration=Math.min(.16,footState.duration);
+        footState.duration = moving ? clamp((1-support)*period, .15, .47) : .27;
+        if (braced) {
+          const outstretched = Math.hypot(other.lock.x-this.pos.x,other.lock.z-this.pos.z) > .45*sc;
+          footState.duration = halfStep*(outstretched ? .58 : .80);
+          this.nextStepIn = halfStep;
+          this.nextStepSide = left ? 'Right' : 'Left';
+        } else if (trailing) footState.duration=Math.min(.16,footState.duration);
         footState.pivot = !moving; footState.target.copy(footGoal);
       }
       footState.wasSwing = moving && phase >= support;
-      const gaitPitch = forward*(1-.65*this.crouch);
+      const gaitPitch = forward*(1-.65*this.crouch)*(braced ? .18 : 1);
       const stancePhase = phase / support;
       let pitch = 0;
-      if (moving && footState.planted) {
+      if (moving && footState.planted && !braced) {
         const heelStrike = 1 - THREE.MathUtils.smoothstep(stancePhase, 0, .20);
         const toeOff = THREE.MathUtils.smoothstep(stancePhase, .59, 1);
         pitch = gaitPitch * (.30 * toeOff - .12 * heelStrike);
@@ -639,14 +674,14 @@ export class Soldier {
         footState.progress = Math.min(1, footState.progress+dt/footState.duration);
         const t = footState.progress, blend = t*t*(3-2*t);
         if (t < .8 || startStep) {
-          const lead = moving ? (1-t)*footState.duration+support*period*.5 : 0;
+          const lead = moving ? (1-t)*footState.duration + (braced ? halfStep*.56 : support*period*.5) : 0;
           footGoal.x += this.vel.x*lead; footGoal.z += this.vel.z*lead;
           // The trailing foot closes the stance without crossing the supporting boot.
           const gap = sign*((footGoal.x-other.lock.x)*cos-(footGoal.z-other.lock.z)*sin);
           const shift = other.ready ? sign*(clamp(gap, .15*sc, (.70+.12*run)*sc)-gap) : 0;
           footGoal.x += cos*shift; footGoal.z -= sin*shift;
           footState.target.lerp(footGoal, startStep ? 1 : 1-Math.exp(-18*dt));
-          footState.targetYaw = yaw;
+          footState.targetYaw = placementYaw;
         }
         footState.lock.lerpVectors(footState.from, footState.target, blend);
         footState.yaw = lerpAngle(footState.fromYaw, footState.targetYaw, blend);
@@ -655,6 +690,7 @@ export class Soldier {
         captureWeight = footState.pivot ? 0 : arc*arc*forwardCapture;
         lift = (footState.pivot ? .062 : .092+.13*run-.032*this.crouch) * arc*arc * (1+.55*run*(1-2*t));
         pitch = footState.pivot ? 0 : gaitPitch*(lerp(.30, -.12, blend)+.30*arc*(1-blend));
+        if (braced) pitch = gaitPitch*.40*Math.sin(2*Math.PI*t)*arc;
         if (t === 1) { footState.planted = true; footState.sampleIn = 0; }
       }
       footState.sampleIn -= dt;
@@ -689,10 +725,14 @@ export class Soldier {
     const feet = this.feet, hips = B.Hips;
     const weight = (feet.Right.planted ? 0 : Math.sin(feet.Right.progress*Math.PI))
                  - (feet.Left.planted ? 0 : Math.sin(feet.Left.progress*Math.PI));
-    const shift = weight*.042*sc;
+    const supportSide = feet.Left.planted && !feet.Right.planted ? 1 :
+      feet.Right.planted && !feet.Left.planted ? -1 : this.supportBias;
+    this.supportBias = damp(this.supportBias,braced ? supportSide : 0,13,dt);
+    const shift = (weight*.042 + this.supportBias*.075)*sc;
     const center = footGoal.addVectors(feet.Left.ankle,feet.Right.ankle).multiplyScalar(.5).sub(this.pos);
-    const shiftX = (clamp(center.x*.55,-.12*sc,.12*sc)+cos*shift)*(1-forwardCapture);
-    const shiftZ = (clamp(center.z*.55,-.12*sc,.12*sc)-sin*shift)*(1-forwardCapture);
+    const balance = braced ? .8 : .55, limit = (braced ? .19 : .12)*sc;
+    const shiftX = (clamp(center.x*balance,-limit,limit)+cos*shift)*(1-forwardCapture);
+    const shiftZ = (clamp(center.z*balance,-limit,limit)-sin*shift)*(1-forwardCapture);
     for (const side of SIDES) {
       const hip = B[side+'UpLeg'].getWorldPosition(footGoal), ankle = feet[side].ankle;
       const dx = hip.x+shiftX-ankle.x, dz = hip.z+shiftZ-ankle.z;

@@ -186,8 +186,14 @@ export class Trooper {
       if (this.patrol) {
         const tp = this.patrol[this.pi];
         _v.set(tp[0] - this.pos.x, 0, tp[1] - this.pos.z);
-        if (_v.length() < 0.6) { face = (this.s.yaw || this.def.yaw || 0) + Math.sin(G.t * 1.4 + this.id) * .04; this.wait -= dt; if (this.wait <= 0) { this.pi = (this.pi + 1) % this.patrol.length; this.wait = rr(1.5, 4); } }
-        else { mv.copy(_v).normalize(); speed = T.walk; face = Math.atan2(_v.x, _v.z); }
+        if (_v.length() < 0.6) {
+          const next = this.patrol[(this.pi + 1) % this.patrol.length];
+          this.wait -= dt;
+          if (this.wait < 1.15 && Math.hypot(next[0]-this.pos.x,next[1]-this.pos.z) > .6) {
+            face = Math.atan2(next[0]-this.pos.x,next[1]-this.pos.z);
+          }
+          if (this.wait <= 0) { this.pi = (this.pi + 1) % this.patrol.length; this.wait = rr(1.5, 4); }
+        } else { mv.copy(_v).normalize(); speed = T.walk; face = Math.atan2(_v.x, _v.z); }
       } else {
         // 站崗：偶爾左右看
         face = (this.def.yaw ?? 0) + Math.sin(G.t * 0.3 + this.id) * 0.6;
@@ -353,6 +359,11 @@ export class Trooper {
         this.nav.set(nav.x, 0, nav.z);
       }
       mv.copy(this.nav);
+    }
+    if (mode==='aim' && speed>0) {
+      // A firing soldier can backpedal faster than he can step across his planted leg.
+      const acrossHips = Math.abs(mv.x*Math.cos(s.bodyYaw)-mv.z*Math.sin(s.bodyYaw));
+      speed = Math.min(speed, T.walk*1.32, T.walk*.76/Math.max(.1,acrossHips));
     }
     const want = mv.multiplyScalar(speed);
     if (this.stagger > 0) { this.stagger -= dt; want.copy(this.stagV); }

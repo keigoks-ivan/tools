@@ -642,6 +642,33 @@ function checkInfantryFootwork(Soldier, kit, T) {
       if (crouch) assertSilent(lowFrames<hz*.20,`蹲行時連續以跪姿移動 ${hz}Hz，低姿畫格 ${lowFrames}`);
       if (vz>4) assertSilent(flexMax>115 && flexMin<35,'跑步未能交替收腿與伸腿');
     }
+    // Market patrol: retreat left across the firing line, then reverse. Check the actual bones in world space.
+    s.mode='aim'; s.crouchT=0; s.aimYaw=.16;
+    for (const sign of [-1,1]) {
+      const last=[null,null], lifted=[false,false];
+      let single=0, balanced=0, landings=0;
+      s.vel.set(sign*1.55,0,-.95);
+      for (let i=0;i<hz*3;i++) {
+        s.pos.addScaledVector(s.vel,dt);s.pos.y=s.pos.x*.04+s.pos.z*.025;s.update(dt);
+        if (i<hz*.6) continue;
+        const feet=[s.feet.Left,s.feet.Right];
+        s.B.LeftFoot.getWorldPosition(l);s.B.RightFoot.getWorldPosition(r);
+        assertSilent(feet[0].planted || feet[1].planted,'移動射擊時雙腳同時卸重');
+        for (const [n,ankle] of [l,r].entries()) {
+          if (feet[n].planted && last[n]) assertSilent(last[n].distanceTo(ankle)<.012,'承重腳掌在地面上滑動');
+          if (feet[n].planted && lifted[n]) landings++;
+          last[n]=feet[n].planted ? ankle.clone() : null;
+          lifted[n]=!feet[n].planted;
+        }
+        if (feet[0].planted!==feet[1].planted) {
+          single++;
+          s.B.Hips.getWorldPosition(hip);
+          const support=feet[0].planted?l:r, swing=feet[0].planted?r:l;
+          if (Math.hypot(hip.x-support.x,hip.z-support.z)<Math.hypot(hip.x-swing.x,hip.z-swing.z)) balanced++;
+        }
+      }
+      assertSilent(landings>=5 && balanced>single*.55,'側移時骨盆沒有隨左右支撐腳換重心');
+    }
     s.vel.set(0,0,0);
     for (let i=0;i<hz;i++)s.update(dt);
     const previous=s.B.LeftFoot.getWorldPosition(l).clone();
