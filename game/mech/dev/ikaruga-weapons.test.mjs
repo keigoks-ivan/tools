@@ -48,6 +48,25 @@ function scopeShot(c){
   c.playerWeapons(.016,{lockHold:true});c.playerWeapons(.016,{lockRelease:true});
 }
 
+test('the shared ally hand geometry has moving fingertips and each rifle has its own trigger pose',()=>{
+  const first=new Mech('grunt','ally'),second=new Mech('grunt','ally');
+  for(const side of ['R','L']){
+    const hand=first.handMeshes[side],other=second.handMeshes[side];
+    assert.equal(hand.geometry,other.geometry);
+    assert.notEqual(hand.morphTargetInfluences,other.morphTargetInfluences);
+    const delta=hand.geometry.morphAttributes.position[0];
+    assert(delta.array.some(x=>Math.abs(x)>.001));
+    assert.equal(delta.getY(0),0); // palm stays on its socket
+  }
+  const pose={grounded:true,boost:0,torsoYaw:0,vel:V(),aim:V(0,14,150)};
+  for(let i=0;i<90;i++){first.animate(1/60,pose);second.animate(1/60,pose);}
+  first.recoil=.9;
+  for(let i=0;i<3;i++){first.animate(1/60,pose);second.animate(1/60,pose);}
+  assert(first.handMeshes.R.morphTargetInfluences[0]<second.handMeshes.R.morphTargetInfluences[0]-.2);
+  for(let i=0;i<90;i++)first.animate(1/60,pose);
+  assert(Math.abs(first.handMeshes.R.morphTargetInfluences[0]-second.handMeshes.R.morphTargetInfluences[0])<.01);
+});
+
 test('flat fire and the separate 1200 m scoped round use the exact sight, 36-round magazine and a single release',()=>{
   const c=mission(),near=enemy(c,0,120), far=enemy(c,0,1080);
   far.bossName='逆光';c.boss=far;

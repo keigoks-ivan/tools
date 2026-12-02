@@ -1,5 +1,6 @@
 // 三部曲的原創蒼焰：沿用 Blender 造型，接到既有瞄準與登機骨架。
 import * as THREE from 'three';
+import { buildCangyanGrip } from './hand-motion.mjs';
 import { loadDuelMechArt, instantiateDuelMechArt, createArmorGrain } from './duel/duel-mech-art.mjs?v=11';
 
 let art, loading, surface;
@@ -133,7 +134,13 @@ export function buildCampaignHero(m, see) {
   m.hatchAxis = -1.65;
   m.cockpitLocal = V(0, 13.58, 1.85).sub(torsoOrigin);
   m.cockpitGlow = null;
+  m.handMeshes = {};
   for (const { mesh, joint, world } of meshes) {
+    if (mesh.name === 'M07_Forearm_L_armor' || mesh.name === 'M07_Rifle_armor') {
+      const right = joint === 'M07_Rifle';
+      buildCangyanGrip(mesh,right);
+      m.handMeshes[right ? 'R' : 'L'] = mesh;
+    }
     const target = mounts.get(joint);
     if (!target) throw new Error('未知的蒼焰關節：' + joint);
     target.target.add(mesh);

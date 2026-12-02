@@ -110,6 +110,7 @@ function shell(lengths){
   const g=geo.toNonIndexed();g.computeVertexNormals();return g;
 }
 export function fitFalcon(hero,A){
+  hero.motion.setPilot('白隼');
   hero.root.name='第三裝甲連・白隼';
   hero.footContacts=createFootContactShadows(hero.root,[hero.bones.ankleR,hero.bones.ankleL]);
   hero.shieldField=createShieldField();hero.root.add(hero.shieldField.mesh);

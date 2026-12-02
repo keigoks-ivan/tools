@@ -310,6 +310,7 @@ export class IkarugaCombat extends Combat {
 }
 
 export function fitIkaruga(hero,A){
+  hero.motion.setPilot('斑鳩');
   hero.root.name='第三裝甲連・斑鳩';hero.root.userData.ikaruga=true;
   hero.footContacts=createFootContactShadows(hero.root,[hero.bones.ankleR,hero.bones.ankleL]);
   hero.shieldField=createShieldField();hero.root.add(hero.shieldField.mesh);

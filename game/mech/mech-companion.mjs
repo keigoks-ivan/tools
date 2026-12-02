@@ -36,6 +36,7 @@ export class MechCompanion {
     this.order = order;
     this.name = order.name || '斑鳩';
     this.mech = this.name === '蒼焰' ? new Mech('hero', 'hero') : new Mech('grunt', 'ally');
+    this.mech.motion.setPilot(this.name);
     fit?.(this.mech);
     this.root = this.mech.root;
     this.root.name = '第三裝甲連・' + this.name;

@@ -267,6 +267,39 @@ test('enemy recoil recovers between shots without accumulating shoulder offsets'
   st.brace=0;for(let i=0;i<180;i++){tick(m,st);tick(control,st);}
   assert(Math.abs(m.bones.shoulderR.rotation.x-control.bones.shoulderR.rotation.x)<.015);assert(m.motion.brace<.01);
 });
+
+test('a firing turn through side and reverse travel keeps loaded soles planted at each pilot cadence',()=>{
+  for(const dt of [1/30,1/60]){
+    const steps=[];
+    for(const name of ['白隼','蒼焰','斑鳩']){
+      const m=rig('ally'),s=state(),motion=m.motion;
+      motion.setPilot(name);s.aim=V();s.brace=.8;
+      let contacts=0,peak=0;
+      for(let i=0;i<7/dt;i++){
+        const t=i*dt,dir=Math.min(Math.PI,Math.max(0,(t-2)*Math.PI/3)),speed=Math.min(16,(t+dt)*20);
+        s.vel.set(speed*Math.sin(dir),0,speed*Math.cos(dir));
+        s.torsoYaw=.6*Math.sin(t);
+        s.aim.copy(m.root.position).add(V(120*Math.sin(s.torsoYaw),13,120*Math.cos(s.torsoYaw)));
+        if(i%Math.round(.4/dt)===0)m.recoil=.9;
+        tick(m,s,dt);
+        if(t<1)continue;
+        for(const side of ['L','R']){
+          const foot=motion.feet[side];
+          if(!foot.stance)continue;
+          const ankle=m.bones['ankle'+side];
+          const heel=ankle.localToWorld(V(0,-motion.ankleY,-motion.heel));
+          const toe=ankle.localToWorld(V(0,-motion.ankleY,motion.toe));
+          const useHeel=heel.y<toe.y,offset=useHeel?-motion.heel:motion.toe;
+          const expected=foot.anchor.clone().add(V(Math.sin(foot.yaw)*offset,-motion.ankleY,Math.cos(foot.yaw)*offset));
+          peak=Math.max(peak,(useHeel?heel:toe).distanceTo(expected));contacts++;
+        }
+      }
+      assert(contacts>5/dt && peak<.05,`${name} at ${1/dt} Hz, ${peak} m slip`);
+      steps.push(m.stepCount);
+    }
+    assert(steps[0]>steps[1] && steps[1]>steps[2],`footfalls: ${steps}`);
+  }
+});
 test('enemy melee winds the torso before the cut',()=>{
   const foe=rig('ace'); foe.swing=.9;tick(foe,state());const wind=foe.bones.torso.rotation.y;
   foe.swing=.45;tick(foe,state()); assert(wind<-.05 && foe.bones.torso.rotation.y>.25);

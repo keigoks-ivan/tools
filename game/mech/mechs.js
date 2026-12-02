@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { stencilAtlas, stencilUV, detailMaps } from './textures.js';
+import { buildGripTarget } from './hand-motion.mjs';
 import { MechMotion, wrap, lerpAngle, damp } from './anim.js';
 import { createFootContactShadows } from './foot-contact.mjs?v=1';
 import { createShieldField } from './shield-field.mjs';
@@ -14,7 +15,7 @@ import { createShieldField } from './shield-field.mjs';
 const MATS = {};
 let heroBuilder;
 export async function loadHeroMech() {
-  const module = await import('./campaign-mech.mjs?v=4');
+  const module = await import('./campaign-mech.mjs?v=5');
   await module.loadCampaignHero();
   heroBuilder = module.buildCampaignHero;
   TPL.delete('hero|hero');
@@ -638,6 +639,7 @@ export class Mech {
     for (const k in T.bones) this.bones[k] = M(T.bones[k]);
     this.meshes = T.meshes.map(M);
     this.glows = T.glows.map(M);
+    this.handMeshes = { L: M(T.handMeshes.L), R: M(T.handMeshes.R) };
     this.nozzles = T.nozzles.map((n) => ({ ...n, bone: M(n.bone) }));
     this.flames = T.flames.map((f) => ({ g: M(f.g), len: f.len }));
     this.eye = M(T.eye); this.eyeRail = T.eyeRail;
@@ -746,6 +748,7 @@ export class Mech {
       return { p, R: nz.r * 4.0 + 1.4 };
     });
     this.unitMeshes = [];
+    this.handMeshes = {};
     for (const [bone, list] of this.parts) {
       const g = mergeGeometries(list);
       const p = g.attributes.position, pbr = g.attributes.pbr, dcl = g.attributes.dcl;
@@ -763,10 +766,13 @@ export class Mech {
         dcl.setW(i, 1 - s);
         if (dcl.getZ(i) >= 8) unit = true;
       }
+      const side = bone === this.bones.handR ? 'R' : bone === this.bones.handL ? 'L' : null;
+      if (side) buildGripTarget(g, list, side === 'R');
       g.computeBoundingSphere();
       const mesh = new THREE.Mesh(g, this.mat);
       mesh.castShadow = true; mesh.receiveShadow = true;
       bone.add(mesh);
+      if (side) this.handMeshes[side] = mesh;
       if (unit) this.unitMeshes.push(this.meshes.length);
       this.meshes.push(mesh);
     }
@@ -1269,6 +1275,7 @@ export class Mech {
     A(hd, blk(1.1, 0.35, 0.95, 0.1, 0.16), S.main, [0, -0.28, 0.05]);
     A(hd, blk(0.12, 0.7, 0.8, 0.04, 0.12), S.main, [sx * 0.52, -0.62, 0.05]);
     A(hd, cyl(0.1, 0.1, 1.0, 10), S.frame, [0, -1.02, 0.12], [0, 0, Math.PI / 2]);
+    const palmParts = this.parts.get(hd).length;
     for (let k = 0; k < 4; k++) {
       const x = -0.36 + k * 0.24;
       A(hd, blk(0.2, 0.42, 0.34, 0.07, 0.08), S.dark, [x, -1.22, 0.24], [0.55, 0, 0]);
@@ -1278,6 +1285,7 @@ export class Mech {
     }
     A(hd, blk(0.28, 0.55, 0.36, 0.08, 0.1), S.dark, [-sx * 0.55, -0.75, 0.4], [0.5, 0, sx * 0.3]);
     A(hd, blk(0.24, 0.36, 0.3, 0.07, 0.08), S.dark, [-sx * 0.5, -1.08, 0.66], [1.2, 0, sx * 0.2]);
+    for (const part of this.parts.get(hd).slice(palmParts)) part.userData.phalanx = true;
   }
 
   // 主角機的手：掌骨架＋白色手背護甲＋指節護板；四指三節（每節有關節軸）、拇指兩節，握持姿勢
@@ -1309,9 +1317,9 @@ export class Mech {
       pins.push(at(cyl(0.07, 0.07, 0.22, 8), nj, [0, 0, Math.PI / 2]));
       j = nj;
     }
-    A(hd, merge(segs), S.dark);
-    A(hd, merge(caps), S.frame);
-    A(hd, merge(pins), S.frame);
+    for (const [pieces, paint] of [[segs,S.dark],[caps,S.frame],[pins,S.frame]]) {
+      for (const part of pieces) A(hd, part, paint).userData.phalanx = true;
+    }
   }
 
   // 武器在自身座標沿 +Z 建模、握把在 (0,-0.8,0)；轉到手上沿手臂方向
