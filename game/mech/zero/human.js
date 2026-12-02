@@ -10,7 +10,8 @@ const UP = new THREE.Vector3(0, 1, 0), DOWN = new THREE.Vector3(0, -1, 0);
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3();
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion();
 const _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4();
-const footTarget = new THREE.Vector3(), footLocal = new THREE.Vector3(), kneePole = new THREE.Vector3();
+const SIDES = ['Left', 'Right'], RIGHT = new THREE.Vector3(1,0,0);
+const footGoal = new THREE.Vector3(), kneePole = new THREE.Vector3();
 const footRotation = new THREE.Quaternion();
 const gripRight = new THREE.Vector3(), gripLeft = new THREE.Vector3(), gripCorrection = new THREE.Vector3();
 const rightPole = new THREE.Vector3(), leftPole = new THREE.Vector3();
@@ -187,6 +188,12 @@ export class HumanKit {
       armU: wp(B.RightArm).distanceTo(wp(B.RightForeArm)), armL: wp(B.RightForeArm).distanceTo(wp(B.RightHand)),
       legU: wp(B.RightUpLeg).distanceTo(wp(B.RightLeg)), legL: wp(B.RightLeg).distanceTo(wp(B.RightFoot)),
     };
+    cal.sole = {}; cal.toes = {};
+    for (const side of SIDES) {
+      cal.sole[side] = wq(B[side+'Foot']);
+      cal.toes[side] = B[side+'ToeBase'].quaternion.clone();
+    }
+    cal.footY = wp(B.LeftFoot).y;
     // 自然速度：支撐腳貼地時，腳相對身體往後滑的速度＝這個動作「應該」的前進速度
     cal.speed = {};
     for (const name of ['Walk', 'Run', 'CrouchWalk', 'WalkBack', 'StrafeLeft', 'StrafeRight']) {
@@ -198,18 +205,6 @@ export class HumanKit {
       let sum = 0, cnt = 0;
       for (let i = 1; i <= N; i++) if (pts[i].y < minY + 0.035 && pts[i - 1].y < minY + 0.035) { sum += Math.abs(pts[i][name.startsWith('Strafe') ? 'x' : 'z'] - pts[i - 1][name.startsWith('Strafe') ? 'x' : 'z']); cnt++; }
       cal.speed[name] = cnt ? (sum / cnt) / (dur / N) : (name === 'Walk' ? 1.4 : 4);
-      if (name === 'Walk') cal.footY = minY;
-    }
-    // 各片段、左右腳各自標定最低點，消除重定向後的腳掌高度差。
-    cal.contact = {};
-    for (const name of ['Idle', 'Walk', 'Run', 'CrouchIdle', 'CrouchWalk', 'WalkBack', 'StrafeLeft', 'StrafeRight']) {
-      mixer.stopAllAction(); const act = mixer.clipAction(this.clips[name]); act.reset().play();
-      const feet = { Left: Infinity, Right: Infinity };
-      for (let i = 0; i <= 32; i++) {
-        act.time = i / 32 * this.clips[name].duration; mixer.update(0); g.updateMatrixWorld(true);
-        for (const side of ['Left', 'Right']) feet[side] = Math.min(feet[side], wp(B[side + 'Foot']).y);
-      }
-      cal.contact[name] = feet;
     }
     this.cal = cal;
   }
@@ -305,8 +300,15 @@ export class Soldier {
       this.hitAct[name].clampWhenFinished = true;
     }
     this.world = o.world || null;
-    this.feet = Object.fromEntries(['Left', 'Right'].map((side) => [side, { lock: new THREE.Vector3(), planted: false, ground: 0, yaw: 0 }]));
-    this.pivotFoot = null; this.pivotTime = 0;
+    this.feet = Object.fromEntries(SIDES.map(side=>[side,{
+      lock:new THREE.Vector3(), from:new THREE.Vector3(), target:new THREE.Vector3(), ankle:new THREE.Vector3(),
+      normal:UP.clone(), tilt:new THREE.Quaternion(), rotation:new THREE.Quaternion(), ready:false, planted:true,
+    }]));
+    this.pivotFoot = null; this.hipDrop = 0; this.footBlend = 0;
+    this.lastFootOrigin = new THREE.Vector3();
+    this.clipHips = new THREE.Vector3();
+    this.clipLegs = SIDES.flatMap(side=>['UpLeg','Leg','Foot','ToeBase'].map(joint=>[this.B[side+joint],new THREE.Quaternion()]));
+    this.savedLegs = false;
     this.lastVX = 0; this.lastVZ = 0; this.inertiaX = 0; this.inertiaZ = 0;
     this.phase = Math.random(); this.idleT = Math.random() * 2;
     // 狀態
@@ -353,6 +355,12 @@ export class Soldier {
   update(dt, far = false) {
     if (this.flashT > 0 && (this.flashT -= dt) <= 0) { const M = this.kit.material(this.look); for (const x of this.meshes) if (x.material !== M.visor) x.material = M.body; }
     if (this.rag) { this.rag.step(dt); return; }
+    if (this.savedLegs) {
+      // The mixer skips unchanged tracks, so undo last frame's IK before sampling this frame.
+      this.B.Hips.position.copy(this.clipHips);
+      for (const [bone,q] of this.clipLegs) bone.quaternion.copy(q);
+      this.savedLegs=false;
+    }
     if (this.death) {
       const d = this.death; d.t += dt;
       const w = clamp(d.t / 0.16, 0, 1);
@@ -376,7 +384,10 @@ export class Soldier {
     if (sp > 0.3) {
       const mv = Math.atan2(this.vel.x, this.vel.z);
       const d = wrap(mv - this.aimYaw);
-      if (this.mode === 'aim' || Math.abs(d) > 1.95) { legYaw = this.aimYaw; }   // 退著走：身體面向敵人
+      if (this.mode === 'aim') {
+        // Take diagonal steps when tracking a flank; the chest supplies the remaining aim twist.
+        legYaw = this.aimYaw + Math.sin(d) * (.82 + .36 * THREE.MathUtils.smoothstep(sp,1.8,4.2));
+      } else if (Math.abs(d) > 1.95) legYaw = this.aimYaw;
       else legYaw = mv;
     } else legYaw = this.aimYaw;
     // 身體轉向：站著時只有差超過 40° 才轉腳（像真人一樣先扭上身，再踏步轉過去）
@@ -384,7 +395,7 @@ export class Soldier {
     if (sp > 0.3 || Math.abs(dYaw) > 0.7 || this.turning) {
       this.turning = sp <= 0.3 && Math.abs(dYaw) > 0.08;
       const prev = this.bodyYaw;
-      this.bodyYaw = lerpAngle(this.bodyYaw, legYaw, 1 - Math.exp(-dt * (sp > 0.3 ? 9 : 4)));
+      this.bodyYaw += clamp(dYaw * (1 - Math.exp(-dt * (sp > .3 ? 9 : 4))), -dt*2.8, dt*2.8);
       this.turnSp = wrap(this.bodyYaw - prev) / Math.max(dt, 1e-4);
     } else this.turnSp = 0;
     this.root.rotation.y = this.bodyYaw;
@@ -402,12 +413,18 @@ export class Soldier {
     const natural = Object.entries(direction).reduce((v, [n, w]) => v + cal.speed[n] * w, 0);
     const vW = lerp(natural, cal.speed.CrouchWalk, this.crouch), vR = cal.speed.Run;
     const wIdle = 1 - clamp(sp / (vW * 0.6), 0, 1);
-    const wRun = clamp((sp - vW) / (vR - vW), 0, 1);
+    const wRun = THREE.MathUtils.smoothstep(sp, cal.speed.Walk, vR);
     const wWalk = (1 - wIdle) * (1 - wRun), wR = (1 - wIdle) * wRun;
     const dW = this.act.Walk.getClip().duration, dR = this.act.Run.getClip().duration;
     const directionalStride = Object.entries(direction).reduce((v, [n, w]) => v + w * cal.speed[n] * this.act[n].getClip().duration, 0);
     let stride = lerp(lerp(directionalStride, cal.speed.CrouchWalk * this.act.CrouchWalk.getClip().duration, this.crouch), vR * dR, wRun * direction.Walk);   // 一個循環走多遠
-    if (sp > 0.3 && this.crouch > 0.5) stride *= 1 - Math.abs(Math.sin(Math.atan2(this.vel.x, this.vel.z) - this.bodyYaw)) * 0.45;
+    const across = 1-direction.Walk;
+    stride = lerp(stride, clamp(.39+sp*.29,.62,1.36), Math.max(across,this.crouch));
+    if (this.mode === 'aim' && sp>.3) {
+      const crossSpeed = Math.abs(this.vel.x*Math.cos(this.aimYaw)-this.vel.z*Math.sin(this.aimYaw))/(sp*sc);
+      stride = lerp(stride,clamp(.30+sp*.26,.60,1.40),Math.min(1,crossSpeed));
+    }
+    stride = clamp(stride, .64, 2.6);
     this.phase = (this.phase + dt * Math.max(sp, 0.001) / stride + 1) % 1;
     this.idleT += dt;
     this.act.Idle.time = this.idleT % this.act.Idle.getClip().duration;
@@ -436,10 +453,19 @@ export class Soldier {
     this.mixer.update(0);
     this.root.updateMatrixWorld(true);
     const B = this.B;
-    if (!far) this._feet(dt, sp);
-    else {
+    this.footBlend=clamp(this.footBlend+(far?-1:1)*dt*7,0,1);
+    if (this.footBlend>0) {
+      this.clipHips.copy(B.Hips.position);
+      for (const [bone,q] of this.clipLegs) q.copy(bone.quaternion);
+      this.savedLegs=true;
+      this._feet(dt,sp,stride);
+      if (this.footBlend<1) {
+        B.Hips.position.lerp(this.clipHips,1-this.footBlend);
+        for (const [bone,q] of this.clipLegs) bone.quaternion.slerp(q,1-this.footBlend);
+      }
+    } else {
       this.pivotFoot = null;
-      this.feet.Left.planted = this.feet.Right.planted = false;
+      this.feet.Left.ready = this.feet.Right.ready = false; this.hipDrop = 0;
     }
     // Filter the change in world velocity. Turning the head alone carries no momentum.
     const vx = this.vel.x / sc, vz = this.vel.z / sc, decay = Math.exp(-7 * dt);
@@ -520,61 +546,109 @@ export class Soldier {
     if (recoil > 0) { _q.setFromAxisAngle(_a.set(1, 0, 0), -0.12 * recoil); outQ.multiply(_q); }
   }
 
-  // 腳掌接地：保留捕捉的抬腳弧線，支撐期鎖在世界座標；坡面只修正接地腳。
-  _feet(dt, speed) {
-    const B = this.B, sc = this.root.scale.x, W = this.world;
-    const stationary = speed <= .3;
-    if (!stationary) this.pivotFoot = null;
-    else if (!this.pivotFoot && this.feet.Left.planted && this.feet.Right.planted) {
-      const left = wrap(this.bodyYaw - this.feet.Left.yaw), right = wrap(this.bodyYaw - this.feet.Right.yaw);
-      if (Math.max(Math.abs(left), Math.abs(right)) > .28) {
-        const leftFirst = Math.abs(left) === Math.abs(right) ? left > 0 : Math.abs(left) > Math.abs(right);
-        this.pivotFoot = leftFirst ? 'Left' : 'Right';
-      }
-      this.pivotTime = 0;
+  // Plan both contacts before bending either knee so a planted sole can lower the shared pelvis.
+  _feet(dt, speed, stride) {
+    const B = this.B, sc = this.root.scale.x, yaw = this.bodyYaw;
+    const sin = Math.sin(yaw), cos = Math.cos(yaw), moving = speed > .3;
+    const lateral = moving ? (this.vel.x*cos-this.vel.z*sin)/(speed*sc) : 0;
+    const forward = moving ? (this.vel.x*sin+this.vel.z*cos)/(speed*sc) : 0;
+    const run = THREE.MathUtils.smoothstep(speed, 2.1, 4.7) * (1-this.crouch);
+    const support = .61 + .025*this.crouch - .21*run;
+    const period = stride/Math.max(speed, .3);
+    const width = .135 + .035*this.crouch + Math.abs(lateral)*.025;
+    const reach = (this.cal.len.legU+this.cal.len.legL)*sc*.992;
+    let lower = 0;
+    this.pivotFoot = null;
+    if (this.lastFootOrigin.distanceToSquared(this.pos) > 4*sc*sc) {
+      this.feet.Left.ready = this.feet.Right.ready = false;
+      this.hipDrop = 0;
     }
-    if (this.pivotFoot) this.pivotTime = Math.min(1, this.pivotTime + dt / .21);
-    const travel = speed > 0.3 ? wrap(Math.atan2(this.vel.x, this.vel.z) - this.bodyYaw) : 0;
-    for (const side of ['Left', 'Right']) {
-      const foot = B[side + 'Foot'], state = this.feet[side];
-      const p = foot.getWorldPosition(footTarget), fq = foot.getWorldQuaternion(footRotation);
-      const local = this.root.worldToLocal(footLocal.copy(p));
-      const ankleX = side === 'Left' ? 0.1 : -0.1;
-      if (speed > 0.3 && this.crouch > 0.5 && Math.abs(travel) > 0.15) {
-        const stride = local.z, lateral = Math.sin(travel);
-        const stance = Math.sign(ankleX) * (0.1 + Math.abs(lateral) * 0.1);
-        local.x = stance + lateral * stride * 0.55; local.z = Math.cos(travel) * stride;
-        local.x = side === 'Left' ? Math.max(0.06, local.x) : Math.min(-0.06, local.x);
-        p.copy(this.root.localToWorld(local));
+    this.lastFootOrigin.copy(this.pos);
+    for (const side of SIDES) {
+      const footState = this.feet[side], left = side === 'Left', sign = left ? 1 : -1;
+      const other = this.feet[left ? 'Right' : 'Left'];
+      const phase = (this.phase+(left ? .5 : 0))%1;
+      const x = width * sign, z = -.035 + sign * (moving ? .016 : .060);
+      footGoal.set(this.pos.x+(x*cos+z*sin)*sc, 0, this.pos.z+(z*cos-x*sin)*sc);
+      if (!footState.ready || Math.hypot(footState.lock.x-footGoal.x, footState.lock.z-footGoal.z) > 2*sc) {
+        footState.lock.copy(footGoal); footState.yaw = yaw; footState.progress = 1; footState.ready = true; footState.planted = true;
+        footState.ground = this.pos.y; footState.sampleIn = 0; footState.normal.copy(UP); footState.wasSwing = false;
       }
-      let contact = 0;
-      for (const name in this.act) contact += this.cal.contact[name][side] * this.act[name].getEffectiveWeight();
-      let lift = Math.max(0, p.y - this.pos.y - contact * sc);
-      const support = lift < 0.045 * sc;
-      if (stationary && state.planted && Math.hypot(p.x - state.lock.x,p.z - state.lock.z) < .4 * sc) {
-        const u = side === this.pivotFoot ? this.pivotTime : 0;
-        const weight = u * u * (3 - 2 * u);
-        p.x = lerp(state.lock.x,p.x,weight); p.z = lerp(state.lock.z,p.z,weight);
-        lift += .093 * sc * Math.sin(Math.PI * u);
-        fq.premultiply(_q.setFromAxisAngle(UP, wrap(state.yaw - this.bodyYaw) * (1 - weight)));
-        if (u === 1) { state.lock.copy(p); state.yaw = this.bodyYaw; this.pivotFoot = null; }
-      } else if (support && state.planted && state.lock.distanceTo(p) < 0.28 * sc) {
-        p.x = state.lock.x; p.z = state.lock.z;
-        fq.premultiply(_q.setFromAxisAngle(UP, wrap(state.yaw - this.bodyYaw)));
-      } else { state.lock.copy(p); state.yaw = this.bodyYaw; state.planted = support; }
-      const ground = W ? W.floorAt(p.x, p.z, this.pos.y + 0.48 * sc) : this.pos.y;
-      state.ground = damp(state.ground, ground - this.pos.y, 20, dt);
-      p.y = this.pos.y + state.ground + this.cal.footY * sc + lift;
-      const pole = B[side + 'Leg'].getWorldPosition(kneePole);
-      pole.x += Math.sin(this.bodyYaw) * sc; pole.z += Math.cos(this.bodyYaw) * sc;
-      ik2(B[side + 'UpLeg'], B[side + 'Leg'], foot, p, pole);
-      if (W && support) {
-        const d = 0.12 * sc, ref = this.pos.y + 0.48 * sc;
-        const dx = clamp((W.floorAt(p.x + d, p.z, ref) - W.floorAt(p.x - d, p.z, ref)) / (2 * d), -0.65, 0.65);
-        const dz = clamp((W.floorAt(p.x, p.z + d, ref) - W.floorAt(p.x, p.z - d, ref)) / (2 * d), -0.65, 0.65);
-        fq.premultiply(_q.setFromUnitVectors(UP, _a.set(-dx, 1, -dz).normalize()));
+      const needsRestep = !moving && (Math.hypot(footGoal.x-footState.lock.x, footGoal.z-footState.lock.z) > .09*sc || Math.abs(wrap(yaw-footState.yaw)) > .29);
+      const startStep = footState.planted && (moving ? phase >= support && !footState.wasSwing : needsRestep && other.planted);
+      if (startStep) {
+        footState.from.copy(footState.lock); footState.fromYaw = footState.yaw; footState.progress = 0; footState.planted = false;
+        footState.duration = moving ? clamp((1-support)*period, .15, .47) : .19;
+        footState.pivot = !moving; footState.target.copy(footGoal);
       }
-      setW(foot, fq);
+      footState.wasSwing = moving && phase >= support;
+      const gaitPitch = forward*(1-.65*this.crouch);
+      const stancePhase = phase / support;
+      let pitch = 0;
+      if (moving && footState.planted) {
+        const heelStrike = 1 - THREE.MathUtils.smoothstep(stancePhase, 0, .20);
+        const toeOff = THREE.MathUtils.smoothstep(stancePhase, .59, 1);
+        pitch = gaitPitch * (.30 * toeOff - .12 * heelStrike);
+      }
+      let lift = 0;
+      if (!footState.planted) {
+        if (footState.pivot) this.pivotFoot = side;
+        footState.progress = Math.min(1, footState.progress+dt/footState.duration);
+        const t = footState.progress, blend = t*t*(3-2*t);
+        if (t < .8 || startStep) {
+          const lead = moving ? (1-t)*footState.duration+support*period*.5 : 0;
+          footGoal.x += this.vel.x*lead; footGoal.z += this.vel.z*lead;
+          // The trailing foot closes the stance without crossing the supporting boot.
+          const gap = sign*((footGoal.x-other.lock.x)*cos-(footGoal.z-other.lock.z)*sin);
+          const shift = other.ready ? sign*(clamp(gap, .15*sc, (.70+.12*run)*sc)-gap) : 0;
+          footGoal.x += cos*shift; footGoal.z -= sin*shift;
+          footState.target.lerp(footGoal, startStep ? 1 : 1-Math.exp(-18*dt));
+          footState.targetYaw = yaw;
+        }
+        footState.lock.lerpVectors(footState.from, footState.target, blend);
+        footState.yaw = lerpAngle(footState.fromYaw, footState.targetYaw, blend);
+        const arc = Math.sin(Math.PI*t);
+        lift = (footState.pivot ? .062 : .092+.13*run-.032*this.crouch) * arc*arc * (1+.55*run*(1-2*t));
+        pitch = footState.pivot ? 0 : gaitPitch*(lerp(.30, -.12, blend)+.30*arc*(1-blend));
+        if (t === 1) { footState.planted = true; footState.sampleIn = 0; }
+      }
+      footState.sampleIn -= dt;
+      if (footState.sampleIn <= 0) {
+        const ref = this.pos.y+.48*sc, world = this.world;
+        footState.ground = world ? world.floorAt(footState.lock.x, footState.lock.z, ref) : this.pos.y;
+        if (world) {
+          const d = .10*sc;
+          const dx = (world.floorAt(footState.lock.x+d, footState.lock.z, ref)-footState.ground)/d;
+          const dz = (world.floorAt(footState.lock.x, footState.lock.z+d, ref)-footState.ground)/d;
+          footState.normal.set(-clamp(dx, -.6, .6), 1, -clamp(dz, -.6, .6)).normalize();
+        }
+        footState.sampleIn = footState.planted ? .12 : .065;
+      }
+      footState.tilt.setFromUnitVectors(UP, footState.normal);
+      footState.rotation.setFromAxisAngle(UP, footState.yaw).premultiply(footState.tilt);
+      // Rock about the contacting heel or forefoot without dragging that point.
+      const pivot = pitch > 0 ? .21 : -.085;
+      footState.ankle.set(0, this.cal.footY, -pivot).applyAxisAngle(RIGHT, pitch);
+      footState.ankle.z += pivot; footState.ankle.y += lift;
+      footState.ankle.multiplyScalar(sc).applyQuaternion(footState.rotation);
+      footState.rotation.multiply(_q.setFromAxisAngle(RIGHT, pitch));
+      footState.ankle.x += footState.lock.x; footState.ankle.z += footState.lock.z; footState.ankle.y += footState.ground;
+      const hip = B[side+'UpLeg'].getWorldPosition(footGoal);
+      const dx = hip.x-footState.ankle.x, dz = hip.z-footState.ankle.z;
+      const verticalReach = Math.sqrt(Math.max(reach*reach*.25, reach*reach-dx*dx-dz*dz));
+      lower = Math.max(lower, hip.y-footState.ankle.y-verticalReach);
+    }
+    this.hipDrop = Math.max(lower, damp(this.hipDrop, lower, 12, dt));
+    if (this.hipDrop > .0001) {
+      const hips = B.Hips; hips.getWorldPosition(footGoal); footGoal.y -= Math.min(.24*sc, this.hipDrop);
+      hips.position.copy(hips.parent.worldToLocal(footGoal)); hips.updateWorldMatrix(false, true);
+    }
+    for (const side of SIDES) {
+      const footState = this.feet[side], foot = B[side+'Foot'], knee = B[side+'Leg'];
+      knee.getWorldPosition(kneePole); kneePole.x += sin*.22*sc; kneePole.z += cos*.22*sc;
+      ik2(B[side+'UpLeg'], knee, foot, footState.ankle, kneePole);
+      setW(foot, footRotation.copy(footState.rotation).multiply(this.cal.sole[side]));
+      B[side+'ToeBase'].quaternion.copy(this.cal.toes[side]);
     }
   }
 

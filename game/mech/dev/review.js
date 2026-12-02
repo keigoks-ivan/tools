@@ -594,12 +594,51 @@ async function enemyPressure() {
   assert(errors.length===0,'增援壓力測試沒有執行錯誤');
   report.textContent=JSON.stringify({checks:result,peak,mechPeak,cpuMsPerStep:(performance.now()-before)/900,errors},null,2);state.textContent='敵人增援壓力通過';
 }
+function checkInfantryFootwork(Soldier, kit, T) {
+  for (const hz of [30,60]) {
+    let queries=0;
+    const world={floorAt:(x,z)=>{ queries++; return x*.04+z*.025; }};
+    const s=new Soldier(kit,'trooper',{world}),dt=1/hz;
+    const l=new T.Vector3(),r=new T.Vector3();
+    s.phase=.12;s.mode='aim';
+    for (const [vx,vz,crouch,heading] of [[0,0,0,0],[0,0,0,1.95],[0,0,0,-.4],[1.6,0,0,0],[-1.4,0,1,0],[0,-1.6,0,0]]) {
+      s.vel.set(vx,0,vz);s.crouchT=crouch;s.aimYaw=heading;
+      for (let i=0;i<hz*2;i++) {
+        s.pos.addScaledVector(s.vel,dt);s.pos.y=s.pos.x*.04+s.pos.z*.025;
+        s.update(dt);
+        if (i<hz/5)continue;
+        s.B.LeftFoot.getWorldPosition(l);
+        s.B.RightFoot.getWorldPosition(r);
+        if (s.feet.Left.planted) assertSilent(l.distanceTo(s.feet.Left.ankle)<.035,'左腳未能踩到支撐點');
+        if (s.feet.Right.planted) assertSilent(r.distanceTo(s.feet.Right.ankle)<.035,'右腳未能踩到支撐點');
+        s.root.worldToLocal(l);s.root.worldToLocal(r);
+        assertSilent(l.x>r.x+.045,'步兵轉身或側移時兩腳交叉');
+        assertSilent(l.x-r.x<.85,`步兵橫跨距離 ${(l.x-r.x).toFixed(2)}m，${hz}Hz，第 ${i} 格，速度 ${vx},${vz}，朝向 ${heading}`);
+        assertSilent([l.y,r.y].every(Number.isFinite),'步兵腳掌座標無效');
+        assertSilent(Math.min(l.y,r.y)<kit.cal.footY+.075,'慢速移動時兩腳同時浮空');
+      }
+    }
+    s.vel.set(0,0,0);
+    for (let i=0;i<hz;i++)s.update(dt);
+    const previous=s.B.LeftFoot.getWorldPosition(l).clone();
+    for (const far of [true,false,true]) for (let i=0;i<hz/2;i++) {
+      s.update(dt,far);
+      s.B.LeftFoot.getWorldPosition(l);
+      assertSilent(previous.distanceTo(l)<.14,'遠近動作切換時腳踝跳動');
+      previous.copy(l);
+    }
+    const farQueries=queries;
+    for (let i=0;i<hz;i++)s.update(dt,true);
+    assert(queries===farQueries,hz+' Hz 遠距步兵省略腳底地形查詢');
+  }
+}
 async function enemyHandling() {
   await load('/game/mech/zero/index.html', '?mute&god&ch=1&all&fps=0');
   const G=win.__G,T=win.__T,script=win.document.createElement('script');script.type='module';
   script.textContent="import {Soldier} from './human.js'; import {makeEnemyRifle} from './guns.js'; window.__enemyRig={Soldier,makeEnemyRifle};";
   win.document.head.append(script);await wait(()=>win.__enemyRig);
   const {Soldier,makeEnemyRifle}=win.__enemyRig;
+  checkInfantryFootwork(Soldier,G.kit,T);
   renderer=win.__renderer;
   const scene=new T.Scene();scene.background=new T.Color(0x28313a);scene.environment=win.__world.envMap;
   scene.add(new T.HemisphereLight(0xd5e6ff,0x43362c,1.6));
