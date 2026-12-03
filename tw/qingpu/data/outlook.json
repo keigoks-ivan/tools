@@ -1,15 +1,11 @@
 {
- "generated_at": "2026-11-02T09:59:07+00:00",
+ "generated_at": "2026-12-03T01:04:17+00:00",
  "scope_note": "同類型產品：屋齡0-3年、24-35坪（不含車位）、青埔全區，不分建案",
  "current_moi": {
-  "n_listings": 112,
-  "median_ask": 62.37,
-  "monthly_absorption": 5.4,
+  "n_listings": 129,
+  "median_ask": 61.1,
+  "monthly_absorption": 5.8,
   "monthly_series": [
-   {
-    "month": "2025-12",
-    "n": 4
-   },
    {
     "month": "2026-01",
     "n": 7
@@ -28,11 +24,11 @@
    },
    {
     "month": "2026-05",
-    "n": 5
+    "n": 6
    },
    {
     "month": "2026-06",
-    "n": 8
+    "n": 9
    },
    {
     "month": "2026-07",
@@ -40,11 +36,11 @@
    },
    {
     "month": "2026-08",
-    "n": 5
+    "n": 8
    },
    {
     "month": "2026-09",
-    "n": 1
+    "n": 4
    },
    {
     "month": "2026-10",
@@ -53,11 +49,15 @@
    {
     "month": "2026-11",
     "n": 0
+   },
+   {
+    "month": "2026-12",
+    "n": 0
    }
   ],
   "window_months": 12,
   "lag_months": 2,
-  "moi": 20.7,
+  "moi": 22.2,
   "caveat": "591在售筆數常包含屋主開高的試探性開價、不會真的用這個價成交，跟成交端的「存貨」不是同一個基礎，不能套用美國房市常見的MOI門檻（例如<6個月=賣方市場）。這個數字只拿來看自己隨時間怎麼變化，不是跟外部標準比。"
  },
  "listing_history": [
@@ -75,6 +75,11 @@
    "month": "2026-11",
    "n_listings": 112,
    "median_adj_ask": 62.37
+  },
+  {
+   "month": "2026-12",
+   "n_listings": 129,
+   "median_adj_ask": 61.1
   }
  ],
  "projection": {
@@ -85,7 +90,7 @@
     "handover_quarter": "2022Q1",
     "units_sold": 0,
     "units_unsold": 59,
-    "area_mix_share": 0.4803,
+    "area_mix_share": 0.4795,
     "area_mix_source": "qingpu_fallback"
    },
    {
@@ -93,7 +98,7 @@
     "handover_quarter": "2022Q2",
     "units_sold": 5,
     "units_unsold": null,
-    "area_mix_share": 0.4803,
+    "area_mix_share": 0.4795,
     "area_mix_source": "qingpu_fallback"
    },
    {
@@ -261,7 +266,7 @@
     "handover_quarter": "2025Q3",
     "units_sold": 0,
     "units_unsold": 153,
-    "area_mix_share": 0.4803,
+    "area_mix_share": 0.4795,
     "area_mix_source": "qingpu_fallback"
    },
    {
@@ -353,20 +358,12 @@
     "area_mix_source": "project"
    },
    {
-    "project_name": "新大墨",
-    "handover_quarter": "2026Q4",
-    "units_sold": 63,
-    "units_unsold": 27,
-    "area_mix_share": 0.0,
-    "area_mix_source": "project"
-   },
-   {
     "project_name": "力璞翔-豐禾",
     "handover_quarter": "2027Q1",
-    "units_sold": 9,
-    "units_unsold": 187,
-    "area_mix_share": 0.4803,
-    "area_mix_source": "qingpu_fallback"
+    "units_sold": 11,
+    "units_unsold": 185,
+    "area_mix_share": 0.3636,
+    "area_mix_source": "project"
    },
    {
     "project_name": "威均帝璽",
@@ -395,8 +392,8 @@
    {
     "project_name": "和發水慕白",
     "handover_quarter": "2027Q1~2027Q4",
-    "units_sold": 214,
-    "units_unsold": 7,
+    "units_sold": 216,
+    "units_unsold": 5,
     "area_mix_share": 0.0,
     "area_mix_source": "project"
    },
@@ -409,10 +406,18 @@
     "area_mix_source": "project"
    },
    {
+    "project_name": "新大墨",
+    "handover_quarter": "2027Q1~2027Q4",
+    "units_sold": 63,
+    "units_unsold": 27,
+    "area_mix_share": 0.0,
+    "area_mix_source": "project"
+   },
+   {
     "project_name": "中麗若隱",
     "handover_quarter": "2027Q1~2027Q4",
-    "units_sold": 14,
-    "units_unsold": 39,
+    "units_sold": 15,
+    "units_unsold": 38,
     "area_mix_share": 0.0,
     "area_mix_source": "project"
    },
@@ -421,7 +426,7 @@
     "handover_quarter": "2027Q1~2027Q4",
     "units_sold": 0,
     "units_unsold": 81,
-    "area_mix_share": 0.4803,
+    "area_mix_share": 0.4795,
     "area_mix_source": "qingpu_fallback"
    },
    {
@@ -445,31 +450,31 @@
     "handover_quarter": "2027Q2",
     "units_sold": 0,
     "units_unsold": 30,
-    "area_mix_share": 0.4803,
+    "area_mix_share": 0.4795,
     "area_mix_source": "qingpu_fallback"
    },
    {
     "project_name": "臥墨池",
     "handover_quarter": "2027Q3",
-    "units_sold": 67,
-    "units_unsold": 67,
-    "area_mix_share": 0.7164,
+    "units_sold": 68,
+    "units_unsold": 66,
+    "area_mix_share": 0.7206,
     "area_mix_source": "project"
    },
    {
     "project_name": "宜誠泱",
     "handover_quarter": "2027Q3",
-    "units_sold": 56,
-    "units_unsold": 74,
-    "area_mix_share": 0.4107,
+    "units_sold": 60,
+    "units_unsold": 70,
+    "area_mix_share": 0.4333,
     "area_mix_source": "project"
    },
    {
     "project_name": "威均天璽",
     "handover_quarter": "2027Q4",
-    "units_sold": 34,
-    "units_unsold": 172,
-    "area_mix_share": 0.3824,
+    "units_sold": 37,
+    "units_unsold": 169,
+    "area_mix_share": 0.3784,
     "area_mix_source": "project"
    },
    {
@@ -477,7 +482,7 @@
     "handover_quarter": "2027Q4",
     "units_sold": 2,
     "units_unsold": 76,
-    "area_mix_share": 0.4803,
+    "area_mix_share": 0.4795,
     "area_mix_source": "qingpu_fallback"
    },
    {
@@ -485,7 +490,7 @@
     "handover_quarter": "2028Q1",
     "units_sold": 0,
     "units_unsold": 87,
-    "area_mix_share": 0.4803,
+    "area_mix_share": 0.4795,
     "area_mix_source": "qingpu_fallback"
    },
    {
@@ -493,101 +498,109 @@
     "handover_quarter": "2028Q1",
     "units_sold": 0,
     "units_unsold": 341,
-    "area_mix_share": 0.4803,
+    "area_mix_share": 0.4795,
     "area_mix_source": "qingpu_fallback"
    },
    {
     "project_name": "昭揚.青埔",
     "handover_quarter": "2029Q2",
-    "units_sold": 73,
-    "units_unsold": 85,
-    "area_mix_share": 0.2466,
+    "units_sold": 95,
+    "units_unsold": 63,
+    "area_mix_share": 0.2421,
     "area_mix_source": "project"
+   },
+   {
+    "project_name": "大亮富鈺",
+    "handover_quarter": "2029Q3",
+    "units_sold": 0,
+    "units_unsold": 48,
+    "area_mix_share": 0.4795,
+    "area_mix_source": "qingpu_fallback"
    }
   ],
-  "qingpu_area_share_fallback": 0.4803,
-  "release_rate_median_used": 0.0541,
-  "base_absorption_per_quarter": 20,
-  "household_growth_yoy_used": 0.1148,
+  "qingpu_area_share_fallback": 0.4795,
+  "release_rate_median_used": 0.0347,
+  "base_absorption_per_quarter": 18.5,
+  "household_growth_yoy_used": 0.1158,
   "rows": [
    {
     "quarter": "2026Q4",
-    "opening_stock": 112.0,
+    "opening_stock": 129.0,
     "new_supply": 6.0,
-    "available": 118.0,
-    "absorption": 20,
-    "moi": 5.9,
-    "closing_stock": 98.0,
-    "supply_pressure_proxy": 3.424
+    "available": 135.0,
+    "absorption": 18.5,
+    "moi": 7.3,
+    "closing_stock": 116.5,
+    "supply_pressure_proxy": 2.441
    },
    {
     "quarter": "2027Q1",
-    "opening_stock": 98.0,
-    "new_supply": 52.9,
-    "available": 150.9,
-    "absorption": 20.6,
-    "moi": 7.3,
-    "closing_stock": 130.3,
-    "supply_pressure_proxy": 5.671
+    "opening_stock": 116.5,
+    "new_supply": 44.0,
+    "available": 160.5,
+    "absorption": 19.0,
+    "moi": 8.4,
+    "closing_stock": 141.5,
+    "supply_pressure_proxy": 5.453
    },
    {
     "quarter": "2027Q2",
-    "opening_stock": 130.3,
-    "new_supply": 84.1,
-    "available": 214.5,
-    "absorption": 21.1,
-    "moi": 10.2,
-    "closing_stock": 193.3,
-    "supply_pressure_proxy": 5.981
+    "opening_stock": 141.5,
+    "new_supply": 73.1,
+    "available": 214.6,
+    "absorption": 19.5,
+    "moi": 11.0,
+    "closing_stock": 195.0,
+    "supply_pressure_proxy": 5.735
    },
    {
     "quarter": "2027Q3",
-    "opening_stock": 193.3,
-    "new_supply": 113.2,
-    "available": 306.5,
-    "absorption": 21.7,
-    "moi": 14.1,
-    "closing_stock": 284.8,
-    "supply_pressure_proxy": 5.927
+    "opening_stock": 195.0,
+    "new_supply": 103.0,
+    "available": 298.0,
+    "absorption": 20.1,
+    "moi": 14.8,
+    "closing_stock": 277.9,
+    "supply_pressure_proxy": 5.679
    },
    {
     "quarter": "2027Q4",
-    "opening_stock": 284.8,
-    "new_supply": 151.0,
-    "available": 435.9,
-    "absorption": 22.3,
-    "moi": 19.5,
-    "closing_stock": 413.6,
-    "supply_pressure_proxy": 5.927
+    "opening_stock": 277.9,
+    "new_supply": 141.4,
+    "available": 419.3,
+    "absorption": 20.6,
+    "moi": 20.3,
+    "closing_stock": 398.7,
+    "supply_pressure_proxy": 5.673
    },
    {
     "quarter": "2028Q1",
-    "opening_stock": 413.6,
-    "new_supply": 155.0,
-    "available": 568.5,
-    "absorption": 22.9,
-    "moi": 24.8,
-    "closing_stock": 545.6,
-    "supply_pressure_proxy": 3.314
+    "opening_stock": 398.7,
+    "new_supply": 154.3,
+    "available": 552.9,
+    "absorption": 21.2,
+    "moi": 26.1,
+    "closing_stock": 531.7,
+    "supply_pressure_proxy": 3.078
    },
    {
     "quarter": "2028Q2",
-    "opening_stock": 545.6,
-    "new_supply": 127.4,
-    "available": 673.0,
-    "absorption": 23.5,
-    "moi": 28.6,
-    "closing_stock": 649.4,
+    "opening_stock": 531.7,
+    "new_supply": 126.7,
+    "available": 658.4,
+    "absorption": 21.8,
+    "moi": 30.2,
+    "closing_stock": 636.6,
     "supply_pressure_proxy": 0.0
    },
    {
     "quarter": "2028Q3",
-    "opening_stock": 649.4,
-    "new_supply": 92.4,
-    "available": 741.8,
-    "absorption": 24.2,
-    "moi": 30.7,
-    "closing_stock": 717.6,
+    "opening_stock": 636.6,
+    "new_supply": 91.8,
+    "available": 728.4,
+    "absorption": 22.4,
+    "moi": 32.5,
+    "closing_stock": 706.0,
     "supply_pressure_proxy": 0.0
    }
   ]
@@ -672,13 +685,13 @@
    },
    {
     "quarter": "2026Q2",
-    "index": 1.1872,
-    "n": 15
+    "index": 1.2209,
+    "n": 16
    },
    {
     "quarter": "2026Q3",
-    "index": 1.1275,
-    "n": 8
+    "index": 1.116,
+    "n": 16
    }
   ],
   "rows": [
@@ -787,8 +800,8 @@
     "index_n": 5,
     "proxy": 0.0,
     "future_quarter": "2026Q2",
-    "future_index": 1.1872,
-    "change_4q": -0.1915
+    "future_index": 1.2209,
+    "change_4q": -0.1686
    },
    {
     "quarter": "2025Q3",
@@ -796,14 +809,14 @@
     "index_n": 4,
     "proxy": 4.065,
     "future_quarter": "2026Q3",
-    "future_index": 1.1275,
-    "change_4q": -0.0161
+    "future_index": 1.116,
+    "change_4q": -0.0261
    }
   ],
   "n": 13,
-  "slope": -0.008357,
-  "intercept": 0.041781,
-  "r2": 0.0513,
+  "slope": -0.008902,
+  "intercept": 0.044206,
+  "r2": 0.0609,
   "usable": false,
   "min_n_required": 10,
   "min_r2_required": 0.1,
@@ -812,22 +825,22 @@
  "premium_index_facts": {
   "last4_complete": {
    "quarters": [
-    "2025Q3",
     "2025Q4",
     "2026Q1",
-    "2026Q2"
+    "2026Q2",
+    "2026Q3"
    ],
    "values": [
-    1.1459,
     1.1918,
     1.1886,
-    1.1872
+    1.2209,
+    1.116
    ],
    "range": [
-    1.1459,
-    1.1918
+    1.116,
+    1.2209
    ],
-   "median": 1.1879
+   "median": 1.1902
   },
   "lowest_n_ge_min": {
    "quarter": "2023Q4",
@@ -857,8 +870,8 @@
  },
  "scenarios": {
   "維持": {
-   "multiplier": 1.1879,
-   "basis": "近4個完整季（2025Q3、2025Q4、2026Q1、2026Q2）季價指數中位數"
+   "multiplier": 1.1902,
+   "basis": "近4個完整季（2025Q4、2026Q1、2026Q2、2026Q3）季價指數中位數"
   },
   "收斂": {
    "multiplier": 1.0561,
@@ -870,21 +883,21 @@
   }
  },
  "supply_context": {
-  "future_4q_new_supply": 564.6,
-  "future_4q_absorption": 80,
-  "current_onsale_stock": 112,
+  "future_4q_new_supply": 511.2,
+  "future_4q_absorption": 74.0,
+  "current_onsale_stock": 129,
   "presale_volume": {
    "baseline_year": "2023",
    "baseline_avg_per_quarter": 586.5,
    "baseline_n_quarters": 4,
    "since_quarter": "2024Q3",
-   "recent_avg_per_quarter": 47.8,
-   "recent_n_quarters": 8,
-   "change_pct": -0.9186
+   "recent_avg_per_quarter": 53.4,
+   "recent_n_quarters": 9,
+   "change_pct": -0.9089
   },
   "premium_index_at_shrink_start": 1.2227,
-  "premium_index_latest_complete_quarter": "2026Q2",
-  "premium_index_latest_complete_value": 1.1872,
+  "premium_index_latest_complete_quarter": "2026Q3",
+  "premium_index_latest_complete_value": 1.116,
   "observation_note": "以下是已經發生的事實，不是預測：預售簽約量在青埔全區從2023年季均水準到2024Q3之後大幅下滑，同一段期間跨建案季價指數只小幅回落，量縮走在價跌前面（或者說，價格目前還沒跟上量縮的幅度）。"
  },
  "recalc_note": "以下情況出現任一個，這頁的數字就該重算，不是自動判斷：房貸利率轉向（升息/降息循環改變）、貸款信用管制放寬或加嚴、現有交屋時間表出現大量延後或提前、591同類型在售量連續3個月變動超過20%。"

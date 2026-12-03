@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-11-02T09:53:49+00:00",
+ "generated_at": "2026-12-03T00:58:35+00:00",
  "floor_fit": {
   "n": 546,
   "pooled_slope": 0.212,
@@ -237,46 +237,6 @@
     "years_between": 2.44
    },
    {
-    "project_name": "桃大真",
-    "presale_n": 50,
-    "presale_median": 61.53,
-    "presale_date_range": [
-     "2022-05-03",
-     "2025-01-06"
-    ],
-    "resale_n": 5,
-    "resale_median": 64.65,
-    "resale_date_range": [
-     "2026-02-19",
-     "2026-07-18"
-    ],
-    "uplift": 0.0506,
-    "floor_matched_uplift": 0.0831,
-    "floor_matched_n_floors": 5,
-    "annualized_uplift": 0.0258,
-    "years_between": 1.94
-   },
-   {
-    "project_name": "偉築新豐洲",
-    "presale_n": 78,
-    "presale_median": 40.18,
-    "presale_date_range": [
-     "2022-02-26",
-     "2023-07-02"
-    ],
-    "resale_n": 16,
-    "resale_median": 42.77,
-    "resale_date_range": [
-     "2023-10-17",
-     "2024-10-23"
-    ],
-    "uplift": 0.0643,
-    "floor_matched_uplift": 0.0819,
-    "floor_matched_n_floors": 9,
-    "annualized_uplift": 0.0464,
-    "years_between": 1.37
-   },
-   {
     "project_name": "麗江星漾",
     "presale_n": 144,
     "presale_median": 44.7,
@@ -297,6 +257,46 @@
     "years_between": 2.93
    },
    {
+    "project_name": "偉築新豐洲",
+    "presale_n": 78,
+    "presale_median": 40.18,
+    "presale_date_range": [
+     "2022-02-26",
+     "2023-07-02"
+    ],
+    "resale_n": 17,
+    "resale_median": 43.09,
+    "resale_date_range": [
+     "2023-10-17",
+     "2026-09-14"
+    ],
+    "uplift": 0.0724,
+    "floor_matched_uplift": 0.0819,
+    "floor_matched_n_floors": 9,
+    "annualized_uplift": 0.0522,
+    "years_between": 1.37
+   },
+   {
+    "project_name": "亞昕喜徠登",
+    "presale_n": 555,
+    "presale_median": 44.31,
+    "presale_date_range": [
+     "2021-11-03",
+     "2023-02-05"
+    ],
+    "resale_n": 3,
+    "resale_median": 47.95,
+    "resale_date_range": [
+     "2026-05-17",
+     "2026-09-11"
+    ],
+    "uplift": 0.0821,
+    "floor_matched_uplift": 0.091,
+    "floor_matched_n_floors": 3,
+    "annualized_uplift": 0.0166,
+    "years_between": 4.8
+   },
+   {
     "project_name": "大睦 i-CITY 仁愛匯",
     "presale_n": 6,
     "presale_median": 31.96,
@@ -315,6 +315,26 @@
     "floor_matched_n_floors": 3,
     "annualized_uplift": 0.0815,
     "years_between": 1.21
+   },
+   {
+    "project_name": "桃大真",
+    "presale_n": 50,
+    "presale_median": 61.53,
+    "presale_date_range": [
+     "2022-05-03",
+     "2025-01-06"
+    ],
+    "resale_n": 7,
+    "resale_median": 68.05,
+    "resale_date_range": [
+     "2026-02-19",
+     "2026-09-19"
+    ],
+    "uplift": 0.1059,
+    "floor_matched_uplift": 0.077,
+    "floor_matched_n_floors": 7,
+    "annualized_uplift": 0.0494,
+    "years_between": 2.09
    },
    {
     "project_name": "林立寬和",
@@ -437,26 +457,6 @@
     "years_between": 2.8
    },
    {
-    "project_name": "鴻築馥麗",
-    "presale_n": 107,
-    "presale_median": 43.24,
-    "presale_date_range": [
-     "2023-04-11",
-     "2024-03-20"
-    ],
-    "resale_n": 3,
-    "resale_median": 54.97,
-    "resale_date_range": [
-     "2025-05-01",
-     "2025-09-12"
-    ],
-    "uplift": 0.2713,
-    "floor_matched_uplift": 0.2811,
-    "floor_matched_n_floors": 3,
-    "annualized_uplift": 0.1334,
-    "years_between": 1.92
-   },
-   {
     "project_name": "松桐匯",
     "presale_n": 59,
     "presale_median": 20.72,
@@ -497,6 +497,26 @@
     "years_between": 4.31
    },
    {
+    "project_name": "鴻築馥麗",
+    "presale_n": 107,
+    "presale_median": 43.24,
+    "presale_date_range": [
+     "2023-04-11",
+     "2024-03-20"
+    ],
+    "resale_n": 4,
+    "resale_median": 55.36,
+    "resale_date_range": [
+     "2025-05-01",
+     "2026-05-25"
+    ],
+    "uplift": 0.2802,
+    "floor_matched_uplift": 0.2823,
+    "floor_matched_n_floors": 4,
+    "annualized_uplift": 0.1255,
+    "years_between": 2.09
+   },
+   {
     "project_name": "威均京?",
     "presale_n": 5,
     "presale_median": 34.66,
@@ -524,31 +544,32 @@
      "2022-10-12",
      "2024-10-25"
     ],
-    "resale_n": 6,
-    "resale_median": 63.19,
+    "resale_n": 7,
+    "resale_median": 63.59,
     "resale_date_range": [
      "2025-04-15",
-     "2026-07-30"
+     "2026-09-15"
     ],
-    "uplift": 0.4216,
+    "uplift": 0.4306,
     "floor_matched_uplift": 0.4021,
     "floor_matched_n_floors": 6,
-    "annualized_uplift": 0.1945,
+    "annualized_uplift": 0.1983,
     "years_between": 1.98
    }
   ],
-  "n_projects": 17,
-  "median": 0.1759,
-  "p25": 0.0717,
-  "p75": 0.2713
+  "n_projects": 18,
+  "median": 0.1679,
+  "p25": 0.0864,
+  "p75": 0.2709
  },
  "ask_premium": {
-  "value": 0.1486,
+  "value": 0.1797,
   "source": "same_project",
   "detail": {
-   "n_projects": 11,
+   "n_projects": 14,
    "projects": [
     "璞園那山階",
+    "偉築新豐洲",
     "菁美學",
     "皇普園首之道",
     "鴻築馥麗",
@@ -558,20 +579,18 @@
     "宜雄湛",
     "美術水公園",
     "詠勝欣宇",
-    "威均君藏"
+    "閣美學",
+    "威均君藏",
+    "威均峰澤"
    ],
-   "ask_median": 59.9,
-   "ask_n": 110,
-   "deal_median": 52.15,
-   "deal_n": 33
+   "ask_median": 61.0,
+   "ask_n": 117,
+   "deal_median": 51.71,
+   "deal_n": 59
   }
  },
  "absorption": {
   "monthly_series": [
-   {
-    "month": "2025-12",
-    "n": 4
-   },
    {
     "month": "2026-01",
     "n": 7
@@ -590,11 +609,11 @@
    },
    {
     "month": "2026-05",
-    "n": 5
+    "n": 6
    },
    {
     "month": "2026-06",
-    "n": 8
+    "n": 9
    },
    {
     "month": "2026-07",
@@ -602,11 +621,11 @@
    },
    {
     "month": "2026-08",
-    "n": 5
+    "n": 8
    },
    {
     "month": "2026-09",
-    "n": 1
+    "n": 4
    },
    {
     "month": "2026-10",
@@ -615,12 +634,15 @@
    {
     "month": "2026-11",
     "n": 0
+   },
+   {
+    "month": "2026-12",
+    "n": 0
    }
   ],
   "window_months": 12,
   "lag_months": 2,
   "usable_months": [
-   "2025-12",
    "2026-01",
    "2026-02",
    "2026-03",
@@ -629,83 +651,20 @@
    "2026-06",
    "2026-07",
    "2026-08",
-   "2026-09"
+   "2026-09",
+   "2026-10"
   ],
-  "avg_per_month": 5.4,
+  "avg_per_month": 5.8,
   "filter": "屋齡0-3年、24-35坪（扣車位）、真中古成交"
  },
  "cross_check_ask_pool": {
   "units": [
-   {
-    "unit_id": "4d35af858e37",
-    "floor": 11,
-    "adj_unitprice": 54.1,
-    "adj_area": 37.24,
-    "raw_area": 44.68,
-    "has_carport": true
-   },
-   {
-    "unit_id": "f1e0fb6a5ccf",
-    "floor": 11,
-    "adj_unitprice": 56.5,
-    "adj_area": 37.24,
-    "raw_area": 44.68,
-    "has_carport": true
-   },
-   {
-    "unit_id": "7fba7d4a66e7",
-    "floor": 11,
-    "adj_unitprice": 67.52,
-    "adj_area": 36.85,
-    "raw_area": 44.29,
-    "has_carport": true
-   },
    {
     "unit_id": "e63c0b4cbbae",
     "floor": 12,
     "adj_unitprice": 60.6,
     "adj_area": 29.8,
     "raw_area": 37.24,
-    "has_carport": true
-   },
-   {
-    "unit_id": "a5481e3dfc54",
-    "floor": 6,
-    "adj_unitprice": 64.21,
-    "adj_area": 43.47,
-    "raw_area": 50.91,
-    "has_carport": true
-   },
-   {
-    "unit_id": "461c3318d527",
-    "floor": 17,
-    "adj_unitprice": 63.15,
-    "adj_area": 29.42,
-    "raw_area": 36.86,
-    "has_carport": true
-   },
-   {
-    "unit_id": "acf20d31134a",
-    "floor": 5,
-    "adj_unitprice": 59.45,
-    "adj_area": 37.03,
-    "raw_area": 44.47,
-    "has_carport": true
-   },
-   {
-    "unit_id": "8fb26cbc0af4",
-    "floor": 5,
-    "adj_unitprice": 58.9,
-    "adj_area": 29.79,
-    "raw_area": 37.23,
-    "has_carport": true
-   },
-   {
-    "unit_id": "02a542a1a3cc",
-    "floor": 12,
-    "adj_unitprice": 60.5,
-    "adj_area": 29.82,
-    "raw_area": 37.26,
     "has_carport": true
    },
    {
@@ -717,51 +676,11 @@
     "has_carport": true
    },
    {
-    "unit_id": "8086df91295e",
-    "floor": 10,
-    "adj_unitprice": 62.2,
-    "adj_area": 37.03,
-    "raw_area": 44.47,
-    "has_carport": true
-   },
-   {
-    "unit_id": "09756493a46b",
-    "floor": 10,
-    "adj_unitprice": 64.9,
-    "adj_area": 37.03,
-    "raw_area": 44.47,
-    "has_carport": true
-   },
-   {
-    "unit_id": "33692fb83fe2",
-    "floor": 5,
-    "adj_unitprice": 63.7,
-    "adj_area": 33.83,
-    "raw_area": 44.47,
-    "has_carport": true
-   },
-   {
-    "unit_id": "489a08bd7859",
-    "floor": 18,
-    "adj_unitprice": 67.6,
-    "adj_area": 37.03,
-    "raw_area": 44.47,
-    "has_carport": true
-   },
-   {
-    "unit_id": "f7a4bf7d85da",
-    "floor": 18,
-    "adj_unitprice": 71.0,
-    "adj_area": 36.85,
-    "raw_area": 44.29,
-    "has_carport": true
-   },
-   {
-    "unit_id": "ccb2cb5f78d0",
-    "floor": 13,
-    "adj_unitprice": 56.8,
-    "adj_area": 37.03,
-    "raw_area": 44.47,
+    "unit_id": "d445770cee5e",
+    "floor": 8,
+    "adj_unitprice": 59.9,
+    "adj_area": 29.78,
+    "raw_area": 37.22,
     "has_carport": true
    },
    {
@@ -770,46 +689,6 @@
     "adj_unitprice": 63.9,
     "adj_area": 29.81,
     "raw_area": 37.25,
-    "has_carport": true
-   },
-   {
-    "unit_id": "cd8d2878aa58",
-    "floor": 13,
-    "adj_unitprice": 55.9,
-    "adj_area": 29.42,
-    "raw_area": 36.86,
-    "has_carport": true
-   },
-   {
-    "unit_id": "fd52f12ca502",
-    "floor": 19,
-    "adj_unitprice": 61.5,
-    "adj_area": 29.43,
-    "raw_area": 36.87,
-    "has_carport": true
-   },
-   {
-    "unit_id": "f947aab11d65",
-    "floor": 13,
-    "adj_unitprice": 57.4,
-    "adj_area": 36.66,
-    "raw_area": 44.1,
-    "has_carport": true
-   },
-   {
-    "unit_id": "99b375eb2b16",
-    "floor": 16,
-    "adj_unitprice": 60.43,
-    "adj_area": 42.99,
-    "raw_area": 42.99,
-    "has_carport": false
-   },
-   {
-    "unit_id": "5c8eba19cfb2",
-    "floor": 24,
-    "adj_unitprice": 65.3,
-    "adj_area": 29.8,
-    "raw_area": 37.24,
     "has_carport": true
    },
    {
@@ -845,6 +724,46 @@
     "has_carport": true
    },
    {
+    "unit_id": "be2c064c8a7b",
+    "floor": 18,
+    "adj_unitprice": 64.8,
+    "adj_area": 37.26,
+    "raw_area": 44.7,
+    "has_carport": true
+   },
+   {
+    "unit_id": "daf9441224db",
+    "floor": 18,
+    "adj_unitprice": 67.0,
+    "adj_area": 37.26,
+    "raw_area": 44.7,
+    "has_carport": true
+   },
+   {
+    "unit_id": "f7a4bf7d85da",
+    "floor": 18,
+    "adj_unitprice": 70.2,
+    "adj_area": 37.26,
+    "raw_area": 44.7,
+    "has_carport": true
+   },
+   {
+    "unit_id": "acf20d31134a",
+    "floor": 5,
+    "adj_unitprice": 59.3,
+    "adj_area": 37.03,
+    "raw_area": 44.47,
+    "has_carport": true
+   },
+   {
+    "unit_id": "c63645d3f0de",
+    "floor": 10,
+    "adj_unitprice": 59.5,
+    "adj_area": 37.03,
+    "raw_area": 44.47,
+    "has_carport": true
+   },
+   {
     "unit_id": "440264c16dd2",
     "floor": 3,
     "adj_unitprice": 55.3,
@@ -861,6 +780,38 @@
     "has_carport": true
    },
    {
+    "unit_id": "4d35af858e37",
+    "floor": 11,
+    "adj_unitprice": 54.1,
+    "adj_area": 37.24,
+    "raw_area": 44.68,
+    "has_carport": true
+   },
+   {
+    "unit_id": "7fba7d4a66e7",
+    "floor": 11,
+    "adj_unitprice": 67.43,
+    "adj_area": 37.26,
+    "raw_area": 44.7,
+    "has_carport": true
+   },
+   {
+    "unit_id": "8fb26cbc0af4",
+    "floor": 5,
+    "adj_unitprice": 58.9,
+    "adj_area": 29.79,
+    "raw_area": 37.23,
+    "has_carport": true
+   },
+   {
+    "unit_id": "a5481e3dfc54",
+    "floor": 6,
+    "adj_unitprice": 64.1,
+    "adj_area": 43.47,
+    "raw_area": 50.91,
+    "has_carport": true
+   },
+   {
     "unit_id": "e09a5ab23921",
     "floor": 24,
     "adj_unitprice": 68.9,
@@ -869,39 +820,127 @@
     "has_carport": true
    },
    {
-    "unit_id": "d0dfc0b20b96",
-    "floor": 23,
-    "adj_unitprice": 64.3,
+    "unit_id": "cd8d2878aa58",
+    "floor": 13,
+    "adj_unitprice": 55.9,
+    "adj_area": 29.42,
+    "raw_area": 36.86,
+    "has_carport": true
+   },
+   {
+    "unit_id": "e3ee9f6e0d6d",
+    "floor": 13,
+    "adj_unitprice": 57.2,
+    "adj_area": 29.8,
+    "raw_area": 37.24,
+    "has_carport": true
+   },
+   {
+    "unit_id": "99b375eb2b16",
+    "floor": 16,
+    "adj_unitprice": 60.39,
+    "adj_area": 43.02,
+    "raw_area": 43.02,
+    "has_carport": false
+   },
+   {
+    "unit_id": "f4e918146068",
+    "floor": 11,
+    "adj_unitprice": 57.38,
+    "adj_area": 29.42,
+    "raw_area": 29.42,
+    "has_carport": false
+   },
+   {
+    "unit_id": "d002394b6d08",
+    "floor": 24,
+    "adj_unitprice": 60.3,
     "adj_area": 29.79,
     "raw_area": 37.23,
     "has_carport": true
    },
    {
-    "unit_id": "f8126f5f1468",
-    "floor": 12,
-    "adj_unitprice": 0.0,
-    "adj_area": 37229.56,
-    "raw_area": 37237.0,
+    "unit_id": "5c8eba19cfb2",
+    "floor": 24,
+    "adj_unitprice": 65.58,
+    "adj_area": 29.79,
+    "raw_area": 37.23,
     "has_carport": true
    },
    {
-    "unit_id": "57d3f5a0f229",
+    "unit_id": "8ce31de531f6",
+    "floor": 21,
+    "adj_unitprice": 59.9,
+    "adj_area": 29.8,
+    "raw_area": 37.24,
+    "has_carport": true
+   },
+   {
+    "unit_id": "d197612573ab",
+    "floor": 24,
+    "adj_unitprice": 70.0,
+    "adj_area": 36.66,
+    "raw_area": 44.1,
+    "has_carport": true
+   },
+   {
+    "unit_id": "2b2953bf7e13",
     "floor": 3,
-    "adj_unitprice": 55.9,
+    "adj_unitprice": 62.0,
+    "adj_area": 37.02,
+    "raw_area": 44.46,
+    "has_carport": true
+   },
+   {
+    "unit_id": "07d713c91003",
+    "floor": 19,
+    "adj_unitprice": 58.9,
+    "adj_area": 29.79,
+    "raw_area": 37.23,
+    "has_carport": true
+   },
+   {
+    "unit_id": "307f8036487c",
+    "floor": 23,
+    "adj_unitprice": 60.3,
+    "adj_area": 29.82,
+    "raw_area": 37.26,
+    "has_carport": true
+   },
+   {
+    "unit_id": "d8ce17624bb9",
+    "floor": 5,
+    "adj_unitprice": 42.8,
+    "adj_area": 41.03,
+    "raw_area": 48.47,
+    "has_carport": true
+   },
+   {
+    "unit_id": "b70b4e908f63",
+    "floor": 23,
+    "adj_unitprice": 60.3,
+    "adj_area": 29.79,
+    "raw_area": 37.23,
+    "has_carport": true
+   },
+   {
+    "unit_id": "1aa17c6b40d9",
+    "floor": 21,
+    "adj_unitprice": 61.56,
     "adj_area": 29.24,
     "raw_area": 36.68,
     "has_carport": true
    },
    {
-    "unit_id": "dd34351d28cb",
-    "floor": 11,
-    "adj_unitprice": 59.48,
-    "adj_area": 29.42,
-    "raw_area": 29.42,
-    "has_carport": false
+    "unit_id": "02a542a1a3cc",
+    "floor": 12,
+    "adj_unitprice": 60.5,
+    "adj_area": 29.82,
+    "raw_area": 37.26,
+    "has_carport": true
    }
   ],
-  "n": 33,
+  "n": 35,
   "adj_area_tolerance": 1.2,
   "raw_area_tolerance": 1.8,
   "note": "仰森591在售戶原始池，前端依選定戶自己的預售坪數±容許值篩出同型戶，再用 floor_fit 的斜率換算到選定樓層，當作對照（不是主方法）。"

@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-11-02T09:53:52+00:00",
+ "generated_at": "2026-12-03T00:58:38+00:00",
  "supply": {
   "handover": {
    "lag_median_days": 1068.5,
@@ -48,27 +48,27 @@
     {
      "quarter": "2026Q4",
      "actual": 296.0,
-     "estimated": 90.0
+     "estimated": 0
     },
     {
      "quarter": "2027Q1",
      "actual": 0,
-     "estimated": 657.0
+     "estimated": 679.5
     },
     {
      "quarter": "2027Q2",
      "actual": 0,
-     "estimated": 712.0
+     "estimated": 734.5
     },
     {
      "quarter": "2027Q3",
      "actual": 0,
-     "estimated": 725.0
+     "estimated": 747.5
     },
     {
      "quarter": "2027Q4",
      "actual": 0,
-     "estimated": 745.0
+     "estimated": 767.5
     },
     {
      "quarter": "2028Q1",
@@ -90,19 +90,19 @@
     {
      "quarter": "2024Q4",
      "is_overdue_spread": false,
-     "small_sold": 17.47,
+     "small_sold": 11.21,
      "small_unsold": 57.37,
-     "mid_sold": 22.88,
+     "mid_sold": 14.68,
      "mid_unsold": 20.81,
-     "large_sold": 0.05,
+     "large_sold": 0.03,
      "large_unsold": 0.57
     },
     {
      "quarter": "2025Q1",
      "is_overdue_spread": false,
-     "small_sold": 16.28,
+     "small_sold": 10.44,
      "small_unsold": 63.35,
-     "mid_sold": 7.2,
+     "mid_sold": 4.62,
      "mid_unsold": 27.83,
      "large_sold": 0.0,
      "large_unsold": 0.57
@@ -120,51 +120,51 @@
     {
      "quarter": "2025Q3",
      "is_overdue_spread": false,
-     "small_sold": 5.79,
-     "small_unsold": 39.23,
-     "mid_sold": 3.62,
-     "mid_unsold": 35.23,
-     "large_sold": 1.08,
-     "large_unsold": 5.8
+     "small_sold": 3.71,
+     "small_unsold": 39.25,
+     "mid_sold": 2.32,
+     "mid_unsold": 35.22,
+     "large_sold": 0.69,
+     "large_unsold": 5.78
     },
     {
      "quarter": "2025Q4",
      "is_overdue_spread": false,
-     "small_sold": 40.85,
-     "small_unsold": 32.39,
-     "mid_sold": 20.5,
-     "mid_unsold": 44.67,
-     "large_sold": 1.57,
-     "large_unsold": 5.7
+     "small_sold": 26.2,
+     "small_unsold": 32.41,
+     "mid_sold": 13.15,
+     "mid_unsold": 44.65,
+     "large_sold": 1.01,
+     "large_unsold": 5.68
     },
     {
      "quarter": "2026Q1",
      "is_overdue_spread": false,
-     "small_sold": 1.14,
-     "small_unsold": 26.41,
-     "mid_sold": 1.24,
-     "mid_unsold": 37.65,
-     "large_sold": 0.11,
-     "large_unsold": 5.7
+     "small_sold": 0.73,
+     "small_unsold": 26.43,
+     "mid_sold": 0.8,
+     "mid_unsold": 37.64,
+     "large_sold": 0.07,
+     "large_unsold": 5.68
     },
     {
      "quarter": "2026Q2",
      "is_overdue_spread": false,
-     "small_sold": 14.66,
-     "small_unsold": 28.64,
-     "mid_sold": 14.88,
-     "mid_unsold": 39.92,
+     "small_sold": 9.4,
+     "small_unsold": 28.66,
+     "mid_sold": 9.54,
+     "mid_unsold": 39.9,
      "large_sold": 0.0,
-     "large_unsold": 5.7
+     "large_unsold": 5.68
     },
     {
      "quarter": "2026Q3",
      "is_overdue_spread": false,
-     "small_sold": 9.58,
+     "small_sold": 6.14,
      "small_unsold": 12.71,
-     "mid_sold": 6.38,
+     "mid_sold": 4.09,
      "mid_unsold": 23.09,
-     "large_sold": 3.46,
+     "large_sold": 2.22,
      "large_unsold": 3.94
     },
     {
@@ -172,80 +172,80 @@
      "is_overdue_spread": false,
      "small_sold": 0.0,
      "small_unsold": 7.14,
-     "mid_sold": 0.05,
+     "mid_sold": 0.03,
      "mid_unsold": 4.96,
-     "large_sold": 18.72,
-     "large_unsold": 13.64
+     "large_sold": 9.82,
+     "large_unsold": 6.89
     },
     {
      "quarter": "2027Q1",
      "is_overdue_spread": true,
-     "small_sold": 7.03,
-     "small_unsold": 43.83,
-     "mid_sold": 10.9,
-     "mid_unsold": 38.72,
-     "large_sold": 1.19,
-     "large_unsold": 19.08
+     "small_sold": 4.39,
+     "small_unsold": 24.61,
+     "mid_sold": 7.2,
+     "mid_unsold": 57.3,
+     "large_sold": 1.32,
+     "large_unsold": 13.96
     },
     {
      "quarter": "2027Q2",
      "is_overdue_spread": true,
-     "small_sold": 11.12,
-     "small_unsold": 64.77,
-     "mid_sold": 15.51,
-     "mid_unsold": 61.01,
-     "large_sold": 1.15,
-     "large_unsold": 20.97
+     "small_sold": 7.13,
+     "small_unsold": 45.56,
+     "mid_sold": 9.98,
+     "mid_unsold": 79.44,
+     "large_sold": 1.28,
+     "large_unsold": 17.5
     },
     {
      "quarter": "2027Q3",
      "is_overdue_spread": true,
-     "small_sold": 9.06,
-     "small_unsold": 84.51,
-     "mid_sold": 15.08,
-     "mid_unsold": 96.84,
-     "large_sold": 1.15,
-     "large_unsold": 18.28
+     "small_sold": 5.92,
+     "small_unsold": 65.48,
+     "mid_sold": 9.77,
+     "mid_unsold": 113.69,
+     "large_sold": 1.28,
+     "large_unsold": 16.45
     },
     {
      "quarter": "2027Q4",
      "is_overdue_spread": true,
-     "small_sold": 7.55,
-     "small_unsold": 123.74,
-     "mid_sold": 11.88,
-     "mid_unsold": 145.8,
-     "large_sold": 1.16,
-     "large_unsold": 11.47
+     "small_sold": 4.88,
+     "small_unsold": 104.27,
+     "mid_sold": 7.71,
+     "mid_unsold": 162.19,
+     "large_sold": 1.29,
+     "large_unsold": 18.04
     },
     {
      "quarter": "2028Q1",
      "is_overdue_spread": false,
      "small_sold": 0.0,
-     "small_unsold": 140.66,
+     "small_unsold": 140.47,
      "mid_sold": 0.0,
-     "mid_unsold": 155.77,
+     "mid_unsold": 153.56,
      "large_sold": 0.0,
-     "large_unsold": 15.71
+     "large_unsold": 20.6
     },
     {
      "quarter": "2028Q2",
      "is_overdue_spread": false,
      "small_sold": 0.0,
-     "small_unsold": 117.48,
+     "small_unsold": 117.28,
      "mid_sold": 0.0,
-     "mid_unsold": 131.22,
+     "mid_unsold": 129.15,
      "large_sold": 0.0,
-     "large_unsold": 13.82
+     "large_unsold": 17.06
     },
     {
      "quarter": "2028Q3",
      "is_overdue_spread": false,
      "small_sold": 0.0,
-     "small_unsold": 92.83,
+     "small_unsold": 92.46,
      "mid_sold": 0.0,
-     "mid_unsold": 92.7,
+     "mid_unsold": 92.22,
      "large_sold": 0.0,
-     "large_unsold": 12.6
+     "large_unsold": 14.2
     }
    ],
    "projects": [
@@ -257,9 +257,9 @@
      "units_unsold": 59,
      "total_floors": null,
      "size_mix": {
-      "small": 0.501,
-      "mid": 0.4087,
-      "large": 0.0904,
+      "small": 0.5016,
+      "mid": 0.4084,
+      "large": 0.09,
       "n": 0,
       "source": "qingpu_fallback"
      },
@@ -293,9 +293,9 @@
      "units_unsold": null,
      "total_floors": "22",
      "size_mix": {
-      "small": 0.501,
-      "mid": 0.4087,
-      "large": 0.0904,
+      "small": 0.5016,
+      "mid": 0.4084,
+      "large": 0.09,
       "n": 5,
       "source": "qingpu_fallback"
      },
@@ -1049,9 +1049,9 @@
      "units_unsold": 153,
      "total_floors": null,
      "size_mix": {
-      "small": 0.501,
-      "mid": 0.4087,
-      "large": 0.0904,
+      "small": 0.5016,
+      "mid": 0.4084,
+      "large": 0.09,
       "n": 0,
       "source": "qingpu_fallback"
      },
@@ -1474,60 +1474,24 @@
      "sell_status": "stalled"
     },
     {
-     "project_name": "新大墨",
-     "builder": "新大建設股份有限公司",
-     "households": 90,
-     "units_sold": 63,
-     "units_unsold": 27,
-     "total_floors": "24",
-     "size_mix": {
-      "small": 0.0,
-      "mid": 0.0,
-      "large": 1.0,
-      "n": 63,
-      "source": "project"
-     },
-     "presale_price": {
-      "n": 63,
-      "median": 59.52,
-      "p25": 57.73,
-      "p75": 65.78
-     },
-     "permit_date_roc": "1121229",
-     "first_registration_date_roc": null,
-     "handover_quarter": "2026Q4",
-     "handover_status": "estimated",
-     "handover_schedule": [
-      {
-       "quarter": "2026Q4",
-       "weight": 1.0
-      }
-     ],
-     "conflict_note": null,
-     "road": "青商路",
-     "first_contract": "2024-04-20",
-     "last_contract": "2025-10-29",
-     "sell_status": "stalled"
-    },
-    {
      "project_name": "力璞翔-豐禾",
      "builder": "力馥建設股份有限公司",
      "households": 196,
-     "units_sold": 9,
-     "units_unsold": 187,
+     "units_sold": 11,
+     "units_unsold": 185,
      "total_floors": "15",
      "size_mix": {
-      "small": 0.501,
-      "mid": 0.4087,
-      "large": 0.0904,
-      "n": 9,
-      "source": "qingpu_fallback"
+      "small": 0.0909,
+      "mid": 0.8182,
+      "large": 0.0909,
+      "n": 11,
+      "source": "project"
      },
      "presale_price": {
-      "n": 9,
-      "median": 74.12,
-      "p25": 72.34,
-      "p75": 74.69
+      "n": 11,
+      "median": 74.47,
+      "p25": 73.16,
+      "p75": 74.62
      },
      "permit_date_roc": "1130215",
      "first_registration_date_roc": null,
@@ -1542,7 +1506,7 @@
      "conflict_note": null,
      "road": "高鐵南路",
      "first_contract": "2026-06-12",
-     "last_contract": "2026-09-04",
+     "last_contract": "2026-10-10",
      "sell_status": "selling"
     },
     {
@@ -1693,21 +1657,21 @@
      "project_name": "和發水慕白",
      "builder": "和發建設股份有限公司",
      "households": 221,
-     "units_sold": 214,
-     "units_unsold": 7,
+     "units_sold": 216,
+     "units_unsold": 5,
      "total_floors": "15",
      "size_mix": {
       "small": 0.0,
-      "mid": 0.7196,
-      "large": 0.2804,
-      "n": 214,
+      "mid": 0.7222,
+      "large": 0.2778,
+      "n": 216,
       "source": "project"
      },
      "presale_price": {
-      "n": 184,
-      "median": 46.48,
-      "p25": 44.99,
-      "p75": 47.7
+      "n": 186,
+      "median": 46.42,
+      "p25": 45.01,
+      "p75": 47.69
      },
      "permit_date_roc": "1120713",
      "first_registration_date_roc": null,
@@ -1734,7 +1698,7 @@
      "conflict_note": null,
      "road": "領航南路一段文發路口",
      "first_contract": "2023-12-09",
-     "last_contract": "2026-09-03",
+     "last_contract": "2026-10-16",
      "sell_status": "selling"
     },
     {
@@ -1783,27 +1747,75 @@
      "road": "領航南路",
      "first_contract": "2024-05-17",
      "last_contract": "2026-05-25",
-     "sell_status": "selling"
+     "sell_status": "stalled"
+    },
+    {
+     "project_name": "新大墨",
+     "builder": "新大建設股份有限公司",
+     "households": 90,
+     "units_sold": 63,
+     "units_unsold": 27,
+     "total_floors": "24",
+     "size_mix": {
+      "small": 0.0,
+      "mid": 0.0,
+      "large": 1.0,
+      "n": 63,
+      "source": "project"
+     },
+     "presale_price": {
+      "n": 63,
+      "median": 59.52,
+      "p25": 57.73,
+      "p75": 65.78
+     },
+     "permit_date_roc": "1121229",
+     "first_registration_date_roc": null,
+     "handover_quarter": "2027Q1~2027Q4",
+     "handover_status": "estimated_overdue",
+     "handover_schedule": [
+      {
+       "quarter": "2027Q1",
+       "weight": 0.25
+      },
+      {
+       "quarter": "2027Q2",
+       "weight": 0.25
+      },
+      {
+       "quarter": "2027Q3",
+       "weight": 0.25
+      },
+      {
+       "quarter": "2027Q4",
+       "weight": 0.25
+      }
+     ],
+     "conflict_note": null,
+     "road": "青商路",
+     "first_contract": "2024-04-20",
+     "last_contract": "2025-10-29",
+     "sell_status": "stalled"
     },
     {
      "project_name": "中麗若隱",
      "builder": "中麗建設股份有限公司",
      "households": 53,
-     "units_sold": 14,
-     "units_unsold": 39,
+     "units_sold": 15,
+     "units_unsold": 38,
      "total_floors": "14",
      "size_mix": {
       "small": 0.0,
       "mid": 1.0,
       "large": 0.0,
-      "n": 14,
+      "n": 15,
       "source": "project"
      },
      "presale_price": {
-      "n": 12,
-      "median": 56.64,
-      "p25": 55.91,
-      "p75": 57.03
+      "n": 13,
+      "median": 56.46,
+      "p25": 55.83,
+      "p75": 56.92
      },
      "permit_date_roc": "1120912",
      "first_registration_date_roc": null,
@@ -1830,7 +1842,7 @@
      "conflict_note": null,
      "road": "高鐵南路",
      "first_contract": "2024-08-31",
-     "last_contract": "2026-08-26",
+     "last_contract": "2026-10-18",
      "sell_status": "selling"
     },
     {
@@ -1841,9 +1853,9 @@
      "units_unsold": 81,
      "total_floors": null,
      "size_mix": {
-      "small": 0.501,
-      "mid": 0.4087,
-      "large": 0.0904,
+      "small": 0.5016,
+      "mid": 0.4084,
+      "large": 0.09,
       "n": 0,
       "source": "qingpu_fallback"
      },
@@ -1973,9 +1985,9 @@
      "units_unsold": 30,
      "total_floors": null,
      "size_mix": {
-      "small": 0.501,
-      "mid": 0.4087,
-      "large": 0.0904,
+      "small": 0.5016,
+      "mid": 0.4084,
+      "large": 0.09,
       "n": 0,
       "source": "qingpu_fallback"
      },
@@ -2005,14 +2017,14 @@
      "project_name": "臥墨池",
      "builder": "旺坤建設股份有限公司   負責人:劉詩筠",
      "households": 134,
-     "units_sold": 67,
-     "units_unsold": 67,
+     "units_sold": 68,
+     "units_unsold": 66,
      "total_floors": "9",
      "size_mix": {
-      "small": 0.4627,
-      "mid": 0.5373,
+      "small": 0.4706,
+      "mid": 0.5294,
       "large": 0.0,
-      "n": 67,
+      "n": 68,
       "source": "project"
      },
      "presale_price": {
@@ -2034,27 +2046,27 @@
      "conflict_note": null,
      "road": "領航北路",
      "first_contract": "2024-12-11",
-     "last_contract": "2026-09-18",
+     "last_contract": "2026-10-05",
      "sell_status": "selling"
     },
     {
      "project_name": "宜誠泱",
      "builder": "華曜建設股份有限公司",
      "households": 130,
-     "units_sold": 56,
-     "units_unsold": 74,
+     "units_sold": 60,
+     "units_unsold": 70,
      "total_floors": "14",
      "size_mix": {
-      "small": 0.1964,
-      "mid": 0.8036,
+      "small": 0.2167,
+      "mid": 0.7833,
       "large": 0.0,
-      "n": 56,
+      "n": 60,
       "source": "project"
      },
      "presale_price": {
-      "n": 56,
+      "n": 60,
       "median": 60.47,
-      "p25": 58.66,
+      "p25": 58.77,
       "p75": 61.91
      },
      "permit_date_roc": "1130904",
@@ -2070,28 +2082,28 @@
      "conflict_note": null,
      "road": "領航南路",
      "first_contract": "2025-03-01",
-     "last_contract": "2026-09-15",
+     "last_contract": "2026-10-19",
      "sell_status": "selling"
     },
     {
      "project_name": "威均天璽",
      "builder": "威旺建設有限公司 負責人:陳滄潮",
      "households": 206,
-     "units_sold": 34,
-     "units_unsold": 172,
+     "units_sold": 37,
+     "units_unsold": 169,
      "total_floors": "18",
      "size_mix": {
-      "small": 0.3824,
-      "mid": 0.6176,
+      "small": 0.3784,
+      "mid": 0.6216,
       "large": 0.0,
-      "n": 34,
+      "n": 37,
       "source": "project"
      },
      "presale_price": {
-      "n": 34,
-      "median": 68.19,
-      "p25": 66.9,
-      "p75": 70.54
+      "n": 35,
+      "median": 67.98,
+      "p25": 66.78,
+      "p75": 70.36
      },
      "permit_date_roc": "1131224",
      "first_registration_date_roc": null,
@@ -2106,7 +2118,7 @@
      "conflict_note": null,
      "road": "領航北路",
      "first_contract": "2025-03-05",
-     "last_contract": "2026-06-06",
+     "last_contract": "2026-10-16",
      "sell_status": "selling"
     },
     {
@@ -2117,9 +2129,9 @@
      "units_unsold": 76,
      "total_floors": "14",
      "size_mix": {
-      "small": 0.501,
-      "mid": 0.4087,
-      "large": 0.0904,
+      "small": 0.5016,
+      "mid": 0.4084,
+      "large": 0.09,
       "n": 2,
       "source": "qingpu_fallback"
      },
@@ -2153,9 +2165,9 @@
      "units_unsold": 87,
      "total_floors": null,
      "size_mix": {
-      "small": 0.501,
-      "mid": 0.4087,
-      "large": 0.0904,
+      "small": 0.5016,
+      "mid": 0.4084,
+      "large": 0.09,
       "n": 0,
       "source": "qingpu_fallback"
      },
@@ -2189,9 +2201,9 @@
      "units_unsold": 341,
      "total_floors": null,
      "size_mix": {
-      "small": 0.501,
-      "mid": 0.4087,
-      "large": 0.0904,
+      "small": 0.5016,
+      "mid": 0.4084,
+      "large": 0.09,
       "n": 0,
       "source": "qingpu_fallback"
      },
@@ -2221,21 +2233,21 @@
      "project_name": "昭揚.青埔",
      "builder": "昭揚開發股份有限公司   負責人: 王愛國",
      "households": 158,
-     "units_sold": 73,
-     "units_unsold": 85,
+     "units_sold": 95,
+     "units_unsold": 63,
      "total_floors": "15",
      "size_mix": {
-      "small": 0.6575,
-      "mid": 0.3425,
+      "small": 0.7053,
+      "mid": 0.2947,
       "large": 0.0,
-      "n": 73,
+      "n": 95,
       "source": "project"
      },
      "presale_price": {
-      "n": 73,
-      "median": 60.5,
-      "p25": 59.66,
-      "p75": 61.69
+      "n": 95,
+      "median": 60.24,
+      "p25": 59.52,
+      "p75": 61.59
      },
      "permit_date_roc": "1150618",
      "first_registration_date_roc": null,
@@ -2250,15 +2262,51 @@
      "conflict_note": null,
      "road": "高鐵站前西路",
      "first_contract": "2026-08-10",
-     "last_contract": "2026-09-19",
+     "last_contract": "2026-10-20",
      "sell_status": "selling"
+    },
+    {
+     "project_name": "大亮富鈺",
+     "builder": "大亮建築股份有限公司 負責人：楊金和",
+     "households": 48,
+     "units_sold": 0,
+     "units_unsold": 48,
+     "total_floors": null,
+     "size_mix": {
+      "small": 0.5016,
+      "mid": 0.4084,
+      "large": 0.09,
+      "n": 0,
+      "source": "qingpu_fallback"
+     },
+     "presale_price": {
+      "n": 0,
+      "median": null,
+      "p25": null,
+      "p75": null
+     },
+     "permit_date_roc": "1150907",
+     "first_registration_date_roc": null,
+     "handover_quarter": "2029Q3",
+     "handover_status": "estimated",
+     "handover_schedule": [
+      {
+       "quarter": "2029Q3",
+       "weight": 1.0
+      }
+     ],
+     "conflict_note": null,
+     "road": "致遠一路",
+     "first_contract": null,
+     "last_contract": null,
+     "sell_status": "stalled"
     }
    ],
-   "total_projects": 53,
+   "total_projects": 54,
    "qingpu_size_mix_fallback": {
-    "small": 0.501,
-    "mid": 0.4087,
-    "large": 0.0904
+    "small": 0.5016,
+    "mid": 0.4084,
+    "large": 0.09
    }
   },
   "newhouse_591_crosscheck": [
@@ -2275,10 +2323,19 @@
     "build_name": "閣美學",
     "addr_number": "青埔二街181號",
     "status": 2,
-    "price": "60~64",
+    "price": 60,
     "open_sell_year_month": "",
     "sale_status": 2,
     "matched_b_project": "閣美學"
+   },
+   {
+    "build_name": "昭揚.青埔",
+    "addr_number": "高鐵站前西路二段、青溪路一段",
+    "status": 2,
+    "price": 65,
+    "open_sell_year_month": "",
+    "sale_status": 2,
+    "matched_b_project": "昭揚.青埔"
    },
    {
     "build_name": "建築師的家-青埔新象",
@@ -2297,15 +2354,6 @@
     "open_sell_year_month": "",
     "sale_status": 2,
     "matched_b_project": "新大墨"
-   },
-   {
-    "build_name": "昭揚.青埔",
-    "addr_number": "高鐵站前西路二段、青溪路一段",
-    "status": 2,
-    "price": 65,
-    "open_sell_year_month": "",
-    "sale_status": 2,
-    "matched_b_project": "昭揚.青埔"
    },
    {
     "build_name": "青埔轉個彎-透天區",
@@ -2498,7 +2546,7 @@
    }
   ],
   "unsold": {
-   "total_unsold": 1664,
+   "total_unsold": 1677,
    "still_selling_window_months": 6,
    "rows": [
     {
@@ -2510,22 +2558,22 @@
     },
     {
      "project_name": "力璞翔-豐禾",
-     "units_unsold": 187,
+     "units_unsold": 185,
      "sell_status": "selling",
-     "last_contract": "2026-09-04",
+     "last_contract": "2026-10-10",
      "road": "高鐵南路"
     },
     {
      "project_name": "威均天璽",
-     "units_unsold": 172,
+     "units_unsold": 169,
      "sell_status": "selling",
-     "last_contract": "2026-06-06",
+     "last_contract": "2026-10-16",
      "road": "領航北路"
     },
     {
      "project_name": "聯上光域",
      "units_unsold": 160,
-     "sell_status": "selling",
+     "sell_status": "stalled",
      "last_contract": "2026-05-25",
      "road": "領航南路"
     },
@@ -2544,13 +2592,6 @@
      "road": "青埔十街與青松街附近"
     },
     {
-     "project_name": "昭揚.青埔",
-     "units_unsold": 85,
-     "sell_status": "selling",
-     "last_contract": "2026-09-19",
-     "road": "高鐵站前西路"
-    },
-    {
      "project_name": "皇普賦隱",
      "units_unsold": 81,
      "sell_status": "stalled",
@@ -2566,17 +2607,24 @@
     },
     {
      "project_name": "宜誠泱",
-     "units_unsold": 74,
+     "units_unsold": 70,
      "sell_status": "selling",
-     "last_contract": "2026-09-15",
+     "last_contract": "2026-10-19",
      "road": "領航南路"
     },
     {
      "project_name": "臥墨池",
-     "units_unsold": 67,
+     "units_unsold": 66,
      "sell_status": "selling",
-     "last_contract": "2026-09-18",
+     "last_contract": "2026-10-05",
      "road": "領航北路"
+    },
+    {
+     "project_name": "昭揚.青埔",
+     "units_unsold": 63,
+     "sell_status": "selling",
+     "last_contract": "2026-10-20",
+     "road": "高鐵站前西路"
     },
     {
      "project_name": "威均帝璽",
@@ -2593,10 +2641,17 @@
      "road": "領航南路"
     },
     {
+     "project_name": "大亮富鈺",
+     "units_unsold": 48,
+     "sell_status": "stalled",
+     "last_contract": null,
+     "road": "致遠一路"
+    },
+    {
      "project_name": "中麗若隱",
-     "units_unsold": 39,
+     "units_unsold": 38,
      "sell_status": "selling",
-     "last_contract": "2026-08-26",
+     "last_contract": "2026-10-18",
      "road": "高鐵南路"
     },
     {
@@ -2622,9 +2677,9 @@
     },
     {
      "project_name": "和發水慕白",
-     "units_unsold": 7,
+     "units_unsold": 5,
      "sell_status": "selling",
-     "last_contract": "2026-09-03",
+     "last_contract": "2026-10-16",
      "road": "領航南路一段文發路口"
     },
     {
@@ -2635,8 +2690,8 @@
      "road": "領航南路"
     }
    ],
-   "n_selling": 10,
-   "n_stalled": 9
+   "n_selling": 9,
+   "n_stalled": 11
   },
   "release_rate": {
    "rows": [
@@ -2648,17 +2703,10 @@
      "handover_date": "2025-12-29"
     },
     {
-     "project_name": "亞昕喜徠登",
-     "units_sold": 555,
-     "active_591_units": 30,
-     "release_rate": 0.0541,
-     "handover_date": "2025-11-24"
-    },
-    {
      "project_name": "樺龍青蔦",
      "units_sold": 193,
-     "active_591_units": 0,
-     "release_rate": 0.0,
+     "active_591_units": 5,
+     "release_rate": 0.0259,
      "handover_date": "2026-09-16"
     },
     {
@@ -2671,8 +2719,8 @@
     {
      "project_name": "桃大詠",
      "units_sold": 284,
-     "active_591_units": 2,
-     "release_rate": 0.007,
+     "active_591_units": 7,
+     "release_rate": 0.0246,
      "handover_date": "2026-10-08"
     },
     {
@@ -2685,22 +2733,22 @@
     {
      "project_name": "遠雄仰森",
      "units_sold": 546,
-     "active_591_units": 37,
-     "release_rate": 0.0678,
+     "active_591_units": 38,
+     "release_rate": 0.0696,
      "handover_date": "2026-06-01"
     },
     {
      "project_name": "美術水公園",
      "units_sold": 402,
-     "active_591_units": 36,
-     "release_rate": 0.0896,
+     "active_591_units": 25,
+     "release_rate": 0.0622,
      "handover_date": "2025-12-30"
     },
     {
      "project_name": "寶億蒔尚",
      "units_sold": 46,
-     "active_591_units": 5,
-     "release_rate": 0.1087,
+     "active_591_units": 2,
+     "release_rate": 0.0435,
      "handover_date": "2026-02-09"
     }
    ],
@@ -2736,8 +2784,8 @@
     {
      "project_name": "麗江星漾",
      "units_sold": 144,
-     "active_591_units": 4,
-     "release_rate": 0.0278,
+     "active_591_units": 2,
+     "release_rate": 0.0139,
      "handover_date": "2025-08-26"
     },
     {
@@ -2757,8 +2805,8 @@
     {
      "project_name": "亞昕喜徠登",
      "units_sold": 555,
-     "active_591_units": 30,
-     "release_rate": 0.0541,
+     "active_591_units": 29,
+     "release_rate": 0.0523,
      "handover_date": "2025-11-24"
     },
     {
@@ -2771,8 +2819,8 @@
     {
      "project_name": "宜雄大名鑄",
      "units_sold": 5,
-     "active_591_units": 1,
-     "release_rate": 0.2,
+     "active_591_units": 3,
+     "release_rate": 0.6,
      "handover_date": "2022-05-04"
     },
     {
@@ -2785,8 +2833,8 @@
     {
      "project_name": "嘉鼎綻",
      "units_sold": 71,
-     "active_591_units": 12,
-     "release_rate": 0.169,
+     "active_591_units": 10,
+     "release_rate": 0.1408,
      "handover_date": "2025-03-27"
     },
     {
@@ -2806,8 +2854,8 @@
     {
      "project_name": "樺龍青蔦",
      "units_sold": 193,
-     "active_591_units": 0,
-     "release_rate": 0.0,
+     "active_591_units": 5,
+     "release_rate": 0.0259,
      "handover_date": "2026-09-16"
     },
     {
@@ -2827,22 +2875,22 @@
     {
      "project_name": "桃大真",
      "units_sold": 50,
-     "active_591_units": 7,
-     "release_rate": 0.14,
+     "active_591_units": 8,
+     "release_rate": 0.16,
      "handover_date": "2025-09-18"
     },
     {
      "project_name": "樺龍潮+2",
      "units_sold": 68,
-     "active_591_units": 0,
-     "release_rate": 0.0,
+     "active_591_units": 1,
+     "release_rate": 0.0147,
      "handover_date": "2024-05-28"
     },
     {
      "project_name": "詠勝欣宇",
      "units_sold": 95,
-     "active_591_units": 7,
-     "release_rate": 0.0737,
+     "active_591_units": 8,
+     "release_rate": 0.0842,
      "handover_date": "2025-10-23"
     },
     {
@@ -2855,29 +2903,29 @@
     {
      "project_name": "菁美學",
      "units_sold": 94,
-     "active_591_units": 7,
-     "release_rate": 0.0745,
+     "active_591_units": 8,
+     "release_rate": 0.0851,
      "handover_date": "2024-04-01"
     },
     {
      "project_name": "桃大詠",
      "units_sold": 284,
-     "active_591_units": 2,
-     "release_rate": 0.007,
+     "active_591_units": 7,
+     "release_rate": 0.0246,
      "handover_date": "2026-10-08"
     },
     {
      "project_name": "皇普園首之道",
      "units_sold": 357,
-     "active_591_units": 7,
-     "release_rate": 0.0196,
+     "active_591_units": 11,
+     "release_rate": 0.0308,
      "handover_date": "2024-12-06"
     },
     {
      "project_name": "和發自由之丘",
      "units_sold": 91,
-     "active_591_units": 5,
-     "release_rate": 0.0549,
+     "active_591_units": 6,
+     "release_rate": 0.0659,
      "handover_date": "2025-02-04"
     },
     {
@@ -2890,36 +2938,36 @@
     {
      "project_name": "遠雄仰森",
      "units_sold": 546,
-     "active_591_units": 37,
-     "release_rate": 0.0678,
+     "active_591_units": 38,
+     "release_rate": 0.0696,
      "handover_date": "2026-06-01"
     },
     {
      "project_name": "鴻築馥麗",
      "units_sold": 110,
-     "active_591_units": 5,
-     "release_rate": 0.0455,
+     "active_591_units": 4,
+     "release_rate": 0.0364,
      "handover_date": "2024-11-04"
     },
     {
      "project_name": "美術水公園",
      "units_sold": 402,
-     "active_591_units": 36,
-     "release_rate": 0.0896,
+     "active_591_units": 25,
+     "release_rate": 0.0622,
      "handover_date": "2025-12-30"
     },
     {
      "project_name": "寶億蒔尚",
      "units_sold": 46,
-     "active_591_units": 5,
-     "release_rate": 0.1087,
+     "active_591_units": 2,
+     "release_rate": 0.0435,
      "handover_date": "2026-02-09"
     },
     {
      "project_name": "閣美學",
      "units_sold": 53,
-     "active_591_units": 6,
-     "release_rate": 0.1132,
+     "active_591_units": 12,
+     "release_rate": 0.2264,
      "handover_date": "2025-10-09"
     },
     {
@@ -2930,105 +2978,105 @@
      "handover_date": "2025-02-27"
     }
    ],
-   "median": 0.0541,
-   "p25": 0.0,
-   "p75": 0.069,
-   "n": 9,
+   "median": 0.0347,
+   "p25": 0.0185,
+   "p75": 0.0639,
+   "n": 8,
    "future_quarters": [
     {
      "quarter": "2026Q4",
-     "units_handover": 386.0,
-     "new_listings_mid": 44.5,
-     "new_listings_lo": 25.8,
-     "new_listings_hi": 49.7,
+     "units_handover": 296.0,
+     "new_listings_mid": 28.9,
+     "new_listings_lo": 24.2,
+     "new_listings_hi": 37.1,
      "new_listings_by_size": {
       "small": 7.14,
-      "mid": 5.02,
-      "large": 32.36
+      "mid": 5.0,
+      "large": 16.72
      }
     },
     {
      "quarter": "2027Q1",
-     "units_handover": 657.0,
-     "new_listings_mid": 120.7,
-     "new_listings_lo": 101.6,
-     "new_listings_hi": 126.0,
+     "units_handover": 679.5,
+     "new_listings_mid": 108.8,
+     "new_listings_lo": 102.7,
+     "new_listings_hi": 119.6,
      "new_listings_by_size": {
-      "small": 50.86,
-      "mid": 49.62,
-      "large": 20.28
+      "small": 29.0,
+      "mid": 64.5,
+      "large": 15.28
      }
     },
     {
      "quarter": "2027Q2",
-     "units_handover": 712.0,
-     "new_listings_mid": 174.5,
-     "new_listings_lo": 146.8,
-     "new_listings_hi": 182.2,
+     "units_handover": 734.5,
+     "new_listings_mid": 160.9,
+     "new_listings_lo": 152.3,
+     "new_listings_hi": 176.4,
      "new_listings_by_size": {
-      "small": 75.89,
-      "mid": 76.52,
-      "large": 22.12
+      "small": 52.69,
+      "mid": 89.41,
+      "large": 18.78
      }
     },
     {
      "quarter": "2027Q3",
-     "units_handover": 725.0,
-     "new_listings_mid": 224.9,
-     "new_listings_lo": 199.6,
-     "new_listings_hi": 231.9,
+     "units_handover": 747.5,
+     "new_listings_mid": 212.6,
+     "new_listings_lo": 204.6,
+     "new_listings_hi": 226.9,
      "new_listings_by_size": {
-      "small": 93.57,
-      "mid": 111.92,
-      "large": 19.43
+      "small": 71.4,
+      "mid": 123.46,
+      "large": 17.74
      }
     },
     {
      "quarter": "2027Q4",
-     "units_handover": 745.0,
-     "new_listings_mid": 301.6,
-     "new_listings_lo": 281.0,
-     "new_listings_hi": 307.3,
+     "units_handover": 767.5,
+     "new_listings_mid": 298.4,
+     "new_listings_lo": 291.9,
+     "new_listings_hi": 310.1,
      "new_listings_by_size": {
-      "small": 131.29,
-      "mid": 157.68,
-      "large": 12.63
+      "small": 109.14,
+      "mid": 169.91,
+      "large": 19.33
      }
     },
     {
      "quarter": "2028Q1",
      "units_handover": 428.0,
-     "new_listings_mid": 312.1,
-     "new_listings_lo": 312.1,
-     "new_listings_hi": 312.1,
+     "new_listings_mid": 314.6,
+     "new_listings_lo": 314.6,
+     "new_listings_hi": 314.6,
      "new_listings_by_size": {
-      "small": 140.66,
-      "mid": 155.77,
-      "large": 15.71
+      "small": 140.47,
+      "mid": 153.56,
+      "large": 20.6
      }
     },
     {
      "quarter": "2028Q2",
      "units_handover": 0,
-     "new_listings_mid": 262.5,
-     "new_listings_lo": 262.5,
-     "new_listings_hi": 262.5,
+     "new_listings_mid": 263.5,
+     "new_listings_lo": 263.5,
+     "new_listings_hi": 263.5,
      "new_listings_by_size": {
-      "small": 117.48,
-      "mid": 131.22,
-      "large": 13.82
+      "small": 117.28,
+      "mid": 129.15,
+      "large": 17.06
      }
     },
     {
      "quarter": "2028Q3",
      "units_handover": 0,
-     "new_listings_mid": 198.1,
-     "new_listings_lo": 198.1,
-     "new_listings_hi": 198.1,
+     "new_listings_mid": 198.9,
+     "new_listings_lo": 198.9,
+     "new_listings_hi": 198.9,
      "new_listings_by_size": {
-      "small": 92.83,
-      "mid": 92.7,
-      "large": 12.6
+      "small": 92.46,
+      "mid": 92.22,
+      "large": 14.2
      }
     }
    ]
@@ -3037,183 +3085,213 @@
    "by_community": [
     {
      "community_name": "遠雄仰森",
-     "n": 37,
-     "median_adj_unitprice": 60.5
-    },
-    {
-     "community_name": "美術水公園",
-     "n": 36,
-     "median_adj_unitprice": 57.36
-    },
-    {
-     "community_name": "亞昕喜徠登",
-     "n": 30,
-     "median_adj_unitprice": 61.82
-    },
-    {
-     "community_name": "站前新鋭",
-     "n": 27,
-     "median_adj_unitprice": 68.6
+     "n": 38,
+     "median_adj_unitprice": 60.3
     },
     {
      "community_name": "威均帝璽",
-     "n": 26,
-     "median_adj_unitprice": 66.4
+     "n": 31,
+     "median_adj_unitprice": 66.5
+    },
+    {
+     "community_name": "亞昕喜徠登",
+     "n": 29,
+     "median_adj_unitprice": 62.7
+    },
+    {
+     "community_name": "美術水公園",
+     "n": 25,
+     "median_adj_unitprice": 57.43
+    },
+    {
+     "community_name": "站前新鋭",
+     "n": 23,
+     "median_adj_unitprice": 69.4
     },
     {
      "community_name": "潤隆國家大院",
-     "n": 21,
-     "median_adj_unitprice": 63.7
+     "n": 19,
+     "median_adj_unitprice": 63.39
     },
     {
      "community_name": "冠德青璞匯",
-     "n": 20,
-     "median_adj_unitprice": 63.0
+     "n": 18,
+     "median_adj_unitprice": 61.4
     },
     {
      "community_name": "站前A+",
-     "n": 12,
-     "median_adj_unitprice": 56.6
+     "n": 13,
+     "median_adj_unitprice": 56.8
     },
     {
      "community_name": "竹風青庭",
      "n": 12,
-     "median_adj_unitprice": 56.3
+     "median_adj_unitprice": 55.45
     },
     {
-     "community_name": "嘉鼎綻",
+     "community_name": "閣美學",
      "n": 12,
-     "median_adj_unitprice": 68.3
-    },
-    {
-     "community_name": "聯上3Q",
-     "n": 11,
-     "median_adj_unitprice": 58.3
-    },
-    {
-     "community_name": "威均天翔",
-     "n": 8,
-     "median_adj_unitprice": 54.4
-    },
-    {
-     "community_name": "玖都森學園",
-     "n": 8,
-     "median_adj_unitprice": 52.25
-    },
-    {
-     "community_name": "國璽苑",
-     "n": 8,
-     "median_adj_unitprice": 55.0
-    },
-    {
-     "community_name": "世界CBD大廈",
-     "n": 8,
-     "median_adj_unitprice": 47.75
-    },
-    {
-     "community_name": "桃大真",
-     "n": 7,
-     "median_adj_unitprice": 74.8
+     "median_adj_unitprice": 56.7
     },
     {
      "community_name": "寶徠花園",
-     "n": 7,
-     "median_adj_unitprice": 61.5
+     "n": 11,
+     "median_adj_unitprice": 60.3
     },
     {
      "community_name": "皇普園首之道",
+     "n": 11,
+     "median_adj_unitprice": 62.3
+    },
+    {
+     "community_name": "威均天翔",
+     "n": 11,
+     "median_adj_unitprice": 54.0
+    },
+    {
+     "community_name": "玖都森學園",
+     "n": 10,
+     "median_adj_unitprice": 53.0
+    },
+    {
+     "community_name": "嘉鼎綻",
+     "n": 10,
+     "median_adj_unitprice": 66.8
+    },
+    {
+     "community_name": "聯上3Q",
+     "n": 9,
+     "median_adj_unitprice": 58.3
+    },
+    {
+     "community_name": "宜誠青埔市二期",
+     "n": 9,
+     "median_adj_unitprice": 41.7
+    },
+    {
+     "community_name": "寶台未來",
+     "n": 9,
+     "median_adj_unitprice": 54.5
+    },
+    {
+     "community_name": "日勝新京站",
+     "n": 9,
+     "median_adj_unitprice": 79.9
+    },
+    {
+     "community_name": "菁美學",
+     "n": 8,
+     "median_adj_unitprice": 55.25
+    },
+    {
+     "community_name": "禾林RICH ONE",
+     "n": 8,
+     "median_adj_unitprice": 68.4
+    },
+    {
+     "community_name": "宏普光年世界館",
+     "n": 8,
+     "median_adj_unitprice": 53.02
+    },
+    {
+     "community_name": "詠勝欣宇",
+     "n": 8,
+     "median_adj_unitprice": 59.25
+    },
+    {
+     "community_name": "桃大真",
+     "n": 8,
+     "median_adj_unitprice": 73.95
+    },
+    {
+     "community_name": "w站前",
+     "n": 8,
+     "median_adj_unitprice": 69.86
+    },
+    {
+     "community_name": "鉅陞英倫花園",
      "n": 7,
-     "median_adj_unitprice": 61.9
+     "median_adj_unitprice": 56.3
     },
     {
      "community_name": "成家大璽",
      "n": 7,
-     "median_adj_unitprice": 55.2
+     "median_adj_unitprice": 54.5
+    },
+    {
+     "community_name": "國璽苑",
+     "n": 7,
+     "median_adj_unitprice": 54.8
+    },
+    {
+     "community_name": "桃大詠",
+     "n": 7,
+     "median_adj_unitprice": 71.0
     },
     {
      "community_name": "宏普画時代3-時晴苑",
-     "n": 7,
-     "median_adj_unitprice": 62.8
-    },
-    {
-     "community_name": "菁美學",
-     "n": 7,
-     "median_adj_unitprice": 55.8
-    },
-    {
-     "community_name": "國家苑",
-     "n": 7,
-     "median_adj_unitprice": 50.4
-    },
-    {
-     "community_name": "日勝新京站",
-     "n": 7,
-     "median_adj_unitprice": 80.0
-    },
-    {
-     "community_name": "詠勝欣宇",
-     "n": 7,
-     "median_adj_unitprice": 60.01
-    },
-    {
-     "community_name": "禾林RICH ONE",
      "n": 6,
-     "median_adj_unitprice": 69.5
-    },
-    {
-     "community_name": "青朗大樓區",
-     "n": 6,
-     "median_adj_unitprice": 55.6
-    },
-    {
-     "community_name": "宏普光年",
-     "n": 6,
-     "median_adj_unitprice": 51.6
+     "median_adj_unitprice": 62.44
     },
     {
      "community_name": "良茂詠恆-詠美館",
      "n": 6,
-     "median_adj_unitprice": 64.91
+     "median_adj_unitprice": 65.45
     },
     {
-     "community_name": "宏普光年世界館",
+     "community_name": "太睿泰極",
      "n": 6,
-     "median_adj_unitprice": 52.2
+     "median_adj_unitprice": 55.18
     },
     {
-     "community_name": "宜誠青埔市二期",
+     "community_name": "櫻花緻",
      "n": 6,
-     "median_adj_unitprice": 41.8
-    },
-    {
-     "community_name": "閣美學",
-     "n": 6,
-     "median_adj_unitprice": 57.48
-    },
-    {
-     "community_name": "世界MRT",
-     "n": 5,
-     "median_adj_unitprice": 37.7
-    },
-    {
-     "community_name": "w站前",
-     "n": 5,
-     "median_adj_unitprice": 68.32
-    },
-    {
-     "community_name": "捷寶雲品",
-     "n": 5,
-     "median_adj_unitprice": 59.1
-    },
-    {
-     "community_name": "太子馥2",
-     "n": 5,
-     "median_adj_unitprice": 52.2
+     "median_adj_unitprice": 56.8
     },
     {
      "community_name": "上城捷境",
+     "n": 6,
+     "median_adj_unitprice": 40.45
+    },
+    {
+     "community_name": "世界CBD大廈",
+     "n": 6,
+     "median_adj_unitprice": 47.8
+    },
+    {
+     "community_name": "和發自由之丘",
+     "n": 6,
+     "median_adj_unitprice": 57.2
+    },
+    {
+     "community_name": "宏普画時代-時尚苑",
+     "n": 6,
+     "median_adj_unitprice": 62.02
+    },
+    {
+     "community_name": "新世紀特區",
+     "n": 6,
+     "median_adj_unitprice": 41.55
+    },
+    {
+     "community_name": "鉅陞永麗花園",
      "n": 5,
-     "median_adj_unitprice": 36.5
+     "median_adj_unitprice": 68.8
+    },
+    {
+     "community_name": "宜雄耑鑄",
+     "n": 5,
+     "median_adj_unitprice": 61.4
+    },
+    {
+     "community_name": "宏普光年",
+     "n": 5,
+     "median_adj_unitprice": 51.8
+    },
+    {
+     "community_name": "國家苑",
+     "n": 5,
+     "median_adj_unitprice": 50.4
     },
     {
      "community_name": "偉築新豐洲",
@@ -3221,39 +3299,9 @@
      "median_adj_unitprice": 53.5
     },
     {
-     "community_name": "佳瑞M+",
+     "community_name": "青朗大樓區",
      "n": 5,
-     "median_adj_unitprice": 42.7
-    },
-    {
-     "community_name": "寶億蒔尚",
-     "n": 5,
-     "median_adj_unitprice": 50.0
-    },
-    {
-     "community_name": "宏普画時代-時尚苑",
-     "n": 5,
-     "median_adj_unitprice": 61.3
-    },
-    {
-     "community_name": "威均峰澤",
-     "n": 5,
-     "median_adj_unitprice": 68.0
-    },
-    {
-     "community_name": "和發自由之丘",
-     "n": 5,
-     "median_adj_unitprice": 57.4
-    },
-    {
-     "community_name": "鴻築馥麗",
-     "n": 5,
-     "median_adj_unitprice": 61.6
-    },
-    {
-     "community_name": "宜雄耑鑄",
-     "n": 5,
-     "median_adj_unitprice": 65.4
+     "median_adj_unitprice": 55.2
     },
     {
      "community_name": "育嘉京品NO.1",
@@ -3261,34 +3309,19 @@
      "median_adj_unitprice": 42.27
     },
     {
-     "community_name": "城市首席",
-     "n": 4,
-     "median_adj_unitprice": 34.55
+     "community_name": "樺龍青蔦",
+     "n": 5,
+     "median_adj_unitprice": 65.3
     },
     {
      "community_name": "東京線上",
      "n": 4,
-     "median_adj_unitprice": 43.5
+     "median_adj_unitprice": 39.3
     },
     {
-     "community_name": "鉅陞永麗花園",
+     "community_name": "青城之戀",
      "n": 4,
-     "median_adj_unitprice": 68.5
-    },
-    {
-     "community_name": "國峰苑",
-     "n": 4,
-     "median_adj_unitprice": 63.05
-    },
-    {
-     "community_name": "宜雄湛",
-     "n": 4,
-     "median_adj_unitprice": 65.85
-    },
-    {
-     "community_name": "新世紀特區",
-     "n": 4,
-     "median_adj_unitprice": 43.5
+     "median_adj_unitprice": 44.87
     },
     {
      "community_name": "璞園那山階",
@@ -3296,79 +3329,79 @@
      "median_adj_unitprice": 71.55
     },
     {
-     "community_name": "櫻花緻",
+     "community_name": "富宇東方悅",
      "n": 4,
-     "median_adj_unitprice": 58.39
+     "median_adj_unitprice": 48.27
     },
     {
-     "community_name": "麗江星漾",
+     "community_name": "太子馥2",
      "n": 4,
-     "median_adj_unitprice": 58.05
-    },
-    {
-     "community_name": "太睿泰極",
-     "n": 4,
-     "median_adj_unitprice": 52.65
+     "median_adj_unitprice": 51.95
     },
     {
      "community_name": "城市勳章",
      "n": 4,
-     "median_adj_unitprice": 40.5
+     "median_adj_unitprice": 41.1
     },
     {
-     "community_name": "富宇東方悅",
-     "n": 3,
-     "median_adj_unitprice": 45.2
+     "community_name": "宜雄湛",
+     "n": 4,
+     "median_adj_unitprice": 67.2
     },
     {
-     "community_name": "京懋華爾道夫",
-     "n": 3,
-     "median_adj_unitprice": 67.6
+     "community_name": "新幹線二期",
+     "n": 4,
+     "median_adj_unitprice": 37.16
     },
     {
-     "community_name": "新潤明日禾禾",
-     "n": 3,
-     "median_adj_unitprice": 46.7
+     "community_name": "一品閣",
+     "n": 4,
+     "median_adj_unitprice": 73.25
     },
     {
-     "community_name": "宜誠世界極",
-     "n": 3,
-     "median_adj_unitprice": 64.4
+     "community_name": "國際高鐵華爾街特區",
+     "n": 4,
+     "median_adj_unitprice": 42.3
     },
     {
-     "community_name": "勝旺雲詠",
+     "community_name": "佳瑞M+",
+     "n": 4,
+     "median_adj_unitprice": 41.05
+    },
+    {
+     "community_name": "鴻築馥麗",
+     "n": 4,
+     "median_adj_unitprice": 61.95
+    },
+    {
+     "community_name": "威均峰澤",
      "n": 3,
-     "median_adj_unitprice": 50.9
+     "median_adj_unitprice": 61.5
+    },
+    {
+     "community_name": "國峰苑",
+     "n": 3,
+     "median_adj_unitprice": 53.0
     },
     {
      "community_name": "中麗若隱",
      "n": 3,
-     "median_adj_unitprice": 57.2
+     "median_adj_unitprice": 56.9
     },
     {
-     "community_name": "鉅陞英倫花園",
+     "community_name": "國際金融雙星",
      "n": 3,
-     "median_adj_unitprice": 59.5
+     "median_adj_unitprice": 50.9
+    },
+    {
+     "community_name": "佳瑞盈+",
+     "n": 3,
+     "median_adj_unitprice": 44.0
     },
     {
      "community_name": "聯上世界",
      "n": 3,
-     "median_adj_unitprice": 58.8
-    },
-    {
-     "community_name": "大睦站前首席",
-     "n": 3,
-     "median_adj_unitprice": 52.0
-    },
-    {
-     "community_name": "一品閣",
-     "n": 3,
-     "median_adj_unitprice": 69.8
-    },
-    {
-     "community_name": "青城之戀",
-     "n": 3,
-     "median_adj_unitprice": 43.89
+     "median_adj_unitprice": 53.6
     },
     {
      "community_name": "紐約線上",
@@ -3376,14 +3409,39 @@
      "median_adj_unitprice": 38.0
     },
     {
-     "community_name": "佳瑞盈+",
-     "n": 2,
-     "median_adj_unitprice": 45.5
+     "community_name": "宜誠世界極",
+     "n": 3,
+     "median_adj_unitprice": 64.3
     },
     {
-     "community_name": "中悦栢軒",
+     "community_name": "世界MRT",
+     "n": 3,
+     "median_adj_unitprice": 39.3
+    },
+    {
+     "community_name": "城市首席",
+     "n": 3,
+     "median_adj_unitprice": 32.8
+    },
+    {
+     "community_name": "新潤明日禾禾",
+     "n": 3,
+     "median_adj_unitprice": 46.9
+    },
+    {
+     "community_name": "京懋華爾道夫",
+     "n": 3,
+     "median_adj_unitprice": 67.6
+    },
+    {
+     "community_name": "宜雄大名鑄",
+     "n": 3,
+     "median_adj_unitprice": 57.1
+    },
+    {
+     "community_name": "小森光一期",
      "n": 2,
-     "median_adj_unitprice": 67.15
+     "median_adj_unitprice": 38.4
     },
     {
      "community_name": "帝一莊",
@@ -3391,49 +3449,24 @@
      "median_adj_unitprice": 53.21
     },
     {
-     "community_name": "禾林Rich one 2.0",
+     "community_name": "青城の愛",
      "n": 2,
-     "median_adj_unitprice": 68.8
+     "median_adj_unitprice": 34.61
     },
     {
      "community_name": "鉅陞日和花園",
      "n": 2,
-     "median_adj_unitprice": 62.2
+     "median_adj_unitprice": 65.65
+    },
+    {
+     "community_name": "勝旺雲詠",
+     "n": 2,
+     "median_adj_unitprice": 50.7
     },
     {
      "community_name": "林立寬和",
      "n": 2,
-     "median_adj_unitprice": 56.34
-    },
-    {
-     "community_name": "桃大詠",
-     "n": 2,
-     "median_adj_unitprice": 68.85
-    },
-    {
-     "community_name": "國際高鐵晶站特區",
-     "n": 2,
-     "median_adj_unitprice": 46.15
-    },
-    {
-     "community_name": "宜誠僑峰",
-     "n": 2,
-     "median_adj_unitprice": 50.5
-    },
-    {
-     "community_name": "宜雄國瑭",
-     "n": 2,
-     "median_adj_unitprice": 50.6
-    },
-    {
-     "community_name": "河沐會館",
-     "n": 2,
-     "median_adj_unitprice": 74.1
-    },
-    {
-     "community_name": "領秀公寓",
-     "n": 2,
-     "median_adj_unitprice": 43.6
+     "median_adj_unitprice": 56.5
     },
     {
      "community_name": "海德公園",
@@ -3441,24 +3474,49 @@
      "median_adj_unitprice": 43.85
     },
     {
-     "community_name": "寶台未來",
+     "community_name": "威均建設",
      "n": 2,
-     "median_adj_unitprice": 52.95
+     "median_adj_unitprice": 51.3
+    },
+    {
+     "community_name": "英倫花園",
+     "n": 2,
+     "median_adj_unitprice": 54.0
+    },
+    {
+     "community_name": "一品院",
+     "n": 2,
+     "median_adj_unitprice": 44.7
+    },
+    {
+     "community_name": "宜誠僑峰",
+     "n": 2,
+     "median_adj_unitprice": 49.0
+    },
+    {
+     "community_name": "吉富捷靜Ⅱ",
+     "n": 2,
+     "median_adj_unitprice": 54.2
     },
     {
      "community_name": "大睦森悦",
      "n": 2,
-     "median_adj_unitprice": 52.38
+     "median_adj_unitprice": 51.85
     },
     {
-     "community_name": "城市的遠見",
+     "community_name": "麗江星漾",
      "n": 2,
-     "median_adj_unitprice": 40.45
+     "median_adj_unitprice": 51.95
     },
     {
-     "community_name": "威均京悅",
+     "community_name": "寶億蒔尚",
      "n": 2,
-     "median_adj_unitprice": 61.55
+     "median_adj_unitprice": 53.3
+    },
+    {
+     "community_name": "力璞棧",
+     "n": 2,
+     "median_adj_unitprice": 56.08
     },
     {
      "community_name": "澄園",
@@ -3466,59 +3524,34 @@
      "median_adj_unitprice": 32.49
     },
     {
-     "community_name": "新幹線二期",
+     "community_name": "河沐會館",
      "n": 2,
-     "median_adj_unitprice": 38.28
+     "median_adj_unitprice": 74.0
     },
     {
-     "community_name": "吉富捷靜Ⅱ",
+     "community_name": "樺龍皇居大苑",
      "n": 2,
-     "median_adj_unitprice": 54.79
-    },
-    {
-     "community_name": "小森光一期",
-     "n": 1,
-     "median_adj_unitprice": 38.4
-    },
-    {
-     "community_name": "桃大玥",
-     "n": 1,
-     "median_adj_unitprice": 67.8
-    },
-    {
-     "community_name": "力璞棧",
-     "n": 1,
-     "median_adj_unitprice": 55.8
+     "median_adj_unitprice": 47.15
     },
     {
      "community_name": "合康心上城",
-     "n": 1,
-     "median_adj_unitprice": 57.9
+     "n": 2,
+     "median_adj_unitprice": 58.4
     },
     {
-     "community_name": "太子馥三期",
-     "n": 1,
-     "median_adj_unitprice": 56.35
+     "community_name": "領秀公寓",
+     "n": 2,
+     "median_adj_unitprice": 40.8
     },
     {
-     "community_name": "和發水慕白",
-     "n": 1,
-     "median_adj_unitprice": 53.3
+     "community_name": "國際高鐵晶站特區",
+     "n": 2,
+     "median_adj_unitprice": 46.15
     },
     {
-     "community_name": "一品院",
-     "n": 1,
-     "median_adj_unitprice": 39.6
-    },
-    {
-     "community_name": "宜誠青埔市",
-     "n": 1,
-     "median_adj_unitprice": 38.4
-    },
-    {
-     "community_name": "國際金融雙星",
-     "n": 1,
-     "median_adj_unitprice": 50.9
+     "community_name": "聯上光域",
+     "n": 2,
+     "median_adj_unitprice": 69.5
     },
     {
      "community_name": "青埔八苑",
@@ -3526,9 +3559,19 @@
      "median_adj_unitprice": 51.06
     },
     {
-     "community_name": "布拉格水立方壹期",
+     "community_name": "太子馥三期",
      "n": 1,
-     "median_adj_unitprice": 45.7
+     "median_adj_unitprice": 56.35
+    },
+    {
+     "community_name": "桃大玥",
+     "n": 1,
+     "median_adj_unitprice": 67.8
+    },
+    {
+     "community_name": "和發水慕白",
+     "n": 1,
+     "median_adj_unitprice": 56.6
     },
     {
      "community_name": "威均君藏",
@@ -3536,79 +3579,29 @@
      "median_adj_unitprice": 57.4
     },
     {
+     "community_name": "中悦栢軒",
+     "n": 1,
+     "median_adj_unitprice": 67.9
+    },
+    {
      "community_name": "華固天圓",
      "n": 1,
      "median_adj_unitprice": 48.5
     },
     {
-     "community_name": "金鉐森PARK",
+     "community_name": "大睦站前首席",
      "n": 1,
-     "median_adj_unitprice": 66.12
-    },
-    {
-     "community_name": "大有仰森",
-     "n": 1,
-     "median_adj_unitprice": 38.3
-    },
-    {
-     "community_name": "民生社區",
-     "n": 1,
-     "median_adj_unitprice": 97.59
-    },
-    {
-     "community_name": "中悦森PLAZA",
-     "n": 1,
-     "median_adj_unitprice": 48.5
-    },
-    {
-     "community_name": "聯上光域",
-     "n": 1,
-     "median_adj_unitprice": 72.6
-    },
-    {
-     "community_name": "高鐵站前路462號",
-     "n": 1,
-     "median_adj_unitprice": 55.4
-    },
-    {
-     "community_name": "國際高鐵捷運首站",
-     "n": 1,
-     "median_adj_unitprice": 38.5
-    },
-    {
-     "community_name": "威均建設",
-     "n": 1,
-     "median_adj_unitprice": 54.0
-    },
-    {
-     "community_name": "新潤國品苑",
-     "n": 1,
-     "median_adj_unitprice": 59.0
-    },
-    {
-     "community_name": "青城の愛",
-     "n": 1,
-     "median_adj_unitprice": 39.59
-    },
-    {
-     "community_name": "宜誠艾美館",
-     "n": 1,
-     "median_adj_unitprice": 57.17
-    },
-    {
-     "community_name": "艾美館",
-     "n": 1,
-     "median_adj_unitprice": 50.8
+     "median_adj_unitprice": 44.1
     },
     {
      "community_name": "高鐵南路一段137號",
      "n": 1,
-     "median_adj_unitprice": 65.7
+     "median_adj_unitprice": 65.6
     },
     {
-     "community_name": "威均雙子星",
+     "community_name": "捷寶雲品",
      "n": 1,
-     "median_adj_unitprice": 38.4
+     "median_adj_unitprice": 61.95
     },
     {
      "community_name": "良茂詠恆-恆美館",
@@ -3618,12 +3611,7 @@
     {
      "community_name": "高鐵站前路406號",
      "n": 1,
-     "median_adj_unitprice": 56.0
-    },
-    {
-     "community_name": "高鐵站前路436號",
-     "n": 1,
-     "median_adj_unitprice": 68.7
+     "median_adj_unitprice": 55.9
     },
     {
      "community_name": "樺龍潮+",
@@ -3631,14 +3619,109 @@
      "median_adj_unitprice": 42.3
     },
     {
-     "community_name": "宜雄大名鑄",
-     "n": 1,
-     "median_adj_unitprice": 59.3
-    },
-    {
      "community_name": "非青昇路",
      "n": 1,
      "median_adj_unitprice": 55.11
+    },
+    {
+     "community_name": "城市的遠見",
+     "n": 1,
+     "median_adj_unitprice": 32.0
+    },
+    {
+     "community_name": "國際高鐵捷運首站",
+     "n": 1,
+     "median_adj_unitprice": 38.5
+    },
+    {
+     "community_name": "大有仰森",
+     "n": 1,
+     "median_adj_unitprice": 38.3
+    },
+    {
+     "community_name": "艾美館",
+     "n": 1,
+     "median_adj_unitprice": 50.8
+    },
+    {
+     "community_name": "宏普画時代-時代苑",
+     "n": 1,
+     "median_adj_unitprice": 55.9
+    },
+    {
+     "community_name": "佳昂河沐",
+     "n": 1,
+     "median_adj_unitprice": 37.6
+    },
+    {
+     "community_name": "新潤君頤",
+     "n": 1,
+     "median_adj_unitprice": 66.3
+    },
+    {
+     "community_name": "民生社區",
+     "n": 1,
+     "median_adj_unitprice": 97.59
+    },
+    {
+     "community_name": "樺龍潮+2",
+     "n": 1,
+     "median_adj_unitprice": 38.62
+    },
+    {
+     "community_name": "聯上世紀",
+     "n": 1,
+     "median_adj_unitprice": 56.6
+    },
+    {
+     "community_name": "高鐵站前路440號",
+     "n": 1,
+     "median_adj_unitprice": 70.2
+    },
+    {
+     "community_name": "站前之星",
+     "n": 1,
+     "median_adj_unitprice": 64.09
+    },
+    {
+     "community_name": "宏普時尚苑",
+     "n": 1,
+     "median_adj_unitprice": 74.9
+    },
+    {
+     "community_name": "高鐵南路三段135巷36弄60號",
+     "n": 1,
+     "median_adj_unitprice": 37.5
+    },
+    {
+     "community_name": "青朗透天區",
+     "n": 1,
+     "median_adj_unitprice": 46.2
+    },
+    {
+     "community_name": "金鉐森PARK",
+     "n": 1,
+     "median_adj_unitprice": 63.16
+    },
+    {
+     "community_name": "宜誠大容",
+     "n": 1,
+     "median_adj_unitprice": 43.1
+    },
+    {
+     "community_name": "威均雙子星",
+     "n": 1,
+     "median_adj_unitprice": 38.4
+    },
+    {
+     "community_name": "青埔A18全新三房+平面車位",
+     "n": 1,
+     "median_adj_unitprice": 56.2
+    },
+    {
+     "community_name": "世界CBD",
+     "n": 1,
+     "median_adj_unitprice": 54.7
     }
    ],
    "by_age_size": [
@@ -3663,56 +3746,56 @@
     {
      "age_bucket": "new",
      "size_bucket": "small",
-     "n": 161,
-     "median_adj_unitprice": 62.08
+     "n": 166,
+     "median_adj_unitprice": 61.6
     },
     {
      "age_bucket": "new",
      "size_bucket": "mid",
-     "n": 101,
-     "median_adj_unitprice": 62.2
+     "n": 108,
+     "median_adj_unitprice": 61.95
     },
     {
      "age_bucket": "new",
      "size_bucket": "large",
-     "n": 13,
-     "median_adj_unitprice": 53.3
+     "n": 18,
+     "median_adj_unitprice": 64.2
     },
     {
      "age_bucket": "mid_age",
      "size_bucket": "small",
-     "n": 101,
-     "median_adj_unitprice": 60.5
+     "n": 103,
+     "median_adj_unitprice": 61.2
     },
     {
      "age_bucket": "mid_age",
      "size_bucket": "mid",
-     "n": 69,
-     "median_adj_unitprice": 57.1
+     "n": 77,
+     "median_adj_unitprice": 56.4
     },
     {
      "age_bucket": "mid_age",
      "size_bucket": "large",
-     "n": 45,
-     "median_adj_unitprice": 55.5
+     "n": 48,
+     "median_adj_unitprice": 52.6
     },
     {
      "age_bucket": "old",
      "size_bucket": "small",
-     "n": 11,
-     "median_adj_unitprice": 72.02
+     "n": 14,
+     "median_adj_unitprice": 57.88
     },
     {
      "age_bucket": "old",
      "size_bucket": "mid",
-     "n": 24,
-     "median_adj_unitprice": 47.5
+     "n": 34,
+     "median_adj_unitprice": 48.84
     },
     {
      "age_bucket": "old",
      "size_bucket": "large",
-     "n": 82,
-     "median_adj_unitprice": 43.55
+     "n": 86,
+     "median_adj_unitprice": 42.3
     },
     {
      "age_bucket": "unknown",
@@ -3763,6 +3846,16 @@
       "large": 140
      },
      "median_adj_unitprice": 58.9
+    },
+    {
+     "month": "2026-12",
+     "total_units": 654,
+     "by_size": {
+      "small": 283,
+      "mid": 219,
+      "large": 152
+     },
+     "median_adj_unitprice": 58.2
     }
    ],
    "history_note": "每月存一筆快照（同一個月重跑覆蓋，不會累積重複列），累積月數還少，趨勢要等後續每月執行才會看出來。"
@@ -3770,10 +3863,10 @@
   "new_launches": [
    {
     "project_name": "昭揚.青埔",
-    "units_sold": 73,
+    "units_sold": 95,
     "first_contract": "2026-08-10",
-    "median_unit_price": 60.5,
-    "n_priced": 73,
+    "median_unit_price": 60.24,
+    "n_priced": 95,
     "road": "高鐵站前西路"
    },
    {
@@ -3786,10 +3879,10 @@
    },
    {
     "project_name": "力璞翔-豐禾",
-    "units_sold": 9,
+    "units_sold": 11,
     "first_contract": "2026-06-12",
-    "median_unit_price": 74.12,
-    "n_priced": 9,
+    "median_unit_price": 74.47,
+    "n_priced": 11,
     "road": "高鐵南路"
    },
    {
