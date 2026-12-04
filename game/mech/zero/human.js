@@ -332,7 +332,7 @@ export class Soldier {
       lock:new THREE.Vector3(), from:new THREE.Vector3(), target:new THREE.Vector3(), ankle:new THREE.Vector3(),
       normal:UP.clone(), tilt:new THREE.Quaternion(), rotation:new THREE.Quaternion(), ready:false, planted:true,
     }]));
-    this.pivotFoot = null; this.hipDrop = 0; this.footBlend = 0;
+    this.pivotFoot = null; this.hipDrop = 0; this.footBlend = 0; this.captureGait = 0;
     this.nextStepSide = null; this.nextStepIn = 0; this.supportBias = 0; this.reverseStride = false; this.atRest = true;
     this.lastFootOrigin = new THREE.Vector3();
     this.clipHips = new THREE.Vector3();
@@ -512,12 +512,20 @@ export class Soldier {
       for (const [bone,q] of this.clipLegs) q.copy(bone.quaternion);
       this.savedLegs=true;
       this._feet(dt,sp,stride);
-      if (this.footBlend<1) {
-        B.Hips.position.lerp(this.clipHips,1-this.footBlend);
-        for (const [bone,q] of this.clipLegs) bone.quaternion.slerp(q,1-this.footBlend);
-      }
+      // Preserve the captured hip, knee and ankle timing on level forward travel.
+      // Use both sole samples so a curb under either boot restores terrain placement.
+      const {Left:left, Right:right} = this.feet;
+      const uneven = Math.max(Math.abs(left.ground-this.pos.y),Math.abs(right.ground-this.pos.y))/sc;
+      const level = THREE.MathUtils.smoothstep(Math.min(left.normal.y,right.normal.y),.985,.9995)
+        * (1-THREE.MathUtils.smoothstep(uneven,.015,.09));
+      const locomotion = this.mode==='aim' ? 0 : THREE.MathUtils.smoothstep(Math.cos(angle),.82,.99)
+        * THREE.MathUtils.smoothstep(sp,.32,1.1)*(1-this.crouch);
+      this.captureGait = damp(this.captureGait,locomotion*level,12,dt);
+      const placement = this.footBlend*(1-this.captureGait);
+      B.Hips.position.lerp(this.clipHips,1-placement);
+      for (const [bone,q] of this.clipLegs) bone.quaternion.slerp(q,1-placement);
     } else {
-      this.pivotFoot = null;
+      this.captureGait = 0; this.pivotFoot = null;
       this.feet.Left.ready = this.feet.Right.ready = false; this.hipDrop = 0;
       this.nextStepSide = null; this.nextStepIn = 0; this.supportBias = 0;
     }
@@ -574,6 +582,11 @@ export class Soldier {
     const chest = B.Spine2.getWorldPosition(_a);
     const yaw = this.aimYaw, pitch = this.aimPitch * (0.4 + 0.6 * this.aimW);
     const F = _b.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+    if (this.captureGait > .01) {
+      // The carried rifle follows the shoulders through the stride; aiming still uses the sight line.
+      const chestForward = _e.copy(this.cal.chestFwd).applyQuaternion(B.Spine2.getWorldQuaternion(_q));
+      F.lerp(chestForward,this.captureGait*(1-this.aimW)*.48).normalize();
+    }
     const R = _c.crossVectors(F, UP).normalize();
     const U = _d.crossVectors(R, F).normalize();
     const aw = this.aimW, rw = this.runW * (1 - aw), pw = 1 - aw - rw;

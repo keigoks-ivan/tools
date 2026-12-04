@@ -596,15 +596,16 @@ async function enemyPressure() {
 }
 function checkInfantryFootwork(Soldier, kit, T) {
   for (const hz of [30,60]) {
-    let queries=0;
-    const world={floorAt:(x,z)=>{ queries++; return x*.04+z*.025; }};
+    let queries=0, crossSlope=.04;
+    const height=(x,z)=>x*crossSlope+z*.025;
+    const world={floorAt:(x,z)=>{ queries++; return height(x,z); }};
     const s=new Soldier(kit,'trooper',{world}),dt=1/hz;
     const l=new T.Vector3(),r=new T.Vector3();
     s.phase=.12;s.mode='aim';
     for (const [vx,vz,crouch,heading] of [[0,0,0,0],[0,0,0,1.95],[0,0,0,-.4],[1.6,0,0,0],[-1.4,0,1,0],[0,-1.6,0,0]]) {
       s.vel.set(vx,0,vz);s.crouchT=crouch;s.aimYaw=heading;
       for (let i=0;i<hz*2;i++) {
-        s.pos.addScaledVector(s.vel,dt);s.pos.y=s.pos.x*.04+s.pos.z*.025;
+        s.pos.addScaledVector(s.vel,dt);s.pos.y=height(s.pos.x,s.pos.z);
         s.update(dt);
         if (i<hz/5)continue;
         s.B.LeftFoot.getWorldPosition(l);
@@ -621,11 +622,12 @@ function checkInfantryFootwork(Soldier, kit, T) {
     // Measure the bend axis in the shin's own frame, independently of body yaw or ground slope.
     const hip=new T.Vector3(),knee=new T.Vector3(),ankle=new T.Vector3(),axis=new T.Vector3(),rotation=new T.Quaternion();
     for (const [vx,vz,crouch] of [[0,1.6,0],[0,5.1,0],[1.4,0,1],[0,-1.6,0]]) {
+      crossSlope=vz>4?.24:.04; // Running across a bank needs the terrain leg solver.
       s.vel.set(vx,0,vz);s.mode=vz>4?'run':'aim';s.aimYaw=0;s.crouchT=crouch;
       const references={};
       let flexMin=180,flexMax=0,lowFrames=0;
       for (let i=0;i<hz*2;i++) {
-        s.pos.addScaledVector(s.vel,dt);s.pos.y=s.pos.x*.04+s.pos.z*.025;s.update(dt);
+        s.pos.addScaledVector(s.vel,dt);s.pos.y=height(s.pos.x,s.pos.z);s.update(dt);
         if (i<hz/2)continue;
         if (crouch && s.B.Hips.getWorldPosition(hip).y-s.pos.y<.70)lowFrames++;
         for (const side of ['Left','Right']) {
@@ -642,6 +644,17 @@ function checkInfantryFootwork(Soldier, kit, T) {
       if (crouch) assertSilent(lowFrames<hz*.20,`蹲行時連續以跪姿移動 ${hz}Hz，低姿畫格 ${lowFrames}`);
       if (vz>4) assertSilent(flexMax>115 && flexMin<35,'跑步未能交替收腿與伸腿');
     }
+    const level=new Soldier(kit,'trooper',{world:{floorAt:()=>0}});
+    for (const [mode,speed] of [['patrol',kit.cal.speed.Walk],['run',kit.cal.speed.Run]]) {
+      level.mode=mode; level.vel.set(0,0,speed);
+      for (let i=0;i<hz*2;i++) {
+        level.pos.addScaledVector(level.vel,dt); level.update(dt);
+        if (i<hz) continue;
+        assertSilent(level.B.Hips.position.distanceTo(level.clipHips)<.01,'平地走跑失去原始骨盆重心');
+        for (const [bone,clip] of level.clipLegs)
+          assertSilent(bone.quaternion.angleTo(clip)<.005,'平地走跑偏離原始動捕關節 '+bone.name);
+      }
+    }
     // Market patrol: retreat left across the firing line, then reverse. Check the actual bones in world space.
     s.mode='aim'; s.crouchT=0; s.aimYaw=.16;
     for (const sign of [-1,1]) {
@@ -649,7 +662,7 @@ function checkInfantryFootwork(Soldier, kit, T) {
       let single=0, balanced=0, landings=0;
       s.vel.set(sign*1.55,0,-.95);
       for (let i=0;i<hz*3;i++) {
-        s.pos.addScaledVector(s.vel,dt);s.pos.y=s.pos.x*.04+s.pos.z*.025;s.update(dt);
+        s.pos.addScaledVector(s.vel,dt);s.pos.y=height(s.pos.x,s.pos.z);s.update(dt);
         if (i<hz*.6) continue;
         const feet=[s.feet.Left,s.feet.Right];
         s.B.LeftFoot.getWorldPosition(l);s.B.RightFoot.getWorldPosition(r);
