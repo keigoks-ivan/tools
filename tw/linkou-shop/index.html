@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&display=swap">
-<link rel="stylesheet" href="linkou.css?v=20261206a">
+<link rel="stylesheet" href="linkou.css?v=20261207c">
 </head>
 <body data-view="report">
 <div id="nav-root"></div>
@@ -273,21 +273,23 @@
 
   <!-- ===== 開店存活率 ===== -->
   <h2 class="section-heading" id="survival">開店存活率</h2>
-  <div class="sec-sub">小店開 3 年，約三成已經關了，零售關得最快</div>
+  <div class="sec-sub">開店 3 年約三成關掉，美容美髮撐得比餐飲久</div>
   <div class="prose">
-    <p>2014 年以後在六個主要商圈設立的店面型行號（個人或合夥開的小店）有 <span data-v="sv_n"></span> 家。開店 1 年後還在營業的約 <span data-v="sv_1"></span>，3 年後約 <span data-v="sv_3"></span>，5 年後約 <span data-v="sv_5"></span>；一半的店開不到 <span data-v="sv_med"></span> 年。範圍兩端的差別，在於搬出林口、沒辦歇業的店算不算關店。</p>
-    <p>做什麼比開在哪裡重要。零售開店 3 年後還在的約 <span data-v="sv_ret"></span>，餐飲 <span data-v="sv_food"></span>，美容美髮 <span data-v="sv_beauty"></span>，洗衣、修理、汽機車美容這類生活服務 <span data-v="sv_life"></span>。零售關得比美容美髮、生活服務快，統計上站得住；零售和餐飲的差距不穩。</p>
-    <p>細類裡關得最快的是文具書籍運動玩具店、食品菸酒店和飲料咖啡店，3 年後只剩 <span data-v="sv_slow"></span> 左右；便利商店與超市 <span data-v="sv_conv"></span>、洗衣店 <span data-v="sv_wash"></span>，最耐。</p>
-    <p>各商圈 3 年後還在的比例，從林口舊街的 <span data-v="sv_old"></span>，到麗園東勢的 <span data-v="sv_ly"></span>。但各區的家數不多，統計上看不出差別。</p>
+    <p>2014 年以後在六個主要商圈設立的店面型行號（個人或合夥開的小店）有 <span data-v="sv_n"></span> 家。開店 1 年後還在營業的約 <span data-v="sv_1"></span>，3 年後約 <span data-v="sv_3"></span>，5 年後約 <span data-v="sv_5"></span>；一半的店開不到 <span data-v="sv_med"></span> 年。範圍兩端的差別，在於搬出林口、沒辦歇業的店算不算關店。<span id="sv3Alt"></span></p>
+    <p>美容美髮開店 3 年後還在的約 <span data-v="sv_beauty"></span>，餐飲 <span data-v="sv_food"></span>，兩者的差距統計上站得住。零售 <span data-v="sv_ret"></span>，洗衣、修理、汽機車美容這類生活服務 <span data-v="sv_life"></span>，跟餐飲、美容美髮都分不出高低。</p>
+    <p>細類裡，<span data-v="sv_low_name"></span> 3 年後還在 <span data-v="sv_low"></span>，把家數少造成的誤差算進去以後，範圍仍跟整體不重疊；照這個標準，明確低於整體的是<span data-v="sv_low_name"></span>一類。其他細類從<span data-v="sv_rest_lo_name"></span>的 <span data-v="sv_rest_lo"></span> 到<span data-v="sv_rest_hi_name"></span>的 <span data-v="sv_rest_hi"></span>，家數都不多，跟整體分不出高低。</p>
+    <p>各商圈 3 年後還在的比例，從<span data-v="sv_area_lo_name"></span>的 <span data-v="sv_area_lo"></span>，到<span data-v="sv_area_hi_name"></span>的 <span data-v="sv_area_hi"></span>。各區家數不多，兩兩比較都分不出高低。</p>
     <p id="tfP" hidden></p>
   </div>
   <div class="fig"><h3>開店後還在營業的比例</h3><div class="cap">圖 4：行號，橫軸是開店後第 0 到 <span id="svCapAxis"></span> 年。實線是搬走算還在營業的上界，淡色帶往下到搬走算關店的下界</div><div class="chart" id="svCurve"></div></div>
-  <div class="fig"><h3>各業態與細類開店 3 年後還在的比例</h3><div class="cap">圖 5：只看行號，橫條是上下界之間的範圍，括號是滿 3 年可觀察的家數；可觀察不到 30 家的標「家數不足」。美容美髮不拆成美髮、美容兩類：已經關掉的美髮店，登記的營業項目跟美容店一樣，拆開會把關掉的美髮店都算到美容</div><div id="svBars"></div></div>
+  <div class="fig"><h3>各業態與細類開店 3 年後還在的比例</h3><div class="cap">圖 5：只看行號，業態與細類照財政部稅籍登記的行業代號分。淺色條是把家數少造成的誤差算進去的範圍（95% 信賴區間），深色段是搬走算還在營業、搬走算關店兩種算法之間的範圍，兩種算法多半只差 1 到 2 個百分點，所以深色段很短；灰色直線是全部行號。這張圖是六個主要商圈 2014 年以後設立的行號，跟下面稅籍細類一段（林口區全區、2019 年以後開的店）範圍不同，同名細類的數字會不一樣。右欄是兩種算法的數字，括號是滿 3 年可觀察的家數；可觀察不到 30 家的標「家數不足」</div><div id="svBars"></div></div>
   <div class="fine"><ul>
-    <li>存活率用 Kaplan-Meier 法算：還在營業、還沒滿 N 年的店，算到資料截止日為止，不當成關店也不丟掉。</li>
+    <li>存活率用 Kaplan-Meier 法算：還在營業、還沒滿 N 年的店，算到資料截止日為止，不當成關店也不丟掉。狀態不明的店（停業、登記還在但稅籍沒有等，<span data-v="sv_unknown"></span> 家）在兩種算法下都算到截止日還在，所以搬走算關店那一版不是嚴格的下界；用稅籍狀態認定歇業的對照見本節最後一條。</li>
     <li>只看 2014 年起設立的店，因為經濟部的歇業清冊 2013 年才開始。設立時地址就在六個主要商圈的才算；從外地搬進來的不算，因為它們搬進來之前的關店看不到。</li>
-    <li>公司的存活率不放在主數字。已經關掉的公司只留下登記的營業項目，很多被歸不進店面型，公司的關店會被少算。</li>
-    <li>檢定用 log-rank，業態兩兩比較用 Bonferroni 校正。</li>
+    <li>業態與細類照財政部稅籍登記的行業代號分，營業中、停業、已歇業的店用同一套規則；查不到代號的 <span data-v="sv_nocode"></span> 家算進總數，不進任何業態。公司不放進主數字，這一節只看行號。</li>
+    <li>檢定用 log-rank（比兩條存活曲線整體有沒有差），p 值（差距只靠巧合就出現的機率）小於 0.05 才算站得住；業態兩兩比較有好幾組，用 Bonferroni 校正（p 值乘上比較的組數，避免比的組多了總有一組湊巧）。細類跟整體比，看 3 年存活的 95% 信賴區間（把家數少造成的誤差算進去的範圍），整段落在整體範圍以外才算明確。滿 3 年可觀察不到 30 家的組別，不給 3 年存活率，也不下結論。</li>
+    <li>圖 5 的汽機車美容維修含汽車美容、汽車維修、機車維修三種稅籍行業代號，多數是汽車美容；汽車維修、機車維修合起來不到 30 家，所以沒有拆開。重劃區店面比較「哪種店撐得久」把三種分開列，那裡的機車維修跟這一列不是同一群店。</li>
+    <li>不算店面型的稅籍行業代號：批發（45 開頭）；汽機車與零件、燃料、3C 通訊、五金、花卉、寵物用品、宗教用品等專賣零售與零售攤販（481～486 開頭）；網購、直銷、自動販賣機等沒有店面的零售（487 開頭）；裝修營造（43 開頭）、彩券（92 開頭）等。眼鏡、藥局、文具書籍等 47 開頭的零售照算。行業代號是業者自己申報的，少數店的代號與實際賣的東西不符。</li>
     <li id="tfNote" hidden></li>
   </ul></div>
 
@@ -382,7 +384,7 @@
   <h3 class="sub-h" id="resale">買店面過去賺多少：轉手漲幅每年 2.7%</h3>
   <div class="prose"><p>找同一間店面前後兩次成交，有 75 對可以用，持有年數中位數 3.5 年。每年漲幅中位數 2.7%，72% 是漲的，但從每年跌 9.4% 到漲 47.1% 都有。</p>
   <ul>
-    <li>漲幅加上租金的毛報酬率，中位數每年 5.0%，69% 的配對高過下面試算用的房貸利率 2.8%。</li>
+    <li>轉手漲幅加租金，中位數每年 5.0%，69% 的配對高過下面試算用的房貸利率 2.8%。</li>
     <li>2016 年後完工的有 33 對，加起來每年 5.5%，68% 高過 2.8%。</li>
     <li>中段 24 對，每年漲幅中位數 0.9%。其他商圈各只有 8 到 12 對。</li>
     <li>預售買進、交屋後轉手的 <span data-v="pr_pre_n"></span> 對，每年漲幅中位數 <span data-v="pr_pre"></span>%，跟成屋買進的 <span data-v="pr_res_n"></span> 對（<span data-v="pr_res"></span>%）差不多。</li>
@@ -469,6 +471,7 @@
     <li>店面有沒有人開：實價登錄一樓店面的門牌，對財政部營業登記、經濟部公司與商業登記（2026-11-18），同門牌、一樓或沒寫樓層、營業中就算有。「之幾號」當不同門牌。拿 591 招租門牌和教育局補習班名單核對。</li>
     <li>業態缺口：營業中的店面型商家用經濟部商業登記與公司登記（2026-12-01），人口用各商圈 2025 年底人口；照人口應有的家數＝其他四區（不含自己和林口舊街）每千位居民的家數 × 這一區的人口。</li>
     <li>開店存活率：經濟部商業登記與公司登記的設立、歇業、解散日期，2014 年起設立、2026 年 10 月底截止。</li>
+    <li>開店存活率的業態與細類：財政部全國營業（稅籍）登記的行業代號，營業中 2026-12-06、非營業中 2026-12-01、停業 2026-12-05 三份檔。細類一段用同一批檔的稅籍設立日當開店日、稅籍狀態認定歇業，查不到歇業日期的店給上下界。</li>
     <li>路段價格、轉手：實價登錄一樓店面買賣，成交到 2026-10-14。道路分主要道路、其他道路、巷內三級：591 掛牌臨路寬度中位數 20 米以上算主要道路，寬度資料不夠的看開放街圖的道路等級。</li>
     <li>未來建設：住都中心、新北市政府、交通部的公告，以及新聞報導，每項的來源附在未來建設一節。</li>
     <li>商圈範圍：依房仲與新聞的說法劃分，邊界用 OpenStreetMap 道路與門牌點畫出。</li>
@@ -482,7 +485,7 @@
 
 <footer class="footer">A project by <span>InvestMQuest</span></footer>
 
-<script src="linkou.js?v=20261206a"></script>
+<script src="linkou.js?v=20261207c"></script>
 <script>
 (function () {
   var toc = document.getElementById('toc'); if (!toc) return;

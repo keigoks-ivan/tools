@@ -751,6 +751,8 @@ table.dt.gp td.in { padding-left: 28px; font-weight: 400; }
 .sv-sep { margin-top: 8px; border-top: 1px solid var(--line, #e2d9c8); }
 .sv-t { position: relative; display: block; height: 12px; background: #f1ece2; border-radius: 6px; }
 .sv-t i { position: absolute; top: 0; height: 100%; background: #8a6440; border-radius: 6px; }
+.sv-t u { position: absolute; top: 2px; height: 8px; background: #d8c3a5; border-radius: 4px; }
+.sv-t s.sv-all { position: absolute; top: -3px; height: 18px; background: #6f665a; opacity: .55; border-radius: 1px; min-width: 2px; }
 .sv-axis { background: none; height: 14px; }
 .sv-axis em { position: absolute; top: 0; font-style: normal; transform: translateX(-50%); }
 .sv-axis em:first-child { transform: none; }

@@ -34,5 +34,10 @@ table.rz-tbl tr.bd td { font-weight: 700; }
   .rz-map { height: 240px; }
   .rz-claim { font-size: 17px; }
   .rz-card .r { font-size: 19px; }
-  table.rz-tbl td:first-child, table.rz-tbl th:first-child { min-width: 120px; }
+  table.rz-tbl td:first-child, table.rz-tbl th:first-child { min-width: 96px; }
+  #tblS td, #tbl3 td { padding-left: 6px; padding-right: 6px; }
+  .rz-n { display: block; font-size: 12px; }
 }
+.rz-n { white-space: nowrap; }
+table.rz-tbl tr.sub td { text-align: left; font-size: 12px; font-weight: 600; color: var(--mut, #6f665a); background: var(--soft, #f3ede2); }
+.rz-key { display: inline-block; width: 22px; height: 8px; border-radius: 2px; vertical-align: middle; margin: 0 4px 0 2px; }
