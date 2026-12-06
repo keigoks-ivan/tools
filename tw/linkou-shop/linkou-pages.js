@@ -19,12 +19,14 @@
   function loadSurv() { return jget('deep/survival.json').catch(function (e) { console.error('缺 deep/survival.json', e); return null; }); }
   var SV_SUBMAP = { '餐廳': '餐飲／餐館（餐廳、小吃、早餐、便當）', '小吃麵店': '餐飲／餐館（餐廳、小吃、早餐、便當）', '早餐店': '餐飲／餐館（餐廳、小吃、早餐、便當）', '便當自助餐': '餐飲／餐館（餐廳、小吃、早餐、便當）',
     '飲料咖啡': '餐飲／飲料咖啡', '便利商店與超市': '零售／便利商店與超市', '食品菸酒': '零售／食品菸酒', '服飾': '零售／服飾', '家電家具與家用品': '零售／家電家具與家用品', '藥妝': '零售／藥妝', '文具書籍運動玩具': '零售／文具書籍運動玩具',
-    '美髮理髮': '美容美髮／美髮理髮', '美甲美睫': '美容美髮／美容美體美甲', '美容美體': '美容美髮／美容美體美甲', '汽機車美容維修': '其他生活服務／汽機車美容維修', '洗衣': '其他生活服務／洗衣', '寵物': '其他生活服務／寵物' };
+    '汽機車美容維修': '其他生活服務／汽機車美容維修', '洗衣': '其他生活服務／洗衣', '寵物': '其他生活服務／寵物' };
   function survIndustry(SV, cat, subName) {
     var box = q('indSurvSec');
     if (!SV || cat === '教育') { box.hidden = true; return; }
-    var key = subName ? SV_SUBMAP[subName] : null, r = subName ? (key ? LK.svRec(SV, '細類', key) : null) : LK.svRec(SV, '業態', cat), what = subName ? cat + '・' + subName : '整個' + cat + '業';
-    var note = subName && /^(餐廳|小吃麵店|早餐店|便當自助餐)$/.test(subName) ? '存活率資料把餐廳、小吃麵店、早餐店、便當自助餐合成一類（餐館）。' : '';
+    var beauty = subName && /^(美髮理髮|美甲美睫|美容美體)$/.test(subName);
+    var key = subName ? (beauty ? '美容美髮' : SV_SUBMAP[subName]) : null, r = subName ? (key ? LK.svRec(SV, beauty ? '業態' : '細類', key) : null) : LK.svRec(SV, '業態', cat), what = subName ? cat + '・' + subName : '整個' + cat + '業';
+    var note = subName && /^(餐廳|小吃麵店|早餐店|便當自助餐)$/.test(subName) ? '存活率資料把餐廳、小吃麵店、早餐店、便當自助餐合成一類（餐館）。' :
+      beauty ? '存活率把美髮理髮、美甲美睫、美容美體合成一類（美容美髮）：已經關掉的美髮店，登記的營業項目跟美容店一樣，分不開。' : '';
     if (subName && !key) {
       box.innerHTML = '<h3 class="sub-h">開店能撐多久：' + esc(what) + '</h3><p class="fine">這個細類沒有單獨算存活率。只看行號；公司的關店會被少算，不放進來。算法在<a href="index.html#survival">完整報告</a>。</p>';
       box.hidden = false; return;

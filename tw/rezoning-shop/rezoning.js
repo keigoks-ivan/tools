@@ -74,6 +74,19 @@
     };
   }
 
+  /* 哪種店撐得久（deep/trade_fine.json，P_page_T.py 產出）：細類以內部名稱為鍵，方便頁面 data-v 取值 */
+  function buildT(T) {
+    var by = function (a) { var o = {}; a.forEach(function (r) { o[r.fine] = r; }); return o; };
+    D.T = T; T.sv = by(T.surv); T.ac = by(T.accel);
+  }
+  function tblT() {
+    var T = D.T, x1 = function (r) { return fmt(r, 1); };
+    document.getElementById('tLow').textContent = T.low.map(function (r) { return r.label; }).join('、');
+    document.getElementById('tblT').innerHTML = '<thead><tr><th>細類</th><th>近三年新設（家）</th><th>前三年新設（家）</th><th>倍數</th></tr></thead><tbody>' +
+      T.accel.map(function (r) { return '<tr><td>' + esc(r.label) + '</td><td>' + fmt(r.new3) + '</td><td>' + fmt(r.newprev3) + '</td><td>' + x1(r.ratio) + '</td></tr>'; }).join('') +
+      '<tr class="bd"><td>全部行號（含店名看不出業態的）</td><td>' + fmt(T.all.new3) + '</td><td>' + fmt(T.all.newprev3) + '</td><td>' + x1(T.all.ratio) + '</td></tr></tbody>';
+  }
+
   /* ---------- 表格 ---------- */
   function ok(o) { return o && o.ok && o.n >= 10; }
   function med(o, dg, k) { return ok(o) ? fmt(o.med / (k || 1e4), dg) : '樣本不足（' + (o ? o.n : 0) + ' 筆）'; }
@@ -271,6 +284,18 @@
       series: series
     }, 360);
   }
+  function figT() {
+    var T = D.T, rows = T.surv.slice().reverse(), narrow = window.innerWidth < 600;
+    mk('figT', {
+      grid: { left: narrow ? 108 : 140, right: narrow ? 88 : 104, top: 18, bottom: 26 },
+      tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, formatter: function (ps) { var r = rows[ps[0].dataIndex]; return esc(r.label) + '<br/>3 年後還在 ' + fmt(r.s3, 1) + '%（滿 3 年可觀察 ' + fmt(r.obs3) + ' 家）'; } },
+      xAxis: yAx({ min: 40, max: 100, interval: 20, axisLabel: { color: MUTED, fontSize: 11, formatter: '{value}%' } }),
+      yAxis: [xAx({ data: rows.map(function (r) { return r.label; }), axisLabel: { color: INK, fontSize: 11 } }),
+        xAx({ position: 'right', data: rows.map(function (r) { return fmt(r.s3, 1) + '%（' + fmt(r.obs3) + '）'; }), axisLine: { show: false }, axisLabel: { color: INK, fontSize: 10, margin: 6 } })],
+      series: [{ type: 'bar', barMaxWidth: 14, data: rows.map(function (r) { return r.s3; }), itemStyle: { color: '#8c8478' },
+        markLine: { symbol: 'none', silent: true, lineStyle: { color: '#b45309', type: 'dashed', width: 1.5 }, label: { formatter: '全部 ' + fmt(T.all.s3, 1) + '%', color: '#b45309', fontSize: 10, position: 'end' }, data: [{ xAxis: T.all.s3 }] } }]
+    }, 24 * rows.length + 54);
+  }
   function fig5() {
     var OC = D.occ_curves, series = [], names = [];
     var shadeQ = { '2016-2018': '#1e40af', '2019-2021': '#3b82f6', '2022-2024': '#93c5fd' }, shadeL = { '2016-2018': '#7c2d12', '2019-2021': '#ea580c', '2022-2024': '#fdba74' };
@@ -328,13 +353,13 @@
   }
 
   function init() {
-    fillValues(); tbl1(); tblD(); tbl2(); tbl3(); tblS(); tbl4(); tbl5();
-    fig1('all'); fig2('all'); fig3('all'); fig4(); fig5(); fig6();
+    fillValues(); tbl1(); tblD(); tbl2(); tbl3(); tblS(); tbl4(); tbl5(); tblT();
+    fig1('all'); fig2('all'); fig3('all'); fig4(); figT(); fig5(); fig6();
     seg('sw1', fig1); seg('sw2', fig2); seg('sw3', fig3);
     maps();
     var t; window.addEventListener('resize', function () { clearTimeout(t); t = setTimeout(function () { charts.forEach(function (c) { c.resize(); }); }, 120); });
   }
   function dget(f) { return jget('deep/' + f); }
-  jget('compare.json').then(function (j) { D = j; return Promise.all([dget('percapita.json'), dget('visitors.json'), dget('survival_why.json')]); })
-    .then(function (r) { buildR(r[0], r[1], r[2]); init(); }).catch(function (e) { console.error(e); document.body.setAttribute('data-err', String(e)); });
+  jget('compare.json').then(function (j) { D = j; return Promise.all([dget('percapita.json'), dget('visitors.json'), dget('survival_why.json'), dget('trade_fine.json')]); })
+    .then(function (r) { buildR(r[0], r[1], r[2]); buildT(r[3]); init(); }).catch(function (e) { console.error(e); document.body.setAttribute('data-err', String(e)); });
 })();

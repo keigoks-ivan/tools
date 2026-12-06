@@ -14,8 +14,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&display=swap">
-<link rel="stylesheet" href="../qingpu-shop/qingpu.css?v=20261201g">
-<link rel="stylesheet" href="rezoning.css?v=20261201g">
+<link rel="stylesheet" href="../qingpu-shop/qingpu.css?v=20261206c">
+<link rel="stylesheet" href="rezoning.css?v=20261206c">
 </head>
 <body data-view="report">
 <div id="nav-root"></div>
@@ -52,7 +52,7 @@
     <p>價格看成交年份。2016 年後完工的一樓店面，全部年份的成交中位數林口每坪 <span data-v="L.price.sale_new.med|w0"></span> 萬、青埔 <span data-v="Q.price.sale_new.med|w0"></span> 萬；只看 2024 年以來，青埔 <span data-v="Q.price.sale_new_2024.med|w0"></span> 萬、林口 <span data-v="L.price.sale_new_2024.med|w0"></span> 萬。月租兩邊都在每坪 1,300 到 1,400 元，買店面收租的毛報酬率都在 2.5% 上下。</p>
   </div>
 
-  <nav class="toc" id="toc" aria-label="目錄"><span class="toc-k">目錄</span><a href="#scope">比哪兩塊</a><a href="#pop">人口</a><a href="#shops">店家</a><a href="#survival">開店能撐多久</a><a href="#occupancy">店面開了沒</a><a href="#supply">供給</a><a href="#price">價格</a><a href="#future">未來建設</a><a href="#sources">資料來源</a></nav>
+  <nav class="toc" id="toc" aria-label="目錄"><span class="toc-k">目錄</span><a href="#scope">比哪兩塊</a><a href="#pop">人口</a><a href="#shops">店家</a><a href="#survival">開店能撐多久</a><a href="#trade">哪種店撐得久</a><a href="#occupancy">店面開了沒</a><a href="#supply">供給</a><a href="#price">價格</a><a href="#future">未來建設</a><a href="#sources">資料來源</a></nav>
 
   <!-- ===== 比哪兩塊 ===== -->
   <h2 class="section-heading" id="scope">比哪兩塊</h2>
@@ -131,6 +131,26 @@
     <li>檢定用 log-rank：兩地整條存活曲線的差距，搬走算還在營業 p＝<span data-v="$.surv.logrank.a_p|d3"></span>，搬走算關店 p＝<span data-v="$.surv.logrank.b_p|d3"></span>；按設立年份分三層後一樣站得住。</li>
   </ul></div>
 
+  <!-- ===== 哪種店撐得久 ===== -->
+  <h2 class="section-heading" id="trade">哪種店撐得久</h2>
+  <div class="sec-sub">藥局、洗衣店最耐，夾娃娃機和火鍋店關得最快</div>
+  <div class="prose" id="tradeProse">
+    <p>用店名把行號分成細類，看新北市和桃園市 2014 年以後設立的行號，開店 3 年後還在的比例。藥局 <span data-v="$.T.sv.藥局.s3|d0"></span>%、洗衣店 <span data-v="$.T.sv.洗衣自助洗.s3|d0"></span>% 最高，夾娃娃機 <span data-v="$.T.sv.夾娃娃機.s3|d0"></span>%、火鍋店 <span data-v="$.T.sv.火鍋.s3|d0"></span>% 最低。全部行號是 <span data-v="$.T.all.s3|d0"></span>%。</p>
+    <p>列出的八類餐飲，3 年後還在的比例都低於全部行號。手搖飲、冰品豆花、其他餐廳只剩六成出頭，麵店小吃 <span data-v="$.T.sv.麵店小吃.s3|d0"></span>%、便當自助餐 <span data-v="$.T.sv.便當自助餐.s3|d0"></span>%。美髮、美甲美睫、寵物美容這類服務都在八成以上。</p>
+    <p>新開的店也看得出差別。近三年（2023 年 11 月到 2026 年 10 月）新設的行號是前三年的 <span data-v="$.T.all.ratio|d1"></span> 倍。按摩推拿、藥局反而多開，都是 <span data-v="$.T.ac.按摩推拿.ratio|d1"></span> 倍。夾娃娃機只剩 <span data-v="$.T.ac.夾娃娃機.ratio|d1"></span> 倍，手搖飲 <span data-v="$.T.ac.手搖飲.ratio|d1"></span> 倍。</p>
+  </div>
+  <div class="fig"><h3>圖 5：開店 3 年後還在營業的比例，按店名分的細類</h3><div class="cap">新北市和桃園市 2014 年以後設立的行號。右欄是比例，括號是滿 3 年可觀察的家數，虛線是全部行號</div><div class="chart" id="figT"></div></div>
+  <div class="fig"><h3>表 6：近三年新設對前三年（新北市和桃園市行號）</h3><div class="cap">倍數＝近三年新設 ÷ 前三年新設</div><div class="tbl-wrap"><table class="dt rz-tbl" id="tblT"></table></div></div>
+  <div class="fine"><ul>
+    <li>細類只看店名：店名有「髮」字的歸美髮，有「藥局」「藥房」的歸藥局，以此類推。新北市和桃園市 2014 年以後設立的行號，只有 <span data-v="$.T.classified_pct|d0"></span>% 從店名看得出業態，其餘不分類。</li>
+    <li>這份清冊只記核准歇業的日期，看不到搬走和沒辦歇業就收掉的店，所以存活率比本頁其他數字高幾個百分點。以青埔特區全部行號為例，用清冊算 3 年後還在 <span data-v="$.T.qp_reg_s3|d0"></span>%，上一節只算店面型的是 <span data-v="$.surv.QP.b.s3|p0"></span>% 到 <span data-v="$.surv.QP.a.s3|p0"></span>%。這一節只能比細類之間的高低。</li>
+    <li>換範圍，結果差不多。林口區加青埔特區、新北市和桃園市全部、六個新興區（淡水、三峽、新莊、蘆竹、八德、龜山），全部行號 3 年後還在的比例是 <span data-v="$.T.scope_s3.a|d1"></span>%、<span data-v="$.T.scope_s3.b|d1"></span>%、<span data-v="$.T.scope_s3.c|d1"></span>%，相差不到 1 個百分點。細類跟兩市全部比，林口加青埔最多差 <span data-v="$.T.diff.a_max|d1"></span> 個百分點（<span data-v="$.T.diff.a_fine"></span>），六個新興區最多差 <span data-v="$.T.diff.c_max|d1"></span> 個百分點（<span data-v="$.T.diff.c_fine"></span>）。</li>
+    <li>店名分類跟稅籍行業代號對得上的比例低於七成的細類不列：<span id="tLow"></span>。</li>
+    <li>補習班、安親班向教育局立案，多半不在商業清冊，沒有數字。</li>
+    <li>滿 3 年可觀察不到 30 家的細類不列。新設倍數只列近三年新設 30 家以上的細類。前三年是 2020 年 11 月到 2023 年 10 月。</li>
+    <li>哪些細類算撐得久、哪些算開得多，沒有事先訂好的標準，這一節只列數字，不分好壞。</li>
+  </ul></div>
+
   <!-- ===== 店面開了沒 ===== -->
   <h2 class="section-heading" id="occupancy">店面開了沒</h2>
   <div class="sec-sub">整體空店比例差不多，青埔新大樓的店開得比較快</div>
@@ -138,8 +158,9 @@
     <p>實價登錄有一樓店面成交或租賃紀錄的門牌，對到營業中的商業登記：青埔 <span data-v="Q.occ.n|n0"></span> 個門牌有 <span data-v="Q.occ.any|n0"></span> 個有登記，<span data-v="Q.occ.pct|p0"></span>%；林口新市鎮 <span data-v="L.occ.n|n0"></span> 個有 <span data-v="L.occ.any|n0"></span> 個，<span data-v="L.occ.pct|p0"></span>%。只看 2016 年後完工的大樓，青埔 <span data-v="Q.occ.new16_pct|p0"></span>%、林口 <span data-v="L.occ.new16_pct|p0"></span>%。沒對到的不全是空店，有些店沒登記，有些公司把登記放在別處。</p>
     <p>分完工年份看，青埔新的那批開得快。2022 到 2024 年完工的大樓，完工後第 3 年底，青埔 <span data-v="$.occ3.QP.2022-2024|p0"></span>% 的門牌有登記，林口 <span data-v="$.occ3.LK.2022-2024|p0"></span>%。2016 到 2018 年完工的那批相反，第 3 年底青埔只有 <span data-v="$.occ3.QP.2016-2018|p0"></span>%、林口 <span data-v="$.occ3.LK.2016-2018|p0"></span>%；青埔那時住戶還少。</p>
   </div>
-  <div class="fig"><h3>圖 5：完工後第幾年有營業登記的比例</h3><div class="cap">三個完工批次，青埔實線、林口虛線。已扣掉後來才搬進來的商家，搬走的補回；門牌不到 20 個的點不畫</div><div class="chart tall" id="fig5"></div></div>
-  <div class="fine"><ul><li>門牌只含有成交或租賃紀錄的店面，建商自持、從沒成交過的看不到。兩地用同一支程式。青埔資料日 2026-11-30，林口 2026-12-01。</li></ul></div>
+  <div class="fig"><h3>圖 6：完工後第幾年有營業登記的比例</h3><div class="cap">三個完工批次，青埔實線、林口虛線。已扣掉後來才搬進來的商家，搬走的補回；門牌不到 20 個的點不畫</div><div class="chart tall" id="fig5"></div></div>
+  <div class="fine"><ul><li>門牌只含有成交或租賃紀錄的店面，建商自持、從沒成交過的看不到。兩地用同一支程式。青埔資料日 2026-11-30，林口 2026-12-01。</li>
+    <li>對照基準：戴德梁行 2026 年第三季的台北零售季報，三個主要商圈的沿街店面空置率是忠孝 8.29%、中山南京 4.73%、西門 4.64%。這只是台北的主要商圈，不是全市。報告註明數字除另有說明外以樓地板面積為準，沒有說明怎麼調查。紐約市審計長 2026 年 6 月的報告用實地調查全市臨街店面的資料，按店數算，2026 年 4 月的空置率是 11.0%。本頁的數字是按門牌有沒有營業登記推算的，定義不同，只能看量級。</li></ul></div>
 
   <!-- ===== 供給 ===== -->
   <h2 class="section-heading" id="supply">供給</h2>
@@ -148,7 +169,7 @@
     <p>2016 年以後完工或預售、一樓有店面的大樓，青埔 <span data-v="Q.supply.bld_new16|n0"></span> 棟、林口新市鎮 <span data-v="L.supply.bld_new16|n0"></span> 棟；換成每千位居民，青埔 <span data-v="Q.supply.bld_new16_per1000|d2"></span> 棟、林口 <span data-v="L.supply.bld_new16_per1000|d2"></span> 棟。青埔 A18 高鐵站前最多，每千位居民 <span data-v="A18.supply.bld_new16_per1000|d2"></span> 棟。</p>
     <p>還在蓋的也是青埔多。建照 2023 年 10 月以後核發、還沒登記完工的住家，青埔 <span data-v="Q.supply.pipe_new_units|n0"></span> 戶、林口 <span data-v="L.supply.pipe_new_units|n0"></span> 戶；每千位居民青埔 <span data-v="Q.supply.pipe_new_units_per1000|d0"></span> 戶、林口 <span data-v="L.supply.pipe_new_units_per1000|d0"></span> 戶。林口另有中段的文仁安居社會住宅 <span data-v="L.supply.pipe_social_units|n0"></span> 戶，預計 2028 年完工，沒有算進上面的數字。</p>
   </div>
-  <div class="fig"><h3>表 6：供給並排</h3><div class="tbl-wrap"><table class="dt wide rz-tbl" id="tbl4"></table></div></div>
+  <div class="fig"><h3>表 7：供給並排</h3><div class="tbl-wrap"><table class="dt wide rz-tbl" id="tbl4"></table></div></div>
   <div class="fine"><ul><li>建照 2023 年 10 月是用中壢、大園建案從建照到完工登記的時間推回來的，兩地共用。只算建照有寫戶數的建案，是最少的數字。林口頁另用「預計 2026 年以後完工」算，所以林口頁的戶數比較多。</li></ul></div>
 
   <!-- ===== 價格 ===== -->
@@ -161,8 +182,8 @@
     <p>路邊和巷內。兩地用同一條規則分主要道路：591 掛牌的臨路寬度中位數 20 米以上，不夠資料就看開放街圖的道路等級。林口主要道路每坪 <span data-v="L.price.road_tier.主要道路.med|w1"></span> 萬、其他道路 <span data-v="L.price.road_tier.其他道路.med|w1"></span> 萬、巷內 <span data-v="L.price.road_tier.巷內.med|w1"></span> 萬；青埔主要道路 <span data-v="Q.price.road_tier.主要道路.med|w1"></span> 萬、其他道路 <span data-v="Q.price.road_tier.其他道路.med|w1"></span> 萬，青埔沒有巷內店面。林口最貴的路是<span data-v="L.price.road_max.road"></span>，每坪 <span data-v="L.price.road_max.med|w0"></span> 萬（<span data-v="L.price.road_max.n|n0"></span> 筆）；青埔是<span data-v="Q.price.road_max.road"></span>，<span data-v="Q.price.road_max.med|w0"></span> 萬（<span data-v="Q.price.road_max.n|n0"></span> 筆）。</p>
     <p>買店面過去賺多少。找同一間店面前後兩次成交，青埔 <span data-v="Q.repeat.pairs_n|n0"></span> 對、林口新市鎮 <span data-v="L.repeat.pairs_n|n0"></span> 對，每年漲幅中位數青埔 <span data-v="Q.repeat.ann_med|d1"></span>%、林口 <span data-v="L.repeat.ann_med|d1"></span>%。逐對加上所在站區或所在段的毛報酬率，青埔每年 <span data-v="Q.repeat.ann_plus_yield|d1"></span>%、林口 <span data-v="L.repeat.ann_plus_yield|d1"></span>%，高過 2.8% 房貸利率的配對青埔 <span data-v="Q.repeat.above_loan_pct|d0"></span>%、林口 <span data-v="L.repeat.above_loan_pct|d0"></span>%。這還沒扣仲介費、稅、管理費和空置期。</p>
   </div>
-  <div class="fig"><h3>圖 6：逐年成交中位數（每坪，2016～2026）</h3><div class="chart" id="fig6"></div></div>
-  <div class="fig"><h3>表 7：價格並排</h3><div class="tbl-wrap"><table class="dt wide rz-tbl" id="tbl5"></table></div></div>
+  <div class="fig"><h3>圖 7：逐年成交中位數（每坪，2016～2026）</h3><div class="chart" id="fig6"></div></div>
+  <div class="fig"><h3>表 8：價格並排</h3><div class="tbl-wrap"><table class="dt wide rz-tbl" id="tbl5"></table></div></div>
   <div class="fine"><ul><li>成交每坪扣掉車位，車位沒拆價的用同棟、同區、全區的車位行情估，兩地同一個方法。月租只有仲介成交的案件。591 的坪數是使用坪數，已用一樓出售物件的公設比中位數換算（青埔 33%、林口 32%）。</li></ul></div>
 
   <!-- ===== 未來建設 ===== -->
@@ -199,13 +220,17 @@
     <li>每千位居民的店家數用 2025 年底人口。</li>
     <li>每人所得：財政部綜合所得稅村里統計 112 年度的所得總額，除以戶政 2023 年 12 月村里人口。</li>
     <li>外地客：桃園市政府觀光旅遊局遊客人次月報（手機訊號推估，2025 年 1～10 月）、交通部觀光署三井 Outlet 林口遊客人次、台灣高鐵各站進出、桃園捷運各站運量。</li>
+    <li>哪種店撐得久：經濟部商業設立清冊與歇業清冊（新北市、桃園市，2014 年 1 月到 2026 年 10 月設立的行號，歇業到 2026 年 10 月底）。驗證店名分類用財政部全國營業（稅籍）登記的行業代號。</li>
+    <li>首爾市政府 2016 年起在網站上公開 1,008 個巷弄商圈、43 種生活業態的分析，包括 1 年和 3 年內的關店比例，並用 3 年存活率判斷某一區的餐飲店是否開得太多（우리마을가게 상권분석서비스，<a href="https://golmok.seoul.go.kr/" target="_blank" rel="noopener">golmok.seoul.go.kr</a>）。本頁的存活率也是追蹤每家店開店後幾年還在，做法同類。</li>
+    <li>空置率對照：戴德梁行台北零售市場季報（MarketBeat Taipei Retail），2026 年第三季，忠孝、中山南京、西門三個主要商圈沿街店面空置率（%），<a href="https://www.cushmanwakefield.com/en/greater-china/insights/marketbeats/taipei-marketbeat" target="_blank" rel="noopener">cushmanwakefield.com</a>。紐約市審計長「Who's Minding the Storefronts?」（2026 年 6 月 4 日），全市臨街店面空置率（按店數，2026 年 4 月 15 日），<a href="https://comptroller.nyc.gov/reports/whos-minding-the-storefronts/" target="_blank" rel="noopener">comptroller.nyc.gov</a>。</li>
+    <li>這一頁沒有的資料：每一家店的營收、逐街的人流。公開資料查不到，要另外買付費資料。本頁的外地客人次和捷運進出只到商圈或車站。</li>
     <li>內政部最小統計區人口、財政部綜合所得稅里統計、經濟部商業登記與公司登記（含歇業、解散清冊與商工登記補查）、內政部實價登錄、591 房屋交易網掛牌、桃園捷運公司運量月報、台灣高鐵運量、OpenStreetMap、各地政府與業者公告。</li>
   </ul>
 </div>
 
 <footer class="footer">A project by <span>InvestMQuest</span></footer>
 
-<script src="rezoning.js?v=20261201g"></script>
+<script src="rezoning.js?v=20261206c"></script>
 <script>
 (function () {
   var toc = document.getElementById('toc'); if (!toc) return;

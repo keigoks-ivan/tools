@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&display=swap">
-<link rel="stylesheet" href="linkou.css?v=20261201c">
+<link rel="stylesheet" href="linkou.css?v=20261206a">
 </head>
 <body data-view="report">
 <div id="nav-root"></div>
@@ -279,14 +279,16 @@
     <p>做什麼比開在哪裡重要。零售開店 3 年後還在的約 <span data-v="sv_ret"></span>，餐飲 <span data-v="sv_food"></span>，美容美髮 <span data-v="sv_beauty"></span>，洗衣、修理、汽機車美容這類生活服務 <span data-v="sv_life"></span>。零售關得比美容美髮、生活服務快，統計上站得住；零售和餐飲的差距不穩。</p>
     <p>細類裡關得最快的是文具書籍運動玩具店、食品菸酒店和飲料咖啡店，3 年後只剩 <span data-v="sv_slow"></span> 左右；便利商店與超市 <span data-v="sv_conv"></span>、洗衣店 <span data-v="sv_wash"></span>，最耐。</p>
     <p>各商圈 3 年後還在的比例，從林口舊街的 <span data-v="sv_old"></span>，到麗園東勢的 <span data-v="sv_ly"></span>。但各區的家數不多，統計上看不出差別。</p>
+    <p id="tfP" hidden></p>
   </div>
   <div class="fig"><h3>開店後還在營業的比例</h3><div class="cap">圖 4：行號，橫軸是開店後第 0 到 <span id="svCapAxis"></span> 年。實線是搬走算還在營業的上界，淡色帶往下到搬走算關店的下界</div><div class="chart" id="svCurve"></div></div>
-  <div class="fig"><h3>各業態與細類開店 3 年後還在的比例</h3><div class="cap">圖 5：只看行號，橫條是上下界之間的範圍，括號是滿 3 年可觀察的家數；可觀察不到 30 家的標「家數不足」</div><div id="svBars"></div></div>
+  <div class="fig"><h3>各業態與細類開店 3 年後還在的比例</h3><div class="cap">圖 5：只看行號，橫條是上下界之間的範圍，括號是滿 3 年可觀察的家數；可觀察不到 30 家的標「家數不足」。美容美髮不拆成美髮、美容兩類：已經關掉的美髮店，登記的營業項目跟美容店一樣，拆開會把關掉的美髮店都算到美容</div><div id="svBars"></div></div>
   <div class="fine"><ul>
     <li>存活率用 Kaplan-Meier 法算：還在營業、還沒滿 N 年的店，算到資料截止日為止，不當成關店也不丟掉。</li>
     <li>只看 2014 年起設立的店，因為經濟部的歇業清冊 2013 年才開始。設立時地址就在六個主要商圈的才算；從外地搬進來的不算，因為它們搬進來之前的關店看不到。</li>
     <li>公司的存活率不放在主數字。已經關掉的公司只留下登記的營業項目，很多被歸不進店面型，公司的關店會被少算。</li>
     <li>檢定用 log-rank，業態兩兩比較用 Bonferroni 校正。</li>
+    <li id="tfNote" hidden></li>
   </ul></div>
 
   <!-- ===== 供給 ===== -->
@@ -472,6 +474,7 @@
     <li>商圈範圍：依房仲與新聞的說法劃分，邊界用 OpenStreetMap 道路與門牌點畫出。</li>
     <li>土地使用分區圖：新北市政府資料開放平臺「新北市都市計畫土地使用分區及範圍圖」，2026-02-26 版，政府資料開放授權條款第 1 版。</li>
     <li>法規條文：全國法規資料庫、新北市法規查詢。法規可能修正，簽約前請向主管機關確認。</li>
+    <li>這一頁沒有的資料：每一家店的營收、逐街的人流。公開資料查不到，要另外買付費資料。選址工具裡的人流用捷運站運量和公車站代替。</li>
   </ul>
 
   <div class="foot-link"><a href="https://twhousing.investmquest.com/report.html?code=65000170" target="_blank" rel="noopener">林口區完整房市數字</a></div>
@@ -479,7 +482,7 @@
 
 <footer class="footer">A project by <span>InvestMQuest</span></footer>
 
-<script src="linkou.js?v=20261201c"></script>
+<script src="linkou.js?v=20261206a"></script>
 <script>
 (function () {
   var toc = document.getElementById('toc'); if (!toc) return;

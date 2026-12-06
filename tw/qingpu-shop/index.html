@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&display=swap">
-<link rel="stylesheet" href="qingpu.css?v=20261201e">
+<link rel="stylesheet" href="qingpu.css?v=20261206a">
 </head>
 <body data-view="report">
 <div id="nav-root"></div>
@@ -207,6 +207,7 @@
   <div class="prose">
     <p>2014 年以後在青埔特區設立的店面型商家，我們追蹤開店後幾年還在。只看行號（個人或合夥開的小店，<span data-v="sv_n"></span> 家），3 年後還在營業的約 <span data-v="sv_s3_lo"></span>% 到 <span data-v="sv_s3_hi"></span>%，5 年後約 <span data-v="sv_s5_lo"></span>% 到 <span data-v="sv_s5_hi"></span>%。範圍兩端的差別，在於搬出特區、沒辦歇業的店算不算關店。</p>
     <p>做什麼比開在哪裡重要。行號裡，零售開店 3 年後還在的約 <span data-v="sv_ret_lo"></span>% 到 <span data-v="sv_ret_hi"></span>%，餐飲約 <span data-v="sv_food_lo"></span>% 到 <span data-v="sv_food_hi"></span>%。細類裡關得最快的是食品菸酒店，3 年後約 <span data-v="sv_tob_lo"></span>% 到 <span data-v="sv_tob_hi"></span>% 還在；飲料咖啡店約 <span data-v="sv_bev_lo"></span>%，餐廳、小吃、早餐、便當這類餐館約 <span data-v="sv_meal_lo"></span>% 到 <span data-v="sv_meal_hi"></span>%。美容美髮、洗衣修理這類生活服務，滿 3 年的行號不到 30 家，不給 3 年存活率；但拿整條存活曲線比，零售關得比它們快，統計上站得住。三個站區、七個小區之間的存活率看不出差別，統計上也站不住。</p>
+    <p id="tfP" hidden></p>
   </div>
   <div id="survBox"></div>
   <div class="fine"><ul>
@@ -214,6 +215,7 @@
     <li>只看 2014 年起設立的店，因為經濟部的歇業清冊 2013 年才開始。設立時地址就在特區內的才算；從外地搬進來的不算，因為它們搬進來之前的關店看不到。</li>
     <li>公司的存活率不放在主數字。已經關掉的公司只留下登記的營業項目，很多被歸不進店面型，公司的關店會被少算。</li>
     <li>2022 年以後設立的店占六成，5 年存活率主要反映 2021 年以前開的店。</li>
+    <li id="tfNote" hidden></li>
   </ul></div>
   </section>
 
@@ -315,12 +317,13 @@
     <li>店面開了沒用實價登錄一樓店面門牌，對財政部稅籍與經濟部登記的營業中商家（一樓或沒寫樓層）。預售屋沒有真門牌，不算。</li>
     <li>特定區範圍與土地使用分區：桃園市政府都市發展局都市計畫圖資（2026-11-30 讀取），只用來劃範圍、算各區的分區比例，頁面不放分區圖；以公告的都市計畫書圖為準。</li>
     <li>商圈：三個站區依房仲與媒體通用說法（19 個來源裡 13 個用機捷三站分區），七個小區由本頁依分區圖劃定，邊界用 OpenStreetMap 道路畫出。</li>
+    <li>這一頁沒有的資料：每一家店的營收、逐街的人流。公開資料查不到，要另外買付費資料。選址工具裡的人流用捷運站運量和公車站代替。</li>
   </ul>
 </div>
 
 <footer class="footer">A project by <span>InvestMQuest</span></footer>
 
-<script src="qingpu.js?v=20261201e"></script>
+<script src="qingpu.js?v=20261206a"></script>
 <script>
 (function () {
   var toc = document.getElementById('toc'); if (!toc) return;

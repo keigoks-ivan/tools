@@ -852,7 +852,7 @@
   function renderSurvival(box, S) {
     var narrow = window.innerWidth < 700, ov = S.curves.born_shop['全部'], gy = S.meta.grid_years;
     box.innerHTML = '<div class="fig"><h3>行號開店後 5 年，約六成還在</h3><div class="cap">圖 6：開店後還在營業的比例（行號，2014 年以後設立）。橫軸是開店後第幾年；實線是搬走算還在營業（上界），淡色帶往下到搬走算關店（下界）</div><div class="chart" id="svCurve"></div></div>' +
-      '<div class="fig"><h3>各業態與細類開店 3 年後還在營業的比例</h3><div class="cap">圖 7：只看行號。橫條是上下界之間的範圍，括號是滿 3 年可觀察的家數。可觀察不到 30 家的不畫，標「家數不足」</div><div id="svBars"></div></div>';
+      '<div class="fig"><h3>各業態與細類開店 3 年後還在營業的比例</h3><div class="cap">圖 7：只看行號。橫條是上下界之間的範圍，括號是滿 3 年可觀察的家數。可觀察不到 30 家的不畫，標「家數不足」。美容美髮不拆成美髮、美容兩類：已經關掉的美髮店，登記的營業項目跟美容店一樣，拆開會把關掉的美髮店都算到美容</div><div id="svBars"></div></div>';
     var lo = ov.b.map(function (v) { return v === null ? null : v * 100; }), hi = ov.a.map(function (v) { return v === null ? null : v * 100; });
     mk('svCurve', { tooltip: { trigger: 'axis', confine: true, formatter: function (ps) { var i = ps[0].dataIndex; return '開店後第 ' + gy[i] + ' 年<br>還在營業：' + fmt(lo[i]) + '% 到 ' + fmt(hi[i]) + '%'; } },
       grid: { left: 44, right: 24, top: 20, bottom: 44 },
@@ -862,7 +862,7 @@
         { name: '帶', type: 'line', data: hi.map(function (v, i) { return v - lo[i]; }), stack: 'sv', symbol: 'none', lineStyle: { opacity: 0 }, areaStyle: { color: '#d97706', opacity: 0.18 }, silent: true, tooltip: { show: false } },
         { name: '上界', type: 'line', data: hi, symbol: 'circle', symbolSize: 5, lineStyle: { color: '#b45309', width: 2.5 }, itemStyle: { color: '#b45309' } }] }, narrow ? 260 : 300);
     var rowsDef = [['業態', '餐飲', '餐飲'], ['業態', '零售', '零售'], ['業態', '美容美髮', '美容美髮'], ['業態', '其他生活服務', '其他生活服務'],
-      ['細類', '餐飲／餐館（餐廳、小吃、早餐、便當）', '餐館（餐廳、小吃、早餐、便當）'], ['細類', '餐飲／飲料咖啡', '飲料咖啡'], ['細類', '零售／食品菸酒', '食品菸酒'], ['細類', '美容美髮／美容美體美甲', '美容美體美甲']], h = '';
+      ['細類', '餐飲／餐館（餐廳、小吃、早餐、便當）', '餐館（餐廳、小吃、早餐、便當）'], ['細類', '餐飲／飲料咖啡', '飲料咖啡'], ['細類', '零售／食品菸酒', '食品菸酒']], h = '';
     rowsDef.forEach(function (d, i) {
       var r = svRec(S, 'born_shop', d[0], d[1]), rg = svRange(r, 3);
       h += '<div class="sv-r' + (i === 4 ? ' sv-sep' : '') + '"><span class="sv-n">' + esc(d[2]) + '</span>';
@@ -871,6 +871,26 @@
       h += '</div>';
     });
     document.getElementById('svBars').innerHTML = '<div class="sv-ax"><span></span><span class="sv-t sv-axis"><em style="left:0">0</em><em style="left:50%">50%</em><em style="left:100%">100%</em></span></div>' + h;
+  }
+  /* 店名細類（deep/trade_fine.json，P_page_T.py 產出）：特區行號 3 年存活、特區近三年新設對前三年；沒檔就不顯示 */
+  function renderTradeFine(T) {
+    var p = document.getElementById('tfP'), nt = document.getElementById('tfNote');
+    if (!p || !nt || !T) return;
+    var p0 = function (x) { return fmt(Math.round(x)) + '%'; }, x1 = function (r) { return (Math.round(r * 10) / 10).toFixed(1) + ' 倍'; };
+    var link = '<a href="/tw/rezoning-shop/#trade">重劃區店面比較的「哪種店撐得久」</a>';
+    var h;
+    if (T.surv.length) {
+      h = '用店名再細分，青埔特區滿 3 年的行號，只有 ' + fmt(T.surv.length) + ' 類超過 30 家：' +
+        T.surv.map(function (r, i) { return esc(r.label) + (i === 0 ? '開 3 年後還在 ' : ' ') + p0(r.s3); }).join('，') + '。其他細類家數不夠，見' + link + '。';
+    } else h = '用店名再細分，青埔特區滿 3 年的行號，沒有一個細類超過 30 家，見' + link + '。';
+    if (T.accel.length) {
+      var same = T.accel.every(function (r) { return x1(r.ratio) === x1(T.accel[0].ratio); });
+      h += '近三年新開的店，' + (same ? T.accel.map(function (r) { return esc(r.label); }).join('和') + (T.accel.length > 1 ? '各' : '') + '是前三年的 ' + x1(T.accel[0].ratio)
+        : T.accel.map(function (r) { return esc(r.label) + '是前三年的 ' + x1(r.ratio); }).join('，')) + '，全部店家 ' + x1(T.all.ratio) + '。';
+    }
+    p.innerHTML = h; p.hidden = false;
+    nt.innerHTML = '店名細類的數字用經濟部商業設立與歇業清冊裡特區內的行號，只算店名看得出業態的店。清冊看不到沒辦歇業就收掉的店，特區全部行號算出來 3 年後還在 ' + p0(T.all.s3) + '，比上面的數字高，只能比細類之間的高低。新設家數用特區內的公司和行號，近三年是 2023 年 11 月到 2026 年 10 月，前三年是 2020 年 11 月到 2023 年 10 月。新設倍數只列近三年新開 10 家以上的細類。';
+    nt.hidden = false;
   }
   /* 商圈單頁、行業頁的存活率小段（行號或業態的 3 年上下界） */
   function survSummaryArea(box, S, S0, key) {
@@ -883,14 +903,16 @@
   }
   var SV_SUBMAP = { '餐廳': '餐飲／餐館（餐廳、小吃、早餐、便當）', '小吃麵店': '餐飲／餐館（餐廳、小吃、早餐、便當）', '早餐店': '餐飲／餐館（餐廳、小吃、早餐、便當）', '便當自助餐': '餐飲／餐館（餐廳、小吃、早餐、便當）',
     '飲料咖啡': '餐飲／飲料咖啡', '便利商店與超市': '零售／便利商店與超市', '食品菸酒': '零售／食品菸酒', '服飾': '零售／服飾', '家電家具與家用品': '零售／家電家具與家用品', '藥妝': '零售／藥妝', '文具書籍運動玩具': '零售／文具書籍運動玩具',
-    '美髮理髮': '美容美髮／美髮理髮', '美甲美睫': '美容美髮／美容美體美甲', '美容美體': '美容美髮／美容美體美甲', '寵物': '其他生活服務／寵物' };
+    '寵物': '其他生活服務／寵物' };
   function survSummaryIndustry(box, S, cat, subName) {
-    var r = subName ? svRec(S, 'born_shop', '細類', SV_SUBMAP[subName] || '') : svRec(S, 'born_shop', '業態', cat), what = subName ? cat + '・' + subName : '整個' + cat + '業';
+    var beauty = subName && /^(美髮理髮|美甲美睫|美容美體)$/.test(subName);
+    var r = subName ? (beauty ? svRec(S, 'born_shop', '業態', '美容美髮') : svRec(S, 'born_shop', '細類', SV_SUBMAP[subName] || '')) : svRec(S, 'born_shop', '業態', cat), what = subName ? cat + '・' + subName : '整個' + cat + '業';
     function line(yr) {
       var rg = svRange(r, yr), n = r ? r['n' + yr] : null;
       return '<tr><td>開店 ' + yr + ' 年後還在營業</td><td>' + (rg ? '<b>' + rngTxt(rg, ' 到 ') + '</b>' : '<span class="ns">家數不足</span>') + '</td><td>' + (n === null || n === undefined ? '—' : '滿 ' + yr + ' 年可觀察 ' + n + ' 家') + '</td></tr>';
     }
-    var mapNote = subName && /^(餐廳|小吃麵店|早餐店|便當自助餐)$/.test(subName) ? '存活率資料把餐廳、小吃麵店、早餐店、便當自助餐合成一類（餐館）。' : (subName && !SV_SUBMAP[subName] ? '這個細類沒有單獨算存活率。' : '');
+    var mapNote = subName && /^(餐廳|小吃麵店|早餐店|便當自助餐)$/.test(subName) ? '存活率資料把餐廳、小吃麵店、早餐店、便當自助餐合成一類（餐館）。' :
+      beauty ? '存活率把美髮理髮、美甲美睫、美容美體合成一類（美容美髮）：已經關掉的美髮店，登記的營業項目跟美容店一樣，分不開。' : (subName && !SV_SUBMAP[subName] ? '這個細類沒有單獨算存活率。' : '');
     box.innerHTML = '<h3 class="sub-h">開店能撐多久：' + esc(what) + '</h3><div class="tbl-wrap"><table class="dt"><thead><tr><th></th><th>範圍（上下界）</th><th>可觀察家數</th></tr></thead><tbody>' + line(3) + line(5) + '</tbody></table></div>' +
       '<p class="fine">2014 年以後在青埔特區設立的店面型商家，只看行號；公司的關店會被少算，不放進來。上界是搬出特區的店算還在營業，下界是算關店。可觀察家數不到 ' + S.meta.min_n + ' 家寫「家數不足」。' + mapNote + '算法在<a href="index.html#survival">完整報告</a>。</p>';
     return true;
@@ -904,7 +926,8 @@
       function () { buildValues(D.summary, D.charts); }, function () { buildTables(D.summary); }, buildGaps, buildOccFuture, buildRoadPrice, function () { heroMap(document.getElementById('lkHeroMap')); },
       function () { buildCharts(D.charts, D.summary); }, function () { buildSupply(D.charts, D.roads); }, buildMap,
       function () { var w = document.getElementById('qp01Wrap'); if (D.qp01 && w) { w.hidden = false; renderQp01(document.getElementById('qp01Box'), D.qp01); } },
-      function () { var w = document.getElementById('survWrap'); if (D.surv && w) { w.hidden = false; renderSurvival(document.getElementById('survBox'), D.surv); } }];
+      function () { var w = document.getElementById('survWrap'); if (D.surv && w) { w.hidden = false; renderSurvival(document.getElementById('survBox'), D.surv); } },
+      function () { return jget('deep/trade_fine.json').then(renderTradeFine, function (e) { console.error('缺 deep/trade_fine.json', e); }); }];
     steps.forEach(function (f) { try { f(); } catch (e) { console.error(e); } });
   }).catch(function (e) { console.error('載入失敗', e); });
   /* 給 qingpu-pages.js 用：資料（D）、畫圖與表格的共用函式 */

@@ -1319,7 +1319,6 @@
   var SV_ROWS = [['業態', '餐飲', '餐飲'], ['業態', '零售', '零售'], ['業態', '美容美髮', '美容美髮'], ['業態', '其他生活服務', '其他生活服務'], ['業態', '補習與教育', '補習與教育'],
     ['細類', '餐飲／餐館（餐廳、小吃、早餐、便當）', '餐館（餐廳、小吃、早餐、便當）'], ['細類', '餐飲／飲料咖啡', '飲料咖啡'],
     ['細類', '零售／便利商店與超市', '便利商店與超市'], ['細類', '零售／食品菸酒', '食品菸酒'], ['細類', '零售／服飾', '服飾'], ['細類', '零售／家電家具與家用品', '家電家具與家用品'], ['細類', '零售／藥妝', '藥妝'], ['細類', '零售／文具書籍運動玩具', '文具書籍運動玩具'],
-    ['細類', '美容美髮／美髮理髮', '美髮理髮'], ['細類', '美容美髮／美容美體美甲', '美甲美睫、美容美體'],
     ['細類', '其他生活服務／汽機車美容維修', '汽機車美容維修'], ['細類', '其他生活服務／洗衣', '洗衣'], ['細類', '其他生活服務／寵物', '寵物']];
   function buildSurvival(S) {
     var narrow = window.innerWidth < 700, gy = S.meta.grid_years, lo = S.curve.b.map(function (v) { return v * 100; }), hi = S.curve.a.map(function (v) { return v * 100; });
@@ -1346,13 +1345,31 @@
   }
   function loadExtra() {
     var one = function (n) { return jget('deep/' + n + '.json').catch(function (e) { console.error('缺 deep/' + n + '.json', e); return null; }); };
-    return Promise.all(['gaps', 'survival', 'occupancy_fix', 'road_tier'].map(one)).then(function (a) { return { gaps: a[0], surv: a[1], occ: a[2], road: a[3] }; });
+    return Promise.all(['gaps', 'survival', 'occupancy_fix', 'road_tier', 'trade_fine'].map(one)).then(function (a) { return { gaps: a[0], surv: a[1], occ: a[2], road: a[3], tf: a[4] }; });
   }
   function buildExtra(X) {
     if (!X.gaps || !X.surv || !X.occ || !X.road) return;
     fillValues(extraValues(X));
     buildGaps(X.gaps);
     buildSurvival(X.surv);
+    buildTradeFine(X.tf);
+  }
+  /* 店名細類（deep/trade_fine.json，P_page_T.py 產出）：林口區行號 3 年存活、六商圈近三年新設對前三年；沒檔就不顯示 */
+  function buildTradeFine(T) {
+    var p = document.getElementById('tfP'), nt = document.getElementById('tfNote');
+    if (!p || !nt) return;
+    if (!T || !T.surv.length) { p.hidden = true; nt.hidden = true; return; }
+    var p0 = function (x) { return fmt(Math.round(x)) + '%'; }, x1 = function (r) { return fmt(Math.round(r * 10) / 10, 1) + ' 倍'; };
+    var sv = T.surv.map(function (r, i) { return esc(r.label) + (i === 0 ? '開 3 年後還在 ' : ' ') + p0(r.s3); }).join('，');
+    var h = '用店名再細分，林口區 2014 年以後設立的行號，' + sv + '。';
+    var A = T.accel.slice(0, 3);
+    if (A.length) {
+      h += '跟前三年比，新開增加最快的是' + esc(A[0].label) + '：六個主要商圈近三年開了 ' + fmt(A[0].new3) + ' 家，前三年 ' + fmt(A[0].newprev3) + ' 家，是 ' + x1(A[0].ratio) + '。';
+      if (A.length > 1) h += A.slice(1).map(function (r) { return esc(r.label) + ' ' + x1(r.ratio); }).join('，') + '，全部店家 ' + x1(T.all.ratio) + '。';
+    }
+    p.innerHTML = h; p.hidden = false;
+    nt.innerHTML = '店名細類的數字用經濟部商業設立與歇業清冊裡林口區全區的行號，只算店名看得出業態的店。清冊看不到沒辦歇業就收掉的店，林口區全部行號算出來 3 年後還在 ' + p0(T.all.s3) + '，比上面的數字高，只能比細類之間的高低。新設家數用六個主要商圈的公司和行號，近三年是 2023 年 11 月到 2026 年 10 月，前三年是 2020 年 11 月到 2023 年 10 月。店名分類的算法和更多細類，見<a href="/tw/rezoning-shop/#trade">重劃區店面比較的「哪種店撐得久」</a>。';
+    nt.hidden = false;
   }
   /* ---------------- 啟動 ---------------- */
   var VIEW = (document.body && document.body.getAttribute('data-view')) || 'report';
