@@ -989,7 +989,7 @@
       subName && /^(美甲美睫|美容美體)$/.test(subName) ? '存活率資料把美甲美睫、美容美體合成一類（美容）。' : (subName && !SV_SUBMAP[subName] ? '這個細類沒有單獨算存活率。' : '');
     var body = line(3) + line(5);
     box.innerHTML = '<h3 class="sub-h">開店能撐多久：' + esc(what) + '</h3>' + (body ? '<div class="tbl-wrap"><table class="dt"><thead><tr><th></th><th>範圍（上下界）</th><th>可觀察家數</th></tr></thead><tbody>' + body + '</tbody></table></div>' : (subName && SV_SUBMAP[subName] ? '<p class="fine">這個細類沒有開店滿 3 年的行號。</p>' : '')) +
-      '<p class="fine">2014 年以後在青埔特區設立的店面型商家，只看行號，公司不算。上界是搬出特區的店算還在營業，下界是算關店。可觀察家數不到 ' + S.meta.min_n + ' 家標「家數偏少」，數字只供參考，換幾家店結果就會差很多；不到 ' + S.meta.few_pct_min + ' 家只寫幾家裡幾家還在。' + mapNote + '算法在<a href="index.html#survival">完整報告</a>。</p>';
+      '<p class="fine">2014 年以後在青埔特區設立的店面型商家，只看行號，公司不算。上界是搬出特區的店算還在營業，下界是算關店。可觀察家數不到 ' + S.meta.min_n + ' 家標「家數偏少」，數字只供參考，換幾家店結果就會差很多；不到 ' + S.meta.few_pct_min + ' 家只寫幾家裡幾家還在；有些業態在這一帶本來就開不了幾家。' + mapNote + '算法在<a href="index.html#survival">完整報告</a>。</p>';
     return true;
   }
 

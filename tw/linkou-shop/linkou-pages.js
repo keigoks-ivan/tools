@@ -38,7 +38,7 @@
     }
     if (!line(3) && !line(5)) { box.innerHTML = '<h3 class="sub-h">開店能撐多久：' + esc(what) + '</h3><p class="fine">這個細類沒有開店滿 3 年的行號。只看行號，公司不算。算法在<a href="index.html#survival">完整報告</a>。</p>'; box.hidden = false; return; }
     box.innerHTML = '<h3 class="sub-h">開店能撐多久：' + esc(what) + '</h3><div class="tbl-wrap"><table class="dt"><thead><tr><th></th><th>範圍（上下界）</th><th>可觀察家數</th></tr></thead><tbody>' + line(3) + line(5) + '</tbody></table></div>' +
-      '<p class="fine">2014 年以後在六個主要商圈設立的店面型商家，只看行號，公司不算。上界是搬出林口的店算還在營業，下界是算關店。可觀察家數不到 ' + SV.meta.min_n + ' 家標「家數偏少」，數字只供參考，換幾家店結果就會差很多；不到 ' + SV.meta.few_pct_min + ' 家只寫幾家裡幾家還在。' + note + '算法在<a href="index.html#survival">完整報告</a>。</p>';
+      '<p class="fine">2014 年以後在六個主要商圈設立的店面型商家，只看行號，公司不算。上界是搬出林口的店算還在營業，下界是算關店。可觀察家數不到 ' + SV.meta.min_n + ' 家標「家數偏少」，數字只供參考，換幾家店結果就會差很多；不到 ' + SV.meta.few_pct_min + ' 家只寫幾家裡幾家還在；有些業態在這一帶本來就開不了幾家。' + note + '算法在<a href="index.html#survival">完整報告</a>。</p>';
     box.hidden = false;
   }
   function few(n) { return n < 5 ? '<span class="few">樣本少</span>' : ''; }
