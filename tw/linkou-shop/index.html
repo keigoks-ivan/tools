@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&display=swap">
-<link rel="stylesheet" href="linkou.css?v=20261207c">
+<link rel="stylesheet" href="linkou.css?v=20261207d">
 </head>
 <body data-view="report">
 <div id="nav-root"></div>
@@ -280,15 +280,16 @@
     <p>細類裡，<span data-v="sv_low_name"></span> 3 年後還在 <span data-v="sv_low"></span>，把家數少造成的誤差算進去以後，範圍仍跟整體不重疊；照這個標準，明確低於整體的是<span data-v="sv_low_name"></span>一類。其他細類從<span data-v="sv_rest_lo_name"></span>的 <span data-v="sv_rest_lo"></span> 到<span data-v="sv_rest_hi_name"></span>的 <span data-v="sv_rest_hi"></span>，家數都不多，跟整體分不出高低。</p>
     <p>各商圈 3 年後還在的比例，從<span data-v="sv_area_lo_name"></span>的 <span data-v="sv_area_lo"></span>，到<span data-v="sv_area_hi_name"></span>的 <span data-v="sv_area_hi"></span>。各區家數不多，兩兩比較都分不出高低。</p>
     <p id="tfP" hidden></p>
+    <div id="tfTbl" hidden></div>
   </div>
   <div class="fig"><h3>開店後還在營業的比例</h3><div class="cap">圖 4：行號，橫軸是開店後第 0 到 <span id="svCapAxis"></span> 年。實線是搬走算還在營業的上界，淡色帶往下到搬走算關店的下界</div><div class="chart" id="svCurve"></div></div>
-  <div class="fig"><h3>各業態與細類開店 3 年後還在的比例</h3><div class="cap">圖 5：只看行號，業態與細類照財政部稅籍登記的行業代號分。淺色條是把家數少造成的誤差算進去的範圍（95% 信賴區間），深色段是搬走算還在營業、搬走算關店兩種算法之間的範圍，兩種算法多半只差 1 到 2 個百分點，所以深色段很短；灰色直線是全部行號。這張圖是六個主要商圈 2014 年以後設立的行號，跟下面稅籍細類一段（林口區全區、2019 年以後開的店）範圍不同，同名細類的數字會不一樣。右欄是兩種算法的數字，括號是滿 3 年可觀察的家數；可觀察不到 30 家的標「家數不足」</div><div id="svBars"></div></div>
+  <div class="fig"><h3>各業態與細類開店 3 年後還在的比例</h3><div class="cap">圖 5：只看行號，業態與細類照財政部稅籍登記的行業代號分。淺色條是把家數少造成的誤差算進去的範圍（95% 信賴區間），深色段是搬走算還在營業、搬走算關店兩種算法之間的範圍，兩種算法多半只差 1 到 2 個百分點，所以深色段很短；灰色直線是全部行號。這張圖是六個主要商圈 2014 年以後設立的行號，跟下面稅籍細類一段（林口區全區、2019 年以後開的店）範圍不同，同名細類的數字會不一樣。右欄是兩種算法的數字，括號是滿 3 年可觀察的家數；可觀察不到 30 家的標「家數偏少」，10 到 29 家只畫虛線框，不到 10 家不畫，寫幾家裡幾家還在</div><div id="svBars"></div></div>
   <div class="fine"><ul>
     <li>存活率用 Kaplan-Meier 法算：還在營業、還沒滿 N 年的店，算到資料截止日為止，不當成關店也不丟掉。狀態不明的店（停業、登記還在但稅籍沒有等，<span data-v="sv_unknown"></span> 家）在兩種算法下都算到截止日還在，所以搬走算關店那一版不是嚴格的下界；用稅籍狀態認定歇業的對照見本節最後一條。</li>
     <li>只看 2014 年起設立的店，因為經濟部的歇業清冊 2013 年才開始。設立時地址就在六個主要商圈的才算；從外地搬進來的不算，因為它們搬進來之前的關店看不到。</li>
     <li>業態與細類照財政部稅籍登記的行業代號分，營業中、停業、已歇業的店用同一套規則；查不到代號的 <span data-v="sv_nocode"></span> 家算進總數，不進任何業態。公司不放進主數字，這一節只看行號。</li>
-    <li>檢定用 log-rank（比兩條存活曲線整體有沒有差），p 值（差距只靠巧合就出現的機率）小於 0.05 才算站得住；業態兩兩比較有好幾組，用 Bonferroni 校正（p 值乘上比較的組數，避免比的組多了總有一組湊巧）。細類跟整體比，看 3 年存活的 95% 信賴區間（把家數少造成的誤差算進去的範圍），整段落在整體範圍以外才算明確。滿 3 年可觀察不到 30 家的組別，不給 3 年存活率，也不下結論。</li>
-    <li>圖 5 的汽機車美容維修含汽車美容、汽車維修、機車維修三種稅籍行業代號，多數是汽車美容；汽車維修、機車維修合起來不到 30 家，所以沒有拆開。重劃區店面比較「哪種店撐得久」把三種分開列，那裡的機車維修跟這一列不是同一群店。</li>
+    <li>檢定用 log-rank（比兩條存活曲線整體有沒有差），p 值（差距只靠巧合就出現的機率）小於 0.05 才算站得住；業態兩兩比較有好幾組，用 Bonferroni 校正（p 值乘上比較的組數，避免比的組多了總有一組湊巧）。細類跟整體比，看 3 年存活的 95% 信賴區間（把家數少造成的誤差算進去的範圍），整段落在整體範圍以外才算明確。滿 3 年可觀察不到 30 家的組別標「家數偏少」：10 到 29 家照列比例，不到 10 家只寫幾家裡幾家還在；這些組別不進檢定，也不下結論。</li>
+    <li>圖 5 的汽機車美容維修含汽車美容、汽車維修、機車維修三種稅籍行業代號，多數是汽車美容，三種合在一列。重劃區店面比較「哪種店撐得久」把三種分開列，那裡的機車維修跟這一列不是同一群店。</li>
     <li>不算店面型的稅籍行業代號：批發（45 開頭）；汽機車與零件、燃料、3C 通訊、五金、花卉、寵物用品、宗教用品等專賣零售與零售攤販（481～486 開頭）；網購、直銷、自動販賣機等沒有店面的零售（487 開頭）；裝修營造（43 開頭）、彩券（92 開頭）等。眼鏡、藥局、文具書籍等 47 開頭的零售照算。行業代號是業者自己申報的，少數店的代號與實際賣的東西不符。</li>
     <li id="tfNote" hidden></li>
   </ul></div>
@@ -485,7 +486,7 @@
 
 <footer class="footer">A project by <span>InvestMQuest</span></footer>
 
-<script src="linkou.js?v=20261207c"></script>
+<script src="linkou.js?v=20261207d"></script>
 <script>
 (function () {
   var toc = document.getElementById('toc'); if (!toc) return;

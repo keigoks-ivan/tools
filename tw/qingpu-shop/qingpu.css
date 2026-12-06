@@ -804,6 +804,13 @@ a.akey-a:hover .akey { text-decoration: underline; }
 .sv-z { color: #8a7f70; font-weight: 400; }
 .sv-s { font-size: 11.5px; color: #5a7a9a; white-space: nowrap; }
 .sv-n { font-weight: 600; }
+/* 家數偏少（滿 3 年不到 30 家）：淡色、虛線框，名稱旁加標籤；不到 10 家不畫條，只寫幾家裡幾家還在 */
+.sv-tf i { background: rgba(217, 119, 6, .14); border: 1.5px dashed #d9a05b; box-sizing: border-box; }
+.sv-small .sv-n, .sv-small b { color: #8a7f70; }
+.sv-ct { font-size: 12px; color: #8a7f70; }
+em.sv-few { display: inline-block; margin-left: 6px; padding: 0 5px; font-style: normal; font-size: 10.5px; font-weight: 600; line-height: 16px; color: #b45309; border: 1px dashed #d9a05b; border-radius: 3px; white-space: nowrap; vertical-align: 1px; }
+.sv-fewnote { margin: 8px 0 0; font-size: 12px; color: #5a7a9a; }
+tr.tf-small td { color: #8a7f70; }
 @media (max-width: 640px) {
   .qp-map { height: 340px; }
   .sv-r, .sv-ax { grid-template-columns: 78px minmax(0, 1fr) 84px; }

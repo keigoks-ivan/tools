@@ -20,7 +20,7 @@
   var SV_SUBMAP = { '餐廳': '餐飲／餐館（餐廳、小吃、早餐、便當）', '小吃麵店': '餐飲／餐館（餐廳、小吃、早餐、便當）', '早餐店': '餐飲／餐館（餐廳、小吃、早餐、便當）', '便當自助餐': '餐飲／餐館（餐廳、小吃、早餐、便當）',
     '飲料咖啡': '餐飲／飲料咖啡', '便利商店與超市': '零售／便利商店與超市', '食品菸酒': '零售／食品菸酒', '服飾': '零售／服飾', '家電家具與家用品': '零售／家電家具與家用品', '藥妝': '零售／藥妝', '文具書籍運動玩具': '零售／文具書籍運動玩具',
     '美髮理髮': '美容美髮／美髮理髮', '美甲美睫': '美容美髮／美容美體美甲', '美容美體': '美容美髮／美容美體美甲',
-    '汽機車美容維修': '其他生活服務／汽機車美容維修', '洗衣': '其他生活服務／洗衣', '寵物': '其他生活服務／寵物', '夾娃娃機與娛樂': '其他生活服務／夾娃娃機與娛樂' };
+    '汽機車美容維修': '其他生活服務／汽機車美容維修', '洗衣': '其他生活服務／洗衣', '寵物': '其他生活服務／寵物', '夾娃娃機與娛樂': '其他生活服務／夾娃娃機與娛樂', '修理': '其他生活服務／修理' };
   function survIndustry(SV, cat, subName) {
     var box = q('indSurvSec');
     if (!SV || cat === '教育') { box.hidden = true; return; }
@@ -32,11 +32,13 @@
       box.hidden = false; return;
     }
     function line(yr) {
-      var rg = LK.svRange(r, yr), n = r ? r['n' + yr] : null;
-      return '<tr><td>開店 ' + yr + ' 年後還在營業</td><td>' + (rg ? '<b>' + LK.rngTxt(rg, ' 到 ') + '</b>' : '<span class="ns">家數不足</span>') + '</td><td>' + (n === null || n === undefined ? '—' : '滿 ' + yr + ' 年可觀察 ' + fmt(n) + ' 家') + '</td></tr>';
+      var rg = LK.svRange(r, yr), f = rg ? null : LK.svFew(r, yr), n = r ? r['n' + yr] : null;
+      if (!rg && !f) return '';   /* 滿 yr 年 0 家不列 */
+      return '<tr' + (f ? ' class="tf-small"' : '') + '><td>開店 ' + yr + ' 年後還在營業</td><td>' + (rg ? '<b>' + LK.rngTxt(rg, ' 到 ') + '</b>' : LK.fewTxt(f, ' 到 ') + LK.FEW_TAG) + '</td><td>滿 ' + yr + ' 年可觀察 ' + fmt(n) + ' 家</td></tr>';
     }
+    if (!line(3) && !line(5)) { box.innerHTML = '<h3 class="sub-h">開店能撐多久：' + esc(what) + '</h3><p class="fine">這個細類沒有開店滿 3 年的行號。只看行號，公司不算。算法在<a href="index.html#survival">完整報告</a>。</p>'; box.hidden = false; return; }
     box.innerHTML = '<h3 class="sub-h">開店能撐多久：' + esc(what) + '</h3><div class="tbl-wrap"><table class="dt"><thead><tr><th></th><th>範圍（上下界）</th><th>可觀察家數</th></tr></thead><tbody>' + line(3) + line(5) + '</tbody></table></div>' +
-      '<p class="fine">2014 年以後在六個主要商圈設立的店面型商家，只看行號，公司不算。上界是搬出林口的店算還在營業，下界是算關店。可觀察家數不到 ' + SV.meta.min_n + ' 家寫「家數不足」。' + note + '算法在<a href="index.html#survival">完整報告</a>。</p>';
+      '<p class="fine">2014 年以後在六個主要商圈設立的店面型商家，只看行號，公司不算。上界是搬出林口的店算還在營業，下界是算關店。可觀察家數不到 ' + SV.meta.min_n + ' 家標「家數偏少」，數字只供參考，換幾家店結果就會差很多；不到 ' + SV.meta.few_pct_min + ' 家只寫幾家裡幾家還在。' + note + '算法在<a href="index.html#survival">完整報告</a>。</p>';
     box.hidden = false;
   }
   function few(n) { return n < 5 ? '<span class="few">樣本少</span>' : ''; }
@@ -346,10 +348,11 @@
           q('arOccP').innerHTML = ot;
         }
 
-        /* 開店能撐多久（deep/survival.json；行號開店 3 年存活率上下界，滿 3 年可觀察 30 家以上才顯示） */
-        var sr = SV ? LK.svRec(SV, '商圈', SV.meta.area_names[k]) : null, srg = sr && sr.n3 >= SV.meta.min_n ? LK.svRange(sr, 3) : null;
-        q('arSurvSec').hidden = !srg;
+        /* 開店能撐多久（deep/survival.json；行號開店 3 年存活率上下界；滿 3 年可觀察不到 30 家的標「家數偏少」，0 家不顯示） */
+        var sr = SV ? LK.svRec(SV, '商圈', SV.meta.area_names[k]) : null, srg = sr && sr.n3 >= SV.meta.min_n ? LK.svRange(sr, 3) : null, sf = srg ? null : LK.svFew(sr, 3);
+        q('arSurvSec').hidden = !srg && !sf;
         if (srg) q('arSurvP').innerHTML = '<p>這個商圈 2014 年以後設立的行號，開店 3 年後還在營業的約 ' + LK.rngTxt(srg, ' 到 ') + '（滿 3 年可觀察 ' + fmt(sr.n3) + ' 家）。各商圈兩兩比較，存活率都分不出高低。</p>';
+        else if (sf) q('arSurvP').innerHTML = '<p>' + (sf.pct ? '這個商圈 2014 年以後設立的行號，開店 3 年後還在營業的約 ' + LK.fewTxt(sf, ' 到 ') + '（滿 3 年可觀察 ' + fmt(sf.n) + ' 家）' : '這個商圈 2014 年以後設立、開店滿 3 年的行號，' + LK.fewTxt(sf)) + LK.FEW_TAG + '。家數不到 30 家，數字只供參考，換幾家店結果就會差很多。</p>';
 
         /* 未來建設 */
         var fb = futBlock(DEEP.fut, g, r.name);

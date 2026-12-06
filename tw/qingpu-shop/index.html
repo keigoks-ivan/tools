@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&display=swap">
-<link rel="stylesheet" href="qingpu.css?v=20261207c">
+<link rel="stylesheet" href="qingpu.css?v=20261207d">
 </head>
 <body data-view="report">
 <div id="nav-root"></div>
@@ -206,9 +206,10 @@
   <div class="sec-sub">青埔小店開 3 年後，七成多還在</div>
   <div class="prose">
     <p>2014 年以後在青埔特區設立的店面型商家，我們追蹤開店後幾年還在。只看行號（個人或合夥開的小店，<span data-v="sv_n"></span> 家），3 年後還在營業的約 <span data-v="sv_s3_lo"></span>% 到 <span data-v="sv_s3_hi"></span>%，5 年後約 <span data-v="sv_s5_lo"></span>% 到 <span data-v="sv_s5_hi"></span>%。範圍兩端的差別，在於搬出特區、沒辦歇業的店算不算關店。<span id="sv3Alt"></span></p>
-    <p>美容美髮滿 3 年的行號只有 <span data-v="sv_beauty_n3"></span> 家，家數太少，下不了結論。餐飲開店 3 年後還在的約 <span data-v="sv_food_lo"></span>% 到 <span data-v="sv_food_hi"></span>%，零售約 <span data-v="sv_ret_lo"></span>% 到 <span data-v="sv_ret_hi"></span>%，兩者分不出高低。洗衣、修理這類生活服務 <span data-v="sv_life_lo"></span>%（<span data-v="sv_life_n3"></span> 家），比餐飲、零售高，但兩種算法只有一種統計上站得住，下不了結論。</p>
+    <p>美容美髮滿 3 年的行號只有 <span data-v="sv_beauty_n3"></span> 家，3 年後還在的約 <span data-v="sv_beauty3"></span>，家數偏少，下不了結論。餐飲開店 3 年後還在的約 <span data-v="sv_food_lo"></span>% 到 <span data-v="sv_food_hi"></span>%，零售約 <span data-v="sv_ret_lo"></span>% 到 <span data-v="sv_ret_hi"></span>%，兩者分不出高低。洗衣、修理這類生活服務 <span data-v="sv_life_lo"></span>%（<span data-v="sv_life_n3"></span> 家），比餐飲、零售高，但兩種算法只有一種統計上站得住，下不了結論。</p>
     <p>細類裡食品菸酒店 3 年後約 <span data-v="sv_tob_lo"></span>% 到 <span data-v="sv_tob_hi"></span>% 還在，飲料咖啡店約 <span data-v="sv_bev_lo"></span>% 到 <span data-v="sv_bev_hi"></span>%，餐廳、小吃、早餐、便當這類餐館約 <span data-v="sv_meal_lo"></span>% 到 <span data-v="sv_meal_hi"></span>%，都跟整體分不出高低。三個站區、七個小區之間的存活率看不出差別，統計上也站不住。</p>
     <p id="tfP" hidden></p>
+    <div id="tfTbl" hidden></div>
   </div>
   <div id="survBox"></div>
   <div class="fine"><ul>
@@ -216,7 +217,7 @@
     <li>只看 2014 年起設立的店，因為經濟部的歇業清冊 2013 年才開始。設立時地址就在特區內的才算；從外地搬進來的不算，因為它們搬進來之前的關店看不到。</li>
     <li>業態與細類照財政部稅籍登記的行業代號分，營業中、停業、已歇業的店用同一套規則。公司不放進主數字，這一節只看行號。</li>
     <li>不算店面型的稅籍行業代號：批發（45 開頭）；汽機車與零件、燃料、3C 通訊、五金、花卉、寵物用品、宗教用品等專賣零售與零售攤販（481～486 開頭）；網購、直銷、自動販賣機等沒有店面的零售（487 開頭）；裝修營造（43 開頭）、彩券（92 開頭）等。眼鏡、藥局、文具書籍等 47 開頭的零售照算。行業代號是業者自己申報的，少數店的代號與實際賣的東西不符。</li>
-    <li>檢定用 log-rank（比兩條存活曲線整體有沒有差），p 值（差距只靠巧合就出現的機率）小於 0.05 才算站得住；業態兩兩比較有好幾組，用 Bonferroni 校正（p 值乘上比較的組數，避免比的組多了總有一組湊巧）。細類跟整體比，看 3 年存活的 95% 信賴區間（把家數少造成的誤差算進去的範圍），整段落在整體範圍以外才算明確。滿 3 年可觀察不到 30 家的組別，不給 3 年存活率，也不下結論。</li>
+    <li>檢定用 log-rank（比兩條存活曲線整體有沒有差），p 值（差距只靠巧合就出現的機率）小於 0.05 才算站得住；業態兩兩比較有好幾組，用 Bonferroni 校正（p 值乘上比較的組數，避免比的組多了總有一組湊巧）。細類跟整體比，看 3 年存活的 95% 信賴區間（把家數少造成的誤差算進去的範圍），整段落在整體範圍以外才算明確。滿 3 年可觀察不到 30 家的組別標「家數偏少」：10 到 29 家照列比例，不到 10 家只寫幾家裡幾家還在；這些組別不進檢定，也不下結論。</li>
     <li>2022 年以後設立的店占 <span data-v="sv_late_share"></span>%，5 年存活率主要反映 2021 年以前開的店。</li>
     <li id="tfNote" hidden></li>
   </ul></div>
@@ -327,7 +328,7 @@
 
 <footer class="footer">A project by <span>InvestMQuest</span></footer>
 
-<script src="qingpu.js?v=20261207c"></script>
+<script src="qingpu.js?v=20261207d"></script>
 <script>
 (function () {
   var toc = document.getElementById('toc'); if (!toc) return;

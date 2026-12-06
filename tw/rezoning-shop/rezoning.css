@@ -41,3 +41,6 @@ table.rz-tbl tr.bd td { font-weight: 700; }
 .rz-n { white-space: nowrap; }
 table.rz-tbl tr.sub td { text-align: left; font-size: 12px; font-weight: 600; color: var(--mut, #6f665a); background: var(--soft, #f3ede2); }
 .rz-key { display: inline-block; width: 22px; height: 8px; border-radius: 2px; vertical-align: middle; margin: 0 4px 0 2px; }
+/* 家數偏少（滿 3 年不到 30 家）的格子：淡色字，標籤樣式在 qingpu.css 的 em.sv-few */
+span.tf-small { color: #8a7f70; }
+#tSmall table { max-width: 520px; }

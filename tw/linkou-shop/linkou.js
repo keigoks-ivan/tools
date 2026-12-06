@@ -1235,6 +1235,14 @@
     return [r.b['s' + yr], r.a['s' + yr]];
   }
   function rngTxt(rg, sep) { var lo = pr0(rg[0]), hi = pr0(rg[1]); return lo === hi ? lo + '%' : lo + '%' + sep + hi + '%'; }
+  /* 家數偏少（滿 yr 年可觀察 1～29 家，few.small）：只顯示、標「家數偏少」，不進任何結論。10～29 家給比例 pct＝[下界, 上界]，1～9 家給還在的家數 alive＝[下界, 上界] */
+  function svFew(r, yr) { var f = r && r.few && r.few[String(yr)]; return f && f.small ? f : null; }
+  function fewTxt(f, sep) {
+    if (f.pct) return rngTxt(f.pct, sep);
+    var a = f.alive[0], b = f.alive[1];
+    return fmt(f.n) + ' 家裡 ' + (a === b ? fmt(a) : fmt(a) + ' 到 ' + fmt(b)) + ' 家還在';
+  }
+  var FEW_TAG = '<em class="sv-few">家數偏少</em>';
   function extraValues(X) {
     var o = {}, G = X.gaps, S = X.surv, OF = X.occ, RT = X.road, P = RT.pairs;
     var gm = function (e, lv, nm) {
@@ -1336,11 +1344,11 @@
     if (!allOld) console.error('表內有缺口放進林口舊街後不成立，文字稿「全部仍然成立」要改');
   }
   /* 圖 4：行號開店後還在營業的比例；圖 5：各業態與細類開店 3 年後還在的比例 */
-  var SV_ROWS = [['業態', '餐飲', '餐飲'], ['業態', '零售', '零售'], ['業態', '美容美髮', '美容美髮'], ['業態', '其他生活服務', '其他生活服務'], ['業態', '補習與教育', '補習與教育'],
-    ['細類', '餐飲／餐館（餐廳、小吃、早餐、便當）', '餐館（餐廳、小吃、早餐、便當）'], ['細類', '餐飲／飲料咖啡', '飲料咖啡'],
+  var SV_ROWS = [['業態', '餐飲', '餐飲'], ['業態', '零售', '零售'], ['業態', '美容美髮', '美容美髮'], ['業態', '其他生活服務', '其他生活服務'], ['業態', '補習與教育', '補習與教育'], ['業態', '仲介與金融', '仲介與金融'],
+    ['細類', '餐飲／餐館（餐廳、小吃、早餐、便當）', '餐館（餐廳、小吃、早餐、便當）'], ['細類', '餐飲／飲料咖啡', '飲料咖啡'], ['細類', '餐飲／其他餐飲（外燴、攤販等）', '其他餐飲（外燴、攤販等）'],
     ['細類', '零售／便利商店與超市', '便利商店與超市'], ['細類', '零售／食品菸酒', '食品菸酒'], ['細類', '零售／服飾', '服飾'], ['細類', '零售／家電家具與家用品', '家電家具與家用品'], ['細類', '零售／藥妝', '藥妝'], ['細類', '零售／文具書籍運動玩具', '文具書籍運動玩具'],
     ['細類', '美容美髮／美髮理髮', '美髮理髮'], ['細類', '美容美髮／美容美體美甲', '美容（美容美體、美甲美睫）'],
-    ['細類', '其他生活服務／汽機車美容維修', '汽機車美容維修'], ['細類', '其他生活服務／洗衣', '洗衣'], ['細類', '其他生活服務／寵物', '寵物'], ['細類', '其他生活服務／夾娃娃機與娛樂', '夾娃娃機與娛樂']];
+    ['細類', '其他生活服務／汽機車美容維修', '汽機車美容維修'], ['細類', '其他生活服務／洗衣', '洗衣'], ['細類', '其他生活服務／寵物', '寵物'], ['細類', '其他生活服務／夾娃娃機與娛樂', '夾娃娃機與娛樂'], ['細類', '其他生活服務／修理', '修理']];
   function buildSurvival(S) {
     var narrow = window.innerWidth < 700, gy = S.meta.grid_years, lo = S.curve.b.map(function (v) { return v * 100; }), hi = S.curve.a.map(function (v) { return v * 100; });
     document.getElementById('svCapAxis').textContent = fmt(gy[gy.length - 1]);
@@ -1359,17 +1367,28 @@
     return '<span class="sv-t"><s class="sv-all" style="left:' + pc(ov[0]) + ';width:' + pc(Math.max(0.004, ov[1] - ov[0])) + '"></s><u style="left:' + pc(ci[0]) + ';width:' + pc(ci[1] - ci[0]) + '"></u>' +
       '<i style="left:' + pc(rg[0]) + ';width:' + pc(Math.max(0.012, rg[1] - rg[0])) + '"></i></span>';
   }
+  /* 家數偏少（10～29 家）的列：只畫兩種算法之間的範圍，淡色加虛線框，不畫信賴區間 */
+  function svTrackFew(rg, ov) {
+    var pc = function (x) { return (x * 100).toFixed(1) + '%'; };
+    var w = Math.max(0.04, rg[1] - rg[0]), l = Math.min((rg[0] + rg[1]) / 2 - w / 2, 1 - w);   /* 至少 4% 寬，虛線框才看得到 */
+    return '<span class="sv-t sv-tf"><s class="sv-all" style="left:' + pc(ov[0]) + ';width:' + pc(Math.max(0.004, ov[1] - ov[0])) + '"></s><i style="left:' + pc(l) + ';width:' + pc(w) + '"></i></span>';
+  }
   function svBarsHtml(S) {
     var h = '', ov = [S.overall.b.s3, S.overall.a.s3];
-    SV_ROWS.forEach(function (d, i) {
-      var r = svRec(S, d[0], d[1]), rg = svRange(r, 3);
-      h += '<div class="sv-r' + (i === 5 ? ' sv-sep' : '') + '"><span class="sv-n">' + esc(d[2]) + '</span>';
+    var sep = false;
+    SV_ROWS.forEach(function (d) {
+      var r = svRec(S, d[0], d[1]), rg = svRange(r, 3), f = rg ? null : svFew(r, 3);
+      if (!rg && !f) { if (r && r.n3) console.error('存活率缺資料：' + d[1]); return; }   /* 滿 3 年 0 家不列 */
+      var first = d[0] === '細類' && !sep; if (first) sep = true;
+      h += '<div class="sv-r' + (first ? ' sv-sep' : '') + (f ? ' sv-small' : '') + '"><span class="sv-n">' + esc(d[2]) + (f ? FEW_TAG : '') + '</span>';
       if (rg) h += svTrack(r, rg, ov) + '<b>' + rngTxt(rg, '～') + '</b><span class="sv-s">（' + r.n3 + ' 家）</span>';
-      else h += '<span class="sv-t sv-no"></span><b class="sv-z">家數不足</b><span class="sv-s">（' + (r ? r.n3 : 0) + ' 家）</span>';
+      else if (f.pct) h += svTrackFew(f.pct, ov) + '<b>' + rngTxt(f.pct, '～') + '</b><span class="sv-s">（' + f.n + ' 家）</span>';
+      else h += '<span class="sv-ct">' + fewTxt(f) + '</span><b></b><span class="sv-s"></span>';   /* 不到 10 家：文字已含家數 */
       h += '</div>';
     });
-    return '<div class="sv-ax"><span></span><span class="sv-t sv-axis"><em style="left:0">0</em><em style="left:50%">50%</em><em style="left:100%">100%</em></span></div>' + h;
+    return '<div class="sv-ax"><span></span><span class="sv-t sv-axis"><em style="left:0">0</em><em style="left:50%">50%</em><em style="left:100%">100%</em></span></div>' + h + '<p class="sv-fewnote">' + FEW_NOTE + '</p>';
   }
+  var FEW_NOTE = '標「家數偏少」的組別滿 3 年不到 30 家，數字只供參考，換幾家店結果就會差很多；有些業態在這一帶本來就開不了幾家。';
   function loadExtra() {
     var one = function (n) { return jget('deep/' + n + '.json').catch(function (e) { console.error('缺 deep/' + n + '.json', e); return null; }); };
     return Promise.all(['gaps', 'survival', 'occupancy_fix', 'road_tier', 'tax_class'].map(one)).then(function (a) { return { gaps: a[0], surv: a[1], occ: a[2], road: a[3], tf: a[4] }; });
@@ -1410,6 +1429,7 @@
     h += newTxt(T.new, A, x1);
     h += '更多細類見<a href="/tw/rezoning-shop/#trade">重劃區店面比較的「哪種店撐得久」</a>。';
     p.innerHTML = h; p.hidden = false;
+    tfTable(T, r1);
     var S3 = T.sample_tax;
     nt.innerHTML = '六個主要商圈那批行號若用稅籍狀態認定歇業，開店 3 年後還在的是 ' + r1(S3.s3_lo, S3.s3_hi) + '，比主數字低一些，差在有些店稅籍已歇業、商業登記還沒註銷，以及一部分關店查不到日期只能給範圍。' +
       '細類一段的近三年是 2023 年 11 月到 2026 年 10 月，前三年是 2020 年 11 月到 2023 年 10 月，開店日用稅籍設立日。' + NEW_NOTE;
@@ -1417,10 +1437,23 @@
     var alt = document.getElementById('sv3Alt');
     if (alt) alt.textContent = '這是本頁開店存活的主數字。下面細類一段另看林口區全區 2019 年以後開的行號、用財政部稅籍狀態認定歇業，3 年後還在的是 ' + r1(A.s3_lo, A.s3_hi) + '；同一批六個商圈的行號若用稅籍狀態認定歇業，是 ' + r1(S3.s3_lo, S3.s3_hi) + '（見本節說明）。';
   }
+  /* 稅籍細類全表：30 家以上的細類（classes）加家數偏少的細類（small，1～29 家，標「家數偏少」、不進判定） */
+  function tfTable(T, r1) {
+    var box = document.getElementById('tfTbl');
+    if (!box || !T.small) return;
+    var row = function (r) {
+      var v = r.small ? (r.show === 'pct' ? r1(r.s3_lo, r.s3_hi) : fewTxt({ n: r.n_obs3, alive: [r.alive_lo, r.alive_hi] })) : r1(r.s3_lo, r.s3_hi);
+      return '<tr' + (r.small ? ' class="tf-small"' : '') + '><td>' + esc(r.c) + (r.small ? FEW_TAG : '') + '</td><td>' + v + '</td><td>' + fmt(r.n_obs3) + '</td></tr>';
+    };
+    box.innerHTML = '<details class="sup-more"><summary>看各細類 3 年後還在的比例（含家數偏少的 ' + fmt(T.small.length) + ' 類）</summary>' +
+      '<div class="tbl-wrap"><table class="dt tf-tbl"><thead><tr><th>細類</th><th>3 年後還在</th><th>滿 3 年家數</th></tr></thead><tbody>' +
+      T.classes.map(row).join('') + T.small.map(row).join('') + '</tbody></table></div><p class="fine">' + FEW_NOTE + '類名是「其他…」的收容類不列。</p></details>';
+    box.hidden = false;
+  }
   /* ---------------- 啟動 ---------------- */
   var VIEW = (document.body && document.body.getAttribute('data-view')) || 'report';
   window.LK = { jget: jget, fmt: fmt, esc: esc, sgn: sgn, COLORS: COLORS, FONT: FONT, INK: INK, MUTED: MUTED, multiples: multiples, heatTable: heatTable, buildRoads: buildRoads, buildYieldUp: buildYieldUp, yieldTbl: yieldTbl, attachResize: attachResize, areaStyle: areaStyle, inGeom: inGeom, FLOOR_ONE: FLOOR_ONE,
-    setUP: function (u) { UP = u; }, heroCur: heroCur, supBars: supBars, buildRoadPrice: buildRoadPrice, futLayer: futLayer, TIERC: TIERC, TIERN: TIERN, centroid: centroid, tip: tip, xAx: xAx, loadExtra: loadExtra, svRec: svRec, svRange: svRange, rngTxt: rngTxt, pr0: pr0, svBars: svBarsHtml, svTrack: svTrack, yAx: yAx, mk: mk, endDot: endDot, charts: charts };
+    setUP: function (u) { UP = u; }, heroCur: heroCur, supBars: supBars, buildRoadPrice: buildRoadPrice, futLayer: futLayer, TIERC: TIERC, TIERN: TIERN, centroid: centroid, tip: tip, xAx: xAx, loadExtra: loadExtra, svRec: svRec, svRange: svRange, rngTxt: rngTxt, svFew: svFew, fewTxt: fewTxt, FEW_TAG: FEW_TAG, pr0: pr0, svBars: svBarsHtml, svTrack: svTrack, yAx: yAx, mk: mk, endDot: endDot, charts: charts };
   if (document.getElementById('lkHeroMap')) heroMap(document.getElementById('lkHeroMap'));
   if (VIEW === 'map') {
     Promise.all(['summary.json', 'areas_geo.json', 'villages_geo.json', 'buildings.json', 'listings591.json', 'edu.json', 'schools.json', 'pipeline.json', 'catch.json', 'bizmap.json', 'upper.json', 'deep.json'].map(jget))

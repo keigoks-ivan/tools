@@ -21,6 +21,10 @@
   }
   /* 上下界進位後相同就只寫一個 */
   function rng(lo, hi, d) { var a = fmt(lo, d), b = fmt(hi, d); return a === b ? a + '%' : a + '% 到 ' + b + '%'; }
+  /* 家數偏少：滿 3 年可觀察 1～29 家的格子，只顯示、標「家數偏少」，不進任何判讀與檢定 */
+  var FEW_TAG = '<em class="sv-few">家數偏少</em>';
+  var FEW_NOTE = '標「家數偏少」的格子滿 3 年不到 30 家，數字只供參考，換幾家店結果就會差很多；有些業態在這一帶本來就開不了幾家。';
+  function fewCnt(n, a, b) { return fmt(n) + ' 家裡 ' + (a === b ? fmt(a) : fmt(a) + ' 到 ' + fmt(b)) + ' 家還在'; }
   var SCALE = { n: 1, d: 1, w: 1e4, iw: 10, p: 0.01, ww: 1e4 };
   function fmtSpec(v, spec) {
     var m = /^(n|d|w|iw|p|ww|M|R|r)(\d)$/.exec(spec);
@@ -206,15 +210,26 @@
       ['開店後周邊人口每年增加 3%～10%', dsc.pop_growth, 'bin', '3～10%'],
       ['離捷運站 500 公尺內', dsc.dist_station, 'bin', '<500m'],
       ['離捷運站 500～1,000 公尺', dsc.dist_station, 'bin', '500～1000m'],
-      ['人口每年增加不到 10% 且離站 1 公里內', dsc.cross, 'cell', '成長<10%／年、離站≤1km']
+      ['人口每年增加不到 10% 且離站 1 公里內', dsc.cross, 'cell', '成長<10%／年、離站≤1km'],
+      ['開店後周邊人口每年增加 10%～20%', dsc.pop_growth, 'bin', '10～20%'],
+      ['離捷運站 1,000～2,000 公尺', dsc.dist_station, 'bin', '1000～2000m'],
+      ['人口每年增加 10% 以上且離站 1 公里內', dsc.cross, 'cell', '成長≥10%／年、離站≤1km'],
+      ['人口每年增加 10% 以上且離站超過 1 公里', dsc.cross, 'cell', '成長≥10%／年、離站>1km']
     ];
-    function cell(x) { return x.a.n < 30 ? '家數不足' : rng(x.b.surv, x.a.surv, 1) + '<span class="rz-n">（' + x.a.n + '）</span>'; }
+    /* 30 家以上照舊；1～29 家標家數偏少（10 家以上給比例，不到 10 家寫幾家裡幾家還在）；任一地 0 家的條件不列 */
+    function cell(x) {
+      if (x.a.n >= 30) return rng(x.b.surv, x.a.surv, 1) + '<span class="rz-n">（' + x.a.n + '）</span>';
+      var fa = x.a.few, fb = x.b.few;
+      if (!fa || !fb) { console.error('表 4 缺家數偏少的數字'); return '—'; }
+      return '<span class="tf-small">' + (fa.surv !== undefined ? rng(fb.surv, fa.surv, 1) : fewCnt(x.a.n, fb.alive, fa.alive)) + '</span>' + FEW_TAG + '<span class="rz-n">（' + x.a.n + '）</span>';
+    }
     var body = R.map(function (r) {
       var o = r[1].filter(function (z) { return z[r[2]] === r[3]; })[0];
-      if (o['青埔'].a.n < 30 || o['林口'].a.n < 30) return '';
+      if (!o['青埔'].a.n || !o['林口'].a.n) return '';
       return '<tr><td>' + esc(r[0]) + '</td><td>' + cell(o['青埔']) + '</td><td>' + cell(o['林口']) + '</td></tr>';
     }).join('');
     document.getElementById('tblS').innerHTML = '<thead><tr><th>條件</th><th class="hq">青埔</th><th class="hl">林口</th></tr></thead><tbody>' + body + '</tbody>';
+    document.getElementById('tblSNote').textContent = FEW_NOTE;
   }
   function tbl3() {
     var S = D.surv;
@@ -378,6 +393,16 @@
       function (p) { return p.dataIndex < D.T.n_lo ? '#b91c1c' : '#0f766e'; });
     var dt = document.getElementById('tVague'), done = false;
     dt.addEventListener('toggle', function () { if (dt.open && !done) { done = true; rangeChart('figT2', T.vg, 'rgba(111,102,90,0.22)', '#8c8478'); } });
+    /* 家數偏少的細類（滿 3 年 1～29 家）：另列一表，不跟整體比 */
+    var ts = document.getElementById('tSmall');
+    if (T.small && T.small.length) {
+      ts.querySelector('summary span').textContent = '看家數偏少的 ' + T.small.length + ' 類（滿 3 年不到 30 家，不跟整體比）';
+      ts.querySelector('table').innerHTML = '<thead><tr><th>細類</th><th>3 年後還在</th><th>滿 3 年家數</th></tr></thead><tbody>' + T.small.map(function (x) {
+        return '<tr class="tf-small"><td>' + esc(x.c) + FEW_TAG + '</td><td>' + (x.show === 'pct' ? rng(x.lo, x.hi, 0) : fewCnt(x.n_obs3, x.alive_lo, x.alive_hi)) + '</td><td>' + fmt(x.n_obs3) + '</td></tr>';
+      }).join('') + '</tbody>';
+      ts.querySelector('p').textContent = FEW_NOTE;
+      ts.hidden = false;
+    }
   }
   function fig5() {
     var OC = D.occ_curves, series = [], names = [];

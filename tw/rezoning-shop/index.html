@@ -14,8 +14,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&display=swap">
-<link rel="stylesheet" href="../qingpu-shop/qingpu.css?v=20261207c">
-<link rel="stylesheet" href="rezoning.css?v=20261207c">
+<link rel="stylesheet" href="../qingpu-shop/qingpu.css?v=20261207d">
+<link rel="stylesheet" href="rezoning.css?v=20261207d">
 </head>
 <body data-view="report">
 <div id="nav-root"></div>
@@ -116,7 +116,7 @@
     <p>逐家比的結果如下。全部有座標的 <span data-v="$.R.m.xn|n0"></span> 家，只比在不在青埔，青埔關得稍慢，統計上站得住。能算出開店後人口變化的 <span data-v="$.R.m.n|n0"></span> 家裡，把開店年份、業態、同業密度、人口增加、所得、離站距離和店面租金一起放進去，青埔跟林口的差距就分不出高低。這些條件在青埔同時成立，資料分不開是哪一項，表 4 把兩地放在同樣條件下並排，只當描述。</p>
     <p>在青埔內部或林口內部，人口增加快慢、同業多少、離站遠近，都看不出哪家店先關。這幾個條件在青埔同時成立，資料分不開哪一項比較重要；外地客只有整區一個數字，放不進逐家比較。</p>
   </div>
-  <div class="fig"><h3>表 4：同樣條件下的 3 年存活（上下界，括號是滿 3 年可觀察的家數）</h3><div class="tbl-wrap"><table class="dt rz-tbl" id="tblS"></table></div></div>
+  <div class="fig"><h3>表 4：同樣條件下的 3 年存活（上下界，括號是滿 3 年可觀察的家數）</h3><div class="tbl-wrap"><table class="dt rz-tbl" id="tblS"></table></div><p class="sv-fewnote" id="tblSNote"></p></div>
   <div class="fine"><ul>
     <li>逐家放進存活模型（Cox 比例風險模型：把店的條件一起放進去，看「在青埔」這件事本身跟關店快慢有沒有關係；p 值是差距只靠巧合就出現的機率，小於 0.05 才算站得住）。全部有座標的 <span data-v="$.R.m.xn|n0"></span> 家（青埔 <span data-v="$.R.m.xn_qp|n0"></span>、林口 <span data-v="$.R.m.xn_lk|n0"></span>），只放「在青埔」一個條件，搬走算還在營業 p＝<span data-v="$.R.m.xpa|d3"></span>，搬走算關店 p＝<span data-v="$.R.m.xpb|d3"></span>。能算出開店後人口變化的 <span data-v="$.R.m.n|n0"></span> 家（青埔 <span data-v="$.R.m.n_qp|n0"></span>、林口 <span data-v="$.R.m.n_lk|n0"></span>；最新開的店還沒有後續人口資料，不在這一組）：一次加一個條件（開店年份、業態、同業密度、人口增加、所得、離站距離、店面租金），p 在 <span data-v="$.R.m.add.lo|d2"></span> 到 <span data-v="$.R.m.add.hi|d2"></span> 之間；全部一起放，p＝<span data-v="$.R.m.full_a|d2"></span>、<span data-v="$.R.m.full_b|d2"></span>。兩組家數不同；結果隨放進哪個條件而變，頁面不下因果結論。</li>
     <li>青埔與人口增加快高度重疊（相關係數 <span data-v="$.R.sw.corr|d2"></span>，越接近 1 表示兩件事越常一起出現），林口人口每年增加超過 10% 的店只有 <span data-v="$.R.d.lk_g10_n|n0"></span> 家，青埔低於 3% 的一家也沒有，模型只能拿兩地彼此外推。這些都是統計上的對照，不是因果。</li>
@@ -145,6 +145,7 @@
   </div>
   <div class="fig"><h3>圖 5：開店 3 年後還在營業的比例，明確高於或低於整體的細類</h3><div class="cap"><span class="rz-key" style="background:#0f766e"></span>明確高於整體、<span class="rz-key" style="background:#b91c1c"></span>明確低於整體。淡色條是含抽樣誤差的範圍，深色段是上下界；右欄是上下界，括號是滿 3 年可觀察的家數；灰色直帶是全部店面型行號含抽樣誤差的範圍</div><div class="chart" id="figT"></div>
     <details class="sup-more" id="tVague"><summary><span>看其餘 <span data-v="$.T.n_vg"></span> 類（跟整體分不出高低）</span></summary><div class="chart" id="figT2"></div></details>
+    <details class="sup-more" id="tSmall" hidden><summary><span></span></summary><div class="tbl-wrap"><table class="dt rz-tbl"></table></div><p class="fine"></p></details>
   </div>
   <div class="fine"><ul>
     <li>「明確」的意思：細類的範圍加上抽樣誤差後，仍跟整體的範圍分得開；而且換範圍、換算法的幾項檢查，過半結果同方向。範圍重疊或檢查方向不一致的，列「分不出」。</li>
@@ -248,7 +249,7 @@
 
 <footer class="footer">A project by <span>InvestMQuest</span></footer>
 
-<script src="rezoning.js?v=20261207c"></script>
+<script src="rezoning.js?v=20261207d"></script>
 <script>
 (function () {
   var toc = document.getElementById('toc'); if (!toc) return;
