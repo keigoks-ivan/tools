@@ -219,7 +219,7 @@
   }
 
 /* ===== 入口卡片（index.html 頁首下方）===== */
-.entry-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 16px 0 6px; }
+.entry-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 16px 0 6px; }
 .entry-card { position: relative; display: block; text-decoration: none; background: #fff; border: 0.5px solid #ccd9e8; border-top: 3px solid var(--ec, #1e3a5f); border-radius: 8px; padding: 14px 44px 14px 16px; min-height: 92px; color: #1e3a5f; box-shadow: 0 1px 3px rgba(30,58,95,.08); transition: box-shadow .15s, transform .15s; }
 .entry-card:hover, .entry-card:focus-visible { box-shadow: 0 6px 18px rgba(30,58,95,.16); transform: translateY(-1px); }
 .entry-card:focus-visible { outline: 2px solid var(--ec, #1e3a5f); outline-offset: 2px; }
@@ -227,6 +227,7 @@
 .entry-card .ec-t { display: block; font-size: 16px; font-weight: 700; line-height: 1.4; }
 .entry-card .ec-d { display: block; font-size: 13px; line-height: 1.7; color: #4a6080; margin-top: 2px; }
 .entry-card .ec-go { position: absolute; right: 14px; top: 50%; margin-top: -12px; font-size: 20px; line-height: 24px; color: var(--ec, #1e3a5f); }
+@media (max-width: 1100px) { .entry-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .entry-sep { display: flex; align-items: center; gap: 12px; margin: 22px 0 0; font-size: 12px; font-weight: 700; letter-spacing: .08em; color: #5a7a9a; }
 .entry-sep::before, .entry-sep::after { content: ""; flex: 1; height: 1px; background: #d8e2ee; }
 @media (max-width: 700px) {
