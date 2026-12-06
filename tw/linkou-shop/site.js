@@ -24,7 +24,7 @@
   function zPop(z) { return z === 'ALL' ? M.pop.lk : M.pop.zones[z]; }
   function per1000(n, z) { return n / zPop(z) * 1000; }
   function cnt(c, z) { return c.op[z].a; }
-  function thinTxt(c) { return '這一類在林口多為公司與分公司（營業中 ' + fmt(c.op.ALL.a) + ' 家裡行號 ' + fmt(c.op.ALL.s) + ' 家），這一段只算行號，沒有可算的樣本。'; }
+  function thinTxt(c) { return '這一類在林口多為公司與分公司（營業中 ' + fmt(c.op.ALL.a) + ' 家裡行號 ' + fmt(c.op.ALL.s) + ' 家），這一段只算行號，' + (c.op.ALL.s ? '行號只占少數，不拿來代表這一類，不列數字。' : '沒有可算的樣本。'); }
 
   /* ---------- 選單 ---------- */
   function buildPick() {
@@ -113,7 +113,7 @@
   function lkCell(c, s, x) {
     if (c.shop_thin) return '—';
     if (!s || !s.n) return '沒有開滿 ' + x + ' 年的店';
-    if (s.n < 10) return fmt(s.n) + ' 家裡 ' + (s.alo === s.ahi ? fmt(s.alo) : fmt(s.alo) + ' 到 ' + fmt(s.ahi)) + ' 家還在';
+    if (s.n < 10) return fmt(s.n) + ' 家裡 ' + (s.alo === s.ahi ? fmt(s.alo) : fmt(s.alo) + ' 到 ' + fmt(s.ahi)) + ' 家還在' + sm('家數偏少');
     return rng(s.lo, s.hi) + sm(fmt(s.n) + ' 家' + (s.n < LK_FEW ? '，家數偏少' : '')) + sm(orng(s));
   }
   function b1(c) {
@@ -144,7 +144,7 @@
     var L = S.overall.lk.s['3'];
     q('b1Note').innerHTML = ul([
       '主數字用新北市加桃園市，因為林口單一細類家數太少：林口 2019 年以後開、開滿 3 年的店面業態行號一共只有 ' + fmt(L.n) + ' 家。',
-      '林口欄只當對照，不判定高低。不到 30 家標「家數偏少」，不到 10 家直接寫幾家裡幾家還在。',
+      '林口欄只當對照，不判定高低。不到 30 家標「家數偏少」，換幾家店結果就會差很多；不到 10 家直接寫幾家裡幾家還在。',
       '判定用的是加上抽樣誤差後的範圍（每格第二行），比主範圍寬，所以主範圍沒有重疊也可能標「分不出」。',
       '「我要開某種店」頁的存活率是林口六個主要商圈、2014 年起開的店，這裡是新北市加桃園市、2019 年起開的店，算法與年份都不同。'
     ]) + src([
