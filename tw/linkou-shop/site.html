@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&display=swap">
 <link rel="stylesheet" href="linkou.css?v=20261207e">
-<link rel="stylesheet" href="site.css?v=20261207e">
+<link rel="stylesheet" href="site.css?v=20261207f">
 </head>
 <body data-view="site">
 <div id="nav-root"></div>
@@ -23,64 +23,119 @@
   <div class="lk-hero-txt">
   <div class="page-header">
     <div class="eyebrow">新北市林口區・店面研究｜<span id="stEyebrow">資料更新 2026 年 12 月</span></div>
-    <h1><span class="h1a">開店選址</span><span class="h1c">：</span><span class="h1b">選商圈和店的種類，看五件事</span></h1>
-    <div class="subtitle">選一個商圈和一種店，看這種店一般撐多久、這裡有幾家同業、最近的增減、店面開價，以及資料回答不了的事。</div>
+    <h1><span class="h1a">開店選址</span><span class="h1c">：</span><span class="h1b">選一種店和一個商圈</span></h1>
+    <div class="subtitle">先選想開的店，再選商圈，頁面列出撐多久、同業幾家、最近增減和店面開價。</div>
     <div class="pg-links"><a href="index.html">← 林口店面選址</a><a href="map.html">點地圖找位置</a><a href="industry.html">我要開某種店</a><a href="area.html">看某個商圈</a><span class="cur">開店選址</span></div>
   </div>
   </div>
   </section>
 
-  <div class="ind-step"><span>1</span>選商圈</div>
-  <div class="ind-pick"><div class="ind-bs" id="stZone" role="group" aria-label="商圈"></div></div>
-  <div class="ind-step"><span>2</span>選店的種類（財政部稅籍細類）</div>
-  <div class="st-sel"><label for="stClass" class="st-sr">店的種類</label><select id="stClass"></select></div>
+  <div class="ind-step"><span>1</span>想開哪一種店</div>
+  <div class="st-find">
+    <label for="stQ" class="st-sr">輸入店的種類</label>
+    <input id="stQ" type="search" autocomplete="off" placeholder="例如：飲料、早餐、美甲、寵物" role="combobox" aria-expanded="false" aria-controls="stQRes" aria-autocomplete="list">
+    <div class="st-qres" id="stQRes" role="listbox" hidden></div>
+    <p class="st-hint" id="stQHint" hidden></p>
+  </div>
+  <div class="st-quick" id="stTop" aria-label="林口家數最多的店種"></div>
+  <details class="st-allc"><summary>全部店種</summary><div id="stAll"></div></details>
+
+  <div class="ind-step"><span>2</span>開在哪個商圈</div>
+  <div class="st-zwrap">
+    <div class="st-map" id="stMap"></div>
+    <div class="ind-pick"><div class="ind-bs" id="stZone" role="group" aria-label="商圈"></div></div>
+  </div>
 
   <p class="st-warn" id="stWarn" hidden></p>
+  <p class="st-intro" id="stIntro">先在上面選一種店，下面會列出這種店在新北加桃園撐多久、這個商圈有幾家同業、林口最近新開與歇業的家數、店面開價，以及住戶與交通的參考。</p>
 
-  <h2 class="section-heading" id="stOvH">全覽</h2>
-  <p class="fine" id="stOvNote"></p>
-  <div class="tbl-wrap st-ov" id="stOv"></div>
-  <p class="fine" id="stOvFoot"></p>
-
-  <div id="stRes" aria-live="polite">
-    <h2 class="st-title" id="stTitle">—</h2>
+  <div id="stRes" aria-live="polite" hidden>
+    <div class="st-head">
+      <h2 class="st-title" id="stTitle">—</h2>
+      <button type="button" class="st-copy" id="stCopy">複製這個結果的連結</button>
+    </div>
+    <p class="st-tag" id="stTag" hidden></p>
+    <div class="st-sum" id="stSum"></div>
 
     <section class="st-blk" id="b1">
       <h3 class="sub-h"><span class="st-no">1</span>這種店一般撐多久</h3>
       <p class="st-lead" id="b1Lead"></p>
-      <div class="tbl-wrap st-desk"><table class="dt st-t" id="b1T"></table></div>
-      <div class="st-mob" id="b1Cards"></div>
-      <p class="st-sub" id="b1Thin" hidden></p>
-      <div class="fine" id="b1Note"></div>
+      <div class="st-chart" id="b1Chart"></div>
+      <p class="st-cap" id="b1Cap"></p>
+      <details class="ind-det st-num"><summary>看數字</summary>
+        <div class="tbl-wrap st-desk"><table class="dt st-t" id="b1T"></table></div>
+        <div class="st-mob" id="b1Cards"></div>
+        <div class="fine" id="b1Note"></div>
+      </details>
+      <div id="b1Src"></div>
     </section>
 
     <section class="st-blk" id="b2">
       <h3 class="sub-h"><span class="st-no">2</span>這裡現在有幾家同業</h3>
       <p class="st-lead" id="b2Lead"></p>
-      <div class="stat-row st-stats" id="b2Stats"></div>
-      <div class="fine" id="b2Note"></div>
+      <div class="st-chart" id="b2Chart"></div>
+      <p class="st-cap" id="b2Cap"></p>
+      <h4 class="st-h4">集中在哪幾條路</h4>
+      <p class="st-lead2" id="b2RoadLead"></p>
+      <div class="st-chart" id="b2Roads"></div>
+      <h4 class="st-h4">連鎖還是獨立店</h4>
+      <p class="st-lead2" id="b2ChainLead"></p>
+      <div class="st-chart" id="b2Chain"></div>
+      <details class="ind-det st-num"><summary>看數字</summary><div class="fine" id="b2Note"></div></details>
+      <div id="b2Src"></div>
     </section>
 
     <section class="st-blk" id="b3">
-      <h3 class="sub-h"><span class="st-no">3</span>最近的增減（林口全區，不分商圈）</h3>
+      <h3 class="sub-h"><span class="st-no">3</span>林口最近新開與歇業（林口全區，不分商圈）</h3>
       <p class="st-lead" id="b3Lead"></p>
-      <div class="tbl-wrap"><table class="dt st-t" id="b3T"></table></div>
-      <div class="fine" id="b3Note"></div>
+      <div class="st-chart" id="b3Chart"></div>
+      <p class="st-cap" id="b3Cap"></p>
+      <h4 class="st-h4">現有的同業開了多久</h4>
+      <p class="st-lead2" id="b3AgeLead"></p>
+      <div class="st-chart" id="b3Age"></div>
+      <details class="ind-det st-num"><summary>看數字</summary><div class="tbl-wrap"><table class="dt st-t" id="b3T"></table></div><div class="fine" id="b3Note"></div></details>
+      <div id="b3Src"></div>
     </section>
 
     <section class="st-blk" id="b4">
       <h3 class="sub-h"><span class="st-no">4</span>店面租金開價</h3>
       <p class="st-lead" id="b4Lead"></p>
-      <p class="st-lead" id="b4Real"></p>
-      <div id="b4Roads"></div>
-      <div class="fine" id="b4Note"></div>
+      <div class="st-chart" id="b4Chart"></div>
+      <p class="st-cap" id="b4Cap"></p>
+      <div class="st-calc" id="b4Calc"></div>
+      <details class="ind-det st-num"><summary>看數字</summary><div id="b4Roads"></div><div class="fine" id="b4Note"></div></details>
+      <div id="b4Src"></div>
     </section>
 
     <section class="st-blk" id="b5">
-      <h3 class="sub-h"><span class="st-no">5</span>這頁答不了的</h3>
-      <div class="fine st-no-list" id="b5List"></div>
+      <h3 class="sub-h"><span class="st-no">5</span>商圈的住戶</h3>
+      <p class="st-lead" id="b5Lead"></p>
+      <div class="stat-row st-stats" id="b5Stats"></div>
+      <div class="st-chart" id="b5Age"></div>
+      <p class="st-cap" id="b5Cap"></p>
+      <div id="b5Src"></div>
+    </section>
+
+    <section class="st-blk" id="b6">
+      <h3 class="sub-h"><span class="st-no">6</span>這一行的毛利率參考</h3>
+      <p class="st-lead" id="b6Lead"></p>
+      <div id="b6List"></div>
+      <div id="b6Src"></div>
+    </section>
+
+    <section class="st-blk" id="b7">
+      <h3 class="sub-h"><span class="st-no">7</span>這頁答不了的</h3>
+      <div class="st-no-list" id="b7List"></div>
     </section>
   </div>
+
+  <section class="st-ovsec" id="stOvSec" hidden>
+    <h2 class="section-heading" id="stOvH">這個商圈所有店種一覽</h2>
+    <p class="fine" id="stOvNote"></p>
+    <div class="tbl-wrap st-ov" id="stOv"></div>
+    <button type="button" class="st-more" id="stOvMore"></button>
+    <p class="fine" id="stOvFoot"></p>
+  </section>
 
   <h3 class="sub-h">還可以這樣看</h3>
   <div class="pg-more">
@@ -92,6 +147,6 @@
 </div>
 
 <footer class="footer">A project by <span>InvestMQuest</span></footer>
-<script src="site.js?v=20261207e"></script>
+<script src="site.js?v=20261207f"></script>
 </body>
 </html>
