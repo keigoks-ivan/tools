@@ -192,3 +192,18 @@ details.st-ovsec[open] > summary.st-ovbtn { background: #fbf3e8; margin-bottom: 
   .st-k4 { border-color: #8a6440 !important; background: rgba(138, 100, 64, .28) !important; }
 }
 .st-sums { display: block; font-size: 12px; line-height: 1.55; color: #7a6f60; margin-top: 2px; }
+
+/* 青埔：圖例色塊對齊 qingpu.css 存活橫條的顏色 */
+#b1Chart .st-k1 { background: #d97706; } #b1Chart .st-k2 { background: #f5c98a; }
+#b1Chart .st-k3 { background: #5a7a9a; opacity: .6; }
+#b1Chart .st-k4 { background: rgba(217, 119, 6, .14); border: 1.5px dashed #d9a05b; }
+#stTitle { scroll-margin-top: 12px; }
+@media (max-width: 640px) {
+  #b1Chart .sv-tf i { border-color: #d97706; background: rgba(217, 119, 6, .24); }
+  #b1Chart .st-k4 { border-color: #d97706 !important; background: rgba(217, 119, 6, .24) !important; }
+  .st-map svg { max-height: 340px; }
+  :root[data-art] .st-map .hm-l { font-size: 34px; }
+  :root[data-art] .st-map .hm-ldim { font-size: 30px; }
+  :root[data-art] .st-map .hm-lcur { font-size: 38px; }
+  :root[data-art] .st-map .hm-st text { font-size: 28px; }
+}
