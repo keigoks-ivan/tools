@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-art="a" data-tone="warm">
+<head>
+<meta charset="UTF-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>青埔店面選址・開店選址</title>
+<meta name="description" content="選一個商圈和一種店，看這種店一般撐多久、這裡有幾家同業、最近的增減、店面開價，以及資料回答不了的事。">
+<link rel="stylesheet" href="../../css/style.css">
+<link rel="stylesheet" href="../tw.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&display=swap">
+<link rel="stylesheet" href="qingpu.css?v=20261207d">
+<link rel="stylesheet" href="site.css?v=20261207q2">
+</head>
+<body data-view="site">
+<div id="nav-root"></div>
+<script src="../../js/navbar.js"></script>
+
+<div class="container">
+  <section class="lk-hero solo">
+  <div class="lk-hero-txt">
+  <div class="page-header">
+    <div class="eyebrow">桃園市中壢區、大園區・店面研究｜<span id="stEyebrow">資料更新 2026 年 12 月</span></div>
+    <h1><span class="h1a">開店選址</span><span class="h1c">：</span><span class="h1b">選一種店和一個商圈</span></h1>
+    <div class="subtitle">先選想開的店，再選商圈，頁面列出撐多久、店面開價、同業幾家和最近增減。</div>
+    <div class="pg-links"><a href="index.html">← 青埔店面選址</a><a href="map.html">點地圖找位置</a><a href="industry.html">我要開某種店</a><a href="area.html">看某個商圈</a><span class="cur">開店選址</span></div>
+  </div>
+  </div>
+  </section>
+
+  <div class="ind-step"><span>1</span>想開哪一種店</div>
+  <div class="st-find">
+    <label for="stQ" class="st-sr">輸入店的種類</label>
+    <input id="stQ" type="search" autocomplete="off" placeholder="例如：飲料、早餐、美甲、寵物" role="combobox" aria-expanded="false" aria-controls="stQRes" aria-autocomplete="list">
+    <div class="st-qres" id="stQRes" role="listbox" hidden></div>
+    <p class="st-hint" id="stQHint" hidden></p>
+  </div>
+  <div class="st-quick" id="stTop" aria-label="青埔家數最多的店種"></div>
+  <details class="st-allc"><summary>全部店種</summary><div id="stAll"></div></details>
+
+  <div class="ind-step"><span>2</span>開在哪個商圈</div>
+  <p class="st-maph">點商圈，或點下面的按鈕。圓點是機場捷運站，高鐵桃園站跟 A18 在同一處。</p>
+  <div class="st-zwrap">
+    <div><div class="st-map" id="stMap"></div><p class="st-mapmsg" id="stMapMsg" hidden></p></div>
+    <div class="ind-pick"><div class="ind-bs" id="stZone" role="group" aria-label="商圈"></div></div>
+  </div>
+
+  <p class="st-warn" id="stWarn" hidden></p>
+  <p class="st-intro" id="stIntro">先在上面選一種店，下面會列出這種店一般撐多久、店面開價、這個商圈有幾家同業、青埔最近新開與歇業的家數，以及住戶與交通的參考。</p>
+
+  <div id="stRes" aria-live="polite" hidden>
+    <div class="st-head">
+      <h2 class="st-title" id="stTitle">—</h2>
+      <button type="button" class="st-copy" id="stCopy">複製這個結果的連結</button>
+    </div>
+    <div class="st-codes" id="stCodes"></div>
+    <p class="st-tag" id="stTag" hidden></p>
+    <div class="st-sum" id="stSum"></div>
+
+    <section class="st-blk" id="b1">
+      <h3 class="sub-h"><span class="st-no">1</span>這種店一般撐多久</h3>
+      <p class="st-lead" id="b1Lead"></p>
+      <div class="st-chart" id="b1Chart"></div>
+      <p class="st-cap" id="b1Cap"></p>
+      <details class="ind-det st-num"><summary>看數字</summary>
+        <div class="tbl-wrap st-desk"><table class="dt st-t" id="b1T"></table></div>
+        <div class="st-mob" id="b1Cards"></div>
+        <div class="fine" id="b1Note"></div>
+      </details>
+      <div id="b1Src"></div>
+    </section>
+
+    <section class="st-blk" id="b4">
+      <h3 class="sub-h"><span class="st-no">2</span>店面租金開價</h3>
+      <p class="st-lead" id="b4Lead"></p>
+      <div class="st-chart" id="b4Chart"></div>
+      <p class="st-cap" id="b4Cap"></p>
+      <div class="st-calc" id="b4Calc"></div>
+      <details class="ind-det st-num"><summary>看數字</summary><div id="b4Roads"></div><div class="fine" id="b4Note"></div></details>
+      <div id="b4Src"></div>
+    </section>
+
+    <section class="st-blk" id="b2">
+      <h3 class="sub-h"><span class="st-no">3</span>這裡現在有幾家同業</h3>
+      <p class="st-lead" id="b2Lead"></p>
+      <div class="st-chart" id="b2Chart"></div>
+      <p class="st-cap" id="b2Cap"></p>
+      <h4 class="st-h4">集中在哪幾條路</h4>
+      <p class="st-lead2" id="b2RoadLead"></p>
+      <div class="st-chart" id="b2Roads"></div>
+      <h4 class="st-h4">看得出是連鎖或分店的有幾家</h4>
+      <p class="st-lead2" id="b2ChainLead"></p>
+      <div class="st-chart" id="b2Chain"></div>
+      <p class="st-cap" id="b2ChainCap"></p>
+      <details class="ind-det st-num"><summary>看數字</summary><div class="fine" id="b2Note"></div></details>
+      <div id="b2Src"></div>
+    </section>
+
+    <section class="st-blk" id="b3">
+      <h3 class="sub-h"><span class="st-no">4</span>青埔最近新開與歇業（青埔全區，不分商圈）</h3>
+      <p class="st-lead" id="b3Lead"></p>
+      <div class="st-chart" id="b3Chart"></div>
+      <p class="st-cap" id="b3Cap"></p>
+      <details class="ind-det st-num"><summary>現有的同業開了多久</summary>
+        <p class="st-lead2" id="b3AgeLead"></p>
+        <div class="st-chart" id="b3Age"></div>
+      </details>
+      <details class="ind-det st-num"><summary>看數字</summary><div class="tbl-wrap"><table class="dt st-t" id="b3T"></table></div><div class="fine" id="b3Note"></div></details>
+      <div id="b3Src"></div>
+    </section>
+
+    <section class="st-blk" id="b7">
+      <h3 class="sub-h"><span class="st-no">5</span>這頁答不了的與參考資料</h3>
+      <div class="st-no-list" id="b7List"></div>
+      <details class="ind-det st-num" id="b5"><summary>商圈的住戶</summary>
+        <p class="st-lead" id="b5Lead"></p>
+        <div class="stat-row st-stats" id="b5Stats"></div>
+        <div class="st-chart" id="b5Age"></div>
+        <p class="st-cap" id="b5Cap"></p>
+        <div id="b5Src"></div>
+      </details>
+      <details class="ind-det st-num" id="b6"><summary>這一行的毛利率標準（國稅局核定用，不是實際獲利）</summary>
+        <p class="st-lead" id="b6Lead"></p>
+        <div id="b6List"></div>
+        <div id="b6Src"></div>
+      </details>
+    </section>
+  </div>
+
+  <details class="st-ovsec" id="stOvSec" hidden>
+    <summary class="st-ovbtn" id="stOvH">看這個商圈所有店種</summary>
+    <p class="fine" id="stOvNote"></p>
+    <div class="tbl-wrap st-ov" id="stOv"></div>
+    <button type="button" class="st-more" id="stOvMore"></button>
+    <p class="fine" id="stOvFoot"></p>
+  </details>
+
+  <h3 class="sub-h">還可以這樣看</h3>
+  <div class="pg-more">
+    <a class="entry-card" href="map.html" style="--ec:#ea580c"><span class="ec-t">點地圖找位置</span><span class="ec-d">在地圖上點一個位置，看半徑內的住戶、所得、同業和行情。</span><span class="ec-go" aria-hidden="true">→</span></a>
+    <a class="entry-card" href="industry.html" style="--ec:#2563eb"><span class="ec-t">我要開某種店</span><span class="ec-d">先選行業，並排看七個商圈的同業和行情。</span><span class="ec-go" aria-hidden="true">→</span></a>
+    <a class="entry-card" href="area.html" style="--ec:#0d9488"><span class="ec-t">看某個商圈</span><span class="ec-d">一個商圈一頁：人口、店面開了沒、同業增減、價格和未來建設。</span><span class="ec-go" aria-hidden="true">→</span></a>
+  </div>
+  <div class="foot-link"><a href="index.html">回到青埔店面選址完整報告</a></div>
+</div>
+
+<footer class="footer">A project by <span>InvestMQuest</span></footer>
+<script src="site.js?v=20261207q2"></script>
+</body>
+</html>
