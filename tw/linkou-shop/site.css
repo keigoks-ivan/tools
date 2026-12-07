@@ -166,3 +166,27 @@ details.st-num { margin: 8px 0; }
 @media (max-width: 640px) { .sv-r.st-svr, .sv-ax.st-svr { grid-template-columns: 66px minmax(0, 1fr) 70px; column-gap: 6px; font-size: 12px; } .st-lkn { padding-left: 6px; } }
 .st-qres { position: static; margin-top: 4px; }
 .st-lkn small { display: block; font-size: 10.5px; color: #a8865f; line-height: 1.2; }
+
+/* 第四版 */
+table.dt td.st-vd, .st-yc dd.st-vd { color: inherit; font-weight: 700; background: #f3efe7; }
+.st-qres button { flex-direction: column; align-items: stretch; gap: 3px; }
+.st-qr1 { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.st-qr2 { font-size: 12px; color: #6f665a; line-height: 1.5; }
+.st-codes { font-size: 13px; line-height: 1.7; color: #4a3b2a; margin: 6px 0 0; }
+.st-maph { font-size: 13px; color: #6f665a; margin: -2px 0 6px; }
+.st-mapmsg { font-size: 13px; color: #7c3a06; background: #fff8ef; border: 1px solid #f3d7b0; border-radius: 8px; padding: 6px 10px; margin: 6px 0 0; }
+:root[data-art] .st-map .st-outl { font-size: 17px; fill: #8a7f70; font-weight: 400; }
+.st-map .st-out { cursor: help; }
+.st-subh { font-size: 13px; font-weight: 700; color: #1e3a5f; margin: 8px 0 2px; }
+.st-no-list > ul > li > ul { margin-top: 2px; }
+.st-rcu { font-size: 11px; color: #6f665a; text-align: right; margin: 0; }
+a.st-a { color: var(--link, #8c5a2b); font-weight: 600; text-decoration: none; margin-left: 6px; }
+a.st-a:hover { text-decoration: underline; }
+details.st-ovsec > summary.st-ovbtn { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid #8a6440; color: #8a6440; background: #fff; cursor: pointer; font-size: 14px; font-weight: 600; list-style: none; }
+details.st-ovsec > summary.st-ovbtn::-webkit-details-marker { display: none; }
+details.st-ovsec[open] > summary.st-ovbtn { background: #fbf3e8; margin-bottom: 10px; }
+.st-tag { font-size: 13px; padding: 5px 12px; }
+@media (max-width: 640px) {
+  .sv-tf i { border-color: #8a6440; background: rgba(138, 100, 64, .28); }
+  .st-k4 { border-color: #8a6440 !important; background: rgba(138, 100, 64, .28) !important; }
+}
