@@ -37,7 +37,12 @@
   function ratio1(x) { return Math.round(x * 10); }       // 倍數取到小數一位的整數（避免浮點邊界）
   function xTxt(x) { return x < 0.05 ? '不到 0.1 倍' : fmt(x, 1) + ' 倍'; }
   function closeShare(cl) { return cl.n0 ? cl.closed / cl.n0 * 100 : null; }
-  function closeTxt(cl) { return cl.n0 < CLOSE_PCT_MIN ? fmt(cl.closed) + ' 家已歇業' : fmt(cl.closed) + ' 家已歇業（' + fmt(closeShare(cl), 1) + '%）'; }
+  function closeFew(n) { return n >= CLOSE_PCT_MIN && n < LK_FEW; }
+  function closeTxt(cl) {   // 30 家以上給百分比；10～29 家給百分比並標家數偏少；不到 10 家只寫幾家裡幾家；0 家歇業不印 0.0%
+    if (!cl.closed) return fmt(cl.n0) + ' 家都' + (cl.still === cl.n0 ? '還在' : '沒有歇業');
+    if (cl.n0 < CLOSE_PCT_MIN) return fmt(cl.n0) + ' 家裡 ' + fmt(cl.closed) + ' 家已歇業';
+    return fmt(cl.closed) + ' 家已歇業（' + fmt(closeShare(cl), 1) + '%' + (closeFew(cl.n0) ? '，家數偏少' : '') + '）';
+  }
 
   /* ---------- 搜尋 ----------
      1. 店種名或同義詞跟輸入完全相同：列這些店種，加上詞完全相同的提示。
@@ -164,7 +169,7 @@
       var vp = s3.v === '明確高於整體' ? '高於店面業態整體（' + rng0(T.lo, T.hi) + '）' : s3.v === '明確低於整體' ? '低於店面業態整體（' + rng0(T.lo, T.hi) + '）' :
         s3.v === '分不出' ? '跟店面業態整體分不出高低' : VAGUE;
       L.push(['b1', '新北加桃園（以下稱兩市）的這種店，開 3 年後約 ' + rng0(s3.lo, s3.hi) + ' 還在，' + vp, rng0(s3.lo, s3.hi),
-        ['只算行號、不含公司，停業算還在', s3.v === '分不出' ? '分不出＝資料不足以判斷高或低' : '', thin].filter(Boolean).join('；')]);
+        ['只算行號、不含公司，停業算還在', s3.v === '分不出' ? '分不出＝兩個範圍重疊，看不出差別' : '', thin].filter(Boolean).join('；')]);
     }
     // 2 租金
     var R = S.rent[z], nm = zName(z);
@@ -183,7 +188,7 @@
     var w = c.lk.new, t4, cl = c.lk.close, A = S.overall.lk.close, ex = '';
     if (cl.n0 >= CLOSE_MIN && A.n0) {
       var rr2 = Math.round(closeShare(cl) / closeShare(A) * 100);
-      if (rr2 <= CLOSE_FAR[0] || rr2 >= CLOSE_FAR[1]) ex = '；2024 年 11 月營業中的 ' + fmt(cl.n0) + ' 家裡 ' + fmt(cl.closed) + ' 家已歇業（' + fmt(closeShare(cl), 1) + '%，林口店面業態整體 ' + fmt(closeShare(A), 1) + '%）';
+      if (rr2 <= CLOSE_FAR[0] || rr2 >= CLOSE_FAR[1]) ex = '；2024 年 11 月營業中的 ' + fmt(cl.n0) + ' 家' + (cl.closed ? '裡 ' + fmt(cl.closed) + ' 家已歇業（' + fmt(closeShare(cl), 1) + '%' + (cl.n0 < LK_FEW ? '，家數偏少' : '') + '，林口店面業態整體 ' + fmt(closeShare(A), 1) + '%）' : '都沒有歇業（林口店面業態整體 ' + fmt(closeShare(A), 1) + '% 已歇業）');
     }
     if (c.shop_thin) t4 = ['這一類在林口大多是公司，這裡的新開家數只算得到行號，所以不列', '—'];
     else if (!w) t4 = ['林口沒有新開家數的資料', '—'];
@@ -391,7 +396,10 @@
       else if (nw.n3 === 0) lead = '林口近三年沒有新開的' + esc(c.c) + '行號，前三年 ' + fmt(nw.np) + ' 家。';
       else lead = '林口近三年新開 <b>' + fmt(nw.n3) + ' 家</b>' + esc(c.c) + '行號，前三年 ' + fmt(nw.np) + ' 家，是 ' + fmt(nw.r, 2) + ' 倍' + (nw.ok ? '' : '（兩期合計只有 ' + fmt(nw.n3 + nw.np) + ' 家）') + '；店面業態整體是 ' + fmt(A.new.r, 2) + ' 倍。';
     }
-    lead += ym(M.dates.snap0) + '營業中的 ' + fmt(cl.n0) + ' 家裡，<b>' + closeTxt(cl) + '</b>；林口店面業態整體是 ' + fmt(closeShare(A.close), 1) + '%。這個比例跟區塊 1 的存活率算法不同，不能換算。';
+    if (!cl.n0) lead += ym(M.dates.snap0) + '林口沒有營業中的這一類店，算不出後來歇業多少。';
+    else if (!cl.closed) lead += ym(M.dates.snap0) + '營業中的 <b>' + closeTxt(cl) + '</b>' + (cl.n0 >= CLOSE_PCT_MIN ? '；林口店面業態整體有 ' + fmt(closeShare(A.close), 1) + '% 已歇業' : '') + '。';
+    else if (cl.n0 < CLOSE_PCT_MIN) lead += ym(M.dates.snap0) + '營業中的 <b>' + closeTxt(cl) + '</b>，家數太少，不算比例。';
+    else lead += ym(M.dates.snap0) + '營業中的 ' + fmt(cl.n0) + ' 家裡，<b>' + closeTxt(cl) + '</b>；林口店面業態整體是 ' + fmt(closeShare(A.close), 1) + '%。這個比例跟區塊 1 的存活率算法不同，不能換算。';
     q('b3Lead').innerHTML = lead;
     var h = '';
     if (nw) {
@@ -414,7 +422,7 @@
       '<tr><td>前三年新開（行號）</td><td>' + (nw ? fmt(nw.np) : '—') + '</td><td>' + fmt(A.new.np) + '</td></tr>' +
       '<tr><td>近三年對前三年</td><td>' + ratioTxt(nw) + '</td><td>' + ratioTxt(A.new) + '</td></tr>' +
       '<tr><td>' + M.dates.snap0 + ' 營業中</td><td>' + fmt(cl.n0) + '</td><td>' + fmt(A.close.n0) + '</td></tr>' +
-      '<tr><td>　其後已歇業</td><td>' + fmt(cl.closed) + (cl.n0 >= CLOSE_PCT_MIN ? share(cl.closed, cl.n0) : '') + '</td><td>' + fmt(A.close.closed) + share(A.close.closed, A.close.n0) + '</td></tr>' +
+      '<tr><td>　其後已歇業</td><td>' + fmt(cl.closed) + (cl.n0 >= CLOSE_PCT_MIN && cl.closed ? share(cl.closed, cl.n0) + (closeFew(cl.n0) ? sm('家數偏少') : '') : '') + '</td><td>' + fmt(A.close.closed) + (cl.n0 >= CLOSE_PCT_MIN ? share(A.close.closed, A.close.n0) : '') + '</td></tr>' +
       '<tr><td>　停業中</td><td>' + fmt(cl.susp) + '</td><td>' + fmt(A.close.susp) + '</td></tr>' +
       '<tr><td>　搬出林口、仍營業</td><td>' + fmt(cl.moved) + '</td><td>' + fmt(A.close.moved) + '</td></tr>' +
       '<tr><td>　還在林口營業</td><td>' + fmt(cl.still) + '</td><td>' + fmt(A.close.still) + '</td></tr>' +
@@ -589,6 +597,7 @@
     tag.hidden = c.sf;
     tag.textContent = c.sf ? '' : '林口店面選址的其他頁面沒有統計這一類。';
     bSum(c); b1(c); b4(); b2(c); b3(c); b7(c); b5(); b6(c);
+    if (push && window.matchMedia && window.matchMedia('(max-width: 640px)').matches) q('stTitle').scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
 
   function readUrl() {
@@ -612,7 +621,7 @@
     if (warn.length) { q('stWarn').textContent = warn.join(''); q('stWarn').hidden = false; }
     var dt = M.dates.operating.split('-');
     q('stEyebrow').textContent = '資料更新 ' + (+dt[0]) + ' 年 ' + (+dt[1]) + ' 月';
-    q('stOvNote').innerHTML = '一列一種店，點一列看上面的結果，點欄位名稱可以排序。「分不出」指資料不足以判斷高或低。<span class="st-swipe">表格可左右滑動。</span>';
+    q('stOvNote').innerHTML = '一列一種店，點一列看上面的結果，點欄位名稱可以排序。「分不出」指兩個範圍重疊，看不出差別。<span class="st-swipe">表格可左右滑動。</span>';
     q('stOvFoot').innerHTML = '高低是跟整體比，代表的只是還開著的比例，跟好壞無關。「跟兩市整體比」看的是 3 年後還在的比例；標「「其他」類，不比」的，' + VAGUE + '。' +
       '商圈家數不到 ' + FEW + ' 家時倍數不穩。新開店數只算行號，林口行號不到 ' + M.shop_thin_rule.min_shop + ' 家或不到全部的 ' + fmt(M.shop_thin_rule.min_share * 100, 0) + '% 的類標「多為公司，不算」。' +
       '標＊的店種，林口店面選址的其他頁面沒有統計。家數 ' + M.dates.operating + '，人口 ' + ym(M.dates.pop + '-01') + '底。' +
