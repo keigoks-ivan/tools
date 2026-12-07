@@ -157,13 +157,14 @@
 
   /* ---------- 摘要卡（門檻見檔頭常數；每一句都由數字與判定組成） ---------- */
   function sumLines(c, z) {
-    var T = S.overall.tc.s['3'], s3 = c.tc.s['3'], L = [], thin = c.shop_thin ? '；這一類在林口多數是公司，這個數字只代表行號' : '';
-    // 1 撐多久（兩市行號，3 年）
-    if (s3.lo == null) L.push(['b1', '新北加桃園（以下稱兩市）開滿 3 年的這種店行號只有 ' + fmt(s3.n) + ' 家，看不出撐多久' + thin, '—']);
+    var T = S.overall.tc.s['3'], s3 = c.tc.s['3'], L = [], thin = c.shop_thin ? '這一類在林口多數是公司，這個數字只代表行號' : '';
+    // 1 撐多久（兩市行號，3 年）：主句一行，口徑放下面小字
+    if (s3.lo == null) L.push(['b1', '新北加桃園（以下稱兩市）開滿 3 年的這種店行號只有 ' + fmt(s3.n) + ' 家，看不出撐多久', '—', ['只算行號、不含公司', thin].filter(Boolean).join('；')]);
     else {
-      var vp = s3.v === '明確高於整體' ? '高於店面業態整體（所有店面型店種合計，' + rng0(T.lo, T.hi) + '）' : s3.v === '明確低於整體' ? '低於店面業態整體（所有店面型店種合計，' + rng0(T.lo, T.hi) + '）' :
-        s3.v === '分不出' ? '跟店面業態整體（所有店面型店種合計）分不出高低（資料不足以判斷高或低）' : VAGUE;
-      L.push(['b1', '新北加桃園（以下稱兩市）開的這種店，只算行號、不含公司，停業算還在，開 3 年後還在的約 ' + rng0(s3.lo, s3.hi) + '，' + vp + thin, rng0(s3.lo, s3.hi)]);
+      var vp = s3.v === '明確高於整體' ? '高於店面業態整體（' + rng0(T.lo, T.hi) + '）' : s3.v === '明確低於整體' ? '低於店面業態整體（' + rng0(T.lo, T.hi) + '）' :
+        s3.v === '分不出' ? '跟店面業態整體分不出高低' : VAGUE;
+      L.push(['b1', '新北加桃園（以下稱兩市）的這種店，開 3 年後約 ' + rng0(s3.lo, s3.hi) + ' 還在，' + vp, rng0(s3.lo, s3.hi),
+        ['只算行號、不含公司，停業算還在', s3.v === '分不出' ? '分不出＝資料不足以判斷高或低' : '', thin].filter(Boolean).join('；')]);
     }
     // 2 租金
     var R = S.rent[z], nm = zName(z);
@@ -201,7 +202,7 @@
   }
   function bSum(c) {
     q('stSum').innerHTML = '<div class="st-sumh">一眼看完</div>' + sumLines(c, zone).map(function (l) {
-      return '<a class="st-sumr" href="#' + l[0] + '"><span class="st-sumt">' + esc(l[1]) + '</span><b class="st-sumn">' + esc(l[2]) + '</b></a>';
+      return '<a class="st-sumr" href="#' + l[0] + '"><span class="st-sumt">' + esc(l[1]) + (l[3] ? '<small class="st-sums">' + esc(l[3]) + '</small>' : '') + '</span><b class="st-sumn">' + esc(l[2]) + '</b></a>';
     }).join('');
   }
 
@@ -242,7 +243,7 @@
     var T = S.overall.tc.s, s3 = c.tc.s['3'], lead;
     if (s3.lo == null) lead = '兩市 2019 年以後開的' + esc(c.c) + '行號，開滿 3 年的只有 ' + fmt(s3.n) + ' 家，不給比例。';
     else {
-      lead = '兩市 2019 年以後開的' + esc(c.c) + '，只算行號、不含公司，停業算還在，開 3 年後還在的是 <b>' + rng(s3.lo, s3.hi) + '</b>；店面業態整體是 ' + rng(T['3'].lo, T['3'].hi) + '。';
+      lead = '兩市 2019 年以後開的' + esc(c.c) + '，只算行號、不含公司，停業算還在，開 3 年後還在的是 <b>' + rng(s3.lo, s3.hi) + '</b>；店面業態整體（所有店面型店種合計）是 ' + rng(T['3'].lo, T['3'].hi) + '。';
       if (s3.v === '明確高於整體') lead += '加上抽樣誤差後比較，明確偏高。';
       else if (s3.v === '明確低於整體') lead += '加上抽樣誤差後比較，明確偏低。';
       else if (s3.v === '分不出') lead += '加上抽樣誤差後比較，分不出高低。';
