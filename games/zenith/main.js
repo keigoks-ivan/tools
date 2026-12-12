@@ -1,5 +1,5 @@
 import {Battle,missions} from './battle.mjs';
-import {View} from './view.js';
+import {View} from './view.js?v=orbits-2';
 import {hud,resizeHud} from './hud.js';
 import {FlightAudio} from './audio.js';
 

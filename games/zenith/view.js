@@ -1,10 +1,20 @@
 import * as T from '../../game/lib/three.module.js';
 import {createFighter} from './fighter.js';
 import {createCarrier,createRaider} from './fleet.js';
-import {createOrbit} from './orbit.js';
+import {createOrbit} from './orbit.js?v=orbits-2';
+import {createScenery} from './scenery.js';
 
 const V=T.Vector3;
 const tmp = new V(), forward = new V(0,0,-1);
+// Keep the fleet at full strength near Earth, then leave room for each site.
+const formations=[
+  {escorts:4, preview:11, carriers:11, angle:0},
+  {escorts:2, preview:6, carriers:4, angle:.41},
+  {escorts:3, preview:8, carriers:6, angle:-.93},
+  {escorts:2, preview:5, carriers:4, angle:1.15},
+  {escorts:1, preview:3, carriers:2, angle:0},
+  {escorts:3, preview:7, carriers:5, angle:-1.9}
+];
 const fov = 52;
 const half = Math.tan(fov*Math.PI/360);
 const pos = (x,y,d,a) => new V((x-.5)*2*d*half*a,(.5-y)*2*d*half,-d);
@@ -64,7 +74,9 @@ export class View {
     this.renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
     this.scene=new T.Scene();
     this.camera=new T.PerspectiveCamera(fov,1,.2,6500);
+    this.renderer.autoClear=false;
     this.orbit=createOrbit(this.scene,ready);
+    this.scenery=createScenery(this.scene);
     this.fighter=createFighter();
     this.scene.add(this.fighter);
     this.fleet=Array.from({length:11},()=>createCarrier());
@@ -101,13 +113,14 @@ export class View {
   }
   select(i) {
     this.index=i;
+    this.scenery.select(i);
     this.orbit.select(i,this.portrait);
   }
   start(){
     this.sparks.length=this.blasts.length=0;
     this.dust=Array.from({length:240},()=>new V().randomDirection().multiplyScalar(15+Math.random()*176));
     this.fleet.forEach((ship,i)=>{
-      const a=i*2.4;
+      const a=i*2.4+formations[this.index].angle;
       const dist=200+i*95;
       ship.userData.base=new V(Math.cos(a)*dist*.71,Math.sin(a)*dist*.38+(i===0?27:0),-dist);
       ship.userData.v=new V(i%2?-8:10,0,-(15+i%4*7));
@@ -144,6 +157,13 @@ export class View {
     else this.hangar(time);
     for(let i=this.flares;i<this.lights.length;i++) this.lights[i].visible=false;
     this.streaks.flush();
+    this.scenery.update(time,battle?this.eye:null,this.aspect);
+    // Draw scenery behind the dogfight so decorations can't hide a target.
+    this.renderer.clear();
+    this.camera.layers.set(1);
+    this.renderer.render(this.scene,this.camera);
+    this.renderer.clearDepth();
+    this.camera.layers.set(0);
     this.renderer.render(this.scene,this.camera);
   }
   hangar(time){
@@ -165,7 +185,8 @@ export class View {
       [.086,.53,745,.94,.65], [.545,.394,1220,.2,.48]
     ];
     this.fleet.forEach((ship,i)=>{
-      ship.visible=true;
+      ship.visible=!this.index || (i>=3 && i<formations[this.index].preview);
+      if(!ship.visible) return;
       let [x,y,dist,angle,scale]=line[i];
       if(tall && !i) {x=.926;y=.292;scale=.61;}
       if(tall && i===2) {x=.769;y=.393;scale=.28;}
@@ -175,7 +196,8 @@ export class View {
       ship.scale.setScalar(scale*(tall?1:a/1.65));
     });
     this.wing.forEach((ship,i)=>{
-      ship.visible=true;
+      ship.visible=i<formations[this.index].escorts;
+      if(!ship.visible) return;
       const [x,y,d]=[[.485,.585,124],[.448,.625,237],[.89,.438,161],[.844,.42,215]][i];
       ship.position.copy(pos(x+.024*Math.sin(time*.23+i),y+.022*Math.cos(time*.26+i),d,a));
       ship.rotation.set(-.08,.78,-.39+.1*Math.cos(time*.62+i),'YXZ');
@@ -219,6 +241,10 @@ export class View {
     player.userData.update(time,b.boost);
     this.exhaust(b.boost);
     this.fleet.forEach((ship,i)=>{
+      if(this.index && (i<2 || i>=formations[this.index].carriers)) {
+        ship.visible=false;
+        return;
+      }
       const {base,v}=ship.userData;
       base.addScaledVector(v,dt);
       if(base.distanceTo(b.p)>1740) {
@@ -240,7 +266,7 @@ export class View {
       const path=ship.userData.path;
       path.lerp(desired,1-Math.exp(-dt*2.4));
       ship.position.subVectors(path,eye);
-      ship.visible=ship.position.length()>26;
+      ship.visible=ship.position.length()>26 && i<formations[this.index].escorts;
       ship.quaternion.copy(b.q);
       ship.rotateY(side*.33*Math.sin(t*.4));
       ship.rotateZ(Math.cos(t)*.45);
