@@ -647,13 +647,21 @@ function checkInfantryFootwork(Soldier, kit, T) {
     const level=new Soldier(kit,'trooper',{world:{floorAt:()=>0}});
     for (const [mode,speed] of [['patrol',kit.cal.speed.Walk],['run',kit.cal.speed.Run]]) {
       level.mode=mode; level.vel.set(0,0,speed);
+      const cycle=kit.clips[mode==='run'?'Run':'Walk'].duration;
+      let planted=false, lifted=false;
       for (let i=0;i<hz*2;i++) {
+        const phase=level.phase;
         level.pos.addScaledVector(level.vel,dt); level.update(dt);
         if (i<hz) continue;
+        assertSilent(Math.abs((level.phase-phase+1)%1-dt/cycle)<.0001,'走跑步頻偏離原始動捕');
+        const alpha=level.contacts.geometry.attributes.contactOpacity.getX(0);
+        planted ||= alpha>.45;
+        lifted ||= alpha<.25;
         assertSilent(level.B.Hips.position.distanceTo(level.clipHips)<.01,'平地走跑失去原始骨盆重心');
         for (const [bone,clip] of level.clipLegs)
           assertSilent(bone.quaternion.angleTo(clip)<.005,'平地走跑偏離原始動捕關節 '+bone.name);
       }
+      assertSilent(planted && lifted,mode+' 鞋底陰影未隨腳掌起落');
     }
     // Market patrol: retreat left across the firing line, then reverse. Check the actual bones in world space.
     s.mode='aim'; s.crouchT=0; s.aimYaw=.16;
@@ -693,6 +701,7 @@ function checkInfantryFootwork(Soldier, kit, T) {
     }
     const farQueries=queries;
     for (let i=0;i<hz;i++)s.update(dt,true);
+    assertSilent(!s.contacts.visible,'遠距步兵仍在繪製接地陰影');
     assert(queries===farQueries,hz+' Hz 遠距步兵省略腳底地形查詢');
   }
 }

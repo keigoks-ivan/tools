@@ -2,6 +2,7 @@
 //   同一個模型換塗裝：敵軍步兵（橄欖綠＋紅眼）、狙擊兵、指揮官（紅）、重裝兵（鐵灰）、自己的駕駛員（白＋深藍，只留手臂）
 //   座標：root 的 +Z＝面向，+Y＝上，右手在 −X（和機體同一套）
 import * as THREE from 'three';
+import { createContactMesh } from '../foot-contact.mjs?v=2';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
@@ -21,10 +22,10 @@ const gunRight = new THREE.Vector3(), gunForward = new THREE.Vector3(), gunUp = 
 // ---------------------------------------------------------------- 塗裝
 // armor＝硬甲、cloth＝布料、accent＝原本紅條紋、under＝黑色內襯的色偏、eye＝面罩發光（>1 會泛光）
 export const LOOKS = {
-  trooper: { armor: 0x77825a, cloth: 0x2d3226, accent: 0x7a2a22, under: 0x1b1d1a, eye: [3.2, 0.25, 0.15] },
-  sniper: { armor: 0x4b4f4c, cloth: 0x3a3a33, accent: 0x6b5a3a, under: 0x19191a, eye: [5, 0.9, 0.2] },
-  officer: { armor: 0x7d1e22, cloth: 0x2b1a1a, accent: 0x2a2a2e, under: 0x161515, eye: [6, 0.4, 0.3] },
-  heavy: { armor: 0x4a4e53, cloth: 0x2c2f33, accent: 0xb85c18, under: 0x151617, eye: [6, 2.2, 0.3] },
+  trooper: { armor: 0x838977, cloth: 0x41473f, accent: 0xbd4b2e, under: 0x272c30, eye: [3.2, 0.25, 0.15] },
+  sniper: { armor: 0x677177, cloth: 0x42483f, accent: 0x6b5a3a, under: 0x19191a, eye: [5, 0.9, 0.2] },
+  officer: { armor: 0x934038, cloth: 0x40373b, accent: 0x2a2a2e, under: 0x161515, eye: [6, 0.4, 0.3] },
+  heavy: { armor: 0x5c6876, cloth: 0x353c44, accent: 0xb85c18, under: 0x151617, eye: [6, 2.2, 0.3] },
   pilot: { armor: 0xdfe2de, cloth: 0x1c2f63, accent: 0xb6262e, under: 0x14161b, eye: [0.3, 2.2, 3] },
 };
 
@@ -37,11 +38,46 @@ function fabricSurface(sh) {
       float weaveFade = 1.0 - smoothstep(0.25, 0.8, max(fwidth(weaveUV.x), fwidth(weaveUV.y)));
       float weave = sin(weaveUV.x * 6.283185) * sin(weaveUV.y * 6.283185) * weaveFade * fabricK;
       roughnessFactor = clamp(roughnessFactor + weave * 0.035, 0.18, 1.0);`)
+    .replace('#include <opaque_fragment>', `
+      vec3 panelNormal = inverseTransformDirection(normal, viewMatrix);
+      float grazing = 1.0 - saturate(dot(normal,normalize(vViewPosition)));
+      float skyEdge = grazing*grazing * smoothstep(-0.35,0.62,panelNormal.y);
+      outgoingLight += skyEdge * mix(vec3(.062,.081,.102),vec3(.013,.017,.022),fabricK);
+      #include <opaque_fragment>`)
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       vec3 wx = dFdx(-vViewPosition), wy = dFdy(-vViewPosition);
       vec3 wrx = cross(wy, normal), wry = cross(normal, wx);
       float wd = dot(wx, wrx);
       if (abs(wd) > 1e-10) normal = normalize(abs(wd) * normal - sign(wd) * (dFdx(weave) * wrx + dFdy(weave) * wry) * 0.000035);`);
+}
+
+// Sample the same sky and ground directions as the level lighting, even in deep shade.
+function visorSurface(shader) {
+  shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+    vec3 reflected = inverseTransformDirection(reflect(-normalize(vViewPosition), normal), viewMatrix);
+    float sky = smoothstep(-0.05, 0.32, reflected.y);
+    float rim = pow(1.0 - saturate(dot(normalize(vViewPosition), normal)), 3.0);
+    outgoingLight += vec3(.025, .054, .083) * (sky + rim) + vec3(.027, .016, .009) * (1.0 - sky);
+    #include <opaque_fragment>`);
+}
+
+// Breastplate in the Vanguard atlas, using the 512 px reference layout.
+function unitMark(cx, look, size) {
+  cx.save();
+  cx.scale(size / 512, size / 512);
+  cx.fillStyle = 'rgba(24,32,37,.82)';
+  cx.fillRect(251, 87, 13, 10);
+  cx.fillStyle = look === 'heavy' ? '#e6a347' : '#dfd9bf';
+  for (const y of [0, 3]) {
+    cx.beginPath();
+    cx.moveTo(252,88+y); cx.lineTo(257.5,90+y); cx.lineTo(263,88+y);
+    cx.lineTo(263,90+y); cx.lineTo(257.5,92+y); cx.lineTo(252,90+y); cx.fill();
+  }
+  cx.fillStyle = 'rgba(29,36,40,.74)';
+  cx.fillRect(285, 92, 14, 3);
+  cx.fillStyle = '#dc9862';
+  for (let i=0; i<3; i++) cx.fillRect(286+i*3,92.5,2,2);
+  cx.restore();
 }
 
 // ---------------------------------------------------------------- 資源
@@ -81,9 +117,26 @@ export class HumanKit {
     const cx = cv.getContext('2d', { willReadFrequently: true });
     cx.drawImage(img, 0, 0);
     const src = cx.getImageData(0, 0, W, H).data;
+    cx.drawImage(this.normalMap.image, 0, 0, W, H);
+    const normals = cx.getImageData(0, 0, W, H).data;
     const n = W * H, M = new Float32Array(n * 5);
     const orm = new Uint8ClampedArray(n * 4);
     const s = (e0, e1, x) => { const t = clamp((x - e0) / (e1 - e0), 0, 1); return t * t * (3 - 2 * t); };
+    // Bake clustered field paint and edge highlights once for all uniforms.
+    const pattern = new Float32Array(128*128);
+    let seed = 7123;
+    for (const step of [32, 16, 8, 4]) {
+      const cells = 128/step, grid = new Float32Array(cells*cells);
+      for (let i=0; i<grid.length; i++) {
+        seed = (Math.imul(seed,1664525)+1013904223) >>> 0;
+        grid[i] = seed/4294967296 - .5;
+      }
+      for (let y=0; y<128; y++) for (let x=0; x<128; x++) {
+        const a = Math.floor(x/step), b = Math.floor(y/step)*cells;
+        const c = (a+1)%cells, d = (b+cells)%grid.length, u = x%step/step;
+        pattern[y*128+x] += Math.sqrt(step/32)*lerp(lerp(grid[b+a],grid[b+c],u),lerp(grid[d+a],grid[d+c],u),y%step/step);
+      }
+    }
     for (let i = 0; i < n; i++) {
       const r = src[i * 4], g = src[i * 4 + 1], b = src[i * 4 + 2];
       const L = 0.3 * r + 0.59 * g + 0.11 * b, mx = Math.max(g, b);
@@ -93,9 +146,14 @@ export class HumanKit {
       const metal = s(4, 16, b - r) * s(50, 90, L) * (1 - tan) * (1 - green);
       const dark = (1 - s(35, 70, L)) * (1 - red) * (1 - tan) * (1 - green) * (1 - metal);
       M[i * 5] = tan; M[i * 5 + 1] = green; M[i * 5 + 2] = red; M[i * 5 + 3] = metal; M[i * 5 + 4] = dark;
-      // 粗糙度：甲 0.4、布 0.94、金屬 0.3、內襯 0.86；掉漆處（甲上暗點）更粗
+      const x = i%W, y = Math.floor(i/W), p = 4*i;
+      const field = pattern[((y>>1)&127)*128+((x>>1)&127)];
+      const paint = 1 - .25*s(.10,.16,field) + .13*s(.21,.27,-field);
+      const ridge = x && y && x<W-1 && y<H-1 ? clamp((normals[p+4]-normals[p-4]
+        + normals[p+4*W+1]-normals[p-4*W+1])/180,-1,1) : 0;
+      // Store the paint modulation and signed curvature in spare channels of the shared map.
       const rough = 0.4 * tan + 0.94 * green + 0.44 * red + 0.3 * metal + 0.86 * dark + 0.75 * (1 - tan - green - red - metal - dark) + (1 - L / 255) * tan * 0.16;
-      orm[i * 4] = 255; orm[i * 4 + 1] = clamp(rough, 0.05, 1) * 255; orm[i * 4 + 2] = clamp(metal * 0.85 + tan * 0.05, 0, 1) * 255; orm[i * 4 + 3] = 255;
+      orm[i * 4] = paint*200; orm[i * 4 + 1] = clamp(rough - tan*(.07 + .17*ridge) + field*.08, .21, 1) * 255; orm[i * 4 + 2] = clamp(metal * 0.78 + tan * (.17+.38*Math.max(0,ridge)), 0, 1) * 255; orm[i * 4 + 3] = 128+ridge*127;
     }
     this.src = src; this.masks = M; this.W = W; this.H = H;
     const ot = new THREE.DataTexture(orm, W, H, THREE.RGBAFormat);
@@ -112,27 +170,32 @@ export class HumanKit {
     const id = cx.createImageData(W, H), o = id.data;
     const col = (hex) => { const c = new THREE.Color(hex).convertLinearToSRGB(); return [c.r * 255, c.g * 255, c.b * 255]; };
     // 新顏色 × (像素亮度 ÷ 該區平均亮度)：保留刮痕、掉漆、髒污
+    const finish = this.orm.image.data;
     const A = col(P.armor), C = col(P.cloth), R = col(P.accent), U = col(P.under);
     for (let i = 0; i < n; i++) {
       const r = src[i * 4], g = src[i * 4 + 1], b = src[i * 4 + 2];
       const L = 0.3 * r + 0.59 * g + 0.11 * b;
       const tan = M[i * 5], green = M[i * 5 + 1], red = M[i * 5 + 2], dark = M[i * 5 + 4];
       const keep = Math.max(0, 1 - tan - green - red - dark * 0.6);
-      const ka = Math.pow(L / 200, 1.25) * 1.2, kc = L / 72, kr = L / 70, ku = (L + 8) / 34;
+      const paint = look==='pilot' ? 1 : finish[4*i]/200;
+      const edge = (finish[4*i+3]-128)/127;
+      const ka = Math.pow(L / 200, 1.25) * 1.19 * paint, kc = L / 72, kr = L / 70, ku = (L + 8) / 34;
       for (let k = 0; k < 3; k++) {
         const orig = src[i * 4 + k];
-        o[i * 4 + k] = orig * keep + A[k] * ka * tan + C[k] * kc * green + R[k] * kr * red + U[k] * ku * dark * 0.6;
+        o[i * 4 + k] = orig * keep + A[k] * ka * tan + C[k] * kc * green + R[k] * kr * red + U[k] * ku * dark * 0.6 + edge * (tan*59+green*12+red*26);
       }
       o[i * 4 + 3] = 255;
     }
     cx.putImageData(id, 0, 0);
+    unitMark(cx, look, W);
     const map = new THREE.CanvasTexture(cv);
     map.colorSpace = THREE.SRGBColorSpace; map.flipY = this.baseMap.flipY; map.anisotropy = 4;
     map.wrapS = map.wrapT = THREE.RepeatWrapping;
-    const body = new THREE.MeshStandardMaterial({ map, normalMap: this.normalMap, roughnessMap: this.orm, metalnessMap: this.orm, roughness: 1, metalness: 1, envMapIntensity: 1.0, normalScale: new THREE.Vector2(0.75, 0.75) });
+    const body = new THREE.MeshStandardMaterial({ map, normalMap: this.normalMap, roughnessMap: this.orm, metalnessMap: this.orm, roughness: 1, metalness: 1, envMapIntensity: 1.42, normalScale: this.body.material.normalScale.clone().multiplyScalar(.95) });
     body.onBeforeCompile = fabricSurface;
-    const visor = new THREE.MeshStandardMaterial({ color: 0x0b0c0e, roughness: 0.12, metalness: 0.9, emissive: new THREE.Color(P.eye[0], P.eye[1], P.eye[2]).multiplyScalar(0.012), envMapIntensity: 1.6 });
-    const eye = new THREE.MeshBasicMaterial({ color: new THREE.Color(P.eye[0], P.eye[1], P.eye[2]), toneMapped: true, fog: true });
+    const visor = new THREE.MeshStandardMaterial({ color: 0x223241, roughness: .19, metalness: .68, envMapIntensity: 1.65 });
+    visor.onBeforeCompile = visorSurface;
+    const eye = new THREE.MeshBasicMaterial({ color: new THREE.Color(...P.eye), vertexColors: true, fog: true });
     return (this.mats[look] = { body, visor, eye });
   }
   // 中彈閃光用：同一套塗裝的亮版（貼圖共用、只多一個自發光色，不多編譯 shader）；armor＝重裝兵裝甲擋下，偏冷白
@@ -312,7 +375,7 @@ export class Soldier {
     this.B = boneMap(m);
     // 面罩上的單眼（和獵犬機體同一套設計語言）
     const eye = (this.eye = new THREE.Mesh(EYE_GEO, mats.eye));
-    eye.position.set(0, 9.2, 12.4); eye.scale.set(1, 1, 1);   // 頭骨座標（公分）
+    eye.position.set(.04, 11.35, 16.02);   // 頭骨座標（公分）
     this.B.Head.add(eye);
     // 動作
     this.mixer = new THREE.AnimationMixer(m);
@@ -328,6 +391,12 @@ export class Soldier {
       this.hitAct[name].clampWhenFinished = true;
     }
     this.world = o.world || null;
+    this.contacts = createContactMesh(this.root, 2);
+    this.contacts.visible = false;
+    this.root.addEventListener('removed', () => {
+      this.contacts.geometry.dispose();
+      this.contacts.dispose();
+    });
     this.feet = Object.fromEntries(SIDES.map(side=>[side,{
       lock:new THREE.Vector3(), from:new THREE.Vector3(), target:new THREE.Vector3(), ankle:new THREE.Vector3(),
       normal:UP.clone(), tilt:new THREE.Quaternion(), rotation:new THREE.Quaternion(), ready:false, planted:true,
@@ -338,6 +407,8 @@ export class Soldier {
     this.clipHips = new THREE.Vector3();
     this.clipLegs = SIDES.flatMap(side=>['UpLeg','Leg','Foot','ToeBase'].map(joint=>[this.B[side+joint],new THREE.Quaternion()]));
     this.savedLegs = false;
+    this.sway = 0; this.bounce = 0; this.bank = 0;
+    this.upperPose = ['Spine','Spine1','Spine2','Head'].map(name => [this.B[name],this.B[name].quaternion.clone()]);
     this.lastVX = 0; this.lastVZ = 0; this.inertiaX = 0; this.inertiaZ = 0;
     this.phase = Math.random(); this.idleT = Math.random() * 2;
     // 狀態
@@ -384,6 +455,7 @@ export class Soldier {
   update(dt, far = false) {
     if (this.flashT > 0 && (this.flashT -= dt) <= 0) { const M = this.kit.material(this.look); for (const x of this.meshes) if (x.material !== M.visor) x.material = M.body; }
     if (this.rag) { this.rag.step(dt); return; }
+    for (const [bone,q] of this.upperPose) bone.quaternion.copy(q);
     if (this.savedLegs) {
       // The mixer skips unchanged tracks, so undo last frame's IK before sampling this frame.
       this.B.Hips.position.copy(this.clipHips);
@@ -456,7 +528,8 @@ export class Soldier {
       const crossSpeed = Math.abs(this.vel.x*Math.cos(this.aimYaw)-this.vel.z*Math.sin(this.aimYaw))/(sp*sc);
       stride = lerp(stride,clamp(.30+sp*.26,.60,1.40),Math.min(1,crossSpeed));
     }
-    stride = clamp(stride, .64, 2.6);
+    // Keep a full run cycle at its measured travel distance, including the flight phase.
+    stride = clamp(stride, .64, Math.max(2.6, vR*dR));
     if (pivoting) this.atRest = true;
     else if (this.atRest) {
       // Finish the last pivot before choosing which planted boot to release on departure.
@@ -506,29 +579,25 @@ export class Soldier {
     this.mixer.update(0);
     this.root.updateMatrixWorld(true);
     const B = this.B;
+    for (const [bone,q] of this.upperPose) q.copy(bone.quaternion);
     this.footBlend=clamp(this.footBlend+(far?-1:1)*dt*7,0,1);
     if (this.footBlend>0) {
       this.clipHips.copy(B.Hips.position);
       for (const [bone,q] of this.clipLegs) q.copy(bone.quaternion);
       this.savedLegs=true;
       this._feet(dt,sp,stride);
-      // Preserve the captured hip, knee and ankle timing on level forward travel.
-      // Use both sole samples so a curb under either boot restores terrain placement.
-      const {Left:left, Right:right} = this.feet;
-      const uneven = Math.max(Math.abs(left.ground-this.pos.y),Math.abs(right.ground-this.pos.y))/sc;
-      const level = THREE.MathUtils.smoothstep(Math.min(left.normal.y,right.normal.y),.985,.9995)
-        * (1-THREE.MathUtils.smoothstep(uneven,.015,.09));
-      const locomotion = this.mode==='aim' ? 0 : THREE.MathUtils.smoothstep(Math.cos(angle),.82,.99)
-        * THREE.MathUtils.smoothstep(sp,.32,1.1)*(1-this.crouch);
-      this.captureGait = damp(this.captureGait,locomotion*level,12,dt);
       const placement = this.footBlend*(1-this.captureGait);
-      B.Hips.position.lerp(this.clipHips,1-placement);
-      for (const [bone,q] of this.clipLegs) bone.quaternion.slerp(q,1-placement);
+      if (placement>0 && placement<1) {
+        B.Hips.position.lerp(this.clipHips,1-placement);
+        for (const [bone,q] of this.clipLegs) bone.quaternion.slerp(q,1-placement);
+      }
     } else {
       this.captureGait = 0; this.pivotFoot = null;
       this.feet.Left.ready = this.feet.Right.ready = false; this.hipDrop = 0;
       this.nextStepSide = null; this.nextStepIn = 0; this.supportBias = 0;
     }
+    this.contacts.visible = !far && this.footBlend>0;
+    if (this.contacts.visible) this._bootShadows();
     // Filter the change in world velocity. Turning the head alone carries no momentum.
     const vx = this.vel.x / sc, vz = this.vel.z / sc, decay = Math.exp(-7 * dt);
     this.inertiaX = clamp(this.inertiaX * decay + (vx - this.lastVX) * .043, -.22, .22);
@@ -538,11 +607,26 @@ export class Soldier {
     const wantAim = this.mode === 'aim' ? 1 : 0, wantRun = this.mode === 'run' || wRun > 0.5 ? 1 : 0;
     this.aimW = damp(this.aimW, wantAim, 7, dt);
     this.runW = damp(this.runW, wantRun * (1 - wantAim), 6, dt);
+    // Follow the actual support exchange when sidestepping. Let the shoulders lag the hips.
+    const phase = 2*Math.PI*this.phase;
+    const moving = THREE.MathUtils.smoothstep(sp,.2,1.45);
+    const carry = 1-this.aimW;
+    const upperSwing = this.supportBias + (1-Math.abs(this.supportBias))*Math.sin(phase);
+    this.sway = damp(this.sway, moving*upperSwing, 15, dt);
+    this.bounce = damp(this.bounce, moving*Math.cos(2*phase-.6), 19, dt);
+    this.bank = damp(this.bank, clamp(this.turnSp*.035,-.11,.11)*moving, 8, dt);
     // ---- 上身扭向瞄準方向（三節脊椎平分）＋俯仰
     const tw = clamp(wrap(this.aimYaw - this.bodyYaw), -1.4, 1.4) * (0.35 + 0.65 * (1 - this.runW));
     const pitch = clamp(this.aimPitch, -0.9, 0.9) * (0.4 + 0.6 * this.aimW);
+    const brace = this.weapon ? .084 + .068*this.aimW + .039*this.runW : 0;
+    const lean = brace + .023*this.bounce + this.recoil*.048;
+    const roll = this.bank + this.sway*(.041-.023*this.aimW);
+    const bodyRight = _b.set(-Math.cos(this.bodyYaw), 0, Math.sin(this.bodyYaw));
+    const forward = _c.set(Math.sin(this.bodyYaw),0,Math.cos(this.bodyYaw));
+    _q.setFromAxisAngle(bodyRight,-lean).multiply(_q2.setFromAxisAngle(forward,-roll));
+    rotW(B.Spine, _q);
     for (const bn of ['Spine', 'Spine1', 'Spine2']) {
-      _q.setFromAxisAngle(UP, tw / 3);
+      _q.setFromAxisAngle(UP, (tw - this.sway*carry*.083) / 3);
       rotW(B[bn], _q);
       const right = _b.set(-Math.cos(this.aimYaw), 0, Math.sin(this.aimYaw));
       _q.setFromAxisAngle(right, pitch / 3 * 0.8);
@@ -570,7 +654,8 @@ export class Soldier {
     if (this.weapon) this._placeWeapon(dt, far);
     if (far) return;
     // ---- 頭看向瞄準方向
-    const ad = _d.set(Math.sin(this.aimYaw) * Math.cos(this.aimPitch), Math.sin(this.aimPitch), Math.cos(this.aimYaw) * Math.cos(this.aimPitch));
+    const gaze = this.bodyYaw + clamp(wrap(this.aimYaw-this.bodyYaw),-1.65,1.65);
+    const ad = _d.set(Math.sin(gaze) * Math.cos(this.aimPitch), Math.sin(this.aimPitch), Math.cos(gaze) * Math.cos(this.aimPitch));
     const hf = _e.copy(cal.headFwd).applyQuaternion(B.Head.getWorldQuaternion(_q3)).normalize();
     _q.setFromUnitVectors(hf, ad); _q.slerp(_q2.identity(), 0.3);
     rotW(B.Head, _q);
@@ -580,12 +665,17 @@ export class Soldier {
   _weaponFrame(outP, outQ) {
     const B = this.B, sc = this.root.scale.x;
     const chest = B.Spine2.getWorldPosition(_a);
-    const yaw = this.aimYaw, pitch = this.aimPitch * (0.4 + 0.6 * this.aimW);
+    // During a turn the gaze leads, but both hands stay within reach of the chest.
+    const bodyYaw = this.bodyYaw ?? this.aimYaw;
+    const turn = wrap(this.aimYaw-bodyYaw);
+    const yaw = bodyYaw + lerp(clamp(turn,-.86,.86), turn, this.aimW);
+    const pitch = this.aimPitch * (0.4 + 0.6 * this.aimW);
+    const sway = this.sway || 0, bounce = this.bounce || 0;
     const F = _b.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
-    if (this.captureGait > .01) {
+    if (this.cal && this.aimW < .99) {
       // The carried rifle follows the shoulders through the stride; aiming still uses the sight line.
       const chestForward = _e.copy(this.cal.chestFwd).applyQuaternion(B.Spine2.getWorldQuaternion(_q));
-      F.lerp(chestForward,this.captureGait*(1-this.aimW)*.48).normalize();
+      F.lerp(chestForward,(1-this.aimW)*.55).normalize();
     }
     const R = _c.crossVectors(F, UP).normalize();
     const U = _d.crossVectors(R, F).normalize();
@@ -594,16 +684,23 @@ export class Soldier {
     const aimP = _e.copy(chest).addScaledVector(R, 0.13 * sc).addScaledVector(U, 0.13 * sc).addScaledVector(F, -0.04 * sc);
     outP.copy(aimP).multiplyScalar(aw);
     // 低姿：槍托收近胸側，槍口朝下前方
-    outP.addScaledVector(_e.copy(chest).addScaledVector(R, 0.15 * sc).addScaledVector(U, -.14 * sc).addScaledVector(F, -0.08 * sc), Math.max(0, pw));
+    outP.addScaledVector(_e.copy(chest).addScaledVector(R, (.174+.023*sway)*sc).addScaledVector(U, (-.047+.013*bounce)*sc).addScaledVector(F, .047*sc), Math.max(0, pw));
     // 跑步：槍斜抱胸前
-    outP.addScaledVector(_e.copy(chest).addScaledVector(R, 0.2 * sc).addScaledVector(U, -0.16 * sc).addScaledVector(F, 0.1 * sc), rw);
+    outP.addScaledVector(_e.copy(chest).addScaledVector(R, (.196+.043*sway)*sc).addScaledVector(U, (-.063+.028*bounce)*sc).addScaledVector(F, (.119+.025*sway)*sc), rw);
     const recoil = this.recoil;
     outP.addScaledVector(F, -0.05 * recoil * sc);
     _m.makeBasis(_a.copy(R).negate(), U, F);   // 槍的 +X 在左（和身體座標一致：右在 −X）
     outQ.setFromRotationMatrix(_m);
     // 巡邏和奔跑時槍口斜下，雙肘留在身側。
-    if (pw > 0.001) { _q.setFromAxisAngle(_a.set(1, 0, 0), 0.6 * pw); _q2.setFromAxisAngle(_b.set(0, 1, 0), 0.18 * pw); outQ.multiply(_q2).multiply(_q); }
-    if (rw > 0.001) { _q.setFromAxisAngle(_a.set(0, 1, 0), 0.71 * rw); _q2.setFromAxisAngle(_b.set(1, 0, 0), 0.26 * rw); outQ.multiply(_q).multiply(_q2); _q.setFromAxisAngle(_a.set(0, 0, 1), 0.18 * rw); outQ.multiply(_q); }
+    if (pw > .001) {
+      outQ.multiply(_q.setFromAxisAngle(UP, (.43+.06*sway)*pw));
+      outQ.multiply(_q.setFromAxisAngle(RIGHT, (.46+.035*bounce)*pw));
+    }
+    if (rw > .001) {
+      outQ.multiply(_q.setFromAxisAngle(UP, (.84+.105*sway)*rw));
+      outQ.multiply(_q.setFromAxisAngle(RIGHT, (.24+.075*bounce)*rw));
+      outQ.multiply(_q.setFromAxisAngle(_a.set(0,0,1), (.15+.085*sway)*rw));
+    }
     if (this.reloadT >= 0) {
       const u = clamp(this.reloadT / 1.6, 0, 1);
       const inspect = THREE.MathUtils.smoothstep(u, 0, .19) * (1 - THREE.MathUtils.smoothstep(u, .65, 1));
@@ -611,6 +708,28 @@ export class Soldier {
       outQ.multiply(_q.setFromAxisAngle(_a.set(1,0,0), -.18 * inspect));
     }
     if (recoil > 0) { _q.setFromAxisAngle(_a.set(1, 0, 0), -0.12 * recoil); outQ.multiply(_q); }
+  }
+
+  // Skinning moves the boots independently of the root. Reuse the terrain samples from _feet.
+  _bootShadows() {
+    const mesh = this.contacts, opacity = mesh.geometry.attributes.contactOpacity, sc = this.root.scale.x;
+    const inverse = _m2.copy(this.root.matrixWorld).invert();
+    for (const [i,side] of SIDES.entries()) {
+      const foot = this.B[side+'Foot'], state = this.feet[side];
+      const rotation = foot.getWorldQuaternion(_q).multiply(_q2.copy(this.cal.sole[side]).invert());
+      const forward = _b.set(0,0,1).applyQuaternion(rotation);
+      const center = _a.set(0,-this.cal.footY,.066).applyQuaternion(rotation).multiplyScalar(sc);
+      center.add(foot.getWorldPosition(_c));
+      const gap = Math.max(0,(center.y-state.ground)/sc);
+      opacity.setX(i,.64*(1-THREE.MathUtils.smoothstep(gap,0,.19)));
+      // The ground-level paving in the market sits 2–3 cm above the collision plane.
+      center.y = state.ground + (state.ground===0 ? .033 : .006);
+      rotation.setFromAxisAngle(UP,Math.atan2(forward.x,forward.z)).premultiply(state.tilt);
+      const size = sc*(1+gap);
+      mesh.setMatrixAt(i,_m.compose(center,rotation,_d.set(.265*size,1,.465*size)).premultiply(inverse));
+    }
+    opacity.needsUpdate = true;
+    mesh.instanceMatrix.needsUpdate = true;
   }
 
   // Plan both contacts before bending either knee so a planted sole can lower the shared pelvis.
@@ -639,7 +758,8 @@ export class Soldier {
       this.feet.Left.ready = this.feet.Right.ready = false;
       this.hipDrop = 0;
     }
-    const turnAhead = moving ? 0 : clamp(wrap(this.aimYaw-yaw),-.46,.46);
+    // Place the pivoting foot towards the end of the turn instead of chasing root yaw.
+    const turnAhead = moving ? 0 : clamp(wrap(this.aimYaw-yaw),-.69,.69);
     const placementYaw = yaw+turnAhead;
     const px = moving ? cos : Math.cos(placementYaw), pz = moving ? sin : Math.sin(placementYaw);
     this.lastFootOrigin.copy(this.pos);
@@ -686,7 +806,7 @@ export class Soldier {
         if (footState.pivot) this.pivotFoot = side;
         footState.progress = Math.min(1, footState.progress+dt/footState.duration);
         const t = footState.progress, blend = t*t*(3-2*t);
-        if (t < .8 || startStep) {
+        if (t < (footState.pivot ? .58 : .8) || startStep) {
           const lead = moving ? (1-t)*footState.duration + (braced ? halfStep*.56 : support*period*.5) : 0;
           footGoal.x += this.vel.x*lead; footGoal.z += this.vel.z*lead;
           // The trailing foot closes the stance without crossing the supporting boot.
@@ -733,6 +853,22 @@ export class Soldier {
         footState.ankle.lerp(foot.getWorldPosition(footGoal),captureWeight);
         footState.rotation.slerp(foot.getWorldQuaternion(capturedRotation),captureWeight);
       }
+    }
+    // Preserve the captured hip, knee and ankle timing on level forward travel.
+    // Use both sole samples so a curb under either boot restores terrain placement.
+    const {Left:left, Right:right} = this.feet;
+    const uneven = Math.max(Math.abs(left.ground-this.pos.y),Math.abs(right.ground-this.pos.y))/sc;
+    const level = THREE.MathUtils.smoothstep(Math.min(left.normal.y,right.normal.y),.985,.9995)
+      * (1-THREE.MathUtils.smoothstep(uneven,.015,.09));
+    const locomotion = this.mode==='aim' ? 0 : THREE.MathUtils.smoothstep(forward,.82,.99)
+      * THREE.MathUtils.smoothstep(speed,.32,1.1)*(1-this.crouch);
+    this.captureGait = damp(this.captureGait,locomotion*level,12,dt);
+    // Keep contact samples warm, but skip both leg solves on a settled, level stride.
+    if (this.captureGait>.999 && locomotion*level>.999) {
+      this.captureGait = 1;
+      this.hipDrop = 0;
+      this.supportBias = 0;
+      return;
     }
     // Balance over the feet before calculating leg reach, especially just after a direction change.
     const feet = this.feet, hips = B.Hips;
@@ -841,6 +977,7 @@ export class Soldier {
   die(dir, k = 1, hitPart = 'chest', world = null) {
     if (this.dead) return;
     this.dead = true;
+    this.contacts.visible = false;
     for (const a of Object.values(this.hitAct)) a.stop();
     const facingHit = dir.x * Math.sin(this.bodyYaw) + dir.z * Math.cos(this.bodyYaw);
     const deathClip = hitPart === 'head' ? 'DeathA' : facingHit > 0.25 ? 'DeathB' : 'Death';
@@ -854,7 +991,30 @@ export class Soldier {
   }
 }
 
-const EYE_GEO = new THREE.SphereGeometry(1, 12, 8).scale(1.5, 0.45, 0.5);
+// A recessed light strip follows the curved faceplate. The bezel and lens share one draw.
+function visorLens() {
+  const points = [], colors = [], indices = [];
+  const profile = [[-.71,0,.012],[-.32,.12,.024],[-.22,.13,.55],[0,.16,1],[.22,.13,.55],[.32,.12,.024],[.69,0,.012]];
+  for (let i=0; i<=16; i++) {
+    const u = (i-8)/8;
+    for (const [height,depth,intensity] of profile) {
+      points.push(4.2*u, height*(1-.36*u*u)+.45*u*u, depth-3.58*u*u-height*.13);
+      const value = intensity * (Math.abs(u)>.84 ? .04 : Math.abs(u)<.18 ? 1.6 : .57);
+      colors.push(value,value,value);
+    }
+    if (!i) continue;
+    for (let row=0; row<profile.length-1; row++) {
+      const a = (i-1)*profile.length+row, b = a+profile.length;
+      indices.push(a,b,a+1,b,b+1,a+1);
+    }
+  }
+  const lens = new THREE.BufferGeometry();
+  lens.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
+  lens.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  lens.setIndex(indices);
+  return lens;
+}
+const EYE_GEO = visorLens();
 const FINGER_BEND = [1.05, 1.1, .75], INDEX_BEND = [.9, .8, .5], THUMB_BEND = [.25, .45, .45];
 
 function curlFingers(B, cal, side, curl, indexCurl = curl, fromRest = false) {

@@ -23,6 +23,16 @@ function contactMaterial() {
   return material;
 }
 
+export function createContactMesh(root, count) {
+  const geometry = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+  const opacity = new THREE.InstancedBufferAttribute(new Float32Array(count), 1).setUsage(THREE.DynamicDrawUsage);
+  geometry.setAttribute('contactOpacity', opacity);
+  const mesh = new THREE.InstancedMesh(geometry, contactMaterial(), count);
+  mesh.name = '腳底接觸陰影'; mesh.frustumCulled = false; mesh.userData.noAO = true; mesh.renderOrder = 1;
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); root.add(mesh);
+  return mesh;
+}
+
 export function createFootContactShadows(root, feet) {
   root.updateMatrixWorld(true);
   const box = new THREE.Box3(), part = new THREE.Box3(), inverse = new THREE.Matrix4(), transform = new THREE.Matrix4();
@@ -37,12 +47,8 @@ export function createFootContactShadows(root, feet) {
     const center = box.getCenter(new THREE.Vector3()); center.y = box.min.y;
     return { foot, center, width: box.max.x - box.min.x, length: box.max.z - box.min.z };
   });
-  const geometry = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-  const opacity = new THREE.InstancedBufferAttribute(new Float32Array(feet.length), 1).setUsage(THREE.DynamicDrawUsage);
-  geometry.setAttribute('contactOpacity', opacity);
-  const mesh = new THREE.InstancedMesh(geometry, contactMaterial(), feet.length);
-  mesh.name = '腳底接觸陰影'; mesh.frustumCulled = false; mesh.userData.noAO = true; mesh.renderOrder = 1;
-  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); root.add(mesh);
+  const mesh = createContactMesh(root, feet.length);
+  const opacity = mesh.geometry.attributes.contactOpacity;
   const marker = new THREE.Object3D(), position = new THREE.Vector3(), forward = new THREE.Vector3();
   const scale = new THREE.Vector3(), rotation = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
   const normal = new THREE.Vector3(), slope = new THREE.Quaternion();
