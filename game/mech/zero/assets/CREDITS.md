@@ -1,5 +1,23 @@
 # 素材來源
 
+## soldier-motion.glb 步兵移動（2026-12-13）
+
+- [The 100STYLE Dataset](https://www.ianxmason.com/100style/) – Ian Mason、Sebastian Starke、Taku Komura，[Zenodo 原始資料](https://zenodo.org/records/8127870)，採 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 授權。
+- 從 `100STYLE.zip` 的 `100STYLE/Neutral/` 擷取六個 Xsens 真人動捕 BVH 檔。前進用 `Neutral_FW` 與 `Neutral_FR`，後退用 `Neutral_BW` 與 `Neutral_BR`，左右側步分別從 `Neutral_SW` 與 `Neutral_SR` 的不同區段擷取。共八段走跑循環，斜向由遊戲即時混合。
+- 修改包含取樣、依左右腳觸地時刻同步、移除整段平移、保留局部骨盆換重心、轉換到遊戲骨架、校正腳掌高度、平滑首尾接縫。原作者未參與本遊戲製作。
+- 本版另保留 Quaternius 的六段蹲姿、反應與其他演出，以及 KayKit 的兩段倒地動作，來源見下方。舊版 KayKit 後退與側跑已移除。共 16 段，動畫包 506,948 bytes，無網格及貼圖。以上授權只涵蓋各自列出的素材。
+
+### 離線重建
+
+使用 Python 3、NumPy 與 SciPy。在 `game/mech/zero` 下執行並指定原始素材路徑。完成後可用 `dev/locomotion-assets.test.mjs` 驗證。
+
+```sh
+python3 dev/retarget_motion.py AnimationLibrary_Godot_Standard.gltf assets/soldier.glb poses.glb
+python3 dev/retarget_motion.py Med_General.glb assets/soldier.glb deaths.glb
+python3 dev/merge_motion.py poses.glb deaths.glb base.glb
+python3 dev/retarget_motion.py --locomotion 100STYLE/Neutral assets/soldier.glb base.glb assets/soldier-motion.glb
+```
+
 ## soldier.glb
 - 來源：three.js 官方範例資產 `examples/models/gltf/Soldier.glb`（github.com/mrdoob/three.js，MIT License）
 - 原始模型／動作：Mixamo（Adobe）「Vanguard」角色與 Idle/Walk/Run 動作，經 three.js 專案打包散布

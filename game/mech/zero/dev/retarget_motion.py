@@ -1,4 +1,4 @@
-"""CC0 Rigify 動作轉 Mixamo；以世界靜止姿勢抵銷骨軸差異，輸出動畫專用 GLB。"""
+"""CC0 Rigify／100STYLE BVH 動作轉 Mixamo，以世界靜止姿勢消除骨軸差。"""
 import json,struct,pathlib,sys
 import numpy as np
 from scipy.spatial.transform import Rotation as R,Slerp
@@ -34,6 +34,10 @@ class Rig:
     calc(parent);gw[i]=gw[parent]*q[i];gp[i]=gp[parent]+gw[parent].apply(p[i]*gs[parent]);gs[i]=gs[parent]*s[i]
   for i in range(len(self.nodes)):calc(i)
   return p,q,s,gw,gp,gs
+if sys.argv[1]=='--locomotion':
+ from bake_locomotion import bake
+ bake(Rig,read,acc,*sys.argv[2:])
+ raise SystemExit
 src=Rig(*read(sys.argv[1]));dst=Rig(*read(sys.argv[2]))
 clips={a['name']:a for a in src.d['animations']};tp=next(a for a in dst.d['animations'] if a['name']=='TPose')
 kay = 'hips' in src.names
@@ -76,8 +80,16 @@ for name,original in selected.items():
    if i in tracks:tracks[i].append(q.as_quat())
   for i in range(len(dst.nodes)):
    if i not in actual:local(i)
-  delta=pp[hs]-spos[hs];delta[0]=0;delta[2]=0
-  wp=dpos[hi]+align.apply(delta)*scale;parent=dst.parent[hi];positions.append(dw[parent].inv().apply(wp-dpos[parent])/dscale[parent])
+  positions.append(pp[hs]-spos[hs])
+ # 循環只移除整段行進的位移，保留骨盆橫向換重心。非移動反應仍由角色控制器定位。
+ offset=np.asarray(positions)
+ if name in ('CrouchIdle','CrouchWalk','WalkBack','StrafeLeft','StrafeRight'):
+  drift=offset[-1]-offset[0]
+  offset[:,[0,2]]-=np.linspace(0,1,len(offset))[:,None]*drift[[0,2]]
+  offset[:,[0,2]]-=offset[:,[0,2]].mean(axis=0)
+ else:offset[:,[0,2]]=0
+ parent=dst.parent[hi]
+ positions=dw[parent].inv().apply(dpos[hi]+align.apply(offset)*scale-dpos[parent])/dscale[parent]
  anim={'name':name,'channels':[],'samplers':[]};ti=put(times,'SCALAR')
  for i,values in tracks.items():
   # 固定四元數半球，避免跨幀走長弧。

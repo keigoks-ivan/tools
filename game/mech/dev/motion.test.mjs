@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { MechMotion } from '../anim.js';
+import { LOAD, ARC, TRANSITION } from '../mech-clips.mjs?v=1';
 import { Combat } from '../combat.js';
 
 const V = (x=0,y=0,z=0) => new THREE.Vector3(x,y,z);
@@ -23,6 +24,47 @@ function rig(kind='grunt') {
 }
 function tick(m,st,dt=1/60) { m.root.position.addScaledVector(st.vel,dt); m.motion.update(dt,st); m.root.updateMatrixWorld(true); }
 const state = (vel=V()) => ({vel,grounded:true,boost:0,torsoYaw:0,aim:null});
+
+test('each chassis samples its own baked load and the half-cycle joins its mirror',()=>{
+  const clips=new Set();
+  for(const [kind,name] of Object.entries({cangyan:'蒼焰',falcon:'白隼',ikaruga:'斑鳩',grunt:'',ace:'',brawler:'',heavy:''})){
+    const m=rig(name?'hero':kind),motion=m.motion;
+    if(name)motion.setPilot(name);
+    assert.equal(motion.loadClip,LOAD[kind]);
+    clips.add(motion.loadClip.join(','));
+    for(const seam of [.5,1]){
+      motion.cyc=seam-1e-6;motion.sampleLoad(0,0,motion.gait.support,true);
+      const before=motion.load.slice();
+      motion.cyc=seam%1;motion.sampleLoad(0,0,motion.gait.support,true);
+      assert(before.every((v,i)=>Math.abs(v-motion.load[i])<.0001),kind);
+    }
+  }
+  assert.equal(clips.size,7);
+  for(const [tracks,width] of [[LOAD,8],[ARC,4],[TRANSITION,5]])for(const track of Object.values(tracks)){
+    assert.equal(track.length,25*width);
+    assert(track.every(Number.isFinite));
+  }
+  for(const track of Object.values(ARC)){
+    assert.equal(track[0],0);assert.equal(track.at(-4),1000);
+    assert.equal(track[1],0);assert.equal(track.at(-3),0);
+  }
+});
+
+test('steps follow actual travel at the boundary and resume after moving clear',()=>{
+  for(const dt of [1/30,1/60]){
+    const m=rig(),s=state(V(0,0,10));
+    for(let i=0;i<1/dt;i++)tick(m,s,dt);
+    const before=m.stepCount;
+    for(let i=0;i<2/dt;i++)m.motion.update(dt,s);
+    assert(m.motion.st.R&&m.motion.st.L);
+    assert.equal(m.motion.moving,false);
+    assert(m.stepCount<=before+3);
+    assert.equal(s.vel.z,10);
+    const stopped=m.stepCount;
+    for(let i=0;i<1/dt;i++)tick(m,s,dt);
+    assert(m.motion.moving&&m.stepCount>stopped);
+  }
+});
 
 test('enemy firing poses keep the free wrist below the chest and the weapon elbow low',()=>{
   for(const kind of ['grunt','ace','heavy','brawler']){
