@@ -15,7 +15,7 @@ import { createShieldField } from './shield-field.mjs';
 const MATS = {};
 let heroBuilder;
 export async function loadHeroMech() {
-  const module = await import('./campaign-mech.mjs?v=5');
+  const module = await import('./campaign-mech.mjs?v=6');
   await module.loadCampaignHero();
   heroBuilder = module.buildCampaignHero;
   TPL.delete('hero|hero');
@@ -27,6 +27,8 @@ export const SEE = { c: { value: new THREE.Vector4() }, t: { value: new THREE.Ve
 export function initMechMaterials(A) {
   MATS.clean = paintMaterial(A, 0.32, 0.15, 1.0, 0.48, 0.18, SEE);
   MATS.dirty = paintMaterial(A, 0.42, 1, 0.85, 0.5);
+  MATS.falcon = paintMaterial(A, .27, .32, .78, .46, 0, null, 1);
+  MATS.ikaruga = paintMaterial(A, .34, .46, .85, .5, 0, null, 2);
   MATS.shadowOnly = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
   TPL.clear();   // 材質換了，樣板要重建
 }
@@ -34,7 +36,7 @@ export function initMechMaterials(A) {
 // dcl.xy＝噴漆標示在圖集的 UV、dcl.z＝顏色編號（0＝沒有標示）、dcl.w＝1−燻黑量。
 // age＝滄桑感（主角機用）：大片燒灼、彈痕、朝上的面積灰、整體污垢；0＝沒有（敵機維持原樣）。
 // see＝後方視角透視的共用參數（見 SEE）；沒給就接一組永遠是 0 的（敵機），兩種漆的 shader 一模一樣、共用同一個程式
-function paintMaterial(A, wear, mil, soot, bumpK, age = 0, see = null) {
+function paintMaterial(A, wear, mil, soot, bumpK, age = 0, see = null, livery = 0) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1 });
   const S = see || { c: { value: new THREE.Vector4() }, t: { value: new THREE.Vector4() }, a: { value: 0 }, res: { value: new THREE.Vector2(1, 1) } };
   m.onBeforeCompile = (sh) => {
@@ -47,10 +49,21 @@ function paintMaterial(A, wear, mil, soot, bumpK, age = 0, see = null) {
     sh.uniforms.milK = { value: mil };
     sh.uniforms.sootK = { value: soot };
     sh.uniforms.bumpK = { value: bumpK };
+    sh.uniforms.livery = { value: livery };
     sh.uniforms.ageK = { value: age };
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
+        uniform float livery;
         attribute vec4 pbr; attribute vec4 dcl; varying vec4 vPbr; varying vec4 vDcl; varying vec3 vOP; varying vec3 vON;`)
+      .replace('#include <color_vertex>', `#include <color_vertex>
+        // 僅替換友機四種烤漆。頂點仍沿用同一批幾何和原始批次色差。
+        if (livery > .5 && pbr.x < .2 && pbr.y < .63) {
+          bool white = livery < 1.5;
+          if (pbr.x < .065) vColor.rgb *= white ? vec3(.46,.54,.94) : vec3(6.2,2.72,2.45);
+          else if (pbr.x < .1) vColor.rgb *= white ? vec3(1.87,1.62,1.71) : vec3(.09,.091,.155);
+          else if (pbr.x < .165) vColor.rgb *= white ? vec3(.27,1.55,1.87) : vec3(11.,.53,.125);
+          else vColor.rgb *= white ? vec3(1.3,.78,.21) : vec3(1.31,.33,.095);
+        }`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vPbr = pbr; vDcl = dcl; vOP = position; vON = normal;`);
     sh.fragmentShader = sh.fragmentShader
@@ -146,7 +159,10 @@ function paintMaterial(A, wear, mil, soot, bumpK, age = 0, see = null) {
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
         float wv_ao = mix(0.72, 1.0, wv_paint) * (1.0 - wv_halo * 0.22);
         reflectedLight.indirectDiffuse *= wv_ao;
-        reflectedLight.indirectSpecular *= wv_ao;`)
+        reflectedLight.indirectSpecular *= wv_ao;
+        float rim = 1.0 - saturate(dot(normal, normalize(vViewPosition)));
+        float polish = (1.0 - roughnessFactor) * (1.0 - wv_soot);
+        reflectedLight.indirectSpecular += vec3(.24,.33,.45) * polish * (rim*rim + .31 * wv_edge) * wv_ao;`)
       // 後方視角透視：圓心附近挖最多、往外漸少；4×4 網點決定哪些像素挖掉（放在最後，前面算法線要用到隔壁像素）
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>
         {
@@ -546,7 +562,7 @@ const SCHEMES = {
     eye: [0.35, 2.6, 2.2], wear: 'dirty',
   },
   ace: {
-    main: P(0x6c2a2a, 0, 0.66), second: P(0x3d1c1e, 0, 0.68), accent: P(0x2a2a2d, 0, 0.62), yellow: P(0x9a7a3a, 0, 0.55),
+    main: P(0x88292b, .13, .47), second: P(0x261e24, .23, .51), accent: P(0x2a2a2d, 0, 0.62), yellow: P(0x9a7a3a, 0, 0.55),
     frame: P(0x3c3e42, 0.8, 0.5), dark: P(0x171718, 0.2, 0.66), weapon: P(0x2b2c2f, 0.45, 0.5), sole: P(0x131415, 0, 0.9),
     eye: [3.5, 0.35, 0.55], wear: 'dirty',
   },
@@ -663,6 +679,16 @@ export class Mech {
         this.meshes[i].geometry = T.variants.get(k);
       }
     }
+  }
+
+  setPilotFinish(name) {
+    if (this.schemeKey !== 'ally') return;
+    const finish = name === '白隼' ? MATS.falcon : name === '斑鳩' ? MATS.ikaruga : MATS.dirty;
+    for (const mesh of this.meshes) {
+      if (mesh.material === this.mat) mesh.material = finish;
+      if (mesh.userData.origMat === this.mat) mesh.userData.origMat = finish;
+    }
+    this.mat = finish;
   }
 
   // 零件放到某骨頭（骨頭座標）
@@ -1351,7 +1377,7 @@ export class Mech {
   // ======================= 單眼敵機 AGX-9 =======================
   buildGrunt(S, style) {
     const b = this.bones, A = this.add.bind(this);
-    const heavy = style === 'heavy', ace = this.schemeKey === 'ace', brawler = this.schemeKey === 'brawler';
+    const ally = this.schemeKey === 'ally', heavy = style === 'heavy', ace = this.schemeKey === 'ace', brawler = this.schemeKey === 'brawler';
     this.units = ace ? ['01'] : UNITS;
     for (const [n, sx] of [['R', -1], ['L', 1]]) {
       const ank = b['ankle' + n], kn = b['knee' + n], hp = b['hip' + n];
@@ -1461,7 +1487,7 @@ export class Mech {
       A(pv, cyl(0.2, 0.2, 1.7, 12), S.frame, [sx * 1.3, 0.5, 1.5], [0, 0, Math.PI / 2]);
       this.pl(pv, sx > 0 ? 'x' : '-x', [[-1.4, -2.1], [1.4, -2.1], [1.5, 0.5], [-1.5, 0.5]], 0.45, { bev: 0.08, nx: 6, ny: 5, bx: 3.5 }, S.main, [sx * 2.5, 0, 0], [0, 0, sx * 0.18]);
       const ssk = this.pl(pv, sx > 0 ? 'x' : '-x', [[-0.95, -1.55], [0.95, -1.55], [0.95, -0.05], [-0.95, -0.05]], 0.12, { bev: 0.03, nx: 5, ny: 3, bx: 3.5 }, S.second, [sx * 2.5, 0, 0], [0, 0, sx * 0.18], [sx * 0.27, 0, 0]);
-      ssk.put(sten(heavy ? 'agx9h' : ace ? 'agx9c' : 'agx9', 1.5, heavy || ace ? 0.2 : 0.38, { tint: 1, seg: 4 }), 0, -0.8);
+      ssk.put(sten(ally ? 'chev' : heavy ? 'agx9h' : ace ? 'agx9c' : 'agx9', 1.5, heavy || ace ? 0.2 : 0.38, { tint: 1, seg: 4 }), 0, -0.8);
       A(pv, cyl(0.26, 0.26, 1.6, 12), S.frame, [sx * 2.35, 0.55, 0], [Math.PI / 2, 0, 0]);
       A(pv, blk(1.3, 1.0, 1.3, 0.1), S.frame, [sx * 1.9, -0.1, 0]);
     }
@@ -1483,7 +1509,7 @@ export class Mech {
     for (const sx of [-1, 1]) {
       const up = this.pl(t, 'z', [[0.45, 3.25], [2.2, 3.22], [2.48, 3.8], [2.06, 4.65], [0.76, 4.52], [0.54, 4.04]].map(([x, y]) => [sx * x, y]), 0.4, { bev: 0.09, nx: 6, ny: 5, ...tc }, S.second, [0, 0, 2.15]);
       if (sx > 0) up.put(digits('00', 0.62, { tint: 1, variable: true }), 1.42, 3.88);
-      else up.put(sten('hound', 1.1, 0.26, { tint: 1, seg: 4 }), -1.42, 3.9);
+      else up.put(sten(ally ? 'chev' : 'hound', 1.1, 0.26, { tint: 1, seg: 4 }), -1.42, 3.9);
       { const q = onG(sx * 1.55, 3.43, 0.44); A(t, blk(1.45, 0.11, 0.12, 0.025), S.frame, q.pos, [q.rot[0], q.rot[1], sx * 0.08]); }
       A(t, merge([0.95, 1.55, 2.0].map((x) => { const q = onG(sx * x, 4.35, 0.41); return at(bolt(0.09), q.pos, [q.rot[0] + Math.PI / 2, q.rot[1], 0]); })), S.frame);
       { const q = onG(sx * 1.35, 2.15, 0.0); A(t, blk(0.95, 1.0, 0.3, 0.06), S.dark, q.pos, q.rot); A(t, merge(Array.from({ length: 4 }, (_, k) => at(blk(0.85, 0.08, 0.12, 0.02), [0, -0.35 + k * 0.23, 0.14]))), S.frame, q.pos, q.rot); }
@@ -1491,7 +1517,7 @@ export class Mech {
       // 側胴散熱百葉
       this.vent(t, 1.5, 0.85, 5, S, [sx * 2.86, 2.25, -0.2], [0, sx > 0 ? Math.PI / 2 : -Math.PI / 2, 0]);
       A(t, cyl(0.95, 1.0, 0.8), S.frame, [sx * 2.95, 3.95, -0.1], [0, 0, Math.PI / 2]);
-      A(t, hose([[sx * 1.6, 3.8, 2.05], [sx * 1.95, 4.8, 2.35], [sx * 1.35, 5.6, 2.1], [sx * 0.6, 5.75, 1.6]], 0.24, 7), S.dark);
+      if (!ally) A(t, hose([[sx * 1.6, 3.8, 2.05], [sx * 1.95, 4.8, 2.35], [sx * 1.35, 5.6, 2.1], [sx * 0.6, 5.75, 1.6]], 0.24, 7), S.dark);
       A(t, hose([[sx * 1.6, 0.6, 1.1], [sx * 2.4, 0.9, 0.6], [sx * 2.5, 1.3, -1.1], [sx * 1.6, 1.8, -1.95]], 0.26, 6), S.dark);
       // 上胸角落的探照燈、扶手
       A(t, cyl(0.26, 0.3, 0.34, 14), S.frame, [sx * 2.2, 5.12, 1.3], [Math.PI / 2, 0, 0]);
@@ -1548,7 +1574,7 @@ export class Mech {
     }
     // ---- 頭：圓頂＋單眼滑軌
     const h = b.head;
-    h.scale.setScalar(0.72);
+    h.scale.setScalar(ally ? .83 : .72);
     this.eyeRail = { r: 1.44, y: 1.05, sz: 1.08 };
     const hz = [1, 1, 1.08];
     A(h, cyl(0.55, 0.65, 0.8), S.frame, [0, 0.25, 0]);
@@ -1571,7 +1597,18 @@ export class Mech {
     // 左側刀型天線（指揮官機另有頭角）
     A(h, blade([[0, 0], [0.12, 0.05], [0.05, 1.3], [-0.03, 1.28]], 0.07, 0.015), S.frame, [1.3, 1.1, -0.4], [0, Math.PI / 2, -0.35]);
     if (ace) A(h, blade([[0, 0], [0.18, 0.1], [0.05, 2.4], [-0.08, 0.1]], 0.14, 0.02), S.yellow, [0, 1.75, 0.95], [-0.35, 0, 0]);
-    this.eye = this.addGlow(h, new THREE.SphereGeometry(0.2, 12, 8), S.eye, [0, 1.05, 1.5]);
+    const lens = new THREE.SphereGeometry(.2, 12, 8);
+    if (ally) {
+      lens.scale(2.7, .54, .86);
+      A(h, prof([[1.68,1.39],[.55,2.24],[-.86,2.36],[-1.42,1.92],[.35,1.77],[1.45,1.30]], 1.44, .045), S.second);
+      A(h, prof([[1.56,.76],[1.35,.05],[.95,-.07],[.56,.47]], .82, .06), S.main);
+      for (const side of [-1,1]) {
+        A(h, prof([[1.44,1.36],[.87,1.95],[-.74,2.16],[-1.37,1.4],[.56,1.31]], .61, .055), S.main, [side*.91,0,0], [0,-side*.14,0]);
+        A(h, prof([[.69,.98],[-.86,2.52],[-1.46,2.73],[-.79,.43],[.43,.18]], .29, .035), S.second, [side*1.32,0,0], [0,0,-side*.15]);
+        A(h, blk(.14,.14,.66,.028), S.yellow, [side*1.55,1.4,-.19], [.49,0,0]);
+      }
+    }
+    this.eye = this.addGlow(h, lens, S.eye, [0, 1.05, 1.5]);
     const flare = new THREE.Sprite(new THREE.SpriteMaterial({
       map: glowTex(), color: new THREE.Color(...S.eye).multiplyScalar(0.1), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
     }));
@@ -1594,7 +1631,7 @@ export class Mech {
         A(sh, merge(nuts), S.frame, [-1.95, -0.25, 0.1], [0, Math.PI, 0]);
         const dg = digits('00', 1.2, { face: 'x', tint: 1, variable: true });
         dg.translate(0.225, 0.35, 0);
-        const lb = sten(heavy ? 'agx9h' : ace ? 'agx9c' : 'agx9', 1.9, heavy || ace ? 0.26 : 0.46, { face: 'x', tint: 1, seg: 6 });
+        const lb = sten(ally ? 'chev' : heavy ? 'agx9h' : ace ? 'agx9c' : 'agx9', 1.9, heavy || ace ? 0.26 : 0.46, { face: 'x', tint: 1, seg: 6 });
         lb.translate(0.225, -0.75, 0);
         const st = sten('hazard', 3.2, 0.2, { face: 'x', tint: 5, seg: 10 });
         st.translate(0.225, -1.45, 0);
@@ -1611,17 +1648,29 @@ export class Mech {
         lp.put(digits('00', 0.6, { tint: 1, variable: true }), 0.25, -0.1);
         lp.put(ace ? sten('chev', 0.45, 0.45, { tint: 3 }) : sten('emblem', 0.45, 0.45, { tint: 1 }), -0.62, -0.1);
         lp.put(sten('hyd', 1.9, 0.12, { tint: 1, seg: 4 }), 0, -0.5);
-        const spikes = [];
-        for (const [y, z] of [[1.25, 0.85], [1.35, -0.6], [1.7, 0.12], [0.55, 1.15], [0.6, -1.1]]) {
-          const tilt = 0.35 + (y - 0.5) * 0.25, x = 2.12 - sd(z, y);
-          A(sh, lathe([[0.001, 1.25], [0.34, 0], [0.38, -0.1], [0.001, -0.12]], 10), S.frame, [x, y, z], [0, 0, -(Math.PI / 2 - tilt)]);
-          spikes.push(cyl(0.44, 0.48, 0.1, 10).applyMatrix4(new THREE.Matrix4().makeRotationZ(-(Math.PI / 2 - tilt))).translate(x - 0.05, y, z));
+        if (ally) {
+          // 友機用後掠肩甲，保留側面的機身編號。
+          A(sh, prof([[1.65,.94],[1.19,1.73],[-1.91,2.14],[-2.28,1.74],[-1.38,.84]], 1.27, .075), S.second, [1.51,0,0]);
+          A(sh, prof([[1.75,1.1],[1.19,1.91],[-2.14,2.37],[-2.11,2.06],[1.06,1.64],[1.56,1.05]], 1.53, .055), S.main, [1.55,0,0]);
+          for (let i=0;i<3;i++) A(sh, blk(.16,.46,.115,.025), S.yellow, [1.21+i*.32,1.42,1.61], [-.59,0,0]);
+        } else {
+          const spikes = [];
+          for (const [y, z] of [[1.25, 0.85], [1.35, -0.6], [1.7, 0.12], [0.55, 1.15], [0.6, -1.1]]) {
+            const tilt = 0.35 + (y - 0.5) * 0.25, x = 2.12 - sd(z, y);
+            A(sh, lathe([[0.001, 1.25], [0.34, 0], [0.38, -0.1], [0.001, -0.12]], 10), S.frame, [x, y, z], [0, 0, -(Math.PI / 2 - tilt)]);
+            spikes.push(cyl(0.44, 0.48, 0.1, 10).applyMatrix4(new THREE.Matrix4().makeRotationZ(-(Math.PI / 2 - tilt))).translate(x - 0.05, y, z));
+          }
+          A(sh, merge(spikes), S.dark);
         }
-        A(sh, merge(spikes), S.dark);
         A(sh, blk(2.2, 0.16, 0.2, 0.04), S.frame, [0.95, -0.85, 1.56]);
       }
       A(sh, cyl(0.55, 0.5, 2.6), S.frame, [0, -1.5, 0]);
       A(sh, ribs(-0.8, -2.4, 4, 0.74, 0.17, 12), S.dark);
+      // 上臂的分離式護套保留肘軸與內側波紋管的活動空間。
+      A(sh, prof([[.59,-.68],[.82,-1.22],[.58,-2.31],[-.35,-2.46],[-.76,-1.95],[-.64,-.68]], .44, .07), S.main, [sx*.69,0,0]);
+      A(sh, prof([[.49,-1.02],[.53,-1.26],[.21,-2.10],[-.31,-2.15],[-.48,-1.02]], .11, .025), S.second, [sx*.94,0,0]);
+      for (let i=0;i<2;i++) A(sh, blk(.075,.084,.63,.018), S.yellow, [sx*1.01,-1.24-i*.17,.01], [.13,0,0]);
+      A(sh, cyl(.13,.13,1.18,8), S.frame, [sx*.18,-1.63,.74], [-.09,0,0]);
       A(el, cyl(0.62, 0.62, 1.4), S.frame, [0, 0, 0], [0, 0, Math.PI / 2]);
       for (const side of [-1, 1]) A(el, cyl(0.4, 0.42, 0.1, 14), S.frame, [side * 0.74, 0, 0], [0, 0, Math.PI / 2]);
       // 前臂：圓錐核心＋外側、前、後三片包覆的曲面板
@@ -1731,7 +1780,26 @@ export class Mech {
       geo.setAttribute('color', new THREE.BufferAttribute(c, 3));
     }
     const flameGeo = mergeGeometries([inner, outer]);
-    const flameMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const flameMat = new THREE.ShaderMaterial({
+      vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+      side: THREE.DoubleSide, forceSinglePass: true,
+      vertexShader: `varying vec3 heat; varying float trail; varying vec3 viewDir, facing;
+        void main() {
+          vec4 p = modelViewMatrix * vec4(position,1.);
+          viewDir = -p.xyz; facing = normalMatrix * normal;
+          heat = color; trail = -position.y / (color.r > .5 ? .45 : 1.);
+          gl_Position = projectionMatrix * p;
+        }`,
+      fragmentShader: `varying vec3 heat; varying float trail; varying vec3 viewDir, facing;
+        void main() {
+          float edge = abs(dot(normalize(viewDir), normalize(facing)));
+          float cells = .83 + .17*cos(trail*26.);
+          float fade = (1.-smoothstep(.03,1.,trail)) * (.19 + .81*smoothstep(.0,.65,edge));
+          gl_FragColor = vec4(heat*vec3(.91,1.35,1.) * cells, .8*fade);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
+    });
     for (const nz of this.nozzles) {
       const g = new THREE.Group();
       g.position.set(...nz.pos); g.rotation.set(...nz.rot);
@@ -1760,7 +1828,21 @@ export class Mech {
   }
 
   // 動作全部在 anim.js（MechMotion）；st = { vel, grounded, boost, torsoYaw, pitch, thrust, aim(Vector3|null), lean }
-  animate(dt, st) { this.motion.update(dt, st); this.footContacts?.update(st); }
+  animate(dt, st) {
+    this.motion.update(dt, st);
+    if (this.schemeKey !== 'ally' && this.style !== 'hero') {
+      if (!st.grounded || st.contactRange > 155) {
+        if (this.footContacts) this.footContacts.mesh.visible = false;
+        return;
+      }
+      if (!this.footContacts) {
+        this.footContacts = createFootContactShadows(this.root, [this.bones.ankleR, this.bones.ankleL]);
+        const { mesh } = this.footContacts;
+        this.root.addEventListener('removed', () => { mesh.geometry.dispose(); mesh.dispose(); });
+      }
+    }
+    this.footContacts?.update(st);
+  }
   impact(s, travel) { this.motion.impact(s, travel); }
 
   capsule() {

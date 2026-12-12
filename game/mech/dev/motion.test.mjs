@@ -347,3 +347,41 @@ test('hero shield, lateral dodges and landing blend through distinct poses at 30
     s.grounded=true;s.vel.y=0;tick(m,s,dt);assert(m.motion.touchdown>.6);
   }
 });
+
+test('the free arm counters the leg on its physical side for both shoulder layouts',()=>{
+  for(const mirrored of [false,true]){
+    const m=rig(mirrored?'hero':'grunt'),b=m.bones;
+    if(mirrored){
+      m.motion.setPilot('蒼焰');
+      for(const side of ['R','L'])b['shoulder'+side].position.x*=-1;
+    }
+    const st=state(V(0,0,10));
+    let correlation=0,energy=0;
+    for(let i=0;i<300;i++){
+      tick(m,st);
+      if(i<90)continue;
+      const stride=b.ankleL.getWorldPosition(V()).z-b.ankleR.getWorldPosition(V()).z;
+      const sameSide=stride*Math.sign(b.shoulderL.position.x);
+      const drive=b.shoulderL.rotation.x+.05;
+      correlation+=sameSide*drive;
+      energy+=Math.abs(sameSide*drive);
+    }
+    assert(energy>20 && correlation>energy*.5, JSON.stringify({mirrored,energy,correlation}));
+  }
+});
+
+test('touchdown compression bends the knees without lifting planted soles',()=>{
+  for(const pilot of ['蒼焰','白隼','斑鳩']){
+    const m=rig(),st=state();m.motion.setPilot(pilot);
+    for(let i=0;i<90;i++)tick(m,st);
+    const soles=['R','L'].map(n=>m.bones['ankle'+n]);
+    const start=soles.map(ankle=>ankle.getWorldPosition(V()));
+    const knee=m.bones.kneeR.rotation.x;
+    m.land=.55;tick(m,st);
+    assert(m.bones.kneeR.rotation.x>knee+.15);
+    for(let i=0;i<40;i++){
+      tick(m,st);
+      soles.forEach((ankle,j)=>assert(ankle.getWorldPosition(V()).distanceTo(start[j])<.002));
+    }
+  }
+});

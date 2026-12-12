@@ -10,7 +10,7 @@ export async function loadCampaignHero() {
       if (model.getObjectByName('M07_Upper').userData.campaignRig !== 1) throw new Error('蒼焰的劇情關節不完整');
       art = model;
       // 使用關卡現有的環境反射，不再渲染另一套動態反射。
-      surface = { environment: null, grain: createArmorGrain(), grainStrength: { value: 1 } };
+      surface = { environment: null, grain: createArmorGrain(), insignia: flightMarkings(), grainStrength: { value: 1 } };
     }).catch(error => { loading = null; throw error; });
   await loading;
 }
@@ -39,6 +39,63 @@ function seeThrough(material, see) {
   material.customProgramCacheKey = () => key + '-campaign-see-v1';
 }
 
+// 兩排各涵蓋 6×3 公尺的面板。圖案只烘一次，與駕駛艙蓋一起開合。
+function flightMarkings() {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 512;
+  const c = canvas.getContext('2d'), orange = '#f17730', ivory = '#e0e6db', graphite = '#162934';
+  const band = (x, y, width, height, skew, color) => {
+    c.fillStyle = color;
+    c.beginPath(); c.moveTo(x, y); c.lineTo(x + width, y);
+    c.lineTo(x + width + skew, y + height); c.lineTo(x + skew, y + height); c.fill();
+  };
+  c.textAlign = 'center'; c.font = '900 28px monospace'; c.fillStyle = ivory;
+  c.fillText('M-07', 149, 65, 60);
+  band(118, 70, 52, 3, -2, ivory);
+  band(173, 70, 7, 3, -2, orange);
+  // 右胸雙斜紋、艙蓋的解鎖標記。
+  for (const [x,w,color] of [[343,21,orange],[370,7,orange],[383,3,ivory]]) band(x,37,w,48,-23,color);
+  for (const side of [-1,1]) {
+    band(256 + side*31-6, 93, 12, 4, 0, orange);
+    band(256 + side*31-6, 101, 12, 2, 0, ivory);
+    c.save(); c.translate(256,256); c.scale(side,1);
+    // 雙推進艙各自的維護色帶、散熱柵與側邊刻度。
+    band(66,44,108,20,0,orange); band(66,69,108,4,0,ivory);
+    for (let i=0;i<6;i++) band(74+i*11,47,5,14,-6,graphite);
+    band(72,92,4,88,0,ivory);
+    for (let i=0;i<7;i++) band(81,94+i*13,i%3===0?15:8,3,0,ivory);
+    for (let i=0;i<4;i++) band(118,168+i*9,40,6,-4,graphite);
+    band(71,217,95,5,0,orange);
+    c.restore();
+  }
+  c.fillStyle = ivory; c.font = '900 35px monospace';
+  c.fillText('07', 121, 395); c.fillText('07', 391, 395);
+  const map = new THREE.CanvasTexture(canvas);
+  map.flipY = false; map.colorSpace = THREE.SRGBColorSpace;
+  return map;
+}
+
+function bindMarkings(mesh, world) {
+  const geo = mesh.geometry;
+  if (geo.attributes.serviceUV) return;
+  const { position, normal } = geo.attributes;
+  const uv = new THREE.Uint16BufferAttribute(new Uint16Array(position.count * 3), 3, true);
+  const p = V(), n = V();
+  if (mesh.name.startsWith('M07_Upper') || mesh.name === 'M07_Hatch_armor') {
+    for (let i=0;i<position.count;i++) {
+      p.fromBufferAttribute(position,i).applyMatrix4(world);
+      n.fromBufferAttribute(normal,i).transformDirection(world);
+      const rear = p.z < -3.5;
+      // 裁切用獨立遮罩。把側面 UV 移回原點會在共用邊上拉出斜紋。
+      const keep = rear ? n.z < -.55 : p.z >= .85 && n.z >= .55 && Math.abs(p.x) < 2.1;
+      const u = THREE.MathUtils.clamp(.5 + (rear ? -p.x : p.x)/6, 0, 1);
+      const v = THREE.MathUtils.clamp((15 - p.y)/6, 0, .499);
+      uv.setXYZ(i, u, v + (rear ? .5 : 0), keep ? 1 : 0);
+    }
+  }
+  geo.setAttribute('serviceUV', uv);
+}
+
 function campaignFinish(material) {
   if (material.isMeshPhysicalMaterial) {
     material.roughness = .16;
@@ -49,21 +106,38 @@ function campaignFinish(material) {
   const previous = material.onBeforeCompile, key = material.customProgramCacheKey();
   material.onBeforeCompile = shader => {
     previous(shader);
+    shader.uniforms.flightMap = { value: surface.insignia };
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec3 serviceUV; varying vec3 vService;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvService = serviceUV;');
     shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform sampler2D flightMap; varying vec3 vService;')
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
         // Finish atlas distinguishes exposed alloy from paint and dark joint seals.
         float machined = smoothstep(.54,.84,metalnessFactor);
         float enamel = (1.0-machined)*(1.0-smoothstep(.51,.73,roughnessFactor));
+        vec4 stencil = texture2D(flightMap, vService.xy);
         float fineGrain = finishGrain.r-.5;
+        float paint = stencil.a * smoothstep(.75,.99,vService.z) * smoothstep(-.21,-.03,fineGrain);
+        diffuseColor.rgb = mix(diffuseColor.rgb, stencil.rgb, .94*paint);
+        metalnessFactor *= 1.0-.82*paint;
+        roughnessFactor = mix(roughnessFactor,.46,paint);
         float abrasion = (1.0-smoothstep(-.24,-.105,fineGrain))*enamel;
         diffuseColor.rgb *= 1.0 + fineGrain * mix(.21,.63,enamel);
         diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.15,.17,.18),abrasion*.50);
         diffuseColor.rgb *= mix(vec3(1.0),vec3(1.04,1.08,1.11),machined);
         roughnessFactor = clamp(roughnessFactor + (finishGrain.g-.5)*.21*enamel + .12*abrasion - .061*machined,.15,1.0);`)
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
+        vec3 view = normalize(vViewPosition);
+        vec3 sky = inverseTransformDirection(reflect(-view,normal),viewMatrix);
+        float rim = 1.0 - saturate(dot(view,normal));
+        float horizon = smoothstep(-.17,.22,sky.y) * (1.-smoothstep(.22,.86,sky.y));
+        vec3 sheen = mix(vec3(.14,.12,.10),vec3(.23,.34,.49),smoothstep(-.22,.42,sky.y));
+        float polish = (1.-roughnessFactor) * (.43 + .55*machined + .28*enamel);
+        reflectedLight.indirectSpecular += sheen * polish * (.075 + .32*horizon + .84*rim*rim);
         reflectedLight.indirectSpecular *= 1.0 + .22*machined + .095*enamel;`);
   };
-  material.customProgramCacheKey = () => key + '-campaign-finish-v1';
+  material.customProgramCacheKey = () => key + '-campaign-finish-v2';
 }
 
 export function buildCampaignHero(m, see) {
@@ -141,6 +215,7 @@ export function buildCampaignHero(m, see) {
       buildCangyanGrip(mesh,right);
       m.handMeshes[right ? 'R' : 'L'] = mesh;
     }
+    if (mesh.material.metalnessMap) bindMarkings(mesh, world);
     const target = mounts.get(joint);
     if (!target) throw new Error('未知的蒼焰關節：' + joint);
     target.target.add(mesh);

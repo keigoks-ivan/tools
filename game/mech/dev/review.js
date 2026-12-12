@@ -127,6 +127,12 @@ async function enemyMotion() {
     const st={vel:new T.Vector3(0,0,8),grounded:true,boost:0,torsoYaw:0,aim:new T.Vector3(e.pos.x,12,e.pos.z+200),groundAt:e.groundAt,brace:0};
     const before=e.m.stepCount;
     for(let n=0;n<240;n++) {e.pos.addScaledVector(st.vel,1/60);e.m.animate(1/60,st);}
+    const contacts=e.m.footContacts.mesh;
+    assert(contacts.visible&&contacts.count===2,`${e.kind} 近距離雙腳接地陰影`);
+    e.m.animate(1/60,{...st,contactRange:200});
+    assert(!contacts.visible,`${e.kind} 遠處關閉接地陰影`);
+    e.m.animate(1/60,{...st,contactRange:50});
+    assert(contacts===e.m.footContacts.mesh&&contacts.visible,`${e.kind} 靠近後沿用同一組陰影`);
     steps.push({kind:e.kind,steps:e.m.stepCount-before});
     assert(e.m.motion.g>.9, `${e.kind} 步態完整進入行走`);
     for(const b of Object.values(e.m.bones)) if(b?.quaternion)assertSilent(b.quaternion.toArray().every(Number.isFinite),'骨架旋轉無效');
@@ -173,7 +179,7 @@ async function flight() {
     if(main){M.launch(8);if(M.state==='paused')win.document.querySelector('#resume').click();}
     else win.document.querySelector('#resume').click();
     step(220);
-    const C=M.combat,p=M.player,hero=M.hero;C.hurt=()=>{};
+    const C=M.combat,p=M.player,hero=M.hero,hurt=C.hurt;C.hurt=()=>{};
     const ground=new T.Vector3(p.pos.x,W.height(p.pos.x,p.pos.z),p.pos.z),air=ground.clone().add(new T.Vector3(0,260,0));
     W.followShadow(air);W.sun.updateMatrixWorld(true);W.sun.target.updateMatrixWorld(true);W.sun.shadow.updateMatrices(W.sun);
     for(const point of [ground,air]) {
@@ -189,13 +195,16 @@ async function flight() {
     assert(Math.abs(p.pos.y-high)<.4&&high>W.height(x,z)+60,(path||'本篇')+' 上升後放開可定高');
     const en=p.en;press('KeyW');press('ShiftLeft');step(100);press('ShiftLeft',false);press('KeyW',false);
     const speed=p.speed;assert(speed>60&&p.en<en-20,(path||'本篇')+' 空中高速推進消耗 EN');
+    if(hero.root.userData.originalCangyan) {
+      assert(hero.flames.length===2&&hero.flames.every(f=>f.g.visible&&f.g.scale.y>f.len*.5),(path||'本篇')+' 蒼焰雙推進艙在高速飛行時均有尾焰');
+    }
     step(150);const before=p.pos.y;press('ControlLeft');step(60);press('ControlLeft',false);step(90);
     assert(p.pos.y<before-15&&p.flying,(path||'本篇')+' Ctrl 下降後重新定高');
     tap('KeyV');tap('KeyV');assert(p.flying,(path||'本篇')+' V 切換兩種視角保留飛行');
     const triangles=hero.meshes.reduce((n,m)=>n+(m.geometry.index?m.geometry.index.count:m.geometry.attributes.position.count)/3,0);
-    assert(triangles<=80000&&hero.meshes.length<=30,(path||'本篇')+' 空戰翼沿用八萬三角形、三十網格預算');
+    assert(triangles<=80000&&hero.meshes.length<=30,(path||'本篇')+' 空戰機體沿用八萬三角形、三十網格預算');
     for(const b of Object.values(hero.bones))if(b?.quaternion)assertSilent(b.quaternion.toArray().every(Number.isFinite),'空中姿勢旋轉必須有限');
-    assert(hero.wings.every(w=>Math.abs(w.g.rotation.z)>.3),(path||'本篇')+' 空戰翼實際展開');
+    if(!hero.root.userData.originalCangyan)assert(hero.wings.length>0&&hero.wings.every(w=>Math.abs(w.g.rotation.z)>.3),(path||'本篇')+' 空戰翼實際展開');
     if(main) {
       const foes=[];
       p.pos.set(x,W.height(x,z)+110,z);p.vel.set(0,0,0);p.flightAltitude=p.pos.y;p.en=100;
@@ -213,7 +222,7 @@ async function flight() {
       const hp=e.ap;C.fireRifle();assert(e.ap<hp,'實際步槍能命中正上方敵機');
       const armor=p.ap;
       assert(C.shield.cooldown===0,'防護罩可用');
-      C.updateShield(1/60,true);C.hurt(520,e.pos,'beam');
+      C.updateShield(1/60,true);hurt.call(C,520,e.pos,'beam');
       assert(C.shield.active&&hero.shieldField.mesh.visible&&C.shield.level<1&&p.ap===armor,'防護罩在空中吸收上方敵機的攻擊');
       C.stopShield();assert(!hero.shieldField.mesh.visible&&C.shield.cooldown>0,'防護罩收起並開始冷卻');
       const ray=W.raycast.bind(W);W.raycast=()=>.5;for(const f of foes)f.losT=0;
