@@ -1,9 +1,9 @@
 import * as T from '../../game/lib/three.module.js';
-import {createFighter} from './fighter.js?v=vector-1';
+import {createFighter} from './fighter.js?v=talon-1';
 import {createCarrier,createRaider} from './fleet.js?v=vector-1';
 import {createOrbit} from './orbit.js?v=vector-1';
 import {createScenery} from './scenery.js?v=vector-1';
-import {Chase,Slipstream} from './flight.js?v=vector-1';
+import {Chase,Slipstream} from './flight.js?v=talon-1';
 import {createOptics} from './optics.js?v=vector-1';
 import {createNova} from './nova.js?v=vector-1';
 
@@ -200,10 +200,10 @@ export class View {
     camera.rotation.set(0,0,.027*Math.cos(time*.18));
     camera.fov=fov;
     camera.updateProjectionMatrix();
-    const d=tall?16.5/a:Math.max(14.1,26.1/a);
-    hero.position.copy(pos(tall?.49:.67,(tall?.485:.55)+.012*Math.cos(time*.57),d,a));
-    hero.rotation.set(.39+.067*Math.sin(.29*time),.39+.115*Math.sin(.22*time),.02+.085*Math.cos(.25*time),'YXZ');
-    hero.userData.update(time,.32);
+    const d=tall?18.65/a:Math.max(18.7,31.2/a);
+    hero.position.copy(pos(tall?.471:.661,(tall?.485:.55)+.012*Math.cos(time*.57),d,a));
+    hero.rotation.set(.473+.15*Math.sin(.29*time),.631+.296*Math.sin(.265*time),.048+.142*Math.cos(.25*time),'YXZ');
+    hero.userData.update(time,.135+.135*Math.cos(time*.56));
     this.exhaust(.18,true);
     const line=[
       [.917,.194,279,.52,1.62], [.481,.414,485,.56,.58], [.635,.341,602,.9,.55],
@@ -235,14 +235,14 @@ export class View {
   }
   exhaust(amount,menu=false){
     const ship=this.fighter;
-    for(const side of [-1,1]) {
-      const at=(x,y,z)=>new V(x*side,y,z).applyQuaternion(ship.quaternion).add(ship.position);
-      const a=at(1.1,0,4),b=at(1.1,0,8+12*amount);
-      for(let i=1;i<=7;i++) {
-        this.streaks.add(a,b,.17*i,.058*i,[.12,.41,1],.128-.016*i,0);
-      }
-      this.light(a,3.5+amount,0x58bcff,.82);
-      if(menu) this.streaks.add(at(5.39,.065,3.83),at(5.39,.065,8+14*amount),.018,.008,[.56,.84,1],amount*.72,0);
+    const jets=ship.userData.wakes;
+    for(let i=0;i<jets.length;i+=2) {
+      const at=(anchor,d)=>anchor.clone().addScaledVector(forward,-d)
+        .applyQuaternion(ship.quaternion).add(ship.position);
+      const a=at(jets[i],0),b=at(jets[i],4+11*amount);
+      this.streaks.add(a,b,.655,.28,[.04,.49,1],.14+.12*amount,0);
+      this.light(a,2.17+amount,0x159fff,.27);
+      if(menu) this.streaks.add(at(jets[i+1],0),at(jets[i+1],6),.023,.008,[.56,.84,1],.32,0);
     }
   }
   drawArcs(b,eye){
@@ -319,9 +319,9 @@ export class View {
       ship.quaternion.copy(b.q);
       ship.rotateY(side*.33*Math.sin(t*.4));
       ship.rotateZ(Math.cos(t)*.45-side*split*.76);
-      if(split>0) for(const sign of [-1,1]){
-        const p=new V(sign*1.1,0,3.94).applyQuaternion(ship.quaternion).add(ship.position);
-        const q=new V(sign*1.1,0,18).applyQuaternion(ship.quaternion).add(ship.position);
+      if(split>0) for(const i of [0,2]){
+        const p=new V().copy(ship.userData.wakes[i]).applyQuaternion(ship.quaternion).add(ship.position);
+        const q=new V(0,0,14).applyQuaternion(ship.quaternion).add(p);
         this.streaks.add(p,q,.91,.09,[.17,.62,1],split*.85,0);
       }
     });

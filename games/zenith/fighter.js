@@ -105,18 +105,12 @@ function surface(ship, material, escort) {
   return {patch,finish};
 }
 
-const pearl=0xd2d8e1, steel=0x8092a9, alloy=0x495d75, graphite=0x222d40, carbon=0x0d1421;
-const ember=0xff6321, ice=0x96f5ff;
-const mix=THREE.MathUtils.lerp, smooth=THREE.MathUtils.smoothstep;
-const {sin,cos,PI}=Math;
-const tau=2*PI;
-
 // The bright horizon and the sun move across curved metal and smoked glass
 // as the aircraft banks. Evaluate them in world space for all the escorts.
 function finish(map, canopy=false) {
   const material=new THREE.MeshPhongMaterial({
     vertexColors:true,side:THREE.DoubleSide,map,bumpMap:map,bumpScale:.006,
-    specular:canopy?0xffdfae:0x747781,shininess:canopy?154:83
+    specular:canopy?0xffdfae:0x4d515d,shininess:canopy?154:83
   });
   material.customProgramCacheKey=()=>canopy?'canopy':'titanium';
   material.onBeforeCompile=shader=>{
@@ -133,199 +127,372 @@ function finish(map, canopy=false) {
         outgoingLight = outgoingLight*.47 + sky*vec3(1.,.59,.21)*(.78+.98*grazing);
         outgoingLight += vec3(.62,.78,1.)*grazing;
       `:`
-        float coat = .12+.46*diffuseColor.r;
-        outgoingLight = outgoingLight*.77 + sky*(coat+grazing*.72);
-        outgoingLight += vec3(.37,.62,1.)*grazing*.19;
+        float coat = .085+.255*diffuseColor.r;
+        float paint = smoothstep(.12,.45,diffuseColor.r-diffuseColor.g);
+        sky *= mix(vec3(1.),vec3(.73,.22,.19),paint);
+        outgoingLight = outgoingLight*(.80+.48*paint) + sky*(coat+grazing*.41);
+        outgoingLight += vec3(.37,.62,1.)*grazing*.115;
       `}
       #include <opaque_fragment>`);
   };
   return material;
 }
 
+const black=0x0c111d, hullBlue=0x1c273c, iron=0x3c4b61, titanium=0x8195ad, silver=0xd8ecff;
+const gold=0xffba62, cyan=0x54f5ff, blue=0x147cfa;
+const mix=THREE.MathUtils.lerp, smooth=THREE.MathUtils.smoothstep;
+const {sin,cos,PI}=Math;
+const tau=2*PI;
+const driveX=1.54, driveY=-.086, exitZ=3.82;
+
+// Loft a fairing along its spine. A rounded diamond section picks up a
+// moving highlight down each chine without faceting the underlying surface.
+function fairing(hull,profile,shape=1) {
+  const power=t=>Math.sign(t)*Math.abs(t)**shape;
+  return (tint,start=0,end=1,left=-PI,right=PI,rise=0,mat=hull,rows=20,cols=32)=>{
+    mat.patch(tint,cols,rows,(i,j)=>{
+      const t=mix(start,end,j);
+      const [x,y,z,width,height]=profile(t);
+      const u=mix(typeof left==='function'?left(t):left,typeof right==='function'?right(t):right,i);
+      return [x+(width+rise)*power(sin(u)),y+(height+rise)*power(cos(u)),z,
+              u*.75,z,.64+.36*smooth(cos(u),-.48,.92)];
+    });
+  };
+}
+
+// A spanwise airfoil. The same cambered face carries all the narrow strips
+// of enamel, seams and lights, including the undersides seen during rolls.
+function foil(hull,point,color,depth=1) {
+  function ribbon(tint,a,b,left,right,h,mat=hull,n=16,m=4) {
+    mat.patch(tint,n,m,(i,j)=>{
+      const u=mix(a,b,i);
+      const v=mix(typeof left==='function'?left(u):left,typeof right==='function'?right(u):right,j);
+      const r=.018+.137*depth*(1-u)**1.18*Math.sqrt(Math.max(0,sin(v*PI)));
+      return point(u,v,(r+Math.abs(h))*(h<0?-1:1));
+    });
+  }
+  ribbon(color,0,1,0,1,0,hull,22,12);
+  ribbon(hullBlue,0,1,0,1,-.001,hull,18,8);
+  for(const v of [0,1]) hull.patch(v?iron:titanium,22,1,(u,i)=>point(u,v,mix(-.019,.018,i)));
+  hull.patch(iron,1,6,(i,v)=>point(1,v,mix(-.019,.018,i)));
+  return ribbon;
+}
+
+// Central keel, flush canopy with a dark surround, and an exposed cooling spine.
+function fuselage(hull,glass,light,paint) {
+  const body=fairing(hull,t=>{
+    const q=sin(t*PI);
+    return [0,.035-.23*(1-t)**2,-8.12+11.64*t,
+            .026+q**.9*(.6+1.12*t),.02+q**.84*(.38+.52*t)];
+  },1.32);
+  body(hullBlue,0,1,-PI,PI,0,hull,36,40);
+  body(iron,.02,.85,-.84,.84,.012);
+  body(black,.16,.91,-.51,.51,.025);
+  body(paint,.032,.346,-.27,.27,.034,hull,12,10);
+  for(const s of [-1,1]){
+    body(titanium,.043,.45,s*1.36,s*1.56,.021,hull,12,4);
+    body(gold,.107,.411,s*.69,s*.736,.024,hull,12,2);
+    body(cyan,.265,.397,s*1.13,s*1.23,.025,light,8,3);
+    body(iron,.084,.889,s*1.87,s*2.92,.018,hull,29,14);
+    body(paint,.065,.545,s*2.05,s*2.22,.03,hull,20,4);
+    body(titanium,.112,.638,s*2.257,s*2.31,.028,hull,20,2);
+    body(black,.339,.757,s*2.54,s*3.14,.029,hull,16,9);
+    body(cyan,.363,.581,s*2.667,s*2.72,.052,light,11,3);
+    const chine=foil(hull,(u,v,d)=>{
+      const x=.18+1.51*u;
+      return [s*x,.02+.082*u+d,mix(-6.82+4.19*u,-.17+u*.2,v),x,v*3];
+    },iron,1.47);
+    chine(titanium,0,1,.02,.10,.013);
+    chine(paint,0,.975,.11,.205,.016);
+    chine(hullBlue,.04,.98,.22,.91,.025);
+    // Short forward blades set off the long lancet nose.
+    const canard=foil(hull,(u,v,d)=>{
+      const x=.61+2.72*u, z=mix(-4.58+3.29*u,-2.29+1.22*u,v);
+      return [s*x,.01+.16*u-.11*v+d,z,x,z];
+    },black,.64);
+    canard(silver,.11,1,.018,.086,.018);
+    canard(paint,.34,1,.116,u=>.31+.49*u,.027);
+    canard(iron,.14,.88,.77,.95,.014);
+    canard(cyan,.46,.85,.88,.94,.023,light,10,2);
+    canard(paint,.14,1,.08,.39,-.022);
+  }
+  const canopy=fairing(hull,t=>[0,.148+.48*t,-5.49+5.23*t,.028+.643*sin(PI*t)**.94,.035+.67*sin(PI*t)**.82]);
+  canopy(black,0,1,-1.85,1.85,.031,hull,28,28);
+  canopy(0x9b410e,.044,.894,-1.39,1.39,.059,glass,32,32);
+  for(const s of [-1,1]){
+    canopy(gold,.085,.89,s*1.31,s*1.4,.069,hull,20,2);
+    canopy(titanium,.064,.934,s*1.42,s*1.59,.054,hull,20,4);
+  }
+  canopy(black,.686,.709,-1.48,1.48,.075,hull,2,28);
+  canopy(titanium,.699,.704,-1.45,1.45,.081,hull,1,28);
+
+  const spine=fairing(hull,t=>[0,.651-.458*t*t,-1.28+4.72*t,
+    .025+.62*(1-t**1.44),.018+.253*(1-t*t)+.104*sin(PI*t)]);
+  spine(hullBlue,0,1,-1.99,1.99,0,hull,22,28);
+  spine(black,.14,.813,-.90,.90,.012);
+  for(let i=0;i<11;i++){
+    const f=.17+.052*i;
+    spine(i===10?gold:iron,f,f+.028,-.81,.81,.028,hull,2,10);
+    spine(titanium,f,f+.006,-.8,.8,.031,hull,1,10);
+  }
+  for(const s of [-1,1]){
+    spine(paint,.02,.96,s*.97,s*1.33,.026,hull,18,5);
+    spine(cyan,.27,.837,s*.81,s*.89,.037,light,12,2);
+  }
+  spine(gold,.765,.938,-.61,.61,.02,hull,5,8);
+}
+
+// The outboard sections rotate around buried spars. The secondary blade
+// sits below the main wing, leaving a visible slot between their tips.
+function wing(hull,light,s,paint) {
+  function point(u,v,d) {
+    const x=4.63*u;
+    const front=-2.34+5.78*u+.55*u*u;
+    const rear=1.94+2.71*u-.45*sin(PI*u);
+    const z=mix(front,rear,v);
+    return [s*x,-.58*u+.46*u**4+.17*sin(PI*v)*(1-u)+d,z,x,z,.45+.55*smooth(u,.06,.28)];
+  }
+  const blade=foil(hull,point,hullBlue,1.58);
+  blade(silver,0,.995,.012,.046,.015);
+  blade(paint,.035,1,.054,u=>.093+.394*u,.029);
+  blade(black,.039,.995,u=>.129+.39*u,.834,.02,hull,23,8);
+  blade(iron,.132,.65,u=>.207+.37*u,.723,.032);
+  blade(titanium,.174,.615,u=>.275+.345*u,u=>.303+.345*u,.042);
+  blade(gold,.494,.934,u=>.124+.39*u,u=>.147+.39*u,.047);
+  blade(paint,.663,1,.638,.938,.037);
+  blade(iron,.61,.918,u=>.232+.34*u,.59,.043);
+  blade(silver,.665,.953,.6,.628,.038);
+  blade(silver,.686,.973,.927,.954,.042);
+  blade(silver,.204,.65,.772,.815,.025);
+  blade(black,.145,.648,.843,.962,.014);
+  blade(cyan,.277,.629,.894,.937,.024,light,16,2);
+  blade(paint,.1,1,.054,.31,-.017);
+  blade(titanium,.08,1,.378,.433,-.023);
+  for(let i=0;i<5;i++) {
+    const u=.235+.048*i;
+    blade(black,u,u+.021,.54,.696,.045,hull,2,5);
+  }
+  // Luminous edge, visible from the chase camera even at a shallow angle.
+  light.patch(cyan,20,1,(i,j)=>{
+    const p=point(.22+.408*i,1,.019-.039*j);
+    p[2]+=.008;
+    return p;
+  });
+  const split=foil(hull,(u,v,d)=>{
+    const x=3.43*u, z=mix(1.24+3.04*u,3.23+1.58*u,v);
+    return [s*x,-.07-.67*u+d,z,x,z];
+  },iron,.87);
+  split(black,0,.992,.052,.856,.019);
+  split(titanium,.075,.976,.08,.238,.037);
+  split(paint,.1,.982,u=>.85-.536*u,.935,.045);
+  split(cyan,.272,.929,.873,.93,.054,light,16,2);
+  split(paint,.2,.962,.305,.602,-.016);
+  for(let i=0;i<4;i++){
+    const span=.242+i*.094;
+    split(titanium,span,span+.037,.427,.68,.041,hull,2,3);
+  }
+  const edge=point(.982,.626,.061);
+  light.patch(cyan,4,2,(i,j)=>point(.908+.082*i,.47+.227*j,.061));
+  return new THREE.Vector3(...edge.slice(0,3));
+}
+
+// Each stabiliser is formed from two tapered swept planes. A bright inlay
+// outlines the slot where the smaller trailing blade separates from the fin.
+function tail(hull,light,s,paint) {
+  const main=foil(hull,(u,v,d)=>{
+    const x=1.91+1.64*u+.119*v;
+    const y=.14+2.19*u;
+    const z=mix(-.67+4.43*u,2.96+.96*u,v);
+    return [s*(x-d*.85),y+d*.53,z,y,z,.57+.43*smooth(u,0,.4)];
+  },hullBlue,.84);
+  for(const side of [-1,1]){
+    main(iron,.038,.93,.025,.728,.015*side);
+    main(black,.078,.971,.187,.696,.026*side);
+    main(paint,.222,1,.014,u=>.076+.575*u,.041*side);
+    main(silver,.062,.985,.04,.088,.052*side);
+    main(titanium,.068,.896,.749,.906,.02*side);
+    main(paint,.414,.971,.819,.99,.031*side);
+    main(cyan,.225,.702,.918,.965,.04*side,light,12,2);
+    for(let j=0;j<3;j++){
+      const a=.278+j*.072;
+      main(j===2?gold:silver,a,a+.032,.432,.67,.036*side,hull,2,3);
+    }
+  }
+  const aft=foil(hull,(u,v,d)=>{
+    const z=mix(2.18+2.33*u,3.4+1.18*u,v);
+    return [s*(1.993+1.008*u-d*.8),.046+1.18*u+d*.57,z,u,z];
+  },black,.6);
+  aft(titanium,.096,.953,.061,.41,.024);
+  aft(paint,.42,.977,.435,.90,.033);
+  aft(cyan,.093,.838,.811,.938,.037,light,12,2);
+}
+
+function drive(hull,light,s,paint,escort){
+  const shell=fairing(hull,t=>{
+    const width=.027+.912*(1-(1-t)**3)+.09*sin(t*PI);
+    return [s*(.765+.775*smooth(t,.02,.69)),driveY+.089*sin(t*PI),
+      -3.845+6.966*t,width,width*(.79-.188*t)];
+  },.83);
+  shell(black,0,1,-PI,PI,0,hull,26,40);
+  shell(iron,.075,.923,-1.27,1.27,.015,hull,24,28);
+  shell(hullBlue,.116,.912,-.84,.84,.027,hull,24,20);
+  shell(black,.273,.867,-.389,.389,.042,hull,16,12);
+  shell(paint,.097,.415,-.19,.19,.054,hull,12,6);
+  for(const side of [-1,1]){
+    const a=side*.441;
+    shell(iron,.119,.839,side*1.74,side*2.525,.016,hull,20,11);
+    shell(paint,.234,.801,side*1.867,side*2.108,.027,hull,18,6);
+    shell(titanium,.41,.833,side*2.24,side*2.322,.029,hull,10,2);
+    shell(cyan,.34,.55,side*2.536,side*2.616,.028,light,10,2);
+    shell(titanium,.164,.77,a,a*1.17,.048,hull,16,2);
+    shell(paint,.16,.896,side*.89,side*1.138,.038,hull,22,5);
+    shell(silver,.382,.689,side*1.196,side*1.228,.039,hull,11,2);
+    shell(cyan,.315,.589,side*.63,side*.683,.053,light,10,2);
+  }
+  for(let j=0;j<9;j++){
+    const f=.465+.043*j;
+    if(!escort){
+      shell(iron,f,f+.026,2.739,3.55,.045,hull,2,8);
+      shell(titanium,f,f+.004,2.739,3.55,.048,hull,1,8);
+    }
+    shell(iron,f,f+.028,-.35,.35,.066,hull,1,8);
+    shell(j===0?gold:titanium,f,f+.007,-.35,.35,.071,hull,1,8);
+  }
+  shell(black,.85,.994,-PI,PI,.043,hull,4);
+  shell(titanium,.86,.875,-PI,PI,.048,hull,2);
+  shell(paint,.889,.918,-PI,PI,.048,hull,2);
+
+  // Raked, nested apertures. The outer lip remains visible under acceleration.
+  const profile=(u,r,z)=>{
+    const sn=sin(u*tau), cs=cos(u*tau);
+    const x=Math.sign(sn)*Math.abs(sn)**.81;
+    const y=Math.sign(cs)*Math.abs(cs)**.782;
+    return [s*(driveX+r*x),driveY+r*(y*.451+x*.144),z+.13*x,u*3,z];
+  };
+  function ring(mat,tint,r1,z1,r2,z2,segments=1) {
+    for(let n=0;n<segments;n++) mat.patch(tint,segments===1?48:3,1,(i,j)=>{
+      const u=(n+i*(segments===1?1:.88))/segments;
+      return profile(u,mix(r1,r2,j),mix(z1,z2,j));
+    });
+  }
+  ring(hull,black,.955,2.853,.93,exitZ);
+  ring(hull,iron,.934,2.944,1.041,3.264);
+  ring(hull,titanium,1.043,3.235,1.044,3.27);
+  ring(light,blue,.963,3.251,.942,3.39);
+  ring(light,cyan,.964,3.31,.959,3.355);
+  ring(hull,hullBlue,1.047,3.383,.932,exitZ,escort?12:24);
+  ring(hull,titanium,1.053,3.376,1.044,3.46,escort?12:24);
+  ring(hull,iron,.964,3.718,.939,exitZ,escort?12:24);
+  ring(hull,silver,.939,exitZ,.881,exitZ+.01);
+  ring(hull,black,.881,exitZ+.01,.775,exitZ-.056);
+  ring(light,blue,.8,exitZ-.042,.611,exitZ+.004);
+  ring(hull,black,.763,exitZ-.009,0,exitZ+.036);
+  // Emit light through two separate vents with a dark divider between them.
+  for(const side of [-1,1]){
+    function vent(material,tint,span,lo,hi,depth){
+      material.patch(tint,24,2,(i,j)=>{
+        const a=(2*i-1)*span;
+        const width=Math.pow(1-Math.abs(2*i-1)**2.6,.61);
+        const y=lo+(hi-lo)*j;
+        return [s*(driveX+a),driveY+.147*a+side*(.028+y*width),exitZ+.13*a+depth,a,y];
+      });
+    }
+    vent(light,blue,.779,.006,.253,.062);
+    vent(light,cyan,.714,.025,.226,.067);
+    vent(light,0xebffff,.647,.059,.191,.072);
+    vent(hull,titanium,.736,.256,.282,.069);
+  }
+  hull.patch(black,16,1,(i,j)=>{
+    const a=(2*i-1)*.83;
+    return [s*(driveX+a),driveY+.147*a+(j-.5)*.124,exitZ+.13*a+.091,a,j];
+  });
+
+  // The ventral keels and the shoulder where the wing pivots meet.
+  const fair=foil(hull,(u,v,d)=>{
+    const x=.91+1.67*u,z=mix(-3.48+2.5*u,2.453-.77*u,v);
+    return [s*x,.025-.162*u+d,z,x,z];
+  },hullBlue,1.65);
+  fair(titanium,.02,1,.034,.11,.025);
+  fair(paint,.31,1,.14,.26,.033);
+  const keel=foil(hull,(u,v,d)=>{
+    const z=mix(.42+3.55*u,2.71+1.32*u,v);
+    return [s*(1.88+.971*u+d*.74),-.18-.72*u+d*.77,z,u,z];
+  },black,.8);
+  keel(iron,.05,.958,.09,.571,.021);
+  keel(paint,.25,.99,.19,.32,.038);
+  keel(cyan,.39,.93,.816,.917,.029,light);
+}
+
+// Recessed aft power cell, framed by two interlocking chevrons.
+function core(hull,light,paint){
+  for(const s of [-1,1]){
+    const casing=foil(hull,(u,v,d)=>{
+      const x=.76*u;
+      return [s*x,.602-.262*u-.67*v+d,mix(1.09,4.075-u*.69,v),x,v*3];
+    },black,.95);
+    casing(iron,.035,.896,.05,.936,.022);
+    casing(titanium,.091,.231,.073,.94,.037);
+    casing(paint,.279,.724,.35,.814,.028);
+    casing(black,.351,.56,.056,.737,.041);
+    for(const side of [-1,1]){
+      const rib=(tint,x1,x2,y1,y2,z,mat=hull)=>mat.patch(tint,8,1,(u,v)=>{
+        const x=mix(x1,x2,u);
+        return [s*x,-.058+side*(1-x/.84)*mix(y1,y2,v),z-.907*x,x,v];
+      });
+      rib(black,0,.84,0,.536,4.089);
+      rib(iron,0,.824,.34,.493,4.099);
+      rib(gold,0,.536,.345,.403,4.116);
+      rib(black,0,.62,0,.334,4.109);
+      rib(0xff1830,0,.561,.211,.285,4.114,light);
+      rib(0xffc070,0,.21,0,.098,4.118,light);
+    }
+  }
+}
+
 export function createFighter(leader) {
   const ship=new THREE.Group();
-  ship.name='Interceptor 07';
-  // Distant escorts share the leader's finishes but need fewer subdivisions.
-  const hull=surface(ship,leader?.children[0].material??finish(plating()),leader);
-  const glass=surface(ship,leader?.children[1].material??finish(null,true),leader);
-  const light=surface(ship,leader?.children[2].material??new THREE.MeshBasicMaterial({
+  ship.name=leader?'Escort':'Night Falcon 07';
+  const paint=leader?0x84a5cd:0xff2636;
+  const alloy=leader?.children[0].material??finish(plating());
+  const lamps=leader?.children[2].material??new THREE.MeshBasicMaterial({
     vertexColors:true,side:THREE.DoubleSide
-  }),leader);
-
-  // Elliptical stations with overlapping fairings. Each skin strip can also
-  // follow a curved boundary on the parent shell without flattening it.
-  function shell(profile){
-    return (color,from=0,to=1,left=-PI,right=PI,lift=0,material=hull,rows=16,cols=40)=>{
-      material.patch(color,cols,rows,(u,v)=>{
-        const t=mix(from,to,v);
-        const [x,y,z,width,height]=profile(t);
-        const a=mix(typeof left==='function'?left(t):left,typeof right==='function'?right(t):right,u);
-        const r=width+lift,h=height+lift;
-        return [x+r*sin(a), y+h*cos(a),z,a*.78,z,.65+.35*smooth(cos(a),-.48,.94)];
-      });
-    };
-  }
-  const fuselage=shell(t=>{
-    const f=sin(PI*t);
-    return [0,.072-.24*(1-t)**3,-6.83+10.52*t,
-            .034+f*(.55+1.22*t),.025+f*(.37+.52*t)];
   });
-  fuselage(steel);
-  fuselage(graphite,0,.18,-PI,PI,.006,hull,6);
-  fuselage(ember,.167,.18,-PI,PI,.012,hull,2);
-  fuselage(pearl,.18,.82,-1.1,1.1,.009,hull,16,20);
-  fuselage(graphite,.196,.75,t=>-1.14+.36*sin(t*PI),t=>1.14-.36*sin(t*PI),.02);
-
-  const cockpit=shell(t=>[0,.285+.3*t,-4.89+4.93*t,.035+.582*sin(PI*t)**.8,.04+.67*sin(PI*t)**.91]);
-  cockpit(carbon,0,1,-1.86,1.86,.026,hull,24,24);
-  cockpit(0x995220,.042,.896,-1.39,1.39,.039,glass,24,28);
-  for(const t of [.31,.75]) {
-    cockpit(carbon,t-.013,t+.013,-1.46,1.46,.056,hull,2,28);
-    cockpit(steel,t-.012,t-.008,-1.44,1.44,.058,hull,1,28);
-  }
-  const spine=shell(t=>[0,.616-.45*t*t,-.81+t*4.14,.028+.44*(1-t*t),.013+.32*(1-t*t)]);
-  spine(alloy,0,1,-1.74,1.74,0,hull,18,16);
-  spine(pearl,.01,.57,-.65,.65,.009,hull,10,8);
-  for(let i=0;i<10;i++) {
-    const t=.42+i*.044;
-    spine(carbon,t,t+.033,-1.05,1.05,.017,hull,1,12);
-    spine(steel,t,t+.008,-1.09,1.09,.023,hull,1,12);
-  }
-  spine(ice,.86,.95,-.58,.58,.022,light,3,8);
-
-  for(const s of [-1,1]) {
-    // A swept, cambered wing rolls upward into the tip. Its chord, thickness
-    // and leading-edge sweep change continuously from shoulder to tip.
-    function wing(u,v,lift,under=false) {
-      const x=.42+4.99*u;
-      const front=-4.16+10.65*u-3.83*u*u;
-      const rear=2.72+1.07*u+.43*sin(PI*u);
-      const z=mix(front,rear,v);
-      const chord=Math.max(.001,sin(v*PI));
-      const thickness=.028+(.058+.41*(1-u)**2)*Math.sqrt(chord)*(1.23-v*.57);
-      const y=.057-.41*u+.46*u**8+.1*sin(v*PI)+(under?-thickness:thickness)+lift;
-      return [s*x,y,z,x,z,.48+.52*smooth(u,.22,.39)];
-    }
-    function foil(color,a,b,leading,trailing,rise,mat=hull,n=17,m=5){
-      mat.patch(color,n,m,(i,j)=>{
-        const u=mix(a,b,i);
-        const start=typeof leading==='number'?leading:leading(u);
-        const end=typeof trailing==='number'?trailing:trailing(u);
-        return wing(u,mix(start,end,j),rise);
-      });
-    }
-    foil(alloy,0,1,0,1,0,hull,32,22);
-    hull.patch(graphite,26,14,(u,v)=>wing(u,v,0,true));
-    for(const v of [0,1]) hull.patch(steel,32,1,(u,h)=>wing(u,v,-.056*h));
-    hull.patch(graphite,16,1,(v,j)=>wing(1,v,0,!!j));
-    foil(pearl,.012,.996,.022,.685,.018,hull,36,14);
-    foil(graphite,.016,.998,.054,.124,.033,hull,34,3);
-    foil(ember,.025,.998,.063,.088,.04,hull,36,2);
-    foil(graphite,.26,.99,.703,.976,.012,hull,22,8);
-    foil(steel,.3,.626,.728,.967,.025,hull,12,5);
-    foil(steel,.638,.94,.728,.916,.025,hull,11,5);
-    foil(ice,.667,.916,.936,.961,.025,light,9,1);
-    foil(ember,.706,.786,.126,.687,.032,hull,6,8);
-    foil(ember,.682,.692,.126,.687,.032,hull,2,8);
-    foil(graphite,.797,.864,.126,.688,.032,hull,4,8);
-    foil(steel,.29,.56,.364,.684,.027,hull,10,6);
-    foil(graphite,.565,.577,.149,.678,.032,hull,1,7);
-    foil(steel,.867,.97,.146,.645,.028,hull,6,6);
-    for(const u of [.39,.61,.86]) {
-      foil(graphite,u,u+.012,.688,.988,.032,hull,1,5);
-      foil(steel,u+.002,u+.009,.731,.884,.041,hull,1,3);
-    }
-    for(let i=0;i<7;i++) {
-      const x=.344+i*.024;
-      foil(graphite,x,x+.013,.42,.614,.036,hull,1,4);
-    }
-    const tip=shell(t=>[s*(5.33+.12*t),.067-.008*t,1.95+t*2.36,.012+.102*sin(t*PI),.016+.123*sin(t*PI)]);
-    tip(graphite,0,1,-PI,PI,0,hull,10,12);
-    tip(ice,.54,.84,-1.95,1.95,.008,light,5,10);
-    tip(ember,.38,.46,-PI,PI,.008,hull,2,12);
-
-    const x=s*1.1;
-    const engine=shell(t=>{
-      const r=.015+.825*(1-(1-t)**3)+.11*sin(PI*t)-.1*t**5;
-      return [s*(.76+.34*smooth(t,0,.58)),.04-.04*t,-3.3+t*6.19,r,.914*r];
-    });
-    engine(graphite,0,1,-PI,PI,0,hull,24);
-    engine(pearl,.03,.886,-1.14,1.14,.021,hull,22,24);
-    engine(alloy,.06,.85,-.57,.57,.035,hull,18,12);
-    engine(ember,.236,.52,-.116,.116,.048,hull,10,4);
-    engine(carbon,.547,.863,-.38,.38,.046,hull,8,14);
-    for(let i=0;i<9;i++) {
-      const t=.556+i*.034;
-      engine(steel,t,t+.019,-.34,.34,.064,hull,2,8);
-    }
-    for(const side of [-1,1]) {
-      engine(graphite,.225,.86,side*.614,side*.704,.033,hull,14,3);
-      engine(steel,.502,.844,side*.634,side*.676,.04,hull,9,2);
-      engine(ice,.704,.815,side*.64,side*.669,.052,light,4,2);
-    }
-    engine(ember,.856,.887,-1.18,1.18,.037,hull,2,24);
-    engine(steel,.904,.928,-PI,PI,.012,hull,2);
-    engine(alloy,.942,.996,-PI,PI,.01,hull,3);
-
-    // Split swept tail with a thin machined leading edge and inset rudder.
-    function fin(u,v,side,extra) {
-      const x=1.46+1.75*u-.39*u*u;
-      const z=mix(-.36+3.76*u-.23*u*u,3.04+1.04*u-.3*u*u,v);
-      const y=.085+1.28*u+.46*u**3;
-      const d=.014+.115*Math.sqrt(Math.max(0,sin(v*PI)))*(1-.82*u);
-      return [s*(x+side*(d+extra)),y,z,y,z,.55+.45*smooth(u,0,.54)];
-    }
-    for(const side of [-1,1]) {
-      function blade(color,a,b,l,r,lift,mat=hull,rows=10){
-        mat.patch(color,rows,8,(i,j)=>fin(mix(a,b,i),mix(l,r,j),side,lift));
-      }
-      blade(graphite,0,1,0,1,0,hull,20);
-      blade(pearl,.04,.925,.052,.737,.012);
-      blade(steel,.16,.93,.77,.963,.012);
-      blade(ember,.817,.933,.046,.738,.021,hull,4);
-      blade(ember,.76,.777,.046,.738,.021,hull,2);
-      blade(graphite,.09,.416,.058,.736,.026);
-      // Painted chevron and recognition stripe on the canted tail.
-      for(let n=0;n<3;n++) {
-        const a=.486+n*.062;
-        hull.patch(graphite,3,5,(i,j)=>fin(a+.029*i+.075*Math.abs(j-.5),.155+.457*j,side,.025));
-      }
-      blade(ice,.48,.764,.943,.972,.02,light,5);
-    }
-    for(const v of [0,1]) hull.patch(steel,20,1,(i,j)=>fin(i,v,2*j-1,0));
-    hull.patch(steel,1,8,(i,j)=>fin(1,j,2*i-1,0));
-
-    function band(mat,tint,r,z,r2,z2,split=false){
-      const pieces=split?24:1;
-      for(let i=0;i<pieces;i++){
-        mat.patch(tint,split?2:48,1,(u,v)=>{
-          const theta=tau*(i+u*(split?.88:1))/pieces;
-          const radius=mix(r,r2,v);
-          return [x+radius*sin(theta),radius*cos(theta),mix(z,z2,v),theta,mix(z,z2,v)];
-        });
-      }
-    }
-    band(hull,carbon,.72,2.64,.61,3.78);
-    band(hull,graphite,.779,2.77,.78,3.06);
-    band(hull,steel,.784,2.82,.784,2.88);
-    band(hull,graphite,.78,3.06,.65,3.14);
-    band(light,ice,.689,3.1,.689,3.18);
-    band(hull,alloy,.75,3.19,.685,3.79,true);
-    band(hull,steel,.717,3.58,.694,3.76,true);
-    band(hull,carbon,.723,3.55,.72,3.58);
-    band(hull,steel,.755,3.19,.748,3.26,true);
-    band(hull,pearl,.685,3.79,.601,3.82,true);
-    band(hull,graphite,.61,3.82,.54,3.72);
-    band(light,0x327de3,.55,3.736,.515,3.74);
-    band(light,ice,.515,3.74,.461,3.737);
-    band(light,0x2d60b0,.461,3.737,.40,3.72);
-    band(light,ice,.40,3.72,.35,3.73,true);
-    band(light,0xffffff,.353,3.721,0,3.72);
+  const hull=surface(ship,alloy,leader);
+  const glass=surface(ship,leader?.children[1].material??finish(null,true),leader);
+  const light=surface(ship,lamps,leader);
+  fuselage(hull,glass,light,paint);
+  core(hull,light,paint);
+  for(const side of [-1,1]){
+    drive(hull,light,side,paint,leader);
+    tail(hull,light,side,paint);
   }
   hull.finish();
   glass.finish();
   light.finish();
-  addExhaust(ship);
+
+  const wakes=ship.userData.wakes=[];
+  const spars=[1,-1].map(s=>{
+    const pivot=new THREE.Group();
+    pivot.position.set(s*1.521,-.07,.04);
+    const skin=surface(pivot,alloy,leader), edge=surface(pivot,lamps,leader);
+    const tip=wing(skin,edge,s,paint);
+    skin.finish();
+    edge.finish();
+    ship.add(pivot);
+    const end=new THREE.Vector3();
+    wakes.push(new THREE.Vector3(s*driveX,driveY,exitZ+.136),end);
+    return {pivot,s,tip,end};
+  });
+  const jets=addExhaust(ship);
+  ship.userData.update=(time,boost=0,salvo=0,fold=boost)=>{
+    const sweep=smooth(fold,0,1);
+    for(const {pivot,s,tip,end} of spars){
+      pivot.rotation.set(0,s*(-.326*sweep+.109*salvo),s*(.127*sweep+.125*salvo),'YZX');
+      end.copy(tip).applyQuaternion(pivot.quaternion).add(pivot.position);
+    }
+    jets(time,boost);
+  };
+  ship.userData.update(0);
   return ship;
 }
 
@@ -360,27 +527,28 @@ function addExhaust(ship) {
         float falloff = pow(1.-vUv.y,2.4);
         float cells = .75+.25*cos(vUv.y*36.);
         vec3 color = mix(vec3(.12,.43,1.),vec3(.73,.94,1.),falloff);
-        gl_FragColor = vec4(color,falloff*cells*(.64+.32*power));
+        gl_FragColor = vec4(color,falloff*cells*(.29+.51*power));
       }`
   });
-  const cone = new THREE.CylinderGeometry(.08,.47,1,32,1,true);
+  const cone = new THREE.CylinderGeometry(.08,.44,1,32,1,true);
   cone.translate(0,.5,0);
   cone.rotateX(Math.PI/2);
   const engines = [-1,1].map(s => {
     const glow = new THREE.Sprite(halo);
-    glow.position.set(s*1.1,0,3.97);
+    glow.position.set(s*driveX,driveY,exitZ+.142);
     const plume = new THREE.Mesh(cone,jet);
-    plume.position.set(s*1.1,0,3.82);
+    plume.position.set(s*driveX,driveY,exitZ+.104);
+    plume.scale.set(1.31,.38,1);
+    plume.rotation.z=s*.147;
     ship.add(glow,plume);
     return { glow, plume };
   });
-  ship.userData.update = (time, boost = 0) => {
+  return (time,boost)=>{
     jet.uniforms.power.value = boost;
     engines.forEach(({glow,plume},i) => {
       const wave = .055*Math.sin(time*52+i) + .04*Math.cos(time*39+i);
-      glow.scale.setScalar(3.85 + 1.05*boost + wave);
-      plume.scale.z = (1.48 + 3.25*boost)*(1 + wave);
+      glow.scale.set(2.96+boost+wave,1.29+boost+wave,1);
+      plume.scale.z = (.59 + 3.75*boost)*(1 + wave);
     });
   };
-  ship.userData.update(0);
 }

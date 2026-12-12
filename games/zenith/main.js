@@ -1,5 +1,5 @@
 import {Battle,missions} from './battle.mjs?v=vector-1';
-import {View} from './view.js?v=vector-1';
+import {View} from './view.js?v=talon-1';
 import {hud,resizeHud} from './hud.js?v=vector-1';
 import {FlightAudio} from './audio.js?v=vector-1';
 
