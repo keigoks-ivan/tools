@@ -22,7 +22,7 @@ const phrases = {
   B: ['ffbcfedc', eclipse],
 };
 const hz = pitch => 440 * 2 ** ((pitch - 69) / 12);
-const cooldown = { fire: .055, hit: .075, boom: .11, damage: .23, lock: .36, roll: .35, launch: .6, wave: 1 };
+const cooldown = { fire: .055, hit: .075, boom: .11, damage: .23, lock: .36, roll: .35, launch: .6, wave: 1, salvo: 1, evade: .7 };
 
 export class FlightAudio {
   constructor() {
@@ -260,6 +260,14 @@ export class FlightAudio {
       case 'launch':
         this.voice('bandpass', t, 1.45, 130, 3200, .26, .54, .77);
         this.voice('triangle', t, .97, 49, 293, .108, .16, .48);
+        break;
+      case 'salvo':
+        this.voice('bandpass', t, .89, 185, 4800, .23, .16, .3);
+        [61,66,73,78,85].forEach((pitch,i)=>this.note(pitch,t+i*.075,.46,.075,this.lead,.017));
+        break;
+      case 'evade':
+        this.voice('bandpass', t, .53, 2800, 115, .19, .02, .18);
+        this.note(90, t+.09,.34,.056,'sine');
         break;
       case 'fire':
         this.voice('triangle', t, .105, 560 + Math.random() * 87, 102, .069, .002, .022);

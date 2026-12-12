@@ -85,18 +85,36 @@ export function hud(view,b,tr,touch) {
     }
     const size=Math.max((focus?17:11)*k,Math.min(f.big?110:57,(f.big?27:7)*h/Math.max(25,-camSpace.z)));
     targetMark(x,y,size,b.locked&&focus,focus,f);
+    if(b.arcs.some(a=>a.foe===f && !a.done)){
+      ctx.strokeStyle=gold;
+      ctx.lineWidth=1.9;
+      for(let i=0;i<2;i++){
+        const a=.21*Math.sin(b.time*8)+i*Math.PI-.49;
+        ctx.beginPath();
+        ctx.arc(x,y,size*1.37+7*b.flare,a,a+.98);
+        ctx.stroke();
+      }
+    }
   }
+  direction.set(0,0,-260).applyQuaternion(b.q).add(b.p).sub(view.eye).project(camera);
+  const x=(1+direction.x)*cx, y=(1-direction.y)*cy;
   const aim=20*k;
   ctx.lineWidth=1.5;
   ctx.strokeStyle=b.hitTime?'#ffcf78':'#e3f8ff';
-  circle(cx,cy,aim*.59);
-  circle(cx,cy,1.35);
+  circle(x,y,aim*.59);
+  circle(x,y,1.35);
   for(const side of [-1,1]) {
-    line(cx+side*aim,cy,cx+side*aim*.78,cy);
-    line(cx,cy+side*aim,cx,cy+side*aim*.78);
-    if(b.hitTime) for(const s of [-1,1]) line(cx+side*6,cy+s*6,cx+side*11,cy+s*11);
+    line(x+side*aim,y,x+side*aim*.78,y);
+    line(x,y+side*aim,x,y+side*aim*.78);
+    if(b.hitTime) for(const s of [-1,1]) line(x+side*6,y+s*6,x+side*11,y+s*11);
   }
   const low=b.hp<30;
+  const salvo=$('salvo'), armed=b.charge>=100;
+  const label=armed?tr('R  發動','R  FIRE'):Math.floor(b.charge)+'%';
+  salvo.classList.toggle('armed',armed);
+  salvo.querySelector('.charge').style.strokeDashoffset=100-b.charge;
+  const title=salvo.querySelector('small');
+  if(title.textContent!==label) title.textContent=label;
   const alpha=Math.max(b.shock*1.6,low?.16+.065*Math.sin(b.time*7):0);
   if(alpha>0){
     const g=ctx.createRadialGradient(cx,cy,Math.min(cx,cy)*.5,cx,cy,Math.hypot(cx,cy));
@@ -115,9 +133,11 @@ export function hud(view,b,tr,touch) {
   if($('points').textContent!==points) $('points').textContent=points;
   $('roll').classList.toggle('wait',b.rollWait>0);
   const hint=$('guidance');
-  hint.style.color=threat?gold:'#fff';
+  hint.style.color=threat||b.flare>.15||b.perfect>0?gold:'#fff';
   let text='';
-  if(b.delay>0) text=b.wave===b.mission.waves.length ? tr('空域已淨空','Sector clear') : tr('本波擊退，護盾補給中','Wave clear · Recharging');
+  if(b.flare>.15) text=tr('星弧齊射','STARBURST');
+  else if(b.perfect>0) text=tr('完美閃避','PERFECT EVADE');
+  else if(b.delay>0) text=b.wave===b.mission.waves.length ? tr('空域已淨空','Sector clear') : tr('本波擊退，護盾補給中','Wave clear · Recharging');
   else if(threat && !b.rollWait) text=touch ? tr('敵火接近，點翻滾','Incoming! Tap Roll') : tr('敵火接近，按 Q 或 E 翻滾','Incoming! Roll with Q or E');
   else if(b.time<5 && !b.kills) text=touch ? tr('左側搖桿轉向，按住射擊','Drag the stick · Hold Fire') : tr('WASD 轉向，按住空白鍵射擊','WASD to steer · Hold Space to fire');
   else if(tracked && !b.tracking && b.target.r.z>-.935) text=touch ? tr('點追擊，轉向敵機','Tap Track to turn') : tr('按 F 轉向敵機','Press F to pursue');

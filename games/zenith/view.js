@@ -1,8 +1,11 @@
 import * as T from '../../game/lib/three.module.js';
-import {createFighter} from './fighter.js';
-import {createCarrier,createRaider} from './fleet.js';
-import {createOrbit} from './orbit.js?v=orbits-2';
-import {createScenery} from './scenery.js';
+import {createFighter} from './fighter.js?v=vector-1';
+import {createCarrier,createRaider} from './fleet.js?v=vector-1';
+import {createOrbit} from './orbit.js?v=vector-1';
+import {createScenery} from './scenery.js?v=vector-1';
+import {Chase,Slipstream} from './flight.js?v=vector-1';
+import {createOptics} from './optics.js?v=vector-1';
+import {createNova} from './nova.js?v=vector-1';
 
 const V=T.Vector3;
 const tmp = new V(), forward = new V(0,0,-1);
@@ -41,17 +44,31 @@ class Streaks {
     this.rgba=attribute(4);
     geo.setAttribute('position',this.pos);
     geo.setAttribute('color',this.rgba);
+    // Bake each ribbon's lateral coordinate once for a soft luminous core.
+    const edge=new Float32Array(max*6);
+    for(let i=0;i<edge.length;i+=6) edge.set([1,-1,1,-1,1,-1],i);
+    geo.setAttribute('edge',new T.BufferAttribute(edge,1));
     this.mesh=new T.Mesh(geo,new T.MeshBasicMaterial({
       transparent:true,vertexColors:true,blending:T.AdditiveBlending,side:T.DoubleSide,depthWrite:false
     }));
+    this.mesh.material.onBeforeCompile=shader=>{
+      shader.vertexShader='attribute float edge; varying float sideDist;\n'+shader.vertexShader.replace(
+        '#include <begin_vertex>','#include <begin_vertex>\nsideDist=edge;');
+      shader.fragmentShader='varying float sideDist;\n'+shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        'diffuseColor.a *= exp(-4.5*sideDist*sideDist);\n#include <opaque_fragment>');
+    };
     this.mesh.frustumCulled=false;
     this.mesh.renderOrder=4;
     scene.add(this.mesh);
   }
-  add(a,b,w,w2,color,alpha,endAlpha){
-    const d=tmp.subVectors(b,a).cross(a).setLength(w);
+  add(a,b,w,w2,color,alpha,endAlpha,head,tail){
+    if(this.count+6>this.pos.count) return;
+    const d=head ? tmp.copy(head).multiplyScalar(w) : tmp.subVectors(b,a).cross(a).setLength(w);
     const x=d.x,y=d.y,z=d.z;
-    const dx=x*w2/w,dy=y*w2/w,dz=z*w2/w;
+    if(tail) d.copy(tail).multiplyScalar(w2);
+    else d.multiplyScalar(w2/w);
+    const dx=d.x,dy=d.y,dz=d.z;
     let i=this.count;
     this.pos.setXYZ(i,a.x+x,a.y+y,a.z+z);
     this.pos.setXYZ(i+1,a.x-x,a.y-y,a.z-z);
@@ -63,6 +80,8 @@ class Streaks {
     this.count+=6;
   }
   flush(){
+    this.pos.addUpdateRange(0,this.count*3);
+    this.rgba.addUpdateRange(0,this.count*4);
     this.pos.needsUpdate=this.rgba.needsUpdate=true;
     this.mesh.geometry.setDrawRange(0,this.count);
     this.count=0;
@@ -75,19 +94,21 @@ export class View {
     this.scene=new T.Scene();
     this.camera=new T.PerspectiveCamera(fov,1,.2,6500);
     this.renderer.autoClear=false;
+    this.optics=createOptics(this.renderer);
+    this.nova=createNova(this.scene);
     this.orbit=createOrbit(this.scene,ready);
     this.scenery=createScenery(this.scene);
     this.fighter=createFighter();
     this.scene.add(this.fighter);
     this.fleet=Array.from({length:11},()=>createCarrier());
-    // Reuse the plated hull geometry and surface maps on the escort craft.
-    this.wing=Array.from({length:4},()=>{
-      return this.fighter.clone();
-    });
+    const escort=createFighter(this.fighter);
+    this.wing=Array.from({length:4},(_,i)=>i?escort.clone():escort);
     this.enemies=Array.from({length:9},()=>createRaider());
     this.boss=createCarrier(true);
     this.scene.add(...this.fleet,...this.wing,...this.enemies,this.boss);
-    this.streaks=new Streaks(this.scene,1050);
+    this.chase=new Chase();
+    this.slipstream=new Slipstream();
+    this.streaks=new Streaks(this.scene,2800);
     const texture=glowMap();
     this.lights=Array.from({length:72},()=>{
       const light=new T.Sprite(new T.SpriteMaterial({map:texture,blending:T.AdditiveBlending,transparent:true,depthWrite:false}));
@@ -118,7 +139,9 @@ export class View {
   }
   start(){
     this.sparks.length=this.blasts.length=0;
-    this.dust=Array.from({length:240},()=>new V().randomDirection().multiplyScalar(15+Math.random()*176));
+    this.nova.reset();
+    this.chase.reset();
+    this.slipstream.reset();
     this.fleet.forEach((ship,i)=>{
       const a=i*2.4+formations[this.index].angle;
       const dist=200+i*95;
@@ -132,7 +155,8 @@ export class View {
       ship.userData.path=null;
     });
   }
-  burst(p,v,big,hit){
+  burst(p,v,big,hit,arc){
+    if(!hit) this.nova.burst(p,v,big,arc);
     const scale=hit?.21:big?2.9:1;
     this.blasts.push({p:p.clone(),v:v.clone().multiplyScalar(.46),t:0,life:hit?.17:big?2:.93,scale});
     for(let i=0;i<(hit?5:big?126:54);i++){
@@ -152,32 +176,35 @@ export class View {
   }
   display(time,dt,battle){
     this.flares=0;
-    this.orbit.update(time);
+    this.orbit.update(time,battle);
     if(battle) this.flight(time,dt,battle);
     else this.hangar(time);
     for(let i=this.flares;i<this.lights.length;i++) this.lights[i].visible=false;
     this.streaks.flush();
     this.scenery.update(time,battle?this.eye:null,this.aspect);
     // Draw scenery behind the dogfight so decorations can't hide a target.
+    this.optics.begin();
     this.renderer.clear();
     this.camera.layers.set(1);
     this.renderer.render(this.scene,this.camera);
     this.renderer.clearDepth();
     this.camera.layers.set(0);
     this.renderer.render(this.scene,this.camera);
+    this.optics.finish(battle?.boost,battle ? Math.max(battle.flare, battle.perfect*.7):0);
   }
   hangar(time){
+    this.nova.reset();
     const a=this.aspect, tall=this.portrait;
     const camera=this.camera, hero=this.fighter;
     camera.position.set(0,0,0);
     camera.rotation.set(0,0,.027*Math.cos(time*.18));
     camera.fov=fov;
     camera.updateProjectionMatrix();
-    const d=tall?14.9/a:Math.max(12.7,23.95/a);
+    const d=tall?16.5/a:Math.max(14.1,26.1/a);
     hero.position.copy(pos(tall?.49:.67,(tall?.485:.55)+.012*Math.cos(time*.57),d,a));
     hero.rotation.set(.39+.067*Math.sin(.29*time),.39+.115*Math.sin(.22*time),.02+.085*Math.cos(.25*time),'YXZ');
     hero.userData.update(time,.32);
-    this.exhaust(.18);
+    this.exhaust(.18,true);
     const line=[
       [.917,.194,279,.52,1.62], [.481,.414,485,.56,.58], [.635,.341,602,.9,.55],
       [.488,.27,910,.83,.51], [.159,.494,1511,.8,.73], [.72,.285,1352,.61,.61],
@@ -206,40 +233,56 @@ export class View {
     this.enemies.forEach(s=>s.visible=false);
     this.boss.visible=false;
   }
-  exhaust(amount){
+  exhaust(amount,menu=false){
     const ship=this.fighter;
     for(const side of [-1,1]) {
       const at=(x,y,z)=>new V(x*side,y,z).applyQuaternion(ship.quaternion).add(ship.position);
       const a=at(1.1,0,4),b=at(1.1,0,8+12*amount);
       for(let i=1;i<=7;i++) {
-        this.streaks.add(a,b,.108*i,.038*i,[.12,.41,1],.128-.016*i,0);
+        this.streaks.add(a,b,.17*i,.058*i,[.12,.41,1],.128-.016*i,0);
       }
       this.light(a,3.5+amount,0x58bcff,.82);
-      if(amount>.01) this.streaks.add(at(4.96,-.23,3.12),at(4.96,-.23,8+14*amount),.018,.008,[.56,.84,1],amount*.72,0);
+      if(menu) this.streaks.add(at(5.39,.065,3.83),at(5.39,.065,8+14*amount),.018,.008,[.56,.84,1],amount*.72,0);
+    }
+  }
+  drawArcs(b,eye){
+    const p=new V(), q=new V(), head=new V(), tail=new V();
+    for(const a of b.arcs){
+      const path=a.tail;
+      if(!path.length) continue;
+      const hot=a.i<4;
+      const tint=hot ? [1,.27,.022] : [.28,.15,1];
+      const core=hot ? [1,.93,.5] : [.66,.91,1];
+      if(!a.done) {
+        p.subVectors(path.at(-1).p,eye);
+        const size=2+.08*p.length();
+        this.light(p,size,hot?0xffb931:0x557dff);
+        this.light(p,size*.49,0xffffdd);
+      }
+      const fade=t=>Math.max(0,1-(a.age-t)/.37)**1.7;
+      for(let j=1;j<path.length;j++){
+        const left=path[j-1], right=path[j];
+        p.subVectors(left.p,eye);
+        q.subVectors(right.p,eye);
+        head.subVectors(right.p,(path[j-2]||left).p).cross(p).normalize();
+        tail.subVectors((path[j+1]||right).p,left.p).cross(q).normalize();
+        const alpha=fade(left.t), beta=fade(right.t);
+        const w=(.16+p.length()*.005)*(.4+.6*alpha);
+        const w2=(.16+q.length()*.005)*(.4+.6*beta);
+        this.streaks.add(p,q,w*4,w2*4,tint,alpha*.58,beta*.58,head,tail);
+        this.streaks.add(p,q,w*1.7,w2*1.7,tint,alpha,beta,head,tail);
+        this.streaks.add(p,q,w,w2,core,alpha*1.4,beta*1.4,head,tail);
+      }
     }
   }
   flight(time,dt,b){
     // Camera-relative rendering keeps trails stable however far the pilot travels.
-    const cam=this.camera, player=this.fighter, tall=this.portrait;
-    const launch=Math.max(0,1-b.time/1.25)**3;
-    cam.quaternion.copy(b.q);
-    cam.rotateZ(b.bank*.32);
-    if(b.shock>0) {
-      cam.rotateX(b.shock*.026*Math.sin(b.time*72));
-      cam.rotateY(b.shock*.021*Math.cos(b.time*61));
-    }
-    cam.fov=55+10*b.boost+launch*9;
-    cam.updateProjectionMatrix();
-    const dist=(tall?18.2/this.aspect:Math.max(21,30/this.aspect))-launch*5;
-    const back=new V(0,dist*(tall?.18:.251),dist).applyQuaternion(cam.quaternion);
-    const eye=b.p.clone().add(back);
-    player.position.copy(back).negate();
-    player.quaternion.copy(b.q);
-    player.rotateZ(b.bank+b.roll);
-    player.rotateX(.13+b.pitch*.115);
-    player.rotateY(-b.yaw*.13);
-    player.userData.update(time,b.boost);
-    this.exhaust(b.boost);
+    const cam=this.camera, player=this.fighter;
+    const eye=this.chase.follow(cam,player,this.aspect,dt,b);
+    this.nova.update(dt,eye,cam);
+    this.drawArcs(b,eye);
+    this.exhaust(Math.max(b.boost,b.flare*.68));
+    this.slipstream.update(b,eye,player,cam,this.streaks);
     this.fleet.forEach((ship,i)=>{
       if(this.index && (i<2 || i>=formations[this.index].carriers)) {
         ship.visible=false;
@@ -259,17 +302,28 @@ export class View {
     });
     this.wing.forEach((ship,i)=>{
       const side=i%2?-1:1;
+      if(i>=formations[this.index].escorts) {ship.visible=false;return;}
       const t=b.time*(i<2?1:.67)+i*2.1;
       const desired=new V(side*(35+21*Math.cos(t*.4)+i*14),17*Math.sin(t*.69)-6,-56+52*Math.sin(t*.57)-i*17);
+      // The lead pair overtakes the player and peels away on opposite sides.
+      const pass=b.time-i*.72;
+      const split=i<2 ? 1-T.MathUtils.smoothstep(pass,1.2,3.6) : 0;
+      if(split>0) desired.lerp(new V(side*(this.portrait?10:16)*(1+.53*pass),
+        2+pass*(i?10:-7),14-68*pass),split);
       desired.applyQuaternion(b.q).add(b.p);
       if(!ship.userData.path) ship.userData.path=desired;
       const path=ship.userData.path;
-      path.lerp(desired,1-Math.exp(-dt*2.4));
+      path.lerp(desired,1-Math.exp(-dt*(2.4+5.6*split)));
       ship.position.subVectors(path,eye);
-      ship.visible=ship.position.length()>26 && i<formations[this.index].escorts;
+      ship.visible=ship.position.length()>18;
       ship.quaternion.copy(b.q);
       ship.rotateY(side*.33*Math.sin(t*.4));
-      ship.rotateZ(Math.cos(t)*.45);
+      ship.rotateZ(Math.cos(t)*.45-side*split*.76);
+      if(split>0) for(const sign of [-1,1]){
+        const p=new V(sign*1.1,0,3.94).applyQuaternion(ship.quaternion).add(ship.position);
+        const q=new V(sign*1.1,0,18).applyQuaternion(ship.quaternion).add(ship.position);
+        this.streaks.add(p,q,.91,.09,[.17,.62,1],split*.85,0);
+      }
     });
     this.enemies.forEach(s=>s.visible=false);
     this.boss.visible=false;
@@ -284,18 +338,10 @@ export class View {
     });
     for(const s of b.shots){
       const p=s.p.clone().sub(eye), q=p.clone().addScaledVector(s.v,s.enemy?-.044:-.027);
-      const w=Math.min(1.3,.064+p.length()*.002);
+      const w=Math.min(2.1,.095+p.length()*.0031);
       this.streaks.add(p,q,w,w*.43,s.enemy?[1,.34,.09]:[.43,.94,1],1,.72);
       this.streaks.add(p,q,w*3.1,w*1.9,s.enemy?[1,.12,.02]:[.04,.5,1],.42,.03);
       this.light(p,w*17,s.enemy?0xff4b19:0x6ecaff);
-    }
-    const dustMotion=forward.clone().applyQuaternion(b.q);
-    for(const p of this.dust) {
-      p.addScaledVector(dustMotion,-b.speed*dt);
-      if(p.lengthSq()>40000) p.randomDirection().multiplyScalar(100).addScaledVector(dustMotion,75);
-      const q=p.clone().addScaledVector(dustMotion,-.44-4.2*b.boost);
-      const w=.009+p.length()*.00086;
-      this.streaks.add(p,q,w,w*.52,[.76,.88,1],(.42+b.boost*.5)*Math.min(1,p.length()/22),0);
     }
     this.sparks=this.sparks.filter(s=>s.t<s.life);
     this.blasts=this.blasts.filter(s=>s.t<s.life);
@@ -304,14 +350,14 @@ export class View {
       s.p.addScaledVector(s.v,dt);
       const p=s.p.clone().sub(eye);
       const q=p.clone().addScaledVector(s.v,-.068);
-      this.streaks.add(p,q,.225*s.scale,.035,[1,.46,.13],1-s.t/s.life,0);
+      this.streaks.add(p,q,.372*s.scale,.055,[1,.46,.13],1-s.t/s.life,0);
     }
     for(const l of this.blasts) {
       l.t+=dt;
       l.p.addScaledVector(l.v,dt);
       const p=l.p.clone().sub(eye), t=l.t/l.life;
-      this.light(p,(40+42*t)*l.scale,0xff600a,Math.max(0,1-t));
-      this.light(p,(26+6*t)*l.scale,0xffdf96,Math.max(0,1-t*1.6));
+      this.light(p,(40+42*t)*l.scale,0xff600a,Math.max(0,1-t)*.58);
+      this.light(p,(26+6*t)*l.scale,0xffdf96,Math.max(0,1-t*1.6)*.63);
       const w=(18+t*42)*l.scale;
       const right=new V(w,0,0).applyQuaternion(cam.quaternion);
       this.streaks.add(p.clone().sub(right),p.clone().add(right),.55,.47,[1,.61,.32],Math.max(0,.47-t),Math.max(0,.47-t));

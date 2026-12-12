@@ -13,6 +13,7 @@ void main() {
 const fragment = `
 uniform sampler2D surfaceMap, dust;
 uniform vec3 planet, sun, lightTint;
+uniform vec2 travel;
 uniform float radius, elapsed, sector;
 varying vec3 ray;
 
@@ -29,11 +30,28 @@ vec2 coordinates(vec3 n, vec3 pole){
   return vec2(atan(dot(n,right),dot(n,cross(right,pole)))*.159155,
               asin(clamp(dot(n,pole),-1.,1.))*.31831) + .5;
 }
+// Keep mirrored edges out of the flight path. Three offset samples guarantee
+// that at least one is well inside its tile, even where two edges intersect.
+float margin(vec2 uv){
+  vec2 edge = abs(fract(uv)-.5);
+  return smoothstep(.35,.49,max(edge.x,edge.y));
+}
+vec3 terrain(vec2 uv){
+  vec2 offset = vec2(1./3.);
+  vec3 base = texture2D(surfaceMap,uv).rgb;
+  vec3 left = texture2D(surfaceMap,uv+offset).rgb;
+  vec3 right = texture2D(surfaceMap,uv-offset).rgb;
+  return mix(base,mix(left,right,margin(uv+offset)),margin(uv));
+}
+
 vec3 earth(vec3 n,vec3 d,float mu,float solar){
-  vec2 uv = n.xz*vec2(1.21,2.42)+vec2(.49+elapsed*.00038,-.42);
-  vec3 clouds = texture2D(surfaceMap,uv).rgb;
-  vec3 micro = texture2D(surfaceMap,uv*3.85+.8).rgb;
-  float vapor = texture2D(surfaceMap,uv*11.7+.4).g;
+  vec2 uv = (n.xz+travel)*vec2(1.21,2.42)+vec2(.49+elapsed*.00038,-.42);
+  vec3 clouds = terrain(uv);
+  // Intersect a second, higher cloud shell so its fine wisps pass faster.
+  float gap = sqrt(mu*mu+.019)-mu;
+  vec2 upper = uv-d.xz*gap*vec2(1.21,2.42);
+  vec3 micro = texture2D(surfaceMap,upper*3.85+.8).rgb;
+  float vapor = texture2D(surfaceMap,upper*11.7+.4).g;
   clouds = clouds*(.66+.48*micro.g+.30*vapor)+micro*.115+vapor*.059;
   vec3 base = clouds*vec3(.88,.95,1.04);
   float day = smoothstep(-.31,.41,dot(n,sun));
@@ -181,8 +199,8 @@ void main() {
         body = gas*(vec3(.12,.095,.22)+light*vec3(.91,.88,1.13));
         body += blue*(.15+.43*light)*exp(-mu*6.);
       } else {
-        vec2 uv = n.xz*vec2(.69,1.38)+vec2(.62+.02*sin(elapsed*.039),-.18);
-        vec3 ice = texture2D(surfaceMap,uv).rgb;
+        vec2 uv = (n.xz+travel)*vec2(.69,1.38)+vec2(.62,-.18);
+        vec3 ice = terrain(uv);
         float crevasse = clamp(.8-ice.g,0.,1.);
         body = ice*ice*vec3(.22,.67,.84)+vec3(.02,.39,.53)*crevasse;
         body += vec3(.16,.72,1.)*exp(-mu*8.);
@@ -242,7 +260,7 @@ export function createOrbit(scene, onReady) {
   const uniforms = {
     surfaceMap:{value:mapFor(0)}, dust:{value:noise}, planet:{value:dir(orbits[0][0])},
     sun:{value:dir(orbits[0][2])}, radius:{value:0}, elapsed:{value:0}, sector:{value:0},
-    lightTint:{value:new T.Color()}
+    lightTint:{value:new T.Color()}, travel:{value:new T.Vector2()}
   };
   const sky = new T.Mesh(new T.BoxGeometry(2,2,2), new T.ShaderMaterial({
     vertexShader:vertex, fragmentShader:fragment, side:T.BackSide, uniforms, depthWrite:false
@@ -285,6 +303,8 @@ export function createOrbit(scene, onReady) {
   stars.layers.set(1);
   for(const light of [hemi,key,rim]) light.layers.enable(1);
   scene.add(sky,stars,hemi,key,rim);
+  const home = new T.Vector3();
+  let size;
   function select(index,portrait) {
     const [p,r,s,tint]=orbits[index];
     uniforms.surfaceMap.value=mapFor(index);
@@ -294,6 +314,8 @@ export function createOrbit(scene, onReady) {
     const compactSun = index===4 ? [.025,.172,-1] : index===5 ? [.072,.105,-1] : [s[0]*.36,s[1]*.62,s[2]];
     uniforms.sun.value.copy(dir(portrait ? compactSun : s));
     if(index>=4) uniforms.planet.value.copy(uniforms.sun.value);
+    home.copy(uniforms.planet.value);
+    size=uniforms.radius.value;
     const tone=[0xd2dcff,0xffb998,0xe0ceff,0x89edff,0xb89bff,0xffad69][index];
     hemi.color.set(tone);
     rim.color.set([0x92c4ff,0x9fb5f5,0x9bb1ff,0x89ffea,0xff83c9,0x8faaff][index]);
@@ -301,6 +323,27 @@ export function createOrbit(scene, onReady) {
     key.color.set(tint);
     key.position.set(-.64,.85,-.87);
   }
+  function update(time,battle){
+    uniforms.elapsed.value=time;
+    const index=uniforms.sector.value;
+    const center=uniforms.planet.value.copy(home);
+    const travel=uniforms.travel.value.set(0,0);
+    uniforms.radius.value=size;
+    if(!battle || index>=4) return;
+    const p=battle.p;
+    if(index===0 || index===3){
+      // Follow the local orbital tangent. Horizontal motion carries the terrain
+      // past the pilot, while climbs and dives change the apparent horizon.
+      travel.set(p.x,p.z).multiplyScalar(1/(index===0 ? 2650 : 1610));
+      center.y-=.022*Math.tanh(p.y/370);
+    } else {
+      // Distant planets shift much less. Bound the displacement on long runs.
+      center.addScaledVector(p,-1/Math.hypot(17600,8*p.length()));
+    }
+    const distance=center.length();
+    center.divideScalar(distance);
+    uniforms.radius.value=size/distance;
+  }
   select(0,false);
-  return {select, update(time){uniforms.elapsed.value=time;}};
+  return {select,update};
 }

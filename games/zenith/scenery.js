@@ -2,7 +2,7 @@ import * as T from '../../game/lib/three.module.js';
 import {createBelt} from './belt.js';
 import {createHabitat} from './habitat.js';
 import {createForge} from './forge.js';
-import {createCarrier} from './fleet.js';
+import {createCarrier} from './fleet.js?v=vector-1';
 
 const origin=new T.Vector3();
 const smooth=T.MathUtils.smoothstep;

@@ -9,7 +9,7 @@ export const missions = [
   {name:['天頂決戰','Last Zenith'], waves:[7,8,8,8,8,6], boss:true}
 ];
 
-const X = new V(1,0,0), Y = new V(0,1,0);
+const X = new V(1,0,0), Y = new V(0,1,0), Z = new V(0,0,1);
 const clamp = (n,a,b) => Math.max(a,Math.min(n,b));
 const damp = (a,b,k,dt) => a+(b-a)*(1-Math.exp(-k*dt));
 const front = q => new V(0,0,-1).applyQuaternion(q);
@@ -24,7 +24,10 @@ export class Battle {
     this.p=new V();
     this.q=new Q();
     this.speed=56;
-    this.hp=this.fuel=100;
+    this.velocity=new V(0,0,-this.speed);
+    this.hp=this.fuel=this.charge=100;
+    this.flare=this.perfect=0;
+    this.arcs=[];
     this.boost=this.roll=this.rollAge=this.rollWait=this.yaw=this.pitch=this.bank=0;
     this.cooldown=this.shock=this.hurt=this.grace=this.delay=this.hitTime=this.dry=0;
     this.shots=[];
@@ -83,7 +86,7 @@ export class Battle {
     const rate=dt*(1.85-.38*this.boost);
     this.q.multiply(rot.setFromAxisAngle(Y,-this.yaw*rate));
     this.q.multiply(rot.setFromAxisAngle(X,this.pitch*rate)).normalize();
-    this.bank=damp(this.bank,-this.yaw*.86,5.4,dt);
+    this.bank=damp(this.bank,-this.yaw*1.04,7.3,dt);
     this.rollWait=Math.max(0,this.rollWait-dt);
     if(roll && !this.rollWait) {
       this.rollAge=.72;
@@ -105,7 +108,10 @@ export class Battle {
     const near=assist && target && target.foe.dist<(target.foe.big?195:110);
     this.speed=damp(this.speed,(near ? (target.foe.big?12:30) : 58)+this.boost*91,3,dt);
     const forward=front(this.q);
-    this.p.addScaledVector(forward,this.speed*dt);
+    // Thrust turns the nose first. Momentum briefly carries the jet along
+    // its previous heading, especially through a high-speed turn.
+    this.velocity.lerp(front(this.q).multiplyScalar(this.speed),1-Math.exp(-dt*(9-3.5*this.boost)));
+    this.p.addScaledVector(this.velocity,dt);
     const locked=target && -target.r.z>Math.cos(.105+Math.atan2(target.foe.radius,target.foe.dist)) && target.foe.dist<850;
     if(locked && !this.locked) this.emit('lock');
     this.locked=locked;
@@ -160,7 +166,70 @@ export class Battle {
     this.emit('damage');
     if(!this.hp) this.outcome='loss';
   }
+  strike(foe,p,damage,arc=false){
+    foe.hp=Math.max(0,foe.hp-damage);
+    foe.flash=.085;
+    this.hitTime=.1;
+    this.charge=Math.min(100,this.charge+(arc?0:1.8)+(foe.hp?0:4));
+    if(foe.hp>0){
+      this.emit('hit',p,foe.v);
+      return;
+    }
+    this.kills++;
+    this.combo=Math.min(5,this.combo+1);
+    this.comboTimer=5;
+    this.score+=(foe.big?1500:foe.elite?250:100)*this.combo;
+    this.emit('boom',foe.p,foe.v,foe.big,arc);
+  }
+  salvo(){
+    if(this.charge<100 || !this.foes.length) return;
+    const fwd=front(this.q);
+    const rank=f=>f.p.clone().sub(this.p).normalize().dot(fwd)-.00035*f.dist;
+    const targets=this.foes.slice().sort((a,b)=>rank(b)-rank(a)).slice(0,4);
+    this.charge=0;
+    this.flare=1;
+    this.emit('salvo');
+    for(let i=0;i<8;i++) {
+      const foe=targets[i%targets.length];
+      this.arcs.push({foe,i,age:-.049*i,tail:[]});
+    }
+  }
+  advanceArcs(dt){
+    for(const arc of this.arcs){
+      arc.age+=dt;
+      if(arc.age<=0) continue;
+      const {i,foe,tail}=arc;
+      if(!arc.origin){
+        const side=i%2 ? -1 : 1;
+        const pair=i>>1;
+        const range=clamp(this.p.distanceTo(foe.p),70,350);
+        const orient=v=>v.applyAxisAngle(Z,this.bank+this.roll).applyQuaternion(this.q);
+        arc.origin=orient(new V(side*4.85,0,1.8)).add(this.p);
+        arc.fan=orient(new V(side*(.176+.056*pair),.255-.132*pair,-.34)).multiplyScalar(range).add(this.p);
+        arc.curve=orient(new V(side*.082,.26-.112*pair,.16)).multiplyScalar(range);
+        arc.duration=.552+.00105*range;
+        tail.push({p:arc.origin,t:0});
+      }
+      if(!arc.done){
+        // Retain the previous world-space samples so the ribbon curves
+        // through a turn instead of rotating with the player's camera.
+        const u=Math.min(1,arc.age/arc.duration), v=1-u;
+        const p=arc.origin.clone().multiplyScalar(v*v*v)
+          .addScaledVector(arc.fan,3*v*v*u)
+          .addScaledVector(foe.p,3*v*u*u+u*u*u)
+          .addScaledVector(arc.curve,3*v*u*u);
+        tail.push({p,t:arc.age});
+        if(u>=1) {
+          arc.done=true;
+          if(foe.hp>0) this.strike(foe,p,3,true);
+        }
+      }
+      while(tail.length && arc.age-tail[0].t>.37) tail.shift();
+    }
+    this.arcs=this.arcs.filter(a=>!a.done||a.tail.length);
+  }
   advanceShots(dt) {
+    this.advanceArcs(dt);
     const delta=new V();
     for(const s of this.shots) {
       s.life-=dt;
@@ -171,7 +240,14 @@ export class Battle {
         return delta.addScaledVector(s.v,-t).lengthSq()<=r*r;
       }
       if(s.enemy) {
-        if(intersects(this.p,4.4)) {
+        if(this.rollAge>0 && intersects(this.p,14)){
+          s.life=0;
+          if(!this.perfect){
+            this.charge=Math.min(100,this.charge+25);
+            this.perfect=.93;
+            this.emit('evade');
+          }
+        } else if(intersects(this.p,4.4)) {
           s.life=0;
           this.damage();
         }
@@ -179,17 +255,7 @@ export class Battle {
         for(const f of this.foes) {
           if(f.hp<=0 || !intersects(f.p,f.radius)) continue;
           s.life=0;
-          f.hp--;
-          f.flash=.085;
-          this.hitTime=.1;
-          if(f.hp>0) this.emit('hit',s.p,f.v);
-          else {
-            this.kills++;
-            this.combo=Math.min(5,this.combo+1);
-            this.comboTimer=5;
-            this.score+=(f.big?1500:f.elite?250:100)*this.combo;
-            this.emit('boom',f.p,f.v,f.big);
-          }
+          this.strike(f,s.p,1);
           break;
         }
       }
@@ -208,7 +274,11 @@ export class Battle {
     this.grace=Math.max(0,this.grace-dt);
     this.hurt=Math.max(0,this.hurt-dt);
     if(!this.hurt && this.hp<100) this.hp=Math.min(100,this.hp+dt*3.7);
+    this.flare=Math.max(0,this.flare-dt);
+    this.perfect=Math.max(0,this.perfect-dt);
+    this.charge=Math.min(100,this.charge+dt*2.85);
     this.steer(dt,control);
+    if(control.salvo) this.salvo();
     for(const f of this.foes) this.advanceFoe(f,dt);
     this.advanceShots(dt);
     if(!this.foes.length && !this.outcome) {

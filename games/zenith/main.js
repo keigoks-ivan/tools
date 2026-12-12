@@ -1,7 +1,7 @@
-import {Battle,missions} from './battle.mjs';
-import {View} from './view.js?v=orbits-2';
-import {hud,resizeHud} from './hud.js';
-import {FlightAudio} from './audio.js';
+import {Battle,missions} from './battle.mjs?v=vector-1';
+import {View} from './view.js?v=vector-1';
+import {hud,resizeHud} from './hud.js?v=vector-1';
+import {FlightAudio} from './audio.js?v=vector-1';
 
 const $=id=>document.getElementById(id);
 const pad=n=>String(n).padStart(2,'0');
@@ -12,7 +12,7 @@ const tr=(zh,en)=>english?en:zh;
 const sound=new FlightAudio();
 const panel=$('panel');
 const coarse=matchMedia('(pointer:coarse), (max-width:720px)');
-const input={x:0,y:0,fire:false,boost:false,roll:0,track:false};
+const input={x:0,y:0,fire:false,boost:false,roll:0,track:false,salvo:false};
 const held=new Set();
 let mode='menu', mission=0, game, view, modal='', time=0, last=0, accumulator=0;
 let mouseDown=false, stick=null, originX=0, originY=0, mouseX=0, mouseY=0;
@@ -51,7 +51,7 @@ function clearInput(){
   held.clear();
   mouseX=mouseY=0;
   input.x=input.y=input.roll=0;
-  input.fire=input.boost=input.track=mouseDown=false;
+  input.fire=input.boost=input.track=input.salvo=mouseDown=false;
   stick=null;
   $('pad').firstElementChild.style.transform='';
   document.querySelectorAll('.pressed').forEach(e=>e.classList.remove('pressed'));
@@ -65,8 +65,8 @@ function state(next){
   last=performance.now();
   accumulator=0;
 }
-function event(name,p,v,big){
-  if(name==='hit'||name==='boom') view.burst(p,v,big,name==='hit');
+function event(name,p,v,big,arc){
+  if(name==='hit'||name==='boom') view.burst(p,v,big,name==='hit',arc);
   sound.fx(name);
 }
 function launch(){
@@ -89,17 +89,19 @@ function instructions(){
     [tr('連射','Fire'),tr('按住射擊','Hold Fire')],
     [tr('轉向目標','Turn to a target'),tr('點追擊','Tap Track')],
     [tr('閃避','Evade'),tr('點翻滾','Tap Roll')],
+    [tr('星弧齊射','Starburst'),tr('點星弧','Tap Arc')],
     [tr('加速','Boost'),tr('按住加速','Hold Boost')]
   ]:[
     [tr('轉向','Steer'),tr('WASD、方向鍵或拖曳','WASD, arrows or drag')],
     [tr('連射','Fire'),tr('空白鍵或滑鼠左鍵','Space or left click')],
     [tr('轉向目標','Turn to target'),tr('F 或滑鼠右鍵','F or right click')],
     [tr('翻滾閃避','Evade'),'Q / E'],
+    [tr('星弧齊射','Starburst'),'R'],
     [tr('加速','Boost'),'Shift'],
     [tr('暫停','Pause'),'Esc / P']
   ];
-  return '<p>'+tr('擊退所有波次。讓敵機靠近準星，按住射擊就會自動微調瞄準。翻滾可以閃開來襲的火力。',
-    'Clear every wave. Keep a target near the reticle and hold fire for aim assist. Roll to evade incoming fire.')+'</p>'+rowsHtml(rows);
+  return '<p>'+tr('擊退所有波次。讓敵機靠近準星，按住射擊就會自動微調瞄準。星弧齊射能同時追擊最多四架敵機。命中與擊落能加快充能，貼近敵火時翻滾可額外補充 25% 星弧能量。',
+    'Clear every wave. Keep a target near the reticle and hold fire for aim assist. Starburst tracks up to four enemies. Hits and kills recharge it. Roll just as a shot passes to gain 25% charge.')+'</p>'+rowsHtml(rows);
 }
 function rowsHtml(rows){
   return rows.map(([a,b])=>'<div><span>'+a+'</span><b>'+b+'</b></div>').join('');
@@ -195,6 +197,7 @@ window.addEventListener('keydown',e=>{
   held.add(e.code);
   if(e.code==='KeyQ'||e.code==='KeyE') input.roll=e.code==='KeyQ'?-1:1;
   if(e.code==='KeyF') input.track=true;
+  if(e.code==='KeyR') input.salvo=true;
 });
 window.addEventListener('keyup',e=>held.delete(e.code));
 $('space').oncontextmenu=e=>e.preventDefault();
@@ -234,6 +237,8 @@ padArea.onlostpointercapture=e=>{
   stick=null;
   padArea.firstElementChild.style.transform='';
 };
+$('salvo').onpointerdown=()=>{if(mode==='flight') input.salvo=true};
+$('salvo').onclick=e=>{if(!e.detail && mode==='flight') input.salvo=true};
 for(const key of ['fire','boost','track','roll']){
   const el=$(key);
   el.onpointerdown=e=>{
@@ -255,22 +260,23 @@ function controls(){
   c.fire ||= held.has('Space')||mouseDown;
   c.boost ||= down('ShiftLeft','ShiftRight');
   input.roll=0;
-  input.track=false;
+  input.salvo=input.track=false;
   return c;
 }
 function frame(now) {
   const dt=Math.min(.1,Math.max(0,(now-last)/1000));
   last=now;
   if(mode==='flight'){
-    time+=dt;
-    accumulator+=dt;
+    const step=dt*(game.perfect>.72 ? .48:1);
+    time+=step;
+    accumulator+=step;
     while(accumulator>=1/90 && !game.outcome){
       game.step(1/90,controls());
       accumulator-=1/90;
     }
     if(game.boss) sound.setState('boss');
     sound.setBoost(game.boost);
-    view.display(time,dt,game);
+    view.display(time,step,game);
     hud(view,game,tr,coarse.matches);
     if(game.outcome) dialog(game.outcome);
   } else if(mode==='menu' && !panel.open) {

@@ -85,6 +85,19 @@ body[data-mode=flight] #space{cursor:crosshair}
 #points{margin-top:5px;white-space:pre;font:14px var(--mono);color:#f2f6ff}
 #guidance{position:absolute;left:50%;top:13%;transform:translateX(-50%);font-size:clamp(14px,1.3vw,21px);
   text-align:center;font-weight:600;letter-spacing:.09em;white-space:nowrap}
+#salvo{position:absolute;pointer-events:auto;left:var(--edge);top:calc(var(--top) + 68px);padding-right:12px;
+  gap:8px;color:#e3eeff;text-align:left;font-weight:650;text-shadow:0 1px 5px #000}
+#salvo svg{width:47px;height:47px;filter:drop-shadow(0 0 6px #040914)}
+#salvo .track{fill:#040c1aab;stroke:#9ab1de61}
+#salvo .charge{transform:rotate(-90deg);transform-origin:center;stroke-width:2.4;stroke-dasharray:100}
+#salvo em{display:none;font-style:normal}
+#salvo b{font-size:14px;letter-spacing:.07em}
+#salvo small{display:block;font:12px var(--mono);margin-top:3px}
+#salvo.armed{color:#ffd389}
+#salvo.armed svg{filter:drop-shadow(0 0 7px #ff9c407f)}
+#salvo.armed .track{fill:#2a190ab8}
+#salvo.armed path{fill:#ffe6b7}
+#salvo:active{transform:scale(.95)}
 .gauges{position:absolute;bottom:var(--base);left:var(--edge);right:var(--edge);display:flex;justify-content:space-between}
 .meter{color:var(--ice);width:min(19vw,240px);display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;
   font-size:15px;font-weight:650;letter-spacing:.08em}
@@ -129,6 +142,12 @@ dialog .primary{justify-content:center;font-size:18px;min-height:53px}
 @media(max-width:900px){.keys{display:none}}
 @media(pointer:coarse),(max-width:720px){
   :root{--joy:clamp(99px,min(29vmin,13.8vh),136px);--top:max(13px,env(safe-area-inset-top));--base:max(21px,env(safe-area-inset-bottom))}
+  #salvo{top:auto;left:50%;bottom:calc(var(--base) + var(--joy)*1.24);margin-left:-27px;
+    text-align:center;padding:0;display:grid;justify-items:center;gap:0;width:54px}
+  #salvo svg{width:42px;height:42px}
+  #salvo b,#salvo.armed small{display:none}
+  #salvo.armed em{display:block;font-size:12px}
+  #salvo small{margin:0;line-height:16px}
   .touch{display:block}.keys{display:none}
   .gauges{bottom:calc(var(--base) + 1.39 * var(--joy))}
   .meter{width:min(34vw,174px);font-size:12px}
@@ -164,6 +183,7 @@ dialog .primary{justify-content:center;font-size:18px;min-height:53px}
   .quiet{font-size:13px;gap:6px}
   .quiet svg{width:17px}
   :root{--joy:clamp(96px,28vh,132px)}
+  #salvo{right:calc(var(--edge) + 1.25 * var(--joy));left:auto;bottom:calc(var(--base) + .59 * var(--joy))}
   .gauges{left:calc(var(--joy) + var(--edge) + 2.5vw);right:calc(1.35 * var(--joy) + var(--edge) + 2vw);bottom:var(--base)}
   .meter{width:min(15vw,121px)}
   .keys{display:none}
