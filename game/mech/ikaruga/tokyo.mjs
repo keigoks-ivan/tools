@@ -1,3 +1,4 @@
+import { sidewalkSurface, streetSurface } from '../scene-surfaces.mjs';
 import * as THREE from 'three';
 import {carGeometry} from '../env.js';
 import {instancedCarMaterial} from '../car-material.js';
@@ -22,8 +23,8 @@ export function buildTokyo(world,group){
     vertexColors:true,map:map??null,normalMap:normalMap??null,roughnessMap:roughnessMap??null,
     normalScale:new THREE.Vector2(.24,.24),roughness:i===0?.54:.86,metalness:i===0?.24:.075,
   })));
-  const road=new Faces(fieldMaterial(world,0xa2a5a4,.87,.035,'asphalt',true));
-  const walk=new Faces(fieldMaterial(world,0xc4c1b7,.87,.035,'precast',true));
+  const road=new Faces(streetSurface(fieldMaterial(world,0xa2a5a4,.87,.035,'asphalt',true),'tokyo'));
+  const walk=new Faces(sidewalkSurface(fieldMaterial(world,0xc4c1b7,.87,.035,'precast',true)));
 
   const cube=new THREE.BoxGeometry(),round=new THREE.CylinderGeometry(1,1,1,10);
   const batches=new Map();
@@ -236,7 +237,7 @@ export function buildTokyo(world,group){
   ground(road,0,-260,1700,755,.028,0xb5b8b5,5);
   for(const [r,z] of roadZ.entries()){
     ground(road,0,z,1480,22,.095,0xcdd0cf,5);
-    for(const side of [-1,1])ground(walk,0,z+side*14.1,1475,5.8,.089,0xc8c6bb);
+    for(const side of [-1,1])ground(walk,0,z+side*14.1,1475,5.8,.077,0xc8c6bb);
     for(let x=-714;x<735;x+=13){
       if(roadX.some(k=>Math.abs(k-x)<16))continue;
       for(const side of [-1,1]){
@@ -258,7 +259,10 @@ export function buildTokyo(world,group){
       box(x,.132,z,5,.025,.22,0xdfd6b4,'mark');
     }
     for(const x of roadX){
-      for(let i=-4;i<=4;i++)box(x+i*2.1,.145,z+12,.87,.025,3.0,0xd4d2bf,'mark');
+      for(let i=-4;i<=4;i++){
+        box(x+i*2.1,.145,z+13,.87,.025,3.0,0xd4d2bf,'mark');
+        box(x+13,.145,z+i*2.1,3.0,.025,.87,0xd4d2bf,'mark');
+      }
       if((x/160+r)%2===0){
         pole(x+13.7,3.8,z-13,.12,7.55,metal);beam([x+13.7,7.55,z-13],[x+8,7.55,z-13],.14,metal);
         box(x+8.4,7.38,z-13,2.0,.67,.55,dark);
@@ -268,7 +272,7 @@ export function buildTokyo(world,group){
   }
   for(const x of roadX){
     ground(road,x,-263,22,760,.105,0xc9cbc7,5);
-    for(const side of [-1,1])ground(walk,x+side*14.2,-267,5.7,758,.105,0xc9c6bc);
+    for(const side of [-1,1])ground(walk,x+side*14.2,-267,5.7,758,.081,0xc9c6bc);
     for(let z=-585;z<101;z+=14){
       if(roadZ.some(k=>Math.abs(z-k)<18))continue;
       box(x,.14,z,.21,.027,5,0xe0d9c5,'mark');
@@ -416,6 +420,17 @@ export function buildTokyo(world,group){
   waterfront({box,beam,deck,solid,sign,container,tree,clearLot},district);
   distantCity({tower:wallFaces,box,beam,ground:(x,z,w,d)=>ground(walk,x,z,w,d,1.8,0xa5aaa4,8),rand,district});
 
+  // 路口留空，植栽與樹穴共用街道的實例批次。
+  for(const z of roadZ)for(let x=-620;x<=620;x+=40){
+    if(roadX.some(t=>Math.abs(x-t)<25))continue;
+    for(const side of [-1,1]){
+      const verge=z+side*12.9,a=x*.89+z*.08+side;
+      if(Math.cos(a)<-.46)continue;
+      box(x,.17,verge,2.62,.19,2.22,curb);
+      box(x,.27,verge,2.29,.047,1.96,0x554c3a);
+      treeSets[side>0?1:0].push([x,verge,1.10+.2*Math.sin(a),a]);
+    }
+  }
   if(world.prepareFoliage&&typeof document!=='undefined'){
     world.prepareFoliage();
     for(const [i,entries] of treeSets.entries()){

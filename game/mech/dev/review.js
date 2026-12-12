@@ -1469,7 +1469,7 @@ async function autumnArt() {
     ['autumn-zero-shrine',[-7.6,0,17],0,.08],
     ['autumn-zero-motomachi',[-56,0,-1],Math.PI/2,.11],
   ]){win.__G.player.reset(new win.__T.Vector3(...p),yaw);win.__G.player.pitch=pitch;win.__step(3);await save(name,true);}
-  assert(win.__map.autumn.count===10&&win.__map.autumn.meshes.length===3,'前傳十棵楓樹與落葉合併成三個固定網格');
+  assert(win.__map.autumn.count===10+win.__map.kitano.treePoints.length&&win.__map.autumn.meshes.length===3,'前傳十棵街樹與北野植栽合併為三個固定網格');
   stats.prequel={trees:win.__map.autumn.count,memory:{...renderer.info.memory},newStaticMeshes:win.__map.autumn.meshes.length};checks.push(...result);
   await load('/game/mech/lastline/index.html','?mute&god&ch=1&all&fps=0');renderer=win.__renderer;post={render:()=>win.__step(1)};win.__step(60);
   for(const [name,p,yaw,pitch]of [
@@ -1477,7 +1477,7 @@ async function autumnArt() {
     ['autumn-lastline-promenade',[548,0,323],Math.atan2(92,77),.075],
     ['autumn-lastline-coast',[625,0,475],Math.atan2(-180,-75),.07],
   ]){win.__G.player.reset(new win.__T.Vector3(...p),yaw);win.__G.player.pitch=pitch;win.__step(3);await save(name,true);}
-  assert(win.__map.autumn.count===15&&win.__map.autumn.meshes.length===3,'續作十五棵楓樹分布在店屋、神社與港邊步道');
+  assert(win.__map.autumn.count===15+win.__map.kitano.treePoints.length&&win.__map.autumn.meshes.length===3,'續作十五棵街樹與北野植栽合併為三個固定網格');
   assert(win.__map.baseTriangles<130000&&win.__map.kitano.triangles<44000&&win.__map.meshes.length<=15,'續作原街層含汽車低於十三萬；北野另列預算，結構材質桶最多十五個');
   const farTriangles=win.__world.kobeBackdrop.meshes.reduce((n,m)=>n+m.geometry.index.count/3,0);
   assert(farTriangles<70000,'續作的市景遠樓仍低於七萬三角形');

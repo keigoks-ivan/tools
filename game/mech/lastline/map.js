@@ -59,7 +59,8 @@ export function buildMap(scene, mats, solid, PL, A, world) {
         diffuseColor.rgb*=pavement*(1.0-joint*.38);
         float tyre=max(roadH*portLine(abs(abs(vPort.y+120.0)-3.2),.55),roadV*portLine(abs(abs(vPort.x-360.0)-3.2),.55));
         tyre=max(tyre,max(roadExit*portLine(abs(abs(vPort.x-600.0)-3.2),.55),roadCross*portLine(abs(abs(vPort.y-120.0)-3.2),.55)));
-        diffuseColor.rgb*=1.0-tyre*.16;
+        float damp=portRoad*smoothstep(.18,.73,sin(vPort.x*.23+sin(vPort.y*.19))*cos(vPort.y*.13)+sampledDiffuseColor.g);
+        diffuseColor.rgb*=1.0-tyre*.16-damp*.20;
         // 岸邊長排水溝與鋼格柵；以實際尺寸繪製，遠處由導數抗鋸齒。
         float drain=portLine(abs(vPort.x-623.0),.22);
         float grate=portLine(abs(mod(vPort.y,.32)-.16),.025);
@@ -70,13 +71,13 @@ export function buildMap(scene, mats, solid, PL, A, world) {
         float paint=max(edge,loading*max(portLine(min(bay.x,20.0-bay.x),.07),portLine(min(bay.y,26.0-bay.y),.07)));
         diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.43,.30,.07),vec3(.51,.52,.47),roadOld),paint*.75);`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        roughnessFactor=mix(roughnessFactor,.91,portRoad);
+        roughnessFactor=mix(roughnessFactor,.91-.33*damp-.1*tyre,portRoad);
         roughnessFactor=mix(roughnessFactor,.83,footPaving);
         roughnessFactor=mix(roughnessFactor,.82,paint);`)
       .replace('vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;', `vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;
         mapN=mix(mapN,(texture2D(portAsphaltN,vPort/2.8).xyz*2.0-1.0)*vec3(.2,.2,1.0),portRoad);mapN.xy*=mix(1.0,.14,footPaving);`);
   };
-  ground.customProgramCacheKey = () => 'harbor-ground-v4';
+  ground.customProgramCacheKey = () => 'harbor-ground-v5';
   mats = { ...mats, portGround: ground, portGlass: streetGlassMaterial() };
   // 貨櫃、起重機與屋面是塗裝鋼材：漆面使用非金屬反射，保留原掃描與風化。
   for (const key of ['metal', 'corr', 'rust']) {
@@ -568,6 +569,39 @@ export function buildMap(scene, mats, solid, PL, A, world) {
   });
   // 第 3 章：修船棚的圓拱輪廓與機體維修架，樓梯可從地面一路走到胸前。
   shed(10, 70, 52, 112, 24, 'z', 7);
+  // 修船棚只畫可見的翼板、桁架腹板與地面標線，沿用靜態批次。
+  const safety=[.78,.46,.095],girder=[.23,.29,.32];
+  const sheet=(pts,n,tint)=>b.B.landmarkPaint.quad(...pts,n,[1,1,1,1],null,tint);
+  const stripe=(x,z,w,d)=>sheet([[x,.045,z],[x,.045,z+d],[x+w,.045,z+d],[x+w,.045,z]],[0,1,0],safety);
+  for(const side of [-1,1]){
+    const edge=40+side*28.7;
+    detail(edge,18,82,1.24,.69,58,girder);
+    stripe(40+side*9,53,.23,58);
+    for(let z=54;z<111;z+=6){
+      stripe(side<0?28.6:49.3,z,2.1,.20);
+      for(let k=0;k<3;k++){
+        const x=40+side*29.15,y=.34+k*.54,d=side*.18;
+        sheet([[x,y,z-d],[x,y,z+d],[x,y+.25,z+d],[x,y+.25,z-d]],[-side,0,0],safety);
+      }
+    }
+    for(let i=0;i<6;i++){
+      const x=40+side*(7+i*4);
+      sheet([[x,0,111.48],[x,23,111.48],[x+.39,23,111.48],[x+.39,0,111.48]],[0,0,-1],girder);
+    }
+    for(const y of [5,11,17,22]){
+      const x=40+side*17.6;
+      sheet([[x-11.5,y,111.39],[x-11.5,y+.37,111.39],[x+11.5,y+.37,111.39],[x+11.5,y,111.39]],[0,0,-1],girder);
+    }
+  }
+  for(const z of [66,90,108]){
+    detail(40,20,z,58.6,.42,.68,girder);
+    detail(40,23.72,z,58.6,.35,.45,girder);
+    for(let i=0;i<14;i++){
+      const x=11.3+i*4.1,a=i%2?23.8:20.15,c=i%2?20.15:23.8;
+      sheet([[x,a,z],[x,a+.28,z],[x+4.1,c+.28,z],[x+4.1,c,z]],[0,0,-1],metal);
+    }
+    for(const x of [18,28,52,62])sheet([[x-1.5,19.96,z-.33],[x+1.5,19.96,z-.33],[x+1.5,19.96,z+.33],[x-1.5,19.96,z+.33]],[0,-1,0],[2.1,2.05,1.84]);
+  }
   box('brick', 70, 120, 0, 11, 76, 112); roof(70, 120, 76, 112, 11, 4);
   M.marks.mech = V(40, 103); M.marks.hatch = V(40, 99.8, 12.4);
   M.marks.mechPath = [V(134, -45), V(134, 40), V(134, 130)];

@@ -12,13 +12,13 @@ export function autumnTreeTint(x,z,target=new THREE.Color()) {
 // 近景樹用連續主幹、二次分枝與小葉簇；每樹仍約330三角形，枝葉合在同一個實例網格。
 export function autumnTreeGeometry(pine=false,variant=0) {
   const p=[],n=[],uv=[],color=[],leaf=[],index=[];
-  const face=(pts,tint,foliage=false,tile=[0,0,1,1],center=null)=>{
+  const face=(pts,tint,foliage=false,tile=[0,0,1,1])=>{
     const first=p.length/3,corners=[[0,0],[1,0],[1,1],[0,1]];
     const normal=new THREE.Vector3(...pts[1]).sub(new THREE.Vector3(...pts[0])).cross(new THREE.Vector3(...pts[2]).sub(new THREE.Vector3(...pts[0]))).normalize();
     for(let i=0;i<4;i++) {
-      const q=pts[i],shade=foliage?.88+.12*siteNoise(q[0],q[2],variant):.80+.20*siteNoise(q[0]*3,q[1],variant);
+      const q=pts[i],shade=foliage?(i<2?.54:.90)+.19*siteNoise(q[0],q[2],variant):.80+.20*siteNoise(q[0]*3,q[1],variant);
       p.push(...q);color.push(...tint.map(v=>v*shade));leaf.push(foliage?1:0);
-      const soft=foliage?new THREE.Vector3((q[0]-(center?.[0]||0))*.24,.86,(q[2]-(center?.[2]||0))*.24).normalize():normal;
+      const soft=foliage?new THREE.Vector3(q[0]*.23,.78,q[2]*.23).normalize():normal;
       n.push(soft.x,soft.y,soft.z);uv.push(tile[0]+corners[i][0]*tile[2],tile[1]+corners[i][1]*tile[3]);
     }
     index.push(first,first+1,first+2,first,first+2,first+3);
@@ -29,9 +29,14 @@ export function autumnTreeGeometry(pine=false,variant=0) {
     for(let k=0;k<sides;k++){const a0=k/sides*Math.PI*2,a1=(k+1)/sides*Math.PI*2;face([at(a,r0,a0),at(a,r0,a1),at(b,r1,a1),at(b,r1,a0)],[.15,.115,.078]);}
   };
   const card=(c,w,h,a,tilt,tile,tint=[.96,.98,.88])=>{
+    // 限制斜枝的投影跨度，避免側看露出大片平面。
+    if(!pine){
+      const scale=Math.min(1,1.69/Math.hypot(w,h*Math.hypot(1,tilt)));
+      w*=scale;h*=scale;
+    }
     const cs=Math.cos(a),sn=Math.sin(a),U=[cs*w,.09*Math.sin(a*3+variant)*h,sn*w],V=[-sn*tilt*h,h,cs*tilt*h];
     const pts=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v],i)=>c.map((q,k)=>q+U[k]*u+V[k]*v*(i===2?.88:i===3?1.08:1)));
-    face(pts,tint,true,tile,c);
+    face(pts,tint,true,tile);
   };
   const lean=(variant-1)*.25,tall=(variant===1?.94:variant===2?1.08:1)*(pine?1.4:1);
   const stem=[[0,0,0],[.10,2.1,.02],[lean,4.1,-.07],[lean+.14,6.7,.16]].map(q=>[q[0],q[1]*tall,q[2]]),radii=[.36,.24,.14,.045];
@@ -49,22 +54,23 @@ export function autumnTreeGeometry(pine=false,variant=0) {
       }
     }
   } else {
-    const reach=variant===1?2.5:variant===2?1.95:2.2;
+    const reach=variant===1?1.95:variant===2?2.45:2.58;
     for(let i=0;i<7;i++) {
       const a=i*2.399+variant+.14*Math.sin(i*3),y=(3.25+(i%3)*.52)*tall,dist=reach*(.69+.22*siteNoise(i,variant,3));
-      const start=[lean*y/7,y,.04],end=[Math.cos(a)*dist+lean,(4.15+i*.36)*tall,Math.sin(a)*dist+.15];
+      const start=[lean*y/7,y,.04],end=[Math.cos(a)*dist+lean,(4.05+i*(variant===1?.52:.32)+.28*Math.sin(i*4))*tall,Math.sin(a)*dist+.15];
       beam(start,end,.14-i*.008,.055);
       for(const side of [-1,1]) {
         const angle=a+side*(.48+.08*Math.sin(i)),tip=[end[0]+Math.cos(angle)*(.73+siteNoise(i,side,8)*.24),end[1]+(.50+.3*siteNoise(i,side,9))*tall,end[2]+Math.sin(angle)*.78];
         beam(end,tip,.053,.018,4);
-        const width=1.11+.18*siteNoise(i,side,10),height=.86+.17*siteNoise(i,side,11);
+        const width=(variant===1?1.26:1.55)+.30*siteNoise(i,side,10),height=(variant===1?1.38:.99)+.25*siteNoise(i,side,11);
         for(let axis=0;axis<3;axis++) {
           // 枝梢、枝中、冠內分開層疊，避免三片全堆在末端形成小刺球。
           const c=axis===0?[tip[0],tip[1]+.12,tip[2]]:axis===1?
             end.map((v,k)=>v*.76+tip[k]*.24+(k===1?.32:0)):
-            start.map((v,k)=>v*.28+end[k]*.72+(k===1?.56:k===0?-Math.sin(a)*side*.33:Math.cos(a)*side*.33));
+            start.map((v,k)=>v*.51+end[k]*.49+(k===1?.83:k===0?-Math.sin(a)*side*.33:Math.cos(a)*side*.33));
+          c[1]=Math.max(c[1],4.42);
           const gold=variant===1,shade=axis===2?.79:axis===1?.85:.91;
-          card(c,width*(axis===1?1.06:1),height*(axis===2?1.05:1),angle+axis*1.08+.15*Math.sin(i+axis),axis===2?.58:.25,
+          card(c,width*(axis===1?1.06:1),height*(axis===2?1.05:1),angle+axis*1.08-1.55+.19*Math.sin(i+axis),axis===2?.65:axis===1?-.51:.89,
             [(gold?.5:0)+.003,.003,.494,.494],[shade,shade*.98,shade*.9]);
         }
       }
@@ -134,17 +140,25 @@ export function autumnFoliage() {
   for(let tile=2;tile<4;tile++) {
     const ox=tile%2*256,oy=Math.floor(tile/2)*256;
     ctx.save();ctx.beginPath();ctx.rect(ox+3,oy+3,250,250);ctx.clip();
-    // 冠內細葉交疊，冠緣仍有透光缺口；大色塊由個別楓葉組成。
-    for(let branch=0;branch<7;branch++) {
-      const a=branch*2.399+tile*.32,reach=72+random()*34,end=[128+Math.cos(a)*reach,133+Math.sin(a)*reach*.86];
-      ctx.strokeStyle='#866642';ctx.lineWidth=1.15;ctx.beginPath();ctx.moveTo(ox+123,oy+165);ctx.quadraticCurveTo(ox+128,oy+125,ox+end[0],oy+end[1]);ctx.stroke();
-    }
-    for(let i=0;i<300;i++) {
-      const a=random()*Math.PI*2,r=Math.sqrt(random()),edge=1+.07*Math.sin(a*5+tile)+.05*Math.cos(a*9);
-      const x=128+Math.cos(a)*r*98*edge,y=128+Math.sin(a)*r*101*edge,patch=Math.sin(x/43+y/69)+Math.cos(y/37-x/57);
-      const shade=tile===3?(i%41===0?'#788247':patch>.6?'#c5a044':patch<-.5?'#b27d2d':'#c08c36'):
-        patch>.65?'#d27532':patch<-.45?'#b74727':'#c45b2d';
-      maple(ctx,ox+x,oy+y,12+random()*9,a*.35+random()*1.7,shade);
+    ctx.translate(ox+128,oy+247);
+    const colors=tile===3?['#766020','#ad7929','#cca13e','#eaba45','#f9d678']:['#762e1d','#9b3921','#bd4c20','#e3742d','#f5a345'];
+    // 每一束葉片沿本枝長出小側枝，枝端留出不等的間隔。
+    for(let j=0;j<12;j++){
+      const a=(j%2?-1:1)*(.06+(j%6)*.21)+.13*(random()-.5),r=(j<6?118:206)*(1-.31*Math.abs(a))*(.88+random()*.19);
+      const x=Math.sin(a)*r,y=-Math.cos(a)*r;
+      ctx.strokeStyle='#644127';ctx.lineWidth=2.2;ctx.beginPath();ctx.moveTo(0,0);
+      ctx.quadraticCurveTo(x*.23,y*.78,x,y);ctx.stroke();
+      for(let b=0;b<8;b++){
+        const t=.46+.075*b,u=t*(.46+.54*t)*x,v=t*(1.56-.56*t)*y;
+        const angle=a+(b%2?1:-1)*(.5+random()),len=14+random()*27;
+        const tx=u+Math.sin(angle)*len,ty=v-Math.cos(angle)*len;
+        ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(u,v);ctx.lineTo(tx,ty);ctx.stroke();
+        for(let i=0;i<10;i++){
+          const f=random(),px=u+(tx-u)*f+(random()-.5)*28,py=v+(ty-v)*f+(random()-.5)*26;
+          const tone=Math.min(4,Math.floor(random()*2.25+f*.83+(j>=6?1:0)+b*.107));
+          maple(ctx,px,py,6+random()*8,angle+random()*3,colors[tone]);
+        }
+      }
     }
     ctx.restore();
   }

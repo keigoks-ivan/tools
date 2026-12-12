@@ -24,7 +24,7 @@ import { buildHillside } from './hillside-art.mjs';
 import { buildLandingSite } from './landing-art.mjs?v=5';
 import { SHORE_GLSL } from './landing-layout.mjs?v=4';
 
-import { fieldTreeGeometry, fieldShrubGeometry, fieldRockGeometry, fieldArchitecture, fieldLeafMaterial, fieldRadar, fieldGroundMask } from './fieldart.js';
+import { canopyAtlas, fieldTreeGeometry, fieldShrubGeometry, fieldRockGeometry, fieldArchitecture, fieldLeafMaterial, fieldRadar, fieldGroundMask } from './fieldart.js';
 
 const ASSET = './assets/';
 const COMPACT = new URL('./zero/assets/env/', import.meta.url).href;
@@ -50,7 +50,7 @@ export async function loadAssets(renderer, onProgress = () => {}, compact = true
     return step(t);
   });
   const hdrP = new RGBELoader().setDataType(THREE.FloatType).loadAsync(ASSET + 'env.hdr').then(step);
-  const skyP = tl.loadAsync(ASSET + 'sky.jpg').then((t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return step(t); });
+  const skyP = tl.loadAsync(ASSET + 'sky.jpg').then((t) => { t.wrapS = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return step(t); });
   const [hdr, sky, grassD, grassN, grassA, asphD, asphN, asphA, rubD, rubN, rockD, rockN, rockA, relief] = await Promise.all([
     hdrP, skyP,
     T('grass_diff.jpg', true), T('grass_nor.jpg'), T('grass_arm.jpg'),
@@ -111,6 +111,7 @@ function horizonColors(skyTex, sunDir, gain) {
 }
 
 // ---------------------------------------------------------------- 高度霧（改寫全域 fog chunk）
+const standardLighting = THREE.ShaderChunk.lights_fragment_end;
 function installHeightFog(sunDir, sunFog) {
   const S = THREE.ShaderChunk;
   const v3 = (v) => `vec3(${v.x.toFixed(5)},${v.y.toFixed(5)},${v.z.toFixed(5)})`;
@@ -134,9 +135,13 @@ function installHeightFog(sunDir, sunFog) {
       uniform float fogNear;
       uniform float fogFar;
     #endif
-    #define FOG_SUN_DIR ${v3(sunDir)}
+    #if defined(STANDARD) && NUM_DIR_LIGHTS > 0
+      #define FOG_SUN_DIR inverseTransformDirection(directionalLights[0].direction, viewMatrix)
+    #else
+      #define FOG_SUN_DIR ${v3(sunDir)}
+    #endif
     #define FOG_SUN_COL ${c3(sunFog)}
-    vec3 heightFog( vec3 col, vec3 wp ) {
+    vec3 heightFog( vec3 col, vec3 wp, vec3 sun ) {
       vec3 ray = wp - cameraPosition;
       float dist = length( ray );
       vec3 dir = ray / max( dist, 1e-3 );
@@ -149,43 +154,86 @@ function installHeightFog(sunDir, sunFog) {
       #else
         float od = fogDensity * dist;
       #endif
-      float f = 1.0 - exp( -od );
-      float s = pow( max( dot( dir, FOG_SUN_DIR ), 0.0 ), 7.0 );
-      vec3 fc = mix( fogColor, FOG_SUN_COL, s );
-      return mix( col, fc, clamp( f, 0.0, 1.0 ) );
+      // 較清澈的近景、低地氣溶膠和高空的偏藍散射分開計算。
+      float farAir = smoothstep(45., 720., dist);
+      float sunDot = max(dot(dir, sun), 0.);
+      float scatter = pow(sunDot, 8.);
+      vec3 ambient = fogColor * mix(vec3(.72,.86,1.04), vec3(.94,.98,1.), farAir);
+      vec3 fc = mix(ambient, FOG_SUN_COL * vec3(1.18,1.04,.88), scatter);
+      fc += vec3(.45,.31,.16) * scatter*scatter*scatter;
+      float depth = max(0., od * mix(.65,1.35,farAir) + max(0.,dist-180.)*.000055);
+      vec3 transmit = exp(-depth * vec3(.87,.98,1.13));
+      return mix(fc, col, transmit);
     }
   #endif`;
+  // 世界空間雲影只衰減直射光。取樣位置投在同一片雲底，轉動鏡頭時不跟著游移。
+  S.lights_fragment_end = standardLighting + `
+    #if defined(USE_FOG) && defined(STANDARD) && NUM_DIR_LIGHTS > 0
+      {
+      vec3 daylight = FOG_SUN_DIR;
+      vec2 skyPos = vFogWorld.xz - vFogWorld.y * daylight.xz / max(.22,daylight.y);
+      vec2 bands = mat2(.84,-.54,.54,.84) * skyPos;
+      float cover = sin(bands.x*.019 + .8*sin(bands.y*.022)) + .56*sin(bands.y*.034 + bands.x*.013)
+                  + .23*sin(bands.x*.061 - bands.y*.053);
+      float lightPatch = mix(.62,1.12,smoothstep(-1.35,.56,cover));
+      reflectedLight.directDiffuse *= lightPatch;
+      reflectedLight.directSpecular *= lightPatch;
+      }
+    #endif`;
   S.fog_fragment = `#ifdef USE_FOG
-    gl_FragColor.rgb = heightFog( gl_FragColor.rgb, vFogWorld );
+    gl_FragColor.rgb = heightFog( gl_FragColor.rgb, vFogWorld, FOG_SUN_DIR );
   #endif`;
 }
 
 // ---------------------------------------------------------------- 天空穹頂
+// 天空照片只涵蓋地平線下十度。繞 Y 軸旋轉可避免把照片底邊拉成垂直條紋。
+function skyBearing(dir, source) {
+  return Math.atan2(dir.z, dir.x) - Math.atan2(source.z, source.x);
+}
+
+function skyAlignment(dir, source) {
+  return new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(dir,source));
+}
+
 function makeSkyDome(sky, sunDir, fog, sunFog, gain, sourceSun = sunDir) {
   const geo = new THREE.SphereGeometry(1, 64, 32);
   const mat = new THREE.ShaderMaterial({
     uniforms: {
       map: { value: sky }, gain: { value: gain }, sunDir: { value: sunDir.clone() },
       fogCol: { value: fog.clone() }, sunFog: { value: sunFog.clone() }, environmentCapture: { value: 0 },
-      skyRotation: { value: new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(sunDir,sourceSun))) },
+      skyRotation: { value: new THREE.Matrix3().setFromMatrix4(skyAlignment(sunDir,sourceSun)) },
+      skyLevel: { value: new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationY(skyBearing(sunDir,sourceSun))) },
     },
     vertexShader: `varying vec3 vDir;
       void main(){ vDir = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position = p.xyww; }`,
-    fragmentShader: `uniform sampler2D map; uniform float gain, environmentCapture; uniform vec3 sunDir, fogCol, sunFog; uniform mat3 skyRotation; varying vec3 vDir;
+    fragmentShader: `uniform sampler2D map; uniform float gain, environmentCapture; uniform vec3 sunDir, fogCol, sunFog; uniform mat3 skyRotation,skyLevel; varying vec3 vDir;
       #define PI 3.14159265
       void main(){
         vec3 d = normalize(vDir);
-        vec3 skyRay = skyRotation * d;
+        vec3 skyRay = skyLevel*d;
         float u = atan(skyRay.z, skyRay.x) / (2.0*PI) + 0.5;
-        float el = asin(clamp(d.y,-1.0,1.0)) * 180.0 / PI;
-        float sampleEl = asin(clamp(skyRay.y,-1.0,1.0)) * 180.0 / PI;
-        float v = clamp((sampleEl - (${SKY_ELEV_MIN.toFixed(1)})) / (90.0 - (${SKY_ELEV_MIN.toFixed(1)})), 0.002, 0.999);
-        vec3 c = texture2D(map, vec2(u, v)).rgb * gain;
+        float el = asin(clamp(skyRay.y,-1.0,1.0)) * 180.0 / PI;
+        float v = clamp((el - (${SKY_ELEV_MIN.toFixed(1)})) / (90.0 - (${SKY_ELEV_MIN.toFixed(1)})), 0.002, 0.999);
+        // 經度跨過 0/1 時維持同一層 mip，避免天空出現一條垂直亮線。
+        vec2 dx=dFdx(vec2(u,v)),dy=dFdy(vec2(u,v));
+        dx.x-=floor(dx.x+.5);dy.x-=floor(dy.x+.5);
+        vec3 c = textureGrad(map,vec2(u,v),dx,dy).rgb * gain;
         float sd = max(dot(d, sunDir), 0.0);
-        c += vec3(1.0,0.88,0.72) * (pow(sd, 2400.0) * 18.0 + pow(sd, 90.0) * 0.18);
+        // 地平線和雲層保持水平。日輪周圍六度取原照片的亮部，混合顏色以免扭曲雲形。
+        if(sd>.994){
+          vec3 lightRay=skyRotation*d;
+          float lightU=atan(lightRay.z,lightRay.x)/(2.*PI)+.5;
+          float lightEl=asin(clamp(lightRay.y,-1.,1.))*180./PI;
+          float lightV=(lightEl-(${SKY_ELEV_MIN.toFixed(1)}))/(90.-(${SKY_ELEV_MIN.toFixed(1)}));
+          vec3 halo=textureLod(map,vec2(lightU,lightV),1.).rgb*gain;
+          c=mix(c,halo,smoothstep(.994,1.,sd));
+        }
+        float mass = smoothstep(.18,.73,dot(c,vec3(.2126,.7152,.0722)));
+        c *= mix(vec3(.62,.81,1.04),vec3(1.08,1.04,.99),mass);
+        c += vec3(1.,.85,.64) * (pow(sd, 4700.) * 16. + pow(sd, 145.)*.38 + pow(sd, 12.)*.16);
         float s = pow(sd, 7.0);
         vec3 fc = mix(fogCol, sunFog, s);
-        c = mix(c, fc, smoothstep(4.0, -2.0, el) * 0.9);
+        c = mix(c, fc, (1.0 - smoothstep(-.017,.105,d.y)) * .94);
         c=mix(c,vec3(.045,.038,.027),environmentCapture*smoothstep(0.0,.35,-d.y));
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
@@ -409,7 +457,7 @@ function terrainMaterial(A) {
         if(hillside>.5)mountain=smoothstep(136.0,300.0,-vTW.z)*smoothstep(15.0,65.0,vTW.y);
         if(battlefield>6.5)mountain=smoothstep(475.0,925.0,vTW.x)*smoothstep(14.0,87.0,vTW.y);
         vec2 canopyUV=vTW.xz/128.0+vec2(macro*.24,dry*.12);
-        vec4 crowns=vec4(.5);if(kobe>.5 && mountain>.001)crowns=texture2D(forestCanopy,canopyUV);
+        vec4 crowns=vec4(.5);if(mountain>.001)crowns=texture2D(forestCanopy,canopyUV);
         if(hillside>.5 && mountain>.001 && forestReady>.5) {
           vec2 woodland=mat2(.81,.58,-.58,.81)*vTW.xz/175.0+vec2(dry*.62,macro*.30);
           crowns=mix(crowns,texture2D(forestCanopy,woodland),.24+macro*.48);
@@ -439,7 +487,10 @@ function terrainMaterial(A) {
           vec3 scanForest=mix(greenScan,mix(goldScan,redScan,redRegion),warmRegion)*mix(.84,1.08,macro)*mix(.82,1.06,facing);
           float forestEdge=(1.0-smoothstep(35.0,100.0,vTW.y))*smoothstep(.58,.80,dry)*(1.0-smoothstep(.05,.18,slope));
           scanForest=mix(scanForest,grass*vec3(.73,.85,.61),forestEdge*.28);
-          forest=mix(forest,scanForest,forestReady*kobe);
+          forest=mix(forest,scanForest,forestReady*mix(.52,1.,kobe));
+          float ravine = smoothstep(.33,.69,macro+.21*(dry-.5));
+          forest *= mix(vec3(.61,.73,.78),vec3(1.1,1.08,.98),ravine);
+          forest *= .79 + .41*canopy;
           treeline = smoothstep(1050.0, 1580.0, vTW.y + (macro - 0.5) * 180.0);
           grass = mix(grass, mix(forest, grass * vec3(0.65,0.70,0.54), treeline), mountain);
         }
@@ -478,6 +529,9 @@ function terrainMaterial(A) {
           base=mix(base,dirt,max(path,fieldGround.g*.8));
           float mountainDetail=(.72+.28*tn(vTW.xz/110.0))*mix(.75,1.1,tn(vec2(vTW.y*.025,vTW.x*.007+vTW.z*.008)));
           base*=mix(1.0,mountainDetail,mountain);
+          float heath = smoothstep(.33,.67,dry + .38*(macro-.5));
+          vec3 meadow = mix(vec3(.58,.77,.64), vec3(1.21,1.03,.82), heath);
+          base *= mix(meadow,vec3(1.),max(mountain,max(path,fieldGround.g)));
         }
         vec3 asph = texture2D(asphD, vTW.xz / 7.0).rgb;
         float paved=(battlefield > 2.5 && battlefield < 3.5)||(battlefield > 4.5 && battlefield < 5.5)?max(fieldGround.r,fieldGround.g):0.0;
@@ -517,19 +571,28 @@ function terrainMaterial(A) {
           base=mix(base,apron,portApron*.95);
         }
         base = mix(base, walkC, G.y);
-        vec2 lane = mod(vTW.xz + 60.0, 120.0) - 60.0;
-        float wheel = (1.0 - smoothstep(0.35, 1.1, abs(abs(lane.x) - 4.2))) + (1.0 - smoothstep(0.35, 1.1, abs(abs(lane.y) - 4.2)));
+        vec2 lane = abs(mod(cityP + 60.0, 120.0) - 60.0);
+        float across=min(lane.x,lane.y),along=max(lane.x,lane.y);
+        float wheel = smoothstep(14.,28.,along)*(1.-smoothstep(.22,.83,abs(abs(mod(across,6.8)-3.4)-1.04+dry*.22)));
         float roadWear = smoothstep(0.3, 0.7, dry);
         float paintWear = 0.55 + 0.45 * smoothstep(0.2, 0.7, tn(vTW.xz * 2.0));
         G.zw *= paintWear;
         float roadDamp = smoothstep(.48,.63,dry) * (1.0-smoothstep(.42,.62,macro));
-        vec3 roadC = asph * (1.0 - min(wheel, 1.0) * 0.12) * (1.0-roadDamp*.14);
+        float repair = smoothstep(.44,.51,tn(vTW.xz*vec2(.054,.12) + vec2(.0,dry*.38)));
+        roadDamp = max(roadDamp, .58*repair*roadWear);
+        vec3 roadC = asph * mix(.79,1.06,repair) * (1.0 - min(wheel, 1.0) * 0.12) * (1.0-roadDamp*.14);
         roadC = mix(roadC, vec3(0.62), G.z * 0.85 * (0.75 + 0.25 * tn(vTW.xz * 3.0)));
         roadC = mix(roadC, vec3(0.62, 0.45, 0.10), G.w * 0.8);
         base = mix(base, roadC, G.x);
         vec2 kerbCell=abs(cityP-${CITY.block.toFixed(1)}*floor(cityP/${CITY.block.toFixed(1)}+.5));
         float gutter=aaLine(abs(min(kerbCell.x,kerbCell.y)-${(CITY.road-.27).toFixed(2)}),.14)*G.x;
+        float drain=gutter*aaLine(abs(mod(along,20.)-9.),.76);
         base=mix(base,asph*.54,gutter*.72);
+        base*=1.-drain*(.6+.3*sin(along*39.)*(1.-smoothstep(.03,.13,fwidth(along))));
+        float lip=G.y*aaLine(abs(across-14.26),.21);
+        float channel=G.y*aaLine(abs(across-15.08),.16);
+        base=mix(base,vec3(.35,.34,.31),lip*.85);
+        base=mix(base,vec3(.47,.305,.055),channel*.66*paintWear);
         diffuseColor.rgb *= base;
         float isGrass = (1.0-paved) * (1.0 - G.x) * (1.0 - G.y) * (1.0 - inCity * 0.6 * (1.0 - step(0.5, battlefield)));
       `)
@@ -1024,10 +1087,12 @@ export function carGeometry(variant = 0, detail = false) {
 }
 
 function lampGeometry() {
-  const pole = new THREE.CylinderGeometry(0.12, 0.2, 10, 6).translate(0, 5, 0);
+  const pole = new THREE.CylinderGeometry(.08,.15,10,7,1,true).translate(0,5,0);
+  const foot = new THREE.CylinderGeometry(.17,.26,1.08,7).translate(0,.54,0);
+  const stay = new THREE.BoxGeometry(.091,.092,2.13).rotateX(-.52).translate(0,9.30,.9);
   const arm = new THREE.BoxGeometry(0.15, 0.15, 2.4).translate(0, 9.9, 1.1);
   const head = new THREE.BoxGeometry(0.5, 0.2, 0.9).translate(0, 9.8, 2.2);
-  return mergeGeometries([pole.toNonIndexed(), arm.toNonIndexed(), head.toNonIndexed()]);
+  return mergeGeometries([pole,foot,stay,arm,head]);
 }
 
 // 高壓電塔（城外，尺度參照）
@@ -1272,18 +1337,15 @@ export class World {
       this.lightDir.set(Math.cos(az)*Math.cos(el),Math.sin(el),Math.sin(az)*Math.cos(el));
     } else this.lightDir.copy(this.cityLightDir);
     this.skyDome.material.uniforms.sunDir.value.copy(this.lightDir);
-    const skyRotation=new THREE.Matrix4();
-    if(profile==='landing'||profile==='hillside'||profile==='tokyo'||profile==='kl') {
-      // 海面可直接看見整條地平線，只旋轉天空的方位，避免拉扯近海雲層。
-      const bearing=Math.atan2(this.lightDir.z,this.lightDir.x)-Math.atan2(this.sunDir.z,this.sunDir.x);
-      skyRotation.makeRotationY(bearing);
-    } else skyRotation.makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(this.lightDir,this.sunDir));
-    this.skyDome.material.uniforms.skyRotation.value.setFromMatrix4(skyRotation);
+    const bearing=skyBearing(this.lightDir,this.sunDir);
+    this.skyDome.material.uniforms.skyRotation.value.setFromMatrix4(skyAlignment(this.lightDir,this.sunDir));
+    this.skyDome.material.uniforms.skyLevel.value.setFromMatrix4(new THREE.Matrix4().makeRotationY(bearing));
     // 戶外反射與補光由同一個可見天空烘焙，首次進場一次；之後所有場地共用。
     if(F.mode && !this.fieldEnvMap) {
-      this.fieldEnvTarget=this.captureSky();this.fieldEnvMap=this.fieldEnvTarget.texture;
+      this.fieldBearing=bearing;this.fieldEnvTarget=this.captureSky();this.fieldEnvMap=this.fieldEnvTarget.texture;
     }
     this.scene.environment=F.mode?this.fieldEnvMap:this.envMap;
+    this.scene.environmentRotation.y=F.mode?this.fieldBearing-bearing:0;
     this.sun.intensity=profile==='landing'?3.15:F.mode?3.5:3.1;
     this.sun.color.setRGB(1,profile==='landing'?.94:F.mode?.91:.95,profile==='landing'?.87:F.mode?.79:.86);
     this.hemi.intensity=profile==='kl'?.86:profile==='hillside'?.74:profile==='landing'?.61:F.mode?.32:.46;
@@ -1302,6 +1364,8 @@ export class World {
     for (const R of this._enc?.values() || []) for (const b of R.boxes) this.addCollider(b);
     for (const b of this.blds) { for (const t of b.tr) this.addCollider(t); b.trIn = true; }
     if (F.mode) this.buildBattlefield(profile, layout);
+    // 演習場可在建場時另設日照角度。
+    if (profile==='simulation') this.scene.environmentRotation.y=this.fieldBearing-skyBearing(this.lightDir,this.sunDir);
     this._indexTrample();
     this.sun.shadow.needsUpdate = true;
     if (!F.mode && this.carMeshes?.length && !this.carEnvTarget) this.carEnvironmentReady = this.surfacesLoaded.then(() =>
@@ -1412,11 +1476,30 @@ export class World {
       if(profile==='hillside')this.slopeTrees??=[0,1,2].flatMap(v=>[fieldTreeGeometry(true,v,true),fieldTreeGeometry(false,v,true)]);
       const trees=profile==='hillside'?this.slopeTrees:this.fieldTrees;
       for(let i=0;i<6;i++)place(trees[i],this.fieldTreeMaterial,Math.floor(layout.trees/6)+(i<layout.trees%6?1:0),'tree');
-      place(this.fieldShrub,this.fieldTreeMaterial,Math.round(layout.trees*.25),'shrub',this.hillsideSite?.yards?.shrubs);
+      const shrubs=this.hillsideSite?.yards?.shrubs??[];
+      // 使用既有灌木數量在林緣成簇，空出通行路線。
+      const groups=[];
+      if(profile==='forest'||profile==='valley'){
+        for(const t of contacts){
+          if(!t.tree||groups.length>=Math.floor(layout.trees*.09))continue;
+          for(let k=0;k<3;k++){
+            const a=t.x+t.z+k*.85,x=t.x+Math.cos(a)*(t.r+1),z=t.z+Math.sin(a)*(t.r+1);
+            if(routeDistance(x,z,this.fieldRoute.pts)>29)groups.push([x,z,.68+.31*Math.sin(a*3.)]);
+          }
+        }
+      }
+      place(this.fieldShrub,this.fieldTreeMaterial,Math.round(layout.trees*.25),'shrub',groups.length?groups:shrubs);
     }
     if(profile==='hillside'){
       const yards=this.hillsideSite.yards;
-      const autumn=buildAutumnTrees(group,yards.trees,(x,z)=>this.height(x,z)+.12);
+      // 山腳岔路的植栽留出中央視野與既有掩體。
+      const verge=[];
+      for(let i=0;i<7;i++)for(const side of [-1,1]){
+        const x=-551+21*i,z=10+side*(34+i*7.4);
+        if(!this.nearBoxes(x,z,4,[]).some(b=>x>b.x0-4&&x<b.x1+4&&z>b.z0-4&&z<b.z1+4))
+          verge.push([x,z,1.05+.26*Math.sin(i*3.4+side)]);
+      }
+      const autumn=buildAutumnTrees(group,[...yards.trees,...verge],(x,z)=>this.height(x,z)+.12);
       for(const m of autumn.meshes)m.userData.fieldGeometry=true;
       this.hillsideCarMaterial??=instancedCarMaterial(this.A.rubD,{finishAttribute:true});
       const dummy=new THREE.Object3D(),colors=[0xb3b8b9,0x4c6976,0x8f4941,0xb5a581,0x647477];
@@ -1458,8 +1541,7 @@ export class World {
       this.fieldShrub=fieldShrubGeometry();
       const ready=(texture)=>{
         if(texture?.image){
-          const c=document.createElement('canvas');c.width=c.height=512;c.getContext('2d').drawImage(texture.image,0,0,512,512);
-          texture.image=c;texture.needsUpdate=true;
+          texture.image=canopyAtlas(texture.image);texture.needsUpdate=true;
         }
         this.fieldFoliageReady=true;
         this.fieldGroup?.traverse(o=>{if(o.userData.fieldTree)o.visible=true;});
@@ -2390,9 +2472,11 @@ export class World {
     }
     if(port)streetSites.service.push({x:port.x-68,z:762,ry:0,length:24,width:2.3,ground:.13});
     this.streetDetails=kobeBlockStreets(streetDetails,streetSites);
-    const autumnPoints=[];
+    const autumnPoints=[],avenueTrees=[];
     for(const x of [-360,-240,-120,120,240])for(const z of [-330,-306,-282,-210,-186,-162,-90,-66,-42,150,174,198,270,294,318])for(const side of [-1,1]) {
-      const tx=x+side*16.9;if(!blocked(tx,z,2.4))autumnPoints.push([tx,z,.68+.10* Math.sin(z)]);
+      const tx=x+side*16.9;
+      const batch=x===240||x===-360?avenueTrees:autumnPoints;
+      if(!blocked(tx,z,2.4))batch.push([tx,z,.68+.10*Math.sin(z)]);
     }
     if(port)for(let x=port.x-105;x<port.x+50;x+=24)autumnPoints.push([x,774,.8]);
     if (this.kitano) autumnPoints.push(...this.kitano.treePoints);
@@ -2505,19 +2589,29 @@ export class World {
       if (fbm(x / 400, z / 400, 2, 3) < -0.05) continue; // 成片的林子
       trees.push([x, z]);
     }
+    // 跨街區間隔種植，避開路口、路燈與建築外牆。
+    const parkCount=trees.length;
+    trees.push(...avenueTrees);
+    for(let k=-6;k<=6;k+=2)for(let j=-6;j<6;j++)for(const side of [-1,1]){
+      const t=j*B+39+side*6,edge=k*B+side*16.9;
+      if(Math.abs((t+730)%45-22.5)>19)continue;
+      if(!blocked(edge,t,2.4)&&!autumnPoints.some(([x,z])=>Math.abs(x-edge)<4&&Math.abs(z-t)<7))trees.push([edge,t]);
+      if(!blocked(t,edge,2.4))trees.push([t,edge]);
+    }
     this.prepareFoliage();
     const autumn=autumnFoliage();this.cityTreeDepth=autumn.depth;
     this.cityTreeMeshes=[0,1,2].map((variant,j)=>{
       const m=new THREE.InstancedMesh(autumnTreeGeometry(false,variant),autumn.material,Math.floor(trees.length/3)+(j<trees.length%3?1:0));
       m.castShadow=m.receiveShadow=true;m.customDepthMaterial=this.cityTreeDepth;m.userData.noAO=true;m.visible=!!this.fieldFoliageReady;scene.add(m);return m;
     });
-    trees.forEach(([x, z], i) => {
+    trees.forEach(([x, z, streetScale], i) => {
       const treeMesh=this.cityTreeMeshes[i%3],index=Math.floor(i/3);
-      const s = 0.7 + r() * 0.65, ry = r() * 6.28;
-      dummy.position.set(x, this.height(x, z) - 0.2, z); dummy.rotation.set(0, ry, 0); dummy.scale.set(s, s * (0.8 + r() * 0.5), s); dummy.updateMatrix();
+      const sample=i<parkCount?r:()=>.5+.48*Math.sin(x*.76+z*2.51);
+      const s = streetScale??(i<parkCount ? .7+sample()*.65 : .83+sample()*.26), ry = sample() * 6.28;
+      dummy.position.set(x, this.height(x, z) - 0.2, z); dummy.rotation.set(0, ry, 0); dummy.scale.set(s, s * (0.8 + sample() * 0.5), s); dummy.updateMatrix();
       treeMesh.setMatrixAt(index, dummy.matrix);
-      const v = 0.75 + r() * 0.4;
-      const shade=.9+r()*.2;
+      const v = 0.75 + sample() * 0.4;
+      const shade=.9+sample()*.2;
       treeMesh.setColorAt(index, autumnTreeTint(x,z).multiplyScalar(v*shade));
       this.trample.push({ mesh: [treeMesh], i:index, x, z, ry, r: 1.5, kind: 'tree', down: 0, s, y: this.height(x, z) - 0.2, sy: dummy.scale.y });
     });

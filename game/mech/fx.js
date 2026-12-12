@@ -488,13 +488,13 @@ export class FX {
     this.u = {
       uTime: { value: 0 },
       uAtlas: { value: this.atlas },
-      uSunDir: { value: (w.lightDir ? w.lightDir.clone() : new THREE.Vector3(0.6, 0.2, 0.4)).normalize() },
+      uSunDir: { value: w.lightDir || new THREE.Vector3(0.6, 0.2, 0.4).normalize() },
       uSunCol: { value: sunC },
       uAmbSky: { value: fog.clone().multiplyScalar(0.75) },
       uAmbGnd: { value: fog.clone().multiplyScalar(0.28).multiply(new THREE.Color(1.0, 0.82, 0.62)) },
       uFogCol: { value: fog },
       uSunFog: { value: w.sunFogColor ? w.sunFogColor.clone() : fog.clone() },
-      uFogSun: { value: (w.sunDir ? w.sunDir.clone() : new THREE.Vector3(0.6, 0.1, 0.4)).normalize() },
+      uFogSun: { value: w.lightDir || new THREE.Vector3(0.6, 0.1, 0.4).normalize() },
       uFogD: { value: this.scene.fog && this.scene.fog.density ? this.scene.fog.density : 0.00042 },
       uRes: { value: new THREE.Vector2(1920, 1080) },
     };

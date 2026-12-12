@@ -1,3 +1,4 @@
+import { streetSurface } from '../scene-surfaces.mjs';
 import * as THREE from 'three';
 import {marketCourt,cityPlaza,parkScooters} from './streets.mjs';
 import {buildInland} from './inland-art.mjs';
@@ -55,7 +56,7 @@ export async function prepareDistrict(A,heightSource) {
   const sharedMaterials={
     face:smokeDamage(lit({map,metalness:.07})), trim:lit({roughnessMap:A.wearM}),
     signs:lit({map:signs()}), glass:lit({map,metalness:.44,roughness:.27}),
-    road:lit({map:A.asphD,normalMap:A.asphN,normalScale:new THREE.Vector2(.55,.55),roughnessMap:A.asphA,roughness:.69}),
+    road:streetSurface(lit({map:A.asphD,normalMap:A.asphN,normalScale:new THREE.Vector2(.55,.55),roughnessMap:A.asphA,roughness:.74})),
     stone:lit({map:A.rockD,normalMap:A.rockN,normalScale:new THREE.Vector2(.22,.22)}),
     water:lit({color:0x466d68,metalness:.22,roughness:.39,normalMap:A.asphN,normalScale:new THREE.Vector2(.11,.05)}),
 
@@ -151,12 +152,25 @@ export async function prepareDistrict(A,heightSource) {
         line(-.17,9,stripe);line(.17,9,stripe);if(city||river){line(-8,3,light);line(8,3,light);}
       }
     }
-    function lamp(x,z,side){
-      course(B.trim,x,z,.15,.19,6.6,.1,metal,8);
-      piece(x+side*.82,6.64,z,1.85,.12,.13,metal);
-      piece(x+side*1.68,6.59,z,.63,.17,.35,light);
+    function lamp(x,z,side,y=0){
+      course(B.trim,x,z,y+.07,.19,6.68,.1,metal,8);
+      piece(x+side*.82,y+6.64,z,1.85,.12,.13,metal);
+      piece(x+side*1.68,y+6.59,z,.63,.17,.35,light);
     }
-    const trees=[],scooters=[],cars=[[],[]];
+    function pavement(x,z,side,curb){
+      const edge=x+side*(city?17:11.32);
+      piece(edge,.04,z,.32,.19,26.98,paint(0x969489));
+      piece(edge-side*.42,.048,z,.54,.026,26.98,paint(0x595b58));
+      piece(edge-side*.78,.052,z,.15,.025,26.96,paint(0xb34e3b));
+      piece(edge-side*.42,.076,z-5,.44,.012,1.36,dark);
+      for(let i=-3;i<=3;i++)piece(edge-side*.42,.09,z-5+i*.17,.43,.012,.056,metal);
+      for(let t=-1;t<=1;t++)piece(edge+side*1.64,.185,z+t*9-4.47,3.02,.006,.043,metal);
+      if(city&&Math.abs(z)>65)beds.push([x+side*curb,.23,z+6,Math.PI/2]);
+      const length=city&&Math.abs(z)>65?5.7:2.28;
+      piece(x+side*curb,.185,z+6,1.92,.06,length,metal);
+      piece(x+side*curb,.245,z+6,1.69,.016,length-.23,paint(0x4d4635));
+    }
+    const trees=[],beds=[],scooters=[],cars=[[],[]];
     const tree=(x,z)=>trees.push([x,z,(district==='beitou'?1.5:1)*(.73+rand()*.28),rand()*6.28]);
     function park(x,z,angle){
       const i=rand()<.61?0:1,c=[0xbac1bd,0x475b60,0x4e545e,0xdbb54e,0x8f4945][Math.floor(rand()*5)];
@@ -173,8 +187,23 @@ export async function prepareDistrict(A,heightSource) {
       if(trees.length){
         w.prepareFoliage();
         const mesh=new THREE.InstancedMesh(w.fieldTrees[3],w.fieldTreeMaterial,trees.length);
-        trees.forEach(([x,z,scale,angle],i)=>{d.position.set(x,(inland?w.height(x,z):0)+.11,z);d.rotation.y=angle;d.scale.setScalar(scale);d.updateMatrix();mesh.setMatrixAt(i,d.matrix);});
-        mesh.customDepthMaterial=w.fieldTreeDepth;mesh.castShadow=mesh.receiveShadow=true;mesh.userData.fieldTree=true;group.add(mesh);
+        trees.forEach(([x,z,scale,angle],i)=>{d.position.set(x,inland?w.height(x,z):.02,z);d.rotation.y=angle;
+          d.scale.set(scale*(.97+.13*Math.sin(z)),scale*(1.14+.15*Math.cos(x+z)),scale);d.updateMatrix();mesh.setMatrixAt(i,d.matrix);
+          mesh.setColorAt(i,new THREE.Color().setRGB(.91+.21*Math.sin(angle),.96+.13*Math.cos(angle),.82+.18*Math.sin(z)));});
+        mesh.visible=!!w.fieldFoliageReady;mesh.customDepthMaterial=w.fieldTreeDepth;mesh.castShadow=mesh.receiveShadow=true;mesh.userData.fieldTree=true;group.add(mesh);
+      }
+      if(beds.length){
+        const shrub=new THREE.InstancedMesh(w.fieldShrub,w.fieldTreeMaterial,beds.length*3);
+        beds.forEach(([x,y,z,angle],i)=>{
+          for(let j=-1;j<=1;j++){
+            const a=i*2.4+j*.7;
+            d.position.set(x+j*Math.cos(angle)*1.64,y-.15,z+j*Math.sin(angle)*1.64);
+            d.rotation.y=angle+.13*Math.sin(a);d.scale.set(.34,.48+.15*Math.cos(a),.26);
+            d.updateMatrix();shrub.setMatrixAt(i*3+j+1,d.matrix);
+            shrub.setColorAt(i*3+j+1,new THREE.Color().setRGB(.72+.31*Math.sin(a),.83+.18*Math.cos(a),.68));
+          }
+        });
+        shrub.visible=!!w.fieldFoliageReady;shrub.receiveShadow=shrub.userData.fieldTree=true;group.add(shrub);
       }
       cars.forEach((list,i)=>{
         if(!list.length)return;
@@ -279,15 +308,29 @@ export async function prepareDistrict(A,heightSource) {
       });
     }
     const wharf=river?paint(0x928575):stone;
-    if(inland)buildInland({w,B,quad,tile,uv,paint,piece,skin,course,tree,rand,landmark});
+    if(inland){
+      buildInland({w,B,quad,tile,uv,paint,piece,skin,course,tree,rand,landmark});
+      if(district==='songyan'){
+        for(let x=-488;x<-183;x+=23){
+          const y=w.height(x,-134);
+          piece(x,y+.08,-132,22.96,.15,3.4,stone);
+          piece(x,y+.14,-130.34,22.96,.23,.34,light);
+          piece(x,y+.24,-132,2.2,.075,2.3,paint(0x584838));
+          tree(x,-132);beds.push([x,y+.28,-132,0]);
+          if(x%2===0)lamp(x+4,-131,1,y);
+          for(const z of [-129,-107])piece(x,y+.15,z,22.96,.02,.18,light);
+          piece(x,y+.152,-118,9,.029,.22,stripe);
+        }
+      }
+    }
     else if(!river){
       const offset=city?130:120, cross=city?[-65,110,278]:[-275,-55,90,278];
       pave(55,0,670,960,.012);
       for(const x of [-120,0,offset,offset+120])street(x,0,930);
       for(const z of cross){street(45,z,590,true);
-        for(const x of [0,offset])for(const side of [-1,1])for(let i=-12;i<=12;i+=2.3)piece(x+i,.08,z+side*19,.97,.015,3.8,light);
+        for(const x of [-120,0,offset,offset+120])for(const side of [-1,1])for(let i=-12;i<=12;i+=2.3)piece(x+i,.08,z+side*19,.97,.015,3.8,light);
       }
-      if(city)for(const z of cross)for(const x of [0,offset])for(const side of [-1,1]){
+      if(city)for(const z of cross)for(const x of [-120,0,offset,offset+120])for(const side of [-1,1]){
         for(let k=-13;k<=13;k+=2.3)piece(x+side*20,.08,z+k,3.8,.015,.97,light);
         piece(x+side*25,.08,z+side*8,.46,.016,15,light);
         piece(x-side*8,.08,z+side*24,15,.016,.46,light);
@@ -308,6 +351,7 @@ export async function prepareDistrict(A,heightSource) {
           if(!city&&rand()<.52)for(let k=0;k<4;k++)scooters.push([road+side*11.5,z+k*1.13,side*1.2]);
           if(rand()<.38)park(road+side*(city?14.8:9.9),z+5,side*Math.PI/2);
           if(city||Math.floor(z)%3===0)tree(road+side*curb,z+6);
+          pavement(road,z,side,curb);
         }
       }
       for(const road of [0,offset])for(const z of cross){streetSignal(road-16,z+16,1);streetSignal(road+16,z-16,-1);}
@@ -327,8 +371,21 @@ export async function prepareDistrict(A,heightSource) {
         office(x,z,24+rand()*12,19+rand()*15,city?34+rand()*117:12+rand()*29,city);
       }
       for(let i=-5;i<=5;i++)office(i*64,530+rand()*60,28,30,city?38+rand()*103:13+rand()*34,city);
+      // 待建築定位完成才配置兩側大道，不改變原有街廓的亂數序列。
+      for(const road of [-120,offset+120]){
+        for(const z of cross)streetSignal(road-16,z+16,1);
+        for(const side of [-1,1])for(let z=-432;z<432;z+=27){
+          if(cross.some(c=>Math.abs(z-c)<(city?29:24)))continue;
+          const curb=city?18.9:13.1;
+          piece(road+side*(city?19.35:13.1),.038,z,city?4.8:3.5,.147,26.98,stone);
+          pavement(road,z,side,curb);
+          lamp(road+side*(curb-.77),z,-side);
+          tree(road+side*curb,z+6);
+          if(rand()<.29)park(road+side*(city?14.3:9.4),z-7,side*Math.PI/2);
+        }
+      }
     }else{
-      pave(0,15,1190,178);
+      pave(0,15,1190,178,.012);
       street(0,8,1160,true);
       for(let x=-2304;x<2304;x+=24){
         const left=channelsAt(x),right=channelsAt(x+24);
@@ -347,7 +404,6 @@ export async function prepareDistrict(A,heightSource) {
       for(let x=-580;x<=580;x+=30){
         piece(x,.26,98,.28,1.1,.28,dark);piece(x+15,1.18,98,30,.07,.08,metal);
         lamp(x,74,1);
-        if(x%60===0){tree(x,34);park(x+4,-8,0);}
       }
       for(const [x,z] of [[-209,25],[-104,42],[67,42],[187,78],[374,42]])shelter(x,z,1);
       for(let i=0;i<17;i++){
@@ -366,6 +422,21 @@ export async function prepareDistrict(A,heightSource) {
       for(const [x,z,name] of [[-441,65,9],[-170,77,8],[275,78,10],[102,39,11]]){
         piece(x,.15,z,.18,4.8,.18,metal);front(B.signs,x-.12,z,4.8,3.25,4.8,-1,name,4);
         front(B.signs,x+.12,z,4.8,3.25,4.8,1,name,4);
+      }
+      // 沿岸街廓從 -580 起算，樹列與車位在建築完成後排入。
+      for(let i=0;i<39;i++){
+        const x=-580+i*30;
+        for(const side of [-1,1]){
+          const edge=8+side*17;
+          piece(x,.049,edge,29.98,.18,.38,stone);
+          piece(x,.052,edge-side*.47,29.98,.04,.16,light);
+          piece(x,.047,edge+side*2.75,29.98,.11,5.12,paint(0x918c80));
+          piece(x,.16,edge+side*2.54,5.62,.05,2.67,paint(0x524a36));
+          tree(x,edge+side*2.54);
+          beds.push([x,.19,edge+side*2.54,0]);
+          if(i%2===0)lamp(x+7,edge+side*1.2,-1,.09);
+        }
+        if(i%2===0){tree(x,34);park(x+4,-6,0);}
       }
       buildGuandu({world:w,quad,trim:B.trim,piece,course,uv,paint});
       for(const x of [-275,-55,287,354]){

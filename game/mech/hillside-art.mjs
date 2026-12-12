@@ -1,3 +1,4 @@
+import { streetSurface } from './scene-surfaces.mjs';
 import * as THREE from 'three';
 import { PropBatch, fieldMaterial, signAtlas } from './front-scenery.mjs';
 import { RESIDENTIAL_LANES, LOCAL_LINKS, BATTLE_ROADS } from './hillside-town.mjs';
@@ -22,6 +23,7 @@ export function buildHillside(world,root) {
       diffuseColor.rgb=vec3(.100,.104,.106)*(.64+1.60*sqrt(max(.0,grain)))*(.90+age*.13-resurfaced*.062);
       #endif`);
   };
+  streetSurface(materials.asphalt);
   const b=new PropBatch(materials),height=(x,z)=>world.height(x,z);
   const box=(k,x,z,y,w,h,d,rx=0,ry=0,rz=0,color=0xffffff)=>b.box(k,x,height(x,z)+y,z,w,h,d,rx,ry,rz,color);
   function solid(x,z,w,d,h) {world.addCollider({x0:x-w/2,x1:x+w/2,z0:z-d/2,z1:z+d/2,top:height(x,z)+h});}
@@ -57,7 +59,19 @@ export function buildHillside(world,root) {
       if(!marked)continue;
       const mid=(t+end)*.5,x=ax+dx*mid,z=az+dz*mid;
       // 路口保持同一片柏油；車道線在交叉口之前收住。
-      if(crossings.some(([px,pz,sx,sz])=>Math.abs(dx*sz-dz*sx)>.42&&Math.hypot(px-x,pz-z)<12))continue;
+      if(crossings.some(([px,pz,sx,sz])=>Math.abs(dx*sz-dz*sx)>.42&&Math.hypot(px-x,pz-z)<(width===24?36:12)))continue;
+      if(width>=20){
+        for(const side of [-1,1]){
+          const rim=side*(width*.5-.29);
+          stripe(t,end,rim-.21,rim+.21,'stone',.19);
+          if(i%3===1){
+            const verge=side*(width*.5+1.52),px=x-dz*verge,pz=z+dx*verge;
+            b.add('steel',cyl,px,height(px,pz)+4.4,pz,.12,8.8,.12);
+            box('steel',px+side*dz*1.1,pz-side*dx*1.1,8.74,2.67,.17,.17,0,Math.atan2(dx,dz));
+            box('white',px+side*dz*2.23,pz-side*dx*2.23,8.62,.84,.17,.75);
+          }
+        }
+      }
       for(const side of [-1,1])stripe(t,end,side*width*.46-.075,side*width*.46+.075,'white',.225);
       if(i%2===0&&width>=14)stripe(t+.6,end-1.2,-.09,.09,'mark',.235);
     }

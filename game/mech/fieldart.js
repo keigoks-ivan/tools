@@ -7,7 +7,7 @@ function colored(g, color, foliage = false) {
   if(g.index) g=g.toNonIndexed();
   const p=g.attributes.position,c=new Float32Array(p.count*3);
   for(let i=0;i<p.count;i++) {
-    const shade=foliage ? 0.8+0.22*Math.max(0,p.getY(i)/12)+noise.noise(p.getX(i)*1.8,p.getY(i)*1.5,p.getZ(i)*1.8)*0.15 : 1;
+    const shade=foliage ? 0.48+0.62*Math.min(1,p.getY(i)/10)+noise.noise(p.getX(i)*1.8,p.getY(i)*1.5,p.getZ(i)*1.8)*0.15 : 1;
     c.set(color.map(v=>v*shade),i*3);
   }
   g.setAttribute('color',new THREE.BufferAttribute(c,3));
@@ -15,18 +15,25 @@ function colored(g, color, foliage = false) {
 }
 function branch(a,b,radius) {
   const start=new THREE.Vector3(...a),end=new THREE.Vector3(...b),d=end.clone().sub(start);
-  const g=new THREE.CylinderGeometry(radius*.35,radius,d.length(),6);
+  // 把端蓋的三角形改放在枝幹中段，做出根張與分叉處的彎曲。
+  const g=new THREE.CylinderGeometry(radius*.32,radius,d.length(),6,2,true),p=g.attributes.position;
+  for(let i=0;i<p.count;i++){
+    const mid=i>=7&&i<14,base=i>=14&&a[1]===0;
+    const scale=base?1.24+.15*Math.sin(i*2.094):mid?.86:1;
+    p.setXYZ(i,p.getX(i)*scale+(mid?radius*.49:0),p.getY(i),p.getZ(i)*scale-(mid?radius*.31:0));
+  }
+  g.computeVertexNormals();
   g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize()));
   return colored(g.translate(...start.add(end).multiplyScalar(.5).toArray()),[.075,.052,.033]);
 }
 export function fieldTreeGeometry(pine = true, variant = 0, distant = false) {
   const lean=(variant-1)*.35, tall=variant===2?1.18:variant===1?.9:1;
-  const parts=[branch([0,0,0],[lean,(pine?10.4:6.6)*tall,.15],pine?.32:.42)];
+  const parts=[branch([0,0,0],[lean,(pine?10.4:6.6)*tall,.15],.29)];
   const card=(pts,variant,tint=[.78,.83,.70])=>{
     const g=new THREE.BufferGeometry(),pos=[],uv=[],corners=[[0,0],[1,0],[1,1],[0,1]],x=(variant%2)*.5,y=variant<2?.5:0;
     for(const i of [0,1,2,0,2,3]){pos.push(...pts[i]);uv.push(x+.003+corners[i][0]*.494,y+.003+corners[i][1]*.494);}
     g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.computeVertexNormals();
-    for(let i=0;i<g.attributes.normal.count;i++){const n=new THREE.Vector3(pos[i*3]*.12,.85,pos[i*3+2]*.12).normalize();g.attributes.normal.setXYZ(i,n.x,n.y,n.z);}
+    for(let i=0;i<g.attributes.normal.count;i++){const n=new THREE.Vector3(pos[i*3]*.22,.85,pos[i*3+2]*.22).normalize();g.attributes.normal.setXYZ(i,n.x,n.y,n.z);}
     parts.push(colored(g,tint,true));
   };
   if(pine) {
@@ -36,7 +43,10 @@ export function fieldTreeGeometry(pine = true, variant = 0, distant = false) {
       for(let b=0;b<branches;b++) {
         const a=b/branches*Math.PI*2+level*.71+variant+.2*Math.sin(b*7.3+level),cs=Math.cos(a),sn=Math.sin(a),spread=reach*(.72+.3*Math.sin(b*4.1+level*2.7+variant));
         const pt=(d,side,h)=>[cs*d-sn*side+lean*y/11,y+h,sn*d+cs*side];
-        card([pt(.1,-reach*.4,.65),pt(spread,-reach*.4,-.7),pt(spread,reach*.4,-.7),pt(.1,reach*.4,.65)],(b+level)%2);
+        const droop=-.48-spread*.21+.29*Math.sin(a*3),root=.80+.32*Math.sin(a*2.6+level);
+        const tilt=.31*Math.cos(b*2.5+level);
+        card([pt(-.19,-reach*.42,root+tilt),pt(-.19,reach*.42,root-tilt),
+          pt(spread*1.18,reach*.5,droop+tilt),pt(spread*1.21,-reach*.5,droop-tilt)],(b+level)%2);
       }
     }
   } else {
@@ -47,15 +57,17 @@ export function fieldTreeGeometry(pine = true, variant = 0, distant = false) {
       const dist=(outer?reach:reach*.34)*(.78+.20*Math.sin(i*3.7+variant));
       const y=(outer?5.25+(i%3)*.86:8.05+(i-7)*.32)*tall;
       const x=Math.cos(a)*dist+lean+(wide?.72:.28),z=Math.sin(a)*dist*(wide?.78:1.05)+.26;
-      const width=(outer?1.52:1.12)*(1+.17*Math.sin(i*5.1+variant)),rise=wide?1.10:1.42;
-      const start=[lean*.3,2.9+(i%4)*.65,.08];
-      if(!distant||i%3===0)parts.push(branch(start,[x,y-.32,z],outer?.16:.10));
+      const width=(outer?2.12:1.66)*(1+.17*Math.sin(i*5.1+variant)),rise=wide?1.46:1.86;
+      const fork=(2.6+(i%4)*.64)*tall;
+      const start=[lean*fork/(6.6*tall)+.095,fork,-.02];
+      if(!distant||i%3===0)parts.push(branch(start,[x,y-.45,z],outer?.16:.10));
       const cards=distant?2:3;
       for(let axis=0;axis<cards;axis++) {
         const t=a+axis*Math.PI/cards+.17*Math.sin(i+axis),dx=Math.cos(t)*width,dz=Math.sin(t)*width;
         const lift=.28*Math.sin(i*2.3+axis),top=rise*(.85+.16*Math.sin(i+axis*3));
-        card([[x-dx,y-rise*.55+lift,z-dz],[x+dx,y-rise*.55-lift,z+dz],
-          [x+dx*.82,y+top-lift,z+dz*.82],[x-dx*.72,y+top+lift,z-dz*.72]],
+        const bend=axis===0?-.46:axis===1?.95:.42,bx=Math.cos(a)*bend,bz=Math.sin(a)*bend;
+        card([[x-dx,y-.86+lift,z-dz],[x+dx,y-.86-lift,z+dz],
+          [x+dx+bx,y+top-lift,z+dz+bz],[x-dx+bx,y+top+lift,z-dz+bz]],
           2+((i+variant+(axis===2?1:0))%3===0?0:1),[.95,.95,.82]);
       }
     }
@@ -173,15 +185,48 @@ export function fieldArchitecture(S, profile, H, box, face, tank) {
   box(x0+.63,x0+.73,.5,H,z0-.34,z0-.2,metal);box(x0+1.77,x0+1.87,.5,H,z0-.34,z0-.2,metal);
 }
 
+// 把原圖的大葉片組成有主脈、側枝和透光孔隙的葉簇。仍共用一張 512 圖集。
+export function canopyAtlas(image) {
+  const c=document.createElement('canvas');c.width=c.height=512;
+  const ctx=c.getContext('2d'),w=image.width/2,h=image.height/2;
+  ctx.drawImage(image,0,0,w*2,h,0,0,512,256);
+  for(let k=0;k<2;k++) {
+    ctx.save();ctx.translate(128+k*256,502);
+    ctx.beginPath();ctx.rect(-125,-243,250,240);ctx.clip();
+    for(let i=0;i<17;i++){
+      const angle=(i%2?1:-1)*(.10+(i%6)*.184)+.14*Math.sin(i*5+k);
+      const reach=(i<6?92:i<12?142:188)*(.87+.1*Math.cos(i*2+k));
+      const x=Math.sin(angle)*reach*.77,y=-Math.cos(angle)*reach;
+      ctx.strokeStyle='#533e26';ctx.lineWidth=1.8;ctx.beginPath();ctx.moveTo(0,0);
+      ctx.quadraticCurveTo(x*.18,-52,x,y);ctx.stroke();
+      ctx.save();ctx.translate(x,y);ctx.rotate(angle*.87);
+      const size=92+19*Math.sin(i*4+k);
+      ctx.drawImage(image,((i+k)%3? k:1-k)*w,h,w,h,-size*.5,-size*.76,size,size);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+  return c;
+}
 export function fieldLeafMaterial(texture, depth = false) {
   const mat=depth ? new THREE.MeshDepthMaterial({map:texture,alphaTest:.42,side:THREE.DoubleSide,depthPacking:THREE.RGBADepthPacking})
     : new THREE.MeshStandardMaterial({map:texture,alphaTest:.42,side:THREE.DoubleSide,vertexColors:true,roughness:1});
   mat.onBeforeCompile=sh=>{
-    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float leaf; varying float vFieldLeaf;').replace('#include <begin_vertex>','#include <begin_vertex>\nvFieldLeaf=leaf;');
-    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vFieldLeaf;').replace('#include <map_fragment>','if(vFieldLeaf>.5){\n#include <map_fragment>\n}');
-    if(!depth) sh.fragmentShader=sh.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nif(vFieldLeaf>.5) normal*=faceDirection;');
+    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float leaf; varying float vFieldLeaf; varying vec3 vFieldPoint;').replace('#include <begin_vertex>','#include <begin_vertex>\nvFieldLeaf=leaf; vFieldPoint=position;');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vFieldLeaf; varying vec3 vFieldPoint;').replace('#include <map_fragment>','if(vFieldLeaf>.5){\n#include <map_fragment>\n}');
+    if(!depth) sh.fragmentShader=sh.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nif(vFieldLeaf>.5) normal*=faceDirection;')
+      .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+        float grain=dot(vFieldPoint.xz,vec2(92.,67.))+sin(vFieldPoint.y*3.+vFieldPoint.x*13.)*2.;
+        float bark=sin(grain)*.18*(1.-smoothstep(.6,3.,fwidth(grain)));
+        if(vFieldLeaf<.5) diffuseColor.rgb*=mix(.44,1.07,smoothstep(.0,1.45,vFieldPoint.y))+bark;`)
+      .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+        #if NUM_DIR_LIGHTS > 0
+          float through=max(0.,dot(-normalize(vViewPosition),directionalLights[0].direction));
+          reflectedLight.indirectDiffuse+=vFieldLeaf*diffuseColor.rgb*directionalLights[0].color*
+            (.028+.16*through*through)*vec3(1.,.93,.63);
+        #endif`);
   };
-  mat.customProgramCacheKey=()=> 'field-leaves-v2'; return mat;
+  mat.customProgramCacheKey=()=> 'field-leaves-v3'; return mat;
 }
 
 export function fieldRadar(x,z,h,face,box,communications=false) {

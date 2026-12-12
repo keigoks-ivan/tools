@@ -1,3 +1,4 @@
+import { sidewalkSurface, streetSurface } from '../scene-surfaces.mjs';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {building,foldedSolids} from './fold-architecture.mjs';
@@ -56,7 +57,8 @@ function surfaceMaterial(key,assets){
   const spec=surfaces[key],mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:spec.roughness,metalness:spec.metalness});
   if(key==='asphalt'&&assets?.asphD)mat.map=assets.asphD;
   else bindTexture(mat,spec.url||('./'+key+'.webp'),!!spec.span,t=>{mat.map=t;mat.needsUpdate=true;});
-  return mat;
+  if(key==='paving')return sidewalkSurface(mat);
+  return key==='asphalt'?streetSurface(mat):mat;
 }
 // Local planar coordinates keep the material at the same scale on pavement, windows and moving cars.
 function projectUV(g,span){
@@ -137,10 +139,14 @@ function sky(root,world,district){
     void main(){
       vec3 n=normalize(p);float elevation=asin(clamp(n.y,-1.,1.));
       vec2 uv=vec2(fract(atan(n.z,n.x)/6.2831853+.53),clamp((elevation+.17453)/1.74533,.006,.994));
-      vec3 cloud=texture2D(cloudMap,uv).rgb;
+      vec2 dx=dFdx(uv),dy=dFdy(uv);
+      dx.x-=floor(dx.x+.5);dy.x-=floor(dy.x+.5);
+      vec3 cloud=textureGrad(cloudMap,uv,dx,dy).rgb;
       float density=dot(cloud,vec3(.2126,.7152,.0722));
       float height=smoothstep(.0,.80,n.y);
-      vec3 sky=mix(horizon,topColor,height)*(.58+.95*density)+cloud*.105;
+      float light=smoothstep(.12,.78,density);
+      vec3 sky=mix(horizon,topColor,height)*(.53+.66*density)+cloud*mix(.12,.52,light);
+      sky+=vec3(.22,.15,.08)*light*(1.-height);
       float shaft=smoothstep(.16,.84,.48+.32*sin(uv.x*55.+n.y*3.)+.2*sin(uv.x*87.-n.y*7.));
       vec3 rainSky=sky*(.46+.69*smoothstep(.12,.65,density));
       sky=mix(sky,mix(rainSky,vec3(.31,.38,.43),shaft*.47*(1.-smoothstep(.0,.47,n.y))),squall);

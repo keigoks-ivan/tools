@@ -35,7 +35,7 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
   mats.sign = shopMaterial(); mats.civic = civicMaterial();
   mats.jpconcrete = japaneseWall(mats.concrete);
   const streetSegments=[[-20,-41,0,40,10],[-80,-44,Math.PI/2,20,12],[-18,-1,0,26,9]];
-  if(surfaces?.asphD)mats.floor=kobeRoadMaterial(mats.floor,surfaces,streetSegments);
+  if(surfaces?.asphD)mats.floor=kobeRoadMaterial(mats.floor,surfaces,[...streetSegments,[-91.5,-76.5,Math.PI/2,31,5.64]]);
   mats.landmarkPaint = new THREE.MeshStandardMaterial({ color: 0xffffff, normalMap: mats.concrete.normalMap, normalScale: new THREE.Vector2(.12, .12), roughness: .78, metalness: 0, vertexColors: true });
   mats.landmarkPaint.userData.tile = 2; mats.landmarkPaint.userData.grime = .35;
   mats.landmarkPaint.onBeforeCompile = sh => grimeShader(sh, mats.landmarkPaint);
@@ -1325,6 +1325,24 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
     b.B[col[4]===2?'metal':col[4]===6?'landmarkPaint':'concrete'].quad(a,c,d,e,n,[1,1,1,1],null,col.slice(0,3));
   }};
   kobeStreetDetails(streetArt,streetSegments);
+  // 公寓後巷的預鑄側溝貼著既有牆腳，修車行門前保留平接通道。
+  for(const side of [-1,1]){
+    const x=-91.5+side*2.83;
+    for(let k=0;k<25;k++){
+      const z=-91.2+1.2*k;
+      if(side>0&&z>-76)break;
+      b.deco('concrete',x-.18,x+.18,.003,.055,z-.592,z+.592,{dim:.57+.07*Math.cos(k*4)});
+      if(k%6===1){
+        b.deco('metal',x-.14,x+.14,.056,.062,z-.39,z+.39,{dim:.18});
+        for(let i=-4;i<=4;i++)b.deco('metal',x-.14,x+.14,.062,.072,z+i*.08-.013,z+i*.08+.013);
+      }
+    }
+    for(const z of side>0?[-88,-78]:[-86,-70]){
+      const px=-91.5+side*3.31;
+      b.mesh('rust',PR.pipeGeo(8.7,.061).translate(0,4.35,0),px,0,z,0,{solid:false});
+      for(const y of [.23,2.94,6.15])b.deco('metal',px-.085,px+.085,y,y+.073,z-.083,z+.083);
+    }
+  }
   // 步道靠在原牆與路緣之間；入口留白，作業泊位放在外圍而非戰鬥道路。
   M.streetSites={frontages:[
     {x:-95,z:-78,ry:Math.PI/2,length:26,depth:.65,kind:'residential'},

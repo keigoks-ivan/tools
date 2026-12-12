@@ -29,7 +29,12 @@ export function streetGlassFragment(world='vWindowWorld',normal='vWindowNormal')
     sgFabric*=.94+.06*cos(sgAlong*28.0);
     sgRoom=mix(sgRoom,sgFabric,sgCurtain*.68);
     sgRoom=mix(sgRoom,vec3(.14,.145,.132)*(.90+sgSlat*.1),sgBlind*.42);
-    diffuseColor.rgb=sgRoom;`;
+    vec3 sgReflection=reflect(-sgView,normalize(${normal}));
+    float sgSky=smoothstep(-.04,.38,sgReflection.y);
+    vec3 sgStreet=mix(vec3(.033,.038,.038),vec3(.21,.29,.36),sgSky);
+    float sgFresnel=1.-sgFacing;
+    float sgFrame=smoothstep(.0,.08,min(sgLocal.x,1.-sgLocal.x));
+    diffuseColor.rgb=mix(sgRoom*(.63+.37*sgFrame),sgStreet,.12+.46*sgFresnel*sgFresnel);`;
 }
 export function streetGlassMaterial() {
   const material=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.23,metalness:0,envMapIntensity:1.2,vertexColors:true});
@@ -40,7 +45,7 @@ export function streetGlassMaterial() {
       .replace('#include <map_fragment>','#include <map_fragment>'+streetGlassFragment())
       .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor+=sgPane*.1;');
   };
-  material.customProgramCacheKey=()=> 'kobe-street-glass-v3';return material;
+  material.customProgramCacheKey=()=> 'kobe-street-glass-v4';return material;
 }
 
 // 步兵街道共用既有柏油掃描；範圍限定在室外街段，室內地坪沿用原材質。
@@ -52,12 +57,14 @@ export function kobeRoadMaterial(source, A, segments) {
       .replace('#include <begin_vertex>','#include <begin_vertex>\nvKobeRoad=(modelMatrix*vec4(transformed,1.0)).xyz;vKobeRoadN=mat3(modelMatrix)*objectNormal;');
     sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vKobeRoad,vKobeRoadN;uniform sampler2D kobeAsphalt,kobeAsphaltN;uniform vec3 kobeRoadTint;')
       .replace('#include <map_fragment>',`#include <map_fragment>
-        float kobeRoad=0.0,kobeWalk=0.0,kobePaint=0.0;
+        float kobeRoad=0.0,kobeWalk=0.0,kobePaint=0.0,kobeWheel=0.0;
         ${segments.map(([x,z,ry,length,width])=>`{
           vec2 offset=vKobeRoad.xz-vec2(${x.toFixed(2)},${z.toFixed(2)});
           vec2 p=vec2(dot(offset,vec2(${Math.cos(ry).toFixed(6)},${(-Math.sin(ry)).toFixed(6)})),dot(offset,vec2(${Math.sin(ry).toFixed(6)},${Math.cos(ry).toFixed(6)})));
           float along=1.0-smoothstep(${(length/2-.2).toFixed(2)},${(length/2).toFixed(2)},abs(p.x));
           float road=along*(1.0-smoothstep(${(width/2-.03).toFixed(2)},${(width/2+.03).toFixed(2)},abs(p.y)));
+          float track=abs(abs(p.y)-${(width*.205).toFixed(2)});
+          kobeWheel=max(kobeWheel,road*(1.-smoothstep(.14,.42,track)));
           kobeRoad=max(kobeRoad,road);kobeWalk=max(kobeWalk,along*(1.0-road)*(1.0-step(${(width/2+1.8).toFixed(2)},abs(p.y))));
           float edge=abs(abs(p.y)-${(width/2-.55).toFixed(2)}),aa=max(fwidth(edge),.001);
           kobePaint=max(kobePaint,road*(1.0-smoothstep(.06-aa,.06+aa,edge)));
@@ -65,7 +72,8 @@ export function kobeRoadMaterial(source, A, segments) {
         float outdoor=step(.8,vKobeRoadN.y)*(1.0-step(.08,vKobeRoad.y));kobeRoad*=outdoor;kobeWalk*=outdoor;
         vec3 roadScan=mix(texture2D(kobeAsphalt,vKobeRoad.xz/2.8).rgb*.72,vec3(.063,.067,.070),.48);
         float repair=sin(vKobeRoad.x*.14+sin(vKobeRoad.z*.11))*sin(vKobeRoad.z*.25);
-        roadScan*=.91+repair*.07;
+        float damp=smoothstep(.12,.63,repair+texture2D(kobeAsphalt,vKobeRoad.zx*.17).g);
+        roadScan*=(.96+repair*.11)*(1.-kobeWheel*.19-damp*.16);
         float row=floor(vKobeRoad.z/.3);vec2 block=vec2(vKobeRoad.x+mod(row,2.0)*.3,vKobeRoad.z)/vec2(.6,.3);
         vec2 joint=min(fract(block),1.0-fract(block)),aa=max(fwidth(block),vec2(.001));
         float mortar=1.0-min(smoothstep(.009-aa.x,.009+aa.x,joint.x),smoothstep(.016-aa.y,.016+aa.y,joint.y));
@@ -76,10 +84,10 @@ export function kobeRoadMaterial(source, A, segments) {
         diffuseColor.rgb*=surface/max(sampledDiffuseColor.rgb,vec3(.005));
         // 室外柏油／鋪面已有校準色，不再乘一次室內混凝土地坪的棕灰底色。
         diffuseColor.rgb*=mix(vec3(1.0),1.0/max(kobeRoadTint,vec3(.05)),max(kobeRoad,kobeWalk));`)
-      .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.86,kobeRoad);roughnessFactor=mix(roughnessFactor,.8,kobeWalk);')
+      .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.89-.29*damp-.07*kobeWheel,kobeRoad);roughnessFactor=mix(roughnessFactor,.8,kobeWalk);')
       .replace('vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;','vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;\nmapN=mix(mapN,(texture2D(kobeAsphaltN,vKobeRoad.xz/2.8).xyz*2.0-1.0)*vec3(.2,.2,1.0),kobeRoad);mapN.xy*=mix(1.0,.14,kobeWalk);');
   };
-  material.customProgramCacheKey=()=> 'kobe-street-paving-v2';return material;
+  material.customProgramCacheKey=()=> 'kobe-street-paving-v3';return material;
 }
 
 // 集合住宅的小口磁磚：接縫依世界公尺取樣，共用既有掃描圖，不新增下載或大貼圖。

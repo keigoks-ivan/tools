@@ -1,3 +1,4 @@
+import { sidewalkSurface, streetSurface } from '../scene-surfaces.mjs';
 import * as THREE from 'three';
 import {Faces,facadeMaps,tileWidths} from '../city-facades.mjs';
 import {fieldMaterial,signAtlas} from '../front-scenery.mjs';
@@ -106,11 +107,11 @@ export function buildKL(world,root){
       vec2 uv=vMapUv;
       float blades=texture2D(map,uv).g+texture2D(map,uv*.37+vec2(.16,.43)).g;
       float mottling=sin(uv.x*1.8+sin(uv.y*1.1))*cos(uv.y*.61);
-      diffuseColor.rgb*=vec3(.23,.37,.13)*(.85+.27*blades+.13*mottling);`);
+      diffuseColor.rgb*=mix(vec3(.12,.19,.067),vec3(.33,.34,.15),clamp(.28+.28*mottling+.5*blades,0.,1.))*(.55+1.32*blades);`);
   };
   const floors={
-    road:new Faces(fieldMaterial(world,0xa6a8a3,.84,.085,'asphalt',true)),
-    pavement:new Faces(fieldMaterial(world,0xd1cdba,.88,.04,'precast',true)),
+    road:new Faces(streetSurface(fieldMaterial(world,0xa6a8a3,.84,.085,'asphalt',true),id==='penang'?'penang':'kl')),
+    pavement:new Faces(sidewalkSurface(fieldMaterial(world,0xd1cdba,.88,.04,'precast',true))),
     grass:new Faces(turf),
   };
   const batches=new Map(),signs=[],pose=new THREE.Object3D(),col=new THREE.Color();
@@ -184,7 +185,7 @@ export function buildKL(world,root){
       const height=(8.5+rand()*2)*k;
       put('pole',x,height/2,z,.26*k,height,.26*k,0x877a60);
       put('frond',x,height,z,1.23*k,k,1.23*k,pick([0x68864c,0x587243,0x768a4e]),angle);
-    }else if(batches.has('tree'))put('tree',x,.24,z,k*1.53,k*1.28,k*1.37,0xabc695,angle);
+    }else if(batches.has('tree'))put('tree',x,.065,z,k*1.53,k*1.28,k*1.37,0xabc695,angle);
   }
   function facade(x,z,w,d,h,style,tint,base=0){
     const x0=x-w/2,x1=x+w/2,z0=z-d/2,z1=z+d/2,T=tileWidths[style];
@@ -403,7 +404,29 @@ export function buildKL(world,root){
       const px=x+16.2,pz=z+19;
       put('pole',px,4.4,pz,.16,8.8,.16,iron);
       box(px-1.24,8.9,pz,2.75,.17,.20,iron);box(px-2.75,8.81,pz,.93,.17,.37,0xd3cdb1);
-      for(let f=-4;f<=4;f++)put('paint',x+f*1.15,.20,z+11,.55,.035,3.1,0xd6d3c1);
+
+    }
+  }
+  // 樹池與雙層路緣置於騎樓外，獨立決定尺寸，不消耗關卡的建築亂數。
+  for(let i=-3;i<=2;i++)for(let j=-3;j<=2;j++){
+    const x=i*160,z=j*160;
+    if(lakeBlock(x,z)||id==='penang'&&x>=320||id==='klcc'&&i>=0&&i<2&&j>=0&&j<2)continue;
+    for(const side of [-1,1]){
+      const y=z+80+side*65.8;
+      box(x+80,.25,y,131.9,.24,.45,0xb4afa0);
+      box(x+80,.20,y-side*.47,131.9,.068,.48,0x7a7465);
+      if(id==='penang')continue;
+      box(x+80+side*65.82,.24,z+80,.41,.22,131.9,0xbbb4a5);
+      for(const n of [0,1,2]){
+        const t=x+41+n*37,verge=y-side*1.54,variation=Math.sin(t*.63+y);
+        box(t,.25,verge,3.1,.20,2.36,0x867f70);
+        box(t,.35,verge,2.74,.06,2.02,0x514835);
+        if(batches.has('tree'))put('tree',t,.18,verge,1.08+variation*.14,1.25+variation*.24,1.05,variation>0?0xd9dfb0:0xb0c796,t);
+        if(n!==1)continue;
+        put('pole',t+9,4.36,verge,.145,8.5,.145,iron);
+        beam([t+9,8.26,verge],[t+9,8.96,verge+side*3.4],.15,.15,iron);
+        box(t+9,8.92,verge+side*3.4,.55,.21,1.46,0xcbcbb9);
+      }
     }
   }
   const props={put,box,wall,sign,beam,ground,ribbon,lake,tree,facade,cityWall,roof,panel,towerFaces:cityFaces};

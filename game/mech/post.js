@@ -14,9 +14,9 @@ const MonitorShader = {
     toneMappingExposure: { value: 1 },
     time: { value: 0 },
     res: { value: new THREE.Vector2(1, 1) },
-    vignette: { value: 0.32 },
-    aberration: { value: 0.00045 },
-    grain: { value: 0.014 },
+    vignette: { value: 0.21 },
+    aberration: { value: 0.00018 },
+    grain: { value: 0.009 },
     damage: { value: 0 },      // 受擊雜訊 0..1
     boot: { value: 1 },        // 開機 0..1
     overdrive: { value: 0 },   // 覺醒色調
@@ -55,9 +55,12 @@ const MonitorShader = {
       }
       // 調色：陰影偏青、亮部偏暖
       float l = dot(col, vec3(0.299, 0.587, 0.114));
-      col = mix(col, col * vec3(0.93, 1.0, 1.06), (1.0 - smoothstep(0.0, 0.45, l)) * 0.5);
-      col = mix(col, col * vec3(1.05, 1.0, 0.94), smoothstep(0.5, 1.0, l) * 0.4);
-      col = mix(vec3(l), col, 1.06);
+      float shade = 1.0 - smoothstep(.10,.50,l);
+      float highlight = smoothstep(.51,.98,l);
+      col += vec3(.018,.032,.048)*shade*smoothstep(.0,.11,l);
+      col += vec3(.026,.012,-.014)*highlight*(1.-highlight)*3.;
+      col += .19*(smoothstep(.12,.88,l)-l)*smoothstep(.15,.46,l);
+      col = mix(vec3(dot(col,vec3(.299,.587,.114))),col,1.085);
       // 覺醒：紅色調
       col = mix(col, vec3(l * 1.25, l * 0.35, l * 0.4) + col * 0.35, overdrive * 0.45);
       // 暗角
