@@ -34,7 +34,16 @@ export class HUD {
   }
   title(big, small, t = 4) { this.banner = { big, small, t, T: t }; }
   note(text, color = CY) { this.notes.push({ text, t: 2, color }); if (this.notes.length > 4) this.notes.shift(); }
-  hurt(angle) { this.dmg.push({ a: angle, t: 1.2 }); }
+  hurt(angle, yaw, shield = false) {
+    // InfantryHUD 沿用相對角度與 1.2 秒的弧線提示。
+    if (yaw === undefined) { this.dmg.push({ a: angle, t: 1.2 }); return; }
+    // 存世界方位，鏡頭轉動時同步轉向。相同方向的連擊只更新同一個指示。
+    const bearing = angle - yaw;
+    const old = this.dmg.find(o => Math.cos(bearing - o.a) > .93);
+    if (old) this.dmg.splice(this.dmg.indexOf(old), 1);
+    if (this.dmg.length >= 3) this.dmg.shift();
+    this.dmg.push({ a: bearing, t: .9, shield });
+  }
   // 命中標記：kind＝hit（白）｜armor（冷藍：重裝兵的裝甲擋掉一部分）｜head（琥珀）｜kill（紅、大）；還亮著時不會被比較輕的蓋掉
   marker(kind) { const R = { hit: 0, armor: 1, head: 2, kill: 3 }; if (this.hit > 0.12 && R[this.mk] > R[kind]) return; this.mk = kind; this.hit = kind === 'kill' ? 0.5 : 0.32; }
 
@@ -45,10 +54,14 @@ export class HUD {
     if (!G || !G.playing) { this._subs(dt, W, H); this._banner(dt, W, H); return; }
     const vm = G.vm, P = G.player, cx = W / 2, cy = H / 2;
     this.clearAim = 0;
+    this.inCombat = P.hurtT < 2 || G.t - G.lastHit < 2 || G.t - G.lastShot < 2;
+    for (let i = this.dmg.length - 1; i >= 0; i--) {
+      if ((this.dmg[i].t -= dt) <= 0) this.dmg.splice(i, 1);
+    }
     if(G.ground?.occupied){G.ground.draw(this,W,H);if(this.obj)this._objective(W,H,G);this._radar(W,H,G);this._subs(dt,W,H);this._banner(dt,W,H);this.hit=Math.max(0,this.hit-dt);return;}
     if (G.scout?.active) { this._scout(W, H, G); this.hit = Math.max(0, this.hit - dt); this._radar(W, H, G); this._subs(dt, W, H); this._banner(dt, W, H); return; }
     const reflex = vm.reflexReady && !P.dead && P.sprintK < .35;
-    if (reflex) this.clearAim = Math.min(W,H)*.09;
+    if (reflex || this.inCombat) this.clearAim = Math.min(W,H) * .09;
     // ---- 狙擊鏡
     if (vm.scoped) this._scope(W, H, G);
     // ---- 準心（依散布張開）
@@ -73,24 +86,23 @@ export class HUD {
     }
     // ---- 被打到的敵人頭上的血條
     if (G.enemies) this._bars(dt, W, H, G);
-    // ---- 命中標記：斜的四短線從準心往外彈開，外圈一層深色描邊（亮的背景也看得清楚）
     if (this.hit > 0) {
-      const K = this.mk || 'hit', k = clamp(this.hit / (K === 'kill' ? 0.5 : 0.32), 0, 1), pop = 1 - k;
-      const r = (K === 'kill' ? 11 : K === 'head' ? 10 : 8) + pop * 6, len = K === 'kill' ? 12 : K === 'armor' ? 6 : 9, lw = K === 'kill' ? 3.5 : 2.6;
-      x.globalAlpha = Math.min(1, k * 1.8); x.lineCap = 'round';
-      x.beginPath();
-      for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { x.moveTo(cx + sx * r, cy + sy * r); x.lineTo(cx + sx * (r + len), cy + sy * (r + len)); }
-      x.strokeStyle = 'rgba(0,0,0,0.55)'; x.lineWidth = lw + 2.5; x.stroke();
-      x.strokeStyle = K === 'kill' ? RD : K === 'head' ? AM : K === 'armor' ? '#9ec3dc' : '#fff'; x.lineWidth = lw; x.stroke();
-      x.lineCap = 'butt'; x.globalAlpha = 1;
-      this.hit -= dt;
+      this._confirm(cx, cy);
+      this.hit = Math.max(0, this.hit - dt);
     }
-    // ---- 受擊方向（螢幕中央周圍的紅弧）
-    for (let i = this.dmg.length - 1; i >= 0; i--) {
-      const o = this.dmg[i]; o.t -= dt; if (o.t <= 0) { this.dmg.splice(i, 1); continue; }
-      const a = o.a - Math.PI / 2;
-      x.strokeStyle = `rgba(255,60,50,${clamp(o.t, 0, 1) * 0.85})`; x.lineWidth = 6;
-      x.beginPath(); x.arc(cx, cy, Math.min(W, H) * 0.18, a - 0.35, a + 0.35); x.stroke();
+    // 方位由尖端指示；內圈短線的顏色區分護盾吸收和生命受損。
+    for (const o of this.dmg) {
+      const fade = Math.min(1, o.t * 2.15);
+      const r = Math.min(W, H) * .21 + 13 * (1 - o.t / .9);
+      x.save(); x.translate(cx, cy); x.rotate(o.a + P.yaw);
+      x.globalAlpha = fade;
+      x.beginPath(); x.moveTo(-r * .23, -r + 3); x.lineTo(-8, -r - 3);
+      x.lineTo(0, -r - 9); x.lineTo(8, -r - 3); x.lineTo(r * .23, -r + 3);
+      x.lineTo(0, -r + 1); x.closePath();
+      x.lineWidth = 2; x.strokeStyle = 'rgba(15,4,3,.7)'; x.stroke();
+      x.fillStyle = RD; x.fill();
+      x.fillStyle = o.shield ? CY : '#ffb18b'; x.fillRect(-9, -r + 5, 18, 2);
+      x.restore();
     }
     // ---- 目標標記
     if (this.obj && !vm.scoped) this._objective(W, H, G);
@@ -118,6 +130,7 @@ export class HUD {
       x.fillText(o.text, W - 34, ny); ny += 20; x.globalAlpha = 1; x.textAlign = 'left';
     }
     // ---- 左上：章節與目標文字
+    x.save(); x.shadowColor = 'rgba(0,0,0,.95)'; x.shadowBlur = 4;
     x.textAlign = 'left'; x.textBaseline = 'alphabetic';
     let fieldNoteY = 104;
     if (G.objText) {
@@ -131,11 +144,34 @@ export class HUD {
       }
       fieldNoteY = y;
     }
-    if (G.field) { x.font = `500 15px ${BODY}`; x.fillStyle = '#ceadff'; x.fillText('[M] 戰術地圖 · 自由攻略哨站', 34, fieldNoteY); }
+    if (G.field && !this.inCombat) { x.font = `500 15px ${BODY}`; x.fillStyle = '#ceadff'; x.fillText('[M] 戰術地圖 · 自由攻略哨站', 34, fieldNoteY); }
+    x.restore();
     this._radar(W, H, G);
     G.ground?.draw(this,W,H);
     this._subs(dt, W, H);
     this._banner(dt, W, H);
+  }
+
+  _confirm(cx, cy) {
+    const x = this.x, kind = this.mk, finish = kind === 'kill', armor = kind === 'armor';
+    const t = clamp(this.hit / (finish ? .5 : .32), 0, 1);
+    const r = 7 + (finish ? 5 : 1) + 4 * Math.sin((1 - t) * Math.PI);
+    const size = finish ? 9 : 6;
+    x.save(); x.translate(cx, cy);
+    x.globalAlpha = Math.min(1, t * 2.25);
+    x.beginPath();
+    for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+      x.moveTo(sx * r, sy * r);
+      if (armor) { x.lineTo(sx * (r + size), sy * r); x.lineTo(sx * (r + size), sy * (r - size)); }
+      else {
+        x.lineTo(sx * (r + size), sy * (r + size));
+        if (finish) x.lineTo(sx * (r + size - 5), sy * (r + size));
+      }
+    }
+    x.strokeStyle = 'rgba(5,10,14,.8)'; x.lineWidth = finish ? 5 : 4; x.stroke();
+    x.strokeStyle = finish ? '#ff6351' : kind === 'head' ? AM : armor ? CY : '#fff';
+    x.lineWidth = finish ? 2.8 : 2; x.stroke();
+    x.restore();
   }
 
   _touchVitals(W, H, G) {
@@ -158,31 +194,38 @@ export class HUD {
 
   _vitals(W, H, G) {
     const x = this.x, vm = G.vm, P = G.player;
+    x.save(); x.shadowColor = 'rgba(0,0,0,.9)'; x.shadowBlur = 3;
     // ---- 左下：生命＋護盾
     const bx = 34, by = H - 60, bw = Math.min(260, W * 0.3);
-    x.font = `600 15px ${DISPLAY}`; x.fillStyle = '#9fb4bb'; x.textBaseline = 'alphabetic';
-    x.fillText('SHIELD', bx, by - 26); x.fillText('VITAL', bx, by + 2);
+    x.font = `600 15px ${BODY}`; x.textBaseline = 'alphabetic';
+    x.fillStyle = '#d4e6ec';
+    x.fillText('護盾', bx, by - 26); x.fillText('生命', bx, by + 2);
+    x.shadowBlur = 0;
     this._bar(bx + 52, by - 36, bw, 8, P.shield / 60, CY, 'rgba(127,243,255,0.15)');
     this._bar(bx + 52, by - 8, bw, 12, P.hp / 100, P.hp < 35 ? RD : '#e8f3f6', 'rgba(255,255,255,0.12)');
     // ---- 右下：武器與彈量
     const n = vm.ammo[vm.cur], mag = vm.W.mag;
     const rx = W - 34;
-    x.textAlign = 'right';
+    x.shadowBlur = 3; x.textAlign = 'right';
     x.font = `700 46px ${DISPLAY}`; x.fillStyle = n === 0 ? RD : n <= mag * 0.25 ? AM : '#eef6f8';
     x.fillText(String(n), rx - 70, H - 38);
     x.font = `600 23px ${DISPLAY}`; x.fillStyle = '#8aa3ab'; x.fillText('/ ∞', rx, H - 40);
     x.font = `600 16px ${BODY}`; x.fillStyle = CY;
     x.fillText(vm.reloadT >= 0 ? 'RELOADING…' : vm.W.name, rx, H - 88);
+    x.shadowBlur = 0;
     // 彈匣格
     for (let i = 0; i < mag; i++) { x.fillStyle = i < n ? 'rgba(127,243,255,0.9)' : 'rgba(127,243,255,0.15)'; const w = Math.min(10, 180 / mag - 2); x.fillRect(rx - (mag - i) * (w + 2), H - 30, w, 5); }
     if (vm.reloadT >= 0) { const k = vm.reloadT / vm.W.reload; x.fillStyle = 'rgba(255,179,71,0.9)'; x.fillRect(rx - 180, H - 22, 180 * k, 2); }
+    x.shadowBlur = 3;
     // 武器切換
-    x.font = `600 14px ${BODY}`; x.fillStyle = '#5d7178';
-    x.fillText('[1] 長槍  [2] 手槍  [3] 衝鋒槍 · Q', rx, H - 106);
+    if (!this.inCombat) {
+      x.font = `600 14px ${BODY}`; x.fillStyle = '#c3d3da';
+      x.fillText('[1] 長槍  [2] 手槍  [3] 衝鋒槍 · Q', rx, H - 106);
+    }
     // 手榴彈
     x.font = `600 16px ${BODY}`; x.fillStyle = G.nadeN ? '#b8e07a' : '#5d7178';
-    x.fillText(`[G] 手榴彈 ×${G.nadeN}`, rx, H - 124);
-    x.textAlign = 'left';
+    x.fillText(`[G] 手榴彈 ×${G.nadeN}`, rx, H - (this.inCombat ? 109 : 124));
+    x.restore();
   }
 
   _radar(W, H, G) {
@@ -199,8 +242,10 @@ export class HUD {
     for(const c of G.cleanupTargets||[]){x.globalAlpha=1;const {px,py}=plot(c.p,RD,false,4.5);if(Math.abs(c.altitude)>1.5){x.textAlign='center';x.font=`600 13px ${DISPLAY}`;x.fillText(c.altitude>0?'▲':'▼',px,py-7);}}
     x.globalAlpha=1;const w=G.field?.waypoint();if(w)plot(w.p,'#ceadff',true,5);if(G.scout.active)plot(G.player.pos,CY);x.restore();
     x.fillStyle=CY;x.beginPath();x.moveTo(0,-5);x.lineTo(4,4);x.lineTo(0,2);x.lineTo(-4,4);x.closePath();x.fill();
-    x.shadowColor='rgba(0,0,0,.9)';x.shadowBlur=4;x.textAlign='center';x.font=`500 14px ${BODY}`;x.fillStyle=CY;x.fillText(G.cleanupTargets?.length?`殘敵定位 ${G.cleanupTargets.length} 名 · 90 m`:`已發現 ${G.contacts.items.size} 名 · 90 m`,0,-r-9);x.fillStyle='#c3b99f';x.fillText('黃點：最後目擊',0,r+15);x.fillText(G.cleanupTargets?.length?'紅點：即時位置 ▲高 ▼低':'黃圈：搜索區域',0,r+30);
-    x.textAlign='left';x.fillText(G.scout.destroyed ? `無人機整備 ${Math.ceil(G.scout.cooldown)} 秒` : `[N] 偵察無人機 ${Math.ceil(G.scout.battery/45*100)}%`,-r,r+49);x.restore();
+    x.shadowColor='rgba(0,0,0,.9)';x.shadowBlur=4;x.textAlign='center';x.font=`500 14px ${BODY}`;x.fillStyle=CY;x.fillText(G.cleanupTargets?.length?`殘敵定位 ${G.cleanupTargets.length} 名 · 90 m`:`已發現 ${G.contacts.items.size} 名 · 90 m`,0,-r-9);if (!this.inCombat) {
+      x.fillStyle='#ded6ba';x.fillText('黃點：最後目擊',0,r+15);x.fillText(G.cleanupTargets?.length?'紅點：即時位置 ▲高 ▼低':'黃圈：搜索區域',0,r+30);
+    }
+    x.textAlign='left';x.fillText(G.scout.destroyed ? `無人機整備 ${Math.ceil(G.scout.cooldown)} 秒` : `[N] 偵察無人機 ${Math.ceil(G.scout.battery/45*100)}%`,-r,r+(this.inCombat?20:49));x.restore();
   }
   _scout(W, H, G) {
     const x=this.x,S=G.scout,cx=W/2,cy=H/2;
@@ -211,7 +256,7 @@ export class HUD {
     x.fillText(`耐久 ${Math.ceil(S.hp)} / 45 · 彈藥 ${Math.floor(S.ammo)} / 30`,cx,80);
     x.fillStyle=S.spotted>0?RD:AM;
     if(S.spotted>0||S.exposed>0)x.fillText(S.spotted>0?'敵人已發現・正在反擊':'開火已暴露位置',cx,102);
-    if(this.hit>0){x.strokeStyle=this.mk==='kill'?RD:CY;x.beginPath();for(const [sx,sy] of [[-1,-1],[1,-1],[-1,1],[1,1]]){x.moveTo(cx+sx*5,cy+sy*5);x.lineTo(cx+sx*12,cy+sy*12);}x.stroke();}
+    if (this.hit > 0) this._confirm(cx, cy);
     x.fillStyle='#edf6f8';x.fillText('左鍵開火 · WASD 飛行 · 空白鍵上升 · C 下降 · N 返回',cx,H-52);x.fillStyle=AM;x.fillText('主角留在原地，遭到攻擊會立即切回',cx,H-30);
     x.textAlign='left';x.fillStyle='#edf6f8';x.fillText(`主角生命 ${Math.ceil(G.player.hp)} · 護盾 ${Math.ceil(G.player.shield)}`,34,40);x.restore();
   }

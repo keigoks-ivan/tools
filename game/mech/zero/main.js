@@ -163,7 +163,7 @@ if (q.has('mute') && audio.setVolume) audio.setVolume(0);
 const hud = new HUD($('hud'), camera);
 const input = new Input(canvas);
 const player = new Pilot(solid);
-const vm = new ViewModel(kit, vScene, audio, fx);
+const vm = new ViewModel(kit, vScene, audio, fx, { viewCamera: vCam });
 
 // ---- 機庫裡的蒼焰（靜止、面向南）＋圍牆外走過的獵犬機
 const hero = new Mech('hero', 'hero');
@@ -189,7 +189,7 @@ const G = {
   // 偵察與玩家射擊共用實際形狀判定，避免車框、護欄缺口被外接盒誤擋。
   reconSees(a, b) { const d = b.clone().sub(a), L = d.length(); return L < .05 || !shotRay(a, d.divideScalar(L), L - .05); },
   playerEye: new THREE.Vector3(), aimDir: new THREE.Vector3(0, 0, 1), ads: 0, diff: { acc: 1, dmg: 1 }, bolts: [], grenades: [], nadeN: 3, loot: [],
-  chapterTag: '', objText: '', objSub: '', lastHit: -99, scopeRange: 0, stats: { shots: 0, hits: 0, kills: 0, heads: 0, taken: 0, time: 0 },
+  chapterTag: '', objText: '', objSub: '', lastHit: -99, lastShot: -99, scopeRange: 0, stats: { shots: 0, hits: 0, kills: 0, heads: 0, taken: 0, time: 0 },
   // 同時最多四名開火；其餘包抄、換位或等待射界。
   canShoot(e) { let n = 0; for (const o of G.enemies) if (o !== e && !o.dead && o.burst > 0 && (o.sees || o.scoutSeen) && (!o.s || o.s.mode === 'aim')) n++; return n < 4; },
   // 敵人丟手榴彈：拋物線丟到目標附近（落點有一點誤差），撞牆撞地會彈，2.6 秒後爆炸
@@ -207,7 +207,7 @@ const G = {
     G.grenades.push({ p: m.position, vel, t: 0, fuse, m, lamp, landed: false, landT: 0, warned: false, owner, mine });
   },
   bolt(p, d, speed, dmg, owner) {
-    G.bolts.push({ p: p.clone(), dir: d.clone(), speed, dmg, owner, len: Math.min(2.2, speed * 0.028), w: owner && owner.type === 'sniper' ? 0.05 : 0.035, c: [4, 0.45, 0.25], life: 3, whiz: false });
+    G.bolts.push({ p: p.clone(), dir: d.clone(), speed, dmg, owner, len: Math.min(1.85, speed * .024), w: owner && owner.type === 'sniper' ? .037 : .024, c: [4.8, .89, .22], life: 3, whiz: false });
   },
   // 範圍傷害（無人機墜毀）
   splash(p, r, dmg) {
@@ -334,6 +334,10 @@ function updateGrenades(dt) {
 }
 function clearEnemies() {
   G.scout?.reset(); G.contacts?.reset();
+  G.lastShot = G.lastHit = -99;
+  hud.dmg.length = 0; hud.hit = 0; dmgFlash = shakeK = 0;
+  post.u.damage.value = post.u.danger.value = 0;
+  fx.clear();
   for(const a of active)a.operation?.dispose();
   for(const o of rescuedCrew)o.dispose();rescuedCrew.length=0;
   for (const e of G.enemies) e.dispose();
@@ -543,7 +547,7 @@ const toCockpit = () => { G.objText = '爬上維修架，進入駕駛艙'; hud.o
 function startChapter(n, announce = true) {
   if ($('tScout')) $('tScout').style.display = '';
   pickedItems.clear();
-  clearEnemies(); fx.clear(); D.clear(); active = [];
+  clearEnemies(); D.clear(); active = [];
   chapter = n;
   const C = S.CHAPTERS[n - 1];
   done.clear();
@@ -743,8 +747,10 @@ function playerShoot(shot) {
   for (const e of G.enemies) { const h = e.hitTest(eye, d, maxT); if (h) { maxT = h.t; target = e; part = h.part; } }
   const end = eye.clone().addScaledVector(d, maxT);
   const muzzle = vm.muzzleWorld(camera);
-  if (shot.weapon === 'rifle') { fx.beam(muzzle, end, 'rifle'); fx.muzzle(muzzle, d, [0.6, 2.6, 4.2], true); }
-  else { pistolBolts.push({ p: muzzle.clone(), dir: end.clone().sub(muzzle).normalize(), to: end.clone(), speed: 240, len: 0.8, w: 0.022, c: [0.5, 2.2, 3.8] }); fx.muzzle(muzzle, d, [0.5, 2.2, 3.8]); }
+  G.lastShot = G.t;
+  const bigFlash = shot.weapon === 'rifle';
+  fx.beam(muzzle, end, shot.weapon);
+  if (!vm.scoped) fx.muzzle(muzzle, _w.subVectors(end, muzzle).normalize(), bigFlash ? [.6, 2.6, 4.2] : [.5, 2.2, 3.8], bigFlash);
   G.stats.shots++;
   if (target) {
     G.contacts.reveal(target, G.contacts.now);
@@ -780,6 +786,8 @@ function scoutShoot(shot) {
   for (const e of G.enemies) { const h = e.hitTest(from, d, maxT); if (h) { maxT = h.t; target = e; part = h.part; } }
   const end = from.clone().addScaledVector(d, maxT);
   fx.beam(from, end, 'drone'); fx.muzzle(from, d, [.5, 2.2, 3.8]); audio.enemyShot(from, 'drone'); G.stats.shots++;
+  // 先傳播有誤差的聽覺情報，避免它覆蓋中彈者取得的無人機位置。
+  hearNoise(G, G.scout.pos, 45, .8);
   if (target) {
     const dmg = part === 'head' ? shot.head : part === 'limb' ? shot.limb : shot.dmg;
     const armored = target.T?.armor && part !== 'head', killed = target.damage(dmg, d.clone(), part, G.scout.pos);
@@ -792,7 +800,6 @@ function scoutShoot(shot) {
     fx.impact(end, wh.n, /metal|rust|corr/.test(wh.mat) ? 'metal' : 'concrete', [1, 1.8, 3], .6);
     if (wh.b?.obj) D.hit(wh.b.obj, shot.dmg, end, d); else D.wall(end, wh.n, wh.mat, shot.dmg);
   }
-  hearNoise(G, G.scout.pos, 45, .8);
 }
 function vehicleShoot(shot) {
   const {origin:from,direction:d,damage:dmg,range}=shot,wh=shotRay(from,d,range);
@@ -803,17 +810,11 @@ function vehicleShoot(shot) {
   else if(wh){fx.impact(end,wh.n,/metal|rust|corr/.test(wh.mat)?'metal':'concrete',[2,1.3,.6],.7);if(wh.b?.obj)D.hit(wh.b.obj,dmg,end,d);else D.wall(end,wh.n,wh.mat,dmg);}
   hearNoise(G,from,80,1);
 }
-const pistolBolts = [];
 
 // 敵人光彈：移動、撞牆、打到玩家、擦身而過
 function updateBolts(dt) {
   const eye = G.playerEye, foot = player.pos;
   fx.bolts.length = 0;
-  for (let i = pistolBolts.length - 1; i >= 0; i--) {
-    const b = pistolBolts[i], step = b.speed * dt;
-    if (step >= b.p.distanceTo(b.to)) { pistolBolts.splice(i, 1); continue; }
-    b.p.addScaledVector(b.dir, step); fx.bolts.push(b);
-  }
   for (let i = G.bolts.length - 1; i >= 0; i--) {
     const b = G.bolts[i];
     b.life -= dt;
@@ -877,7 +878,7 @@ function hurtPlayer(dmg, from) {
   const hpDmg = player.damage(dmg);
   G.stats.taken += dmg;
   const a = -wrap(Math.atan2(from.x - player.pos.x, from.z - player.pos.z) - player.yaw);
-  hud.hurt(a);
+  hud.hurt(a, player.yaw, hpDmg <= 0);
   dmgFlash = Math.min(1, dmgFlash + dmg / 30 + (hpDmg > 0 ? 0.2 : 0));
   audio.hurt(clamp(dmg / 20, 0.2, 1), Math.sin(a));
   shake(0.15);
@@ -1318,7 +1319,6 @@ function frame(now = performance.now()) {
   } else if (player.dead) { vm.holder.visible = false; vm.arms.root.visible = false; }
   // 視角場景的光：在陰影裡嗎（往太陽方向打一條線）
   const inShade = !!solid.ray(G.playerEye, world.lightDir, 80);
-  vm.light(camera, world.lightDir, null, inShade, dt);
   G.ground.cameraOverride();
   if (G.scout.active) {
     G.scout.camera(camera); vm.holder.visible = false; vm.arms.root.visible = false; vm.scoped = false; vm.ads = 0;
@@ -1357,6 +1357,7 @@ function frame(now = performance.now()) {
   world.followShadow(camera.position);
   world.update(dt);
   fx.update(dt, true);
+  vm.light(camera, world.lightDir, null, inShade, dt);
   post.render(clock.elapsedTime);
   G.contacts.update(dt, G, camera);
   hud.draw(dt, G);

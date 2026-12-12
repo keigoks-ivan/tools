@@ -60,7 +60,31 @@ export function buildMap(scene, mats, solid, PL, A, world) {
         float tyre=max(roadH*portLine(abs(abs(vPort.y+120.0)-3.2),.55),roadV*portLine(abs(abs(vPort.x-360.0)-3.2),.55));
         tyre=max(tyre,max(roadExit*portLine(abs(abs(vPort.x-600.0)-3.2),.55),roadCross*portLine(abs(abs(vPort.y-120.0)-3.2),.55)));
         float damp=portRoad*smoothstep(.18,.73,sin(vPort.x*.23+sin(vPort.y*.19))*cos(vPort.y*.13)+sampledDiffuseColor.g);
+        // 裝卸坪與露天通道留有碎水膜，室內地板仍乾燥。沿用既有掃描與風化雜訊。
+        float yard=max(customsApron,portRange(vPort.x,-220.,-149.)*portRange(vPort.y,-130.,-78.));
+        yard=max(yard,portRange(vPort.x,-113.,-95.)*portRange(vPort.y,-128.,-80.));
+        yard=max(yard,portRange(vPort.x,-109.,80.)*portRange(vPort.y,-79.,52.)*
+          (1.-portRange(vPort.x,10.,36.)*portRange(vPort.y,-51.,-23.)));
+        vec3 film=texture2D(grimeMap,vPort*.024).rgb;
+        float water=yard*smoothstep(.435,.59,film.r*.65+film.b*.35+sampledDiffuseColor.r*.24);
         diffuseColor.rgb*=1.0-tyre*.16-damp*.20;
+        diffuseColor.rgb*=mix(vec3(1.),vec3(.44,.51,.58)*(1.-.50*water),yard);
+        // 通訊室高窗倒影。把視線鏡射回西牆，再用水面紋理打散窗格。
+        vec3 reflected=vec3(0.);
+        if(water>.001 && vPort.x< -149. && cameraPosition.x<vPort.x){
+          float t=(-149.-vPort.x)/max(vPort.x-cameraPosition.x,.001);
+          vec2 hit=vec2(vPort.y+(vPort.y-cameraPosition.z)*t,cameraPosition.y*t)+(film.gb-.5)*vec2(1.1,4.2)+vec2(0.,(sampledDiffuseColor.g-.25)*3.8);
+          float span=abs(hit.x+100.);
+          float row=max(portRange(span,7.,10.95),portRange(span,17.,20.95))*portRange(hit.y,3.3,5.4);
+          float broken=smoothstep(.25,.64,film.b+.12*film.r+.25*sampledDiffuseColor.g);
+          float pane=.5+.5*smoothstep(.0,.12,abs(mod(span-7.,.78)-.39));
+          reflected=vec3(.37,.17,.058)*water*row*broken*pane;
+        }
+        // 沿裝卸坪兩側標記舊引導線，積水與磨損打散漆面。
+        float lane=portLine(abs(abs(vPort.y+100.)-5.4),.075)*portRange(vPort.x,-205.,-149.);
+        float internal=portLine(abs(abs(vPort.x+180.)-5.4),.08)*portRange(vPort.y,-205.,-130.);
+        float wear=smoothstep(.27,.68,film.b+sampledDiffuseColor.r*.5);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.45,.28,.085),.8*wear*max(lane,internal));
         // 岸邊長排水溝與鋼格柵；以實際尺寸繪製，遠處由導數抗鋸齒。
         float drain=portLine(abs(vPort.x-623.0),.22);
         float grate=portLine(abs(mod(vPort.y,.32)-.16),.025);
@@ -73,12 +97,26 @@ export function buildMap(scene, mats, solid, PL, A, world) {
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         roughnessFactor=mix(roughnessFactor,.91-.33*damp-.1*tyre,portRoad);
         roughnessFactor=mix(roughnessFactor,.83,footPaving);
-        roughnessFactor=mix(roughnessFactor,.82,paint);`)
+        roughnessFactor=mix(roughnessFactor,.82,paint);
+        roughnessFactor=mix(roughnessFactor,.32,water);`)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=reflected;')
+      .replace('#include <opaque_fragment>', 'outgoingLight-=reflectedLight.directSpecular*yard*.84;\n#include <opaque_fragment>')
       .replace('vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;', `vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;
-        mapN=mix(mapN,(texture2D(portAsphaltN,vPort/2.8).xyz*2.0-1.0)*vec3(.2,.2,1.0),portRoad);mapN.xy*=mix(1.0,.14,footPaving);`);
+        mapN=mix(mapN,(texture2D(portAsphaltN,vPort/2.8).xyz*2.0-1.0)*vec3(.2,.2,1.0),portRoad);mapN.xy*=mix(1.0,.14,max(footPaving,water));`);
   };
-  ground.customProgramCacheKey = () => 'harbor-ground-v5';
+  ground.customProgramCacheKey = () => 'harbor-ground-v6';
   mats = { ...mats, portGround: ground, portGlass: streetGlassMaterial() };
+  // 工業燈與窗格共用玻璃桶，以 HDR 頂點色標記實際發光的燈片。
+  const compileGlass=mats.portGlass.onBeforeCompile;
+  mats.portGlass.onBeforeCompile=sh=>{
+    compileGlass(sh);
+    sh.fragmentShader=sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      if(max(vColor.r,vColor.b)>2.){
+        float transmission=.72+.19*sgRear+.09*sgSlat;
+        totalEmissiveRadiance+=vColor.rgb*transmission*mix(.32,.84,smoothstep(4.,9.,vColor.r));
+      }`);
+  };
+  mats.portGlass.customProgramCacheKey=()=> 'port-glass-worklights-v1';
   // 貨櫃、起重機與屋面是塗裝鋼材：漆面使用非金屬反射，保留原掃描與風化。
   for (const key of ['metal', 'corr', 'rust']) {
     const original = mats[key], painted = original.clone();
@@ -129,6 +167,7 @@ export function buildMap(scene, mats, solid, PL, A, world) {
         const pts = [[xa, h, z], [xb, h, z], [xb, yb, z], [xa, ya, z]];
         if (n < 0) pts.reverse();
         b.B.corr.quad(...pts, [0, 0, n], [1, 1, 1, 1], null, metal);
+        if(x0<100)b.B.corr.quad(...pts.reverse(), [0,0,-n], [.7,.7,.7,.7],null,metal);
       }
       for (const z of [z0, z1]) beam([xa, ya - .15, z], [xb, yb - .15, z], .12);
     }
@@ -167,6 +206,7 @@ export function buildMap(scene, mats, solid, PL, A, world) {
       for(const [z,n] of [[z0,-1],[z1,1]]) {
         const p=[[x0,h,z],[x1,h,z],[midX,h+rise,z],[midX,h+rise,z]];if(n<0)p.reverse();
         b.B.brick.quad(...p,[0,0,n],[1,1,1,1]);
+        b.B.brick.quad(...p.reverse(),[0,0,-n],[.7,.7,.7,.7]);
         for(let x=x0+2;x<x1;x+=6)if(Math.abs(x-midX)>door+.3) {
           box('brick',x-.18,x+.18,0,h,z-.18,z+.18,{solid:false});
           box('concrete',x-.22,x+.22,h-.22,h,z-.24,z+.24,{solid:false});
@@ -193,10 +233,12 @@ export function buildMap(scene, mats, solid, PL, A, world) {
         harborWindow(portArt,x+2,z,{ry:z<midZ?Math.PI:0,base:wy-.2,spring:wy+1.1,radius:1.1});
         continue;
       }
-      b.deco('portGlass', x, x + 4, wy, wy + wh, z - .025, z + .025);
-      for (const xx of [x, x + 2, x + 4]) b.deco('metal', xx - .05, xx + .05, wy - .07, wy + wh + .07, z - .06, z + .06, { tint: metal });
-      for (const y of [wy, wy + wh / 2, wy + wh]) b.deco('metal', x - .07, x + 4.07, y - .05, y + .05, z - .06, z + .06, { tint: metal });
-      b.deco('concrete', x - .12, x + 4.12, wy - .12, wy - .04, z - .16, z + .16);
+      // 省下嵌入牆內與被交叉窗框包住的面，留給通訊室設備。
+      const back=z<midZ?'pz':'nz';
+      b.deco('portGlass', x, x + 4, wy, wy + wh, z - .025, z + .025,{skip:'px nx py ny '+back});
+      for (const xx of [x, x + 2, x + 4]) b.deco('metal', xx - .05, xx + .05, wy - .07, wy + wh + .07, z - .06, z + .06, { tint: metal, skip:'py ny '+back });
+      for (const y of [wy, wy + wh / 2, wy + wh]) b.deco('metal', x - .07, x + 4.07, y - .05, y + .05, z - .06, z + .06, { tint: metal, skip:'px nx '+back });
+      b.deco('concrete', x - .12, x + 4.12, wy - .12, wy - .04, z - .16, z + .16, { skip:back });
     }
     for (let z = z0 + 4; z < z1 - 4; z += 8) {
       const x = midX, y = h + rise;
@@ -204,10 +246,10 @@ export function buildMap(scene, mats, solid, PL, A, world) {
       for (const xx of [x - 3, x, x + 3]) b.deco('metal', xx - .06, xx + .06, y + .02, y + .1, z - .1, z + 2.1, { tint: metal });
     }
   }
-  function container(x, z, tint, y = 0, length = 12.2) {
-    box('corr', x - 1.22, x + 1.22, y, y + 2.6, z - length / 2, z + length / 2, { tint, skip:'ny' });
+  function container(x, z, tint, y = 0, length = 12.2, covered = false) {
+    box('corr', x - 1.22, x + 1.22, y, y + 2.6, z - length / 2, z + length / 2, { tint, skip:covered?'ny py':'ny' });
     for (const dx of [-1.19, 1.19]) for (const dz of [-length / 2, length / 2])
-      box('metal', x + dx - .045, x + dx + .045, y, y + 2.64, z + dz - .08, z + dz + .08, { tint: metal, skip: 'ny ' + (dx < 0 ? 'px' : 'nx') + ' ' + (dz < 0 ? 'pz' : 'nz') });
+      box('metal', x + dx - .045, x + dx + .045, y, y + 2.64, z + dz - .08, z + dz + .08, { tint: metal, skip: (covered?'py ny ':'ny ') + (dx < 0 ? 'px' : 'nx') + ' ' + (dz < 0 ? 'pz' : 'nz') });
     // 門鎖用四面鋼條，省下小圓柱端蓋與背面，把幾何留給近景作業設備。
     for (const dx of [-.7, .7]) b.deco('metal', x + dx - .025, x + dx + .025, y + .2, y + 2.4, z + length / 2 + .01, z + length / 2 + .06, { tint: metal, skip: 'nz ny py' });
     box('metal', x - 1.2, x + 1.2, y + 2.55, y + 2.65, z - length / 2, z - length / 2 + .12, { tint: metal, skip: 'ny' });
@@ -442,8 +484,9 @@ export function buildMap(scene, mats, solid, PL, A, world) {
     };
     material.customProgramCacheKey = () => 'lastline-coast-v2'; material.needsUpdate = true;
     scene.fog.color.setRGB(.39, .47, .52); scene.fog.density = .0003;
-    world.sun.color.setRGB(1, .95, .86); world.sun.intensity = 3.1;
-    world.hemi.color.setRGB(.48, .56, .65); world.hemi.intensity = .38;
+    world.sun.color.setRGB(1, .85, .67); world.sun.intensity = 2.25;
+    world.skyDome.material.uniforms.gain.value *= .39;
+    world.hemi.color.setRGB(.44, .57, .74); world.hemi.intensity = .68;
     scene.environmentIntensity = .7;
     world.skyDome.material.uniforms.fogCol.value.copy(scene.fog.color);
     world.buildKobeBackdrop({harbor:true});
@@ -502,6 +545,142 @@ export function buildMap(scene, mats, solid, PL, A, world) {
       box('rust', x + dx - .20, x + dx + .20, 1.28, 1.34, -123.19, -122.89, { tint: [.7, .51, .23], solid: false });
   }
   shed(-149, -113, -122, -78, 6.2, 'x', 1.8);
+  // 通訊室屋頂的分瓣反射面、背肋和饋源架。兩座天線都併入既有靜態材質。
+  const oxide=[.25,.33,.37], slate=[.07,.095,.12], ivory=[.63,.70,.72];
+  const amber=[6.3,2.7,.74], pearl=[3.7,5.8,6.4], redBeacon=[14,.32,.09];
+  const lightPanel=(x,y,z,w,h,d,tint,skip='')=>b.deco('portGlass',x-w/2,x+w/2,y,y+h,z-d/2,z+d/2,{tint,skip});
+  function relayDish(x,z,y,r,yaw,tilt,sectors) {
+    const pivot=new THREE.Vector3(x,y,z);
+    const axis=new THREE.Quaternion().setFromEuler(new THREE.Euler(tilt,yaw,0,'YXZ'));
+    const point=(angle,t,offset=0)=>new THREE.Vector3(Math.cos(angle)*t,.235*t*t+offset,Math.sin(angle)*t)
+      .multiplyScalar(r).applyQuaternion(axis).add(pivot).toArray();
+    const step=2*Math.PI/sectors;
+    for(let i=0;i<sectors;i++){
+      const a=i*step,c=a+step;
+      for(let j=0;j<4;j++){
+        const t=j/4,u=(j+1)/4;
+        const tint=i%4 ? ivory:[.54,.60,.63];
+        portArt.face(point(c,u),point(a,u),point(a,t),point(c,t),tint);
+        portArt.face(point(a,u,-.025),point(c,u,-.025),point(c,t,-.025),point(a,t,-.025),oxide);
+      }
+      portArt.face(point(a,1),point(c,1),point(c,1,-.025),point(a,1,-.025),slate);
+      if(i%2===0){
+        const joint=point(a,.56,-.053);
+        beam(point(a,.17,-.12),joint,r*.013,'metal',oxide);
+        beam(joint,point(a,.97,-.031),r*.013,'metal',oxide);
+      }
+      if(i%(sectors/3)===0)beam(point(a,.80),point(0,0,.84),r*.009,'landmarkPaint',slate);
+    }
+    beam(point(0,0,-.14),point(0,0,.03),r*.12,'metal',slate);
+    beam(point(0,0,.72),point(0,0,.86),r*.055,'metal',oxide);
+    lightPanel(...point(0,0,.86),.18,.2,.18,redBeacon);
+    pipe(x,7.2,z,r*.225,y-7.2,'metal',oxide);
+    for (const h of [8.2,y-2.5,y-1.1])pipe(x,h,z,r*.26,.22,'metal',slate);
+    for(const s of [-1,1]){
+      beam([x+s*r*.45,7,z],[x+s*r*.10,y-1,z],.19,'metal',oxide);
+      beam([x,7,z+s*r*.38],[x,y-1,z+s*r*.11],.16,'metal',oxide);
+    }
+  }
+  relayDish(-141,-102,15.5,8.4,-1.82,.73,30);
+  relayDish(-134,-117,12.5,4.8,-2.84,.98,18);
+
+  // 鉚接格構塔與懸垂電纜，最低點在屋脊以上。
+  function radioMast(x,z,base,h) {
+    const leg=(i,j)=>[x+Math.cos(i*2.0944)*(1.2-j*.14),base+h*j/6,z+Math.sin(i*2.0944)*(1.2-j*.14)];
+    for(let i=0;i<3;i++){
+      beam(leg(i,0),leg(i,6),.073,'metal',oxide);
+      for(let j=0;j<6;j++){
+        beam(leg(i,j),leg((i+1)%3,j),.044,'metal',oxide);
+        beam(leg(i,j+(j%2)),leg((i+1)%3,j+1-(j%2)),.041,'metal',oxide);
+      }
+    }
+    beam([x,base+h-.5,z],[x,base+h+2.1,z],.078);
+    lightPanel(x,base+h+2,z,.24,.28,.24,redBeacon);
+    for(const dh of [1.2,3.4])detail(x,base+h-dh,z,.75,.16,.75,ivory);
+  }
+  radioMast(-144,-114,7,18);
+  radioMast(-132,-86,7,21);
+  radioMast(-193,-201,8.5,13);
+  function cables(start,end,sag) {
+    const wire=(t,i)=>[start[0]+t*(end[0]-start[0]),start[1]+(end[1]-start[1])*t-4*t*(1-t)*(sag+.43*i)-i*.23,start[2]+(end[2]-start[2])*t];
+    for(let i=0;i<3;i++)for(let k=0;k<8;k++)beam(wire(k/8,i),wire((k+1)/8,i),i===0?.056:.033,'landmarkPaint',slate);
+  }
+  cables([-183,10,-130],[-144,15,-114],2.8);
+  cables([-154,8,-130],[-144,17,-114],1.3);
+  cables([-144,11,-114],[-132,12,-86],1.3);
+  cables([-193,14,-201],[-155,8,-205],1.95);
+
+  // 倉庫西面的透光毛玻璃、鋼製遮雨板與分色管線。
+  function dockFace(x,z,cold) {
+    for(const side of [-1,1]){
+      const base=z+side*14;
+      b.deco('corr',x-.058,x,2.85,5.95,base-7.85,base+7.85,{tint:oxide,skip:'py ny px'});
+      for(let k=-1;k<=1;k++){
+        const center=base+k*5;
+        detail(x-.14,3.18,center,.32,.13,4.12,oxide);
+        for(let i=0;i<5;i++)for(let row=0;row<2;row++){
+          const bright=(k!==0||cold) && !(i===3 && k===side);
+          const power=bright ? .86+.13*Math.sin(i+k*3+row*4) : .04;
+          lightPanel(x-.085,3.36+row*.95,center-1.56+i*.78,.055,.87,.7,
+            (cold?pearl:[4.4,2.4,1.0]).map(c=>c*power),'px py ny pz nz');
+        }
+        detail(x-.21,5.35,center,.47,.14,4.16,slate);
+      }
+      for(let i=0;i<=3;i++)detail(x-.1,.08,base-7.55+i*5,.25,5.95,.21,oxide);
+      for(const [y,col] of [[1.32,[.72,.27,.11]],[1.87,[.27,.48,.51]]]){
+        const p=[x-.28,y,base-7.55],q=[x-.28,y,base+7.55];
+        beam(p,q,.164,'landmarkPaint',col);
+        for(const dz of [-7.42,-3.7,0,3.7,7.42])beam([p[0],y,base+dz-.082],[p[0],y,base+dz+.082],.202,'metal',oxide);
+      }
+    }
+    detail(x-.6,5.38,z,1.45,.21,12.82,oxide);
+    for(const side of [-1,1]){
+      const zz=z+side*5.8;
+      beam([x,6,zz],[x-1.27,5.54,zz],.045);
+      detail(x-.22,4.6,zz,.55,.25,1.58,slate);
+      lightPanel(x-.51,4.61,zz,.06,.19,1.39,side>0?pearl:amber);
+    }
+    for(const side of [-1,1])M.lights.push({p:V(x-1.5,z+side*5.8,4.52),c:side===1?0xa0e7ff:0xffa04c,i:62,d:13});
+  }
+  dockFace(-149,-100,false);
+  dockFace(-95,-104,true);
+  // 冷藏站的吊燈照亮中央過道。
+  for(const x of [-88,-77,-66,-55,-44]){
+    beam([x,7.7,-104],[x,6.55,-104],.035);
+    detail(x,6.5,-104,.36,.13,2.2,slate);
+    lightPanel(x,6.44,-104,.32,.06,2.1,pearl,'py');
+  }
+  M.lights.push({p:V(-88,-104,6.35),c:0xd5f0ff,i:166,d:16});
+  for(const z of [-205,-130]){
+    const side=z===-205?-1:1;
+    for(const x of [-186.5,-173.5]){
+      detail(x,3.60,z+side*.35,1.96,.34,.82,slate);
+      lightPanel(x,3.61,z+side*.8,1.75,.23,.13,x< -180?pearl:amber);
+      M.lights.push({p:V(x,z+side*1.1,3.46),c:x< -180?0xbae9ff:0xffa450,i:69,d:12});
+    }
+    for(const dx of [-1,1])for(let i=0;i<2;i++){
+      const y=1.13+i*.57;
+      for(const part of [1,-1]){
+        const zz=z+part*.42;
+        beam([-180+dx*6.65,y,zz],[-180+dx*27.9,y,zz],.153,'landmarkPaint',i?oxide:[.59,.22,.12]);
+        for(let k=7;k<28;k+=4){
+          const x=-180+dx*k;
+          beam([x-.14,y,zz],[x+.14,y,zz],.196,'metal',oxide);
+        }
+      }
+    }
+  }
+  for(const z of [-191,-179,-143]){
+    M.lights.push({p:V(-180,z,6.5),c:z===-179?0xffbb76:0xb9ddfa,i:128,d:16});
+  }
+  // 倉內高窗反射工作燈，給側翼巡邏留出明暗層次。
+  for(const side of [-1,1])for(const z of [-191,-179,-167,-155,-143]){
+    const x=side>0?-152.5:-207.5;
+    for(let i=0;i<6;i++)lightPanel(x,5.63,z+i-2.5,.05,1.2,.9,
+      z===-155||z===-191?[2.9,1.74,.86]:[.94,1.67,2.1],
+      'py ny pz nz '+(side>0?'px':'nx'));
+    detail(x-side*.11,5.45,z,.24,.18,6.25,oxide);
+  }
   // 西翼拘留室與臨時救護站有自己的門路，任務不靠站在空地上讀文字。
   shed(-222,-210,-184,-153,5.2,'z',1.6);
   shed(-140,-116,-56,-34,3.6,'z',.8);
@@ -523,10 +702,10 @@ export function buildMap(scene, mats, solid, PL, A, world) {
   for (const z of [-191, -179, -167, -155, -143]) {
     beam([-207,7.7,z],[-153,7.7,z],.11);
     beam([-207,7.7,z],[-180,10.7,z],.07); beam([-180,10.7,z],[-153,7.7,z],.07);
-    for (const x of [-194,-166]) {
+    for (const x of [-194,-180,-166]) {
       beam([x,7.7,z],[x,6.9,z],.018);
       b.deco('metal',x-.65,x+.65,6.79,6.93,z-.11,z+.11,{tint:[.65,.67,.63]});
-      b.B.portGlass.quad([x-.6,6.78,z-.08],[x+.6,6.78,z-.08],[x+.6,6.78,z+.08],[x-.6,6.78,z+.08],[0,-1,0],[1,1,1,1],null,[1.8,1.9,1.7]);
+      b.B.portGlass.quad([x-.6,6.78,z-.08],[x+.6,6.78,z-.08],[x+.6,6.78,z+.08],[x-.6,6.78,z+.08],[0,-1,0],[1,1,1,1],null,[3.3,4.5,5.1]);
     }
   }
   for (const z of [-190,-174,-158,-142]) {
@@ -660,7 +839,7 @@ export function buildMap(scene, mats, solid, PL, A, world) {
   const colors = [paint, [.53, .28, .22], [.52, .53, .43], [.27, .35, .44]];
   for (const x0 of [230, 420]) for (let row = 0; row < 5; row++) for (let col = 0; col < 18; col++) {
     const x = x0 + col * 5, z = -53 + row * 26;
-    for (let level = 0; level < 1 + (row + col) % 3; level++) container(x, z, colors[(row + col) % colors.length], level * 2.6);
+    for (let level = 0; level < 1 + (row + col) % 3; level++) container(x, z, colors[(row + col) % colors.length], level * 2.6, 12.2, level < (row + col) % 3);
   }
   for (const z of [-210, -60, 15, 75, 175]) for (let j = 0; j < 4; j++) {
     container(555 + j * 5, z, colors[j], 0); if (j % 2) container(555 + j * 5, z, colors[j], 2.6);

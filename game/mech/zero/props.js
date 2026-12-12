@@ -310,13 +310,18 @@ export function smokePlumes(list) {
 // ---------------------------------------------------------------- 積水（深色、光滑，反射天空）
 export function puddleMat() {
   if (cache.pm) return cache.pm;
-  const c = document.createElement('canvas'); c.width = c.height = 128;
-  const x = c.getContext('2d');
-  const g = x.createRadialGradient(64, 64, 10, 64, 64, 62);
-  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.7, 'rgba(255,255,255,0.8)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-  x.fillStyle = g; x.fillRect(0, 0, 128, 128);
-  const t = new THREE.CanvasTexture(c);
-  return (cache.pm = new THREE.MeshStandardMaterial({ color: 0x0c0d0e, roughness: 0.05, metalness: 0.0, alphaMap: t, transparent: true, depthWrite: false, envMapIntensity: 0.75, polygonOffset: true, polygonOffsetFactor: -2 }));   // 反光壓低：黃昏的積水不該像一面白鏡子
+  const m = new THREE.MeshStandardMaterial({ color: 0x1b2630, roughness: .13, metalness: 0, alphaMap: grimeTex(), transparent: true, depthWrite: false, envMapIntensity: .62, polygonOffset: true, polygonOffsetFactor: -2 });
+  // 以濕地邊界、碎水窪和毛細水痕打散輪廓，沿用污漬圖，毋須獨立水面反射。
+  m.onBeforeCompile = sh => {
+    sh.fragmentShader=sh.fragmentShader.replace('#include <alphamap_fragment>', `
+      vec2 basin = vAlphaMapUv * 2.0 - 1.0;
+      vec3 gravel = texture2D(alphaMap, vAlphaMapUv * .42).rgb;
+      float water = .58 - dot(basin,basin) + (gravel.r-.5)*1.12 + (gravel.b-.5)*.83;
+      diffuseColor.a *= smoothstep(.0,.085,water)*(.42+.5*gravel.b)*(1.-smoothstep(.8,1.,max(abs(basin.x),abs(basin.y))));
+    `).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      roughnessFactor += .23*(1.-smoothstep(.02,.19,water))+.08*gravel.g;`);
+  };
+  return (cache.pm = m);
 }
 
 // ---------------------------------------------------------------- 水泥碎塊：扭曲的多面體（不是方塊），幾種形狀輪流用

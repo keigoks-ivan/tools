@@ -364,11 +364,19 @@ export function makeSMG() {
   P.metal.push(cylZ(.014,.014,.025,.596,20));
   bore(P,.02,.011,.625,.665);
   for(const side of [-1,1]) for(let j=0;j<2;j++) P.dark.push(box(.001,.009,.006,side*.02,0,.638+j*.015));
-  P.metal.push(box(0.023, 0.008, 0.27, 0, 0.072, 0.31));
+  // 連續的斜面外殼補齊第一人稱視角能透視到背景的縫隙。
+  P.accent.push(prism([[.17,.061],[.17,.071],[.425,.071],[.459,.057],[.448,.051],[.30,.051]],.037,.0015));
+  P.metal.push(rbox(.026,.009,.27,.0015,0,.072,.31));
+  for(const side of [-1,1]){
+    P.glow.push(box(.001,.003,.051,side*.020,.064,.369));
+    P.red.push(rbox(.004,.012,.059,.001,side*.021,.062,.207));
+  }
   for (let i = 0; i < 13; i++) P.metal.push(box(0.027, 0.004, 0.008, 0, 0.078, 0.188 + i * 0.019));
   // 開放式反射瞄具：中央通透，瞄點由 HUD 對準實際射線，不再疊三個發光準星。
   const SY = .122;
-  P.dark.push(rbox(.043,.013,.05,.002,0,.087,.27));
+  P.dark.push(rbox(.046,.019,.057,.002,0,.087,.27));
+  P.metal.push(rbox(.056,.005,.024,.001,0,.096,.282));
+  P.glow.push(rbox(.021,.002,.001,.0004,0,.087,.241));
   const hood = new THREE.Shape();
   hood.moveTo(-.027,-.024); hood.lineTo(.027,-.024); hood.lineTo(.027,.012);
   hood.quadraticCurveTo(.027,.025,.014,.025); hood.lineTo(-.014,.025);
@@ -379,7 +387,7 @@ export function makeSMG() {
   aperture.quadraticCurveTo(.023,.021,.023,.012); aperture.lineTo(.023,-.02); aperture.closePath(); hood.holes.push(aperture);
   P.dark.push(new THREE.ExtrudeGeometry(hood,{depth:.012,bevelEnabled:false,curveSegments:4}).translate(0,SY,.279));
   P.metal.push(rbox(.013,.02,.019,.002,-.034,SY-.012,.28));
-  P.dark.push(box(.004,.01,.008,0,.086,.58));
+  P.accent.push(rbox(.012,.019,.022,.002,-.029,SY-.012,.28));
   P.red.push(box(0.064, 0.005, 0.025, 0, 0.057, 0.18));
   P.metal.push(cylZ(0.004, 0.004, 0.022, 0, 8).rotateY(Math.PI / 2).translate(0.028, 0.035, 0.31));
   P.dark.push(rbox(0.012, 0.011, 0.025, 0.002, 0.047, 0.035, 0.31));

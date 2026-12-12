@@ -2,27 +2,40 @@
 //   全部用實例化網格（instanced），每種一個 draw call；顏色 >1 會被後製泛光
 import * as THREE from 'three';
 
-const rr = (a, b) => a + Math.random() * (b - a);
+// 純視覺亂數獨立於遭遇戰和射擊，切換畫質、增減粒子不會改變戰況。
+let seed = 0x41fb873d;
+function random() { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; }
+const rr = (a, b) => a + random() * (b - a);
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion();
 
 function softTex(kind) {
   const c = document.createElement('canvas'); c.width = c.height = 128;
   const x = c.getContext('2d');
   if (kind === 'smoke') {
-    for (let i = 0; i < 26; i++) {
-      const px = 64 + (Math.random() - 0.5) * 50, py = 64 + (Math.random() - 0.5) * 50, r = 18 + Math.random() * 26;
-      const g = x.createRadialGradient(px, py, 0, px, py, r);
-      g.addColorStop(0, 'rgba(255,255,255,0.22)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-      x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+    // 一張共用的密度圖。透明度控制雲緣，紅色通道是側光，綠色通道是火焰的內外溫差。
+    const img = x.createImageData(128, 128), noise = new Float32Array(64 * 64);
+    for (let i = 0; i < noise.length; i++) noise[i] = random();
+    const mix = THREE.MathUtils.lerp, smooth = THREE.MathUtils.smoothstep;
+    function value(u, v) {
+      const a = Math.floor(u), b = Math.floor(v), fx = smooth(u - a, 0, 1), fy = smooth(v - b, 0, 1);
+      const row = b * 64 + a;
+      return mix(mix(noise[row], noise[row + 1], fx), mix(noise[row + 64], noise[row + 65], fx), fy);
     }
-    const g = x.createRadialGradient(64, 64, 20, 64, 64, 64);
-    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,1)');
-    x.globalCompositeOperation = 'destination-out'; x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+    for (let j = 0; j < 128; j++) for (let i = 0; i < 128; i++) {
+      const u = i / 128, v = j / 128, r = Math.hypot(u - .5, v - .5) * 2;
+      const f = .46 * value(u * 5, v * 5) + .31 * value(u * 12, v * 12)
+        + .16 * value(u * 27, v * 27) + .07 * value(u * 60, v * 60);
+      const d = f * 1.35 - r * .92, k = (j * 128 + i) * 4;
+      img.data[k] = 255 * (.32 + f * .63 + (1 - v) * .13);
+      img.data[k + 1] = 255 * smooth(d, -.14, .72);
+      img.data[k + 3] = 255 * smooth(d, -.18, .36) * (1 - smooth(r, .78, .995));
+    }
+    x.putImageData(img, 0, 0);
   } else if (kind === 'scorch') {
     const g = x.createRadialGradient(64, 64, 0, 64, 64, 62);
     g.addColorStop(0, 'rgba(8,6,5,0.95)'); g.addColorStop(0.35, 'rgba(15,12,10,0.75)'); g.addColorStop(1, 'rgba(20,18,16,0)');
     x.fillStyle = g; x.fillRect(0, 0, 128, 128);
-    for (let i = 0; i < 40; i++) { const a = Math.random() * 6.28, d = 20 + Math.random() * 38; x.fillStyle = `rgba(10,8,6,${Math.random() * 0.4})`; x.beginPath(); x.arc(64 + Math.cos(a) * d, 64 + Math.sin(a) * d, 1 + Math.random() * 4, 0, 7); x.fill(); }
+    for (let i = 0; i < 40; i++) { const a = random() * 6.28, d = 20 + random() * 38; x.fillStyle = `rgba(10,8,6,${random() * 0.4})`; x.beginPath(); x.arc(64 + Math.cos(a) * d, 64 + Math.sin(a) * d, 1 + random() * 4, 0, 7); x.fill(); }
   } else {
     const g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
     g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.25, 'rgba(255,255,255,0.5)'); g.addColorStop(1, 'rgba(255,255,255,0)');
@@ -47,31 +60,38 @@ class Streaks {
     g.instanceCount = 0;
     const m = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending,
-      uniforms: { tex: { value: softTex('glow') } },
+      uniforms: { pixelSize: { value: 1 / 720 } },
       vertexShader: `
-        attribute vec4 ia, ib, ic; varying vec4 vC; varying vec2 vUv;
+        uniform float pixelSize; attribute vec4 ia, ib, ic; varying vec4 vC; varying vec2 vUv;
         void main() {
           vec4 pa = viewMatrix * vec4(ia.xyz, 1.0), pb = viewMatrix * vec4(ib.xyz, 1.0);
-          vec3 d = pb.xyz - pa.xyz; vec3 s = normalize(cross(d, pa.xyz + d * 0.5));
-          if (length(d) < 1e-4) s = vec3(1.0, 0.0, 0.0);
-          float w = ia.w * mix(1.0, ib.w, position.x);
-          vec3 p = mix(pa.xyz, pb.xyz, position.x) + s * position.y * w;
-          // 端點往外延伸半個寬度，圓頭
-          p += normalize(d + 1e-6) * (position.x - 0.5) * 2.0 * w;
-          vC = ic; vUv = vec2(position.x, position.y * 0.5 + 0.5);
+          // 從鏡頭正前方飛來時，叉積接近零。保留亮點，不讓退化三角形或 NaN 進入泛光。
+          vec2 axis = pb.xy * (-pa.z) - pa.xy * (-pb.z);
+          float len = length(axis);
+          vec2 dir = len < .00001 ? vec2(1.,0.) : axis / len;
+          vec3 p = mix(pa.xyz, pb.xyz, position.x);
+          float px = 2. * max(.1, -p.z) * pixelSize / projectionMatrix[1][1];
+          float width = ia.w * mix(1., ib.w, position.x);
+          float w = min(max(width, px * 1.65), px * 22.);
+          p.xy += w * (vec2(-dir.y, dir.x) * position.y + dir * (position.x - .5) * 2.);
+          vC = ic; vC.a *= min(1., .24 + width / w) * smoothstep(.09, .32, -p.z);
+          vUv = vec2(position.x, position.y * .5 + .5);
           gl_Position = projectionMatrix * vec4(p, 1.0);
         }`,
       fragmentShader: `
         varying vec4 vC; varying vec2 vUv;
         void main() {
           float y = abs(vUv.y - 0.5) * 2.0, x = abs(vUv.x - 0.5) * 2.0;
-          float core = exp(-y * y * 9.0) * (1.0 - smoothstep(0.7, 1.0, x));
-          float halo = exp(-y * y * 2.5) * 0.35 * (1.0 - smoothstep(0.5, 1.0, x));
-          gl_FragColor = vec4(vC.rgb * (core + halo) * vC.a, (core + halo) * vC.a);
+          float core = exp(-y * y * 24.) * (1. - smoothstep(.76, 1., x));
+          float glow = exp(-y * y * 4.) * .30 * (1. - smoothstep(.48, 1., x));
+          // AdditiveBlending 已乘過一次透明度。留住纖細的尾光以及偏白的熱芯。
+          gl_FragColor = vec4(vC.rgb * (core + glow) + vec3(.76 * core * core), vC.a);
         }`,
     });
     this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5;
     this.mesh.userData.noAO = true;
+    const size = new THREE.Vector2();
+    this.mesh.onBeforeRender = renderer => { m.uniforms.pixelSize.value = 1 / Math.max(1, renderer.getDrawingBufferSize(size).y); };
     scene.add(this.mesh);
   }
   begin() { this.n = 0; }
@@ -80,7 +100,10 @@ class Streaks {
     const i = this.n++;
     this.A.setXYZW(i, a.x, a.y, a.z, w); this.B.setXYZW(i, b.x, b.y, b.z, tail); this.C.setXYZW(i, r, g, bl, al);
   }
-  end() { const g = this.mesh.geometry; g.instanceCount = this.n; this.A.needsUpdate = this.B.needsUpdate = this.C.needsUpdate = true; }
+  end() {
+    this.mesh.geometry.instanceCount = this.n;
+    if (this.n) this.A.needsUpdate = this.B.needsUpdate = this.C.needsUpdate = true;
+  }
 }
 
 // ---------------------------------------------------------------- 面向鏡頭的圓點（煙、閃光、火球）
@@ -92,35 +115,42 @@ class Puffs {
     g.setIndex([0, 1, 2, 0, 2, 3]);
     this.P = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); // 位置＋大小
     this.C = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); // 顏色＋透明度
-    this.R = new THREE.InstancedBufferAttribute(new Float32Array(max), 1);     // 旋轉
+    this.R = new THREE.InstancedBufferAttribute(new Float32Array(max * 2), 2); // 旋轉＋熱度／光斑長寬比
+    for (const at of [this.P, this.C, this.R]) at.setUsage(THREE.DynamicDrawUsage);
     g.setAttribute('ip', this.P); g.setAttribute('icol', this.C); g.setAttribute('irot', this.R);
     g.instanceCount = 0;
     const m = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
       uniforms: { tex: { value: tex }, fogColor: { value: new THREE.Color() }, fogD: { value: 0 } },
       vertexShader: `
-        attribute vec4 ip, icol; attribute float irot; varying vec4 vC; varying vec2 vUv; varying float vD;
+        attribute vec4 ip, icol; attribute vec2 irot; varying float heat; varying vec4 vC; varying vec2 vUv; varying float vD;
         void main() {
           vec4 v = viewMatrix * vec4(ip.xyz, 1.0);
-          float c = cos(irot), s = sin(irot);
-          vec2 q = mat2(c, -s, s, c) * position.xy;
+          heat = irot.y;
+          float c = cos(irot.x), s = sin(irot.x);
+          vec2 q = mat2(c, -s, s, c) * vec2(position.x, position.y * ${additive ? 'irot.y' : '1.'});
           v.xy += q * ip.w;
           vC = icol; vUv = position.xy * 0.5 + 0.5; vD = -v.z;
           gl_Position = projectionMatrix * v;
         }`,
       fragmentShader: `
-        uniform sampler2D tex; uniform vec3 fogColor; uniform float fogD; varying vec4 vC; varying vec2 vUv; varying float vD;
+        varying float heat; uniform sampler2D tex; uniform vec3 fogColor; uniform float fogD; varying vec4 vC; varying vec2 vUv; varying float vD;
         void main() {
           vec4 t = texture2D(tex, vUv);
           float f = 1.0 - exp(-fogD * fogD * vD * vD);
-          vec3 col = mix(vC.rgb, fogColor, ${additive ? '0.0' : 'f'});
-          float a = t.a * vC.a * ${additive ? '(1.0 - f)' : '1.0'};
-          ${additive ? 'gl_FragColor = vec4(col * t.rgb * a, a);' : 'gl_FragColor = vec4(col * t.rgb, a);'}
+          ${additive ? `
+          float a = t.a * vC.a * (1. - f) * smoothstep(.12, .46, vD);
+          gl_FragColor = vec4(vC.rgb * (.45 + t.a), a);` : `
+          float ember = smoothstep(.30, 1.18, heat * (.56 + t.g));
+          vec3 fire = vec3(4.7, .56 + 2.1 * ember, .06 + .9 * ember * ember);
+          vec3 col = mix(vC.rgb * (.22 + t.r * t.r * 1.38), fire, ember);
+          gl_FragColor = vec4(mix(col, fogColor, f), t.a * vC.a * smoothstep(.32, 2., vD));`}
         }`,
     });
     this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = additive ? 6 : 4;
     this.mesh.userData.noAO = true;
     scene.add(this.mesh);
+    this.additive = additive;
     this.list = [];
   }
   add(o) { if (this.list.length >= this.max) this.list.shift(); this.list.push(o); }
@@ -136,13 +166,13 @@ class Puffs {
       const s = o.s0 + (o.s1 - o.s0) * (1 - (1 - u) * (1 - u));
       const a = o.a * (u < 0.1 ? u / 0.1 : 1) * (1 - u) * (1 - u * 0.3);
       this.P.setXYZW(n, o.p.x, o.p.y, o.p.z, s);
-      const heat = o.heat ? Math.max(0, 1 - u * 3) : 0;
-      this.C.setXYZW(n, o.c.r + heat * 3, o.c.g + heat * 1.2, o.c.b + heat * 0.3, a);
-      this.R.setX(n, o.rot + o.t * (o.spin || 0.3));
+      const heat = o.heat ? Math.max(0, 1 - u * 2.35) : 0;
+      this.C.setXYZW(n, o.c.r, o.c.g, o.c.b, a);
+      this.R.setXY(n, o.rot + o.t * (o.spin ?? .3), this.additive ? o.aspect ?? 1 : heat);
       n++;
     }
     this.mesh.geometry.instanceCount = n;
-    this.P.needsUpdate = this.C.needsUpdate = this.R.needsUpdate = true;
+    if (n) this.P.needsUpdate = this.C.needsUpdate = this.R.needsUpdate = true;
   }
 }
 
@@ -160,7 +190,7 @@ class Decals {
   }
   add(p, n, s) {
     _q.setFromUnitVectors(_v.set(0, 0, 1), n);
-    _q.multiply(new THREE.Quaternion().setFromAxisAngle(_w.set(0, 0, 1), Math.random() * 6.28));
+    _q.multiply(new THREE.Quaternion().setFromAxisAngle(_w.set(0, 0, 1), random() * 6.28));
     _m.compose(_w.copy(p).addScaledVector(n, 0.01), _q, new THREE.Vector3(s, s, s));
     this.mesh.setMatrixAt(this.i, _m);
     this.i = (this.i + 1) % this.max;
@@ -180,55 +210,100 @@ export class FXL {
     this.sparks = [];   // {p, v, life, t, w, c:[r,g,b], grav}
     this.beams = [];    // {a, b, t, life, w, c}
     this.bolts = [];    // 由遊戲邏輯管理的光彈（這裡只畫）
-    // 閃光用的點光源（兩盞輪流）：場景裡每多一盞點光，每個像素都要多算一次（沒在閃也算）；閃光只有 0.07～0.25 秒，兩盞就夠
+    // 閃光用的點光源（優先重用較暗的一盞）：場景裡每多一盞點光，每個像素都要多算一次（沒在閃也算）；閃光只有 0.07～0.25 秒，兩盞就夠
     this.lights = [];
     for (let i = 0; i < 2; i++) { const l = new THREE.PointLight(0xffffff, 0, 12, 2); l.castShadow = false; scene.add(l); this.lights.push({ l, t: 0, life: 1, I: 0 }); }
-    this.li = 0;
     this.quality = 1;
   }
   setFog(color, d) { for (const p of [this.smoke, this.glow]) { p.mesh.material.uniforms.fogColor.value.copy(color); p.mesh.material.uniforms.fogD.value = d; } }
 
   flash(p, color, I = 40, dist = 10, life = 0.08) {
-    const L = this.lights[this.li]; this.li = (this.li + 1) % this.lights.length;
+    // 保留仍亮著的爆炸，連射的小閃光只重用另一盞燈。
+    let L = this.lights[0];
+    if (this.lights[1].l.intensity < L.l.intensity) L = this.lights[1];
+    if (L.l.intensity > I) return;
     L.l.position.copy(p); L.l.color.set(color); L.l.distance = dist; L.I = I; L.t = 0; L.life = life; L.l.intensity = I;
   }
-  // 玩家長槍：粗光束（核心白＋外圈青），尾巴留一條電離煙
+
+  // 有上限的光跡。命中是當幀判定，連射也要在那一幀畫到命中點。
   beam(a, b, kind = 'rifle') {
-    const big = kind === 'rifle';
-    this.beams.push({ a: a.clone(), b: b.clone(), t: 0, life: big ? 0.22 : 0.08, w: big ? 0.05 : 0.018, c: big ? [0.5, 2.6, 4.5] : [0.6, 2.2, 3.8] });
-    if (big) {
+    const big = kind === 'rifle', compact = kind === 'smg';
+    if (this.beams.length >= 32) this.beams.shift();
+    this.beams.push({ a: a.clone(), b: b.clone(), t: 0, life: big ? .155 : compact ? .068 : .09,
+      w: big ? .026 : .014, c: big ? [.38, 2.8, 5.1] : [.32, 1.9, 3.5] });
+    if (big && this.quality > 0) {
       const d = _v.subVectors(b, a), L = d.length(); d.normalize();
-      for (let s = 1.5; s < Math.min(L, 60); s += 2.1 + Math.random()) {
-        this.smoke.add({ p: a.clone().addScaledVector(d, s), v: new THREE.Vector3(rr(-0.2, 0.2), rr(0, 0.3), rr(-0.2, 0.2)), t: 0, life: rr(0.55, 1.1), s0: 0.04, s1: 0.24, a: 0.11, c: new THREE.Color(0.75, 0.8, 0.85), rot: rr(0, 6), rise: 0.2 });
+      for (let s = 1.3; s < Math.min(L, 30); s += rr(2, 4)) {
+        this.smoke.add({ p: a.clone().addScaledVector(d, s), v: new THREE.Vector3(rr(-.1, .1), rr(.12, .34), rr(-.1, .1)), t: 0, life: rr(.3, .64), s0: .03, s1: .17, a: .1, c: new THREE.Color(.46, .66, .74), rot: rr(0, 6) });
       }
     }
   }
-  muzzle(p, dir, color, big = false) {
-    this.glow.add({ p: p.clone(), v: new THREE.Vector3(), t: 0, life: 0.06, s0: big ? 0.35 : 0.18, s1: big ? 0.5 : 0.25, a: 1, c: new THREE.Color(...color), rot: rr(0, 6), rise: 0 });
-    this.flash(p, new THREE.Color(color[0], color[1], color[2]).multiplyScalar(0.35), big ? 30 : 12, big ? 12 : 7, 0.07);
+  flare(p, color, radius, life, aspect = 1, angle = 0) {
+    this.glow.add({ p: p.clone(), v: new THREE.Vector3(), t: 0, life, s0: radius * .58, s1: radius,
+      a: 1, c: color, aspect, rot: angle, spin: 0, rise: 0 });
   }
-  // 命中：kind 'armor' 'concrete' 'metal' 'glass' 'body'
-  impact(p, n, kind, color = [3, 1.2, 0.35], scale = 1) {
-    const cnt = Math.round((kind === 'armor' || kind === 'metal' ? 22 : 14) * scale * (0.6 + 0.4 * this.quality));
-    for (let i = 0; i < cnt; i++) {
-      const v = new THREE.Vector3(rr(-1, 1), rr(-1, 1), rr(-1, 1)).normalize().add(_v.copy(n).multiplyScalar(1.3)).normalize().multiplyScalar(rr(2, 9) * scale);
-      this.sparks.push({ p: p.clone(), v, t: 0, life: rr(0.15, 0.6), w: rr(0.006, 0.014), c: kind === 'body' ? [2.4, 1.0, 0.4] : color, grav: 9 });
+  muzzle(p, dir, color, big = false) {
+    const warm = color[0] > color[2], size = (big ? 1.4 : 1) * (warm ? .39 : .125);
+    const light = new THREE.Color(...color);
+    const center = _w.copy(p).addScaledVector(dir, size * .47);
+    this.flare(center, light, size, .088);
+    this.flare(center, warm ? new THREE.Color(5, 2.4, .68) : new THREE.Color(1, 3.3, 4.8), size * 1.72, .074, .095, rr(-.16, .16));
+    this.flash(center, light.clone().multiplyScalar(.38), big ? 29 : 14, big ? 11 : 7, .086);
+  }
+
+  spark(p, v, life, width, color, grav, drag) {
+    const max = this.quality === 0 ? 120 : 300;
+    if (this.sparks.length >= max) {
+      // 連鎖爆炸優先顯示新火花，避免每顆都搬動整個陣列。
+      this.sparks.splice(0, max / 5);
     }
-    this.glow.add({ p: p.clone().addScaledVector(n, 0.05), v: new THREE.Vector3(), t: 0, life: 0.12, s0: 0.25 * scale, s1: 0.45 * scale, a: 1, c: new THREE.Color(color[0] * 0.6, color[1] * 0.6, color[2] * 0.6), rot: 0, rise: 0 });
-    const dust = kind === 'concrete' ? [0.55, 0.52, 0.48] : kind === 'body' || kind === 'armor' ? [0.25, 0.25, 0.25] : [0.4, 0.4, 0.42];
-    for (let i = 0; i < 2 * scale; i++) this.smoke.add({ p: p.clone().addScaledVector(n, 0.1), v: n.clone().multiplyScalar(rr(0.5, 1.8)).add(new THREE.Vector3(rr(-0.4, 0.4), rr(0, 0.5), rr(-0.4, 0.4))), t: 0, life: rr(0.45, 1.0), s0: 0.08, s1: rr(0.35, 0.65) * scale, a: kind === 'concrete' ? 0.32 : 0.2, c: new THREE.Color(...dust), rot: rr(0, 6), rise: 0.25, heat: false });
-    if (kind !== 'body' && kind !== 'armor' && kind !== 'glass') this.decals.add(p, n, rr(0.18, 0.28) * scale);
-    this.flash(p.clone().addScaledVector(n, 0.3), new THREE.Color(color[0], color[1], color[2]).multiplyScalar(0.3), 6 * scale, 5, 0.1);
+    this.sparks.push({ p: p.clone(), v, t: 0, life, w: width, c: color, grav, drag });
+  }
+  impact(p, n, kind, color = [3, 1.2, .35], scale = 1) {
+    const metal = kind === 'armor' || kind === 'metal', glass = kind === 'glass', stone = kind === 'concrete';
+    const count = Math.round((metal ? 17 : glass ? 10 : stone ? 4 : 6) * scale * (this.quality === 0 ? .65 : 1));
+    const spark = glass ? [.85, 2.3, 3.4] : kind === 'armor' ? [3, 3.6, 4.6] : [4.5, 1.42, .28];
+    for (let i = 0; i < count; i++) {
+      const v = new THREE.Vector3(rr(-1, 1), rr(-1, 1), rr(-1, 1)).normalize();
+      // 沿表面散開，碎屑留在可見面這一側。
+      v.addScaledVector(n, -v.dot(n) + rr(.16, metal ? .85 : 1.4)).normalize();
+      v.multiplyScalar(rr(2.5, metal ? 13 : 7) * scale);
+      this.spark(p, v, rr(.13, metal ? .52 : .32), rr(.009, glass ? .027 : .018), i % 4 ? spark : color, 10, 2.6);
+    }
+    const center = _w.copy(p).addScaledVector(n, .055);
+    this.flare(center, new THREE.Color(...color), .38 * scale, .14);
+    if (metal || glass) this.flare(center, new THREE.Color(...spark), .56 * scale, .105, .13, rr(-.6, .6));
+    const dust = stone ? [.48, .42, .35] : [.17, .19, .21];
+    for (let i = 0; i < (stone ? 4 : 1); i++) {
+      const v = n.clone().multiplyScalar(rr(.6, 2.3)).add(new THREE.Vector3(rr(-.8, .8), rr(0, .7), rr(-.8, .8)));
+      this.smoke.add({ p: center.clone(), v, t: 0, life: rr(.36, .75), s0: .04, s1: rr(.23, .52) * scale,
+        a: stone ? .47 : .19, c: new THREE.Color(...dust), rot: rr(0, 6), rise: .32, drag: 3.4 });
+    }
+    this.flash(_v.copy(p).addScaledVector(n, .26), new THREE.Color(...color).multiplyScalar(.46), 10 * scale, 5, .125);
+    if (kind === 'metal' || stone) this.decals.add(p, n, rr(.16, .29) * scale);
   }
   explode(p, s = 1) {
-    this.flash(p, new THREE.Color(1, 0.55, 0.25), 120 * s, 18 * s, 0.35);
-    for (let i = 0; i < 8; i++) this.glow.add({ p: p.clone().add(new THREE.Vector3(rr(-0.4, 0.4), rr(-0.3, 0.4), rr(-0.4, 0.4)).multiplyScalar(s)), v: new THREE.Vector3(rr(-2, 2), rr(0, 3), rr(-2, 2)), t: 0, life: rr(0.25, 0.5), s0: 0.5 * s, s1: 1.6 * s, a: 1, c: new THREE.Color(2.2, 0.9, 0.3), rot: rr(0, 6), rise: 1 });
-    for (let i = 0; i < 8; i++) this.smoke.add({ p: p.clone(), v: new THREE.Vector3(rr(-3, 3), rr(0.5, 4), rr(-3, 3)).multiplyScalar(s), t: 0, life: rr(0.9, 1.8), s0: 0.32 * s, s1: rr(1, 1.7) * s, a: 0.4, c: new THREE.Color(0.18, 0.17, 0.16), rot: rr(0, 6), rise: 0.6, heat: true, drag: 2.2 });
-    for (let i = 0; i < 50; i++) { const v = new THREE.Vector3(rr(-1, 1), rr(-0.3, 1), rr(-1, 1)).normalize().multiplyScalar(rr(4, 16) * s); this.sparks.push({ p: p.clone(), v, t: 0, life: rr(0.4, 1.4), w: rr(0.01, 0.025), c: [3, 1.3, 0.4], grav: 9 }); }
+    const low = this.quality === 0, center = _w.copy(p); center.y += .24 * s;
+    this.flash(center, new THREE.Color(1, .41, .115), 165 * s, 18 * s, .39);
+    this.flare(center, new THREE.Color(5.2, 2.55, .64), 1.5 * s, .18);
+    this.flare(center, new THREE.Color(3.4, 1.1, .23), 3.7 * s, .15, .07, .03);
+    // 同一批煙粒子由火芯冷卻成煙，外緣較早冷卻；底部碎塵朝外擴散，保留上方視線。
+    const clouds = low ? 6 : 10;
+    for (let i = 0; i < clouds; i++) {
+      const phi = i * 2.4, radius = rr(1, 5.5) * s, lift = (i % 3 ? rr(1, 4) : rr(4, 7)) * s;
+      const v = new THREE.Vector3(Math.cos(phi) * radius, lift, Math.sin(phi) * radius);
+      this.smoke.add({ p: center.clone().addScaledVector(v, .042), v, t: 0, life: rr(.75, 1.38),
+        s0: .22 * s, s1: rr(1.05, 1.73) * s, a: .93, c: new THREE.Color(.13, .105, .09), rot: phi, spin: rr(-1.4, 1.4), heat: true, drag: 3.1, rise: 1.7 });
+      if (i % 2 === 0) this.smoke.add({ p: center.clone(), v: v.clone().setY(.1).multiplyScalar(2.15), t: 0, life: rr(.6, .98),
+        s0: .1 * s, s1: .84 * s, a: .39, c: new THREE.Color(.4, .34, .28), rot: phi, drag: 2.15 });
+    }
+    for (let i = 0; i < (low ? 32 : 62); i++) {
+      const v = new THREE.Vector3(rr(-1, 1), rr(-.25, 1), rr(-1, 1)).normalize().multiplyScalar(rr(6, 24) * s);
+      this.spark(center, v, rr(.32, 1.36), rr(.012, .043), [5.8, 1.76, .32], 12, rr(.9, 2.4));
+    }
   }
-  // 火花從某點噴出（電線走火、損壞的無人機）
   spray(p, dir, n = 6, c = [3, 1.6, 0.6]) {
-    for (let i = 0; i < n; i++) this.sparks.push({ p: p.clone(), v: dir.clone().multiplyScalar(rr(1, 4)).add(new THREE.Vector3(rr(-1, 1), rr(0, 1), rr(-1, 1))), t: 0, life: rr(0.2, 0.7), w: 0.008, c, grav: 9 });
+    for (let i = 0; i < n; i++) this.spark(p, dir.clone().multiplyScalar(rr(1, 4)).add(new THREE.Vector3(rr(-1, 1), rr(0, 1), rr(-1, 1))), rr(.2, .7), .011, c, 9, 1.6);
   }
   puff(p, color = [0.5, 0.48, 0.45], s = 1) {
     this.smoke.add({ p: p.clone(), v: new THREE.Vector3(rr(-0.5, 0.5), rr(0.2, 0.6), rr(-0.5, 0.5)), t: 0, life: rr(0.7, 1.3), s0: 0.16 * s, s1: rr(0.55, 0.9) * s, a: 0.28, c: new THREE.Color(...color), rot: rr(0, 6), rise: 0.2 });
@@ -239,7 +314,6 @@ export class FXL {
     for (const p of [this.smoke, this.glow]) { p.list.length = 0; p.mesh.geometry.instanceCount = 0; }
     this.decals.clear();
     for (const L of this.lights) { L.l.intensity = 0; L.t = L.life = L.I = 0; }
-    this.li = 0;
   }
 
   update(dt, floorAt) {
@@ -248,30 +322,30 @@ export class FXL {
     for (let k = this.beams.length - 1; k >= 0; k--) {
       const b = this.beams[k]; b.t += dt;
       if (b.t >= b.life) { this.beams.splice(k, 1); continue; }
-      const u = b.t / b.life, a = (1 - u) * (1 - u);
-      S.push(b.a, b.b, b.w * (1 + u * 1.5), b.c[0], b.c[1], b.c[2], a);
-      S.push(b.a, b.b, b.w * 0.35, 3, 3, 3, a);
+      const u = b.t / b.life, a = 1 - u * u;
+      S.push(b.a, b.b, b.w * (1.5 - u), b.c[0], b.c[1], b.c[2], a * a, .7);
+      S.push(b.a, b.b, b.w * 3.6, b.c[0], b.c[1], b.c[2], .15 * a, .36);
     }
     // 光彈
     for (const o of this.bolts) {
       _v.copy(o.p).addScaledVector(o.dir, -o.len);
-      S.push(_v, o.p, o.w, o.c[0], o.c[1], o.c[2], 1, 0.5);
-      S.push(_v, o.p, o.w * 0.35, 3, 3, 3, 1, 0.5);
+      S.push(_v, o.p, o.w * 1.8, o.c[0], o.c[1], o.c[2], 1, .48);
+      S.push(_v, o.p, o.w * 4.3, o.c[0], o.c[1], o.c[2], .24, .6);
     }
     // 火花
     for (let k = this.sparks.length - 1; k >= 0; k--) {
       const s = this.sparks[k]; s.t += dt;
       if (s.t >= s.life) { this.sparks.splice(k, 1); continue; }
+      s.v.multiplyScalar(Math.exp(-(s.drag ?? 0) * dt));
       s.v.y -= s.grav * dt;
-      _w.copy(s.p);
       s.p.addScaledVector(s.v, dt);
       if (floorAt) {
         const floor = typeof floorAt === 'function' ? floorAt(s.p.x, s.p.z) + 0.02 : 0.02;
         if (s.p.y < floor) { s.p.y = floor; s.v.y = Math.abs(s.v.y) * 0.3; s.v.x *= 0.5; s.v.z *= 0.5; }
       }
       const u = s.t / s.life, cool = 1 - u;
-      _v.copy(s.p).addScaledVector(s.v, -0.018);
-      S.push(_v, s.p, s.w, s.c[0] * cool, s.c[1] * cool * cool, s.c[2] * cool * cool, cool);
+      _v.copy(s.p).addScaledVector(s.v, -Math.min(s.t, .042 * cool + .008));
+      S.push(_v, s.p, s.w, s.c[0], s.c[1] * cool, s.c[2] * cool, cool, .52);
     }
     S.end();
     this.smoke.update(dt); this.glow.update(dt);

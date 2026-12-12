@@ -15,7 +15,7 @@ async function load(path, query = '') {
   html = html.replace(/<base href="[^"]+">/, '');
   html = html.replace(/(<script type="importmap">)([\s\S]*?)(<\/script>)/, (_, a, json, b) => {
     const map = JSON.parse(json);
-    for (const file of ['japanese-cars.mjs', 'car-material.js', 'zero/props.js', 'kobe-street.mjs', 'kobe-kitano.js', 'kobe-garden.mjs', 'kobe-heritage.mjs', 'scenic-music.mjs', 'kobe-history.mjs', 'kobe-history-plaques.mjs', 'zero/vehicle-ops.mjs', 'zero/vehicle-story.mjs', 'zero/vehicle-routes.mjs', 'zero/vehicle-model.mjs', 'zero/ground-vehicle.mjs', 'audio.js', 'kobe-autumn.js', 'kobe-harbor.mjs', 'kobe-city.mjs', 'kobe-relief.mjs', 'urban.js', 'japan.js', 'textures.js', 'anim.js', 'env.js', 'preview.js', 'streetfront.js', 'stages.js', 'battlefields.js', 'fieldart.js', 'encounter.js', 'post.js', 'roofline.js', 'mechs.js', 'combat.js', 'cockpit.js', 'player.js', 'flight.mjs', 'vehicles.js', 'hud.js', 'zero/kit.js', 'zero/map.js', 'zero/guns.js', 'zero/human.js', 'zero/viewmodel.js', 'zero/main.js', 'zero/mission-props.mjs', 'zero/hud.js', 'zero/sfx.js', 'zero/mech6.js', 'lastline/map.js', 'lastline/script.js', 'lastline/mission.js', 'lastline/convoy.js', 'lastline/escort.mjs', 'lastline/operations.mjs', 'lastline/foot-ops.js', 'input.js', 'tactics.js', 'reinforcements.mjs', 'zero/ai.js', 'zero/script.js', 'zero/patrol.js', 'zero/recon.js', 'zero/field.js']) {
+    for (const file of ['japanese-cars.mjs', 'car-material.js', 'zero/props.js', 'kobe-street.mjs', 'kobe-kitano.js', 'kobe-garden.mjs', 'kobe-heritage.mjs', 'scenic-music.mjs', 'kobe-history.mjs', 'kobe-history-plaques.mjs', 'zero/vehicle-ops.mjs', 'zero/vehicle-story.mjs', 'zero/vehicle-routes.mjs', 'zero/vehicle-model.mjs', 'zero/ground-vehicle.mjs', 'audio.js', 'kobe-autumn.js', 'kobe-harbor.mjs', 'kobe-city.mjs', 'kobe-relief.mjs', 'urban.js', 'japan.js', 'textures.js', 'anim.js', 'env.js', 'preview.js', 'streetfront.js', 'stages.js', 'battlefields.js', 'fieldart.js', 'encounter.js', 'post.js', 'roofline.js', 'mechs.js', 'combat.js', 'cockpit.js', 'player.js', 'flight.mjs', 'vehicles.js', 'hud.js', 'zero/kit.js', 'zero/map.js', 'zero/guns.js', 'zero/fxl.js', 'zero/human.js', 'zero/viewmodel.js', 'zero/main.js', 'zero/mission-props.mjs', 'zero/hud.js', 'zero/sfx.js', 'zero/mech6.js', 'lastline/map.js', 'lastline/script.js', 'lastline/mission.js', 'lastline/convoy.js', 'lastline/escort.mjs', 'lastline/operations.mjs', 'lastline/foot-ops.js', 'input.js', 'tactics.js', 'reinforcements.mjs', 'zero/ai.js', 'zero/script.js', 'zero/patrol.js', 'zero/recon.js', 'zero/field.js']) {
       const url = new URL('/game/mech/' + file, location.href).href;
       for (const key of Object.keys(map.imports)) if (new URL(key, entryBase).href === url) delete map.imports[key];
       map.imports[url] = url + '?qa=' + revision;
@@ -904,8 +904,12 @@ async function reconControls() {
     assert(S.cooldown>0,path+' 遭攻擊後有短暫重新放飛間隔');
     G.bolt=()=>{};G.bolts.length=0;step(60);key('KeyN');assert(S.active,path+' 冷卻後能重新放飛');key('KeyN');assert(!S.active,path+' N 手動返回');
     key('KeyN');assert(!S.active,path+' 返回後不會立刻連續放飛');
-    const first=win.__S.ENCOUNTERS.find(e=>e.ch===1),at=first.guide;G.player.reset(new T.Vector3(at[0],0,at[1]),0);renderer.render=()=>{};step(450);renderer.render=render;
-    assert(win.__flow.active.includes(first.id)&&G.contacts.search.length>0,path+' 任務剩餘敵人久未交火時雷達顯示搜索區域');
+    const first=win.__S.ENCOUNTERS.find(e=>e.ch===1),at=first.guide;G.player.reset(new T.Vector3(at[0],0,at[1]),0);step(4);
+    assert(win.__flow.active.includes(first.id)&&G.hud.foes.length===1&&G.hud.foes[0].exact&&!G.contacts.search.length,path+' 一名必要殘敵立即定位，不顯示搜索區域');
+    win.document.querySelector('#quit').click();win.document.querySelector('[data-c="2"]').click();step(1);
+    const group=win.__S.ENCOUNTERS.find(e=>e.ch===2),[gx,gz]=group.guide;
+    G.player.reset(new T.Vector3(gx,0,gz),0);renderer.render=()=>{};step(450);renderer.render=render;
+    assert(win.__flow.active.includes(group.id)&&G.contacts.search.length>0&&G.hud.foes.length>0,path+' 多名敵人久未交火時雷達顯示搜索區域');
     assert(G.hud.foes.every(f=>f.search),path+' 搜索提示使用粗略區域而非敵人隱藏實際座標');
     G.hud.banner=null;G.hud.sub=null;G.hud.subQ.length=0;await save(path+'-radar-search');
     const blocked=G.patrols.records.filter(r=>!r.dead&&r.type!=='drone'&&G.solid.pushOut(r.pos.clone(),.34,r.pos.y,r.pos.y+1.7,.45));assert(blocked.length===0,path+' 駐軍位置均未埋在障礙物內 '+JSON.stringify(blocked.map(r=>r.key)));G.bolt=shoot;G.throwGrenade=nade;assert(errors.length===0,path+' 雷達、操控、受擊切回沒有執行錯誤');checks.push(...result);

@@ -20,7 +20,8 @@ export const WEAPONS = {
 };
 
 export class ViewModel {
-  constructor(kit, vScene, audio, fx, { responsive = false } = {}) {
+  constructor(kit, vScene, audio, fx, { responsive = false, viewCamera = null } = {}) {
+    this.viewCamera = viewCamera;
     this.vScene = vScene; this.audio = audio; this.fx = fx;
     this.arms = new Arms(kit);
     vScene.add(this.arms.root);
@@ -299,6 +300,11 @@ export class ViewModel {
     const M = this.model;
     M.localToWorld(out.copy(M.userData.muzzle));
     if (this.scoped) out.set(0.0, -0.08, -0.4);
+    // 前景模型和世界使用不同的視角。保持相同的螢幕投影位置，連切換放大倍率也不會偏移。
+    else if (this.viewCamera) {
+      const model = this.viewCamera.projectionMatrix.elements, scene = camera.projectionMatrix.elements;
+      out.x *= model[0] / scene[0]; out.y *= model[5] / scene[5];
+    }
     return out.applyMatrix4(camera.matrixWorld);
   }
 
@@ -308,8 +314,21 @@ export class ViewModel {
     _q.copy(camera.quaternion).invert();
     this.sun.position.copy(sunDir).applyQuaternion(_q);
     this.sun.intensity = 1.6 * this.shade;
-    this.hemi.intensity = 0.15 + 0.2 * this.shade;
-    this.vScene.environmentIntensity = 0.25 + 0.3 * this.shade;
+    // 世界與手部各有自己的場景。把近處閃光折算到手部現有的天光，不增加即時燈。
+    this.hemi.color.setHex(0xadc8e1);
+    this.hemi.intensity = .38 + .27 * this.shade;
+    this.vScene.environmentIntensity = .56 + .33 * this.shade;
+    for (const { l } of this.fx.lights) {
+      if (l.intensity <= 0) continue;
+      const d2 = l.position.distanceToSquared(camera.position);
+      if (d2 >= l.distance * l.distance) continue;
+      const k = Math.min(.9, l.intensity / (9 + d2 * 1.5)) * (1 - d2 / (l.distance * l.distance));
+      this.hemi.color.r += l.color.r * k;
+      this.hemi.color.g += l.color.g * k;
+      this.hemi.color.b += l.color.b * k;
+      this.hemi.intensity += .68 * k;
+      this.vScene.environmentIntensity += .3 * k;
+    }
     if (this.vScene.environmentRotation) { _e.setFromQuaternion(_q); this.vScene.environmentRotation.copy(_e); }
   }
   land(k) { this.landK = Math.min(1.2, this.landK + k); }
