@@ -83,6 +83,7 @@ export class HUD {
     X.globalAlpha = on;
     const C = g.combat, P = g.player;
     if (!C) return;
+    this.framed = !g.tp && !g.scoped;
     this.cam.getWorldDirection(this.fwd);
     const northOffset = C.world?.bearingOffset || 0;
     const f = this.fwd, hdg = ((northOffset-Math.atan2(f.x, f.z) / D) % 360 + 360) % 360;
@@ -136,7 +137,7 @@ export class HUD {
     for (const e of C.enemies) {
       if (e.dead || e.gone) continue;
       const c = e.chest(_c), p = this.proj(c, {}), dist = c.distanceTo(P.pos), locked = e === L;
-      const onScr = p.front && p.x > 20 && p.x < W - 20 && p.y > 20 && p.y < H - 20;
+      const onScr = this.inWindow(p, 20);
       if (locked) { Lp = p; Lon = onScr; _L.copy(c); }
       if (g.scoped && e === C.scopeContact?.enemy) continue;
       if (!onScr) { this.edgeArrow(p, e, dist, W, H, locked); continue; }
@@ -166,7 +167,7 @@ export class HUD {
       X.fillStyle = rgba(e.stagT > 0 ? 'am' : 'rd', 0.95); X.fillRect(p.x - bw / 2, yb, bw * clamp(e.ap / e.apMax, 0, 1), 2 * s);
       if (e.stagT <= 0 && e.stag > 0) { X.fillStyle = rgba('am', 0.85); X.fillRect(p.x - bw / 2, yb + 4 * s, bw * clamp(e.stag / e.K.stag, 0, 1), 1.5 * s); }
       // 距離、代號；鎖定目標多一行接近率（VC＋＝越來越近）
-      const tx = p.x + bx + (locked ? 11 : 5) * s, ty = p.y - by + 5 * s;
+      const tx = Math.min(p.x + bx + (locked ? 11 : 5) * s, this.framed ? W * .81 - 66 * s : W), ty = p.y - by + 5 * s;
       if (e===C.marked || e===C.boss && C.echoActive) this.text(e===C.marked ? `羽標 ${Math.ceil(C.markFor)}s` : '回音干擾・可用羽標',p.x,p.y-by-28*s,13,'cy',1,'center',700,SANS);
       this.text(`${Math.round(dist)}m`, tx, ty, locked ? 12 : 11, col, 0.95, 'left', 700);
       this.text(e.label || (e.kind === 'ace' ? 'ACE' : e.kind === 'heavy' ? 'HVY' : 'GNT'), tx, ty + 13 * s, 10, col, 0.75);
@@ -245,7 +246,19 @@ export class HUD {
     }
 
     // ---- 上方：第幾關／區域、敵數、分數、時間
-    const EN = C.enc, tY = this.tp(0, 0.5)[1];
+    const EN = C.enc, short = this.framed && H < 620;
+    const tY = short && !(C.boss && !C.boss.dead) ? Math.max(36, H * .1) : this.tp(0, 0.5)[1];
+    if (this.framed) {
+      // 天空、逆光或反射玻璃前也能讀清任務列
+      const cx = W / 2, x = Math.min(W * .29, Math.max(186, 210 * s)), y = tY - Math.max(12, 14*s);
+      const h = Math.max(38, 42*s);
+      const band = X.createLinearGradient(cx-x, 0, cx+x, 0);
+      band.addColorStop(0, HALO(.08)); band.addColorStop(.2, HALO(.64));
+      band.addColorStop(.8, HALO(.64)); band.addColorStop(1, HALO(.08));
+      X.beginPath(); X.moveTo(cx-x, y); X.lineTo(cx+x, y); X.lineTo(cx+x-23*s, y+h);
+      X.lineTo(cx-x+23*s, y+h); X.closePath(); X.fillStyle = band; X.fill();
+      X.fillStyle = rgba('cy',.46); X.fillRect(cx-34*s, y, 68*s, 1);
+    }
     this.text(g.label || (EN ? `STAGE ${C.stage}  AREA ${Math.min(EN.sec + 1, EN.N)}/${EN.N}` : `STAGE ${C.stage}/${g.stages}`), W / 2 - 12 * s, tY, 14, 'cy', 1, 'right', 700);
     if (g.ceasefire) this.text('COMMS ONLY', W / 2 + 12 * s, tY, 14, 'dim', 1, 'left', 700);
     else {
@@ -256,7 +269,7 @@ export class HUD {
     }
 
     // ---- 航向帶：±30°、每 5° 一格、每 10° 標數字（N／E／S／W）；中央框＝目前航向，下方小三角＝機頭
-    const hx = W / 2, hy = this.tp(0, 0.4)[1], hw = 150 * s, kp = hw / 30;
+    const hx = W / 2, hy = Math.max(this.tp(0, 0.4)[1], this.framed ? tY + 46 : 0), hw = this.framed ? Math.max(108, 150 * s) : 150 * s, kp = hw / 30;
     X.save(); X.beginPath(); X.rect(hx - hw - 2, hy - 30 * s, hw * 2 + 4, 44 * s); X.clip();
     X.beginPath(); X.moveTo(hx - hw, hy); X.lineTo(hx + hw, hy);
     const h0 = Math.ceil((hdg - 30) / 5) * 5;
@@ -264,7 +277,7 @@ export class HUD {
     this.sk('cy', 0.8, 1.1);
     for (let d = Math.ceil((hdg - 30) / 10) * 10; d <= hdg + 30; d += 10) {
       const x = hx + (d - hdg) * kp, v = ((d % 360) + 360) % 360;
-      if (Math.abs(x - hx) < 30 * s || Math.abs(x - hx) > hw - 12 * s) continue;
+      if (Math.abs(x - hx) < (this.framed ? Math.max(27, 30 * s) : 30 * s) || Math.abs(x - hx) > hw - 12 * s) continue;
       this.text(v % 90 ? pad(v) : 'NESW'[v / 90], x, hy - 15 * s, 10, 'cy', 0.8, 'center', v % 90 ? 400 : 700);
     }
     X.restore(); this._f = null;
@@ -374,11 +387,11 @@ export class HUD {
     if (C.banner && !g.scoped) {
       const B = C.banner, age = B.T - B.t;
       const a = clamp(age / 0.25, 0, 1) * clamp(B.t / 0.5, 0, 1);
-      const y = H * 0.38;
-      X.fillStyle = rgba(B.color, 0.08 * a); X.fillRect(0, y - 34 * s, W, 68 * s);
+      const y = H * 0.38, span = this.framed ? W * .58 : W - 32;
+      X.fillStyle = rgba(B.color, 0.08 * a); X.fillRect(this.framed ? (W - span) / 2 : 0, y - 34 * s, this.framed ? span : W, 68 * s);
       X.fillStyle = rgba(B.color, 0.6 * a); X.fillRect(W / 2 - 260 * s * a, y - 34 * s, 520 * s * a, 1.5); X.fillRect(W / 2 - 260 * s * a, y + 33 * s, 520 * s * a, 1.5);
-      this.text(B.text, W / 2, y - 6 * s, 40, B.color, a, 'center', 700, SANS, W - 32);
-      if (B.sub) this.text(B.sub, W / 2, y + 22 * s, 15, B.color, 0.8 * a, 'center', 600, SANS, W - 32);
+      this.text(B.text, W / 2, y - (this.framed ? 9 : 6) * s, this.framed ? 32 : 40, B.color, a, 'center', 700, SANS, span);
+      if (B.sub) this.text(B.sub, W / 2, y + (this.framed ? Math.max(17, 23*s) : 22*s), 15, B.color, 0.8 * a, 'center', 600, SANS, span);
     }
     X.globalAlpha = 1;
   }
@@ -524,13 +537,24 @@ export class HUD {
     if (ticks) { X.fillStyle = HALO(0.7); for (let i = 1; i < 4; i++) X.fillRect(x + w * i / 4 - 0.75, y, 1.5, h); }
   }
 
+  // 透過實體艙框看不到的物件，改在玻璃內側提示方向。
+  inWindow(p, margin) {
+    const mx = this.framed ? this.w * .19 : margin;
+    return p.front && p.x > mx && p.x < this.w - mx && p.y > margin && p.y < this.h - (this.framed ? this.h * .18 : margin);
+  }
+  edgeRadius(a, W, H, m) {
+    const mx = this.framed ? .19 * W + m * .3 : m;
+    const my = this.framed && Math.sin(a) > 0 ? .18 * H + m * .3 : m;
+    return Math.min((W / 2 - mx) / Math.abs(Math.cos(a) || 1e-3), (H / 2 - my) / Math.abs(Math.sin(a) || 1e-3));
+  }
+
   edgeArrow(p, e, dist, W, H, locked = false) {
     const X = this.x, s = this.s;
     let dx = p.x - W / 2, dy = p.y - H / 2;
     if (!p.front) { dx = -dx; dy = -dy; if (Math.abs(dx) < 1 && Math.abs(dy) < 1) dy = 1; }
     const a = Math.atan2(dy, dx);
     const m = 60 * s;
-    const k = Math.min((W / 2 - m) / Math.abs(Math.cos(a) || 1e-3), (H / 2 - m) / Math.abs(Math.sin(a) || 1e-3));
+    const k = this.edgeRadius(a, W, H, m);
     const x = W / 2 + Math.cos(a) * k, y = H / 2 + Math.sin(a) * k;
     const warn = e.warn > 0 || e.lunge > 0;
     X.save(); X.translate(x, y); X.rotate(a);
@@ -555,7 +579,7 @@ export class HUD {
       hint.lines.forEach((line, i) => this.text(line, W / 2, y + this.fontSize(19) + 4 + i * (hintSize + 4), 14, 'ink2', .96, 'center', 700, SANS));
       for (const { name, position } of scoped ? [] : EN.front.waypoints) {
         const p = this.proj(position, {});
-        if (!p.front || p.x < 30 || p.x > W - 30 || p.y < 30 || p.y > H - 35) this.edgeMark(p, 'cy', name, W, H);
+        if (!this.inWindow(p, 30) || p.y > H - 35) this.edgeMark(p, 'cy', name, W, H);
         else {
           const r = 7 * s;
           X.beginPath();X.moveTo(p.x,p.y-r);X.lineTo(p.x+r,p.y);X.lineTo(p.x,p.y+r);X.lineTo(p.x-r,p.y);X.closePath();this.sk('cy');
@@ -567,7 +591,7 @@ export class HUD {
     for (const t of EN.tg || []) {
       if (t.b.st !== 0) continue;
       const p = this.proj(_o.set(t.b.cx, t.b.box.missionTarget ? t.b.gy+3 : Math.min(t.b.box.top, t.b.gy + 60), t.b.cz), {});
-      if (!(p.front && p.x > 30 && p.x < W - 30 && p.y > 30 && p.y < H - 30)) { this.edgeMark(p, 'am', t.name || '目標', W, H, 0.85); continue; }
+      if (!this.inWindow(p, 30)) { this.edgeMark(p, 'am', t.name || '目標', W, H, 0.85); continue; }
       const r = 14 * s;
       X.beginPath(); X.rect(p.x - r, p.y - r, r * 2, r * 2); this.sk('am', 0.95, 1.8);
       X.beginPath(); X.moveTo(p.x - r * 0.5, p.y); X.lineTo(p.x + r * 0.5, p.y); X.moveTo(p.x, p.y - r * 0.5); X.lineTo(p.x, p.y + r * 0.5); this.sk('am', 0.8, 1.2);
@@ -580,7 +604,7 @@ export class HUD {
     } else if (EN.tg && EN.tg.length && EN.state === 'fight') this.text(`摧毀目標 ${EN.tg.filter((t) => t.b.st !== 0).length}/${EN.tg.length}`, W / 2, y, 15, 'am', 0.9, 'center', 700, SANS);
     for (const o of EN.warn || []) {
       const p = this.proj(_o.set(o.x, o.y, o.z), {}), a = 0.55 + 0.45 * Math.sin(this.t * 18);
-      if (!(p.front && p.x > 30 && p.x < W - 30 && p.y > 30 && p.y < H - 30)) { this.edgeMark(p, 'rd', '!', W, H, a); continue; }
+      if (!this.inWindow(p, 30)) { this.edgeMark(p, 'rd', '!', W, H, a); continue; }
       const r = 13 * s;
       X.beginPath(); X.moveTo(p.x, p.y - r); X.lineTo(p.x + r * 0.95, p.y + r * 0.7); X.lineTo(p.x - r * 0.95, p.y + r * 0.7); X.closePath();
       this.sk('rd', a, 1.8);
@@ -608,7 +632,7 @@ export class HUD {
     if (!front && hl == null && !(EN.tg && EN.tg.length && EN.state === 'fight')) this.text(`${EN.deviceHint || '前進 ▶'} ${Math.round(EN.dist)}m`, W / 2, y, 15, 'cy', 0.8 + 0.2 * Math.sin(this.t * 4), 'center', 700, SANS);
     if (scoped) return;
     const p = this.proj(_o.set(EN.wp.x, EN.wp.y, EN.wp.z), {});
-    if (!(p.front && p.x > 30 && p.x < W - 30 && p.y > 30 && p.y < H - 30)) { this.edgeMark(p, 'cy', `${Math.round(EN.dist)}m`, W, H, 0.9); return; }
+    if (!this.inWindow(p, 30)) { this.edgeMark(p, 'cy', `${Math.round(EN.dist)}m`, W, H, 0.9); return; }
     const r = 11 * s, b = 1 + 0.12 * Math.sin(this.t * 5);
     X.beginPath(); X.moveTo(p.x, p.y - r * b); X.lineTo(p.x + r * b, p.y); X.lineTo(p.x, p.y + r * b); X.lineTo(p.x - r * b, p.y); X.closePath();
     X.fillStyle = rgba('cy', 0.2); X.fill();
@@ -620,7 +644,7 @@ export class HUD {
     let dx = p.x - W / 2, dy = p.y - H / 2;
     if (!p.front) { dx = -dx; dy = -dy; if (Math.abs(dx) < 1 && Math.abs(dy) < 1) dy = 1; }
     const a = Math.atan2(dy, dx), m = 76 * s;
-    const k = Math.min((W / 2 - m) / Math.abs(Math.cos(a) || 1e-3), (H / 2 - m) / Math.abs(Math.sin(a) || 1e-3));
+    const k = this.edgeRadius(a, W, H, m);
     const x = W / 2 + Math.cos(a) * k, y = H / 2 + Math.sin(a) * k;
     X.save(); X.translate(x, y); X.rotate(a);
     X.beginPath(); X.moveTo(15 * s, 0); X.lineTo(-7 * s, -10 * s); X.lineTo(-2 * s, 0); X.lineTo(-7 * s, 10 * s); X.closePath();

@@ -21,12 +21,14 @@ const MonitorShader = {
     boot: { value: 1 },        // 開機 0..1
     overdrive: { value: 0 },   // 覺醒色調
     danger: { value: 0 },      // 低耐久紅邊
+    framed: { value: false },
     speed: { value: 0 },       // 衝刺徑向模糊
     flash: { value: 0 },       // 爆炸白閃
   },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
   fragmentShader: `
     uniform sampler2D tDiffuse, tBloom; uniform float time, vignette, aberration, grain, damage, boot, overdrive, danger, speed, flash, bloomK;
+    uniform bool framed;
     uniform vec2 res; varying vec2 vUv;
     #include <tonemapping_pars_fragment>
     // 取一點：畫面＋光暈 → ACES 色調 → sRGB（原本各自整張重畫一遍，合在這裡做）
@@ -38,11 +40,14 @@ const MonitorShader = {
       float r2 = dot(c, c);
       // 衝刺徑向模糊
       vec3 col = vec3(0.0);
-      float ab = aberration * (1.0 + damage * 6.0) + speed * 0.002;
-      if (speed > 0.01) {
+      // 第一人稱只有窗外景物後掠。儀表所在的周邊走普通取樣，省下衝刺時的多重取樣。
+      float motion = speed;
+      if (framed) motion *= 1.0 - smoothstep(.235, .307, max(abs(c.x), abs(c.y) * .92));
+      float ab = aberration * (1.0 + damage * 6.0) + motion * 0.002;
+      if (motion > 0.01) {
         for (int i = 0; i < 6; i++) {
           float k = float(i) / 5.0;
-          vec2 u = 0.5 + c * (1.0 - speed * 0.035 * k * (0.3 + r2 * 3.0));
+          vec2 u = 0.5 + c * (1.0 - motion * 0.035 * k * (0.3 + r2 * 3.0));
           col.r += hdr(0.5 + (u - 0.5) * (1.0 + ab)).r;
           col.g += hdr(u).g;
           col.b += hdr(0.5 + (u - 0.5) * (1.0 - ab)).b;
@@ -167,6 +172,7 @@ export class Post {
     this.gtao.blendMaterial.uniforms.cNear.value = this.world.camera.near;
     this.gtao.blendMaterial.uniforms.cFar.value = this.world.camera.far;
     this.u.time.value = t;
+    this.u.framed.value = this.u.speed.value > .01 && this.cockpit.scene.children.some(o => o.visible && o.userData.cockpitFrame);
     this.u.bloomK.value = this.bloom.enabled ? 1 : 0;
     this.u.toneMappingExposure.value = this.renderer.toneMappingExposure;
     this.composer.render();

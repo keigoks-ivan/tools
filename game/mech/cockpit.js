@@ -1,8 +1,6 @@
 import { MONO, DISPLAY } from './typography.mjs';
-// 駕駛艙：全景螢幕艙——玩家坐在機體胸口的一顆球裡，整面內壁都是螢幕，映出外面的景色。
-// 看得到：螢幕面板之間的細接縫與窄邊框、飄在周圍的全像多功能顯示頁（雷達、系統、武裝、電力、引擎…）、
-//   兩側扶手台（烤漆掉漆、面板線、螺絲、背光按鍵、護蓋開關、旋鈕、彈射拉環、主注意／主警告燈）、兩支操縱桿（扳機、帽型開關）和戴手套的雙手。
-// 全像顯示頁固定在眼前（跟著頭，不跟艙體晃），只留幾毫米的柔和延遲；實體零件、球幕、外面的景色照樣晃。
+import { buildCockpitShell } from './cockpit-shell.mjs';
+// 全景座艙。實體儀表架與玻璃共用微幅延遲，握桿、手和扶手跟著機身彈簧晃動。
 // 開機：面板從正前方往外一片片亮起來；中彈時有幾片面板閃雜訊；覺醒時接縫發紅光。
 // 瞄準莢艙（TGP）：鎖定目標時，右邊的武裝頁換成彩色的目標特寫——鎖上瞬間推近、框從外面收進來咬住目標，
 //   之後自動變焦跟著距離；看得到距離、接近率、種類、耐久、雷射測距；打中會閃白；擊毀時鏡頭停在爆炸上約一秒。
@@ -16,7 +14,7 @@ const clamp = THREE.MathUtils.clamp;
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const wrap = (a) => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
 const D = Math.PI / 180;
-const UP = new THREE.Vector3(0, 1, 0), ORIGIN = new THREE.Vector3();
+const UP = new THREE.Vector3(0, 1, 0);
 const _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
 const _p = new THREE.Vector3(), _s = new THREE.Vector3(), _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _c = new THREE.Color();
 const pad = (n, k = 3) => String(Math.max(0, Math.round(n))).padStart(k, '0');
@@ -25,16 +23,7 @@ function monoFont(cb) {
   document.fonts.load('500 24px "Sortie Mono"').then(cb, () => {});
 }
 
-// 方位角 a（往右為正）、仰角 e（往上為正）、距離 d → 座標（眼睛在原點、面向 −Z）
-function sph(a, e, d, out = new THREE.Vector3()) {
-  return out.set(d * Math.cos(e) * Math.sin(a), d * Math.sin(e), -d * Math.cos(e) * Math.cos(a));
-}
-// 朝向眼睛的座標系（+Z 指向眼睛）
-function facing(a, e, d) {
-  const c = sph(a, e, d);
-  return new THREE.Matrix4().lookAt(ORIGIN, c, UP).setPosition(c);
-}
-const rb = (w, h, d, r = 0.004) => new RoundedBoxGeometry(w, h, d, 2, Math.max(1e-4, Math.min(r, w / 2, h / 2, d / 2) - 1e-4));
+const rb = (w, h, d, r = 0.004) => new RoundedBoxGeometry(w, h, d, Math.max(w,h,d) < 0.05 ? 1 : 2, Math.max(1e-4, Math.min(r, w / 2, h / 2, d / 2) - 1e-4));
 const cyl = (r, h, n = 14) => new THREE.CylinderGeometry(r, r, h, n);
 
 // 零件收集：同材質合併成一個網格（少 draw call）
@@ -221,34 +210,22 @@ const SCR = {
   radar: [0, 0, 512, 512], status: [512, 0, 512, 384], arms: [512, 384, 512, 384], spd: [0, 512, 256, 256], alt: [256, 512, 256, 256],
   sys: [0, 768, 256, 256], gauge: [256, 768, 256, 256], bars: [512, 768, 512, 128], wave: [512, 896, 512, 128],
 };
-const SOLID = new Set(['wave', 'bars']);   // 扶手前端的實體小螢幕；其他都是飄在空中的全像視窗
-// 全像視窗：k＝圖集區域、a/e/d＝方位／仰角（度）／距離、w/h＝大小（公尺）、at＝開機進度到多少時跳出來
+const SOLID = new Set(['wave', 'bars']);
+// 左右螢幕開機順序，幾何尺寸由駕駛艙外框決定
 const HOLO = [
-  { k: 'sys', a: -44, e: 20, d: 1.05, w: 0.15, h: 0.15, at: 0.14 },
-  { k: 'gauge', a: 44, e: 20, d: 1.05, w: 0.15, h: 0.15, at: 0.17 },
-  { k: 'status', a: -40, e: 4, d: 1.0, w: 0.25, h: 0.1875, at: 0.2 },
-  { k: 'arms', a: 40, e: 4, d: 1.0, w: 0.25, h: 0.1875, at: 0.23 },
-  { k: 'radar', a: -33, e: -15, d: 0.95, w: 0.21, h: 0.21, at: 0.26 },
-  { k: 'spd', a: 29, e: -15, d: 0.95, w: 0.1, h: 0.1, at: 0.29 },
-  { k: 'alt', a: 35.5, e: -15, d: 0.95, w: 0.1, h: 0.1, at: 0.31 },
+  { k: 'sys', at: 0.14 }, { k: 'gauge', at: 0.17 }, { k: 'status', at: 0.2 }, { k: 'arms', at: 0.23 },
+  { k: 'radar', at: 0.26 }, { k: 'spd', at: 0.29 }, { k: 'alt', at: 0.31 },
 ];
-// 多功能顯示頁：頁名＋四邊按鍵（OSB）標籤；t＝上排（第一個＝目前頁，反白）、b＝下排、l／r＝左右
+// 儀表頁名同時用於開機檢測與螢幕標題
 const PAGE = {
-  radar: { n: 'RDR', t: ['RDR', 'NAV', 'HSI'], b: ['TWS', 'DCLT', 'MENU'], l: ['RNG+', 'RNG-'], r: ['IFF', 'MRK'] },
-  status: { n: 'SYS', t: ['SYS', 'DMG', 'BAL', 'COOL'], b: ['BIT', 'RST', 'LOG', 'MENU'] },
-  arms: { n: 'SMS', t: ['SMS', 'GUN', 'MSL', 'SBR', 'CAN'], b: ['ARM', 'SEL', 'JETT', 'MENU'] },
-  sys: { n: 'ELEC', t: ['ELEC', 'HYD'], b: ['BIT', 'MENU'] },
-  gauge: { n: 'ENG', t: ['ENG', 'RCTR'], b: ['TRND', 'MENU'] },
-  spd: { n: 'SPD', t: ['SPD'] },
-  alt: { n: 'ALT', t: ['ALT'] },
-  wave: { n: 'RCTR' }, bars: { n: 'THR' },
-  tgp: { n: 'TGP', t: ['TGP', 'TV', 'ZOOM'], b: ['SMS', 'MRK', 'MENU'] },
+  radar: 'RDR', status: 'SYS', arms: 'SMS', sys: 'SYS', gauge: 'ENG',
+  spd: 'SPD', alt: 'ALT', wave: 'RCTR', bars: 'THR', tgp: 'TGP',
 };
 const COL = { bg: '#02070a', grid: 'rgba(111,240,255,0.13)', line: 'rgba(111,240,255,0.06)', line2: 'rgba(111,240,255,0.11)', dim: '#4fb0bd', cy: '#6ff0ff', wh: '#e6f6f8', am: '#ffb347', rd: '#ff4a3a', pk: '#ff6fd0', gr: '#6dff9a' };
 
 // 瞄準莢艙（TGP）：鎖定目標時，右邊的武裝頁換成目標特寫——窄視角彩色攝影機追著目標，
-// 畫進 320×240 小畫面（每秒 30 張、只在有目標時畫、不做後製、沿用主畫面的影子）；面板放大 1.15 倍
-const TGP = { w: 320, h: 240, hz: 20, big: 1.15 };
+// 畫進 320×240 小畫面（每秒 20 張、只在有目標時畫、不做後製、沿用主畫面的影子）
+const TGP = { w: 320, h: 240, hz: 20 };
 const TAN35 = Math.tan(35 * D);
 const tgFov = (z) => 2 * Math.atan(TAN35 / z) / D;   // 放大 z 倍（相對主視角 70°）的垂直視角
 const _tr = new THREE.Vector3(), _tu = new THREE.Vector3();
@@ -308,11 +285,7 @@ const DOME_FRAG = `
     float fr = fwidth(rv), fu = min(fwidth(lon) / 360.0 * n, 0.25);
     float px = min(min(fract(rv), 1.0 - fract(rv)) / max(fr, 1e-5), min(fract(cu), 1.0 - fract(cu)) / max(fu, 1e-5));
     float seam = 1.0 - smoothstep(0.3, 1.2, px);
-    float bez = 1.0 - smoothstep(1.2, 3.4, px);   // 接縫兩側 2～3 像素的深色窄邊框
     float edge = 1.0 - smoothstep(0.0, 6.0, px);
-    // 面板邊緣暗角：離接縫 1.5° 以內稍微暗一點（面板中間完全乾淨）
-    float dg = min(min(fract(rv), 1.0 - fract(rv)) * 12.0, min(fract(cu), 1.0 - fract(cu)) * 360.0 / n * cos(radians(lat)));
-    float vig = 0.07 * (1.0 - smoothstep(0.0, 1.5, dg));
     // 開機：從正前方往外，一片一片亮起來（亮起前邊緣會先閃）
     float ang = degrees(acos(clamp(-d.z, -1.0, 1.0)));
     float th = 0.5 + 0.24 * ang / 180.0 + 0.1 * hv;
@@ -320,9 +293,10 @@ const DOME_FRAG = `
     float pre = smoothstep(th - 0.12, th, boot) * (1.0 - on) * step(0.45, fract(time * 7.0 + hv * 5.0));
     float post = on * exp(-max(boot - th, 0.0) * 40.0);
     vec3 cy = vec3(0.3, 1.4, 2.0);
-    float occ = max(max(1.0 - on, seam * 0.38), max(bez * 0.14, 0.03 * hv));
-    occ += (1.0 - occ) * vig * on;
-    vec3 emit = cy * (edge * (pre * 0.3 + post * 1.4) + post * 0.1);
+    // 完成開機後玻璃中央保持通透，只有斜視邊緣留下淡色反光
+    float rim = smoothstep(23.0, 52.0, ang);
+    float occ = 1.0 - on + on * rim * 0.11;
+    vec3 emit = cy * (edge * (pre * 0.3 + post * 1.4) + post * 0.1 + on * rim * rim * 0.009);
     // 中彈：幾片面板閃雜訊
     float g = hurt > 0.001 ? step(h1(id + mod(floor(time * 20.0), 61.0) * 1.37), hurt * 0.55) : 0.0;
     float ln = step(0.5, fract(gl_FragCoord.y * 0.2 + time * 37.0));
@@ -341,12 +315,14 @@ export class Cockpit {
     this.unitName = ikaruga ? '斑鳩' : falcon ? '白隼' : 'M-07';
     this.world = world; this.camera = camera; this.scene = scene; this.cam = cam;
     this.root = new THREE.Group();
+    this.root.userData.cockpitFrame = true;
     scene.add(this.root);
-    // 全像頁的底座：掛在艙體底下（跟著艙體一起顯示／隱藏），但每幀抵銷艙體的晃動＝固定在眼前
+    // 儀表架和艙框共用底座，和艙體一起顯示或隱藏
     this.holoRoot = new THREE.Group();
     this.holoRoot.matrixAutoUpdate = false;
     this.root.add(this.holoRoot);
     this.hLag = new THREE.Vector3();
+    this.shellScale = new THREE.Vector3(1, 1, 1);
     scene.environment = world.envMap;
     scene.environmentIntensity = 0.15;
     this.t = 0;
@@ -394,13 +370,13 @@ export class Cockpit {
     };
     if (this.falcon) { this.M.shell.color.setHex(0x769a94); this.M.orange.color.setHex(0xccab64); }
     if (this.ikaruga) { this.M.shell.color.setHex(0x5c6263); this.M.orange.color.setHex(0xd19b49); }
-    const L = labelTex(this.unitName);
+    const L = labelTex(this.falcon || this.ikaruga ? this.unitName : '蒼焰');
     this.labels = L;
-    this.M.label = new THREE.MeshStandardMaterial({ map: L.tex, transparent: true, alphaTest: 0.2, roughness: 0.6, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2 });
+    this.M.label = new THREE.MeshStandardMaterial({ map: L.tex, emissiveMap: L.tex, emissive: 0x707476, transparent: true, alphaTest: 0.2, roughness: 0.6, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2 });
     // 背光按鍵：沒亮＝灰字；背光＝字發淡青白光（亮度每幀依儀表電源與外面亮度調）
     this.legend = legendTex();
     this.M.key = new THREE.MeshStandardMaterial({ color: 0x3c4146, map: this.legend.tex, emissive: 0xc8f2ff, emissiveMap: this.legend.tex, emissiveIntensity: 0, roughness: 0.45, metalness: 0.1, polygonOffset: true, polygonOffsetFactor: -2 });
-    // 儀表畫面（畫在 canvas 上，每秒更新 15 次）：全像視窗的背景是半透明的
+    // 儀表畫面共用圖集，每秒更新 15 次
     const [sc, sx] = canvas(1024, 1024);
     this.sc = sc; this.sx = sx;
     this.screenTex = new THREE.CanvasTexture(sc);
@@ -528,16 +504,6 @@ export class Cockpit {
       P.base = S.base = GL.base = null;
     }
 
-    if (this.falcon) {
-      for (const side of [-1,1]) {
-        const foot=new THREE.Vector3(side*1.13,-.84,-.85), joint=new THREE.Vector3(side*.62,.23,-1.0), peak=new THREE.Vector3(side*.33,.49,-.94);
-        P.seg(M.frame,foot,joint,.034,.027); P.seg(M.shell,joint,peak,.031,.025);
-        P.seg(M.rubber,new THREE.Vector3(side*.605,.23,-1.0),new THREE.Vector3(side*.316,.49,-.94),.012,.012);
-        P.add(M.orange,rb(.075,.018,.032,.004),joint.toArray(),[0,0,side*.63]);
-      }
-      P.seg(M.frame,new THREE.Vector3(-.33,.49,-.94),new THREE.Vector3(.33,.49,-.94),.025,.025);
-      label(null,'M-07',[-.21,.475,-.912],.023,[0,0,0]);
-    }
     P.build(this.root); S.build(this.root); GL.build(this.root); Lb.build(this.root); KY.build(this.root);
 
     // ---- 指示燈（同一個 InstancedMesh，每盞顏色各自變）
@@ -546,20 +512,20 @@ export class Cockpit {
     this.lampDefs.forEach((d, i) => { this.lamps.setMatrixAt(i, d.m); this.lamps.setColorAt(i, _c.setRGB(0, 0, 0)); });
     this.root.add(this.lamps);
 
-    // ---- 全像視窗：飄在周圍，面向飛行員；每片自己一個材質（才能各自閃、各自跳出來）；掛在 holoRoot（固定在眼前）
-    this.holos = HOLO.map((definition) => {
-      const o = this.falcon && ['radar','arms'].includes(definition.k)
-        ? {...definition, a:definition.k==='radar' ? -27 : 32, e:definition.k==='radar' ? -14 : -8} : definition;
-      const mat = new THREE.MeshBasicMaterial({ map: this.screenTex, color: new THREE.Color(1.5, 1.5, 1.5), transparent: true, depthWrite: false, side: THREE.DoubleSide });
-      const mesh = new THREE.Mesh(atlasPlane(o.w, o.h, SCR[o.k], 1024, 1024), mat);
+    // 獨立材質讓開機與受損效果可以逐頁呈現
+    this.holos = HOLO.map((o) => {
+      const mat = new THREE.MeshBasicMaterial({ map: this.screenTex, transparent: true, depthWrite: false });
+      const mesh = new THREE.Mesh(atlasPlane(1, 1, SCR[o.k], 1024, 1024), mat);
       const g = new THREE.Group();
-      facing(o.a * D, o.e * D, o.d).decompose(g.position, g.quaternion, g.scale);
       g.add(mesh);
       mesh.renderOrder = 1;
       this.holoRoot.add(g);
-      return { ...o, mesh, gl: 0, ph: Math.random() * 10 };
+      return { ...o, mesh, gl: 0 };
     });
     if (!this.ikaruga) this.buildTgp();
+    this.shell = buildCockpitShell(this);
+    this.touch = globalThis.matchMedia?.('(pointer: coarse)')?.matches;
+    this.shell.fit(this.cam.aspect, innerHeight, this.touch);
 
     // ---- 兩支操縱桿＋手
     this.sticks = [this.buildStick(1), this.buildStick(-1)];
@@ -604,56 +570,112 @@ export class Cockpit {
     const pts = [];
     for (let i = 0; i <= 10; i++) pts.push(new THREE.Vector2(0.03 + (i % 2) * 0.006 - i * 0.0012, i * 0.0038));
     P.add(M.rubber, new THREE.LatheGeometry(pts, 16));
-    P.add(M.chrome, cyl(0.011, 0.05), [0, 0.06, 0]);
-    // 握把座標：握把軸＝+Y，從桿頂 y＝0.075 開始
+    P.add(M.chrome, cyl(0.011, 0.036), [0, 0.05, 0]);
+    // 握把座標：握把軸＝+Y，從桿頂 y＝0.062 開始
     const gp = new Parts();
     gp.add(M.anod, cyl(0.017, 0.012), [0, 0.006, 0]);
-    gp.add(M.chrome, cyl(0.0175, 0.002, 20), [0, 0.0125, 0]);
+    gp.add(M.white, cyl(0.0175, 0.002, 20), [0, 0.0125, 0]);
     gp.add(M.rubber, new THREE.CapsuleGeometry(0.021, 0.075, 4, 16), [0, 0.07, 0], [0, 0, 0], [1, 1, 1.12]);
     gp.add(M.anod, rb(0.046, 0.028, 0.058, 0.01), [0, 0.135, -0.006], [-0.15, 0, 0]);
     gp.add(M.panel, rb(0.04, 0.004, 0.05, 0.002), [0, 0.1495, -0.004], [-0.15, 0, 0]);   // 頂蓋（烤漆，邊緣掉漆）
-    gp.add(M.rubber, cyl(0.0065, 0.009, 10), [-0.008, 0.152, -0.02]);
+    gp.add(M.rubber, cyl(0.0065, 0.009, 10), [0.016, 0.150, 0.015]);
     // 帽型開關（四向）：底座＋十字鍵帽
-    gp.add(M.anod, cyl(0.0058, 0.004, 12), [0.012, 0.1535, -0.022]);
+    gp.add(M.anod, cyl(0.0058, 0.009, 12), [0.012, 0.1505, -0.022]);
     gp.add(M.rubber, rb(0.0105, 0.003, 0.0034, 0.001), [0.012, 0.1565, -0.022]);
     gp.add(M.rubber, rb(0.0034, 0.003, 0.0105, 0.001), [0.012, 0.1565, -0.022]);
     // 武器釋放鈕（紅）＋防誤觸護圈
-    gp.add(M.guard, cyl(0.0048, 0.005, 14), [0.013, 0.153, 0.007]);
-    gp.add(M.anod, new THREE.TorusGeometry(0.0064, 0.0013, 6, 18), [0.013, 0.1545, 0.007], [Math.PI / 2, 0, 0]);
+    gp.add(M.guard, cyl(0.0048, 0.005, 14), [-0.012, 0.153, 0.007]);
+    gp.add(M.anod, new THREE.TorusGeometry(0.0064, 0.0013, 6, 18), [-0.012, 0.1545, 0.007], [Math.PI / 2, 0, 0]);
     // 扳機（兩段式金屬扳機）
-    gp.add(M.chrome, rb(0.009, 0.026, 0.006, 0.0025), [0, 0.104, -0.031], [0.25, 0, 0]);
+    gp.add(M.white, rb(0.009, 0.026, 0.006, 0.0025), [0, 0.104, -0.031], [0.25, 0, 0]);
     gp.add(M.anod, rb(0.012, 0.004, 0.016, 0.0015), [0, 0.119, -0.028], [0.1, 0, 0]);
-    // 手掌（在握把右側，掌心朝握把）
-    gp.add(M.glove, rb(0.026, 0.09, 0.085, 0.012), [0.035, 0.072, 0.03]);
-    // 手指：從指根繞過握把前方到左側
-    const finger = (y, r, k, idx = false) => {
-      const P0 = V(0.034, y, -0.014);
-      const path = idx
-        ? [P0, V(0.018 * k, y, -0.045 * k), V(-0.004, y - 0.004, -0.05 * k), V(-0.017, y - 0.008, -0.042 * k)]
-        : [P0, V(0.016 * k, y - 0.002, -0.042 * k), V(-0.016 * k, y - 0.004, -0.034 * k), V(-0.03 * k, y - 0.006, -0.011 * k), V(-0.026 * k, y - 0.007, 0.006 * k)];
-      for (let i = 0; i < path.length - 1; i++) gp.seg(M.glove, path[i], path[i + 1], r * (1 - i * 0.06));
-      gp.add(M.glove, new THREE.SphereGeometry(r * 1.2, 12, 8), [P0.x, P0.y, P0.z]);
+    // 桿頭朝向駕駛的一面：兩道嵌框、小型狀態燈、側面止滑紋。
+    // 以下局部尺寸以毫米標示，零件仍合併至握把原有的材質桶。
+    const pad = (mat, x, y, z, w, h, d, r, rot = [0, 0, 0]) =>
+      gp.add(mat, new RoundedBoxGeometry(w, h, d, 1, r).scale(.001,.001,.001), [x*.001,y*.001,z*.001], rot);
+    const face = [-.15,0,0];
+    pad(M.panel, 0, 134, 23, 36, 18, 5, 1.8, face);
+    pad(M.rubber, 0, 134, 25, 29, 12.5, 3, 1.1, face);
+    for(const x of [-10,-4,2])pad(M.glow, x, 134, 26.6, 4.2, 2.4, 1.1, .35, face);
+    for(const x of [-16,16])gp.add(M.white, cyl(.00125,.0016,6), [x*.001,.133,.0258], [Math.PI/2-.15,0,0]);
+    pad(M.orange, -22, 136, -2, 3.6, 10, 23, 1.1, face);
+    for(let k=0;k<3;k++)pad(M.anod, -23.6, 136, -9+k*6, 1.8, 8.5, 2.4, .7, [.19,0,0]);
+
+    // 沿各指關節與手腕放樣橢圓截面，指節收束處保持連續，不再重疊膠囊。
+    const skin = (mat, rings, up = UP, sides = 10, stitch = false) => {
+      const g = new THREE.BufferGeometry(), xyz = [], uv = [], indices = [];
+      const points = rings.map(([x,y,z])=>V(x,y,z));
+      for(let i=0;i<points.length;i++){
+        const tangent = points[Math.min(i+1,points.length-1)].clone().sub(points[Math.max(0,i-1)]).normalize();
+        const across = V(0,0,0).crossVectors(up,tangent).normalize();
+        const height = V(0,0,0).crossVectors(tangent,across);
+        for(let j=0;j<sides;j++){
+          const a = j*Math.PI*2/sides, k = i*sides+j, n = i*sides+(j+1)%sides;
+          const p = points[i].clone().addScaledVector(across,Math.cos(a)*rings[i][3]).addScaledVector(height,Math.sin(a)*rings[i][4]);
+          xyz.push(p.x*.001,p.y*.001,p.z*.001); uv.push(j/sides,i/(rings.length-1));
+          if(i)indices.push(k-sides,n-sides,k,n-sides,n,k);
+        }
+      }
+      for(let i=1,k=(rings.length-1)*sides;i<sides-1;i++)indices.push(0,i+1,i,k,k+i,k+i+1);
+      if(stitch){
+        // 車縫沿截面邊緣排布，隨腕口的傾角轉動。
+        for(let j=1;j<=sides/2+1;j++){
+          const from = V(0,0,0).fromArray(xyz,(sides+j)*3), to = V(0,0,0).fromArray(xyz,(sides+(j+1)%sides)*3);
+          const step = to.sub(from).multiplyScalar(.25);
+          const thread = new THREE.BoxGeometry(step.length()*.63,.00085,.00085);
+          thread.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(1,0,0),step.clone().normalize()));
+          for(let i=0;i<4;i++)gp.add(M.white,thread.clone(),from.clone().addScaledVector(step,i+.5).toArray());
+        }
+      }
+      g.setIndex(indices);
+      g.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3));
+      g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+      g.computeVertexNormals(); gp.add(mat,g);
     };
-    finger(0.11, 0.0092, 1, true);
-    finger(0.088, 0.0096, 0.92);
-    finger(0.066, 0.0092, 0.9);
-    finger(0.046, 0.0082, 0.86);
-    // 拇指（壓在頂部按鈕上）
-    gp.add(M.glove, new THREE.SphereGeometry(0.017, 12, 10), [0.03, 0.1, 0.03], [0, 0, 0], [0.8, 1, 1.1]);
-    gp.seg(M.glove, V(0.028, 0.105, 0.034), V(0.018, 0.13, 0.016), 0.012);
-    gp.seg(M.glove, V(0.018, 0.13, 0.016), V(0.004, 0.146, -0.002), 0.011);
-    gp.seg(M.glove, V(0.004, 0.146, -0.002), V(-0.005, 0.152, -0.012), 0.0102);
-    // 手背護板、指節護板（淺灰複合材料，邊緣磨損）
-    gp.add(M.white, rb(0.008, 0.07, 0.062, 0.004), [0.0505, 0.075, 0.032]);
-    gp.add(M.orange, rb(0.009, 0.011, 0.064, 0.003), [0.051, 0.1, 0.032]);
-    gp.add(M.white, rb(0.012, 0.082, 0.022, 0.005), [0.043, 0.078, -0.012], [0, -0.3, 0]);
-    // 手腕、護腕、袖子（往後下方出畫面）
-    gp.seg(M.glove, V(0.035, 0.066, 0.07), V(0.04, 0.052, 0.11), 0.026);
-    gp.seg(M.white, V(0.04, 0.052, 0.105), V(0.045, 0.043, 0.15), 0.033, 0.034);
-    gp.seg(M.orange, V(0.045, 0.043, 0.15), V(0.046, 0.041, 0.158), 0.0345, 0.0345);
-    gp.seg(M.sleeve, V(0.046, 0.041, 0.155), V(0.08, -0.09, 0.46), 0.036, 0.047);
+    M.glove.color.setHex(this.falcon ? 0x576960 : this.ikaruga ? 0x685f53 : 0x59616a);
+    M.sleeve.color.setHex(this.falcon ? 0x364a42 : this.ikaruga ? 0x48433c : 0x363f49);
+    // 手掌最寬處在指根，向腕骨逐漸收窄，內側留出握把凹槽。
+    skin(M.glove, [[33,77,-23,8,28],[35,77,-14,15,42],[36,75,2,16,44],[35,73,24,18,43],
+      [30,70,42,22,39],[31,66,61,24,32],[35,62,76,26,28],[39,55,104,25,26]], UP, 14);
+    for(let i=0;i<4;i++){
+      const y=[108,86,66,48][i], r=[9.6,10,9.4,8.5][i];
+      const tip=i===0 ? [[-6,y-3,-47,9,9],[-18,y-6,-40,8,8],[-20,y-7,-35,5,5]]
+        : [[-16,y-4,-28,r,r],[-27,y-5,-15,r,r],[-30,y-6,0,r*.91,r*.92],
+           [-25,y-7,15,r*.84,r*.84],[-18,y-8,21,r*.7,r*.72],[-14,y-8,23,3,4]];
+      skin(M.glove, [[33,y,0,r,r],[34,y,-15,r*1.16,r*1.1],[26,y,-27,r,r],
+        [13,y-1,i===0?-43:-34,r,r],...tip]);
+      pad(M.rubber, 45,y,-10,12,18,29,4,[0,-.24,0]);
+      pad(M.white, 48,y,-11,10,14,24,4,[0,-.24,0]);
+      if(i>0){
+        pad(M.sleeve, -30,y-6,7,13,r*1.9,19,4,[.06,.32,0]);
+        pad(M.rubber, -33,y-6,8,10,r*1.48,14,3,[.06,.32,0]);
+        pad(M.glove, -33,y-5,13,9,r*1.43,2.4,.9,[.06,.32,0]);
+      }
+    }
+    // 拇指沿桿頭右側彎上，末節貼住靠近駕駛的按鍵。
+    skin(M.glove, [[30,84,41,21,19],[29,99,40,19,18],[27,111,37,16.5,16],
+      [26,123,34,14,14],[25,134,32,12,13],[24,145,29,12,12],
+      [22,155,25,12,11],[19,161,20,11,10],[15,162,14,10,9.5],
+      [14,160,9,8,7],[13,157,6,5,4]], V(1,0,0), 12);
+    pad(M.sleeve, 24,132,44,24,27,8,3,[-.14,-.18,.14]);
+    pad(M.white, 23,132,47,19,20,5,2.4,[-.14,-.18,.14]);
+    pad(M.orange, 22,138,48.8,17,3.4,1.8,.8,[-.14,-.18,.14]);
+    pad(M.rubber, 22,166,26,15,5,7,1.9,[.78,.49,-.14]);
+    pad(M.rubber, 17,171,17,14,4,7,1.9,[.20,.49,-.14]);
+    skin(M.sleeve, [[29,77,46,22,20],[29,86,47,21,20],[27,98,45,19,18],
+      [26,110,42,16,15],[26,117,38,13,12]], V(1,0,0), 12);
+    for(let i=0;i<3;i++)pad(M.glove, 25,98+i*5,64-i*2.55,16,3.5,3.5,1.6,[-.48,-.19,.11]);
+    // 腕口為束帶、車縫線與金屬護片。
+    skin(M.sleeve, [[34,63,70,27,29],[35,62,77,30,30],[38,59,87,30,29],[39,56,97,29,29],
+      [41,53,110,32,32],[46,43,155,36,35],[52,27,186,41,39],[57,15,194,38,37],[58,6,208,44,43],[80,-90,460,47,47]], UP, 14);
+    skin(M.rubber, [[35,61,79,30,30],[36,60,81,31,31],[39,57,94,31,31],[40,56,96,30,30]], UP, 14, true);
+    pad(M.anod, 13,70,89,10,23,19,3,[.19,-.22,-.30]);
+    pad(M.orange, 9,71,90,4,14,12,1.8,[.19,-.22,-.30]);
+    skin(M.white, [[40,55,104,31,31],[41,54,108,35,35],[44,48,132,36,35],[45,46,136,34,34]], UP, 14);
+    skin(M.orange, [[44,48,133,36,35],[45,46,139,36,35]], UP, 14);
+    for(let k=0;k<3;k++)pad(M.anod, 20,78-k,115+k*5,15,4,2,.9,[.15,0,.79]);
     const grip = new THREE.Group();
-    grip.position.y = 0.075;
+    grip.position.y = 0.062;
     gp.build(grip);
     pivot.add(grip);
     P.build(pivot);
@@ -672,10 +694,10 @@ export class Cockpit {
     c.left = -1.4; c.right = 1.4; c.top = 1.4; c.bottom = -1.4; c.near = 0.1; c.far = 8;
     this.sunL.shadow.bias = -0.0004; this.sunL.shadow.normalBias = 0.003;
     this.sunL.target.position.set(0, -0.1, -0.4);
-    this.conL = new THREE.PointLight(0x7fe8ff, 0, 1.4, 2);          // 儀表光
+    this.conL = new THREE.PointLight(this.shell.light, 0, 1.4, 2);          // 儀表光
     this.conL.position.set(0, -0.36, -0.7);
     this.holoL = [-1, 1].map((k) => {                                // 全像頁映在手和扶手上的青光
-      const l = new THREE.PointLight(0x6fe6ff, 0, 1.3, 2);
+      const l = new THREE.PointLight(this.shell.light, 0, 1.3, 2);
       l.position.set(k * 0.5, -0.12, -0.72);
       return l;
     });
@@ -781,11 +803,16 @@ export class Cockpit {
     this.root.quaternion.setFromEuler(_e.set(rP, rY, rR, 'YXZ'));
     _q.copy(cam.quaternion).invert();
     this.root.position.copy(this.off).negate().applyQuaternion(_q);
-    this.scene.environmentRotation.set(0, -vy, 0);
-    // ---- 全像頁：抵銷艙體晃動（固定在眼前），只留頭部晃動造成的幾毫米柔和延遲
+    this.scene.environment = this.world.scene?.environment || this.world.envMap;
+    this.scene.environmentRotation.set(0, (this.world.scene?.environmentRotation?.y || 0) - vy, 0);
+    // 儀表架消除大部分晃動，保留輕微的視差與機體滾轉
     this.hLag.lerp(_v2.copy(this.offV).multiplyScalar(-0.004).clampLength(0, 0.004), 1 - Math.exp(-dt * 8));
     this.root.updateMatrix();
-    this.holoRoot.matrix.copy(this.root.matrix).invert().multiply(_m2.makeTranslation(this.hLag.x, this.hLag.y, this.hLag.z));
+    this.shell.fit(this.cam.aspect, innerHeight, this.touch);
+    this.shellScale.x = this.cam.aspect / (16 / 9);
+    const lag = _v2.copy(this.hLag).addScaledVector(this.root.position, .045).clampLength(0, .007);
+    this.holoRoot.matrix.copy(this.root.matrix).invert().multiply(_m2.makeTranslation(lag.x, lag.y, lag.z))
+      .multiply(_m2.makeRotationZ(clamp(rR * .1, -.011, .011))).scale(this.shellScale);
     this.holoRoot.matrixWorldNeedsUpdate = true;
 
     // 開機：全景螢幕從正前方往外一片片亮起來
@@ -802,7 +829,7 @@ export class Cockpit {
     if (this.screenT <= 0) { this.screenT = 1 / 15; this.drawScreens(ui); }
   }
 
-  // 全像視窗：開機時一條橫線往上下展開（稍微超過再彈回來）；偶爾閃一下，中彈時閃得更兇；外面越亮顯示越亮（自動亮度）
+  // 玻璃內的螢幕從橫線展開，僅中彈時閃爍
   updateHolos(dt, ui) {
     const bt = ui.boot ?? 1, t = this.t, br = 1.3 + 0.35 * this.domeB;
     let vis = 0;
@@ -811,25 +838,25 @@ export class Cockpit {
       let k = clamp((bt - h.at) / 0.05, 0, 1);
       if (g && h.k === 'arms') k = Math.min(k, clamp(1 - g.sw * 2, 0, 1));   // 換頁：武裝頁先收成一條線，瞄準莢艙頁再展開
       const u = k - 1;
-      h.mesh.visible = k > 0;
+      h.mesh.visible = h.mesh.parent.visible && k > 0;
       if (!h.mesh.visible) continue;
-      vis += k / this.holos.length;
-      h.mesh.scale.y = k < 1 ? Math.max(0.03, 1 + 2.70158 * u * u * u + 1.70158 * u * u) : 1;
-      if (Math.random() < dt * (0.2 + this.hurtT * 40)) h.gl = 0.05 + Math.random() * 0.08;
+      vis += k / this.shell.active.size;
+      h.mesh.scale.y = Math.max(0.03, 1 + u * u * u);
+      if (Math.random() < dt * this.hurtT * 40) h.gl = 0.05 + Math.random() * 0.08;
       h.gl = Math.max(0, h.gl - dt);
-      h.mesh.material.opacity = h.gl > 0 ? 0.3 + Math.random() * 0.35 : 0.9 + 0.06 * Math.sin(t * 11 + h.ph);
+      h.mesh.material.opacity = h.gl > 0 ? 0.3 + Math.random() * 0.35 : 0.99;
       h.mesh.material.color.setScalar(br);
       h.mesh.position.x = h.gl > 0 ? (Math.random() - 0.5) * 0.006 : 0;
     }
     for (const l of this.holoL) l.intensity = 0.07 * vis * (1 - this.hurtT);
-    // 瞄準莢艙頁：有目標就換頁（0.32 秒）；跟其他全像頁一樣會閃、中彈時畫面撕裂
+    // 瞄準莢艙頁：有目標就換頁（0.32 秒），中彈時畫面撕裂
     if (!g) return;
     g.sw = clamp(g.sw + (g.want && bt >= 1 ? dt : -dt) / 0.32, 0, 1);
-    const k = clamp(g.sw * 2 - 1, 0, 1), u = k - 1, m = g.mesh, U = g.mat.uniforms, S = TGP.big;
+    const k = clamp(g.sw * 2 - 1, 0, 1), u = k - 1, m = g.mesh, U = g.mat.uniforms;
     m.visible = k > 0;
     if (!m.visible) return;
-    m.scale.set(S, S * (k < 1 ? Math.max(0.03, 1 + 2.70158 * u * u * u + 1.70158 * u * u) : 1), 1);
-    if (Math.random() < dt * (0.2 + this.hurtT * 40)) g.gl = 0.05 + Math.random() * 0.08;
+    m.scale.y = Math.max(0.03, 1 + u * u * u);
+    if (Math.random() < dt * this.hurtT * 40) g.gl = 0.05 + Math.random() * 0.08;
     g.gl = Math.max(0, g.gl - dt);
     g.live = damp(g.live, g.T || g.dead > 0 ? 1 : 0, 12, dt);
     U.op.value = g.gl > 0 ? 0.35 + Math.random() * 0.35 : 1;
@@ -848,9 +875,9 @@ export class Cockpit {
     const mat = new THREE.ShaderMaterial({
       uniforms: { vid: { value: rt.texture }, ovl: { value: ot }, op: { value: 1 }, br: { value: 1.5 }, live: { value: 0 }, hurt: { value: 0 }, time: { value: 0 }, mono: { value: 0 }, fl: { value: 0 } },
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: TG_FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      fragmentShader: TG_FRAG, transparent: true, depthWrite: false,
     });
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(A.w, A.h), mat);
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
     mesh.renderOrder = 1; mesh.visible = false;
     A.mesh.parent.add(mesh);
     this.tg = {
@@ -934,7 +961,7 @@ export class Cockpit {
       x.fillStyle = gr; x.fillRect(0, Math.min(y0, y1), W, 40);
     }
     x.restore();
-    this.osb(x, W, H, PAGE.tgp);
+    this.osb(x, W, H, 'tgp');
     this.panelFrame(x, W, H);
     return c;
   }
@@ -1036,6 +1063,8 @@ export class Cockpit {
   updateSticks(dt, ui) {
     const mv = ui.move || { x: 0, y: 0 }, tn = ui.turn || { x: 0, y: 0 };
     for (const s of this.sticks) {
+      // 留出下方中央儀表帶，寬螢幕的握桿略向外移
+      s.base.position.x = s.side * clamp(.325 * this.shellScale.x, .278, .395);
       // 左桿＝移動；右桿＝轉向（跟著滑鼠）
       const tx = s.side < 0 ? mv.y * 0.22 + (ui.boost || 0) * 0.1 : -clamp(tn.y, -1, 1) * 0.16;
       const tz = s.side < 0 ? -mv.x * 0.2 * s.side : -clamp(tn.x, -1, 1) * 0.2;
@@ -1061,10 +1090,10 @@ export class Cockpit {
     // 螢幕映出的天光
     this.hemi.color.copy(w.fogColor).multiplyScalar(1.3);
     this.hemi.groundColor.setRGB(0.015, 0.016, 0.018);
-    this.hemi.intensity = 0.5 * B + 0.015;
+    this.hemi.intensity = 0.65 * B + 0.015;
     this.key.color.copy(w.fogColor).lerp(_c.setRGB(1, 0.85, 0.7), 0.4);
-    this.key.intensity = 0.35 * B;
-    this.scene.environmentIntensity = 0.04 + 0.18 * B;
+    this.key.intensity = 0.8 * B + 0.08 * ins;
+    this.scene.environmentIntensity = 0.04 + 0.24 * B;
     // 太陽：整圈都是螢幕，從哪邊都照得進來
     this.sunL.position.copy(this.sunL.target.position).addScaledVector(sd, 4);
     this.sunL.color.copy(w.sun.color);
@@ -1073,10 +1102,12 @@ export class Cockpit {
     this.bl = ins * (0.6 + 0.45 * B);
     this.conL.intensity = 0.05 * ins + 0.03 * this.bl;
     this.M.key.emissiveIntensity = 1.15 * this.bl;
+    this.M.label.emissiveIntensity = this.bl;
     this.M.screen.color.setScalar(1.1 + 0.45 * B);
     // 扶手燈條：平常藍色；耐久低時紅色閃；覺醒時變紅
     const dgB = ui.danger ? 0.5 + 0.5 * Math.sin(this.t * 7) : 0;
-    this.M.glow.color.setRGB(0.25, 1.3, 2.0).lerp(_c.setRGB(2.4, 0.15, 0.1), Math.max(dgB, this.odV * 0.85)).multiplyScalar(ins * (0.75 + 0.3 * B));
+    this.M.glow.color.copy(this.conL.color).multiplyScalar(2).lerp(_c.setRGB(2.4, 0.15, 0.1), Math.max(dgB, this.odV * 0.85)).multiplyScalar(ins * (0.75 + 0.3 * B));
+    this.shell.leds.color.setScalar(1.6).lerp(_c.setRGB(9,.16,.06), Math.max(dgB, this.odV)).multiplyScalar(this.bl);
     // 警示燈：被鎖定慢閃、危險快閃
     const la = ui.lockAlert || 0, dg = ui.danger ? 1 : 0;
     const blink = dg ? (Math.sin(this.t * 14) > 0 ? 1 : 0.1) : la > 0.01 ? (Math.sin(this.t * (la > 0.7 ? 22 : 9)) > 0 ? 1 : 0) : 0;
@@ -1120,46 +1151,60 @@ export class Cockpit {
   // ---------------------------------------------------------------- 儀表畫面
   // 靜態圖層（底色、細格線、按鍵標籤、頁名、外框、掃描線）先畫好，每次更新只貼上去再畫會變的內容
   buildLayers() {
+    // 每種機體的磷光色、邊框和玻璃共用一組色票，告警燈號維持紅、橙、綠。
+    const accent = this.ikaruga ? '#ffce77' : this.falcon ? '#67ffd3' : '#6edcff';
+    this.mfd = { ...COL, cy: accent, dim: this.ikaruga ? '#d5b990' : this.falcon ? '#92cdbf' : '#93c1d7',
+      grid: accent + '32', ink: this.ikaruga ? '#251e16' : this.falcon ? '#0b2624' : '#0b2031' };
     this.lay = {};
+    this.pages = [['wave', 0.1], ['bars', 0.12], ...HOLO.map(o => [o.k, o.at])];
     for (const k of Object.keys(SCR)) {
       const W = SCR[k][2], H = SCR[k][3], solid = SOLID.has(k);
       const [bc, bx] = canvas(W, H), [fc, fx] = canvas(W, H);
       bx.save();
-      if (solid) { bx.fillStyle = COL.bg; bx.fillRect(0, 0, W, H); }
-      else {
-        this.panelPath(bx, W, H); bx.clip();
-        const g = bx.createLinearGradient(0, 0, 0, H);
-        g.addColorStop(0, 'rgba(6,30,40,0.66)'); g.addColorStop(1, 'rgba(2,14,20,0.54)');
-        bx.fillStyle = g; bx.fillRect(0, 0, W, H);
-        // 邊緣微亮（全像投影的邊光）
-        const e = bx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75);
-        e.addColorStop(0, 'rgba(111,240,255,0)'); e.addColorStop(1, 'rgba(111,240,255,0.08)');
-        bx.fillStyle = e; bx.fillRect(0, 0, W, H);
+      if (!solid) { this.panelPath(bx, W, H); bx.clip(); }
+      const back = bx.createLinearGradient(0, 0, 0, H);
+      back.addColorStop(0, this.mfd.ink);
+      back.addColorStop(.42, '#050d14f5'); back.addColorStop(1, '#01060beb');
+      bx.fillStyle = back; bx.fillRect(0, 0, W, H);
+      if (solid || k === 'status' || k === 'radar') this.grid(bx, W, H);
+      if (k === 'radar') this.radarGlass(bx, W, H);
+      if (k === 'status') {
+        bx.fillStyle = accent + '15'; bx.fillRect(213, 49, 285, 282);
+        bx.fillStyle = '#00000048'; bx.fillRect(214, 189, 285, 147);
+        bx.fillStyle = accent + '64'; bx.fillRect(213, 49, 2, 282);
       }
-      this.grid(bx, W, H);
+      if (k === 'sys' || k === 'arms') {
+        bx.fillStyle = accent + '13';
+        const rows = k === 'sys' ? [[46, 37], [128, 37]] : [[48, 73], [203, 43], [294, 43]];
+        for (const [y, h] of rows) bx.fillRect(11, y, W - 22, h);
+      }
+      if (!solid) this.osb(bx, W, H, k);
       bx.restore();
-      if (!solid) this.osb(bx, W, H, PAGE[k]);
-      // 掃描線（全像頁要切在外形裡）＋外框
+
+      // 面玻璃的斜向反光、壓條和防眩蝕紋全部預烘，動態刻度不做模糊。
       fx.save();
       if (!solid) { this.panelPath(fx, W, H); fx.clip(); }
-      fx.fillStyle = solid ? 'rgba(0,0,0,0.2)' : 'rgba(140,240,255,0.045)';
-      for (let y = 0; y < H; y += 3) fx.fillRect(0, y, W, 1);
+      const glass = fx.createLinearGradient(W * .28, 0, W * .8, H);
+      glass.addColorStop(0, '#d9effd16'); glass.addColorStop(.24, '#d9effd07');
+      glass.addColorStop(.242, '#c1e6ff00'); glass.addColorStop(.87, '#c1e6ff00'); glass.addColorStop(1, accent + '10');
+      fx.fillStyle = glass; fx.fillRect(0, 0, W, H);
+      fx.fillStyle = 'rgba(0,0,0,.09)';
+      for (let y = 0; y < H; y += 4) fx.fillRect(0, y, W, 1);
       fx.restore();
-      if (solid) { fx.strokeStyle = 'rgba(0,0,0,0.6)'; fx.lineWidth = 6; fx.strokeRect(0, 0, W, H); }
+      if (solid) { fx.strokeStyle = '#02060a'; fx.lineWidth = 8; fx.strokeRect(0, 0, W, H); }
       else this.panelFrame(fx, W, H);
       this.lay[k] = { bg: bc, fg: fc };
     }
-    if (this.tg) this.tg.lay = null;   // 瞄準莢艙的靜態圖層下次畫的時候重做（字型載好了）
+    if (this.tg) this.tg.lay = null;
   }
 
   drawScreens(ui) {
     const x = this.sx, boot = ui.boot ?? 1;
     x.clearRect(0, 0, 1024, 1024);
     const on = (at) => clamp((boot - at) / 0.06, 0, 1);
-    const scr = [['wave', 0.1], ['bars', 0.12], ...HOLO.map((o) => [o.k, o.at])];
-    for (const [k, at] of scr) {
+    for (const [k, at] of this.pages) {
       const r = SCR[k], o = on(at), W = r[2], H = r[3], solid = SOLID.has(k), L = this.lay[k];
-      if (o <= 0 || (k === 'arms' && this.tg && this.tg.sw >= 0.5)) continue;   // 換成瞄準莢艙頁時武裝頁不用畫
+      if (o <= 0 || (!solid && !this.shell.active.has(k)) || (k === 'arms' && this.tg && this.tg.sw >= 0.5)) continue;   // 換成瞄準莢艙頁時武裝頁不用畫
       x.save();
       x.translate(r[0], r[1]);
       x.drawImage(L.bg, 0, 0);
@@ -1182,58 +1227,76 @@ export class Cockpit {
     }
     this.screenTex.needsUpdate = true;
   }
-  // 全像視窗外形：左上、右下切角
-  panelPath(x, w, h) {
-    const c = Math.min(w, h) * 0.1, i = 3;
+  // 切角保持與瞄準莢艙的遮罩一致，外圈鎂合金倒角，內圈保留黑色密封條。
+  panelPath(x, w, h, i = 3) {
+    const c = Math.min(w, h) * .1;
     x.beginPath();
     x.moveTo(i + c, i); x.lineTo(w - i, i); x.lineTo(w - i, h - i - c); x.lineTo(w - i - c, h - i); x.lineTo(i, h - i); x.lineTo(i, i + c); x.closePath();
   }
-  // 細外框＋四個角的亮框線
   panelFrame(x, w, h) {
-    const c = Math.min(w, h) * 0.1, L = Math.min(w, h) * 0.12, i = 4;
-    x.strokeStyle = 'rgba(111,240,255,0.5)'; x.lineWidth = 2;
-    this.panelPath(x, w, h); x.stroke();
-    x.strokeStyle = COL.cy; x.lineWidth = 4; x.lineJoin = 'miter';
-    x.beginPath();
-    x.moveTo(i, i + c + L); x.lineTo(i, i + c); x.lineTo(i + c, i); x.lineTo(i + c + L, i);
-    x.moveTo(w - i - L, i); x.lineTo(w - i, i); x.lineTo(w - i, i + L);
-    x.moveTo(w - i, h - i - c - L); x.lineTo(w - i, h - i - c); x.lineTo(w - i - c, h - i); x.lineTo(w - i - c - L, h - i);
-    x.moveTo(i + L, h - i); x.lineTo(i, h - i); x.lineTo(i, h - i - L);
-    x.stroke();
+    const { cy } = this.mfd, c = Math.min(w, h) * .1;
+    x.save();
+    const metal = x.createLinearGradient(0, 0, w * .23, h);
+    for (const [at, tone] of [[0, '#a9b6b9'], [.09, '#4e5a60'], [.25, '#22333b'], [.77, '#101a24'], [1, '#748188']]) metal.addColorStop(at, tone);
+    this.panelPath(x, w, h, 6);
+    x.strokeStyle = '#020609'; x.lineWidth = 11; x.stroke();
+    x.strokeStyle = metal; x.lineWidth = 5; x.stroke();
+    this.panelPath(x, w, h, 10);
+    x.strokeStyle = cy + '70'; x.lineWidth = 1.5; x.stroke();
+    x.strokeStyle = cy; x.lineWidth = 4; x.beginPath();
+    x.moveTo(6, c + 24); x.lineTo(6, c + 6); x.lineTo(c + 6, 6); x.lineTo(c + 32, 6);
+    x.moveTo(w - 6, h - c - 24); x.lineTo(w - 6, h - c - 6); x.lineTo(w - c - 6, h - 6); x.lineTo(w - c - 32, h - 6); x.stroke();
+    for (const [px, py] of [[w - 20, 20], [20, h - 20]]) {
+      x.fillStyle = '#03070b'; x.beginPath(); x.arc(px, py, 6, 0, Math.PI * 2); x.fill();
+      x.strokeStyle = '#84909a'; x.lineWidth = 2; x.stroke(); x.beginPath(); x.moveTo(px - 3, py + 3); x.lineTo(px + 3, py - 3); x.stroke();
+    }
+    x.restore();
   }
-  // 細格線：16 像素小格、64 像素大格
   grid(x, w, h) {
     x.lineWidth = 1;
-    for (const [s, c] of [[16, COL.line], [64, COL.line2]]) {
-      x.strokeStyle = c; x.beginPath();
-      for (let i = s; i < w; i += s) { x.moveTo(i + 0.5, 0); x.lineTo(i + 0.5, h); }
-      for (let j = s; j < h; j += s) { x.moveTo(0, j + 0.5); x.lineTo(w, j + 0.5); }
+    for (const [s, alpha] of [[16, '0a'], [64, '1c']]) {
+      x.strokeStyle = this.mfd.cy + alpha; x.beginPath();
+      for (let i = s; i < w; i += s) { x.moveTo(i + .5, 0); x.lineTo(i + .5, h); }
+      for (let j = s; j < h; j += s) { x.moveTo(0, j + .5); x.lineTo(w, j + .5); }
       x.stroke();
     }
   }
-  // 按鍵標籤（OSB）：邊上的小刻線＝按鍵位置，旁邊是功能名；上排第一個＝目前頁（反白框）
+  // 僅保留正在使用的頁名，避免小面積儀表四邊同時顯示無法操作的選單文字。
   osb(x, W, H, pg) {
-    if (!pg || !pg.t) return;
-    const sz = W >= 512 ? 20 : 17;
-    const row = (list, top) => list.forEach((s, i) => {
-      const px = W * (i + 1) / (list.length + 1), py = top ? 24 : H - 22;
-      x.fillStyle = COL.dim; x.fillRect(px - 1, top ? 5 : H - 12, 2, 7);
-      x.font = `700 ${Math.round(sz * 1.1)}px ${MONO}`;
-      if (top && i === 0) {
-        const tw = x.measureText(s).width + 12;
-        x.fillStyle = 'rgba(111,240,255,0.85)'; x.fillRect(px - tw / 2, py - sz * 0.62, tw, sz * 1.24);
-        this.tx(x, s, px, py + 1, COL.bg, sz, true, 'center');
-      } else this.tx(x, s, px, py + 1, COL.dim, sz, false, 'center');
-    });
-    row(pg.t, true);
-    if (pg.b) row(pg.b, false);
-    const side = (list, right) => list.forEach((s, i) => {
-      const py = H * (i + 1) / (list.length + 1);
-      x.fillStyle = COL.dim; x.fillRect(right ? W - 12 : 5, py - 1, 7, 2);
-      this.tx(x, s, right ? W - 16 : 16, py, COL.dim, 16, false, right ? 'right' : 'left');
-    });
-    if (pg.l) side(pg.l, false);
-    if (pg.r) side(pg.r, true);
+    const { cy, bg, dim } = this.mfd;
+    const wide = W >= 512, start = wide ? 51 : 35;
+    const title = pg === 'status' ? this.unitName : PAGE[pg];
+    const end = start + (wide ? 105 : 78);
+    x.fillStyle = '#02080de6'; x.fillRect(start, 10, W - start - 32, 31);
+    x.fillStyle = cy; x.beginPath(); x.moveTo(start, 10); x.lineTo(end + 13, 10); x.lineTo(end, 41); x.lineTo(start - 12, 41); x.closePath(); x.fill();
+    this.tx(x, title, (start + end) / 2, 27, bg, wide ? 24 : 20, true, 'center');
+    if (wide) {
+      const label = pg === 'radar' ? 'NAV' : pg === 'status' ? 'AIRFRAME' : pg === 'arms' ? 'LOADOUT' : 'OPTIC';
+      this.tx(x, label, W - 52, 27, dim, 21, true, 'right');
+    }
+    const offset = wide ? W - 44 : 199;
+    for (let i = 0; i < 3; i++) {
+      x.fillStyle = cy + ['55', 'a0', 'ff'][i]; x.fillRect(offset + i * 6, 17, 3, 16);
+    }
+    x.fillStyle = cy + '7b'; x.fillRect(44, H - 20, W - 100, 2);
+  }
+  radarGlass(x, w, h) {
+    const cx = w / 2, cy = h / 2 + 4, R = 186, accent = this.mfd.cy;
+    const g = x.createRadialGradient(cx, cy, 0, cx, cy, R);
+    g.addColorStop(0, accent + '26'); g.addColorStop(.8, accent + '0e'); g.addColorStop(1, accent + '1e');
+    x.fillStyle = g; x.beginPath(); x.arc(cx, cy, R, 0, 2 * Math.PI); x.fill();
+    x.fillStyle = accent + '1e'; x.beginPath(); x.moveTo(cx, cy); x.arc(cx, cy, R, -140 * D, -40 * D); x.fill();
+    x.lineWidth = 3; x.strokeStyle = accent + '87'; x.stroke();
+    for (let i = 1; i <= 3; i++) {
+      x.strokeStyle = accent + (i === 3 ? 'd2' : '59');
+      x.setLineDash(i === 3 ? [] : [9, 7]);
+      x.beginPath(); x.arc(cx, cy, R * i / 3, 0, 2 * Math.PI); x.stroke();
+    }
+    x.strokeStyle = accent + '4c'; x.lineWidth = 1.5; x.beginPath();
+    x.moveTo(cx - R, cy); x.lineTo(cx + R, cy); x.moveTo(cx, cy - R); x.lineTo(cx, cy + R); x.stroke();
+    for (const side of [-1, 1]) {
+      x.strokeStyle = accent + '55'; x.lineWidth = 9; x.beginPath(); x.arc(cx, cy, R + 23, side * Math.PI / 2 - .5, side * Math.PI / 2 + .5); x.stroke();
+    }
   }
   // 螢幕文字（等寬航電字）
   tx(x, s, px, py, col, sz, b = false, al = 'left') {
@@ -1241,92 +1304,56 @@ export class Cockpit {
   }
   // 橫條：底色＋填色＋四分刻度
   hb(x, px, py, w, h, v, col) {
-    x.fillStyle = COL.grid; x.fillRect(px, py, w, h);
+    x.fillStyle = this.mfd.grid; x.fillRect(px, py, w, h);
     x.fillStyle = col; x.fillRect(px, py, w * clamp(v, 0, 1), h);
-    x.fillStyle = COL.bg; for (let i = 1; i < 4; i++) x.fillRect(px + w * i / 4 - 1, py, 2, h);
+    x.fillStyle = '#ffffff48'; x.fillRect(px, py, w * clamp(v, 0, 1), 2);
+    x.fillStyle = this.mfd.bg; for (let i = 1; i < 4; i++) x.fillRect(px + w * i / 4 - 1, py, 3, h);
   }
 
   // 開機自我檢測（BIT）：頁名＋進度條
   drawBoot(x, w, h, o, name) {
-    const pg = PAGE[name] || {}, big = w >= 512;
+    const big = w >= 512;
     x.globalAlpha = Math.random() < 0.3 ? 0.45 : 1;
-    this.tx(x, 'BIT  ' + (pg.n || name.toUpperCase()), w * 0.08, h * 0.4, COL.cy, big ? 30 : 20, true);
-    x.strokeStyle = COL.cy; x.lineWidth = 2; x.strokeRect(w * 0.08, h * 0.52, w * 0.84, h * 0.06);
-    x.fillStyle = COL.cy; x.fillRect(w * 0.08, h * 0.52, w * 0.84 * o, h * 0.06);
-    this.tx(x, `IN PROG  ${pad(o * 100)}%`, w * 0.08, h * 0.68, COL.dim, big ? 20 : 15);
+    this.tx(x, 'BIT  ' + PAGE[name], w * 0.08, h * 0.4, this.mfd.cy, big ? 30 : 20, true);
+    x.strokeStyle = this.mfd.cy; x.lineWidth = 2; x.strokeRect(w * 0.08, h * 0.52, w * 0.84, h * 0.06);
+    x.fillStyle = this.mfd.cy; x.fillRect(w * 0.08, h * 0.52, w * 0.84 * o, h * 0.06);
+    this.tx(x, `IN PROG  ${pad(o * 100)}%`, w * 0.08, h * 0.68, this.mfd.dim, big ? 20 : 15);
     x.globalAlpha = 1;
   }
 
   // 雷達／導航頁（機頭朝上）：距離環、羅盤、掃描、光點（機甲／載具／殘骸／飛彈）、鎖定框、前進路線與目標點、航向框
   drawRadar(x, w, h, ui) {
-    const cx = w / 2, cy = h / 2 + 14, R = 186, range = 600, k = R / range, t = this.t;
+    const cx = w / 2, cy = h / 2 + 4, R = 186, range = 600, k = R / range, t = this.t;
     const yaw = ui.yaw || 0, sa = Math.sin(yaw), ca = Math.cos(yaw);
     x.lineWidth = 2;
-    // 距離環（內兩圈虛線）
-    x.strokeStyle = COL.grid; x.setLineDash([8, 10]); x.beginPath();
-    for (const r of [200, 400]) { x.moveTo(cx + r * k, cy); x.arc(cx, cy, r * k, 0, Math.PI * 2); }
-    x.stroke(); x.setLineDash([]);
-    x.strokeStyle = COL.dim; x.beginPath(); x.arc(cx, cy, R, 0, Math.PI * 2); x.stroke();
-    this.tx(x, '200', cx + 200 * k * 0.72 + 6, cy - 200 * k * 0.72, COL.dim, 15);
-    this.tx(x, '400', cx + 400 * k * 0.72 + 6, cy - 400 * k * 0.72, COL.dim, 15);
-    // 視野扇形
-    x.strokeStyle = COL.grid; x.beginPath();
-    for (const s of [-1, 1]) { x.moveTo(cx, cy); x.lineTo(cx + Math.sin(s * 50 * D) * R, cy - Math.cos(50 * D) * R); }
-    x.stroke();
     const compassYaw=yaw-(this.world?.bearingOffset||0)*D;
     // 羅盤刻度：每 10° 一格、30° 長格；北方跟著機頭轉
-    x.strokeStyle = COL.dim; x.beginPath();
+    x.strokeStyle = this.mfd.dim; x.beginPath();
     for (let d = 0; d < 360; d += 10) {
       const a = d * D + compassYaw, r0 = d % 30 === 0 ? R + 12 : R + 6;
       x.moveTo(cx + Math.sin(a) * R, cy - Math.cos(a) * R); x.lineTo(cx + Math.sin(a) * r0, cy - Math.cos(a) * r0);
     }
     x.stroke();
-    for (let d = 0; d < 360; d += 90) { const a = d * D + compassYaw; this.tx(x, 'NESW'[d / 90], cx + Math.sin(a) * (R - 18), cy - Math.cos(a) * (R - 18), d === 0 ? COL.am : COL.dim, 22, true, 'center'); }
+    // 方位字放在距離環外，避開邊界上的目標、頂端航向框與底部計數。
+    for (let d = 0; d < 360; d += 90) {
+      const a = d * D + compassYaw;
+      const px = cx + Math.sin(a) * (R + 27), py = cy - Math.cos(a) * (R + 27);
+      if (py < 74 || (py > 434 && (px < 215 || px > w - 119))) continue;
+      x.fillStyle = this.mfd.bg; x.fillRect(px - 11, py - 12, 22, 25);
+      this.tx(x, 'NESW'[d / 90], px, py, d === 0 ? this.mfd.am : this.mfd.dim, 22, true, 'center');
+    }
     // 掃描線
     const sw = (t * 2.4) % (Math.PI * 2);
     if (x.createConicGradient) {
       const g = x.createConicGradient(sw - Math.PI / 2 - 1.2, cx, cy);
-      g.addColorStop(0, 'rgba(111,240,255,0)'); g.addColorStop(0.19, 'rgba(111,240,255,0.22)'); g.addColorStop(0.191, 'rgba(111,240,255,0)'); g.addColorStop(1, 'rgba(111,240,255,0)');
+      g.addColorStop(0, 'rgba(111,240,255,0)'); g.addColorStop(0.19, this.mfd.cy + '52'); g.addColorStop(0.191, 'rgba(111,240,255,0)'); g.addColorStop(1, 'rgba(111,240,255,0)');
       x.fillStyle = g; x.beginPath(); x.arc(cx, cy, R, 0, Math.PI * 2); x.fill();
-    }
-    // 光點
-    x.lineWidth = 2;
-    for (const o of ui.radar || []) {
-      const dx = o.x - (ui.px || 0), dz = o.z - (ui.pz || 0);
-      const f = dx * sa + dz * ca, r = -dx * ca + dz * sa;
-      let px = cx + r * k, py = cy - f * k;
-      const dist = Math.hypot(px - cx, py - cy);
-      const edge = dist > R - 6;
-      if (edge) { px = cx + (px - cx) / dist * (R - 6); py = cy + (py - cy) / dist * (R - 6); }
-      const ang = Math.atan2(px - cx, -(py - cy));
-      const age = ((sw - ang) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
-      x.globalAlpha = edge ? 0.6 : 1 - age / (Math.PI * 2) * 0.65;
-      if (o.kind === 'missile') { x.fillStyle = COL.am; x.beginPath(); x.arc(px, py, 5, 0, Math.PI * 2); x.fill(); }
-      else if (o.kind === 'wreck') { x.strokeStyle = '#5a6a70'; x.beginPath(); x.moveTo(px - 6, py - 6); x.lineTo(px + 6, py + 6); x.moveTo(px + 6, py - 6); x.lineTo(px - 6, py + 6); x.stroke(); }
-      else if (o.kind === 'ally') {
-        x.strokeStyle = COL.gr; x.beginPath(); x.moveTo(px, py - 7); x.lineTo(px + 7, py);
-        x.lineTo(px, py + 7); x.lineTo(px - 7, py); x.closePath(); x.stroke();
-      }
-      else if (o.kind === 'tank' || o.kind === 'apc' || o.kind === 'heli' || o.kind === 'jet') {
-        // 載具：小一號（戰車／裝甲車＝方塊、直升機＝圓點、戰鬥機＝三角形）
-        x.fillStyle = '#ff8a6a';
-        if (o.kind === 'heli') { x.beginPath(); x.arc(px, py, 5.5, 0, Math.PI * 2); x.fill(); }
-        else if (o.kind === 'jet') { x.beginPath(); x.moveTo(px, py - 8); x.lineTo(px + 6, py + 6); x.lineTo(px - 6, py + 6); x.closePath(); x.fill(); }
-        else x.fillRect(px - 5, py - 5, 10, 10);
-        if (o.locked) { x.strokeStyle = COL.wh; x.strokeRect(px - 10, py - 10, 20, 20); }
-      } else {
-        const s = o.kind === 'heavy' ? 13 : o.kind === 'ace' ? 12 : 10;
-        x.fillStyle = o.kind === 'ace' ? '#ff7b3a' : COL.rd;
-        x.beginPath(); x.moveTo(px, py - s); x.lineTo(px + s, py); x.lineTo(px, py + s); x.lineTo(px - s, py); x.closePath(); x.fill();
-        if (o.locked) { x.strokeStyle = COL.wh; x.strokeRect(px - s - 6, py - s - 6, (s + 6) * 2, (s + 6) * 2); }
-      }
-      x.globalAlpha = 1;
     }
     // 遭遇戰：前進路線（流動虛線）＋目標點（菱形，超出範圍就貼在圈邊）
     const tr = (X, Z) => { const dx = X - (ui.px || 0), dz = Z - (ui.pz || 0); return [cx + (-dx * ca + dz * sa) * k, cy - (dx * sa + dz * ca) * k]; };
     if (ui.route && ui.route.length > 3) {
       x.save(); x.beginPath(); x.arc(cx, cy, R - 4, 0, Math.PI * 2); x.clip();
-      x.strokeStyle = 'rgba(111,240,255,0.5)'; x.lineWidth = 6; x.setLineDash([16, 12]); x.lineDashOffset = -t * 40;
+      x.strokeStyle = this.mfd.cy + '8c'; x.lineWidth = 6; x.setLineDash([16, 12]); x.lineDashOffset = -t * 40;
       x.beginPath();
       for (let i = 0; i < ui.route.length; i += 2) { const [X, Y] = tr(ui.route[i], ui.route[i + 1]); if (i) x.lineTo(X, Y); else x.moveTo(X, Y); }
       x.stroke(); x.restore();
@@ -1336,198 +1363,209 @@ export class Cockpit {
       const d = Math.hypot(X - cx, Y - cy);
       if (d > R - 14) { X = cx + (X - cx) / d * (R - 14); Y = cy + (Y - cy) / d * (R - 14); }
       const s = 13 + Math.sin(t * 5) * 2;
-      x.strokeStyle = COL.cy; x.lineWidth = 3; x.fillStyle = 'rgba(111,240,255,0.3)';
+      x.strokeStyle = this.mfd.cy; x.lineWidth = 3; x.fillStyle = this.mfd.cy + '55';
       x.beginPath(); x.moveTo(X, Y - s); x.lineTo(X + s, Y); x.lineTo(X, Y + s); x.lineTo(X - s, Y); x.closePath(); x.fill(); x.stroke();
     }
+    // 光點蓋在路線上方，避免重疊時被虛線遮住。
+    x.lineWidth = 2;
+    let ne = 0;
+    for (const o of ui.radar || []) {
+      if (o.kind !== 'missile' && o.kind !== 'wreck' && o.kind !== 'ally') ne++;
+      const dx = o.x - (ui.px || 0), dz = o.z - (ui.pz || 0);
+      const f = dx * sa + dz * ca, r = -dx * ca + dz * sa;
+      let px = cx + r * k, py = cy - f * k;
+      const dist = Math.hypot(px - cx, py - cy);
+      const edge = dist > R - 6;
+      if (edge) { px = cx + (px - cx) / dist * (R - 6); py = cy + (py - cy) / dist * (R - 6); }
+      const ang = Math.atan2(px - cx, -(py - cy));
+      const age = ((sw - ang) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+      x.globalAlpha = o.locked ? 1 : edge ? .82 : 1 - age / (Math.PI * 2) * .26;
+      if (o.kind === 'missile') { x.fillStyle = this.mfd.am; x.beginPath(); x.arc(px, py, 5, 0, Math.PI * 2); x.fill(); }
+      else if (o.kind === 'wreck') { x.strokeStyle = '#5a6a70'; x.beginPath(); x.moveTo(px - 6, py - 6); x.lineTo(px + 6, py + 6); x.moveTo(px + 6, py - 6); x.lineTo(px - 6, py + 6); x.stroke(); }
+      else if (o.kind === 'ally') {
+        x.lineWidth = 4; x.strokeStyle = this.mfd.gr; x.beginPath(); x.moveTo(px, py - 10); x.lineTo(px + 10, py);
+        x.lineTo(px, py + 10); x.lineTo(px - 10, py); x.closePath(); x.stroke();
+      }
+      else if (o.kind === 'tank' || o.kind === 'apc' || o.kind === 'heli' || o.kind === 'jet') {
+        // 載具：小一號（戰車／裝甲車＝方塊、直升機＝圓點、戰鬥機＝三角形）
+        x.fillStyle = '#ff8a6a';
+        if (o.kind === 'heli') { x.beginPath(); x.arc(px, py, 5.5, 0, Math.PI * 2); x.fill(); }
+        else if (o.kind === 'jet') { x.beginPath(); x.moveTo(px, py - 8); x.lineTo(px + 6, py + 6); x.lineTo(px - 6, py + 6); x.closePath(); x.fill(); }
+        else x.fillRect(px - 5, py - 5, 10, 10);
+        if (o.locked) { x.lineWidth = 4; x.strokeStyle = this.mfd.wh; x.strokeRect(px - 10, py - 10, 20, 20); }
+      } else {
+        const s = o.kind === 'heavy' ? 15 : o.kind === 'ace' ? 14 : 11;
+        x.fillStyle = o.kind === 'ace' ? '#ff7b3a' : this.mfd.rd;
+        x.beginPath(); x.moveTo(px, py - s); x.lineTo(px + s, py); x.lineTo(px, py + s); x.lineTo(px - s, py); x.closePath(); x.fill();
+        if (o.locked) { x.lineWidth = 4; x.strokeStyle = this.mfd.wh; x.strokeRect(px - s - 6, py - s - 6, (s + 6) * 2, (s + 6) * 2); }
+      }
+      x.globalAlpha = 1; x.lineWidth = 2;
+    }
     // 自機
-    x.fillStyle = COL.cy; x.beginPath(); x.moveTo(cx, cy - 12); x.lineTo(cx + 8, cy + 8); x.lineTo(cx, cy + 4); x.lineTo(cx - 8, cy + 8); x.closePath(); x.fill();
+    x.fillStyle = this.mfd.cy; x.beginPath(); x.moveTo(cx, cy - 12); x.lineTo(cx + 8, cy + 8); x.lineTo(cx, cy + 4); x.lineTo(cx - 8, cy + 8); x.closePath(); x.fill();
     // 航向框（框下緣對準羅盤正上方）：往右轉數字變大
     const hdg = Math.round(((-compassYaw / D) % 360 + 360) % 360) % 360;
-    x.fillStyle = COL.bg; x.fillRect(cx - 36, cy - R - 44, 72, 30);
-    x.strokeStyle = COL.cy; x.lineWidth = 2; x.strokeRect(cx - 36, cy - R - 44, 72, 30);
-    this.tx(x, pad(hdg), cx, cy - R - 28, COL.wh, 24, true, 'center');
-    const ne = (ui.radar || []).filter((o) => o.kind !== 'missile' && o.kind !== 'wreck' && o.kind !== 'ally').length;
-    this.tx(x, `HOSTILE ${ne}`, 18, h - 58, ne ? COL.rd : COL.dim, 20, true);
-    this.tx(x, 'RNG 600', w - 18, h - 58, COL.dim, 18, false, 'right');
+    x.fillStyle = this.mfd.bg; x.fillRect(cx - 49, cy - R - 59, 98, 43);
+    x.strokeStyle = this.mfd.cy; x.lineWidth = 2; x.strokeRect(cx - 49, cy - R - 59, 98, 43);
+    this.tx(x, pad(hdg), cx, cy - R - 36, this.mfd.wh, 34, true, 'center');
+    this.tx(x, `HOSTILE ${ne}`, 22, h - 53, ne ? this.mfd.rd : this.mfd.dim, 26, true);
+    this.tx(x, '600 M', w - 23, h - 53, this.mfd.dim, 25, true, 'right');
   }
 
-  // 系統頁：機體損傷圖（各部位完整度）、裝甲、能量、平衡、冷卻、射控
+  // 裝甲完整度依六個機件分區，雙肩輪廓依機型分開。
   drawStatus(x, w, h, ui) {
-    const pc = ui.parts || {}, t = this.t;
-    const col = (v) => (v === undefined || v > 0.6) ? COL.cy : v > 0.3 ? COL.am : (Math.sin(t * 10) > 0 ? COL.rd : '#5a1410');
-    // 機體剪影（正面）：半透明填色＋外框
-    const ox = 116, oy = 66;
-    const part = (v, pts) => {
-      x.beginPath(); pts.forEach(([a, b], i) => (i ? x.lineTo(ox + a, oy + b) : x.moveTo(ox + a, oy + b))); x.closePath();
-      x.globalAlpha = 0.32; x.fillStyle = col(v); x.fill(); x.globalAlpha = 1; x.strokeStyle = col(v); x.lineWidth = 2.5; x.stroke();
+    const C = this.mfd, pc = ui.parts || {};
+    const col = (v) => v === undefined || v > .6 ? C.cy : v > .3 ? C.am : C.rd;
+    x.save(); x.translate(110, 70); x.lineJoin = 'round';
+    const plate = (v, ...coords) => {
+      x.beginPath(); x.moveTo(coords[0], coords[1]);
+      for (let i = 2; i < coords.length; i += 2) x.lineTo(coords[i], coords[i + 1]);
+      x.closePath(); x.fillStyle = col(v) + (v < .6 ? 'a0' : '4d'); x.fill();
+      x.strokeStyle = col(v); x.lineWidth = 3; x.stroke();
     };
-    part(pc.head, [[-12, 0], [12, 0], [15, 22], [-15, 22]]);
-    part(pc.torso, [[-44, 28], [44, 28], [36, 92], [22, 118], [-22, 118], [-36, 92]]);
-    part(pc.armR, [[-50, 28], [-88, 34], [-92, 128], [-66, 132], [-56, 60]]);
-    part(pc.armL, [[50, 28], [88, 34], [92, 128], [66, 132], [56, 60]]);
-    part(pc.legR, [[-24, 124], [-4, 124], [-8, 226], [-40, 232], [-36, 180]]);
-    part(pc.legL, [[24, 124], [4, 124], [8, 226], [40, 232], [36, 180]]);
-    this.tx(x, this.unitName, 20, 56, COL.wh, 20, true);
-    // 右半：裝甲、能量、各部位、狀態
-    const ap = ui.ap ?? 1, apMax = ui.apMax ?? 1, en = ui.en ?? 1, f = clamp(ap / apMax, 0, 1), X0 = 236, WW = 258;
-    this.tx(x, 'ARMOR', X0, 58, COL.dim, 19);
-    this.tx(x, `${Math.round(f * 100)}%`, X0 + WW, 58, f > 0.3 ? COL.cy : COL.rd, 20, true, 'right');
-    this.tx(x, Math.round(ap).toLocaleString('en-US'), X0, 94, f > 0.3 ? COL.wh : COL.rd, 48, true);
-    this.hb(x, X0, 122, WW, 10, f, f > 0.3 ? COL.cy : COL.rd);
-    this.tx(x, 'EN CELL', X0, 150, COL.dim, 19);
-    this.tx(x, `${Math.round(en * 100)}%`, X0 + WW, 150, en > 0.25 ? COL.cy : COL.am, 20, true, 'right');
-    this.hb(x, X0, 164, WW, 6, en, en > 0.25 ? COL.cy : COL.am);
-    const rows = [['HEAD', pc.head], ['TRSO', pc.torso], ['ARM L', pc.armL], ['ARM R', pc.armR], ['LEG L', pc.legL], ['LEG R', pc.legR]];
-    rows.forEach(([n, v], i) => {
-      const px = X0 + (i % 2) * 136, py = 194 + Math.floor(i / 2) * 26;
-      this.tx(x, n, px, py, COL.dim, 17);
-      this.tx(x, pad((v ?? 1) * 100), px + 118, py, col(v), 18, true, 'right');
-    });
-    const air = ui.hover || (ui.alt || 0) > 3;
-    this.tx(x, 'BAL', X0, 284, COL.dim, 17); this.tx(x, air ? 'AIR' : 'OK', X0 + 118, 284, air ? COL.am : COL.gr, 18, true, 'right');
-    this.tx(x, 'FCS', X0 + 136, 284, COL.dim, 17); this.tx(x, 'LINK', X0 + 254, 284, COL.gr, 18, true, 'right');
-    this.tx(x, 'COOL', X0, 310, COL.dim, 17); this.tx(x, `${Math.round(62 + (1 - en) * 30 + (ui.boost || 0) * 8)}°C`, X0 + 118, 310, COL.wh, 18, true, 'right');
-    this.tx(x, 'GEN', X0 + 136, 310, COL.dim, 17); this.tx(x, 'ON', X0 + 254, 310, COL.gr, 18, true, 'right');
-  }
-
-  // 武裝頁（存量管理）：主武裝保險、光束步槍（彈匣格、換彈）、飛彈莢艙（鎖定／冷卻）、防護罩、覺醒
-  drawArms(x, w, h, ui) {
-    const t = this.t, L = 16, Rr = w - 16;
-    this.tx(x, 'MSTR ARM', L, 56, COL.dim, 17); this.tx(x, 'ARM', L + 104, 56, COL.gr, 18, true);
-    // 右手：光束步槍
-    const rf = ui.rifle || { ammo: 40, mag: 40, reload: -1 };
-    this.tx(x, 'GUN', L, 88, COL.dim, 18); this.tx(x, this.ikaruga ? '平射炮' : this.falcon ? (ui.speed>=12?'掠翼・機動':'掠翼') : 'BEAM RIFLE', L + 50, 88, COL.wh, 19);
-    this.tx(x, pad(rf.ammo, 2), Rr - 46, 82, rf.ammo > 0 ? COL.wh : COL.rd, 42, true, 'right');
-    this.tx(x, `/${rf.mag}`, Rr, 88, COL.dim, 18, false, 'right');
-    const gap = Math.min(6, (w - 32) / rf.mag * 0.35), cw = (w - 32 + gap) / rf.mag;
-    for (let i = 0; i < rf.mag; i++) { x.fillStyle = i < rf.ammo ? COL.pk : COL.grid; x.fillRect(L + i * cw, 110, cw - gap, 14); }
-    if (rf.reload >= 0) { this.hb(x, L, 130, w - 32 - 60, 6, rf.reload, COL.am); this.tx(x, 'RLD', Rr, 133, COL.am, 16, true, 'right'); }
-    // 左肩：飛彈莢艙
-    const ms = ui.msl || { ready: 6, max: 6, cd: 1, locks: 0 };
-    this.tx(x, this.ikaruga ? 'OPT' : 'MSL', L, 158, COL.dim, 18); this.tx(x, this.ikaruga ? '精準炮' : this.falcon ? '羽標' : `MISSILE ×${ms.max}`, L + 50, 158, COL.wh, 19);
-    this.tx(x, this.ikaruga ? (ms.cd >= 1 ? '6× 就緒' : '復位中') : ms.locks ? `LOCK ${ms.locks}` : ms.cd >= 1 ? 'READY' : 'LOAD', Rr, 158, ms.locks ? COL.rd : ms.cd >= 1 ? COL.gr : COL.am, 22, true, 'right');
-    const pw = (w - 32 + 8) / Math.max(1, ms.max);
-    for (let i = 0; i < ms.max; i++) {
-      const px = L + i * pw, c = i < ms.locks ? COL.rd : ms.cd >= 1 ? COL.cy : COL.grid;
-      x.fillStyle = c; x.beginPath(); x.moveTo(px, 180); x.lineTo(px + pw - 22, 180); x.lineTo(px + pw - 8, 190); x.lineTo(px + pw - 22, 200); x.lineTo(px, 200); x.closePath(); x.fill();
+    plate(pc.head, -15,7, -8,-3, 8,-3, 15,7, 10,23, -10,23);
+    x.fillStyle = C.wh; x.fillRect(-11, 9, 22, 5);
+    plate(pc.torso, -37,29, 37,29, 30,63, 0,78, -30,63);
+    plate(pc.torso, -20,75, 0,85, 20,75, 17,103, 0,114, -17,103);
+    for (const side of [-1, 1]) {
+      const arm = side < 0 ? pc.armR : pc.armL, leg = side < 0 ? pc.legR : pc.legL;
+      x.save(); x.scale(side, 1);
+      if (this.falcon) plate(arm, 43,30, 90,4, 78,42, 49,56);
+      else if (this.ikaruga) plate(arm, 43,28, 49,-9, 65,-9, 70,23, 83,37, 79,51, 47,54);
+      else plate(arm, 43,29, 69,23, 88,41, 83,55, 48,53);
+      plate(arm, 48,59, 69,60, 70,87, 54,88);
+      plate(arm, 54,94, 71,92, 80,100, 74,131, 56,131);
+      plate(arm, 58,137, 74,137, 71,150, 61,149);
+      plate(leg, 6,119, 28,106, 40,116, 37,154, 17,162);
+      plate(leg, 18,170, 38,161, 49,178, 42,227, 24,228);
+      plate(leg, 24,236, 44,234, 57,248, 22,248);
+      x.fillStyle = col(leg); x.fillRect(27, 178, 7, 28); x.restore();
     }
-    if (ms.cd < 1) this.hb(x, L, 208, w - 32, 5, ms.cd, COL.am);
-    const shield = ui.shield;
-    const shieldText = shield?.active ? `ON ${Math.ceil(shield.level * 100)}%` : shield?.cooldown > 0 ? `${Math.ceil(shield.cooldown)}s` : 'READY [F]';
-    this.tx(x, 'SHD', L, 230, COL.dim, 18); this.tx(x, 'ENERGY SHIELD', L + 50, 230, COL.wh, 19);
-    this.tx(x, shieldText, Rr, 230, shield?.active ? COL.cy : shield?.cooldown > 0 ? COL.am : COL.gr, 20, true, 'right');
-    // 光波砲：充能中閃、冷卻中顯示百分比
-    const cn = ui.cannon || { cd: 1, phase: null };
-    this.tx(x, 'CAN', L, 260, COL.dim, 18); this.tx(x, this.ikaruga ? '貫穿彈' : this.falcon ? '白夜羽陣' : 'BEAM CANNON', L + 50, 260, COL.wh, 19);
-    const cs = ui.penetratorArmed ? '已裝填' : cn.phase === 'charge' ? 'CHARGE' : cn.phase === 'fire' ? 'FIRE' : cn.cd >= 1 ? 'READY [E]' : `${Math.round(cn.cd * 100)}%`;
-    this.tx(x, cs, Rr, 260, cn.phase ? (Math.sin(t * 20) > 0 ? COL.cy : COL.wh) : cn.cd >= 1 ? COL.gr : COL.am, 20, true, 'right');
-    if (cn.cd < 1 && !cn.phase) this.hb(x, L, 274, w - 32, 5, cn.cd, COL.am);
-    // 覺醒
-    const od = ui.od || { gauge: 0, active: false }, full = od.gauge >= 1;
-    this.tx(x, 'OD', L, 298, COL.dim, 18); this.tx(x, 'OVERDRIVE', L + 50, 298, COL.wh, 19);
-    this.tx(x, od.active ? 'ACTIVE' : full ? 'READY [Q]' : `${Math.floor(od.gauge * 100)}%`, Rr, 298, od.active ? COL.rd : full ? COL.am : COL.dim, 20, true, 'right');
-    x.fillStyle = COL.grid; x.fillRect(L, 312, w - 32, 20);
-    x.fillStyle = od.active ? COL.rd : full ? (Math.sin(t * 8) > 0 ? COL.am : '#8a5a1a') : COL.am;
-    x.fillRect(L, 312, (w - 32) * clamp(od.gauge, 0, 1), 20);
-    x.fillStyle = COL.bg; for (let i = 1; i < 10; i++) x.fillRect(L + (w - 32) * i / 10 - 1, 312, 2, 20);
+    x.restore();
+    const ap = ui.ap ?? 1, f = clamp(ap / (ui.apMax || 1), 0, 1), en = ui.en ?? 1, left = 229, right = w - 27;
+    const armor = f < .3 ? C.rd : f < .55 ? C.am : C.cy;
+    this.tx(x, 'AP', left, 70, C.dim, 26, true);
+    this.tx(x, Math.ceil(ap), right, 83, f < .3 ? C.rd : C.wh, 52, true, 'right');
+    this.hb(x, left, 114, right - left, 14, f, armor);
+    this.tx(x, 'EN', left, 152, C.dim, 25, true);
+    this.tx(x, Math.round(en * 100) + '%', right, 153, en > .25 ? C.wh : C.am, 32, true, 'right');
+    this.hb(x, left, 175, right - left, 11, en, en > .25 ? C.cy : C.am);
+    for (const [i, key] of ['head','torso','armL','armR','legL','legR'].entries()) {
+      const px = left + (i % 2) * 133, y = 216 + Math.floor(i / 2) * 42;
+      this.tx(x, ['HD','TR','LA','RA','LL','RL'][i], px, y, C.dim, 22, true);
+      this.tx(x, pad((pc[key] ?? 1) * 100), px + 112, y, col(pc[key]), 27, true, 'right');
+    }
+    const air = ui.hover || (ui.alt || 0) > 3;
+    this.tx(x, air ? 'AIR' : 'GROUND', 28, 342, C.dim, 22, true);
+    this.tx(x, Math.round(f * 100) + '% AP', right, 342, armor, 23, true, 'right');
   }
 
-  // 電力／液壓頁（左上）：匯流排電壓、電池、液壓、發電機負載
-  drawSys(x, w, h, ui) {
-    const t = this.t, b = ui.boost || 0, en = ui.en ?? 1, pc = ui.parts || {};
-    const leg = Math.min(pc.legL ?? 1, pc.legR ?? 1);
-    const va = 271 - b * 6 - (1 - en) * 5 + Math.sin(t * 1.3) * 0.6, vb = va - 1.6 + Math.sin(t * 0.9 + 1) * 0.5;
-    const ha = 3010 - b * 140 - (1 - leg) * 900 + Math.sin(t * 2.1) * 12, hB = ha - 25 + Math.sin(t * 1.7) * 10;
-    const gen = clamp(0.62 + b * 0.3 + (ui.hover || 0) * 0.15 + Math.sin(t * 0.8) * 0.02, 0, 1);
-    const rows = [['BUS A', va.toFixed(0), 'V', va < 262], ['BUS B', vb.toFixed(0), 'V', vb < 262], ['BATT', (28.4 - b * 0.3).toFixed(1), 'V', false],
-      ['HYD A', Math.round(ha), 'PSI', ha < 2400], ['HYD B', Math.round(hB), 'PSI', hB < 2400], ['GEN', Math.round(gen * 100), '%', gen > 0.95]];
-    rows.forEach(([n, v, u, bad], i) => {
-      const y = 54 + i * 26;
-      this.tx(x, n, 14, y, COL.dim, 17);
-      this.tx(x, String(v), 184, y, bad ? COL.am : COL.wh, 19, true, 'right');
-      this.tx(x, u, 190, y, COL.dim, 14);
-    });
-    this.hb(x, 14, 206, w - 28, 6, gen, gen > 0.95 ? COL.am : COL.cy);
-  }
-  // 引擎頁（右上）：敵數與威脅狀態、反應爐溫度錶、能量錶、熱量、推力
-  drawGauge(x, w, h, ui) {
-    const t = this.t, n = (ui.radar || []).filter((o) => o.kind !== 'missile' && o.kind !== 'wreck' && o.kind !== 'ally').length;
-    this.tx(x, 'TGT', 14, 52, COL.dim, 17); this.tx(x, pad(n, 2), 58, 52, n ? COL.am : COL.cy, 22, true);
-    const lk = ui.lockAlert > 0.01;
-    this.tx(x, lk ? 'LOCK!' : 'CLEAR', w - 14, 52, lk ? (Math.sin(t * 16) > 0 ? COL.rd : '#5a1410') : COL.gr, 20, true, 'right');
-    const en = ui.en ?? 1, b = ui.boost || 0, od = ui.od && ui.od.active ? 1 : 0;
-    const temp = 620 + (1 - en) * 160 + b * 90 + od * 110 + Math.sin(t * 1.1) * 3;
-    const dial = (cx, cy, r, v, bands, name, val, c) => {
-      const a0 = Math.PI * 0.75, sp = Math.PI * 1.5;
-      x.lineWidth = 3; x.strokeStyle = COL.grid; x.beginPath(); x.arc(cx, cy, r, a0, a0 + sp); x.stroke();
-      x.lineWidth = 4;
-      for (const [f0, f1, bc] of bands) { x.strokeStyle = bc; x.beginPath(); x.arc(cx, cy, r + 5, a0 + sp * f0, a0 + sp * f1); x.stroke(); }
-      x.strokeStyle = COL.dim; x.lineWidth = 2; x.beginPath();
-      for (let i = 0; i <= 10; i++) { const a = a0 + sp * i / 10, r0 = i % 5 ? r - 5 : r - 9; x.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); x.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); }
-      x.stroke();
-      const a = a0 + sp * clamp(v, 0, 1);
-      x.strokeStyle = COL.wh; x.lineWidth = 3; x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx + Math.cos(a) * (r - 6), cy + Math.sin(a) * (r - 6)); x.stroke();
-      x.fillStyle = COL.wh; x.beginPath(); x.arc(cx, cy, 4, 0, Math.PI * 2); x.fill();
-      this.tx(x, val, cx, cy + r * 0.52, c, 20, true, 'center');
-      this.tx(x, name, cx, cy + r + 16, COL.dim, 14, false, 'center');
+  drawArms(x, w, h, ui) {
+    const C = this.mfd, L = 22, R = w - L;
+    const rf = ui.rifle || { ammo: 40, mag: 40, reload: -1 };
+    const ms = ui.msl || { cd: 1, max: 6, locks: 0 }, sh = ui.shield;
+    const cn = ui.cannon || { cd: 1 }, od = ui.od || { gauge: 0 };
+    const label = this.ikaruga ? '平射炮' : this.falcon ? (ui.speed >= 12 ? '掠翼・機動' : '掠翼') : 'BEAM RIFLE';
+    this.tx(x, rf.reload >= 0 ? 'RELOAD' : label, L, 78, rf.reload >= 0 ? C.am : C.wh, 29, true);
+    this.tx(x, pad(rf.ammo, 2), R - 70, 75, rf.ammo === 0 ? C.rd : rf.ammo <= 3 ? C.am : C.wh, 49, true, 'right');
+    this.tx(x, '/' + rf.mag, R, 83, C.dim, 25, true, 'right');
+    if (rf.reload >= 0) this.hb(x, L, 109, R - L, 15, rf.reload, C.am);
+    else for (let i = 0; i < rf.mag; i++) {
+      const step = (R - L) / rf.mag;
+      x.fillStyle = i < rf.ammo ? rf.ammo <= 3 ? C.am : C.cy : C.grid;
+      x.fillRect(L + i * step, 109, step - 2, 15);
+    }
+    const row = (y, name, val, color, fraction) => {
+      this.tx(x, name, L, y, C.wh, 26, true);
+      this.tx(x, val, R, y, color, 27, true, 'right');
+      this.hb(x, L, y + 21, R - L, 9, fraction, color);
     };
-    const tv = (temp - 400) / 600;
-    dial(66, 124, 42, tv, [[0, 0.62, 'rgba(109,255,154,0.5)'], [0.62, 0.8, 'rgba(255,179,71,0.7)'], [0.8, 1, 'rgba(255,74,58,0.8)']], 'RCTR °C', String(Math.round(temp)), tv > 0.8 ? COL.rd : tv > 0.62 ? COL.am : COL.wh);
-    dial(190, 124, 42, en, [[0, 0.25, 'rgba(255,179,71,0.7)'], [0.25, 1, 'rgba(111,240,255,0.35)']], 'EN %', pad(en * 100), en > 0.25 ? COL.wh : COL.am);
-    const heat = clamp(0.35 + (1 - en) * 0.4 + b * 0.25, 0, 1), thr = clamp(0.22 + b * 0.7 + (ui.hover || 0) * 0.35, 0, 1);
-    this.tx(x, 'HEAT', 14, 206, COL.dim, 15); this.tx(x, `${Math.round(heat * 100)}%`, 112, 206, heat > 0.8 ? COL.rd : COL.wh, 17, true, 'right');
-    this.tx(x, 'THR', 136, 206, COL.dim, 15); this.tx(x, `${Math.round(thr * 100)}%`, w - 14, 206, COL.wh, 17, true, 'right');
+    const state = ms.locks ? 'LOCK ' + ms.locks : ms.cd >= 1 ? 'READY' : Math.floor(ms.cd * 100) + '%';
+    row(153, this.ikaruga ? '精準炮' : this.falcon ? (ms.marked > 0 ? '羽標  ' + Math.ceil(ms.marked) + 's' : '羽標') : 'MISSILE ×' + ms.max,
+      state, ms.locks ? C.rd : ms.cd >= 1 ? C.gr : C.am, ms.cd);
+    const cooldown = sh?.cooldown > 0;
+    row(208, 'SHIELD', sh?.active ? 'ON ' + Math.ceil(sh.level * 100) + '%' : cooldown ? Math.ceil(sh.cooldown) + 's' : 'READY',
+      sh?.active ? C.cy : cooldown ? C.am : C.gr, sh?.level ?? 1);
+    const cs = ui.penetratorArmed ? '已裝填' : cn.phase === 'charge' ? 'CHARGE' : cn.phase === 'fire' ? 'FIRE' : cn.cd >= 1 ? 'READY' : Math.floor(cn.cd * 100) + '%';
+    row(263, this.ikaruga ? '貫穿彈' : this.falcon ? '白夜羽陣' : 'CANNON', cs, cn.phase ? C.cy : cn.cd >= 1 ? C.gr : C.am, cn.phase ? 1 : cn.cd);
+    row(320, 'OVERDRIVE', od.active ? 'ACTIVE' : od.gauge >= 1 ? 'READY' : Math.floor(od.gauge * 100) + '%',
+      od.active ? C.rd : od.gauge >= 1 ? C.am : C.cy, od.gauge);
+  }
+
+  // 左上角顯示即時的系統狀態，不再用正弦函數模擬匯流排、液壓與發電量。
+  drawSys(x, w, h, ui) {
+    const C = this.mfd, shield = ui.shield;
+    const values = [['EN', ui.en ?? 1], ['SHD', shield?.level ?? 1], ['OD', ui.od?.gauge ?? 0]];
+    values.forEach(([key, value], i) => {
+      const y = 71 + i * 61;
+      const tint = key === 'OD' ? ui.od?.active ? C.rd : C.cy : value <= .25 ? C.am : C.cy;
+      this.tx(x, key, 21, y, C.dim, 26, true);
+      this.tx(x, Math.round(value * 100) + '%', w - 22, y, C.wh, 29, true, 'right');
+      this.hb(x, 22, y + 22, w - 44, 11, value, tint);
+    });
+  }
+  drawGauge(x, w, h, ui) {
+    const C = this.mfd, locked = ui.lockAlert > .01;
+    this.tx(x, locked ? 'LOCK!' : 'CLEAR', w / 2, 70, locked ? C.rd : C.gr, 30, true, 'center');
+    const en = ui.en ?? 1, boost = !!ui.boost, c = en <= .25 ? C.am : C.cy;
+    const arc = (v, r, col, size) => {
+      x.lineWidth = size; x.strokeStyle = col;
+      x.beginPath(); x.arc(128, 171, r, .76 * Math.PI, (.76 + 1.48 * v) * Math.PI); x.stroke();
+    };
+    arc(1, 69, C.grid, 13); arc(en, 69, c, 13);
+    this.tx(x, Math.round(en * 100), 128, 164, C.wh, 47, true, 'center');
+    this.tx(x, boost ? 'BOOST' : 'EN %', 128, 208, c, 23, true, 'center');
   }
   // 推進器輸出直條（右扶手小螢幕）
   drawBars(x, w, h, ui) {
     const t = this.t, b = (ui.boost || 0) + (ui.hover || 0) * 0.7;
-    this.tx(x, 'THR', 8, 16, COL.dim, 16, true);
+    this.tx(x, 'THR', 8, 16, this.mfd.dim, 16, true);
     for (let i = 0; i < 12; i++) {
       const v = clamp(0.25 + b * 0.6 + 0.12 * Math.sin(t * (3 + i * 0.7) + i * 1.3) + (Math.random() - 0.5) * 0.08 * (1 + b), 0.05, 1);
       const bx = 58 + i * 37, bh = (h - 24) * v;
-      x.fillStyle = COL.grid; x.fillRect(bx, 12, 26, h - 24);
-      x.fillStyle = v > 0.85 ? COL.am : COL.gr; x.fillRect(bx, h - 12 - bh, 26, bh);
+      x.fillStyle = this.mfd.grid; x.fillRect(bx, 12, 26, h - 24);
+      x.fillStyle = v > 0.85 ? this.mfd.am : this.mfd.gr; x.fillRect(bx, h - 12 - bh, 26, bh);
     }
   }
   // 反應爐波形（左扶手小螢幕）
   drawWave(x, w, h, ui) {
     const t = this.t, amp = 18 + (ui.boost || 0) * 24 + (ui.hover || 0) * 12;
-    x.strokeStyle = COL.cy; x.lineWidth = 3; x.beginPath();
+    x.strokeStyle = this.mfd.cy; x.lineWidth = 3; x.beginPath();
     for (let i = 0; i <= w; i += 4) {
       const y = h / 2 + 8 + Math.sin(i * 0.045 + t * 7) * amp * 0.6 + Math.sin(i * 0.13 - t * 11) * amp * 0.3;
       if (i) x.lineTo(i, y); else x.moveTo(i, y);
     }
     x.stroke();
-    this.tx(x, 'RCTR FLUX', 10, 16, COL.dim, 16, true);
-    this.tx(x, `${(98 + Math.sin(t) * 1.5).toFixed(1)}%`, w - 10, 17, COL.wh, 20, true, 'right');
+    this.tx(x, 'RCTR FLUX', 10, 16, this.mfd.dim, 16, true);
+    this.tx(x, `${(98 + Math.sin(t) * 1.5).toFixed(1)}%`, w - 10, 17, this.mfd.wh, 20, true, 'right');
   }
 
   // 對地速度（右下小窗）：大數字＋弧形錶＋推進狀態
   drawSpd(x, w, h, ui) {
     const sp = Math.round((ui.speed || 0) * 3.6), bo = (ui.boost || 0) > 0.5;
-    x.lineWidth = 10; x.strokeStyle = COL.grid; x.beginPath(); x.arc(w / 2, 138, 92, Math.PI * 0.8, Math.PI * 2.2); x.stroke();
-    x.strokeStyle = bo ? COL.cy : COL.dim; x.beginPath(); x.arc(w / 2, 138, 92, Math.PI * 0.8, Math.PI * (0.8 + 1.4 * clamp(sp / 200, 0, 1))); x.stroke();
-    x.strokeStyle = COL.bg; x.lineWidth = 12; x.beginPath();
-    for (let i = 1; i < 10; i++) { const a = Math.PI * (0.8 + 0.14 * i); x.moveTo(w / 2 + Math.cos(a) * 86, 138 + Math.sin(a) * 86); x.lineTo(w / 2 + Math.cos(a) * 98, 138 + Math.sin(a) * 98); }
+    x.lineWidth = 10; x.strokeStyle = this.mfd.grid; x.beginPath(); x.arc(w / 2, 150, 92, Math.PI * 0.8, Math.PI * 2.2); x.stroke();
+    x.strokeStyle = bo ? this.mfd.cy : this.mfd.dim; x.beginPath(); x.arc(w / 2, 150, 92, Math.PI * 0.8, Math.PI * (0.8 + 1.4 * clamp(sp / 200, 0, 1))); x.stroke();
+    x.strokeStyle = this.mfd.bg; x.beginPath();
+    for (let i = 1; i < 10; i++) { const a = Math.PI * (0.8 + 0.14 * i); x.moveTo(w / 2 + Math.cos(a) * 86, 150 + Math.sin(a) * 86); x.lineTo(w / 2 + Math.cos(a) * 98, 150 + Math.sin(a) * 98); }
     x.lineWidth = 2; x.stroke();
-    this.tx(x, pad(sp), w / 2, 132, bo ? COL.cy : COL.wh, 62, true, 'center');
-    this.tx(x, 'GS  KM/H', w / 2, 180, COL.dim, 17, false, 'center');
-    if (bo) { x.strokeStyle = COL.cy; x.lineWidth = 2; x.strokeRect(w / 2 - 50, 208, 100, 28); this.tx(x, 'BOOST', w / 2, 223, COL.cy, 20, true, 'center'); }
+    this.tx(x, pad(sp), w / 2, 129, bo ? this.mfd.cy : this.mfd.wh, 66, true, 'center');
+    this.tx(x, 'KM/H', w / 2, 180, this.mfd.dim, 25, true, 'center');
+    if (bo) { x.strokeStyle = this.mfd.cy; x.lineWidth = 2; x.strokeRect(w / 2 - 50, 207, 100, 25); this.tx(x, 'BOOST', w / 2, 223, this.mfd.cy, 20, true, 'center'); }
   }
   // 離地高度（右下小窗）：大數字＋升降速度條
   drawAlt(x, w, h, ui) {
     const alt = Math.max(0, Math.round(ui.alt || 0)), vs = ui.vs || 0;
-    this.tx(x, pad(alt), 112, 124, COL.wh, 62, true, 'center');
-    this.tx(x, 'M  AGL', 112, 172, COL.dim, 17, false, 'center');
+    this.tx(x, pad(alt), 112, 124, this.mfd.wh, 62, true, 'center');
+    this.tx(x, 'M  AGL', 112, 172, this.mfd.dim, 22, true, 'center');
     // 升降速度條（中線以上＝爬升）
     const cx = 226, c0 = 128;
-    x.fillStyle = COL.grid; x.fillRect(cx - 5, 56, 10, 144);
-    x.fillStyle = COL.dim; for (let i = 0; i <= 6; i++) x.fillRect(cx - 10, 56 + i * 24 - 1, 5, 2);
+    x.fillStyle = this.mfd.grid; x.fillRect(cx - 5, 56, 10, 144);
+    x.fillStyle = this.mfd.dim; for (let i = 0; i <= 6; i++) x.fillRect(cx - 10, 56 + i * 24 - 1, 5, 2);
     const vh = clamp(vs, -12, 12) * 6;
-    x.fillStyle = vs > 1 ? COL.gr : vs < -1 ? COL.am : COL.dim;
+    x.fillStyle = vs > 1 ? this.mfd.gr : vs < -1 ? this.mfd.am : this.mfd.dim;
     x.fillRect(cx - 5, vh > 0 ? c0 - vh : c0, 10, Math.max(2, Math.abs(vh)));
-    this.tx(x, 'VS', cx, 44, COL.dim, 14, false, 'center');
-    if (ui.hover) { x.strokeStyle = COL.cy; x.lineWidth = 2; x.strokeRect(62, 208, 100, 28); this.tx(x, 'HOVER', 112, 223, COL.cy, 20, true, 'center'); }
-    else this.tx(x, `VS ${vs >= 0 ? '+' : '-'}${Math.abs(vs).toFixed(1)}`, 112, 222, COL.dim, 17, false, 'center');
+
+    if (ui.hover) { x.strokeStyle = this.mfd.cy; x.lineWidth = 2; x.strokeRect(62, 207, 100, 25); this.tx(x, 'HOVER', 112, 223, this.mfd.cy, 20, true, 'center'); }
+    else this.tx(x, `VS ${vs >= 0 ? '+' : '-'}${Math.abs(vs).toFixed(1)}`, 112, 222, this.mfd.dim, 17, false, 'center');
   }
 }
