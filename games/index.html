@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#0a0b14">
 <title>遊戲機台 · Games | InvestMQuest</title>
-<meta name="description" content="自己做的網頁遊戲：逆風郵差、王國工坊即時戰略、天際航線飛行模擬、RALLY 桌球俱樂部、實況野球風、紫刃夜行、鋼鐵黃昏系列、倉鼠搬家、小鴨過溪、小龍泡泡島、泡泡跳跳谷、小小美髮師、小花食堂、創業之城。打開瀏覽器就能玩。">
+<meta name="description" content="自己做的網頁遊戲：星弧突擊、逆風郵差、王國工坊即時戰略、天際航線飛行模擬、RALLY 桌球俱樂部、實況野球風、紫刃夜行、鋼鐵黃昏系列、倉鼠搬家、小鴨過溪、小龍泡泡島、泡泡跳跳谷、小小美髮師、小花食堂、創業之城。打開瀏覽器就能玩。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
@@ -54,6 +54,7 @@ a{color:inherit}
 .card:hover{transform:translateY(-4px);border-color:color-mix(in srgb,var(--ac) 55%,transparent);
   box-shadow:0 22px 48px rgba(0,0,0,.45),0 0 0 1px color-mix(in srgb,var(--ac) 30%,transparent),0 0 34px color-mix(in srgb,var(--ac) 22%,transparent)}
 .card.violet{--ac:#b06aff;--ac2:#ff4fa3;--btn-ink:#fff}
+.card.zenith{--ac:#ffb66f;--ac2:#9ce8ff;--btn-ink:#071221}
 .card.gale-courier{--ac:#f5c77f;--ac2:#97c3a4;--btn-ink:#182826}
 .card.mech{--ac:#7ff3ff;--ac2:#3aa6ff;--btn-ink:#06121a}
 .card.salon{--ac:#f2a7c2;--ac2:#acdabd;--btn-ink:#402943}
@@ -183,9 +184,9 @@ a:focus-visible{outline:3px solid #ffd84f;outline-offset:3px}
 
 <main class="wrap">
   <header class="hero">
-    <div class="kicker">Game Shelf<i></i>19 Games</div>
+    <div class="kicker">Game Shelf<i></i>20 Games</div>
     <h1><span class="lang-en">Pick a game.</span><span class="lang-zh" style="display:none">今天玩哪一台？</span></h1>
-    <p><span class="lang-en">Nineteen home-made games on one shelf. Hit Play and you're in.</span><span class="lang-zh" style="display:none">十九個自己做的遊戲都放在這裡，按下按鈕就直接進去。</span></p>
+    <p><span class="lang-en">Twenty home-made games on one shelf. Hit Play and you're in.</span><span class="lang-zh" style="display:none">二十個自己做的遊戲都放在這裡，按下按鈕就直接進去。</span></p>
   </header>
 
   <nav class="chips" aria-label="Categories">
@@ -198,6 +199,22 @@ a:focus-visible{outline:3px solid #ffd84f;outline-offset:3px}
   <section class="cat" id="cat-action" aria-labelledby="cat-action-h">
     <h2 class="cat-title" id="cat-action-h"><span class="lang-en">Action &amp; Adventure</span><span class="lang-zh" style="display:none">動作冒險</span></h2>
     <div class="shelf solo">
+
+    <article class="card zenith">
+      <a class="thumb" href="/games/zenith/" tabindex="-1" aria-hidden="true">
+        <img src="/games/zenith/cover.jpg" width="1080" height="675" alt="" loading="eager">
+        <span class="tag"><span class="lang-en">3D space combat</span><span class="lang-zh" style="display:none">3D 星際空戰</span></span>
+      </a>
+      <div class="body">
+        <h3 class="title">星弧突擊 <small>Zenith</small></h3>
+        <p class="pitch"><span class="lang-en">Take the controls of Interceptor 07. Chase raiders over the cloud deck, roll past incoming fire and break through the flagship’s escorts.</span><span class="lang-zh" style="display:none">駕駛 07 號星際戰機，掠過雲海，追擊敵機。翻滾閃過迎面而來的炮火，突破護航編隊，擊破敵方旗艦。</span></p>
+        <ul class="ctrl">
+          <li><span class="lang-en">6 missions · 3 flagship battles</span><span class="lang-zh" style="display:none">6 個任務・3 場旗艦戰</span></li>
+          <li><span class="lang-en">Keyboard, mouse or touch</span><span class="lang-zh" style="display:none">鍵盤、滑鼠或觸控</span></li>
+        </ul>
+        <div class="actions"><a class="play" href="/games/zenith/"><span class="lang-en">Play Zenith</span><span class="lang-zh" style="display:none">開始玩星弧突擊</span></a></div>
+      </div>
+    </article>
 
     <article class="card gale-courier">
       <a class="thumb" href="/games/gale-courier/" tabindex="-1" aria-hidden="true">

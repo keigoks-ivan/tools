@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#050c16">
+  <meta name="description" content="星弧突擊 ZENITH ｜ 駕駛星際戰機，在六個星域的艦隊間翻滾、追擊敵機，突破旗艦防線。">
+  <title>星弧突擊 · ZENITH</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 1 31 28 16 21 1 28Z' fill='%23ffaa59'/%3E%3C/svg%3E">
+  <link rel="preload" href="clouds.jpg" as="image" crossorigin>
+  <link rel="stylesheet" href="../../game/mech/fonts/type.css">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./main.js"></script>
+</head>
+<body data-mode="menu">
+  <svg class="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="go" viewBox="0 0 24 24"><path d="m4 5 7 7-7 7M13 5l7 7-7 7"/></symbol>
+    <symbol id="manual" viewBox="0 0 24 24"><path d="M12 6Q7 2 2 5v14q5-3 10 1 5-4 10-1V5q-5-3-10 1v14"/></symbol>
+    <symbol id="cross" viewBox="0 0 24 24"><path d="M5 5l14 14m0-14L5 19"/></symbol>
+    <symbol id="reticle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M2 12h5m10 0h5M12 2v5m0 10v5"/></symbol>
+    <symbol id="dodge" viewBox="0 0 24 24"><path d="M18 7c-5-3-15-2-15 5 0 8 17 9 18 0M15 2l4 5-6 2"/></symbol>
+  </svg>
+  <canvas id="space" aria-hidden="true"></canvas>
+  <div id="shade"></div>
+  <canvas id="markers" aria-hidden="true"></canvas>
+  <header>
+    <a class="back" href="../"><svg class="reverse"><use href="#arrow"/></svg><span data-en="Game shelf">遊戲館</span></a>
+    <nav>
+      <button id="audio" aria-pressed="false" aria-label="開啟音樂與音效">
+        <svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Z"/><path class="off" d="m16 9 6 6m0-6-6 6"/><path class="on" d="M16 8q4 4 0 8m3-11q7 7 0 14"/></svg>
+      </button>
+      <button id="lang">EN</button>
+      <button id="screen" aria-label="全螢幕"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></svg></button>
+      <button id="pause" aria-label="暫停"><svg viewBox="0 0 24 24"><path stroke-width="4" d="M8 4v16M16 4v16"/></svg></button>
+    </nav>
+  </header>
+  <main id="menu">
+    <h1>
+      <svg class="logo" viewBox="0 0 531 76" aria-label="ZENITH" role="img">
+        <g transform="translate(14 2) skewX(-11)">
+          <path d="M0 0h79v13L28 57h51v15H0V59l51-44H0ZM97 0h77v15H97zm0 29h66v14h-48v14h59v15H97ZM193 0h17l51 47V0h17v72h-17l-51-47v47h-17ZM300 0h18v72h-18zm37 0h82v15h-32v57h-18V15h-32zm100 0h18v28h43V0h18v72h-18V43h-43v29h-18z"/>
+        </g>
+      </svg>
+      <span class="subtitle"><i></i>星弧突擊<i></i></span>
+    </h1>
+    <section class="mission" aria-label="任務" id="picker">
+      <div class="brief">
+        <div><span class="small" id="sector">MISSION &nbsp; 01 / 06</span><span id="record"></span></div>
+        <div class="switch">
+          <h2 id="location" aria-live="polite">曙光防線</h2>
+          <button id="prev" aria-label="上一關"><svg class="reverse"><use href="#arrow"/></svg></button>
+          <button id="next" aria-label="下一關"><svg><use href="#arrow"/></svg></button>
+        </div>
+        <div id="ticks"></div>
+      </div>
+      <div class="actions">
+        <button id="start" class="primary" disabled><span data-en="Launch">出擊</span><svg><use href="#go"/></svg></button>
+        <button class="quiet" id="help"><svg><use href="#manual"/></svg><span data-en="Controls">操作說明</span></button>
+      </div>
+    </section>
+  </main>
+  <div id="ready" role="status"><span data-en="Entering orbit">進入軌道中</span></div>
+  <div id="play">
+    <div class="status">
+      <div id="wave"></div>
+      <div id="points"></div>
+    </div>
+    <div id="guidance"></div>
+    <div class="gauges">
+      <div class="meter" id="health">
+        <span data-en="Shield">護盾</span><b>100</b>
+        <div><i></i></div>
+      </div>
+      <div class="meter" id="energy">
+        <span data-en="Boost">推進</span><b>100</b>
+        <div><i></i></div>
+      </div>
+    </div>
+    <div class="keys"><kbd>WASD</kbd><span data-en="Steer">轉向</span><kbd>SPACE</kbd><span data-en="Fire">射擊</span><kbd>F</kbd><span data-en="Track">追擊</span><kbd>Q E</kbd><span data-en="Roll">翻滾</span><kbd>SHIFT</kbd><span data-en="Boost">加速</span></div>
+    <div class="touch">
+      <div id="pad"><i></i></div>
+      <button id="fire"><svg><use href="#reticle"/></svg><span data-en="Fire">射擊</span></button>
+      <button id="boost"><svg><use href="#go"/></svg><span data-en="Boost">加速</span></button>
+      <button id="roll"><svg><use href="#dodge"/></svg><span data-en="Roll">翻滾</span></button>
+      <button id="track" data-en="Track">追擊</button>
+    </div>
+  </div>
+  <dialog id="panel">
+    <div class="dialog-body">
+      <div id="eyebrow" class="small"></div>
+      <button id="close" aria-label="關閉"><svg><use href="#cross"/></svg></button>
+      <h2 id="dialogTitle"></h2>
+      <div id="details"></div>
+      <div class="actions">
+        <button class="primary" id="continue"></button>
+        <button class="quiet" id="home" data-en="Missions">選擇任務</button>
+      </div>
+    </div>
+  </dialog>
+</body>
+</html>
