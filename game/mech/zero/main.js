@@ -608,7 +608,7 @@ function updateEncounters() {
   // 獵犬機走過圍牆外（script.js 的 MECH_WALK）
   const MW = S.MECH_WALK;
   if (chapter === MW.ch && !mechWalk && !G.mechDone && done.has(MW.after) && MW.at(p)) {
-    G.mechDone = true; mechWalk = { t: 0, i: 0, stepT: 0 }; hound.root.visible = true; hound.root.position.copy(map.marks.mechPath[0]);
+    G.mechDone = true; mechWalk = { t: 0, i: 0 }; hound.root.visible = true; hound.root.position.copy(map.marks.mechPath[0]);
     // 最後一句（「它往北走了」）等獵犬機真的走完才講
     for (const [w, t, now] of S.LINES.mech.slice(0, -1)) hud.say(w, t, 3.4, now); audio.radio('in');
   }
@@ -1081,15 +1081,21 @@ function updateMechWalk(dt) {
   const L = _v.length();
   if (L < 1 && M.i < path.length - 2) M.i++;
   else if (L < 1) { hound.root.visible = false; mechWalk = null; const [w, t, now] = S.LINES.mech.at(-1); hud.say(w, t, 3.4, now); audio.radio('in'); return; }
-  _v.normalize();
-  const vel = _v.clone().multiplyScalar(sp);
+  const vel = _v.normalize().multiplyScalar(sp);
   p.addScaledVector(vel, dt);
-  hound.legYaw = Math.atan2(vel.x, vel.z);
-  const look = Math.atan2(player.pos.x - p.x, player.pos.z - p.z);
+  const heading = Math.atan2(vel.x, vel.z);
+  const bearing = wrap(Math.atan2(player.pos.x - p.x, player.pos.z - p.z) - heading);
   M.t += dt;
-  hound.animate(dt, { vel, grounded: true, boost: 0, torsoYaw: lerpA(hound.legYaw, look, 0.5 + 0.3 * Math.sin(M.t * 0.5)), pitch: -0.1, thrust: 0, aim: null, lean: 0 });
-  M.stepT += dt;
-  if (M.stepT > 0.95) { M.stepT = 0; audio.enemyStep(p, 1.3); const d = p.distanceTo(player.pos); shake(clamp(1 - d / 90, 0, 1) * 0.5); fx.puff(p.clone().add(new THREE.Vector3(0, 0.5, 0)), [0.4, 0.38, 0.35], 3); }
+  // 走過玩家後逐漸轉回行進方向，讓骨架自己帶動髖部和支撐腳。
+  const torsoYaw = heading + Math.sin(bearing) * (.48 + .12 * Math.sin(M.t * .5));
+  hound.animate(dt, { vel, grounded: true, boost: 0, torsoYaw, pitch: -0.1, thrust: 0, aim: null, lookAt: Math.abs(bearing) < 2 ? G.playerEye : null, lean: 0 });
+  if (hound.footfall) {
+    const foot = hound.bones[hound.footfall > 0 ? 'ankleR' : 'ankleL'].getWorldPosition(_w);
+    foot.y -= hound.motion.ankleY * hound.scale;
+    audio.enemyStep(foot, 1.3);
+    shake(clamp(1 - foot.distanceTo(player.pos) / 90, 0, 1) * 0.5);
+    fx.puff(foot, [0.4, 0.38, 0.35], 3);
+  }
 }
 
 // ---------------------------------------------------------------- 流程

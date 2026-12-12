@@ -32,7 +32,7 @@ export function prepareStages(data) { return data.map((D, i) => {
 export const STAGES = prepareStages(STAGE_DATA);
 // 評價用的「關卡份量」：雜兵機＝1、重裝 1.5、王牌 2；載具是砲灰，只算零頭
 const WEIGHT = { grunt: 1, heavy: 1.5, ace: 2, brawler: 1.3 };
-// 光劍突擊的突進計畫：回傳 {t 突進秒數, v 速度}；揮下前固定再 0.45 s（e.lunge 從 0.45+t 倒數）
+// 光劍突擊的突進計畫：回傳 {t 突進秒數, v 速度}；命中後固定收招 0.45 s（e.lunge 從 0.45+t 倒數）
 export function lungePlan(LG, dist, rnd = Math.random) {
   if (!LG.arrive) return { t: 0.45, v: LG.v };
   const go = Math.max(0, dist - (LG.arrive[0] + rnd() * (LG.arrive[1] - LG.arrive[0])));
@@ -814,6 +814,14 @@ export class Combat {
   }
   kill(e, byAlly = false) {
     e.dead = true; e.dying = e.kind === 'grunt' ? 0.45 : 0.9; e.ap = 0;
+    if (!e.vehicle && e.m) {
+      e.m.swing = 0;
+      // 陣地戰的行進和朝向由戰線控制，交還給死亡動畫時沿用最後一幀。
+      if (e.frontActor?.pose) {
+        e.face = e.frontActor.face;
+        e.vel.copy(e.frontActor.pose.vel);
+      }
+    }
     if (this.lockTarget === e) this.lockTarget = null;
     if (e.training) {
       e.gone = e.remove = true;
@@ -932,7 +940,7 @@ export class Combat {
       const relay = air?.relay?.state === 'charging' ? air.relay : null;
       if (e.fled) {   // 撤退中：噴射升空飛遠，3.5 秒後消失
         e.fleeT += dt; e.vel.y = Math.min(70, e.vel.y + 30 * dt); e.pos.addScaledVector(e.vel, dt); e.thrust = 1;
-        m.animate(dt, { vel: e.vel, grounded: false, boost: 1, torsoYaw: Math.atan2(e.vel.x, e.vel.z), pitch: 0, thrust: 1, aim: null, lean: 0.3 });
+        m.animate(dt, { vel: e.vel, grounded: false, boost: 1, flight: 1, torsoYaw: Math.atan2(e.vel.x, e.vel.z), pitch: 0, thrust: 1, aim: null, lean: .1 });
         if (e.fleeT > 3.5) { e.gone = true; m.root.removeFromParent(); }
         continue;
       }
@@ -945,7 +953,7 @@ export class Combat {
         }
         e.vel.x = damp(e.vel.x, 0, 3, dt); e.vel.z = damp(e.vel.z, 0, 3, dt);
         this.moveEnemy(e, dt, true);
-        m.animate(dt, { vel: e.vel, grounded: e.grounded, boost: 0, torsoYaw: e.face, pitch: 0, thrust: 0, aim: null, lean: 0.2 + (1 - e.dying / (e.kind === 'grunt' ? 0.45 : 0.9)) * 0.45, groundAt: e.groundAt });
+        m.animate(dt, { vel: e.vel, grounded: e.grounded, boost: 0, torsoYaw: e.face, pitch: 0, thrust: 0, aim: null, lean: .2, collapse: 1 - e.dying / (e.kind === 'grunt' ? .45 : .9), groundAt: e.groundAt });
         if (e.dying <= 0) this.boom(e);
         continue;
       }
@@ -1136,17 +1144,14 @@ export class Combat {
       // 光劍突擊
       if (e.lunge > 0) {
         e.lunge -= dt;
+        // 最後 .30 秒進入揮擊；命中時 swing=.6，保留 .45 秒收招。
+        m.swing = clamp(e.lunge / .75, 0, 1);
         if (e.lunge > 0.45) { const lv = e.lungeV || W.lunge[e.kind].v; e.vel.x = dirP.x * lv; e.vel.z = dirP.z * lv; if(e.airborne)e.vel.y=clamp((pl.pos.y-e.pos.y)*3,-32,32); e.thrust = 1; }
         else if (!e.lungeHit) {
-          e.lungeHit = true; e.m.swing = 1;
+          e.lungeHit = true;
           this.audio.saberSwing();
           if (e.pos.distanceTo(pl.pos) < 30 && this.player.qbT <= 0) this.hurt(W.lunge[e.kind].dmg, e.pos, 'saber');
           else this.note('DODGED', 'gr');
-        }
-        if (e.m.swing > 0) {
-          e.m.swing = Math.max(0, e.m.swing - dt / 0.7);
-          const p = 1 - e.m.swing;
-          if (p > 0.25 && p < 0.6) { const [a, b] = blade(e.m); this.fx.saberArc(a, b, ENEMY_SABER); }
         }
         if (e.lunge <= 0) { e.lungeHit = false; e.m.swing = 0; e.fireCd = rand(1.5, 2.5); }
       }
@@ -1170,14 +1175,18 @@ export class Combat {
         e.warn = 1;
         if (relay.left <= 0) this.finishHarborRelay(e, true);
       } else if (e.stagT <= 0 && e.lunge <= 0) this.enemyFire(e, dt, dist, playerChest);
-      const gunReady = relay || e.burst > 0 || e.charge > 0 || m.recoil > .1 || (e.kind === 'heavy' ? e.altCd : e.fireCd) < .6;
+      const firing = relay || e.burst > 0 || e.charge > 0 || e.volley > 0;
+      const gunReady = e.lunge <= 0 && (firing || m.recoil > .1 || (e.kind === 'heavy' ? e.altCd : e.fireCd) < .6);
       m.animate(dt, {
         vel: e.walkVelocity, grounded: e.grounded, contactRange: dist, clearance: e.clearance, groundAt: e.groundAt,
-        boost: !e.components?.booster?.disabled && e.grounded && (e.boostT > 0 || e.qbT > 0) ? 1 : 0, flight: e.airborne ? 1 : 0,
-        torsoYaw: e.face, pitch: 0, thrust: e.thrust, aim: gunReady ? aim : null, low: braced ? .7 : 0,
+        boost: !e.components?.booster?.disabled && e.grounded && (e.boostT > 0 || e.qbT > 0 || e.lunge > .45 || e.rushT > 0) ? 1 : 0, flight: e.airborne ? 1 : 0,
+        torsoYaw: e.face, pitch: 0, thrust: e.thrust, lookAt: aim, aim: gunReady ? aim : null, low: braced ? .7 : 0,
         guard: !!e.cover && e.coverT > 0, stagger: e.stagT,
-        brace: relay || e.burst > 0 || e.charge > 0 || e.volley > 0 ? 1 : 0,
+        brace: firing ? 1 : 0,
       });
+      if (m.swing > .4 && m.swing < .75) {
+        const [a, b] = blade(m); this.fx.saberArc(a, b, ENEMY_SABER);
+      }
       if (m.footfall) {
         const fp = m.bones[m.footfall > 0 ? 'ankleR' : 'ankleL'].getWorldPosition(_b); fp.y -= m.motion.ankleY * k;
         this.audio.enemyStep(fp, e.kind === 'heavy' ? 1.3 : 0.9);

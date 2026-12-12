@@ -48,7 +48,7 @@ export class BattleLine {
     unit.contact=V();unit.contactAt=-100;unit.maneuverAt=1+(this.actors.length%4)*.6;
     unit.origin=pos.clone();unit.changeAt=2.8+this.actors.length%4*.43;
     entity.frontActor=unit; entity.frontFriendly=friendly;
-    unit.pose={vel:V(),grounded:true,groundAt:(a,b)=>this.floor(unit,a,b),lean:0,boost:0,pitch:0,thrust:0};
+    unit.pose={vel:V(),grounded:true,runSpeed:unit.weapon.speed/unit.scale+.5,groundAt:(a,b)=>this.floor(unit,a,b),lean:0,boost:0,pitch:0,thrust:0};
     if (entity.vel) entity.vel.set(0,0,0);
     if (!friendly) { entity.ap=entity.apMax=unit.maxAP; entity.los=false; }
     if (unit.vehicle) { entity.speed=0; entity.yaw=unit.face; entity.tYaw=0; }
@@ -153,6 +153,7 @@ export class BattleLine {
       v.rk+=dt; v.q.setFromAxisAngle(BattleLine.up,v.yaw);
     } else {
       if(dt>0)actor.pose.vel.set((pos.x-x0)/dt,0,(pos.z-z0)/dt).clampLength(0,Math.max(speed,vel.length()));
+      actor.pose.lookAt=aim;
       actor.pose.aim=actor.cool<.6 || actor.mech.recoil>.1 ? aim : null;actor.pose.torsoYaw=actor.face;
       actor.pose.brace=brace?1:aim&&actor.cool<.3?.65:0;
       actor.pose.low=brace?.55:0;

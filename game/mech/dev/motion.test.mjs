@@ -385,3 +385,75 @@ test('touchdown compression bends the knees without lifting planted soles',()=>{
     }
   }
 });
+
+test('enemy pivots finish without extra shuffles and full-speed strafes keep separate foot lanes',()=>{
+  for(const dt of [1/30,1/60])for(const [kind,speed] of [['grunt',12],['heavy',8],['ace',16],['brawler',17]]){
+    const m=rig(kind),s=state();
+    for(let i=0;i<1/dt;i++)tick(m,s,dt);
+    for(let i=0;i<4/dt;i++){
+      s.torsoYaw=Math.min(125,i*dt*168)*Math.PI/180;
+      tick(m,s,dt);
+      if(m.footfall){
+        const f=m.motion.feet[m.footfall>0?'R':'L'];
+        assert(f.anchor.distanceTo(f.from)>.5*m.scale);
+      }
+    }
+    assert(m.stepCount>=2 && m.stepCount<=4);
+    assert(m.motion.st.R && m.motion.st.L);
+    const side=rig(kind),walk=state();
+    walk.aim=V();walk.brace=.85;
+    for(let i=0;i<6/dt;i++){
+      walk.vel.x=Math.min(speed,walk.vel.x+26*dt);
+      walk.aim.copy(side.root.position).add(V(0,13,100));
+      tick(side,walk,dt);
+      const gap=side.bones.ankleL.getWorldPosition(V()).x-side.bones.ankleR.getWorldPosition(V()).x;
+      assert(gap>2.6*side.scale);
+    }
+    assert(side.stepCount>=10 && side.stepCount<=24);
+  }
+});
+
+test('enemy lunge, coast and recovery keep a continuous knee pose with no step sounds at speed',()=>{
+  for(const dt of [1/30,1/60])for(const kind of ['brawler','ace']){
+    const m=rig(kind),s=state(V(0,0,12)),b=m.bones;
+    for(let i=0;i<1/dt;i++)tick(m,s,dt);
+    for(let i=0;i<1/dt;i++){
+      const t=i*dt, knees=[b.kneeL.rotation.x,b.kneeR.rotation.x];
+      s.boost=t<.45?1:0;s.vel.z=t<.45?95:95-(t-.45)*56;
+      m.swing=THREE.MathUtils.clamp((.9-t)/.75,0,1);
+      tick(m,s,dt);
+      assert.equal(m.footfall,0);
+      assert(Math.max(Math.abs(b.kneeL.rotation.x-knees[0]),Math.abs(b.kneeR.rotation.x-knees[1]))<dt*20);
+      if(t>.3)assert(m.pose.boost>.9);
+    }
+    assert(Math.abs(b.torso.rotation.y)<.2 && b.shoulderL.rotation.x>-.7);
+    for(let i=0;i<2/dt;i++){
+      s.vel.z=Math.max(12,s.vel.z-56*dt); tick(m,s,dt);
+    }
+    assert(m.pose.boost<.001 && m.motion.g>.9);
+  }
+});
+
+test('an enemy can track with its head while carrying low, then load the legs to fire',()=>{
+  const m=rig('heavy'),s=state(),b=m.bones;
+  s.lookAt=V(85,18,120);
+  for(let i=0;i<120;i++)tick(m,s);
+  const height=b.pelvis.position.y;
+  assert(b.head.rotation.y>.5 && b.shoulderR.rotation.x>-.35);
+  assert.equal(m.stepCount,0);
+  s.aim=s.lookAt;s.brace=1;
+  for(let i=0;i<60;i++)tick(m,s);
+  assert(b.pelvis.position.y<height-.4 && b.shoulderR.rotation.x<-.45);
+});
+
+test('defeated front-line mechs keep their last heading and momentum and release a swing',()=>{
+  const m=rig('brawler'),C=Object.create(Combat.prototype);
+  m.swing=.5;
+  const e={kind:'brawler',m,face:0,vel:V(),frontActor:{face:1.2,pose:{vel:V(5,0,4)}}};
+  C.kill(e,true);
+  assert.equal(m.swing,0);assert.equal(e.face,1.2);assert.deepEqual(e.vel,V(5,0,4));
+  assert.notEqual(e.vel,e.frontActor.pose.vel);
+  const s=state();tick(m,s);const height=m.bones.pelvis.position.y;
+  for(let i=0;i<=54;i++){s.collapse=i/54;tick(m,s);}
+  assert(m.bones.pelvis.position.y<height-2 && m.bones.torso.rotation.z<-.25);
+});

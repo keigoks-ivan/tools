@@ -12,7 +12,7 @@ import { Player } from '../player.js';
 import { Combat } from '../combat.js';
 import { HUD as MechHUD } from '../hud.js';
 import { Cockpit } from '../cockpit.js';
-import { SEE } from '../mechs.js';
+import { SEE, lerpAngle } from '../mechs.js';
 import { waveArrivalTime } from '../reinforcements.mjs';
 
 const clamp = THREE.MathUtils.clamp;
@@ -358,8 +358,8 @@ export async function startMech(X) {
       e.vel.x = damp(e.vel.x, dx * 72 * go, 2.2, dt); e.vel.z = damp(e.vel.z, dz * 72 * go, 2.2, dt);
       e.vel.y = damp(e.vel.y, clamp((want - p.y) * 1.1, -8, 30), 3, dt);
       p.addScaledVector(e.vel, dt);
-      e.face = Math.atan2(dx, dz);
-      e.m.animate(dt, { vel: e.vel, grounded: false, boost: 0, torsoYaw: e.face, pitch: 0, thrust: 1, aim: null, lean: 0.3 });
+      e.face = lerpAngle(e.face, Math.atan2(dx, dz), 1 - Math.exp(-dt * 5));
+      e.m.animate(dt, { vel: e.vel, grounded: false, boost: 0, flight: 1, torsoYaw: e.face, pitch: 0, thrust: 1, aim: null, lean: 0 });
       au.enemyBoost(e.id, p, 1);
       F.smoke += dt * 22;
       while (F.smoke >= 1) { F.smoke -= 1; fx.trail(e.chest(_f)); }
