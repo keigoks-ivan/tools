@@ -23,7 +23,17 @@ test('港區獨立地圖：所有章節入口、任務導引、敵人和互動�
     solid.pushOut(p, .35, y, y + 1.7, .45);
     assert(p.distanceTo(original) < .01, name + ' 被實體結構擋住');
   };
-  for (const C of S.CHAPTERS.filter(c => !c.mech)) clear(...map.marks[C.start].toArray(), C.name);
+  for (const C of S.CHAPTERS.filter(c => !c.mech)) {
+    const start = map.marks[C.start];
+    clear(...start.toArray(), C.name);
+    // 街樹是無碰撞的實例，仍可能包住第一人稱鏡頭。
+    const matrix = new THREE.Matrix4(), trunk = new THREE.Vector3();
+    for (const mesh of map.autumn.meshes.filter(m => m.isInstancedMesh)) for (let i = 0; i < mesh.count; i++) {
+      mesh.getMatrixAt(i, matrix);
+      trunk.setFromMatrixPosition(matrix);
+      assert(Math.hypot(trunk.x - start.x, trunk.z - start.z) > .75, C.name + ' 出生點被樹幹遮住');
+    }
+  }
   for (const E of S.ENCOUNTERS) {
     clear(E.guide[0], E.guide[2] || 0, E.guide[1], E.id + ' 導引');
     assert(E.after || E.trigger(new THREE.Vector3(E.guide[0], E.guide[2] || 0, E.guide[1])), E.id + ' 指示可觸發');

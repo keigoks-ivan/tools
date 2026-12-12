@@ -1,6 +1,7 @@
 // 玩家機體的移動：走路、衝刺滑行、快速閃避、跳躍／上升、落地、撞建築、踩車
 import * as THREE from 'three';
 import { FLIGHT } from './flight.mjs';
+import { BAY, overBay } from './battlefields.js';
 
 const clamp = THREE.MathUtils.clamp;
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
@@ -157,7 +158,19 @@ export class Player {
     p.x = clamp(p.x, kitano ? Math.min(-lim,kitano.x0-12) : -lim, kitano ? Math.max(lim,kitano.x1+12) : lim);
     p.z = clamp(p.z, kitano ? Math.min(-lim,kitano.z0-12) : -lim, kitano ? Math.max(lim,kitano.z1+12) : lim);
     const ground = w.support(p.x, p.z, P.r, p.y);
-    if (this.grounded) {
+    // 海面上斷能時以緊急推力貼水滑行，仍須回充並自行起飛才能完成航道。
+    const atSea = overBay(w, p) && ground < BAY.level;
+    if (atSea) {
+      if (this.grounded) this.airT = 0;
+      this.grounded = false;
+      const floor = BAY.level + 1.5;
+      if (p.y < floor + 4 && this.vel.y <= 0) {
+        this.thrust = Math.max(this.thrust, .48);
+        this.vel.y = Math.max(this.vel.y, -4 * Math.max(0, p.y - floor));
+        this.flightAltitude = Math.max(floor, this.flightAltitude);
+        p.y = Math.max(floor, p.y);
+      }
+    } else if (this.grounded) {
       if (ground < p.y - 1.6) { this.grounded = false; this.airT = 0.2; }   // 從屋頂走出去
       else { p.y = damp(p.y, ground, 25, dt); this.vel.y = 0; }
     } else if (p.y <= ground && this.vel.y <= 0) {
@@ -168,7 +181,7 @@ export class Player {
       this.vel.y = 0;
       if (H.land) H.land(s);
     }
-    this.clearance = Math.max(0, p.y - ground);
+    this.clearance = Math.max(0, p.y - (atSea ? BAY.level : ground));
     this.speed = Math.hypot(this.vel.x, this.vel.z);
 
     // ---- 踩扁路上的車、推倒樹和路燈

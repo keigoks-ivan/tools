@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { stencilAtlas, stencilUV, detailMaps } from './textures.js';
+import { fitAirframe } from './chassis-art.mjs';
 import { buildGripTarget } from './hand-motion.mjs';
 import { MechMotion, wrap, lerpAngle, damp } from './anim.js';
 import { createFootContactShadows } from './foot-contact.mjs?v=1';
@@ -597,6 +598,7 @@ export class Mech {
     this.land = 0; this.landV = 0; this.thrust = 0; this.recoil = 0; this.swing = 0;
     this.motion = new MechMotion(this);
     if (this.root.userData.originalCangyan) {
+      fitAirframe(this, '蒼焰', MATS.clean);
       this.footContacts = createFootContactShadows(this.root, [this.bones.ankleR, this.bones.ankleL]);
       this.shieldField = createShieldField();
       this.root.add(this.shieldField.mesh);
@@ -671,24 +673,32 @@ export class Mech {
     }
     // 機號：肩甲／胸口上標了「變動位數」的噴漆字，換成這台自己的號碼（同號碼的幾何只做一次）
     if (T.unitMeshes && T.unitMeshes.length) {
-      const pick = T.units[(Math.random() * T.units.length) | 0];
-      this.unit = pick;
-      for (const i of T.unitMeshes) {
-        const k = i + ':' + pick;
-        if (!T.variants.has(k)) T.variants.set(k, unitVariant(T.meshes[i].geometry, pick));
-        this.meshes[i].geometry = T.variants.get(k);
-      }
+      // 外傳會換掉武器並重排 meshes，先記住有噴號的骨架零件。
+      const panels = T.unitMeshes.map(i => this.meshes[i]);
+      const number = pick => {
+        this.unit = pick;
+        T.unitMeshes.forEach((i, n) => {
+          const k = i + ':' + pick;
+          if (!T.variants.has(k)) T.variants.set(k, unitVariant(T.meshes[i].geometry, pick));
+          panels[n].geometry = T.variants.get(k);
+        });
+      };
+      // 友軍等駕駛員就位才編號，重開關卡沿用同一批裝甲幾何。
+      if (T.schemeKey === 'ally') this.numberPanels = number;
+      else number(T.units[(Math.random() * T.units.length) | 0]);
     }
   }
 
   setPilotFinish(name) {
     if (this.schemeKey !== 'ally') return;
+    this.numberPanels?.(name === '白隼' ? '52' : '23');
     const finish = name === '白隼' ? MATS.falcon : name === '斑鳩' ? MATS.ikaruga : MATS.dirty;
     for (const mesh of this.meshes) {
       if (mesh.material === this.mat) mesh.material = finish;
       if (mesh.userData.origMat === this.mat) mesh.userData.origMat = finish;
     }
     this.mat = finish;
+    fitAirframe(this, name, finish);
   }
 
   // 零件放到某骨頭（骨頭座標）

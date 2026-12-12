@@ -44,7 +44,7 @@ export function parse(R, n) {
     const a = P[c.at - 1], b = P[c.at], d = P[c.at + 1];
     const turn = !!d && Math.abs((b.x - a.x) * (d.z - b.z) - (b.z - a.z) * (d.x - b.x)) > 1;
     return { i, at: c.at, s: b.s, turn, tip: c.tip, posts:c.posts?.map(p=>p.call ? {...p,call:{...p.call,wave:L(p.call.wave)}} : p), strike:c.strike, releaseFerry:c.releaseFerry, last: i === N - 1, trig: i === N - 1 ? R.fin : 58, pre: L(c.pre), waves: [c.amb, c.amb2, c.amb3].filter(Boolean).map(L),
-      go: c.go, lines: c.lines, talkClear: c.clear, hold: c.hold, gap: c.gap, waveGap: c.waveGap ?? R.waveGap,
+      advance: R.advance?.[i], flight: c.flight, go: c.go, lines: c.lines, talkClear: c.clear, hold: c.hold, gap: c.gap, waveGap: c.waveGap ?? R.waveGap,
       boss: c.boss ? { ...c.boss, halfWave: L(c.boss.halfWave), lowWave: L(c.boss.lowWave) } : null,
       beats: (c.beats || []).map(b => ({ ...b, spawn: L(b.spawn) })), targets: c.targets };
   });
@@ -68,7 +68,10 @@ export function parse(R, n) {
     if (!edges.has(k) && !bars.some((b) => b.k === k)) bars.push({ k, gi, gj, di, dj });
   }
   if (R.district) bars.length = 0;
-  return { n, pts: P, len: end.s, secs, cp: R.cp, par: R.par, over: R.over || 1, waveDeadline:R.waveDeadline ?? 28, edges, bars, blocked: new Set(bars.map((b) => b.k)) };
+  const blocked = new Set(bars.map((b) => b.k));
+  // 海灣兩岸不設實體路障。只從戰車路網移除通往海上的路段。
+  if (R.bayCrossing) for (let j = -5; j <= 5; j++) for (const side of [-1, 1]) blocked.add(edgeKey(2 * side, j, side, j));
+  return { n, pts: P, len: end.s, secs, cp: R.cp, par: R.par, over: R.over || 1, waveDeadline:R.waveDeadline ?? 28, edges, bars, blocked, bayCrossing: R.bayCrossing };
 }
 // 給 stageWeight 用的「敵機清單」（每區一批）
 export const encGroups = (E) => E.secs.map((c) => [...c.pre, ...c.waves.flat()].map((o) => o.kind));
@@ -310,6 +313,8 @@ export class Encounter {
     }
     this.state = 'idle'; this.beat = 0; this.beatT = 0; this.clrT = 0; this.t = 0;
     this.prog = this.sec ? E.secs[this.sec - 1].s : 0;   // 沿路線推進了幾公尺（只增不減）
+    this.travel = this.prog;   // 本機目前在路線上的位置，戰鬥中可超車、後退，不預支下一區的進度
+    this.gate = null;
     this.queue = []; this.warn = []; this.mine = []; this.used = new Set();
     this.wp = null; this.ahead = []; this.dist = 0; this.peak = 0;
     this.holdT = 0; this.tg = []; this.bossE = null; this.bossTalk = 0;
@@ -323,6 +328,7 @@ export class Encounter {
   // 開機時：擺路障、先擺好第一區的遠處戰車，光柱／警示光先畫一次（編好 shader，第一次出現不卡）
   prep() {
     if (!this.front && !this.C.def.route?.district) this.R = setRoute(this.C.world, this.E);
+    if (this.E.bayCrossing) this.C.world.blocked = this.E.blocked;
     this.front?.prepare?.();
     this.B = markers(this.C.scene);
     this.B.root.visible = true; this.B.a = 0;
@@ -365,6 +371,15 @@ export class Encounter {
   }
   alive() { let n = 0; for (const e of this.C.enemies) if (!e.dead) n++; return n; }
 
+  // 追敵時可能已經飛過下個路口。清區當下只選一次新的前進點，不能讓光柱跟著玩家跑。
+  // 剩不到半條街時，在終點前的短路段重整。最後一區仍在原定的終點接戰。
+  nextGate() {
+    const c = this.cur, E = this.E, span = 80;
+    if (c.last || this.travel + span <= c.s) return E.pts[c.at];
+    const s = this.travel > E.len - span / 2 ? E.len - span : Math.min(E.len, this.travel + span);
+    return { ...pointAt(E, s), s, reverse: s < this.travel };
+  }
+
   // 每幀（戰鬥階段）：回傳 true＝最後一區也清完了
   update(dt) {
     const C=this.C,p=C.player.pos,convoy=C.world?.klConvoy;
@@ -385,16 +400,27 @@ export class Encounter {
       return false;
     }
     this.beatT += dt;
-    const pr = project(E, p.x, p.z, this.prog - 40, this.prog + 260);
-    if (pr && pr.d < 90) this.prog = Math.max(this.prog, pr.s);
+    const cursor = c.advance ? this.travel ?? this.prog : this.prog;
+    let pr = project(E, p.x, p.z, cursor - (c.advance ? 260 : 40), cursor + 260);
+    if (c.advance) {
+      // 沿本街追蹤，離開路廊後才重新定位，避免在回折的平行街之間跳動。
+      if (!pr || pr.d > 60) pr = project(E, p.x, p.z);
+      if (pr.d < 60) {
+        this.travel = pr.s;
+        this.prog = Math.max(this.prog, Math.min(c.s, pr.s));
+      }
+    } else if (pr && pr.d < 90) this.prog = Math.max(this.prog, pr.s);
     if (c.posts || c.boss?.post) this.updatePosts(dt);
     if (this.dispatchers?.length) this.updateDispatch();
     this.updQueue(dt);
     const live = this.alive() + this.queue.length;
     if (live > this.peak) this.peak = live;
     if (this.state === 'move') {
-      const V = E.pts[c.at];
-      if (this.prog >= c.s - c.trig || Math.hypot(p.x - V.x, p.z - V.z) < c.trig * 0.8) this.ambush(1);
+      const V = this.gate || E.pts[c.at], distance = Math.hypot(p.x - V.x, p.z - V.z);
+      if (c.advance) {
+        const passed = pr.d < 32 && (V.reverse ? pr.s <= V.s : pr.s >= V.s);
+        if ((!c.flight || C.player.flying) && (distance <= 32 || passed)) this.ambush(1);
+      } else if (this.prog >= c.s - c.trig || distance < c.trig * 0.8) this.ambush(1);
     } else if (this.state === 'fight') {
       this.fightT += dt;
       if (c.strike && this.tgDone() && (!c.boss || this.bossE?.dead)) {
@@ -623,6 +649,7 @@ export class Encounter {
     const service=fieldRepair && !checkpoint ? '應急修補' : '補給';
     C.note(add > 0 ? `${service}　AP +${add}` : service+'完成', 'gr');
     this.sec++; this.state = 'move'; this.beat = 0;
+    if (this.cur.advance) this.gate = this.nextGate();
     if (checkpoint) {
       const q = pointAt(E, c.s + 5);
       const surface=C.def.battlefield==='tokyo' && q.z>116 ? {y:C.world.support(q.x,q.z,1,3)} : {};
@@ -647,16 +674,46 @@ export class Encounter {
       const x=clamp(V.x-24-q.k*37,34,151),z=369+(q.k%2?6:-5);
       return {x,z,y:1,how:'deck',deck:true};
     }
-    const late = this.prog > c.s + 20;   // 已經衝過路口：一律從前方出現，不從背後
+    // 超過路口時沿前方路線部署，避免增援退回已清空的支路。
+    const travel = c.advance ? this.travel : this.prog;
+    const late = travel > c.s + 20;
     let wh = q.where;
     if (late && (wh === 'side' || wh === 'far')) wh = 'out';
-    const base = late ? this.prog + 120 : c.s;
+    if (c.advance && wh === 'far' && travel > c.s - 80) wh = 'out';
+    const base = c.advance ? Math.max(c.s, travel) : late ? travel + 120 : c.s;
     const F = { far: this.pFar, out: this.pOut, side: this.pSide, breach: this.pBreach, drop: this.pDrop, roof: this.pRoof, rise: this.pRise, ring: this.pRing }[wh] || this.pDrop;
     let at = wh === 'side' && this.C.def.battlefield === 'taipei' ? this.pCharge(q) : F.call(this, q, base, V);
     if (!at && wh === 'breach') at = this.pCharge(q) || this.pSide(q, base, V);
     if (!at && q.kind === 'tank') at = this.pRing(q, base, V) || this.pOut(q, Math.min(base, this.E.len - 120), V, true);
     if (!at && q.kind === 'heli') at = this.pRise(q, base, V, true);
-    return at || this.pDrop(q, base, V);   // at.how＝取點種類（bld／rock／bunker／cover／charge／side／drop），統計與除錯用
+    if (!at) at = this.pDrop(q, base, V);
+    return this.E.bayCrossing && (q.kind === 'tank' || q.kind === 'heavy') ? this.shorePosition(at, q.kind) : at;
+  }
+
+  // 重裝機與戰車留在本區所在岸。戰車會再吸附到 120m 路網，須避開貼著水面的 x=±240 車道。
+  shorePosition(at, kind) {
+    const { E, C, cur } = this, w = C.world, tank = kind === 'tank';
+    const side = Math.sign(E.pts[cur.at].x), limit = tank ? 2.5 * NODE + 1 : 250;
+    if (at && at.x * side >= limit) return at;
+    // 沿路線在錨點前後找一段沒有碰撞、遠離玩家與同波警示點的地面。
+    for (let i = 1; i <= 48; i++) {
+      const s = cur.s + (i % 2 ? i + 1 : -i) * 12;
+      if (s < 0 || s > E.len) continue;
+      const pt = pointAt(E, s);
+      if (pt.x * side < limit) continue;
+      let { x, z } = pt;
+      if (tank) {
+        const gx = Math.round(x / NODE) * NODE, gz = Math.round(z / NODE) * NODE;
+        if (Math.abs(gx - x) <= Math.abs(gz - z)) x = gx; else z = gz;
+      }
+      if (Math.hypot(x - C.player.pos.x, z - C.player.pos.z) < 48) continue;
+      const y = w.height(x, z), r = tank ? 7 : 5;
+      if (w.collide(_t.set(x, y, z), r, y) || w.support(x, z, r, 1e4) > y + .5) continue;
+      if (this.queue.some(q => q.at && Math.hypot(q.at.x - x, q.at.z - z) < 18)) continue;
+      return { x, y, z, tx: pt.x - pt.dx * 60, tz: pt.z - pt.dz * 60 };
+    }
+    const dock = E.pts.find(p => p.x * side >= 3 * NODE && p.x % NODE === 0);
+    return { x: dock.x, z: dock.z, tx: C.player.pos.x, tz: C.player.pos.z };
   }
   pFar(q) {
     const c = this.cur, pt = pointAt(this.E, c.turn ? c.s - 22 - q.k * 20 : c.s + 50 + q.k * 20);
@@ -852,11 +909,16 @@ export class Encounter {
   // 戰車太久看不到你、要換位置時：擺到你前方的路線上
   tankSpot() {
     const E = this.E, c = this.cur;
-    if (!c || c.last) return this.pRing({}, 0, E.pts[E.pts.length - 1]);
-    const s = this.prog + rand(150, 260);
-    if (s > E.len - 10) return null;
-    const pt = pointAt(E, s);
-    return { x: pt.x, z: pt.z, tx: pt.x - pt.dx * 60, tz: pt.z - pt.dz * 60 };
+    let at = null;
+    if (!c || c.last) at = this.pRing({}, 0, E.pts[E.pts.length - 1]);
+    else {
+      const s = (c.advance ? this.travel : this.prog) + rand(150, 260);
+      if (s <= E.len - 10) {
+        const pt = pointAt(E, s);
+        at = { x: pt.x, z: pt.z, tx: pt.x - pt.dx * 60, tz: pt.z - pt.dz * 60 };
+      }
+    }
+    return E.bayCrossing && c ? this.shorePosition(at, 'tank') : at;
   }
 
   // ---------------------------------------------------------------- 光柱、警示光、雷達路線（每幀）
@@ -876,9 +938,11 @@ export class Encounter {
     if (this.warn.length && this.warn[0].t <= 0) this.warn = this.warn.filter((o) => o.t > 0);
     // 目標點：前方下一個頂點（不超過這一區的錨點）
     let wp = null;
-    if (c) {
-      for (let i = 1; i <= c.at; i++) if (E.pts[i].s > this.prog + 15) { wp = E.pts[i]; break; }
-      wp = wp || E.pts[c.at];
+    const cursor = c?.advance ? this.travel : this.prog;
+    const gate = c && (this.gate || E.pts[c.at]);
+    if (gate) {
+      wp = gate;
+      for (const P of E.pts) if (P.s > cursor + 15 && P.s < gate.s) { wp = P; break; }
     }
     const move = this.state === 'move' || this.state === 'idle';
     const priority=c?.strike && this.state==='fight' && this.bossE && !this.bossE.dead ? this.bossE : null;
@@ -888,6 +952,10 @@ export class Encounter {
     const shieldEscort=this.bossE?.shieldEscort;
     const guard=shieldEscort && !shieldEscort.dead && !this.bossE.dead ? shieldEscort : null;
     const ranged=guard || signal || priority || (this.bossE?.frontActor?.station && !this.bossE.dead ? this.bossE : lookout);
+    if (move && c?.advance && !this.training) {
+      const action = c.flight && !C.player.flying ? '起飛跨海' : gate.reverse ? '重整' : '前往';
+      this.deviceHint = action + '・' + c.advance;
+    }
     if(ranged){this.strikeMarker??=new THREE.Vector3();this.deviceHint='擊破'+ranged.label;}
     if(signal){
       const state=signal.frontActor,call=state.station.call;
@@ -899,7 +967,13 @@ export class Encounter {
     this.dist = target ? C.player.pos.distanceTo(target) : c ? Math.max(0, c.s - this.prog) : 0;
     const A = this.ahead; A.length = 0;
     if (target) A.push(C.player.pos.x, C.player.pos.z, target.x, target.z);
-    else if (c && this.state !== 'done' && !this.training && !this.front) { const q = pointAt(E, this.prog); A.push(q.x, q.z); for (const P of E.pts) if (P.s > this.prog + 1) A.push(P.x, P.z); }
+    else if (move && c?.advance) {
+      const p = C.player.pos;
+      this.dist = Math.hypot(p.x - wp.x, p.z - wp.z);
+      A.push(p.x, p.z);
+      for (const P of E.pts) if (P.s > cursor + 15 && P.s < gate.s) A.push(P.x, P.z);
+      A.push(gate.x, gate.z);
+    } else if (c && this.state !== 'done' && !this.training && !this.front) { const q = pointAt(E, cursor); A.push(q.x, q.z); for (const P of E.pts) if (P.s > cursor + 1) A.push(P.x, P.z); }
     if (this.R) { const on = Math.sin(this.t * 5) > 0; this.R.la.color.setRGB(on ? 6 : 0.3, on ? 0.45 : 0.02, on ? 0.2 : 0.01); this.R.lb.color.setRGB(on ? 0.3 : 6, on ? 0.02 : 0.45, on ? 0.01 : 0.2); }
     if (!B) return;
     if(C.def.pilot==='斑鳩')B.root.visible=!(C.scopeActive || C.followingShot);

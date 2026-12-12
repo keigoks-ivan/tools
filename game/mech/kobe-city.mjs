@@ -119,6 +119,17 @@ export function kobeWaterfront(out, shoreOffset = 0) {
       if(i%2===0)box(a[0]-.06,a[0]+.06,y+.3,y+3.5,a[2]-.06,a[2]+.06,white);
     }
     box(cx-rx,cx+rx,y,y+.28,cz-42,cz,white);
+    // 露台的兩端轉回陸側。從碼頭斜看時，端面與退縮的客房窗連續接合。
+    for (const side of [-1,1]) {
+      const edge = cx + side*rx, pane = edge - side*2.6;
+      const end = (x,lo,hi,col,z0=cz-42,z1=cz) => {
+        const a = [x,y+lo,z0], b = [x,y+lo,z1], c = [x,y+hi,z1], d = [x,y+hi,z0];
+        if (side<0) face(a,b,c,d,col); else face(d,c,b,a,col);
+      };
+      end(pane,.28,3.6,glass);
+      end(edge,.65,1.5,white);
+      for (let z=cz-42;z<cz;z+=10.5) end(pane+side*.06,.28,3.6,stone,z,z+.25);
+    }
     face([cx-rx,y+.3,cz-42.02],[cx-rx,y+3.5,cz-42.02],[cx+rx,y+3.5,cz-42.02],[cx+rx,y+.3,cz-42.02],glass);
   }
   const top=57.4,rx=71.7,rz=52.4;

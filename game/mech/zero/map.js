@@ -111,6 +111,10 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
             float window = (1.-smoothstep(.40,.96,bay))*band*(1.-opening);
             float glow = mix(1.-smoothstep(5.,7.,abs(wall.x+80.4)),1.-smoothstep(2.,3.,abs(wall.x+84.2)),east);
             sheen += vec3(1.4,.61,.18)*window*glow;
+            // 食堂紅燈籠離外牆 1.48 m；光斑隨視角移動，並保留柏油的粗糙度。
+            vec2 lantern = wall - vec2(ray.z,-ray.y)*(1.48/max(.025,abs(ray.x)));
+            float distanceZ=min(abs(lantern.x+84.95),abs(lantern.x+81.75));
+            sheen += vec3(2.65,.27,.042)*(1.-east)*(1.-smoothstep(.16,.95,distanceZ))*(1.-smoothstep(.29,1.31,abs(lantern.y-2.27)));
             sheen += vec3(.45,.78,1.)*door*east*(1.-smoothstep(.14,1.3,abs(wall.y-2.35)));
             // 鐵門上緣兩盞紅燈的倒影由同一條視線算出，在濕面顆粒間斷開。
             float gate = (-60.6-roadPos.y)/max(.02,ray.z);
@@ -122,7 +126,7 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
         }
         #include <normal_fragment_begin>`);
     };
-    floor.customProgramCacheKey=()=> 'street-surface-floor-rain-v1';
+    floor.customProgramCacheKey=()=> 'street-surface-floor-rain-v2';
   }
   const b = new Builder(mats, solid);
   const M = { b, lights: [], zones: {}, marks: {}, targets: {}, items: {}, cars: [] };
@@ -324,7 +328,7 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
       const p = at(a, 4.1, 0.18); PL.add('exterior_aircon_unit', ...p, ry, { cast: true });
     }
     const pipe = at(a0 + 0.35, 0, 0.12); b.mesh('rust', PR.pipeGeo(Math.min(h, 11), 0.055).translate(0, Math.min(h, 11) / 2, 0), ...pipe, 0, { solid: false });
-    if (o.rowShops) return;
+    if (o.rowShops || serviceLane(sd, x0, x1, z0)) return;
     if (!o.shop && ph(x0, z0) < 0.4) return;
     const idx = Math.floor(ph(x0, z0) * 8), vertical = idx === 4 || idx === 5;
     const c = (a0 + a1) / 2, lo = vertical ? c : c - 2.2, hi = vertical ? c + .8 : c + 2.2, bot = vertical ? 3.4 : 2.9, top = vertical ? 6.4 : 3.8, d = vertical ? .45 : .17;
@@ -424,8 +428,9 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
         face(tm, 0, 0.1, y1, y1 + 0.12, lo - 0.1, hi + 0.1);      // 窗楣
         // 三樓以上看不清楚：只留窗台、窗楣
         if (f < 3) {
-          face(tm, 0, 0.1, y0, y1, lo - 0.1, lo);
-          face(tm, 0, 0.1, y0, y1, hi, hi + 0.1);
+          // 窗台、窗楣封住直框的兩端。
+          face(tm, 0, 0.1, y0, y1, lo - 0.1, lo, IN[side] + ' py ny');
+          face(tm, 0, 0.1, y0, y1, hi, hi + 0.1, IN[side] + ' py ny');
           if (shopLight || !broken && !lit) { face('rust', 0, 0.05, y0, y1, c - 0.03, c + 0.03); face('rust', 0, 0.05, y0 + wh * 0.62, y0 + wh * 0.62 + 0.05); }
         }
       }
@@ -903,8 +908,90 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
     b.deco('metal',x,rim,y+.065,y+.14,z-.65,z+.65);
     b.deco('lamp',rim-.08,rim+.08,y-.065,y+.065,z-.55,z+.55,{tint:amber?[3.6,1.25,.28]:[1.25,2.45,3.2]});
     for (const dz of [-.58,.58]) b.deco('paint',rim-.11,rim+.11,y-.08,y+.07,z+dz-.04,z+dz+.04);
-    M.lights.push({p:new THREE.Vector3(rim+.36*side,y-.21,z),c:amber?0xffa24e:0x96d8ff,i:amber?24:32,d:8});
+    M.lights.push({p:new THREE.Vector3(rim+.36*side,y-.21,z),c:amber?0xffa24e:0x96d8ff,i:amber?24:22,d:8});
   }
+  // 工場後巷。看板伸到陽台外，不把上下兩個字切在樓板裡。
+  for (const [id,wall,s,z] of [[4,-95,1,-84.6],[5,-88,-1,-82.8]]) {
+    const x = wall + s*1.30, y = 2.47;
+    for (const h of [y+.38,y+1.61]) b.deco('metal',wall,x,h,h+.055,z-.045,z+.045);
+    b.deco('painted',x-.35,x+.35,y,y+2.05,z-.12,z+.12,{tint:[.28,.32,.33]});
+    for (const d of [-1,1]) {
+      const front = z+d*.123, a=x-d*.317, c=x+d*.317;
+      b.B.sign.quad([a,y+.04,front],[c,y+.04,front],[c,y+2.01,front],[a,y+2.01,front],
+        [0,0,d],[1,1,1,1],shopUV(id),id===4?[2.4,1.96,1.4]:[1,1,1]);
+    }
+    b.deco('lamp',x+s*.35,x+s*.37,y+.04,y+2.01,z-.071,z+.071,{tint:id===4?[1.4,.54,.17]:[.23,.83,.62]});
+  }
+  // 並排的弧形雨篷、暖簾與燈籠。瓦楞紋和兩頭的漸暗烘在頂點，不另開貼圖。
+  const indigo=[.046,.11,.16], cedar=[.24,.115,.057];
+  for (const [z0,z1] of [[-85.7,-80],[-78,-75.1]]) {
+    for(let j=0;j<4;j++) {
+      const u=j/4,v=(j+1)/4;
+      const edge=(t,z)=>[-94.94+t*1.12,3.13-.49*t*t,z];
+      const n = new THREE.Vector3(.49*(u+v),1.12,0).normalize().toArray();
+      b.B.canvas.quad(edge(u,z0),edge(u,z1),edge(v,z1),edge(v,z0),n,[.52,.52,1,1],null,indigo);
+    }
+    b.deco('painted',-93.88,-93.77,2.55,2.65,z0,z1,{tint:cedar});
+    for (const z of [z0+.04,z1-.04]) {
+      b.deco('metal',-95,-93.8,2.57,2.63,z-.025,z+.025);
+      const support=new THREE.BoxGeometry(1.1,.045,.045).rotateZ(.48);
+      b.mesh('painted',support,-94.47,2.34,z,0,{tint:cedar,shade:1});support.dispose();
+    }
+    const count=Math.round((z1-z0)/.65);
+    for (let k=0;k<count;k++) {
+      const a=z0+(z1-z0)*k/count,bottom=2.14+.076*Math.sin(7*k);
+      const pt=(u,t)=>[-93.807+.058*t*Math.sin(k*7+u*5),2.58+(bottom-2.58)*t,a+u*((z1-z0)/count-.018)];
+      for(let j=0;j<3;j++) {
+        const u=j/3,v=(j+1)/3;
+        for (const [lo,hi] of [[0,.83],[.83,.9],[.9,1]])
+          b.B.canvas.quad(pt(v,hi),pt(u,hi),pt(u,lo),pt(v,lo),[1,0,0],[1,.82,.48,.63],null,lo===.83?[.9,.74,.56]:indigo);
+      }
+    }
+  }
+  for(const z of [-84.95,-81.75,-78.04,-74.98]) {
+    b.deco('painted',-94.3,-93.44,2.66,2.715,z-.022,z+.022,{tint:cedar});
+    const lamp = new THREE.LatheGeometry([[-.31,.096],[-.235,.163],[-.16,.179],[0,.185],[.16,.179],[.235,.163],[.31,.096]].map(([h,r])=>new THREE.Vector2(r,h)),12);
+    b.mesh('lamp',lamp,-93.52,2.273,z,0,{tint:[1.76,.088,.023],shade:y=>1-.79*((y-2.273)/.31)**2});lamp.dispose();
+    for (const h of [1.943,2.588]) b.deco('void',-93.625,-93.415,h-.031,h+.031,z-.1,z+.1);
+    b.deco('void',-93.53,-93.51,2.618,2.69,z-.012,z+.012);
+    for (const dh of [-.17,-.085,0,.085,.17]) {
+      const band= new THREE.CylinderGeometry(.186-.04*Math.abs(dh),.186-.04*Math.abs(dh),.012,12,1,true);
+      b.mesh('lamp',band,-93.52,2.273+dh,z,0,{tint:[.27,.033,.01],shade:1});band.dispose();
+    }
+  }
+  // 藥局的不鏽鋼百葉和食堂的木格窗。只在巷內第一層補上可近看的格柵。
+  for(const [x,s,start,step,n] of [[-95,1,-85.2,3.2,4],[-88,-1,-88.95,3.2,4]]) {
+    for(let i=0;i<n;i++) {
+      const z=start+i*step;
+      if(s>0) {
+        for(let j=0;j<10;j++) {
+          const u=z-.664+j*.148;
+          b.deco('painted',x+.068,x+.109,.95,2.644,u-.019,u+.019,{tint:cedar,skip:'ny py nx'});
+        }
+        for (const y of [1.21,2.16]) b.deco('painted',x+.11,x+.14,y,y+.042,z-.72,z+.72,{tint:cedar,skip:'nx'});
+      } else {
+        for(let j=0;j<9;j++) {
+          const y=2.565-j*.096;
+          b.deco('painted',x-.081,x-.033,y,y+.036,z-.707,z+.707,{tint:[.36,.45,.47],skip:'px nz pz'});
+        }
+        for(const u of [z-.45,z+.45]) b.deco('metal',x-.09,x-.08,1.79,2.65,u-.013,u+.013,{skip:'px ny py'});
+      }
+    }
+  }
+  M.lights.push({p:new THREE.Vector3(-93.64,2.1,-83.4),c:0xff713c,i:15,d:7});
+  // 告訴玩家從哪一側進入修車行：扳手圖案與西門的琥珀色門框都在同一個立面。
+  b.deco('painted',-89.25,-88,2.99,4.31,-75.4,-75.18,{tint:[.08,.15,.18]});
+  for(const d of [-1,1]){
+    const z=-75.29+d*.117;
+    for(const y of [3.06,4.235]) b.deco('lamp',-89.19,-88.06,y,y+.025,z-.01,z+.01,{tint:[1.18,.53,.11]});
+    const icon=new THREE.Shape();
+    icon.moveTo(-.075,-.42);icon.lineTo(.075,-.42);icon.lineTo(.075,.10);icon.lineTo(.18,.22);
+    icon.lineTo(.18,.35);icon.lineTo(.09,.44);icon.lineTo(.09,.27);icon.lineTo(-.09,.27);
+    icon.lineTo(-.09,.44);icon.lineTo(-.18,.35);icon.lineTo(-.18,.22);icon.lineTo(-.075,.10);icon.closePath();
+    const g=new THREE.ShapeGeometry(icon).rotateZ(-.72).rotateY(d===1?0:Math.PI);
+    b.mesh('lamp',g,-88.635,3.65,z,0,{tint:[1.58,.66,.10],shade:1});g.dispose();
+  }
+  for (const z of [-75.26,-73.54]) b.deco('lamp',-88.14,-88.12,1.78,2.34,z-.051,z+.051,{tint:[1.6,.68,.096]});
   M.zones.B = { x0: -95, x1: -82, z0: -92, z1: -58 };
 
   // ============================================================ C 市場廣場（x -95～-60，z -58～-30）

@@ -16,6 +16,7 @@ import { LANDING_ROUTE } from './landing-layout.mjs?v=4';
 //   roof＝降落在前方樓頂、rise＝直升機從樓後面升起、ring＝（終點區）從四周的街上包過來
 //   at＝這一區的錨點（路線第幾個頂點）；pre＝走過來就看得到的遠處目標；amb＝伏擊；amb2、amb3＝打到剩一兩台時的增援（第二、三波）
 //   cp＝打到第幾區記一個檢查點；arena＝終點周圍多少公尺不封路；fin＝終點區提早多少公尺觸發；par＝評價用標準時間（秒）；over＝上一波還剩幾台就叫下一波
+//   advance：逐區推進的路標名稱，依 secs 順序。每次清區後，必須駛近下一處才能接戰。
 //   cp 可以是一個數字或陣列（例如 [3, 6]）：清完第幾區記檢查點
 //
 // ---- 每一區（secs）另外可以加：
@@ -45,6 +46,7 @@ export const STAGE_DATA = [
     end: [[ALLY, '原來蒼焰是一台機體……我們得救了。'], [ALLY, '第三裝甲連連長。駕駛員，報上名字。'], [ME, '零號。'], [OP, '裝甲連，跟著蒼焰撤出東區。']],
     route:
     { cp: [4, 8], arena: 130, fin: 60, par: 520, over: 1,
+      advance: ['東區哨口', '空降區', '屋頂防線', '狹街入口', '戰車封鎖線', '轉角路口', '觀測線外圍', '中繼站', '公園西路', '公園轉角', '公園前線', '東區公園'],
       pts: [[-600, -660], [-600, -480], [-360, -480], [-360, -360], [-240, -360], [-120, -360], [-120, -240], [0, -240], [120, -240], [240, -240], [360, -240], [480, -240], [480, -360], [480, -480], [540, -480]],
       secs: [
         { at: 1, pre: 'tank@far', amb: 'tank@out', amb2: 'tank@side*2', amb3: 'tank@out*2 grunt@side*2', waveGap: 12, tip: '先觀察前方哨車——左鍵射擊，增援會分批抵達',
@@ -88,6 +90,7 @@ export const STAGE_DATA = [
     end: [[OP, '最後一架起飛了。市民全部撤出。'], [ALLY, '小子，開得不錯。這條命算你救的。'], [ME, '城裡還有人沒撤出來。'], [OP, '我知道。明天繼續。']],
     route:
     { cp: [4, 7, 11], arena: 175, fin: 70, par: 620, over: 2,
+      advance: ['包圍圈東口', '西行車道', '車隊側翼', '封鎖街口', '干擾區外圍', '干擾站', '廣場外環', '指揮機陣地', '包圍圈缺口', '戰車縱隊', '廣場入口', '中央廣場'],
       pts: [[660, 600], [480, 600], [360, 600], [360, 480], [240, 480], [120, 480], [120, 360], [0, 360], [-120, 360], [-240, 360], [-240, 240], [-360, 240], [-360, 120], [-240, 120], [-240, 0], [-120, 0], [0, 0]],
       secs: [
         { at: 1, pre: 'tank@far*3', amb: 'heli@rise tank@side tank@out', amb2: 'tank@out*3 grunt@side', tip: '前面三台排成一列——右鍵按住一次鎖光',
@@ -139,6 +142,7 @@ export const STAGE_DATA = [
     end: [[OP, '指揮所倒了，重砲群散了。北區的砲擊全停。'], [EN, '……黑犬隊長，重砲群被那台藍色機體打掉了。'], [DOG, '蒼焰嗎。下一次，我親自上。']],
     route:
     { cp: [4, 8], arena: 110, fin: 90, par: 680, over: 2,
+      advance: ['山谷入口', '西側彎道', '砲陣地外圍', '山谷運輸道', '前哨防線', '射控雷達站', '山谷出口', '自走砲陣地', '彈藥庫外圍', '彈藥庫', '指揮所外圍', '砲兵指揮所'],
       pts: [[-690, -240], [-600, -240], [-480, -240], [-480, -120], [-480, 0], [-480, 120], [-480, 240], [-480, 360], [-360, 360], [-240, 360], [-240, 480], [-120, 480], [0, 480]],
       secs: [
         { at: 1, amb: 'tank@out*2 tank@side grunt@drop', amb2: 'heli@rise tank@out*2 grunt@side', amb3: 'grunt@drop tank@out grunt@side',
@@ -180,6 +184,7 @@ export const STAGE_DATA = [
     end: [[ALLY, '蒼焰……第三裝甲連全員都還在。謝了。'], [OP, '黑犬撤回巢穴了。下一次，他會拼上全力。']],
     route:
     { cp: [4, 8], arena: 100, fin: 110, par: 700, over: 2,
+      advance: ['山麓入口', '西側林道', '林道彎口', '林地前線', '黑犬防線', '林道岔口', '追擊路線', '西側山道', '林地出口', '公園外圍', '公園入口', '黑犬陣地'],
       pts: [[-120, 700], [-120, 600], [-240, 600], [-360, 600], [-360, 480], [-360, 360], [-360, 240], [-480, 240], [-600, 240], [-600, 360], [-600, 480], [-480, 480], [-540, 420]],
       secs: [
         { at: 1, amb: 'tank@out*2 tank@side heli@rise', amb2: 'grunt@drop tank@out*2 grunt@side', amb3: 'heli@rise tank@side grunt@side',
@@ -219,6 +224,7 @@ export const STAGE_DATA = [
     route:
     // 南郊公路（z＝-600）一路往東 → 北上 x＝480 → 東 → 南下 x＝600 → 東南角公園的補給總站
     { cp: [4, 8], arena: 175, fin: 60, par: 520, over: 2,
+      advance: ['補給車道', '油庫防線', '油庫', '基地東路', '彈藥倉庫', '車隊轉角', '補給道', '運輸車隊', '補給倉庫', '東側通道', '總站入口', '補給總站'],
       pts: [[-120, -660], [-120, -600], [0, -600], [120, -600], [240, -600], [360, -600], [480, -600], [480, -480], [480, -360], [480, -240], [600, -240], [600, -360], [600, -480], [540, -540]],
       secs: [
         { at: 2, pre: 'tank@far*2', amb: 'tank@out*2 tank@side grunt@drop', amb2: 'tank@out*2 heli@rise grunt@side', tip: '路口停著的戰車先打——牠們還沒發現你',
@@ -260,42 +266,49 @@ export const STAGE_DATA = [
     end: [['三號艇', '三號艇點名完畢。蒼焰，替我跟你左右那兩台說聲謝謝。'], [OP, '港口已接通。機場上空還封著，下一趟，我們飛進去。']],
     route: LANDING_ROUTE },
   // ================================================================ 第 8 關
-  { battlefield: 'airfield', fieldLabel: '高原航空基地', name: '制空權', score: 'airfield', en: 'AIR SUPREMACY', tip: 'T 啟動飛行；空白上升、C／Ctrl 下降，放開升降鍵定高；Shift 高速推進', music: 4, tier: 5,
-    brief: ['聯邦空軍整備完成，但城南高原航空基地的防空網讓飛機一架也進不來。', '展開蒼焰的空戰翼。按 T 起飛，以不同高度繞過火力線。', '沿路打垮防空陣地和雷達，替最後的總攻打開空中走廊。', '敵方機甲會升空攔截，戰機則從上方俯衝。高速推進消耗 EN，定高停留可緩慢回充。'],
-    start: [[OP, '防空網不倒，空軍就飛不進來。'], [OP, '按 T 展開空戰翼。空白上升，C 或 Ctrl 下降；放開就定高。'], [OP, 'Shift 高速推進，EN 低就減速停留。防空砲在掩體頂上，拆掉掩體才能清空走廊。']],
-    end: [[OP, '防空網瓦解。空軍，路開了。'], ['聯邦空軍', '鷹群進入神戶空域。謝了，蒼焰。'], [DOG, '藍色的，我在巢穴等你。']],
+  { battlefield: 'airfield', fieldLabel: '神戶灣航空基地', name: '制空權', score: 'airfield', en: 'AIR SUPREMACY', tip: '穿越港區，從東碼頭起飛，飛越航道攻入西岸基地', music: 4, tier: 5,
+    brief: ['登陸部隊已經上岸，救援機群卻在神戶灣外繞了三圈。', '獵犬接管了西岸機場。他們用港區的電波塔，把整座海灣鎖了起來。', '從東岸街道切進碼頭，摧毀兩座電波塔，起飛越過海面。', '飛到對岸，沿跑道突入機庫。指揮所後方，就是救援機群唯一的進場航線。'],
+    start: [['聯邦空軍', '這裡是鷹群。油量只夠最後一次進場。'], [OP, '蒼焰，沿高樓間的街道接近港口。別在市區上空暴露自己。'], [ME, '我會把跑道清出來。']],
+    end: [[OP, '西岸管制塔已經沉默。鷹群，准許進場。'], ['聯邦空軍', '看見跑道了。第一架救援機落地，謝了，蒼焰。'], [DOG, '藍色的，我在巢穴等你。']],
     route:
-    // 中央廣場南緣出發 → 沿 x＝0 往南 → 蛇行穿過城南的塔樓區 → 塔樓區中間的空地（防空指揮所）
-    { cp: [4, 8], arena: 175, fin: 60, par: 550, over: 2,
-      pts: [[60, -60], [0, -120], [0, -240], [0, -360], [0, -480], [120, -480], [240, -480], [240, -360], [120, -360], [120, -240], [120, -120], [240, -120], [300, -180]],
+    { cp: [5, 8], arena: 175, fin: 60, par: 620, over: 2, district: 'bay', bayCrossing: true,
+      advance: ['東區商店街','路口封鎖線','臨港大道','倉庫街','東碼頭','東航道','西防波堤','機場岸壁','跑道入口','維修機庫','管制塔前坪','防空指揮所'],
+      pts: [[600,-600],[600,-360],[480,-240],[480,0],[360,120],[270,330],[82,360],[-106,340],[-320,300],[-480,160],[-600,-60],[-540,-300],[-480,-560]],
       secs: [
-        { at: 1, amb: 'heli@rise*2 tank@out grunt@drop', amb2: 'heli@rise tank@side*2 grunt@drop grunt@side', tip: '按 T 起飛，拉高後用飛彈鎖定直升機；空戰機甲會爬升追擊' },
-        { at: 2, amb: 'heli@rise*2 tank@side grunt@roof', amb2: 'jet@out tank@out*2 heli@rise grunt@side', amb3: 'grunt@drop heli@rise*2 grunt@side', tip: '打垮兩座防空陣地',
-          targets: [{ x: 37, z: -205, name: '防空陣地' }, { x: -41, z: -300, name: '防空陣地' }],
-          go: [[OP, '前面路口兩側的樓頂有防空砲。']], lines: [[EN, '防空陣地遭到攻擊！']], clear: [[OP, '兩座防空砲沉默了。']] },
-        { at: 3, amb: 'jet@out*2 tank@out ace@drop', amb2: 'jet@out heli@rise*2 grunt@drop grunt@side', tip: '空中側閃躲開俯衝；王牌機會逼近斬擊，保持高度與距離',
-          lines: [[EN, '戰鬥機隊，攔截那台機體！']] },
-        { at: 4, amb: 'heavy@drop heli@rise tank@side*2', amb2: 'grunt@roof*2 tank@out*2 grunt@side', amb3: 'heli@rise*2 tank@side grunt@side',
-          lines: [[EN, '重裝隊到位。把牠壓在地面上！']] },
-        { at: 5, amb: 'heli@rise*2 grunt@side tank@out', amb2: 'jet@out*2 tank@side*2 grunt@side', amb3: 'heli@rise*2 grunt@roof grunt@side', tip: '再兩座防空陣地',
-          targets: [{ x: 162, z: -420, name: '防空陣地' }, { x: 62, z: -541, name: '防空陣地' }],
-          go: [[OP, '再兩座防空砲。空軍已經在跑道上待命。']], lines: [[EN, '南區砲陣地被盯上了！直升機掩護！']], clear: [[OP, '南區的防空砲清空了。']] },
-        { at: 6, amb: 'heli@rise*3 tank@out*2', amb2: 'heli@rise*2 jet@out grunt@drop grunt@side', amb3: 'heli@rise*2 tank@side*2 grunt@side', tip: '直升機群——按住鎖定多台，一次清掉',
-          lines: [[EN, '所有直升機，圍住牠！']] },
-        { at: 7, amb: 'grunt@side*2 tank@out*2 heli@rise', amb2: 'heavy@drop tank@out*2 jet@out grunt@side', amb3: 'heli@rise*2 tank@side*2 grunt@side' },
-        { at: 8, amb: 'heli@rise*3 grunt@drop', amb2: 'jet@out*2 heli@rise tank@out*2 grunt@side', amb3: 'heli@rise*2 grunt@roof tank@side grunt@side', tip: '雷達站又高又硬——用光波砲一口氣打垮',
-          targets: [{ x: 82, z: -324, name: '雷達站' }],
-          beats: [{ t: 20, lines: [['聯邦空軍', '鷹群被雷達鎖住了，進不去！'], [OP, '蒼焰，先拆雷達。別被直升機帶離目標。']], spawn: 'grunt@side' }],
-          go: [[OP, '那棟最高的塔樓是雷達站，防空網靠它指揮。']], lines: [[EN, '雷達站告急！所有單位回防！']], clear: [[OP, '雷達站倒了。防空網瞎了一半。']] },
-        { at: 9, amb: 'jet@out*2 heli@rise*2', amb2: 'heli@rise*2 tank@side*2 grunt@drop grunt@side', amb3: 'jet@out*2 grunt@roof grunt@side',
-          lines: [[EN, '剩下的戰機全部起飛！擊落那台藍色的！']] },
-        { at: 10, amb: 'grunt@side*2 tank@side heli@rise*2', amb2: 'heavy@drop tank@out*2 grunt@side', amb3: 'jet@out*2 grunt@roof grunt@side',
-          lines: [[EN, '指揮所外圍的部隊，頂住！']] },
-        { at: 11, amb: 'heavy@drop tank@out*2 heli@rise', amb2: 'grunt@drop*2 tank@out*2 jet@out grunt@side',
-          clear: [[OP, '最後是主雷達和防空指揮所。']] },
-        { at: 12, amb: 'heli@rise*2 tank@ring*3 grunt@drop', amb2: 'jet@out*2 heli@rise*2 tank@ring*2 grunt@side', amb3: 'heavy@drop heli@rise*2 tank@ring*2 jet@out grunt@side', tip: '最後一區：打垮主雷達和防空指揮所，清光守軍',
-          targets: [{ x: 277, z: -280, name: '主雷達' }, { x: 204, z: -200, name: '防空指揮所' }],
-          lines: [[EN, '防空指揮所死守！一架都不准放進來！']] },
+        { at: 1, pre: 'tank@far*2', amb: 'tank@out grunt@drop', amb2: 'grunt@breach tank@side*2', tip: '沿東區商店街前進，穿過路口封鎖線',
+          lines: [[EN, '發現地面熱源。堵住商店街！']] },
+        { at: 2, amb: 'tank@out*2 grunt@roof grunt@drop', amb2: 'heavy@drop heli@rise grunt@side', tip: '打開轉角，摧毀封鎖線的控制樓',
+          targets: [{ x: 548, z: -207, name: '封鎖控制樓' }],
+          go: [[OP, '轉角後方有控制樓。它盯著整條臨港大道。']] },
+        { at: 3, amb: 'grunt@side*2 ace@drop heli@rise', amb2: 'heavy@drop tank@side*2 grunt@roof',
+          lines: [[ALLY, '我們把傷員送到岸邊了。蒼焰，救援機還要多久？']], clear: [[ME, '先讓他們離開窗邊。我聽到直升機了。']] },
+        { at: 4, amb: 'heli@rise*2 tank@side*2', amb2: 'ace@drop grunt@side*2', amb3: 'ace@drop heli@rise grunt@roof',
+          lines: [[OP, '沿倉庫街往碼頭走。吊臂後面有兩座電波塔。']] },
+        { at: 5, amb: 'heavy@drop heli@rise*2 grunt@roof', amb2: 'heli@rise*2 grunt@drop*2', tip: '擊破碼頭兩座電波塔，準備起飛',
+          targets: [{ x: 354, z: 306, name: '東岸電波塔' }, { x: 263, z: 416, name: '港口電波塔' }],
+          clear: [[OP, '通訊恢復。海面沒有落腳點，起飛再過去！']] },
+        { at: 6, flight: true, amb: 'heli@rise*2 jet@out grunt@drop', amb2: 'grunt@drop*2 jet@out', tip: '保持飛行穿越東航道，突破低空攔截',
+          go: [[OP, '從碼頭向西起飛，按 T 或點飛行鍵。放開升降就能定高。'], [ME, '對岸跑道上有機影，正在朝這裡加速。']],
+          lines: [[EN, '第一隊貼著海面進場。截住它！']] },
+        { at: 7, flight: true, amb: 'jet@out*2 ace@drop heli@rise', amb2: 'heli@rise*2 grunt@drop', amb3: 'ace@drop jet@out*2', tip: '越過航道分界，迎擊西岸升空的王牌機',
+          go: [[OP, '對岸機群已經起飛。需要回充就鬆開推進，在海面上懸停。']],
+          clear: [['聯邦空軍', '我們收到你的訊號了。等等，跑道燈怎麼全滅了？']] },
+        { at: 8, amb: 'heli@rise*2 grunt@drop heavy@roof', amb2: 'jet@out grunt@side*2', tip: '攻上西岸，摧毀岸壁雷達站',
+          targets: [{ x: -290, z: 212, name: '岸壁雷達站' }],
+          go: [[OP, '岸壁上還有一座雷達，飛越堤岸後就能降落。']],
+          clear: [[EN, '他們上岸了。把所有機體都拖出機庫！']] },
+        { at: 9, amb: 'tank@out*2 grunt@drop*2', amb2: 'heavy@drop heli@rise*2', amb3: 'jet@out*2 ace@drop',
+          go: [[OP, '跑道入口在前面。沿跑道西側切進維修區。']] },
+        { at: 10, amb: 'ace@drop grunt@side tank@side*2', amb2: 'heavy@drop grunt@roof grunt@side', tip: '拆掉維修機庫，阻止敵機再出擊',
+          targets: [{ x: -667, z: -119, name: '維修機庫' }],
+          clear: [['聯邦空軍', '維修區的跑道燈亮了。我們開始下降。']] },
+        { at: 11, amb: 'heavy@drop grunt@side*2 heli@rise', amb2: 'ace@drop tank@out*2 jet@out', amb3: 'heavy@roof grunt@drop*2',
+          lines: [[EN, '封住管制塔，別讓他們靠近指揮所。']], clear: [[OP, '他們還有一架指揮機。蒼焰，終點就在跑道盡頭。']] },
+        { at: 12, amb: 'heli@rise*2 tank@ring*2 grunt@drop', amb2: 'heavy@drop jet@out grunt@side', tip: '擊破指揮機「夜梟」，摧毀主雷達與防空指揮所',
+          targets: [{ x: -566, z: -574, name: '主雷達' }, { x: -335, z: -580, name: '防空指揮所' }],
+          boss: { kind: 'ace', name: '夜梟', ap: 2.3, where: 'drop', halfWave: 'grunt@drop*2',
+            half: [[EN, '夜梟受損，預備隊出動！']], down: [[ME, '夜梟墜落。鷹群，等我確認地面。']] },
+          lines: [['聯邦空軍', '最後進場。蒼焰，我們的機輪已經放下了。']] },
       ] } },
   // ================================================================ 第 9 關
   // 城北官署區（獵犬軍團司令部）：從東邊沿 z=360、z=480 往西打，倒通訊塔、守點接線、拆碉堡，最後在司令部後面的閱兵場（空地）跟黑犬單挑
@@ -306,6 +319,7 @@ export const STAGE_DATA = [
     end: [[ME, '……我記住了。'], [OP, '黑犬確認擊墜。司令部拿下了。'], [WOLF, '（公開頻道）這裡是灰狼。全軍撤回市政廣場。'], [OP, '最後一仗在廣場。零號，先回來補給。']],
     route:
     { cp: [4, 8, 11], arena: 175, fin: 60, par: 660, over: 2,
+      advance: ['第一防線', '要塞外圍', '攔截區', '高地防線', '隘口', '通訊塔', '要塞內側', '指揮部外圍', '司令部', '前線碉堡', '黑犬小隊', '黑犬陣地'],
       pts: [[600, 230], [600, 360], [480, 360], [360, 360], [240, 360], [240, 480], [120, 480], [0, 480], [-120, 480], [-240, 480], [-240, 600], [-120, 600], [-60, 660]],
       secs: [
         { at: 1, pre: 'tank@far*2', amb: 'tank@side*2 tank@out grunt@drop', amb2: 'tank@out*2 heli@rise grunt@side', tip: '北區第一道防線——轉角的戰車先打',
@@ -351,6 +365,7 @@ export const STAGE_DATA = [
       [ME, '隼，你說得對。蒼焰很聽話。'], [OP, '蒼焰的駕駛員，今天的任務只有一個：好好睡一覺。']],
     route:
     { cp: [4, 8, 10], arena: 175, fin: 60, par: 720, over: 2,
+      advance: ['東北入口', '外圍防線', '親衛隊前線', '橋頭外圍', '渡河掩護線', '會合地點', '廣場外街', '市政區入口', '廣場東路', '主力會合點', '市政廣場'],
       pts: [[600, 700], [600, 600], [600, 480], [480, 480], [480, 360], [480, 240], [360, 240], [360, 120], [240, 120], [240, 0], [120, 0], [0, 0]],
       secs: [
         { at: 1, pre: 'tank@far*2', amb: 'tank@side*2 grunt@drop heli@rise', amb2: 'tank@out*2 grunt@roof grunt@side', tip: '往市政廣場推進——沿路都是灰狼的部隊',

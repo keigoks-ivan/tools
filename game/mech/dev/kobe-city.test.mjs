@@ -60,3 +60,14 @@ test('港區旋轉後的旅館碼頭連接海岸，觀覽車基座留在陸地',
   const feet=supports.flat().filter(p=>p[1]<1&&p[0]<-600);
   assert(feet.length>0&&feet.every(p=>p[2]+140<680),'觀覽車基座不能漂在海上');
 });
+
+test('港邊旅館十四層客房與露台在弧面兩端都有朝外側牆',()=>{
+  const ends=[0,0];
+  kobeWaterfront({box:()=>{},face:(a,b,c,d)=>{
+    if(a[2]!==938 || b[2]!==980 || a[0]!==b[0] || a[1]<7) return;
+    const side=Math.sign(a[0]+80);
+    assert.equal(Math.sign(a[1]-d[1]),side);
+    ends[side>0?1:0]++;
+  }});
+  assert.deepEqual(ends,[28,28]);
+});

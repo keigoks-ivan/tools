@@ -34,27 +34,38 @@ export function createTitleHarbor(renderer, hero, world, post) {
   floor.setAttribute('surface', new THREE.Float32BufferAttribute(new Float32Array(floor.attributes.position.count).fill(1), 1));
   const pier = new THREE.Mesh(floor, world.scene.getObjectByName('kobe-seawall').material);
   pier.receiveShadow = true; scene.add(pier);
-  const sun = new THREE.DirectionalLight(0xffe2be, 3.4);
+  const sun = new THREE.DirectionalLight(0xffca92, 4.6);
   sun.position.copy(quay).addScaledVector(world.lightDir, 150); sun.target.position.copy(quay);
   sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
   Object.assign(sun.shadow.camera, { left: -35, right: 35, top: 35, bottom: -35, near: 40, far: 240 });
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.normalBias = .015; sun.shadow.bias = -.000015; sun.shadow.autoUpdate = false;
-  const key = new THREE.DirectionalLight(0xd4e3ef, 3.2);
-  key.position.copy(quay).add(new THREE.Vector3(-15, 24, 35)); key.target.position.copy(quay);
+  const key = new THREE.DirectionalLight(0xc1e0ff, 3.8);
+  key.position.copy(quay).add(new THREE.Vector3(-29, 19, 14)); key.target.position.copy(quay);
   scene.add(sun, sun.target, key, key.target, new THREE.HemisphereLight(0xc8dcec, 0x7a7266, 1.4));
-  hero.root.position.copy(quay); hero.legYaw = -.45; scene.add(hero.root);
-  const st = { vel: new THREE.Vector3(), grounded: true, boost: 0, torsoYaw: -.45, pitch: 0, thrust: 0, aim: null, lean: 0 };
-  const target = quay.clone(); target.y = 9.0;
+  // 碼頭地勤導引線及邊燈。同一材質的零件共用一次繪製。
+  const guide = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial({ color:0xe5b066, roughness:.72 }), 32);
+  const lamps = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial({ color:new THREE.Color(3.8,1.6,.45) }), 16);
+  const mat = new THREE.Matrix4();
+  for (let i=0;i<16;i++) {
+    const side = i%2 ? 1 : -1, z=quay.z-19+Math.floor(i/2)*5.5;
+    guide.setMatrixAt(i, mat.makeScale(.17,.024,5.5).setPosition(quay.x+side*6.6,.01,z));
+    guide.setMatrixAt(16+i, mat.makeScale(.62,.025,2.4).setPosition(quay.x+side*7.3,.01,z));
+    lamps.setMatrixAt(i, mat.makeScale(.36,.14,1.6).setPosition(quay.x+side*8.4,.065,z));
+  }
+  scene.add(guide, lamps);
+  hero.root.position.copy(quay); hero.legYaw = -.46; scene.add(hero.root);
+  const st = { vel: new THREE.Vector3(), grounded: true, boost: 0, torsoYaw: -.68, pitch: 0, thrust: 0, aim: null, lean: 0 };
+  const target = quay.clone(); target.y = 8.55;
   let elapsed = 0, frame = 0;
   function render(dt, camera) {
     elapsed += dt; hero.animate(dt, st);
     const b = hero.bones;
-    b.shoulderR.rotation.set(-.16, .03, .08); b.elbowR.rotation.x = -.32;
+    b.shoulderR.rotation.set(-.21, .18, .17); b.elbowR.rotation.x = -.58;
     b.shoulderL.rotation.set(.04, -.08, -.10); b.elbowL.rotation.x = -.18;
-    b.head.rotation.set(-.025, .09, 0);
+    b.head.rotation.set(.11, -.16, -.035);
     const orbit = Math.sin(elapsed * .10) * .8;
-    camera.position.set(quay.x - 16 + orbit, 10.4, quay.z + 28); camera.lookAt(target);
+    camera.position.set(quay.x - 10 + orbit, 4.2, quay.z + 19.7); camera.lookAt(target);
     sky.position.copy(camera.position);
     sun.shadow.needsUpdate = (++frame % 2) === 0;
     // 沿用現有抗鋸齒與光暈目標，主畫面不重畫 AO 或駕駛艙。

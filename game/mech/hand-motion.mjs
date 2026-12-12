@@ -94,8 +94,22 @@ export function buildCangyanGrip(mesh, right) {
       hinge(847,903,9.73,-.18,-.35);
       hinge(791,903,9.93,0,-.36);
       pose(791,903,-1);
-      // Palm, thumb, back plate and fingers share the small wrist roll.
-      for (const [a,b] of [[627,903],[1823,3563]]) hinge(a,b,10.2056,.047,.21);
+      // M07 batches the left hand onto the elbow. [3] swings the palm about
+      // its socket on Z without rotating the cuff. A signed tangent gives
+      // ±.20 radians in one layer, with the finger curl centred at half-open.
+      const p = g.attributes.position, n = g.attributes.normal;
+      const dp = new Float16BufferAttribute(p.count * 3, 3), dn = new Float16BufferAttribute(n.count * 3, 3);
+      const tilt = Math.tan(.20), open = g.morphAttributes.position[0];
+      for (const [a,b] of [[627,903],[1823,3563]]) {
+        hinge(a,b,10.2056,.047,.21);
+        for (let i = a; i < b; i++) {
+          const x = p.getX(i) + 3.9248 / size, y = p.getY(i) + .5 * open.getY(i) - 10.094 / size;
+          dp.setXYZ(i, -y * tilt, x * tilt, 0);
+          dn.setXYZ(i, -n.getY(i) * tilt, n.getX(i) * tilt, 0);
+        }
+      }
+      g.morphAttributes.position.push(dp);
+      g.morphAttributes.normal.push(dn);
     }
   }
   mesh.updateMorphTargets();

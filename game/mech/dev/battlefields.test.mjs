@@ -15,6 +15,7 @@ test('各戶外場地保留全部任務目標，路線與目標地面整平', ()
       const height=fieldHeight(x,z,D.battlefield,R);
       if(D.battlefield==='landing') assert(Number.isFinite(height)&&height>=-28&&height<8);
       else if(D.battlefield==='hillside')assert(height>=0&&height<56);
+      else if(D.battlefield==='airfield'&&R.bayCrossing&&Math.abs(x)<220)assert.equal(height,-8);
       else assert.equal(height,0);
     }
     for(const S of L.structures) {

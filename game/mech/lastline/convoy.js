@@ -8,9 +8,9 @@ export function createConvoy(scene) {
     new THREE.MeshStandardMaterial({ color: 0xc4c9bd, roughness: 0.72, metalness: 0.25 }),
     new THREE.MeshStandardMaterial({ color: 0x253339, roughness: 0.6, metalness: 0.65 }),
     new THREE.MeshStandardMaterial({ color: 0x101719, roughness: 0.94 }),
-    new THREE.MeshStandardMaterial({ color: 0x244351, roughness: 0.21, metalness: 0.75 }),
+    new THREE.MeshStandardMaterial({ color: 0x1b3947, roughness: 0.15, metalness: 0.56 }),
     new THREE.MeshStandardMaterial({ color: 0xb33728, roughness: 0.64, metalness: 0.2 }),
-    new THREE.MeshStandardMaterial({ color: 0xffd394, emissive: 0xe6ab57, emissiveIntensity: 0.45, roughness: 0.4 }),
+    new THREE.MeshStandardMaterial({ color: 0xffd394, emissive: 0xe6ab57, emissiveIntensity: 1.25, roughness: 0.4 }),
   ];
   const parts = materials.map(() => []);
   const add = (g, m, x, y, z, rx = 0, ry = 0, rz = 0) => {
@@ -28,11 +28,19 @@ export function createConvoy(scene) {
   cg.rotateY(-Math.PI / 2); add(cg, 0, 1.85, 2.48, 4.3);
   box(3.5, 0.45, 10.7, 1, 0, 0.95, 0);
   box(3.9, 0.46, 0.35, 1, 0, 1.02, 5.85);
-  box(3.4, 0.65, 0.11, 2, 0, 1.9, 5.76);
-  for (let i = 0; i < 6; i++) box(3.1, 0.035, 0.045, 1, 0, 1.67 + i * 0.105, 5.84);
-  box(3.35, 1.1, 0.08, 3, 0, 3.15, 5.38, -0.73);
-  box(3.36, 0.06, 0.12, 1, 0, 2.79, 5.73);
-  box(0.07, 1.1, 0.11, 1, 0, 3.15, 5.42, -0.73);
+  box(3.48, 2.46, 1.08, 1, 0, 2.42, 2.32);
+  box(2.48, 0.74, 0.09, 2, 0, 1.94, 5.87);
+  for (let i = 0; i < 5; i++) box(2.34, 0.045, 0.05, 1, 0, 1.68 + i * 0.13, 5.93);
+  // 依擠出斜面和倒角定位。下緣轉回直立面，保留一圈黑膠條。
+  const rake = -Math.atan2(.77, .8);
+  box(3.58, 1.16, .08, 1, 0, 3.55, 5.5, rake);
+  box(3.4, 1.045, .06, 3, 0, 3.535, 5.59, rake);
+  box(3.58, .57, .09, 1, 0, 2.9, 5.86);
+  box(3.4, .48, .06, 3, 0, 2.948, 5.93);
+  box(.072, 1.13, .09, 1, 0, 3.55, 5.65, rake);
+  box(.072, .53, .08, 1, 0, 2.92, 5.99);
+  box(3.72, .12, .07, 4, 0, 2.48, 5.86);
+  box(.72, .19, .046, 0, 0, 1.035, 6.04);
   for (const s of [-1, 1]) {
     box(0.06, 1.08, 1.8, 3, s * 1.95, 3.16, 3.9);
     box(0.07, 0.08, 2, 1, s * 1.99, 2.54, 3.9);
@@ -51,15 +59,23 @@ export function createConvoy(scene) {
       box(0.08, 0.76, 1.25, 1, s * 1.96, 3.14, z);
       box(0.09, 0.62, 1.12, 3, s * 1.99, 3.14, z);
     }
-    box(0.64, 0.34, 0.12, 5, s * 1.28, 1.38, 5.85);
+    box(.56, .57, .12, 1, s*1.55, 1.83, 5.89);
+    box(.43, .22, .10, 5, s*1.55, 1.92, 5.97);
+    box(.39, .08, .07, 4, s*1.55, 1.69, 5.97);
+    box(1.32, .045, .055, 1, s*.86, 2.81, 5.99);
+    box(.055, .12, 2.68, 4, s*1.954, 2.48, 4.28);
+    box(.06, 1.34, .07, 1, s*1.95, 3.15, 4.86);
+    box(.56, .14, 2.01, 1, s*1.78, 1.68, 3.7);
     box(0.44, 0.34, 0.1, 4, s * 1.45, 1.53, -4.94);
     box(0.08, 1.45, 0.49, 4, s * 1.98, 2.72, -4.24);
     box(0.09, 0.48, 1.41, 4, s * 2, 2.72, -4.24);
   }
   box(3.3, 0.18, 5.9, 1, 0, 4.06, -1.5);
   for (const z of [-3.6, -2.8, -2, -1.2, -0.4]) box(2.1, 0.07, 0.08, 0, 0, 4.18, z);
-  round(1.5, 0.36, 1.3, 0, 0, 4.24, 0.9);
-  box(2, 0.13, 0.34, 5, 0, 4.14, 3.54);
+  box(1.5, 0.36, 1.3, 0, 0, 4.24, 0.9);
+  box(2.85, .1, .46, 1, 0, 4.07, 4.5);
+  box(1.32, .14, .4, 5, 0, 4.19, 4.5);
+  for (const s of [-1,1]) box(.72, .19, .41, 4, s*1.04, 4.2, 4.5);
   box(0.035, 1.3, 0.035, 1, 1.22, 4.33, 2.1);
   // 後門縫、鉸鏈與踏板。
   box(0.055, 2.5, 0.05, 1, 0, 2.45, -4.98);

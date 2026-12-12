@@ -6,6 +6,7 @@ import { parse, encGroups, setRoute, Encounter } from './encounter.js';
 import { STAGE_DATA } from './stages.js';
 import { steer, squadFlank, searchPoint, coveringFire, shareContact, flankAvailable, segmentBox, routeDirection, allyInLane, brakeForTurn } from './tactics.js';
 import { FLIGHT, airInterceptHeight, rayCapsule } from './flight.mjs';
+import { BAY, overBay } from './battlefields.js';
 import { companionSpawn, MechCompanion } from './mech-companion.mjs?v=2';
 
 const clamp = THREE.MathUtils.clamp;
@@ -270,9 +271,19 @@ export class Combat {
       if (w.raycast(_c.set(x, h + 12, z), pc, null) < 0) found = true;
     }
     if (!found && (fx || fz)) { x = fx; z = fz; }
+    const bay = w.fieldRoute?.bayCrossing;
+    const sea = bay && overBay(w, { x, z });
+    const scramble = bay && (sea || this.enc?.cur?.flight) && kind !== 'heavy'
+      && this.enemies.filter(o => o.airborne && !o.dead && !o.gone).length < FLIGHT.enemies;
+    // 攔截名額已滿時改由最近的岸線增援。地面單位不能從海床生成。
+    if (sea && !scramble) x = Math.sign(x || 1) * (BAY.shore + 12);
     if (at?.harborAir) {
       e.pos.set(x, at.y, z); e.dropping = false; e.airborne = true;
       e.airHeight = at.y; e.harborAir = at.harborAir;
+    } else if (scramble) {
+      e.airHeight = clamp(p.y + 24 + i * 9, 36, FLIGHT.ceiling - 16);
+      e.pos.set(x, Math.max(e.airHeight, w.support(x, z, 5, 1e4) + 22), z);
+      e.airborne = true; e.grounded = e.dropping = false;
     } else if (at && at.ground) {
       // 從轉角衝出來：落在街上、朝路口噴射衝刺，晚一點才開火
       const a = Math.atan2((at.tx ?? p.x) - x, (at.tz ?? p.z) - z);
@@ -1010,6 +1021,10 @@ export class Combat {
         air.shiftT = Math.max(0, (air.shiftT || 0) - dt);
         air.exposed = Math.max(0, (air.exposed || 0) - dt);
         if (e.grounded && e.stagT <= 0) { e.grounded = false; e.vel.y = 12; }
+      } else if (w.fieldRoute?.bayCrossing && e.kind !== 'heavy' && (e.airborne || airSlots > 0)
+        && (this.enc?.cur?.flight || Math.abs(e.pos.x) < BAY.shore + 8 && e.pos.x * e.vel.x <= 0 || overBay(w, e.pos))) {
+        if (!e.airborne) { airSlots--; e.airNavT = 0; e.vel.y = Math.max(12, e.vel.y); }
+        e.airborne = true; e.grounded = false;
       } else if(e.airborne&&(e.los&&!highPlayer||e.airContact<=0))e.airborne=false;
       if(e.airborne) {
         e.airNavT-=dt;
@@ -1230,8 +1245,13 @@ export class Combat {
     e.bumped = e.rushT > 0 ? false : w.collide(e.pos, r, e.pos.y);
     if (e.bumped && !wasBlocked && !dying && !(e.noLos > 1.2)) { e.strafe *= -1; e.strafeT = rand(1.5, 3); }
     e.pos.x = clamp(e.pos.x, -700, 700); e.pos.z = clamp(e.pos.z, -700, 700);
+    if (!dying && w.fieldRoute?.bayCrossing && !e.airborne && Math.abs(e.pos.x)<BAY.shore+r) {
+      e.pos.x = Math.sign(e.pos.x || 1) * (BAY.shore+r); e.vel.x = 0;
+    }
     const g = w.support(e.pos.x, e.pos.z, r, e.pos.y);
-    if (e.grounded) {
+    if (!dying && overBay(w, e.pos) && e.pos.y <= BAY.level + 1.5) {
+      e.grounded = false; e.pos.y = BAY.level + 1.5; e.vel.y = Math.max(0, e.vel.y);
+    } else if (e.grounded) {
       if (g < e.pos.y - 1.6) e.grounded = false;
       else { e.pos.y = damp(e.pos.y, g, 25, dt); e.vel.y = 0; }
     } else if (e.pos.y <= g && e.vel.y <= 0) {

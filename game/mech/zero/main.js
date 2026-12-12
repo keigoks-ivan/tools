@@ -2,7 +2,7 @@
 //   流程：標題（選章節）→ 開場字卡 → 第一人稱戰鬥（章節／遭遇戰／檢查點）→ 機庫爬上鋼彈 → 跳進駕駛艙 → 接到《鋼鐵黃昏》的駕駛艙
 //   除錯：?ch=1..3 直接開章、?x=&z=&yaw= 指定位置、?god 無敵、?mute 靜音、?final 直接到最後一幕
 import * as THREE from 'three';
-import { frameTitle, createHangarTitleLighting } from '../title-visual.mjs?v=1';
+import { frameTitle, createHangarTitleLighting } from '../title-visual.mjs?v=3';
 import { carMaterials } from './props.js';
 import { Reinforcements } from '../reinforcements.mjs';
 import { Patrols, arrivalPoint, updateInfantry, MAX_ACTORS } from './patrol.js';
@@ -43,7 +43,7 @@ const clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp;
 const bar = document.querySelector('#bar i'), status = $('status');
 let prog = 0; const step = (k) => { prog = Math.min(1, prog + k); bar.style.width = (prog * 100).toFixed(0) + '%'; };
 
-const [{ loadAssets, World }, { Post }, { Mech, loadHeroMech, initMechMaterials }, { loadSurfaces, Solid }, { buildMap }, { HumanKit, wrap }, { ViewModel, WEAPONS }, { FXL }, { HUD }, { Pilot }, { Trooper, Drone, hearNoise }, { Input }, S, { Models, Placer }] = await Promise.all([
+const [{ loadAssets, World }, { Post }, { Mech, loadHeroMech, initMechMaterials }, { loadSurfaces, Solid }, { buildMap }, { HumanKit, Soldier, wrap }, { ViewModel, WEAPONS }, { FXL }, { HUD }, { Pilot }, { Trooper, Drone, hearNoise }, { Input }, S, { Models, Placer }] = await Promise.all([
   import('../env.js'), import('../post.js'), import('../mechs.js'), import('./kit.js'), import(campaign ? '../lastline/map.js' : './map.js'), import('./human.js'), import('./viewmodel.js'),
   import('./fxl.js'), import('./hud.js'), import('./player.js'), import('./ai.js'), import('../input.js'), import(demo ? '../demo/script.mjs' : campaign ? '../lastline/script.js' : './script.js'), import('./models.js'),
 ]);
@@ -170,10 +170,19 @@ const hero = new Mech('hero', 'hero');
 hero.root.position.copy(map.marks.mech); hero.legYaw = Math.PI;
 scene.add(hero.root);
 const titleHero = new Mech('hero', 'hero');
-titleHero.root.position.copy(map.marks.mech).add(new THREE.Vector3(0, 0, -14)); titleHero.legYaw = Math.PI - .25;
+titleHero.root.position.copy(map.marks.mech).add(new THREE.Vector3(0, 0, -14)); titleHero.legYaw = Math.PI + (campaign ? .1 : -.12);
 scene.add(titleHero.root);
-const titleLighting = await createHangarTitleLighting(scene, titleHero.root.position);
-const titleIdle = { vel: new THREE.Vector3(), grounded: true, boost: 0, torsoYaw: Math.PI - .25, pitch: 0, thrust: 0, aim: null, lean: 0 };
+const titleLighting = await createHangarTitleLighting(scene, titleHero.root.position, campaign && map.openingConvoy);
+// 機庫前景借用已載入的駕駛員骨架，定格一次，不進入 AI 或每幀的姿勢運算。
+const titlePilot = campaign ? null : new Soldier(kit, 'pilot');
+if (titlePilot) {
+  titlePilot.pos.copy(titleHero.root.position).add(new THREE.Vector3(8.46, 0, -13.51));
+  titlePilot.yaw = titlePilot.bodyYaw = titlePilot.aimYaw = -.76;
+  titlePilot.aimPitch = .85;
+  titlePilot.update(1/30);
+  scene.add(titlePilot.root);
+}
+const titleIdle = { vel: new THREE.Vector3(), grounded: true, boost: 0, torsoYaw: Math.PI + (campaign ? .27 : -.21), pitch: 0, thrust: 0, aim: null, lean: 0 };
 const idleSt = { vel: new THREE.Vector3(), grounded: true, boost: 0, torsoYaw: Math.PI, pitch: 0.05, thrust: 0, aim: null, lean: 0 };
 for (let i = 0; i < 30; i++) hero.animate(1 / 30, idleSt);
 const hound = new Mech('grunt', 'grunt');
@@ -512,21 +521,29 @@ function updateGuide(dt) {
   let d = Math.hypot(o.p.x - P.x, o.p.z - P.z);
   for (let j = o.i; j < R.length - 1; j++) d += R[j].distanceTo(R[j + 1]);
   o.left = d;
-  // 光柱：立在下一個點；快到終點或舉槍對準時讓出畫面。
+  // 地面光圈標出下一個點；快到終點或舉槍對準時讓出畫面。
   const last = o.i === R.length - 1, dd = Math.hypot(o.p.x - P.x, o.p.z - P.z);
   beacon.visible = !vm.reflexReady && !vm.scoped && !(last && dd < 3);
   beacon.position.set(o.p.x, o.p.y - 1.2, o.p.z);
-  beaconT += dt; beacon.children[0].material.opacity = 0.16 + 0.07 * Math.sin(beaconT * 3); beacon.children[1].rotation.z += dt * 0.8;
+  beaconT += dt;
+  beacon.children[0].material.opacity = .24 + .065 * Math.sin(beaconT * 3);
+  beacon.children[1].rotation.y += dt * .8;
 }
 let beaconT = 0;
 const beacon = new THREE.Group();
 beacon.name = 'mission-route-beacon';
 {
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.45, 34, 14, 1, true).translate(0, 17, 0),
-    new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.1, 0.25), transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.75, 32, 1, 0, Math.PI * 1.6).rotateX(-Math.PI / 2).translate(0, 0.05, 0),
+  // 光暈在膝高淡出，不蓋住前方人影和桌面道具。圓環已烘入水平面，繞 Y 軸旋轉才不會翹起。
+  const halo = new THREE.CylinderGeometry(.53, .65, .62, 20, 1, true).translate(0, .36, 0);
+  const colors = new THREE.BufferAttribute(new Float32Array(halo.attributes.position.count * 3), 3);
+  for (let i = 0; i < colors.count; i++) {
+    const v = halo.attributes.position.getY(i) < .1 ? 1 : 0;
+    colors.setXYZ(i, v, v, v);
+  }
+  halo.setAttribute('color', colors);
+  const beam = new THREE.Mesh(halo, new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.1, 0.25), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  const ring = new THREE.Mesh(new THREE.RingGeometry(.57, .69, 32, 1, 0, Math.PI * 1.65).rotateX(-Math.PI / 2).translate(0, 0.06, 0),
     new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.3, 0.3), transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }));
-  ring.rotation.order = 'XZY';
   for (const m of [beam, ring]) { m.userData.noAO = true; m.frustumCulled = false; }
   beacon.add(beam, ring); beacon.visible = false; scene.add(beacon);
 }
@@ -1103,7 +1120,7 @@ function updateMechWalk(dt) {
 let state = 'title';
 function renderChapters() {
   const nx = q.has('all') ? S.CHAPTERS.length : progress();
-  $('chapters').innerHTML = demo ? '<button class="chp next" data-c="2"><span>直接駕駛蒼焰</span></button><button class="chp" data-c="1"><span>從步兵序章開始</span></button>' : S.CHAPTERS.map((C) => `<button class="chp${C.n > nx ? ' lock' : ''}${C.n === nx ? ' next' : ''}" data-c="${C.n}"${C.n > nx ? ' disabled' : ''}><b>CHAPTER ${C.n}</b><span>${C.n > nx ? 'LOCKED' : C.name}</span></button>`).join('');
+  $('chapters').innerHTML = demo ? '<button class="chp next" data-c="2"><span>直接駕駛蒼焰</span></button><button class="chp" data-c="1"><span>從步兵序章開始</span></button>' : S.CHAPTERS.map((C) => `<button class="chp${C.n > nx ? ' lock' : ''}${C.n === nx ? ' next' : ''}" data-c="${C.n}"${C.n > nx ? ' disabled' : ''}><b>CHAPTER ${C.n}</b><span>${C.name}</span></button>`).join('');
   if (replayRoute) {
     const button=$('chapters').querySelector('button');
     button.querySelector('span').textContent=replayRoute==='pier'?'出擊・碼頭救援':'出擊・空中攔截';
@@ -1149,6 +1166,7 @@ const touchUI = $('touch');
 
 function launch(n, replayBreakout = false) {
   audio.unlock();
+  $('title').inert = true;  // 避免按空白或 Enter 略過序幕時觸發藏在後面的選關按鈕
   $('title').classList.add('hide');
   G.stats = { shots: 0, hits: 0, kills: 0, heads: 0, taken: 0, time: 0 };
   if (campaign && !demo) {
@@ -1164,7 +1182,8 @@ function intro(then) {
   const el = $('intro'), box = $('introText');
   el.style.display = 'flex';
   const lines = campaign ? S.lastLineIntro(openingRelay) : S.INTRO;
-  box.innerHTML = lines.map((t) => `<p>${t}</p>`).join('');
+  // 先在標點後換行，保留機體代號及短語。整句超過螢幕寬度才在句內平衡分行。
+  box.innerHTML = lines.map(t => `<p>${t.replace(/.+?(?:[，。；：]|——|$)/g, '<span>$&</span>')}</p>`).join('');
   const ps = [...box.querySelectorAll('p')];
   let i = 0, tm = null, over = false;
   const next = () => { if (over) return; if (i < ps.length) { ps[i++].classList.add('on'); tm = setTimeout(next, 2600); } else tm = setTimeout(finish, 1800); };
@@ -1235,6 +1254,7 @@ function toTitle() {
   clearEnemies(); G.playing = false; state = 'title';
   map.setRelayOpening?.(null);
   renderChapters(); audio.music(campaign && !demo ? 'lTheme' : 'zTheme');
+  $('title').inert = false;
   $('title').classList.remove('hide');
 }
 
@@ -1250,18 +1270,22 @@ function frame(now = performance.now()) {
   const dt = Math.min(0.05, clock.getDelta());
   if (state === 'paused') { input.endFrame(); return; }
   G.t += dt;
-  titleLighting.set(state === 'title', titleHero);
+  titleLighting.set(state === 'title');
+  if (titlePilot) titlePilot.root.visible = state === 'title';
   titleHero.root.visible = state === 'title'; hero.root.visible = state !== 'title';
   if (state === 'title') {
     // 標題：鏡頭慢慢繞著機庫裡的蒼焰
     titleT += dt * 0.08;
     const c = titleHero.root.position;
     titleHero.animate(dt, titleIdle);
-    titleHero.bones.shoulderR.rotation.set(-.16, .03, .08); titleHero.bones.elbowR.rotation.x = -.32;
-    titleHero.bones.head.rotation.set(-.025, .08, 0);
+    const b = titleHero.bones;
+    b.shoulderR.rotation.set(campaign ? -.35 : -.08, .08, .13);
+    b.elbowR.rotation.x = campaign ? -.56 : -.16;
+    b.head.rotation.set(campaign ? .08 : .21, campaign ? .29 : -.32, 0);
     frameTitle(camera, true);
-    camera.position.set(c.x + 10 + Math.sin(titleT) * .8, 9.5, c.z - 27 + Math.cos(titleT) * .6);
-    camera.lookAt(c.x, 8.8, c.z);
+    // 前傳以修理工視線仰看機庫。續作從另一側看兩輛撤離車準備出發。
+    camera.position.set(c.x + (campaign ? -13 : 9) + Math.sin(titleT) * (campaign ? .6 : .12), campaign ? 5 : .87, c.z - (campaign ? 19 : 15.5));
+    camera.lookAt(c.x, campaign ? 8.6 : 10.6, c.z);
     vm.holder.visible = false; vm.arms.root.visible = false;
     world.followShadow(camera.position); world.update(dt); fx.update(dt);
     post.render(clock.elapsedTime); hud.draw(dt, null);

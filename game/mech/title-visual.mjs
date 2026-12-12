@@ -1,7 +1,7 @@
 // 標題保留機體右側展示空間；進入遊戲立即還原投影，不影響瞄準。
 export function frameTitle(camera, visible) {
   const width = innerWidth, height = innerHeight;
-  const offset = visible && width >= 920 ? -Math.round(width * .21) : 0;
+  const offset = visible && (width >= 920 || width / height > 1.45) ? -Math.round(width * .21) : 0;
   const previous = camera.userData.titleFrame;
   if (visible && !previous) camera.userData.playFov = camera.fov;
   const fov = visible ? (width >= 920 ? 50 : 60) : camera.userData.playFov;
@@ -16,14 +16,24 @@ export function frameTitle(camera, visible) {
 }
 
 // 機庫內的維修工作燈只在標題顯示，戰鬥時不增加燈光運算。
-export async function createHangarTitleLighting(scene, point) {
+export async function createHangarTitleLighting(scene, point, convoy) {
   const THREE = await import('three');
   const group = new THREE.Group(), target = new THREE.Object3D();
   target.position.copy(point).add(new THREE.Vector3(0, 10, 0)); scene.add(target);
-  const key = new THREE.SpotLight(0xffdfb4, 1200, 42, .64, .72, 2);
-  key.position.copy(point).add(new THREE.Vector3(12, 19, -9)); key.target = target;
-  const rim = new THREE.SpotLight(0xa9d8ee, 900, 36, .68, .8, 2);
-  rim.position.copy(point).add(new THREE.Vector3(-9, 17, 1)); rim.target = target;
+  const key = new THREE.SpotLight(convoy ? 0xff7645 : 0xffc986, convoy ? 3700 : 2250, 42, .72, .72, 2);
+  key.position.copy(point).add(new THREE.Vector3(13, 19, convoy ? -3 : -9)); key.target = target;
+  const rim = new THREE.SpotLight(0x91dfff, convoy ? 2030 : 2300, 36, .77, .8, 2);
+  rim.position.copy(point).add(new THREE.Vector3(-9, 16, convoy ? -11 : 5)); rim.target = target;
+  if (convoy) {
+    // 借用開場車隊的幾何與材質，標題結束整組隱藏。
+    convoy.trucks.forEach((source, i) => {
+      const truck = source.clone(), side = i ? 1 : -1;
+      truck.visible = true;
+      truck.position.set(point.x + side*6.4, point.y+.02, point.z - (i ? 5 : -1.8));
+      truck.rotation.y = Math.PI + .52 - side*.21;
+      group.add(truck);
+    });
+  }
   group.add(key, rim); scene.add(group); group.visible = false;
   return { set(visible) { group.visible = visible; } };
 }

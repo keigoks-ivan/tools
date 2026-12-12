@@ -499,3 +499,38 @@ test('defeated front-line mechs keep their last heading and momentum and release
   for(let i=0;i<=54;i++){s.collapse=i/54;tick(m,s);}
   assert(m.bones.pelvis.position.y<height-2 && m.bones.torso.rotation.z<-.25);
 });
+
+test('pilot and wingmen coast without foot strikes or snapping knees when boost is released',()=>{
+  for(const dt of [1/30,1/60])for(const pilot of ['蒼焰','白隼','斑鳩']){
+    const m=rig('hero'),s=state(V(0,0,46)),b=m.bones;
+    m.motion.setPilot(pilot); m.heavy=true; s.boost=1;
+    for(let i=0;i<1/dt;i++) tick(m,s,dt);
+    s.boost=0;
+    for(let i=0;i<2/dt;i++){
+      const l=b.kneeL.rotation.x,r=b.kneeR.rotation.x;
+      s.vel.z=Math.max(14,s.vel.z-42*dt);
+      tick(m,s,dt);
+      if(s.vel.z>15) {
+        assert.equal(m.footfall,0,pilot);
+        assert(m.pose.boost>.9,pilot);
+      }
+      assert(Math.max(Math.abs(b.kneeL.rotation.x-l),Math.abs(b.kneeR.rotation.x-r))<dt*18,pilot);
+    }
+    assert(m.pose.boost<.001 && m.motion.g>.9);
+  }
+});
+
+test('opposite flight banks swap the tucked knee and reverse torso roll',()=>{
+  for(const pilot of ['蒼焰','斑鳩','白隼']){
+    const m=rig('hero'),s=state(),b=m.bones;
+    m.motion.setPilot(pilot);
+    s.grounded=false;s.clearance=40;s.flight=1;
+    const bank=side=>{
+      s.vel.x=side*22;
+      for(let i=0;i<90;i++)tick(m,s);
+      return [b.kneeL.rotation.x-b.kneeR.rotation.x,b.torso.rotation.z];
+    };
+    const [left,rollL]=bank(-1),[right,rollR]=bank(1);
+    assert(left*right<-.02 && rollL*rollR<0,pilot+' '+[left,right,rollL,rollR]);
+  }
+});

@@ -18,6 +18,10 @@ export const BATTLEFIELDS = {
   hillside: { mode: 2, label: '神戶山麓疏散線', relief: 193, trees: 260, rocks: 42 },
   landing: { mode: 7, label: '神戶外港', relief: 142, trees: 36, rocks: 20 },
 };
+export const BAY = { shore:220, limit:1500, level:-1.5, bed:-8 };
+export function overBay(world, pos) {
+  return world.fieldRoute?.bayCrossing && Math.abs(pos.x) < BAY.shore && Math.abs(pos.z) < BAY.limit;
+}
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 export function routeDistance(x, z, pts) {
   let d = Infinity;
@@ -66,6 +70,10 @@ export function fieldHeight(x, z, profile, route, base = 0) {
     const edge=smooth(3850,5000,Math.max(Math.abs(x),Math.abs(z)));
     return slope*(1-edge)+base*edge;
   }
+  if(profile==='airfield'&&route.bayCrossing){
+    if(Math.abs(x)<BAY.shore&&Math.abs(z)<BAY.limit)return BAY.bed;
+    return base*smooth(1050,2350,Math.max(Math.abs(x),Math.abs(z)));
+  }
   const r = Math.hypot(x, z);
   if (r > 2400) {
     const strength=smooth(2400,3400,r)*(1-smooth(4400,5000,Math.max(Math.abs(x),Math.abs(z))));
@@ -89,13 +97,26 @@ export function fieldLayout(profile, route) {
   if (profile === 'hillside') return { ...BATTLEFIELDS.hillside, structures: [] };
   const targets = route.secs.flatMap(s => s.targets || []).map(t => ({ x: t.x, z: t.z, target: true, name: t.name }));
   const structures = [...targets];
-  for (let i = 1; i < route.pts.length; i += 2) {
+  const bay=profile==='airfield'&&route.bayCrossing;
+  if(bay) {
+    // 西岸兩列機庫與整備棟。主跑道及進場滑行道不放置儲槽。
+    for(const [x,z,kind] of [
+      [-285,-715],[-285,-620,'office'],[-285,-515],[-285,-435],[-285,-220,'workshop'],
+      [-285,-130],[-285,-50],[-285,90,'office'],[-285,520],[-285,605],
+      [-716,380],[-716,296],[-716,212,'workshop'],[-716,80],[-716,-10],[-716,-100],
+      [-716,-287,'office'],[-716,-370],[-716,-450],[-716,-530],[-716,-665,'workshop'],
+    ]) {
+      if(routeDistance(x,z,route.pts)<72||structures.some(s=>Math.hypot(s.x-x,s.z-z)<70))continue;
+      structures.push({x,z,target:false,kind,width:kind?26:54,depth:kind?24:42});
+      if(structures.length>=30)break;
+    }
+  } else for (let i = 1; i < route.pts.length; i += 2) {
     const [x, z] = route.pts[i];
     const sx = Math.round(x / 120) * 120 + (i % 4 === 1 ? 60 : -60), sz = Math.round(z / 120) * 120 + 60;
     if (routeDistance(sx, sz, route.pts) < 42 || structures.some(t => Math.hypot(t.x - sx, t.z - sz) < 55)) continue;
     structures.push({ x: sx, z: sz, target: false });
   }
-  if(profile==='airfield'||profile==='depot') {
+  if(!bay&&(profile==='airfield'||profile==='depot')) {
     // 服務建物集中在既有設施旁，保留任務走廊與跑道。
     const anchors=structures.filter(s=>!s.target);
     for(const [i,a] of anchors.entries())for(const side of [-1,1]) {
@@ -106,9 +127,11 @@ export function fieldLayout(profile, route) {
     }
   }
   for(const s of structures) {
-    if(profile==='airfield'&&s.target&&/指揮|主雷達/.test(s.name))s.kind='tower';
+    if(bay&&s.target&&/機庫/.test(s.name)){s.hangar=true;s.width=51;s.depth=38;}
+    else if(profile==='airfield'&&s.target&&/指揮|主雷達/.test(s.name))s.kind='tower';
     else if(s.target&&/防空|彈藥/.test(s.name))s.kind='bunker';
   }
+  if(bay)return { ...BATTLEFIELDS.airfield, label:'神戶港・海上航空基地', structures, trees:0, rocks:0, bayCrossing:true };
   return { ...BATTLEFIELDS[profile], structures };
 }
 

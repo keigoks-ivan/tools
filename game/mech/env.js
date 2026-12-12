@@ -18,7 +18,8 @@ import { kitanoScenery, kitanoSignMaterial, kitanoSignUV } from './kobe-kitano.j
 import { kitanoGardenMaterial } from './kobe-garden.mjs';
 import { kitanoHeritageMaterial } from './kobe-heritage.mjs';
 import { Solid } from './zero/kit.js';
-import { BATTLEFIELDS, fieldHeight, fieldLayout, routeDistance, fieldGridCoordinate, fieldGridIndex } from './battlefields.js';
+import { buildBayCrossing, bayServiceFacade } from './airfield-bay.mjs';
+import { BAY, BATTLEFIELDS, fieldHeight, fieldLayout, routeDistance, fieldGridCoordinate, fieldGridIndex } from './battlefields.js';
 import { buildAlleyBuildings, chipAlleyFace, resetAlleyFaces, settleAlley } from './hillside-street.mjs';
 import { buildHillside } from './hillside-art.mjs';
 import { buildLandingSite } from './landing-art.mjs?v=5';
@@ -368,12 +369,13 @@ function terrainMaterial(A) {
   });
   mat.userData.battlefield = { value: 0 };
   mat.userData.hillside = { value: 0 };
+  mat.userData.bayCrossing = { value: 0 };
   mat.userData.fieldMask = { value: null };
   mat.userData.cityLandUse = { value: null };
   mat.userData.canopy = A.forestCanopy;
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, {
-      battlefield: mat.userData.battlefield, hillside: mat.userData.hillside, fieldMask: mat.userData.fieldMask,
+      battlefield: mat.userData.battlefield, hillside: mat.userData.hillside, bayCrossing: mat.userData.bayCrossing, fieldMask: mat.userData.fieldMask,
       cityLandUse: mat.userData.cityLandUse,
       forestCanopy:mat.userData.canopy,forestReady:A.forestReady,
       surfaceAtlas:A.surfaceAtlas, surfaceReady:A.surfaceReady,
@@ -388,7 +390,7 @@ function terrainMaterial(A) {
         uniform sampler2D asphD, asphN, asphA, rubD, rubN, rockD, rockN, surfaceAtlas, forestCanopy;
         uniform float surfaceReady, forestReady;
         vec3 scanned(vec2 uv,vec2 tile){return texture2D(surfaceAtlas,tile+vec2(.008)+fract(uv)*.484).rgb;}
-        uniform float battlefield, hillside; uniform sampler2D fieldMask, cityLandUse;
+        uniform float battlefield, hillside, bayCrossing; uniform sampler2D fieldMask, cityLandUse;
         varying vec3 vTW; varying vec3 vTN;
         float th(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
         float tn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
@@ -430,6 +432,7 @@ function terrainMaterial(A) {
         }`)
       .replace('#include <map_fragment>', `
         if (battlefield < .5 && vTW.z > 820.0) discard;
+        if (bayCrossing>.5 && abs(vTW.x)<${BAY.shore.toFixed(1)} && abs(vTW.z)<${BAY.limit.toFixed(1)}) discard;
         bool fortress=battlefield>5.5 && battlefield<6.5;
         vec2 cityP=fortress?vec2(-vTW.z-180.0,vTW.x-140.0):vTW.xz;
         vec4 G = battlefield < 0.5 || fortress ? ground(cityP) : vec4(0.0);
@@ -440,6 +443,24 @@ function terrainMaterial(A) {
           line += aaLine(abs(abs(vTW.x + 420.0) - 42.0), 0.35);
           line += step(780.0,abs(vTW.z)) * step(fract((vTW.x + 420.0) / 5.0),0.45);
           G = vec4(runway, 0.0, runway * min(line,1.0), 0.0);
+          if (bayCrossing>.5) {
+            if (vTW.x>0.0) {
+              G=ground(cityP);
+              // 岸邊貨櫃裝卸區只有黃線與泊位標記。
+              if(vTW.x<344.0 && vTW.z>146.0 && vTW.z<570.0) {
+                float rail=aaLine(abs(vTW.x-224.0),.26)+aaLine(abs(vTW.x-244.0),.22);
+                float slot=aaLine(abs(mod(vTW.z,16.0)-8.0),.16)*step(vTW.x,254.0);
+                G=vec4(1.0,0.0,slot,min(1.0,rail));
+              }
+            } else if (abs(vTW.z)<825.0 && vTW.x>-753.0) {
+              float along=abs(abs(vTW.x+420.0)-85.0);
+              float crossway=abs(mod(vTW.z+120.0,240.0)-120.0);
+              float lane=min(along,crossway);
+              float service=1.0-smoothstep(10.0,11.0,lane);
+              G.x=max(G.x,service);
+              G.w=aaLine(lane,.21)*(1.0-runway);
+            }
+          }
         }
         G *= 1.0 - smoothstep(1400.0, 2100.0, length(vTW.xz));
         vec3 grass = texture2D(map, vMapUv).rgb;
@@ -452,7 +473,7 @@ function terrainMaterial(A) {
         vec3 terrainN = normalize(vTN);
         float slope = 1.0 - terrainN.y;
         float mountain = smoothstep(battlefield > 0.5 ? 650.0 : 1350.0, battlefield > 0.5 ? 1250.0 : 1950.0, length(vTW.xz));
-        float kobe = battlefield < .5 || battlefield > 5.5 || hillside>.5 ? 1.0 : 0.0;
+        float kobe = battlefield < .5 || battlefield > 5.5 || hillside>.5 || bayCrossing>.5 ? 1.0 : 0.0;
         mountain=mix(mountain,smoothstep(12.0,55.0,vTW.y)*smoothstep(850.0,1250.0,length(vTW.xz)),kobe);
         if(hillside>.5)mountain=smoothstep(136.0,300.0,-vTW.z)*smoothstep(15.0,65.0,vTW.y);
         if(battlefield>6.5)mountain=smoothstep(475.0,925.0,vTW.x)*smoothstep(14.0,87.0,vTW.y);
@@ -535,6 +556,10 @@ function terrainMaterial(A) {
         }
         vec3 asph = texture2D(asphD, vTW.xz / 7.0).rgb;
         float paved=(battlefield > 2.5 && battlefield < 3.5)||(battlefield > 4.5 && battlefield < 5.5)?max(fieldGround.r,fieldGround.g):0.0;
+        if (bayCrossing>.5 && abs(vTW.z)<875.0 && abs(vTW.x)<841.0) {
+          if(vTW.x>0.0) paved=1.0;
+          else if(vTW.x>-786.0 && (vTW.x<-510.0 || vTW.x>-331.0))paved=max(paved,.94);
+        }
         if(surfaceReady>.5 && max(max(G.x,G.y),paved)>.001) asph=mix(asph,scanned(vTW.xz/1.8,vec2(.5,0.0))*.72,.8);
         asph=mix(asph,vec3(dot(asph,vec3(.2126,.7152,.0722)))*vec3(.94,.98,1.02),.7*kobe);
         asph=mix(asph,vec3(.075,.079,.082),kobe*.66);
@@ -593,6 +618,7 @@ function terrainMaterial(A) {
         float channel=G.y*aaLine(abs(across-15.08),.16);
         base=mix(base,vec3(.35,.34,.31),lip*.85);
         base=mix(base,vec3(.47,.305,.055),channel*.66*paintWear);
+        if(bayCrossing>.5)base*=1.-fieldGround.b*.49;
         diffuseColor.rgb *= base;
         float isGrass = (1.0-paved) * (1.0 - G.x) * (1.0 - G.y) * (1.0 - inCity * 0.6 * (1.0 - step(0.5, battlefield)));
       `)
@@ -611,6 +637,7 @@ function terrainMaterial(A) {
         roughnessFactor = mix(roughnessFactor,.32,roadDamp*G.x*.65);
         roughnessFactor = mix(roughnessFactor,.31,landingWet*.93);
         roughnessFactor = mix(roughnessFactor,.96,hillside);
+        if(bayCrossing>.5 && vTW.x<0.0)roughnessFactor=max(.79,roughnessFactor);
       `)
       .replace('vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;', `
         vec3 nG = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;
@@ -1299,6 +1326,7 @@ export class World {
     this.klReflections?.dispose(); this.klReflections=null;
     this.hillsideSite?.dispose(); this.hillsideSite=null;
     this.landingSite?.dispose(); this.landingSite=null;
+    this.baySite?.dispose(); this.baySite=null;
     if (this.fieldGroup) {
       this.fieldGroup.traverse(o => { if (o.userData.fieldGeometry) o.geometry.dispose(); if (o.userData.fieldMaterial) o.material.dispose(); if (o.isInstancedMesh) o.dispose(); });
       this.fieldGroup.removeFromParent(); this.fieldGroup = null;
@@ -1307,12 +1335,15 @@ export class World {
     this.bearingOffset = profile === 'tokyo' ? 180 : 0;
     this.mountainMesh.visible = profile !== 'tokyo' && profile !== 'kl' && profile !== 'simulation';
     const F = BATTLEFIELDS[profile], layout = F.mode ? fieldLayout(profile, route) : null;
+    const bay=layout?.bayCrossing;
     const terrainRoute = layout ? { ...route, pads: layout.structures, relief: this.A.relief } : null;
     const T = this.terrain, p = this.terrainMesh.geometry.attributes.position, uv = this.terrainMesh.geometry.attributes.uv;
     T.detailed = !!F.mode;
     for (let i = 0; i < T.h.length; i++) {
       const x = fieldGridCoordinate(i % (T.seg + 1), T.seg, T.size, T.detailed), z = fieldGridCoordinate(Math.floor(i / (T.seg + 1)), T.seg, T.size, T.detailed);
       T.h[i] = F.mode ? fieldHeight(x, z, profile, terrainRoute, T.source(x,z)) : this.cityHeights[i];
+      // 海床由 height() 精確回報。地表一律鋪平後在岸線裁切，低畫質格網也不會拖斜碼頭。
+      if(bay&&Math.abs(x)<BAY.shore&&Math.abs(z)<BAY.limit)T.h[i]=0;
       p.setXYZ(i, x, T.h[i], z); uv.setXY(i, x / 15, z / 15);
     }
     p.needsUpdate = uv.needsUpdate = true; this.terrainMesh.geometry.computeVertexNormals(); this.terrainMesh.geometry.computeBoundingSphere();
@@ -1323,12 +1354,14 @@ export class World {
     const terrainUniforms=this.terrainMesh.material.userData;
     if(terrainUniforms.battlefield){
       terrainUniforms.battlefield.value=F.mode;
+      terrainUniforms.bayCrossing.value=bay?1:0;
       terrainUniforms.hillside.value=profile==='hillside' ? 1 : 0;
     }
     const penang=profile==='kl' && route.district==='penang';
-    this.scene.fog.density = F.mode ? profile === 'kl' ? (penang ? .00034 : .00046) : profile === 'tokyo' ? .00032 : profile === 'landing' ? .00024 : profile === 'forest' ? .00018 : profile === 'hillside' ? .00069 : .00012 : .00024;
-    this.scene.environmentIntensity=profile==='landing'?.57:F.mode?.43:.7;
-    if(penang)this.lightDir.set(.72,.63,-.45).normalize();
+    this.scene.fog.density = bay ? .00063 : F.mode ? profile === 'kl' ? (penang ? .00034 : .00046) : profile === 'tokyo' ? .00032 : profile === 'landing' ? .00024 : profile === 'forest' ? .00018 : profile === 'hillside' ? .00069 : .00012 : .00024;
+    this.scene.environmentIntensity=(profile==='landing'||bay)?.57:F.mode?.43:.7;
+    if(bay)this.lightDir.set(-.83,.49,-.21).normalize();
+    else if(penang)this.lightDir.set(.72,.63,-.45).normalize();
     else if(profile==='kl')this.lightDir.set(-.54,.83,-.36).normalize();
     else if(profile==='landing')this.lightDir.set(.45,.43,-.78).normalize();
     else if(profile==='hillside')this.lightDir.set(-.53,.77,-.54).normalize();
@@ -1348,7 +1381,7 @@ export class World {
     this.scene.environmentRotation.y=F.mode?this.fieldBearing-bearing:0;
     this.sun.intensity=profile==='landing'?3.15:F.mode?3.5:3.1;
     this.sun.color.setRGB(1,profile==='landing'?.94:F.mode?.91:.95,profile==='landing'?.87:F.mode?.79:.86);
-    this.hemi.intensity=profile==='kl'?.86:profile==='hillside'?.74:profile==='landing'?.61:F.mode?.32:.46;
+    this.hemi.intensity=bay?.62:profile==='kl'?.86:profile==='hillside'?.74:profile==='landing'?.61:F.mode?.32:.46;
     const sc=this.sun.shadow.camera,extent=F.mode?190:180;
     sc.near=600;sc.far=1800;
     sc.left=sc.bottom=-extent;sc.right=sc.top=extent;sc.updateProjectionMatrix();
@@ -1389,6 +1422,10 @@ export class World {
       this._registerBlds(this.buildTaipei(this,group,{bucket:()=>new GeoBucket(),box:addBox,put}));
       return;
     }
+    if(layout.bayCrossing) {
+      const {buildings,...site}=buildBayCrossing(this,group,layout.structures,{bucket:()=>new GeoBucket(),box:addBox,walls:addWalls,architecture,put,facades:FACADES,rng});
+      this.baySite=site;this._registerBlds(buildings);
+    }
     if(profile==='hillside')this._registerBlds(buildAlleyBuildings(this,{bucket:()=>new GeoBucket(),box:addBox,put,facades:FACADES}));
     for (const S of layout.structures) {
       const width = S.width || (S.target ? 30 : profile === 'airfield' || profile === 'depot' ? 48 : 28);
@@ -1398,6 +1435,8 @@ export class World {
       const rec = { fB: walls, rB: roofs, sB: {}, f0: walls.p.length / 3, r0: roofs.p.length / 3, s0: 0, s1: 0, lamp: -1, x0, x1, z0, z1, H };
       const face = (a,b,c,d,color) => {
         const pts=[a,b,c,d], normal=new THREE.Vector3().subVectors(new THREE.Vector3(...b),new THREE.Vector3(...a)).cross(new THREE.Vector3().subVectors(new THREE.Vector3(...c),new THREE.Vector3(...a))).normalize();
+        // 三角端牆背面反向繞序時首兩點可能重合，要沿另一個三角面取法線。
+        if(layout.bayCrossing&&!normal.lengthSq())normal.subVectors(new THREE.Vector3(...c),new THREE.Vector3(...a)).cross(new THREE.Vector3(...d).sub(new THREE.Vector3(...a))).normalize();
         const axes=Math.abs(normal.y)>0.5?[0,2]:Math.abs(normal.x)>0.5?[2,1]:[0,1];
         roofs.quad(...pts,normal.toArray(),pts.map(v=>[v[axes[0]]/6,v[axes[1]]/6]),color);
       };
@@ -1405,9 +1444,10 @@ export class World {
       if(oil) {
         addBox(walls,x0,x1,0,1.5,z0,z1,[.45,.46,.42,0,1]);
         roofTank(roofs,S.x,S.z,1.5,12,21);
-      } else fieldArchitecture({...S,x0,x1,z0,z1},profile,H,box,face,(x,z,h,rad,tall)=>roofTank(roofs,x,z,h,rad,tall));
-      if (S.target && /雷達|通訊|指揮|觀測/.test(S.name)) {
-        fieldRadar(S.x,S.z,H,face,(a,b,c,d,e,f,col)=>addBox(roofs,a,b,c,d,e,f,col),/通訊/.test(S.name));
+      } else fieldArchitecture({...S,target:S.target&&!S.hangar,x0,x1,z0,z1},profile,H,box,face,(x,z,h,rad,tall)=>roofTank(roofs,x,z,h,rad,tall));
+      if(layout.bayCrossing)bayServiceFacade(S,box);
+      if (S.target && /雷達|通訊|指揮|觀測|電波塔/.test(S.name)) {
+        fieldRadar(S.x,S.z,H,face,(a,b,c,d,e,f,col)=>addBox(roofs,a,b,c,d,e,f,col),/通訊|電波塔/.test(S.name));
       }
       rec.f1 = walls.p.length / 3; rec.r1 = roofs.p.length / 3;
       const collider = rec.box = { x0, x1, z0, z1, top: oil ? 22.5 : H + 0.3 };
@@ -1454,7 +1494,7 @@ export class World {
       }
       m.count = n; m.instanceMatrix.needsUpdate = true;
     };
-    if (!this.fieldRock) {
+    if ((layout.rocks||layout.trees) && !this.fieldRock) {
       this.fieldRock = { geo:fieldRockGeometry(), mat:new THREE.MeshStandardMaterial({map:this.A.rockD,normalMap:this.A.rockN,roughness:1,color:0xaca89c}) };
       const mat=this.fieldRock.mat;
       mat.normalScale.set(.18,.18);
@@ -1471,7 +1511,7 @@ export class World {
       };
       this.prepareFoliage();
     }
-    place(this.fieldRock.geo,this.fieldRock.mat,layout.rocks,'rock');
+    if(layout.rocks)place(this.fieldRock.geo,this.fieldRock.mat,layout.rocks,'rock');
     if(layout.trees) {
       if(profile==='hillside')this.slopeTrees??=[0,1,2].flatMap(v=>[fieldTreeGeometry(true,v,true),fieldTreeGeometry(false,v,true)]);
       const trees=profile==='hillside'?this.slopeTrees:this.fieldTrees;
@@ -1490,11 +1530,11 @@ export class World {
       }
       place(this.fieldShrub,this.fieldTreeMaterial,Math.round(layout.trees*.25),'shrub',groups.length?groups:shrubs);
     }
-    if(profile==='hillside'){
-      const yards=this.hillsideSite.yards;
+    if(profile==='hillside'||layout.bayCrossing){
+      const yards=(this.baySite??this.hillsideSite).yards;
       // 山腳岔路的植栽留出中央視野與既有掩體。
       const verge=[];
-      for(let i=0;i<7;i++)for(const side of [-1,1]){
+      if(!layout.bayCrossing)for(let i=0;i<7;i++)for(const side of [-1,1]){
         const x=-551+21*i,z=10+side*(34+i*7.4);
         if(!this.nearBoxes(x,z,4,[]).some(b=>x>b.x0-4&&x<b.x1+4&&z>b.z0-4&&z<b.z1+4))
           verge.push([x,z,1.05+.26*Math.sin(i*3.4+side)]);
@@ -1509,7 +1549,7 @@ export class World {
         const geo=carGeometry(variant).clone();
         geo.setAttribute('instanceFinish',new THREE.InstancedBufferAttribute(new Float32Array(spots.length).fill(1),1));
         const m=new THREE.InstancedMesh(geo,this.hillsideCarMaterial,spots.length);
-        m.name='hillside-parked-cars';m.castShadow=m.receiveShadow=true;m.userData.fieldGeometry=true;
+        m.name=layout.bayCrossing?'bay-parked-cars':'hillside-parked-cars';m.castShadow=m.receiveShadow=true;m.userData.fieldGeometry=true;
         spots.forEach(([x,z,ry],i)=>{
           const y=this.height(x,z)+.16;
           dummy.position.set(x,y,z);dummy.rotation.y=ry;dummy.updateMatrix();
@@ -1519,12 +1559,12 @@ export class World {
         m.computeBoundingSphere();group.add(m);
       }
     }
-    const foundations=profile==='hillside'?this.blds.map(b=>({x:b.cx,z:b.cz,width:b.w,depth:b.d})):layout.structures;
-    const mask=fieldGroundMask(this.fieldRoute,foundations,contacts,undefined,profile);
+    const foundations=profile==='hillside'||layout.bayCrossing?this.blds.map(b=>({x:b.cx,z:b.cz,width:b.w,depth:b.d})):layout.structures;
+    const mask=fieldGroundMask(layout.bayCrossing?{pts:[]}:this.fieldRoute,foundations,contacts,undefined,profile);
     if(!this.fieldGroundTexture) {this.fieldGroundTexture=new THREE.CanvasTexture(mask);this.fieldGroundTexture.generateMipmaps=false;this.fieldGroundTexture.minFilter=THREE.LinearFilter;}
     else {this.fieldGroundTexture.image=mask;this.fieldGroundTexture.needsUpdate=true;}
     this.terrainMesh.material.userData.fieldMask.value=this.fieldGroundTexture;
-    if (profile === 'depot' || profile === 'airfield') {
+    if (profile === 'depot' || (profile === 'airfield'&&!layout.bayCrossing)) {
       const tanks = new GeoBucket();
       for (const S of layout.structures) if (!S.target && !S.kind && routeDistance(S.x+35,S.z,this.fieldRoute.pts)>25) {
         roofTank(tanks,S.x+35,S.z,0,10,17);
@@ -1559,6 +1599,7 @@ export class World {
   }
 
   height(x, z) { if(this.exerciseSite?.heightAt)return this.exerciseSite.heightAt(x,z);
+    if(this.baySite&&Math.abs(x)<BAY.shore&&Math.abs(z)<BAY.limit)return BAY.bed;
     return this.cityEnabled && (!this.battlefield || this.battlefield === 'city') && z > 820 ? -2 : this.terrain.height(x, z); }
 
   addCollider(b) {
@@ -2722,6 +2763,7 @@ export class World {
   }
 
   update(dt) {
+    if(this.baySite)this.baySite.time.value+=dt;
     const d = this.dummy;
     for (let k = this.falling.length - 1; k >= 0; k--) {
       const o = this.falling[k];

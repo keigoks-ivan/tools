@@ -2,8 +2,8 @@
 //   流程：標題（機體展示鏡頭＋選關）→ 開機（擋板升起）→ 戰鬥（一關）→ 暫停／結算 → 下一關
 //   ?show=… 或 ?free 會改載入 preview.js（美術／動作預覽）
 import * as THREE from 'three';
-import { frameTitle, createFieldTitle } from './title-visual.mjs?v=2';
-import { createTitleHarbor } from './title-harbor.mjs?v=2';
+import { frameTitle, createFieldTitle } from './title-visual.mjs?v=3';
+import { createTitleHarbor } from './title-harbor.mjs?v=3';
 import { qualityLevel, pixelRatio, FrameGate } from './runtime.js';
 import { ScenicMusic } from './scenic-music.mjs';
 import { HistoryReader } from './kobe-history.mjs';
@@ -36,6 +36,7 @@ async function game() {
   const { Cockpit } = await import('./cockpit.js');
   const { Input } = await import('./input.js');
   const { Player, WEIGHT } = await import('./player.js');
+  const { BAY, overBay } = await import('./battlefields.js');
   const { Combat: KobeCombat, STAGES: kobeStages, prepareStages, stageWeight } = await import('./combat.js');
   const { setRoute } = await import('./encounter.js');
   const { HUD } = await import('./hud.js');
@@ -352,7 +353,7 @@ async function game() {
     $('stages').innerHTML = STAGES.map((D, i) => {
       const n = i + 1, lock = !simulation && n > unlocked, best = store.get('best' + n, 0);
       return `<button class="stg${lock ? ' lock' : ''}${n === nx ? ' next' : ''}" data-s="${n}"${lock ? ' disabled' : ''}>`
-        + `${D.enc ? `<em>${D.fieldLabel || '遭遇戰'}</em>` : ''}<b>${n}</b><span>${lock ? 'LOCKED' : D.name}</span>${best ? `<i>${RANKS[best]}</i>` : ''}</button>`;
+        + `<b>STAGE ${String(n).padStart(2,'0')}</b><span>${D.name}</span>${D.enc ? `<em>${D.fieldLabel || D.route?.advance?.at(-1) || '遭遇戰'}</em>` : ''}${best ? `<i>${RANKS[best]}</i>` : ''}</button>`;
     }).join('');
     const codaButton = $('replayCoda');
     codaButton.hidden = sideStory || store.get('cleared', 0) < STAGES.length;
@@ -880,7 +881,8 @@ async function game() {
     }
     if (hero.servo > 0.05) audio.servo(hero.servo);
     audio.boost(player.thrust);
-    const groundY = world.landingSite ? Math.max(0, world.support(player.pos.x, player.pos.z, .45, player.pos.y)) : world.height(player.pos.x, player.pos.z);
+    const groundY = world.landingSite ? Math.max(0, world.support(player.pos.x, player.pos.z, .45, player.pos.y))
+      : overBay(world, player.pos) ? BAY.level : world.height(player.pos.x, player.pos.z);
     const agl = player.pos.y - groundY;
     if (player.thrust > 0.2 && agl < 22) fx.thrusterWash(tmp.set(player.pos.x, player.pos.y - agl, player.pos.z), player.thrust * (1 - agl / 22));
     if (player.grounded && player.boosting) fx.skid(player.pos, player.vel, 0.6);

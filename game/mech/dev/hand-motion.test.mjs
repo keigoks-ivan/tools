@@ -57,10 +57,37 @@ test('campaign wrist roll stays separate from digit layers on the shared v11 mes
   const clone = mesh.clone(); buildCangyanGrip(clone,false);
   assert.equal(mesh.geometry,clone.geometry);
   assert.notEqual(mesh.morphTargetInfluences,clone.morphTargetInfluences);
-  const [open,thumb,curl] = g.morphAttributes.position;
-  assert.equal(g.morphAttributes.position.length,3);
+  const [open,thumb,curl,wrist] = g.morphAttributes.position;
+  assert.equal(g.morphAttributes.position.length,4);
   assert.ok(open.getZ(700) && !thumb.getZ(700) && !curl.getZ(700));
   assert.ok(thumb.getZ(870) && !curl.getZ(870));
   assert.ok(curl.getZ(2200) * curl.getZ(2200 + 432*3) < 0);
   assert.ok(thumb.isFloat16BufferAttribute && curl.isFloat16BufferAttribute);
+  const normal = g.morphAttributes.normal[3], size = mesh.scale.y;
+  assert.ok(wrist.isFloat16BufferAttribute && normal.isFloat16BufferAttribute);
+  const moved = i => wrist.getX(i) !== 0 || wrist.getY(i) !== 0;
+  for (let i=0;i<wrist.count;i++) {
+    const hand = (i>=627 && i<903) || i>=1823;
+    assert.equal(moved(i),hand);
+    if (!hand) assert.equal(Math.abs(normal.getX(i))+Math.abs(normal.getY(i)),0);
+  }
+  // A range boundary through a connected triangle would stretch the cuff.
+  const idx = art.accessors[art.meshes[node.mesh].primitives[0].indices];
+  const data = new Uint16Array(glb.buffer,glb.byteOffset+jsonEnd+8+art.bufferViews[idx.bufferView].byteOffset,idx.count);
+  for (let i=0;i<data.length;i+=3) {
+    assert.equal(moved(data[i]),moved(data[i+1]));
+    assert.equal(moved(data[i]),moved(data[i+2]));
+  }
+  const point = i => mesh.getVertexPosition(i,new THREE.Vector3()).multiplyScalar(size);
+  for (const grip of [0,1]) {
+    mesh.morphTargetInfluences[0]=grip;
+    mesh.morphTargetInfluences[3]=0;
+    const tip=point(2200), centre=point(635).lerp(point(643),.5);
+    for (const direction of [-1,1]) {
+      mesh.morphTargetInfluences[3]=direction;
+      assert.ok((point(2200).x-tip.x)*direction > .10);
+      assert.ok(point(635).lerp(point(643),.5).distanceTo(centre)<.01);
+      assert.equal(clone.morphTargetInfluences[3],0);
+    }
+  }
 });

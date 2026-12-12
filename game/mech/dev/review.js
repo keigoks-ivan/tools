@@ -187,7 +187,9 @@ async function flight() {
       assert(Math.max(Math.abs(ndc.x),Math.abs(ndc.y),Math.abs(ndc.z))<1,(path||'本篇')+' 最高飛行高度與下方地面同時在陰影範圍');
     }
     assert(W.viewP===air,(path||'本篇')+' 遠景細節仍使用實際玩家高度');
-    const x=main?0:path==='zero/'?180:560,z=main?-120:path==='zero/'?120:250;
+    // 原點已是海床，地面攔截與降落改在西岸跑道驗證。
+    const x=main?-450:path==='zero/'?180:560,z=main?-120:path==='zero/'?120:250;
+    if (main) assert(W.height(x,z)>=0 && W.height(0,z)<0,'起降點位於跨海關的西岸跑道');
     p.pos.set(x,W.height(x,z),z);p.vel.set(0,0,0);p.grounded=true;p.flying=false;p.en=100;p.overheat=0;p.lockMove=0;p.yaw=0;
     tap('KeyT');step(100);assert(p.flying&&!p.grounded&&p.pos.y>W.height(x,z)+6,(path||'本篇')+' T 起飛');
     press('Space');step(180);press('Space',false);step(120);
@@ -228,6 +230,11 @@ async function flight() {
       const ray=W.raycast.bind(W);W.raycast=()=>.5;for(const f of foes)f.losT=0;
       for(let i=0;i<210;i++)C.updateEnemies(1/60);W.raycast=ray;
       assert(foes.every(f=>!f.airborne),'失去目視三秒後停止追蹤空中高度');
+      const seaPatrol=C.spawn('grunt',0,1,{x:0,z:350,ground:true});
+      assert(seaPatrol.airborne&&!seaPatrol.grounded&&seaPatrol.pos.y>20,'跨海出場的攔截機已升空');
+      const heavy=foes[4];heavy.pos.set(-224,0,350);heavy.grounded=true;heavy.vel.set(20,0,0);
+      C.moveEnemy(heavy,.25,false);
+      assert(heavy.pos.x<=-220&&!heavy.airborne,'岸防重裝機不追入航道');
       step(150);renderer.render=render;M.tick(1/60);const memory={...renderer.info.memory};
       const pose=p.animState(C.aimPoint);
       for(let i=0;i<300;i++){pose.flight=i%2;hero.animate(1/60,pose);}post.render(1);
@@ -271,28 +278,46 @@ async function battlefields() {
   for (const n of [4,5,6,7,8,9]) {
     G.launch(n); if(G.state==='paused') win.document.querySelector('#resume').click(); G.run(4); if(W.fieldTrees)await wait(()=>W.fieldFoliageReady); const C = G.combat, E = C.enc;
     assertSilent(W.fieldTreeMaterial.map?.image.width===512,'枝葉贴圖未載入或超過 512 像素 GPU 預算');
-    W.fieldGroup.traverse(o=>{ if(o.isMesh) for(const [key,a] of Object.entries(o.geometry.attributes)) assertSilent(a.count===o.geometry.attributes.position.count,'場地頂點屬性不足：'+key); });
+    W.fieldGroup.traverse(o=>{
+      if(!o.isMesh)return;
+      for(const [key,a] of Object.entries(o.geometry.attributes)){
+        if(a.isInstancedBufferAttribute)assertSilent(o.isInstancedMesh && a.count*a.meshPerAttribute>=o.count,'場地實例屬性不足：'+key);
+        else assertSilent(a.count===o.geometry.attributes.position.count,'場地頂點屬性不足：'+key);
+      }
+    });
     const terrain=W.terrainMesh.geometry, pos=terrain.attributes.position, grid=W.terrain;
+    const bay=!!C.def.route.bayCrossing,landing=C.def.frontline==='landing';
+    // 海灣裁掉格網中間的陸地。海面獨立繪製，碰撞取樣回傳正下方的海床。
+    const floorMatches=(x,z,y)=>bay&&Math.abs(x)<220&&Math.abs(z)<1500?
+      W.height(x,z)===-8 && W.terrainMesh.material.userData.bayCrossing.value===1:Math.abs(W.height(x,z)-y)<.002;
     assertSilent(pos.count===(grid.seg+1)**2,'地形頂點數被增加');
-    for(let i=0;i<pos.count;i+=71)assertSilent(Math.abs(W.height(pos.getX(i),pos.getZ(i))-pos.getY(i))<.002,'地形碰撞與渲染高度不一致');
+    for(let i=0;i<pos.count;i+=71)assertSilent(floorMatches(pos.getX(i),pos.getZ(i),pos.getY(i)),'地形碰撞與渲染高度不一致');
     for(let i=0;i<80;i++) {
       const gx=35+(i*17)%80,gz=30+(i*29)%90,a=gz*(grid.seg+1)+gx,b=a+grid.seg+1,d=a+1;
       const x=(pos.getX(a)+pos.getX(b)+pos.getX(d))/3,z=(pos.getZ(a)+pos.getZ(b)+pos.getZ(d))/3;
-      assertSilent(Math.abs(W.height(x,z)-(pos.getY(a)+pos.getY(b)+pos.getY(d))/3)<.002,'地形三角形內插與碰撞不一致');
+      assertSilent(floorMatches(x,z,(pos.getY(a)+pos.getY(b)+pos.getY(d))/3),'地形三角形內插與碰撞不一致');
     }
     const mask=W.fieldGroundTexture.image,md=mask.getContext('2d').getImageData(0,0,512,512).data;
     const maskAt=(x,z,c)=>md[(Math.min(511,Math.max(0,Math.floor((1400-z)/2800*512)))*512+Math.min(511,Math.max(0,Math.floor((x+1400)/2800*512))))*4+c];
     const origin=C.def.route.pts[0];
-    assertSilent(maskAt(...origin,0)>100 && maskAt(W.blds[0].cx,W.blds[0].cz,1)>100 && md.some((v,i)=>i%4===2&&v>50),'道路、整地與接地遮蔽未寫入場地貼圖');
+    // 航道用獨立的市街與跑道網格，不能把橫越海面的路線畫進地面道路貼圖。
+    if (bay) {
+      const water=W.fieldGroup.getObjectByName('kobe-bay');
+      assert(water?.position.y===-1.5 && W.height(0,350)===-8 && W.height(...origin)===0 && W.height(-480,-560)===0, '街區、航道與跑道地形正確');
+      assertSilent(maskAt(0,350,0)===0 && maskAt(...origin,0)===0,'跨海飛行路徑不應繪製成土路');
+    } else assertSilent(maskAt(...origin,0)>100,'道路未寫入場地貼圖');
+    if(landing)assert(W.landingSite?.scenery.children.length>0 && W.landingSite.boxes.length>0 && E.front.site===W.landingSite,'登陸艇甲板、海堤與基地場景已接到登陸戰線');
+    else assertSilent(maskAt(W.blds[0].cx,W.blds[0].cz,1)>100,'設施整地未寫入場地貼圖');
+    assertSilent(md.some((v,i)=>i%4===2&&v>50),'接地遮蔽未寫入場地貼圖');
     assertSilent(W.fieldEnvMap.image.width<=384 && W.fieldEnvMap.image.height<=512,'反射圖超過低解析共用預算');
     assertSilent(W.skyDome.material.uniforms.sunDir.value.distanceTo(W.lightDir)<.001 && W.scene.environment===W.fieldEnvMap,'戶外日照、天空与反射不同步');
-    assertSilent(W.fieldGroundTexture.image.width===512 && W.scene.environmentIntensity===.43,'戶外接地貼圖或光照配置未啟用');
+    assertSilent(W.fieldGroundTexture.image.width===512 && W.scene.environmentIntensity===((landing||bay)?.57:.43),'戶外接地貼圖或光照配置未啟用');
     assert(W.battlefield === C.def.battlefield && W.cityObjects.every(o=>!o.visible), `第 ${n} 關切換到 ${C.def.fieldLabel}，城市完整隱藏`);
     for (const sec of C.def.route.secs) for (const target of sec.targets || []) {
       assert(W.blds.some(b=>Math.hypot(b.cx-target.x,b.cz-target.z)<1), `第 ${n} 關任務目標 ${target.name} 已建立`);
     }
     for (const p of C.def.route.pts) {
-      const v = new T.Vector3(p[0], W.height(...p), p[1]), before = v.clone(); W.collide(v,3.4,v.y);
+      const v = new T.Vector3(p[0], landing&&p===origin ? W.support(...p,3.4,5) : W.height(...p), p[1]), before = v.clone(); W.collide(v,3.4,v.y);
       assertSilent(v.distanceTo(before)<0.01, '起點或路線碰撞封死：'+n+' / '+p);
     }
     G.cockpit.root.visible = false; G.hero.root.visible = false; post.cockpit.enabled = false;
@@ -302,7 +327,7 @@ async function battlefields() {
     W.followShadow(G.camera.position);W.sun.shadow.needsUpdate=true;
     await save('field-'+W.battlefield);
     if(W.battlefield==='airfield'||W.battlefield==='depot'||W.battlefield==='forest') {
-      const S=W.blds.find(b=>W.battlefield==='forest'||b.w>40)||W.blds[0];
+      const S=W.blds.find(b=>W.battlefield==='forest'||(b.w>40&&(!bay||b.cx<0)))||W.blds[0];
       G.camera.position.set(S.cx+70,S.gy+26,S.cz+95);G.camera.lookAt(S.cx,S.gy+10,S.cz);G.camera.updateMatrixWorld();
       W.followShadow(G.camera.position);W.sun.shadow.needsUpdate=true;
       await save('field-'+W.battlefield+'-detail');
@@ -315,18 +340,31 @@ async function battlefields() {
     while (G.state !== 'result' && steps++ < 6000) {
       if(G.state==='paused') win.document.querySelector('#resume').click();
       const sec = E.cur;
-      if(sec) { const p=E.E.pts[sec.at]; G.player.pos.set(p.x,W.height(p.x,p.z),p.z); G.player.vel.set(0,0,0); }
+      if(landing) {
+        // 等跳板放下，依實際戰線路標選左翼、接管兩翼設施並進入已開啟的機庫。
+        const front=E.front,p=front.marker??front.waypoints[0]?.position;
+        if(front.ashore&&p){G.player.pos.set(p.x,W.height(p.x,p.z),p.z);G.player.vel.set(0,0,0);}
+      } else if(sec) {
+        const p=E.E.pts[sec.at], pl=G.player;
+        pl.pos.set(p.x,W.height(p.x,p.z),p.z); pl.vel.set(0,0,0);
+        if (bay) {
+          pl.en = 100; pl.grounded = !sec.flight; pl.flying = !!sec.flight;
+          if (pl.flying) pl.pos.y = pl.flightAltitude = 42;
+        }
+      }
       G.player.ap = G.player.apMax;
       for(const e of C.enemies) if(!e.dead) C.damageEnemy(e,100000,1000,e.pos.clone(),new T.Vector3(0,1,0),true);
       for(const t of E.tg) if(t.b.st===0) W._dmg(t.b,1000,new T.Vector3(t.b.cx,3,t.b.z1),new T.Vector3(0,0,1),true);
       G.tick(.2);
       if(steps%120===0) await new Promise(r=>setTimeout(r,0));
     }
-    assert(E.state === 'done' && G.state === 'result', `第 ${n} 關實際清除全部伏兵、守點與目標，自然完成 ` + JSON.stringify({state:G.state,phase:C.phase,sec:E.sec,enc:E.state,prog:E.prog,s:E.cur?.s,enemies:C.enemies.length,queue:E.queue.length,events:C.events.length,dead:C.dead}));
+    assert(E.state === 'done' && G.state === 'result', `第 ${n} 關實際清除全部伏兵、守點與目標，自然完成 ` + JSON.stringify({state:G.state,phase:C.phase,front:E.front?.phase,sec:E.sec,enc:E.state,prog:E.prog,s:E.cur?.s,enemies:C.enemies.length,queue:E.queue.length,events:C.events.length,dead:C.dead}));
     const retry = win.document.querySelector('#again'); retry.click(); G.run(2);
-    assert(W.blds.every(b=>b.st===0 && b.hp===b.hpMax), `第 ${n} 關重玩復原建築`);
+    if(!landing)assert(W.blds.length>0 && W.blds.every(b=>b.st===0 && b.hp===b.hpMax), `第 ${n} 關重玩復原建築`);
     const R=C.enc.R;
-    assert(R.boxes.every(b=>W.nearBoxes((b.x0+b.x1)/2,(b.z0+b.z1)/2,2,[]).includes(b)), `第 ${n} 關重玩路障碰撞仍登記`);
+    if (bay) assert(W.blocked === G.combat.enc.E.blocked && W.blocked.size > 0,'重玩保留跨海的地面單位禁行線');
+    else if (landing) assert(G.combat.enc.front?.phase==='inbound' && !W.landingSite.fleetReleased && G.combat.enc.front.secured.length===0, '重玩由登陸艇出發，基地控制權已重設');
+    else assert(R.boxes.every(b=>W.nearBoxes((b.x0+b.x1)/2,(b.z0+b.z1)/2,2,[]).includes(b)), `第 ${n} 關重玩路障碰撞仍登記`);
     G.toTitle();
     assertSilent(W.scene.environment===W.envMap && W.lightDir.distanceTo(W.cityLightDir)<.001 && W.scene.environmentIntensity===.7 && W.sun.shadow.camera.right===180 && !W.terrainMesh.castShadow,'城市光影配置未復原');
     assertSilent(!W.terrain.detailed && W.terrainMesh.geometry.attributes.position.getX(1)===-5000+W.terrain.cell,'城市地形座標沒有復原');
@@ -1706,30 +1744,49 @@ async function kitanoArt() {
 async function prequelBrightness() {
   const checks=[],stats={};
   await load('/game/mech/zero/index.html','?mute&god&ch=3&all&fps=0');result=checks;
-  const G=win.__G,W=win.__world,T=win.__T,P=win.__post;
-  renderer=win.__renderer;post={render:()=>win.__step(1)};
+  const W=win.__world,P=win.__post;
+  renderer=win.__renderer;post=P;
   const lighting=(old)=>{
     renderer.toneMappingExposure=old?1:1.12;W.scene.environmentIntensity=old ? .72 : .84;
     W.hemi.intensity=old ? .65 : .90;W.hemi.color.setRGB(...(old?[.46,.52,.62]:[.56,.63,.72]));
     W.hemi.groundColor.setRGB(...(old?[.25,.23,.20]:[.34,.31,.27]));P.u.vignette.value=old ? .30 : .20;
   };
-  const lightCount=W.scene.children.filter(o=>o.isLight).length,memory={...renderer.info.memory};
+  const lightCount=W.scene.children.filter(o=>o.isLight).length;
   const K=win.__map.kitano,entrance=K.routes.walk[0],next=K.routes.walk[1];
-  for(const [name,p,target]of [
+  const views=[
     ['street',[-20,0,1],[-20,2,15]],
     ['hospital',[-52,0,10],[-46,1.5,23]],
     ['kitano',[entrance[0],entrance[1],entrance[2]],[next[0],next[1]+2,next[2]]],
-  ]) {
-    G.player.reset(new T.Vector3(...p),Math.atan2(target[0]-p[0],target[2]-p[2]));
-    G.player.pitch=Math.atan2(target[1]-G.player.eye.y,Math.hypot(target[0]-p[0],target[2]-p[2]));
-    W.followShadow(G.player.pos);W.sun.shadow.needsUpdate=true;
-    for(const old of [true,false]){lighting(old);win.__step(2);await save('brightness-zero-'+name+'-'+(old?'before':'after'),true);}
+  ];
+  // 凍結遊戲時間，只移動實際相機，避免傳送玩家觸發巡邏兵、增援與新任務道具。
+  const look=([,p,target])=>{
+    const camera=P.world.camera;
+    camera.position.set(...p);camera.position.y+=win.__G.player.eyeH;
+    camera.lookAt(...target);camera.updateMatrixWorld();
+    W.followShadow(camera.position);W.sun.shadow.needsUpdate=true;
+  };
+  // 首次看見各區時 WebGL 才會上傳物件。先巡過舊光照三景，再測同視角切換與重複巡回。
+  lighting(true);
+  for(const view of views){look(view);P.render(1);}
+  const memory={...renderer.info.memory};
+  const unchanged=m=>renderer.info.memory.geometries===m.geometries&&renderer.info.memory.textures===m.textures;
+  for(let pass=1;pass<=2;pass++) {
+    for(const view of views){
+      const name=view[0];look(view);
+      lighting(true);
+      if(pass===1)await save('brightness-zero-'+name+'-before',true);else P.render(1);
+      const before={...renderer.info.memory};
+      lighting(false);
+      if(pass===1)await save('brightness-zero-'+name+'-after',true);else P.render(1);
+      assert(unchanged(before),name+' 第 '+pass+' 輪同視角亮度調整未增加幾何或貼圖');
+    }
+    assert(unchanged(memory),'暖機後第 '+pass+' 輪三區巡回無幾何或貼圖累積');
   }
   assert(W.scene.children.filter(o=>o.isLight).length===lightCount,'前傳亮度調整沒有新增光源');
-  assert(renderer.info.memory.geometries===memory.geometries&&renderer.info.memory.textures===memory.textures,'亮度調整未增加幾何或貼圖');
   stats.prequel={exposure:renderer.toneMappingExposure,environment:W.scene.environmentIntensity,hemisphere:W.hemi.intensity,vignette:P.u.vignette.value,lights:lightCount,memory};
   await load('/game/mech/lastline/index.html','?mute&god&ch=1&all&fps=0');
-  assert(win.__renderer.toneMappingExposure===1&&win.__world.scene.environmentIntensity===.7&&win.__world.hemi.intensity===.38&&win.__post.u.vignette.value===.3,'前傳專用亮度調整保留續作原照明 '+JSON.stringify({exposure:win.__renderer.toneMappingExposure,env:win.__world.scene.environmentIntensity,hemi:win.__world.hemi.intensity,vignette:win.__post.u.vignette.value}));
+  // 續作建圖時會套用港區自己的半球光。
+  assert(win.__renderer.toneMappingExposure===1&&win.__world.scene.environmentIntensity===.7&&win.__world.hemi.intensity===.68&&win.__post.u.vignette.value===.3,'前傳專用亮度調整保留續作原照明 '+JSON.stringify({exposure:win.__renderer.toneMappingExposure,env:win.__world.scene.environmentIntensity,hemi:win.__world.hemi.intensity,vignette:win.__post.u.vignette.value}));
   assert(errors.length===0,'亮度調整沒有渲染錯誤');
   report.textContent=JSON.stringify({checks,stats,errors},null,2);state.textContent='前傳明暗對照通過';
 }
