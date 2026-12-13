@@ -1,10 +1,10 @@
-import {StudioUI} from './studio.js?v=18';
+import {StudioUI} from './studio.js?v=19';
 import {drawRoom,drawBody,drawFallbackFace} from './studio-art.js?v=18';
 import {guests,wishes} from './looks.js?v=18';
 import {SalonMemory} from './memory.js?v=18';
 import {ReplayUI} from './replay-ui.js?v=18';
 import {ornament,createDecorate} from './ornaments.js?v=18';
-import {createLayout,toWorld,inStage} from './layout.js?v=18';
+import {createLayout,toWorld,inStage} from './layout.js?v=19';
 import {HairSystem,setHairTexture,setHairPlate} from './hair.js?v=18';
 import {guest,palette} from './data.js?v=18';
 import {createCut} from './tools/cut.js?v=18';
@@ -14,8 +14,9 @@ import {createComb} from './tools/comb.js?v=18';
 import {createTie} from './tools/tie.js?v=18';
 import {checkWish} from './goals.js?v=18';
 import {surpriseWish,restoreInspiration,earnedSticker} from './play.js?v=18';
-import {FoamSystem} from './foam.js?v=18';
-import {createWash,createShape} from './tools/care.js?v=18';
+import {FoamSystem} from './foam.js?v=19';
+import {createMakeup,drawMakeup,restoreMakeup} from './tools/makeup.js?v=19';
+import {createWash,createShape,createDryer} from './tools/care.js?v=19';
 const canvas=document.getElementById('scene'),box=document.getElementById('game'),ctx=canvas.getContext('2d',{alpha:false});
 canvas.width=box.clientWidth;canvas.height=box.clientHeight;ctx.fillStyle='#fff2db';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#efadc0';for(let i=0;i<5;i++){let a=i*Math.PI*2/5;ctx.beginPath();ctx.arc(canvas.width/2+Math.cos(a)*14,canvas.height/2+Math.sin(a)*14,11,0,Math.PI*2);ctx.fill()}ctx.fillStyle='#f9d37b';ctx.beginPath();ctx.arc(canvas.width/2,canvas.height/2,8,0,Math.PI*2);ctx.fill();
 // Artwork never blocks play. Missing or slow files use the vector portrait.
@@ -29,26 +30,27 @@ const textureImage=new Image();textureImage.onload=()=>setHairTexture(textureIma
 loadImage('./assets/art/hair-plate.webp').then(im=>{if(im)setHairPlate(im)});
 const env={hair:new HairSystem(),H:844,colorIndex:0,react};
 env.foam=new FoamSystem(env.hair);
-const tools={cut:createCut(env),grow:createGrow(env),color:createColor(env),comb:createComb(env),wash:createWash(env),rinse:createWash(env,true),curl:createShape(env),straight:createShape(env,false),tie:createTie(env),decorate:createDecorate(env,ornaments,save)};env.ornament='bow';
+env.makeup={};
+const tools={dryer:createDryer(env),makeup:createMakeup(env),cut:createCut(env),grow:createGrow(env),color:createColor(env),comb:createComb(env),wash:createWash(env),rinse:createWash(env,true),curl:createShape(env),straight:createShape(env,false),tie:createTie(env),decorate:createDecorate(env,ornaments,save)};env.ornament='bow';
 
 let selected='wash',pointer=null,expression='normal',reactionUntil=0,nextExpression=null,blinkAt=performance.now()+4200,blinkUntil=0,last=performance.now(),headDx=0;
 function currentWish(){return inspiration||wishes[wishIndex]}
-function state(){return {version:1,guest:currentGuest.id,hair:env.hair.snapshot(),foam:env.foam.snapshot(),ornaments:structuredClone(ornaments),wish:wishIndex,inspiration};}
+function state(){return {version:1,guest:currentGuest.id,hair:env.hair.snapshot(),foam:env.foam.snapshot(),water:structuredClone(env.foam.water),makeup:{...env.makeup},ornaments:structuredClone(ornaments),wish:wishIndex,inspiration};}
 function bookmark(){touched=true;history.push(state());if(history.length>8)history.shift()}
 function save(){clearTimeout(saveTimer);saveTimer=setTimeout(()=>{drafts[currentGuest.id]=state();memory.draft({active:currentGuest.id,drafts})},350)}
-function editKey(snapshot){return JSON.stringify([snapshot.hair.strands.map(s=>[s.rest,s.tie,s.nodes.map(p=>[p.homeX,p.homeY,p.c])]),snapshot.ornaments,snapshot.foam])}
+function editKey(snapshot){return JSON.stringify([snapshot.hair.strands.map(s=>[s.rest,s.tie,s.nodes.map(p=>[p.homeX,p.homeY,p.c])]),snapshot.ornaments,snapshot.foam,snapshot.water,snapshot.makeup])}
 function stop(cancel=true){if(pointer){const old=pointer;pointer=null;if(!old.ui){tools[old.tool].onUp({cancel});if(editKey(old.before)!==editKey(state())){touched=true;history.push(old.before);if(history.length>8)history.shift();save()}}if(old.target.hasPointerCapture(old.id))old.target.releasePointerCapture(old.id)}}
 function restore(snapshot){
  const profile=guests.find(g=>g.id===snapshot?.guest);if(!profile)return false;
  stop();currentGuest=profile;art=artSets.get(profile.id)||artSets.get('cocoa');env.hair.reset(profile);
  if(!env.hair.restore(snapshot.hair))env.hair.reset(profile);
- env.foam.restore(snapshot.foam);
+ env.foam.restore(snapshot.foam,snapshot.water);env.makeup=restoreMakeup(snapshot.makeup);
  ornaments.splice(0,ornaments.length,...(Array.isArray(snapshot.ornaments)?snapshot.ornaments.filter(a=>a&&['bow','flower','star','butterfly','heart','moon','crown','pearls'].includes(a.kind)&&Number.isFinite(a.x)&&Number.isFinite(a.y)&&Number.isFinite(a.angle)&&Number.isInteger(a.color)&&a.color>=0&&a.color<palette.length):[]));wishIndex=Number.isInteger(snapshot.wish)?Math.max(0,Math.min(wishes.length-1,snapshot.wish)):0;inspiration=restoreInspiration(snapshot.inspiration);save();return true;
 }
 function chooseGuest(id){
  if(id===currentGuest.id){stop();react('happy');return}
  touched=true;stop();drafts[currentGuest.id]=state();history.length=0;
- if(drafts[id])restore(drafts[id]);else{currentGuest=guests.find(g=>g.id===id)||guests[0];art=artSets.get(id)||artSets.get('cocoa');env.hair.reset(currentGuest);env.foam.restore([]);ornaments.length=0;wishIndex=(wishIndex+1)%wishes.length;inspiration=null;save()}
+ if(drafts[id])restore(drafts[id]);else{currentGuest=guests.find(g=>g.id===id)||guests[0];art=artSets.get(id)||artSets.get('cocoa');env.hair.reset(currentGuest);env.foam.restore([]);env.makeup={};ornaments.length=0;wishIndex=(wishIndex+1)%wishes.length;inspiration=null;save()}
  react('happy');
 }
 function photoCanvas(hair=env.hair,set=art,items=ornaments,expression='happy'){
@@ -74,13 +76,13 @@ const replay=new ReplayUI({memory,guests:guests.filter(g=>artSets.has(g.id)),sto
  tiePreview,clearTiePreviews:()=>tieShots.clear(),tieMode:()=>env.hair.tieMode(),
  tie:mode=>{bookmark();const count=mode==='loose'?(env.hair.untie(),0):env.hair.tie(mode,env.colorIndex);if(!count&&mode!=='loose'){selected='grow';studio.notify('頭髮有點短，先用生髮水長長再綁。')}react('happy');save()},
  canUndo:()=>history.length>0,undo:()=>{const previous=history.pop();if(previous)restore(previous)},
- reset:()=>{bookmark();env.hair.reset(currentGuest);env.foam.restore([]);ornaments.length=0;react('happy');save()},
+ reset:()=>{bookmark();env.hair.reset(currentGuest);env.foam.restore([]);env.makeup={};ornaments.length=0;react('happy');save()},
  preview:id=>{if(!previews.has(id)){const profile=guests.find(g=>g.id===id);previews.set(id,photoCanvas(new HairSystem(profile),artSets.get(id),[],'normal'))}return previews.get(id)}
 });
-const studio=new StudioUI({replay,stop,selected:()=>selected,colorIndex:()=>env.colorIndex,wish:()=>wishIndex,currentWish,hair:()=>env.hair,items:()=>ornaments,canUndo:()=>history.length>0,problem:()=>memory.problem,guest:()=>currentGuest.id,celebrate:()=>{for(let i=0;i<60;i++)env.hair.particles.push({x:195,y:230,vx:(Math.random()-.5)*250,vy:-60-Math.random()*150,life:1+Math.random(),color:['#fff4ab','#eb9fb9','#a3c7b4'][i%3],size:2+Math.random()*3})},
+const studio=new StudioUI({foam:env.foam,clearMakeup:()=>{stop();if(Object.keys(env.makeup).length){bookmark();env.makeup={};save()}},replay,stop,selected:()=>selected,colorIndex:()=>env.colorIndex,wish:()=>wishIndex,currentWish,hair:()=>env.hair,items:()=>ornaments,canUndo:()=>history.length>0,problem:()=>memory.problem,guest:()=>currentGuest.id,celebrate:()=>{for(let i=0;i<60;i++)env.hair.particles.push({x:195,y:230,vx:(Math.random()-.5)*250,vy:-60-Math.random()*150,life:1+Math.random(),color:['#fff4ab','#eb9fb9','#a3c7b4'][i%3],size:2+Math.random()*3})},
  select:kind=>{stop();selected=kind;if(kind==='decorate')replay.open('accessories')},
  guideGoal:key=>{stop();const w=currentWish();if(key==='colors'){env.colorIndex=w.colors.find(i=>!checkWish(env.hair,ornaments,{...w,colors:[i]}).colors)??w.colors[0];selected='color'}else if(key==='length'){const strands=env.hair.strands.filter(s=>!s.bang),length=strands.reduce((sum,s)=>sum+s.rest.reduce((a,b)=>a+b,0),0)/Math.max(1,strands.length);selected=length>440*w.length?'cut':'grow'}else{env.ornament=w.accessory;selected='decorate'}},
- color:i=>{stop();env.colorIndex=i;if(selected!=='decorate'&&selected!=='tie')selected='color'},
+ color:i=>{stop();env.colorIndex=i;if(selected!=='makeup'&&selected!=='decorate'&&selected!=='tie')selected='color'},
  bindTieControl:(button,band=null)=>bindTieControl(button,band),
  editTie:(index,point)=>{stop();const band=index===null?{color:env.colorIndex}:env.hair.ties[index];if(!band)return;if(point&&!env.hair.freeTarget(point,index))return;bookmark();point?env.hair.tieAt(point,band.color,index):env.hair.releaseTie(index);react('happy');save()},
  untieAll:()=>{stop();if(!env.hair.activeTies().length)return;bookmark();env.hair.untie();react('happy');save()},
@@ -185,6 +187,7 @@ function trimEars(x){
 function paintGuest(target,hair,set,show='normal',items=[],dx=0){
  drawBody(target,hair.profile);hair.draw(target,false);
  if(set.normal)head(target,set[show]||set.normal,dx,set.offsets?.[show]||0);else drawFallbackFace(target,hair.profile,show,dx);
+ if(hair===env.hair)drawMakeup(target,env.makeup,dx);
  hair.drawShadow(target,()=>{target.save();target.translate(dx,0);headPath(target);target.restore();target.clip()},dx);hair.drawCap(target,dx);hair.draw(target,true);hair.drawCrown(target,dx);
  for(const band of hair.activeTies())ornament(target,band.ring?'pearls':'bow',band.x+dx,band.y,band.size||29,band.color??0);
  for(const a of items)ornamentSprite(target,a.kind,a.x+dx,a.y,45,a.color,a.angle);
@@ -192,7 +195,7 @@ function paintGuest(target,hair,set,show='normal',items=[],dx=0){
 let frameCount=0,lastReport=performance.now();
 document.addEventListener('visibilitychange',()=>{stop();last=performance.now()});
 function render(now){const rawDt=(now-last)/1000,dt=Math.min(.034,rawDt);last=now;
- frameCount++; if(now-lastReport>1000){canvas.dataset.stats=JSON.stringify({...env.hair.stats(),guest:currentGuest.id,mode:replay.mode,photos:memory.photos.length,persistent:memory.persistent,ornaments:ornaments.length,ties:env.hair.activeTies().length,wish:wishIndex,selected,colorIndex:env.colorIndex,fps:Math.round(frameCount*1000/(now-lastReport)),artReady:Object.keys(art).length});lastReport=now;frameCount=0;}
+ frameCount++; if(now-lastReport>1000){canvas.dataset.stats=JSON.stringify({...env.hair.stats(),guest:currentGuest.id,mode:replay.mode,bubbles:env.foam.bubbles.length,drops:env.foam.water.length,makeup:Object.keys(env.makeup),photos:memory.photos.length,persistent:memory.persistent,ornaments:ornaments.length,ties:env.hair.activeTies().length,wish:wishIndex,selected,colorIndex:env.colorIndex,fps:Math.round(frameCount*1000/(now-lastReport)),artReady:Object.keys(art).length});lastReport=now;frameCount=0;}
  if(now>reactionUntil){if(nextExpression){expression=nextExpression;nextExpression=null;reactionUntil=now+1100}else expression='normal'}
  if(now>blinkAt&&expression==='normal'){blinkUntil=now+150;blinkAt=now+3000+Math.random()*3000}
  const show=now<blinkUntil?'blink':expression;headDx=Math.sin(now*.0008)*.24;

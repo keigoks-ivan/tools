@@ -10,7 +10,7 @@ export function createLayout(width, height, coarse = false) {
     const diameter = Math.min(100, (dockWidth - 108) / 2, Math.max(64, (height - 40) / 5.4));
     const gap = Math.min(18, Math.max(6, (height - diameter * 5 - 24) / 4));
     const span = diameter * 5 + gap * 4;
-    buttons = Array.from({ length: 9 }, (_, i) => ({
+    buttons = Array.from({ length: 10 }, (_, i) => ({
       x: dock.x + 16 + diameter / 2 + (i % 2) * (diameter + 12), y: (height - span) / 2 + diameter / 2 + Math.floor(i / 2) * (diameter + gap), r: diameter / 2
     }));
     const r = 24;
@@ -20,8 +20,8 @@ export function createLayout(width, height, coarse = false) {
       x: width - 32, y: (height - colorSpan) / 2 + r + i * (r * 2 + colorGap), r
     }));
     if (compact) {
-      buttons = Array.from({ length: 9 }, (_, i) => ({
-        x: dock.x + 48 + (i % 3) * 72, y: height / 2 + (Math.floor(i / 3) - 1) * 72, r: 32
+      buttons = Array.from({ length: 10 }, (_, i) => ({
+        x: dock.x + 48 + (i===9?1:i % 3) * 72, y: height / 2 + (Math.floor(i / 3) - 1.5) * 70, r: 32
       }));
       const smallR = Math.min(21, (height - 28) / 12.6);
       const step = Math.min(49, (height - 20) / 6);
@@ -34,7 +34,7 @@ export function createLayout(width, height, coarse = false) {
     dock = { x: 0, y: height - dockHeight, w: width, h: dockHeight };
     stage = { x: 0, y: 0, w: width, h: dock.y };
     const toolStep = Math.max(64, Math.min(diameter + 16, (width - 16) / 5));
-    buttons = Array.from({ length: 9 }, (_, i) => ({ x: width / 2 + (i < 5 ? i - 2 : i - 6.5) * toolStep, y: dock.y + 12 + diameter / 2 + Math.floor(i / 5) * (diameter + 10), r: diameter / 2 }));
+    buttons = Array.from({ length: 10 }, (_, i) => ({ x: width / 2 + (i < 5 ? i - 2 : i - 7) * toolStep, y: dock.y + 12 + diameter / 2 + Math.floor(i / 5) * (diameter + 10), r: diameter / 2 }));
     const colorStep = Math.min(r * 2 + 20, (width - 20) / 6);
     colors = Array.from({ length: 6 }, (_, i) => ({ x: width / 2 + (i - 2.5) * colorStep, y: height - 20 - r, r }));
   }
