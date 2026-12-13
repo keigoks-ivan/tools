@@ -58,7 +58,7 @@ export class HUD {
     for (let i = this.dmg.length - 1; i >= 0; i--) {
       if ((this.dmg[i].t -= dt) <= 0) this.dmg.splice(i, 1);
     }
-    if(G.ground?.occupied){G.ground.draw(this,W,H);if(this.obj)this._objective(W,H,G);this._radar(W,H,G);this._subs(dt,W,H);this._banner(dt,W,H);this.hit=Math.max(0,this.hit-dt);return;}
+    if(G.ground?.occupied){this._orders(W,H,G);G.ground.draw(this,W,H);if(this.obj)this._objective(W,H,G);this._radar(W,H,G);this._subs(dt,W,H);this._banner(dt,W,H);this.hit=Math.max(0,this.hit-dt);return;}
     if (G.scout?.active) { this._scout(W, H, G); this.hit = Math.max(0, this.hit - dt); this._radar(W, H, G); this._subs(dt, W, H); this._banner(dt, W, H); return; }
     const reflex = vm.reflexReady && !P.dead && P.sprintK < .35;
     if (reflex || this.inCombat) this.clearAim = Math.min(W,H) * .09;
@@ -117,39 +117,61 @@ export class HUD {
     // ---- 互動提示
     if (this.prompt) {
       x.textAlign = 'center'; x.font = `600 19px ${BODY}`;
-      const t = this.prompt; const tw = x.measureText(t).width + 36;
-      x.fillStyle = 'rgba(5,12,16,0.65)'; x.fillRect(cx - tw / 2, cy + 60, tw, 30);
-      x.strokeStyle = 'rgba(127,243,255,0.6)'; x.strokeRect(cx - tw / 2, cy + 60, tw, 30);
-      x.fillStyle = '#e8f3f6'; x.fillText(t, cx, cy + 80, W - 40); x.textAlign = 'left';
+      const compact = this.touchLayout && H < 520;
+      const px = this.touchLayout ? cx - 60 : cx, py = compact ? cy - 70 : cy + 60;
+      const room = this.touchLayout ? W - 446 : W - 12;
+      const t = this.prompt, tw = Math.min(room,x.measureText(t).width+36);
+      x.fillStyle = 'rgba(5,12,16,0.85)'; x.fillRect(px - tw / 2, py, tw, 30);
+      x.strokeStyle = 'rgba(127,243,255,0.6)'; x.strokeRect(px - tw / 2, py, tw, 30);
+      const value = t.match(/(\d{1,3})%$/);
+      if(value){x.fillStyle=CY;x.fillRect(px-tw/2,py+29,tw*clamp(+value[1]/100,0,1),3);}
+      x.fillStyle = '#e8f3f6'; x.fillText(t, px, py + 20, tw - 20); x.textAlign = 'left';
     }
     // ---- 提示訊息（右上）
-    let ny = 40;
+    let ny = G.ground?.shortcuts && !G.ground.shortcuts.hidden ? 69 : 40;
     for (let i = this.notes.length - 1; i >= 0; i--) {
       const o = this.notes[i]; o.t -= dt; if (o.t <= 0) { this.notes.splice(i, 1); continue; }
       x.globalAlpha = clamp(o.t * 2, 0, 1); x.textAlign = 'right'; x.font = `600 17px ${BODY}`; x.fillStyle = o.color;
-      x.fillText(o.text, W - 34, ny); ny += 20; x.globalAlpha = 1; x.textAlign = 'left';
+      x.fillText(o.text, W - 24, ny, W*.43); ny += 20; x.globalAlpha = 1; x.textAlign = 'left';
     }
-    // ---- 左上：章節與目標文字
-    x.save(); x.shadowColor = 'rgba(0,0,0,.95)'; x.shadowBlur = 4;
-    x.textAlign = 'left'; x.textBaseline = 'alphabetic';
-    let fieldNoteY = 104;
-    if (G.objText) {
-      x.font = `600 15px ${DISPLAY}`; x.fillStyle = AM; x.fillText(G.chapterTag || '', 34, 40);
-      x.font = `500 18px ${BODY}`; x.fillStyle = '#e8f3f6'; const limit = Math.min(600, W - 68);
-      let y = 63;
-      for (const line of layoutText(x, this.layouts, 'objective', G.objText, limit).lines) { x.fillText(line, 34, y); y += 24; }
-      if (G.objSub) {
-        x.font = `500 16px ${BODY}`; x.fillStyle = '#ffad9e';
-        for (const line of layoutText(x, this.layouts, 'objectiveDetail', G.objSub, limit).lines) { x.fillText(line, 34, y); y += 21; }
-      }
-      fieldNoteY = y;
-    }
-    if (G.field && !this.inCombat) { x.font = `500 15px ${BODY}`; x.fillStyle = '#ceadff'; x.fillText('[M] 戰術地圖 · 自由攻略哨站', 34, fieldNoteY); }
-    x.restore();
+    this._orders(W,H,G);
     this._radar(W, H, G);
     G.ground?.draw(this,W,H);
     this._subs(dt, W, H);
     this._banner(dt, W, H);
+  }
+
+  _orders(W,H,G) {
+    if(!G.objText)return;
+    const x=this.x, small=H<500||W<700;
+    const inset=small?14:24, y0=small?12:20;
+    const limit=Math.max(205,Math.min(W-2*inset-26,W*.46,530));
+    const detail=G.ground?.occupied?'':G.objSub;
+    const titleFont=`600 ${small?16:19}px ${BODY}`, detailFont=`500 ${small?15:17}px ${BODY}`;
+    x.save();x.textAlign='left';x.textBaseline='alphabetic';
+    x.font=titleFont;
+    const title=layoutText(x,this.layouts,'objective',G.objText,limit);
+    x.font=detailFont;
+    const sub=detail&&layoutText(x,this.layouts,'objectiveDetail',detail,limit);
+    const line=small?21:25;
+    const h=29+line*title.lines.length+(line-3)*(sub?sub.lines.length:0);
+    const width=Math.max(161,title.widest||0,sub?.widest||0)+28;
+    x.fillStyle='rgba(7,17,24,.72)';x.fillRect(inset,y0,width,h);
+    x.fillStyle=AM;x.fillRect(inset,y0,3,h);
+    const left=inset+13;
+    x.font=`600 14px ${DISPLAY}`;x.fillText(G.chapterTag||'',left,y0+18,width-19);
+    let y=y0+line+16;
+    x.font=titleFont;x.fillStyle='#f5f8fa';
+    for(const t of title.lines){x.fillText(t,left,y);y+=line;}
+    if(sub){
+      y-=3;x.font=detailFont;x.fillStyle='#afe9ed';
+      for(const t of sub.lines){x.fillText(t,left,y);y+=line-3;}
+    }
+    if(G.field&&!this.inCombat&&!G.ground?.occupied&&!G.ground?.story?.current&&!small){
+      x.shadowColor='black';x.shadowBlur=4;x.font=`500 15px ${BODY}`;x.fillStyle='#d9d8f9';
+      x.fillText(G.touch?.on?'戰術地圖 · 自由攻略哨站':'[M] 戰術地圖 · 自由攻略哨站',inset,y0+h+19);
+    }
+    x.restore();
   }
 
   _confirm(cx, cy) {
@@ -230,7 +252,10 @@ export class HUD {
 
   _radar(W, H, G) {
     if (!G.contacts || W < 320 || H < 320) return;
-    const x=this.x, r=H<550?42:54, cx=34+r, cy=H-154-r, origin=G.scout.active?G.scout.pos:G.player.pos, yaw=G.scout.active?G.scout.yaw:G.player.yaw;
+    const narrow=G.touch?.on && H<500;
+    const x=this.x, r=narrow?32:H<550?42:54, cx=narrow?56:34+r;
+    const cy=narrow?Math.max(137,H-189-r):H-(G.touch?.on?228:154)-r;
+    const origin=G.scout.active?G.scout.pos:G.player.pos, yaw=G.scout.active?G.scout.yaw:G.player.yaw;
     x.save();x.translate(cx,cy);x.fillStyle='rgba(5,15,20,.78)';x.strokeStyle='rgba(127,243,255,.4)';x.lineWidth=1;
     x.beginPath();x.arc(0,0,r,0,Math.PI*2);x.fill();x.stroke();
     x.strokeStyle='rgba(127,243,255,.15)';x.beginPath();x.arc(0,0,r*.5,0,Math.PI*2);x.moveTo(-r,0);x.lineTo(r,0);x.moveTo(0,-r);x.lineTo(0,r);x.stroke();
@@ -242,10 +267,14 @@ export class HUD {
     for(const c of G.cleanupTargets||[]){x.globalAlpha=1;const {px,py}=plot(c.p,RD,false,4.5);if(Math.abs(c.altitude)>1.5){x.textAlign='center';x.font=`600 13px ${DISPLAY}`;x.fillText(c.altitude>0?'▲':'▼',px,py-7);}}
     x.globalAlpha=1;const w=G.field?.waypoint();if(w)plot(w.p,'#ceadff',true,5);if(G.scout.active)plot(G.player.pos,CY);x.restore();
     x.fillStyle=CY;x.beginPath();x.moveTo(0,-5);x.lineTo(4,4);x.lineTo(0,2);x.lineTo(-4,4);x.closePath();x.fill();
-    x.shadowColor='rgba(0,0,0,.9)';x.shadowBlur=4;x.textAlign='center';x.font=`500 14px ${BODY}`;x.fillStyle=CY;x.fillText(G.cleanupTargets?.length?`殘敵定位 ${G.cleanupTargets.length} 名 · 90 m`:`已發現 ${G.contacts.items.size} 名 · 90 m`,0,-r-9);if (!this.inCombat) {
-      x.fillStyle='#ded6ba';x.fillText('黃點：最後目擊',0,r+15);x.fillText(G.cleanupTargets?.length?'紅點：即時位置 ▲高 ▼低':'黃圈：搜索區域',0,r+30);
+    if(narrow)x.translate(r+74,0);
+    x.shadowColor='rgba(0,0,0,.9)';x.shadowBlur=4;x.textAlign='center';x.font=`500 14px ${BODY}`;x.fillStyle=CY;x.fillText(G.cleanupTargets?.length?`殘敵定位 ${G.cleanupTargets.length} 名 · 90 m`:`已發現 ${G.contacts.items.size} 名 · 90 m`,0,narrow?-8:-r-9);if (!narrow && !this.inCombat) {
+      x.fillStyle='#ded6ba';if(G.cleanupTargets?.length)x.fillText('紅點・即時位置 ▲高 ▼低',0,r+17);
+      else if(G.contacts.search?.length)x.fillText('黃圈・搜索區域',0,r+17);
+      else if(G.enemies?.some(e=>e.searchT>0&&!e.dead&&e.state!=='combat'&&G.contacts.items.has(e.id)))x.fillText('巡邏隊正在搜索',0,r+17);
+      else if([...G.contacts.items.values()].some(o=>!o.fresh))x.fillText('黃點・最後目擊',0,r+17);
     }
-    x.textAlign='left';x.fillText(G.scout.destroyed ? `無人機整備 ${Math.ceil(G.scout.cooldown)} 秒` : `[N] 偵察無人機 ${Math.ceil(G.scout.battery/45*100)}%`,-r,r+(this.inCombat?20:49));x.restore();
+    x.textAlign=narrow?'center':'left';x.fillText(G.scout.destroyed ? `無人機整備 ${Math.ceil(G.scout.cooldown)} 秒` : `${G.touch?.on?'':'[N] '}偵察無人機 ${Math.ceil(G.scout.battery/45*100)}%`,narrow?0:-r,narrow?12:r+(this.inCombat?20:38));x.restore();
   }
   _scout(W, H, G) {
     const x=this.x,S=G.scout,cx=W/2,cy=H/2;

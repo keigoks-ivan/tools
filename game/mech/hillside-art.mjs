@@ -350,7 +350,13 @@ export function buildHillside(world,root) {
     flags.setMatrixAt(i*2+j,matrix.makeTranslation(x-13.65,height(x-13,zz)+12,zz));
     flags.setColorAt(i*2+j,color.setHex(0x586462));
   }
-  const escapeRoad=[[-577,10],...HILL_LINES.map(line=>line.posts[0]),[627,10],[688,10]];
+  // On the ridge, stay outside the waiting hall and inside the forest-road wall.
+  const ridgeOffset=[-6,0,0,0,5,0];
+  const convoyRoute=lane=>[[-577,10],...HILL_LINES.map((line,i)=>{
+    const [x,z]=line.posts[lane];
+    return [x,lane?z+ridgeOffset[i]:z];
+  }),[627,10],[688,10]];
+  let escapeRoad=convoyRoute(0);
   let section=0,travel=0,destination=0;
   function park() {
     const [x,z]=escapeRoad[section],[gx,gz]=escapeRoad[Math.min(escapeRoad.length-1,section+1)];
@@ -362,7 +368,7 @@ export function buildHillside(world,root) {
   }
   return {
     signal(i,j,owned){flags.setColorAt(i*2+j,color.setHex(owned?0x3bd5c4:0xfb6947));flags.instanceColor.needsUpdate=true;},
-    reset(sec){section=destination=sec;travel=0;park();drive=0;progress=1;cabin();},
+    reset(sec,route){escapeRoad=convoyRoute(route==='ridge'?1:0);section=destination=sec;travel=0;park();drive=0;progress=1;cabin();},
     dispatchMedics(){drive=-1;},
     cancelMedics(){drive=1;},
     advance(sec){destination=sec;},

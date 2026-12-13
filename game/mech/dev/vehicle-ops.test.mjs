@@ -230,3 +230,23 @@ test('real repair/drive/foot-cargo/return/unload adapter completes once and neve
   for (let i = 0; i < 100; i++) restored.ops.update(.05, 3, restored.ops.done);
   assert.equal(restored.G.player.hp, 30); assert(restored.ops.story.completed.has('zero_kitano')); assert(!restored.ops.accept('zero_kitano'));
 });
+
+test('主線裝甲車途中檢查點保留位置、車況和座位，忽略其他章的車', () => {
+  for (const campaign of ['zero','lastline']) {
+    const id=campaign==='zero'?'zero-breach':'lastline-cold';
+    const {ops,G}=fixture(campaign);
+    const v=ops.ensureTransport('apc',id,[0,0,0],0);
+    v.pos.set(12,0,7);v.damage(25);G.player.pos.copy(v.pos);
+    assert.ok(v.enter(G.player.pos));
+    const checkpoint=clone(ops.snapshot());
+    ops.restore(checkpoint);
+    const restored=ops.ensureTransport('apc',id,[0,0,0],0);
+    G.player.pos.copy(v.pos);
+    ops.resumeSeat(checkpoint);
+    assert.equal(restored.hp,v.hp);assert.deepEqual(restored.pos.toArray(),[12,0,7]);
+    assert.equal(restored.occupied,true);assert.equal(G.player.frozen,true);
+    assert.equal(ops.leave(),true);assert.equal(G.player.frozen,false);
+    ops.restore(checkpoint);
+    assert.deepEqual(ops.ensureTransport('apc','other',[1,0,3],0).pos.toArray(),[1,0,3]);
+  }
+});

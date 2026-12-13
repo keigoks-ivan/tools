@@ -1,7 +1,8 @@
 // 駐守部隊獨立於任務時鐘；遠處只有狀態，接近後才建立骨架與武器。
 import * as THREE from 'three';
+import { loseContact } from './guard-duty.mjs';
 export const MAX_ACTORS = 24;
-const fields = ['hp', 'state', 'aware', 'pi', 'wait', 'ammo', 'nades', 'id', 'role', 'side', 'notSeen', 'searchT'];
+const fields = ['hp', 'state', 'aware', 'pi', 'wait', 'ammo', 'nades', 'id', 'role', 'side', 'notSeen', 'searchT', 'lostTime'];
 const point = a => Array.isArray(a) && a.length === 3 && a.every(Number.isFinite);
 export class Patrols {
   constructor(G, encounters, spawn) { this.G = G; this.encounters = encounters; this.spawn = spawn; this.records = []; this.clock = 0; }
@@ -15,7 +16,7 @@ export class Patrols {
         const key = E.id + ':' + i, old = states.get(key);
         const pos = new THREE.Vector3(def.x, def.y || (def.type === 'drone' ? 4 : 0), def.z);
         if (def.type !== 'drone') pos.y = this.G.solid.floorAt(pos.x, pos.z, pos.y + .5);
-        const data = { state: def.patrol || def.type === 'drone' ? 'patrol' : 'idle', pi: 0, wait: 1 + i * .3, yaw: def.yaw || 0, dead: done.has(E.id) && !E.operation?.bypass };
+        const data = { state: def.patrol || def.type === 'drone' ? 'patrol' : 'idle', pi: 0, wait: 1 + i * .3, yaw: def.yaw || 0, dead: done.has(E.id) && !E.operation?.bypass && !E.operation?.breakthrough };
         if (old && point(old.p) && Math.max(Math.abs(old.p[0]), Math.abs(old.p[2])) < (this.G.footExtent || 320) + 32 && old.p[1] >= 0 && old.p[1] < 40) {
           pos.fromArray(old.p); data.dead = !!old.dead;
           for (const k of fields) if (typeof old[k] === 'number' && Number.isFinite(old[k]) || k === 'state' && ['idle', 'patrol', 'combat'].includes(old[k]) || k === 'role' && ['line', 'support', 'flank'].includes(old[k])) data[k] = old[k];
@@ -66,6 +67,7 @@ export class Patrols {
   }
   distant(r, dt) {
     const d = r.data, route = r.def.patrol;
+    if (!d.dead && d.state==='combat') loseContact(d,dt,false,r.type==='drone',route);
     if (d.searchT > 0) { d.searchT = Math.max(0, d.searchT - dt); if (!d.searchT && d.state !== 'combat') d.aware = Math.min(d.aware || 0, .25); return; }
     if (d.dead || d.state === 'combat' || !route?.length) return;
     const p = route[d.pi % route.length], dx = p[0] - r.p.x, dz = p[1] - r.p.z, L = Math.hypot(dx, dz);
@@ -83,14 +85,21 @@ export class Patrols {
     const center = this.G.scout?.active ? this.G.scout.pos : this.G.player.pos;
     const eye = this.G.scout?.active ? this.G.scout.pos : this.G.playerEye;
     const visible = r => this.G.solid.sees(eye, r.pos.clone().add(new THREE.Vector3(0, r.type === 'drone' ? 0 : 1.5, 0)));
+    const warmRange = [18, 25, 35][this.G.fx?.quality] ?? 35;
+    for (let i = this.G.enemies.length - 1; i >= 0; i--) {
+      const e = this.G.enemies[i];
+      if (e.departing && !e.dead && !e.resident && e.pos.distanceTo(this.G.player.pos) > 90 && e.pos.distanceTo(center) > 90 && !visible(e)) {
+        e.dispose(); this.G.enemies.splice(i, 1);
+      }
+    }
     for (const r of this.records) {
       if (r.actor) {
         this.remember(r);
         if (!this.G.enemies.includes(r.actor)) r.actor = null;
-        else if (Math.min(r.pos.distanceTo(this.G.player.pos), r.pos.distanceTo(center)) > 45 && !visible(r) && (r.state !== 'combat' || r.pos.distanceTo(this.G.player.pos) > 110)) this.release(r);
+        else if (Math.min(r.pos.distanceTo(this.G.player.pos), r.pos.distanceTo(center)) > warmRange + 10 && !visible(r) && (r.state !== 'combat' || r.pos.distanceTo(this.G.player.pos) > 110)) this.release(r);
       } else this.distant(r, elapsed);
     }
-    const near = this.records.filter(r => !r.dead && !r.actor && (r.pos.distanceTo(this.G.player.pos) < 35 || r.pos.distanceTo(center) < 95 && visible(r))).sort((a, b) => Math.min(a.pos.distanceToSquared(this.G.player.pos), a.pos.distanceToSquared(center)) - Math.min(b.pos.distanceToSquared(this.G.player.pos), b.pos.distanceToSquared(center)));
+    const near = this.records.filter(r => !r.dead && !r.actor && (r.pos.distanceTo(this.G.player.pos) < warmRange || r.pos.distanceTo(center) < 95 && visible(r))).sort((a, b) => Math.min(a.pos.distanceToSquared(this.G.player.pos), a.pos.distanceToSquared(center)) - Math.min(b.pos.distanceToSquared(this.G.player.pos), b.pos.distanceToSquared(center)));
     let slots = warm ? MAX_ACTORS : 4;
     for (const r of near) {
       if (slots <= 0 || this.G.enemies.filter(e => !e.dead).length >= MAX_ACTORS) break;

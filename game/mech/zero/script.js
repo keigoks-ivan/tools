@@ -1,12 +1,4 @@
-// 劇情與遭遇戰：章節、無線電對白、觸發區、敵人配置、目標點
-//   區域座標見 map.js；敵人 type：trooper / officer / heavy / sniper / drone
-//   trigger(p)＝玩家進到這裡就開打；after＋wait＝前一段清完幾秒後自動開打；guide＝開打前的導引點 [x, z]
-//   mark＋next＝這一章最後一段清完後的目標點和文字；pickup＝不是打仗，是走到 map.marks[at] 按 E 撿東西
-//   CHAPTERS[n].end＝這一章的終點（after 那段清完、玩家走到 at 裡面就進下一章）
-//   guide／mark 一定要放在觸發範圍裡面（照著指示走到就會觸發，不會差一步）
-//   route＝走到 guide 之前依序經過的轉彎點 [x, z, 高度?]（畫面上的指示會一段一段帶路，不會直接指穿牆）；nextRoute＝清完後走到 mark 的轉彎點
-//   obj＝走過去時左上角的字；fight＝開打後的字（下面會再加一行「還剩幾個敵人」）
-//   每個敵人都要站在玩家看得到、打得到的地方（這段的敵人全倒才算清完，漏一個就卡關）
+// 前五章沿用原檢查點識別碼。敵人獨立巡邏，任務由玩家行動推進。
 import * as THREE from 'three';
 
 const V = (x, z, y = 0) => new THREE.Vector3(x, y, z);
@@ -29,40 +21,40 @@ export const CHAPTERS = [
   { n: 5, name: '第七機庫', en: 'HANGAR 7', start: 'ch5', yaw: 0, music: 5 },
   { n: 6, name: '蒼焰', en: 'IGNITION', mech: true },   // 開蒼焰（見 MECH6、mech6.js）
 ];
-// 獵犬機走過圍牆外：第 4 章、J2 清完、走進貨櫃場時
-export const MECH_WALK = { ch: 4, after: 'J2', at: (p) => p.x > 14 && p.z > -34 };
+// J2 之後由 main 接手真正的圍牆外機甲。
+export const MECH_WALK = { ch: 4, after: 'J2', at: p => p.x > 14 && p.z > -34 };
 
-// 每段遭遇：id、屬於哪章、觸發條件、敵人、開打時的對白、清完後的目標
+const go = (label, at, via = [], extra) => ({ label, at, via, ...extra });
+const use = (label, at, event, via = [], extra) => go(label, at, via, { use: .6, event, ...extra });
+const op = (success, steps, choice) => ({ bypass: true, success, choice, steps: typeof steps === 'function' ? steps : () => steps });
+const phase = (id, ch, obj, guide, enemies, operation, extra) =>
+  ({ id, ch, obj, guide, enemies, operation, trigger: () => true, lines: [], done: [], ...extra });
+const toGuide = ([x,y,z]) => [x,z,y];
+const viaWest = [[14,68],[14.1,54.28,7],[11.3,54.6,7],[11.4,70,7]];
+const rampExit = [[-4.4,41.3,6],[-2.9,42.7,6],[-1.95,41.2,6],[1,38.6,5.4]];
+const uphill = map => map.kitano.routes.walk.map(toGuide);
+
 export const ENCOUNTERS = [
-  // ---------------- 第 1 章
-  {
-    id: 'B', ch: 1, obj: '穿過後巷', fight: '解決巡邏兵', mark: V(-91.5, -62), guide: [-91.5, -80],
-    trigger: (p) => p.z > -86 && p.x > -96 && p.x < -87,
-    enemies: [
+  // 01  修車行的手動捲門、街市崩落與商店地下連通道。
+  phase('B', 1, '從後巷返回修車行', [-85.7,-74.4], [
       { type: 'trooper', x: -93.9, z: -68, yaw: 0, patrol: [[-93.9, -68], [-93.9, -62]] },
     ],
-    lines: [[OP, '巷口有一個巡邏兵，先觀察他的路線。長槍打頭一發就倒，打身體要兩發——右鍵瞄準。'], [OP, '蹲下（C）他們比較不容易發現你。']],
-    done: [[OP, '乾淨俐落。穿過前面的市場廣場。'], [OP, '巷口鐵門鎖死了。從修車行的後門繞過去。']],
-  },
-  {
-    // 潛行：巷子東側的修車行（map.js），三個人擠在北門口搬東西、背對西門；被發現就從廣場叫兩個人進來
-    id: 'B2', ch: 1, obj: '穿過修車行', fight: '解決修車行裡的人', route: [[-90.3, -74.4]], guide: [-85.8, -74.4],
-    trigger: (p) => p.x > -87.7 && p.x < -72 && p.z > -76 && p.z < -62.3,
-    enemies: [
+    op('已進入修車行', [go('從扳手招牌下進入', [-86.2,-74.3], [[-91.5,-80],[-90,-74.4]], {r:1.25})]), {
+      route: [[-91.5,-80],[-90,-74.4]],
+      done: [[ME,'這裡我熟。市電斷了，捲門還有手搖裝置。']],
+    }),
+  phase('B2', 1, '打開工場後門', [-75,-64], [
       { type: 'trooper', x: -81, z: -64.1, yaw: 0.25 },
       { type: 'trooper', x: -79.3, z: -63.9, yaw: 0 },
       { type: 'trooper', x: -77.7, z: -64.4, yaw: -0.2 },
     ],
-    // 開槍打倒一個，其他兩個會被槍聲驚動（叫增援）；一顆手榴彈丟進三人中間才不會被發現
-    stealth: { reinforce: [{ type: 'trooper', x: -77.8, z: -60.4, yaw: Math.PI }, { type: 'trooper', x: -76, z: -60.6, yaw: Math.PI }], lines: [[EN, '修車行有人！'], [OP, '被發現了。廣場那邊有人過來！']] },
-    lines: [[OP, '裡面三個人，擠在鐵捲門口搬東西。'], [OP, '還沒發現你。別讓他們叫人。']],
-    done: [[OP, '好。北邊的鐵捲門出去，就是廣場。']],
-  },
-  {
-    id: 'C', ch: 1, obj: '清除市場廣場', fight: '清除市場廣場', route: [[-77, -64]], guide: [-77, -58.6],
-    trigger: (p) => p.z > -60 && p.x < -58,
-    response: { delay: 7, enemies: [{ type: 'trooper', x: -84, z: -45, yaw: Math.PI }, { type: 'officer', x: -88, z: -36, yaw: Math.PI }] },
-    enemies: [
+    op('捲門解鎖・穿越市場', [
+      use('轉動捲門手輪', [-74.8,-63.6], 'garage', [[-82,-73.3],[-75,-72]], {use:.85}),
+      go('從升起的門下通過', [-77,-60.8], [[-77,-63.4]], {r:.85}),
+    ]), {
+      stealth:{reinforce:[{type:'trooper',x:-84,z:-46,yaw:Math.PI}],lines:[[EN,'工場裡還有人！巡邏隊到市集集合。']]},
+    }),
+  phase('C', 1, '穿過停電的市場', [-63,-53.6], [
       { type: 'trooper', x: -84, z: -45, yaw: Math.PI },
       { type: 'trooper', x: -72, z: -50, yaw: Math.PI, patrol: [[-72, -50], [-78, -54], [-70, -40]] },
       { type: 'trooper', x: -67, z: -44, yaw: -Math.PI / 2 * 1 + Math.PI, post: true },
@@ -72,54 +64,27 @@ export const ENCOUNTERS = [
       { type: 'trooper', x: -87, z: -46, yaw: Math.PI },
       { type: 'trooper', x: -70, z: -35, yaw: Math.PI, patrol: [[-70, -35], [-76, -35]] },
     ],
-    lines: [[EN, '……第三小隊，廣場清查完畢，沒有發現……'], [OP, '廣場上有一整班人，還有一台無人機。利用攤位當掩護。'], [OP, '他們擠在一起的時候，丟手榴彈（G）。']],
-    done: [[OP, '廣場清空了。從東邊那間商店穿過去。'], [ME, '收到。'], [OP, '……等等。角落那間倉庫，是他們的據點。']],
-  },
-  {
-    // 撿東西：廣場東南角的倉庫（map.js 的據點），桌上無線電、密碼本，牆上搜索地圖
-    id: 'C2', ch: 1, obj: '搜查他們的據點', route: [[-68, -50], [-63, -49.5]], guide: [-63, -53.6],
-    trigger: (p) => p.x > -65.7 && p.x < -60.3 && p.z > -61.7 && p.z < -52.3,
-    enemies: [],
-    pickups: [
-      { id: 'radio', text: '按 E　拿無線電', lines: [[ME, '無線電還開著。']] },
-      { id: 'codes', text: '按 E　拿密碼本', lines: [[OP, '那是他們的密碼本，收好。']] },
-      { id: 'smap', text: '按 E　拍下地圖', lines: [[ME, '搜索地圖。北區整片都圈起來了。']] },
-    ], itemName: '情報',
-    lines: [[OP, '無線電、文件，能拿的都拿走。']],
-    done: [[OP, '都拿到了。無線電先別關。']],
-  },
-  {
-    // 守點：白鷺用密碼本對頻率，撐 40 秒；增援從東邊商店、修車行、北邊店面進廣場
-    id: 'C3', ch: 1, obj: '守住據點', fight: '守住據點', mark: V(-52, -42), next: '穿過東邊的商店', guide: [-63, -53.6], nextRoute: [[-63, -49.3], [-61, -47], [-61, -42.5]],
-    after: 'C2', wait: 2,
-    beats: [{ t: 18, lines: [[EN, '密碼本不見了。切換頻率，把據點包住！'], [OP, '別關無線電。切換的時候，我才能抓到新頻率。']] },
-      { t: 32, lines: [[OP, '抓到了……還差八秒。零號，守住門口！']] }],
-    enemies: [],
-    // 每 4.5 秒一波（自動試玩每 3 秒檢查一次有沒有敵人或目標：間隔 5 秒會連續四次都剛好沒人，被當成「沒有指示」）
-    hold: {
-      t: 40, gap: 4.5,
-      waves: [
-        [{ type: 'trooper', x: -58.8, z: -42.6, yaw: -Math.PI / 2 }, { type: 'trooper', x: -58.6, z: -41.2, yaw: -Math.PI / 2 }],
-        [{ type: 'drone', x: -82, z: -36, y: 9 }],
-        [{ type: 'trooper', x: -77.8, z: -60.4, yaw: Math.PI / 2 }, { type: 'trooper', x: -80.5, z: -60.5, yaw: Math.PI / 2 }],
-        [{ type: 'officer', x: -58.7, z: -41.6, yaw: -Math.PI / 2 }, { type: 'trooper', x: -58.3, z: -43.4, yaw: -Math.PI / 2 }],
-        [{ type: 'trooper', x: -86, z: -32.5, yaw: Math.PI }],
-        [{ type: 'drone', x: -84, z: -60, y: 9 }],   // 修車行北邊那條窄空地的上空（別生在樓裡：無人機出不來）
-        [{ type: 'trooper', x: -58.8, z: -42, yaw: -Math.PI / 2 }],
-        [{ type: 'trooper', x: -79, z: -60.5, yaw: Math.PI / 2 }],
-      ],
-      lines: [[[OP, '東邊商店，兩個。', NOW]], [[OP, '無人機。', NOW]], [[OP, '修車行那邊也有。', NOW]], [[EN, '據點裡有人！包圍！', NOW]], [[OP, '北邊店面，一個。', NOW]], [[OP, '又一台無人機。', NOW]], [], [[OP, '快好了，再撐一下。', NOW]]],
-      done: [[OP, '頻率對上了。把剩下的清掉。']],
-    },
-    lines: [[EN, '第三小隊，回報。……第三小隊？', NOW], [OP, '他們起疑了。我需要四十秒接入頻道。'], [EN, '廣場失聯。兩邊的街口一起進！'], [OP, '別被他們夾住，門口一次只露一邊。']],
-    done: [[OP, '從現在起，他們的無線電我們也聽得到。'], [OP, '好了，走吧。穿過東邊那間商店。']],
-  },
-  // ---------------- 第 2 章
-  {
-    // 對面工廠（map.js 的廠房）：從西門進、東門出，繞到檢查哨側面；裡面是他們休息的地方
-    id: 'D0', ch: 2, obj: '穿過對面的工廠', fight: '清除工廠裡的敵人', route: [[-45.5, -42], [-42.3, -42], [-33.3, -46.3]], guide: [-33.3, -50.5],
-    trigger: (p) => p.z < -48.6 && p.z > -60 && p.x > -35.7 && p.x < -6,
-    enemies: [
+    op('找到獵犬的傳令所', [
+      go('沿攤棚往東，進入傳令所', [-63,-54], [[-77,-58.5],[-69,-51],[-63,-50]], {r:1.15}),
+    ]), { lines: [[OP,'別停在廣場上。搜捕隊的通訊還在傳令所裡響。']] }),
+  phase('C2', 1, '截聽未關閉的無線電', [-62.3,-57.3], [],
+    op('截獲轉院聯絡・緊急門已開', [use('切到救護頻道', [-62.3,-57.3], 'radio', [], {item:'radio'})]), {
+      done: [[EN,'……代號隼。沒有送來北野。再說一次，沒有送來。'],[ME,'那是他們的傷患名單。白鷺，隼還活著！']],
+    }),
+  phase('C3', 1, '走地下連通道撤離', [-48.4,-48.7], [
+      {type:'trooper',x:-46.4,z:-61.8,yaw:Math.PI,patrol:[[-46.4,-61.8],[-50,-62]]},
+      {type:'trooper',x:-52.8,z:-75,yaw:0,patrol:[[-52.8,-75],[-57,-74.9]]},
+      {type:'officer',x:-43,z:-57,yaw:-Math.PI/2},
+    ], op('抵達商店街', [
+      go('沿著藍燈進入連通道', [-56.8,-71], [[-62,-54.4],[-57,-54.4],[-57,-65]]),
+      go('穿過檢票口，繞到商店後門', [-48.4,-48.7], [[-57,-77],[-48.4,-77],[-48.4,-65],[-48.4,-53.5]], {r:1}),
+    ]), { mark:V(-52,-42), nextRoute:[[-48.4,-42]], next:'從貨架旁進入商店',
+      stealth:{reinforce:[{type:'trooper',x:-63,z:-57,yaw:1.5},{type:'trooper',x:-67,z:-49,yaw:Math.PI}],lines:[[EN,'有人往地下街跑了！']]},
+      lines:[[OP,'傳令所東牆通往地下街。裡面還有緊急照明，跟著藍燈走。']],
+    }),
+
+  // 02  進入不同空間即決定路線。車輛通過檢查線的紀錄在下車後結算。
+  phase('D0', 2, '選路突破封鎖線', [-33.3,-50.5], [
       { type: 'trooper', x: -29.8, z: -50.3, yaw: Math.PI / 2 },
       { type: 'trooper', x: -24, z: -55.3, yaw: Math.PI / 2 + 0.3 },
       { type: 'trooper', x: -21.9, z: -55.1, yaw: -Math.PI / 2 - 0.3 },
@@ -128,15 +93,12 @@ export const ENCOUNTERS = [
       { type: 'trooper', x: -26, z: -50, yaw: Math.PI / 2 },
       { type: 'trooper', x: -18, z: -58.5, yaw: Math.PI },
     ],
-    lines: [[EN, '……換班還要多久？'], [OP, '裡面七個人在休息。機台後面可以躲。']],
-    done: [[OP, '東邊那扇門出去，就是檢查哨的側面。']],
-  },
-  {
-    // 觸發改成走到街上才開打（從工廠東門或西門出來都算）
-    id: 'D', ch: 2, obj: '突破街道檢查哨', fight: '突破檢查哨', route: [[-28, -49.8], [-8.5, -49.8]], guide: [-8.5, -46.3],
-    trigger: (p) => p.x > -46 && p.z < -33 && p.z > -48,
-    response: { delay: 7, enemies: [{ type: 'trooper', x: -28, z: -40, yaw: Math.PI }, { type: 'officer', x: 5, z: -40, yaw: Math.PI }] },
-    enemies: [
+    op(G => ({factory:'工廠・備用饋線',arcade:'商場・避開正門',vehicle:'裝甲車・衝過檢查線',street:'街道・正面突圍'}[G.journeyState.breach]), [
+      go('出店後左轉商場、直行裝甲車、右轉工廠',[-33.3,-50.5],[[-43,-42],[-41.6,-46],[-33.3,-46]],{
+        fork:{arcade:[[-43,-42],[-41.6,-37.5],[-33,-37.5],[-33,-30]],vehicle:[[-43,-42],[-41,-41.4]]},
+      }),
+    ])),
+  phase('D', 2, '穿越管制區', [-9,-46.2], [
       { type: 'trooper', x: -28, z: -40, yaw: -Math.PI / 2 },
       { type: 'trooper', x: -18, z: -45, yaw: -Math.PI / 2, patrol: [[-18, -45], [-24, -36], [-12, -40]] },
       { type: 'officer', x: 5, z: -40, yaw: -Math.PI / 2 },
@@ -147,27 +109,31 @@ export const ENCOUNTERS = [
       { type: 'trooper', x: -22, z: -36, yaw: -Math.PI / 2 },
       { type: 'trooper', x: -32, z: -42, yaw: -Math.PI / 2, patrol: [[-32, -42], [-32, -37]] },
     ],
-    lines: [[OP, '這條街是他們的檢查哨。街尾貨櫃上有狙擊手。', NOW], [OP, '看到紅色雷射線就是被他瞄準了——馬上躲。', NOW]],
-    done: [[OP, '檢查哨解決了。貨櫃場入口在街尾，基地大門就在貨櫃場後面。']],
-  },
-  {
-    // 炸目標：檢查哨的三台干擾器（map.js 的 jam1～3），東邊有人過來守
-    id: 'D1', ch: 2, obj: '炸掉干擾器', fight: '炸掉干擾器', guide: [-4, -40],
-    after: 'D', wait: 2,
-    targets: ['jam1', 'jam2', 'jam3'], tgName: '干擾器',
-    enemies: [
+    op('打開側道', G => {
+      switch(G.journeyState.breach) {
+        case 'factory':return [
+          use('接通工廠的備用饋線',[-15,-57.9],'factory',[[-33.3,-54],[-29,-55.5],[-25,-55.1],[-21,-55.25],[-16,-54]]),
+          go('走東側出口',[-8.6,-46.2],[[-8.5,-54],[-8.5,-49]]),
+        ];
+        case 'arcade':return [
+          go('繞過封閉的賣場',[-26,-18.9],[[-33,-29],[-33,-19]]),
+          use('降下商場隔門',[-16.1,-27.6],'arcade',[[-20,-19],[-16.3,-20.5]]),
+        ];
+        default:return [go('沿白線直行，越過檢查線',[-8.5,-41.4],[],{auto:({player,journeyState:s})=>s.crossed||player.pos.x>-12})];
+      }
+    }), {stealth:{reinforce:[{type:'trooper',x:19,z:-39,yaw:-1.5}],lines:[[EN,'路口異常！從東邊派人過去。']]}}),
+  phase('D1', 2, '讓商店街恢復通訊', [-5.4,-38.3], [
       { type: 'drone', x: 16, z: -41, y: 8, alert: true },
       { type: 'trooper', x: 21, z: -39.5, yaw: -Math.PI / 2, alert: true },
       { type: 'trooper', x: 25, z: -45, yaw: -Math.PI / 2, alert: true },
     ],
-    lines: [[OP, '零號，我這邊的畫面全是雜訊。'], [OP, '檢查哨架了三台干擾器，找到就打爛。']],
-    done: [[OP, '畫面回來了。……貨櫃場入口前面，好像堆了東西。']],
-  },
-  {
-    // route：炸完干擾器人常在兩排護欄中間，照 S 形穿過去（西排護欄北端、東排護欄南端）
-    id: 'D2', ch: 2, obj: '前往貨櫃場入口', fight: '擊退封鎖線的敵人', route: [[-1, -39.6], [0.5, -42.3], [4.5, -42.3], [7, -40.8]], guide: [14, -40],
-    trigger: (p) => p.x > 8 && p.z > -46,
-    enemies: [
+    op('北區重新上線', G=> {
+      const s=G.journeyState;
+      if(s.breach==='arcade')return [go('向南返回商店通廊',[-16.3,-32.5],[[-17,-30]],{r:1})];
+      if(s.breach==='factory')return [go('找出北區的訊號',[-10,-37.4],[[-10,-41.5]])];
+      return [use('關閉控制台或擊破標示的干擾器',[-4.6,-37.7],'jam',[],{alternate:'jam1'})];
+    })),
+  phase('D2', 2, '打開北區入口', [12,-41.2], [
       { type: 'trooper', x: 20, z: -33.9, y: 5.2, yaw: Math.PI, post: true },
       { type: 'trooper', x: 31, z: -33.9, y: 5.2, yaw: Math.PI, post: true },
       { type: 'officer', x: 22, z: -41, yaw: -Math.PI / 2 },
@@ -177,15 +143,16 @@ export const ENCOUNTERS = [
       { type: 'trooper', x: 24, z: -45.5, yaw: -Math.PI / 2 },
       { type: 'trooper', x: 26, z: -33.9, y: 5.2, yaw: Math.PI, post: true },
     ],
-    lines: [[EN, '有人突破檢查哨！封鎖線上面的，開火！', NOW], [OP, '貨櫃牆上面有人——找掩護！', NOW]],
-    done: [[OP, '……入口被貨櫃牆堵死了，過不去。'], [OP, '零號，有件事我一直沒說。'], [OP, '蒼焰的啟動金鑰不在機庫，在隼身上——它原本的駕駛員。'],
-      [OP, '他昨天重傷，被送到北區的市立醫院。沒有金鑰，你進了駕駛艙也發動不了。'], [ME, '……醫院怎麼走？'], [OP, '從北邊那間商場穿過去。醫院在住宅街的街底。']],
-  },
-  {
-    // 回頭走到商場門口：追兵從街口、工廠東門包過來
-    id: 'D3', ch: 2, obj: '從北邊的商場繞過去', fight: '擊退追兵', mark: V(-10, -27), next: '進商場，往北走', route: [[8, -40.5], [0, -41], [-4, -38.5]], guide: [-10, -37.5], nextRoute: [[-10, -37.5]],
-    trigger: (p) => p.x > -17 && p.x < -3 && p.z > -41,
-    enemies: [
+    op('北區通道已恢復', G => {
+      switch(G.journeyState.breach) {
+        case 'arcade':return [go('走商場東南門，沿騎樓進入北區',[-10.85,-35.6],[[-16.6,-38.7],[-10.65,-38.7]])];
+        case 'factory':return [use('用備用電源拉起北門',[-10.8,-35.1],'bypass')];
+        default:return [
+          use('切換檢查哨的道岔',[12,-44.4],'booth',[[-1,-39.6],[.5,-42.4],[4.5,-42.4],[7,-40.5],[12,-41.3]]),
+        ];
+      }
+    })),
+  phase('D3', 2, '撤入北區通廊', [-10,-31], [
       { type: 'trooper', x: -40, z: -44.5, yaw: Math.PI / 2, alert: true },
       { type: 'trooper', x: -38.5, z: -38.5, yaw: Math.PI / 2, alert: true },
       { type: 'officer', x: -33, z: -41, yaw: Math.PI / 2, alert: true },
@@ -193,14 +160,12 @@ export const ENCOUNTERS = [
       { type: 'drone', x: -28, z: -41, y: 8, alert: true },
       { type: 'trooper', x: -35, z: -45.5, yaw: Math.PI / 2 },
     ],
-    lines: [[EN, '檢查哨那邊有人！第四小隊，包過去！', NOW], [OP, '後面有追兵，先解決他們！', NOW]],
-    done: [[OP, '甩掉了。快進商場。']],
-  },
-  // ---------------- 第 3 章：北區（找隼、拿金鑰）
-  {
-    id: 'H1', ch: 3, obj: '沿著住宅街往西走', fight: '清除住宅街', route: [[-10, -27], [-11.3, -21], [-11.3, -16], [-10, -11]], guide: [-10, -6],
-    trigger: (p) => p.z > -8.5 && p.x > -16 && p.x < -2,
-    enemies: [
+    op('通過封鎖線', G=>[go('從商店東翼離開',[-10,-31],
+      ['factory','arcade'].includes(G.journeyState.breach) ? [[-10,-35.6]] : [[12,-41.1],[4,-41.6],[0,-41],[-4,-39.4],[-10.3,-39.4],[-10.3,-37.4]],{r:1.35})]),
+    { after:'D2',mark:V(-10,-27),next:'進入北區',lines:[[EN,'封鎖線失守！巡邏隊回到商店街。']] }),
+
+  // 03  前往實際北野街區查訪接應站，醫院從挑高大廳沿西側樓梯上至二樓。
+  phase('H1', 3, '追查隼的轉院紀錄', [-10.8,-11], [
       { type: 'trooper', x: -19, z: -5.5, yaw: Math.PI / 2 },
       { type: 'trooper', x: -25, z: -2, yaw: Math.PI / 2 },
       { type: 'trooper', x: -23, z: 5.3, y: 3.6, yaw: Math.PI, post: true },
@@ -211,15 +176,19 @@ export const ENCOUNTERS = [
       { type: 'trooper', x: -28, z: -4, yaw: Math.PI / 2 },
       { type: 'trooper', x: -42, z: 1, yaw: Math.PI / 2, patrol: [[-42, 1], [-38, 1]] },
     ],
-    lines: [[EN, '……這一排搜完了，下一棟。', NOW], [OP, '街上有一整隊人在挨家搜。二樓陽台上還有一個。', NOW]],
-    done: [[OP, '街道清了。醫院在西邊街底，門口有紅十字那棟。']],
-  },
-  {
-    // 醫院門口的油桶陷阱（map.js 的 trapW／trapE／trapS）：三個守門的站在桶子旁邊，打爆桶子連人一起炸掉；雨遮上的軍官和一台無人機要另外打
-    id: 'H3', ch: 3, obj: '往醫院走', fight: '引爆門口的陷阱', route: [[-30, -3]], guide: [-36.5, 0.8],
-    trigger: (p) => p.x < -34,
-    targets: ['trapW', 'trapE', 'trapS'], tgName: '油桶陷阱',
-    enemies: [
+    op('北野聯絡完成・趕往市立醫院', G=>{
+      const K=G.map.kitano,walk=uphill(G.map),route=K.routes.kazamidori.map(toGuide);
+      const s=G.journeyState;
+      const steps=[];
+      if(!s.kitano)steps.push(use('搭乘北野接駁車',[-11,-10.4],'depart',[[-11.3,-21],[-11.3,-16],[-12,-14],[-12,-10.7]]));
+      if(!s.clinic)steps.push(
+        use('到風見雞館前核對簽收單',route.at(-1),'clinic',route.slice(0,-1),{r:1.85,say:[ME,'白鷺，簽收單是空的。車根本沒上山。']}));
+      if(!s.returned)steps.push(
+        use('在山上臨時站搭車回急診街',walk[5],'return',[route.at(-2),walk[2],...walk.slice(3,5)],{r:3}));
+      steps.push(go('沿著騎樓前往醫院',[-29,-2],[[-15,-1],[-21,-1]]));
+      return steps;
+    })),
+  phase('H3', 3, '避開急診門口的油桶', [-52,3.6], [
       { type: 'trooper', x: -55.1, z: 4.9, yaw: Math.PI, post: true },
       { type: 'trooper', x: -50.3, z: 4.6, yaw: Math.PI, post: true },
       { type: 'trooper', x: -52.4, z: 2.6, yaw: Math.PI, post: true },
@@ -227,46 +196,26 @@ export const ENCOUNTERS = [
       { type: 'drone', x: -47, z: 0, y: 7 },
       { type: 'trooper', x: -47, z: -2.5, yaw: Math.PI / 2 },
     ],
-    lines: [[OP, '等等，先別靠近醫院大門。'], [OP, '門口那幾桶油接了引線。他們在等人來救隼。'], [OP, '從遠處打爆，連守門的一起。']],
-    done: [[OP, '陷阱沒了。從正門進去。']],
-  },
-  {
-    id: 'H2', ch: 3, obj: '進入醫院', fight: '清除醫院大廳', route: [[-30, -3], [-47, -1]], guide: [-52, 3],
-    trigger: (p) => p.x < -46 && p.z > 1.5,
-    response: { delay: 7, enemies: [{ type: 'trooper', x: -56, z: 10, yaw: Math.PI }, { type: 'trooper', x: -57.5, z: 15, yaw: Math.PI }] },
-    enemies: [
+    op('找到急診入口',[go('從雨棚西邊穿過',[-52,4.3],[[-34,-3.4],[-39.2,-3.45],[-41,.36],[-46,.4],[-54.3,-.5],[-54.3,3.8]])])),
+  phase('H2', 3, '上二樓找轉院紀錄', [-55,16.8,4.3], [
       { type: 'trooper', x: -50.5, z: 16.4, yaw: Math.PI, post: true },
       { type: 'trooper', x: -56, z: 10, yaw: Math.PI },
       { type: 'officer', x: -47.5, z: 13.4, yaw: Math.PI },
       { type: 'trooper', x: -57.5, z: 15, yaw: Math.PI * 0.8 },
       { type: 'trooper', x: -54, z: 12, yaw: Math.PI },
     ],
-    lines: [[EN, '醫院大廳，有動靜！', NOW], [OP, '他們把大廳當成據點了。', NOW]],
-    done: [[OP, '病房區在大廳北邊。隼應該在裡面。']],
-  },
-  {
-    // 掛號櫃台後面的病歷室（大廳東牆的大開口進去）：三份病歷走近按 E（map.js 的 rec_a／rec_b／rec_c），裡面三個人也在翻
-    id: 'I0', ch: 3, obj: '查隼的病歷', fight: '查隼的病歷', route: [[-52, 3], [-52, 8.5]], guide: [-49, 10.5],
-    trigger: (p) => p.x > -59.6 && p.x < -44 && p.z > 7.2 && p.z < 18,
-    pickups: [
-      { id: 'rec_a', text: '按 E　翻住院名單', lines: [[ME, '昨晚的名單……北棟有一個床位被劃掉了。']] },
-      { id: 'rec_b', text: '按 E　拿病歷', lines: [[ME, '無名氏，穿著駕駛服，全身燒傷。'], [OP, '是他。']] },
-      { id: 'rec_c', text: '按 E　看交班本', lines: [[ME, '北棟最東邊那床。轉院聯絡是港務醫療線。'], [ME, '這頁被人翻過。回覆欄卻是空的。']] },
-    ],
-    itemName: '病歷',
-    enemies: [
+    op('抵達二樓病歷室',[go('從候診區左側走上樓',[-55,16.8,4.3],[[-52,8.5],[-53,11.8],[-58.2,11.8],[-58.2,16.8,4.3]])]),
+    {lines:[[OP,'轉送名單在急診樓上。你從西梯上去，能看到北棟。']]}),
+  phase('I0', 3, '找出沒有轉院的人', [-45.7,9.5,4.3], [
       { type: 'trooper', x: -41, z: 12.8, yaw: 0 },
       { type: 'trooper', x: -38.4, z: 8.8, yaw: Math.PI / 2 },
       { type: 'trooper', x: -39.8, z: 16.2, yaw: 0.3 },
       { type: 'trooper', x: -40.5, z: 10.8, yaw: Math.PI / 2 },
     ],
-    lines: [[OP, '等等。病房區有三十幾張床。'], [OP, '他不會用本名住院。櫃台跟後面的病歷室找找。'], [ME, '……病歷室裡有人在翻東西。']],
-    done: [[OP, '劃掉的床位有人在等車。從大廳北門進病房區。']],
-  },
-  {
-    id: 'I1', ch: 3, obj: '找到隼的病床', fight: '清除病房區', route: [[-52, 8], [-49, 13]], guide: [-48, 20.5],
-    trigger: (p) => p.z > 18.6 && p.x < -36,
-    enemies: [
+    op('北棟・東側病床',[
+      use('重播交班紀錄',[-45.7,9.5,4.3],'record',[[-51,16.6,4.3],[-46.6,16.6,4.3]],{say:[ME,'病人穿著駕駛服。沒有簽收，床位也沒取消。']}),
+    ]), {done:[[OP,'隼一直在北棟。病房的緊急門開了，快下樓。']]}),
+  phase('I1', 3, '從二樓返回北棟病房', [-43,23.5], [
       { type: 'trooper', x: -44, z: 27, yaw: Math.PI },
       { type: 'trooper', x: -52, z: 30, yaw: Math.PI },
       { type: 'officer', x: -40, z: 24, yaw: Math.PI },
@@ -274,102 +223,52 @@ export const ENCOUNTERS = [
       { type: 'trooper', x: -38.5, z: 29.5, yaw: -Math.PI / 2, post: true },
       { type: 'trooper', x: -48, z: 26, yaw: Math.PI },
     ],
-    lines: [[EN, '病房區有人闖進來！', NOW], [OP, '走廊很窄，手槍比較好用（按 2）。', NOW]],
-    done: [[OP, '……隼在最東邊那張床。']],
-  },
-  {
-    id: 'KEY', ch: 3, obj: '拿起床邊的啟動金鑰', route: [[-47, 21], [-42, 23.5], [-41.8, 28.5]], guide: [-38.5, 31], pickup: { at: 'key', text: '按 E　拿起啟動金鑰' },
-    trigger: () => true,
-    enemies: [],
-    lines: [[ME, '……床是空的。'], [OP, '……床邊桌上，有沒有一張金屬卡？']],
-    done: [[HAYA, '我請白鷺找你。那次試飛，只有你敢叫我停機。'], [HAYA, '金鑰插在右手邊，轉到底。蒼焰比你想的還聽話。'],
-      [HAYA, '備援授權卡在港務醫療站。斷線了，也能在駕駛艙驗證。'],
-      [HAYA, '還有人走不了，就先把人送出去。至於我……別回頭。'], [ME, '……我記住了，隼。']],
-  },
-  {
-    id: 'I2', ch: 3, obj: '擊退追兵', fight: '擊退追兵', mark: V(-33, 28), next: '從病房東門出去，到後院', guide: [-48, 20], nextRoute: [[-42, 22.5], [-41.8, 28], [-37.5, 28]],
-    after: 'KEY', wait: 17,
-    beats: [{ t: 10, lines: [[EN, '指揮官壓住病房，其他人分開找！'], [OP, '他們在換位置。守住掩體，別追出去。']] }],
-    enemies: [
+    op('最後一張病床',[go('經東側樓梯下到病房',[-43,23.5],[[-46,14.6,4.3],[-47,16.7,4.3],[-47,21.5,4.3],[-47,29.1],[-42.3,29.1],[-42.3,25.6]])])),
+  phase('KEY', 3, '拿起隼的啟動金鑰', [-38.5,31], [], null, {
+    route: [[-42,23.5],[-41.8,28.5]], pickup:{at:'key',text:'按 E　拿起啟動金鑰'},
+    lines:[[ME,'……人不在。床單還有溫度。']],
+    done:[[HAYA,'零號，上次試飛，只有你敢叫我停機。'],[HAYA,'蒼焰的啟動金鑰交給你。備援授權卡留在港務醫療站。'],[HAYA,'還有人走不了，就先把人送出去。至於我……別回頭。']],
+  }),
+  phase('I2', 3, '擺脫追兵，撤往醫院後院', [-33,28], [
       { type: 'trooper', x: -48, z: 12, yaw: 0, alert: true },
       { type: 'trooper', x: -51, z: 9, yaw: 0, alert: true },
       { type: 'heavy', x: -46, z: 15, yaw: 0, alert: true },
       { type: 'officer', x: -54, z: 11, yaw: 0, alert: true },
       { type: 'trooper', x: -57, z: 8, yaw: 0, alert: true },
     ],
-    lines: [[EN, '金鑰的定位訊號在病房區！全員過去！', NOW], [OP, '零號，他們聽到了——從大廳過來了！', NOW]],
-    done: [[OP, '清掉了。從病房東門出去，後院有逃生梯通到高架道路。']],
-  },
-  // ---------------- 第 4 章：高架道路（指揮所失聯）
-  {
-    id: 'J1', ch: 4, obj: '爬上高架道路', fight: '清除高架道路', route: [[-30.75, 30]], guide: [-30.75, 41, 6],
-    trigger: (p) => p.y > 4 && p.z > 39,
-    enemies: [
+    op('已離開病房', [go('沿著東側出口跑到救護車旁',[-17.1,28.8],[[-38,28],[-33,28],[-25,29]])]),{
+      after:'KEY', mark:V(-22,28), next:'離開北區', lines:[[EN,'封閉急診街，搜索整棟醫院。']],
+    }),
+
+  // 04  上橋前救護車已在路上。橋面斷裂會封住一條車道，保留另一側和下橋通路。
+  phase('J1', 4, '登上高架，追上救護車隊', [-30.75,41,6], [
       { type: 'trooper', x: -15.3, z: 47.8, y: 6, yaw: -Math.PI / 2 },
       { type: 'trooper', x: -9, z: 42.2, y: 6, yaw: -Math.PI / 2 },
       { type: 'trooper', x: -3, z: 48.7, y: 6, yaw: -Math.PI / 2, patrol: [[-3, 48.7], [-10, 45], [2, 44]] },
       { type: 'heavy', x: -6, z: 44.6, y: 6, yaw: -Math.PI / 2 },
       { type: 'officer', x: 1, z: 45.5, y: 6, yaw: -Math.PI / 2 },
       { type: 'trooper', x: 4, z: 48.5, y: 6, yaw: -Math.PI / 2 },
-      { type: 'sniper', x: -24, z: 50.7, y: 16, yaw: Math.PI, post: true },   // 站在女兒牆邊：橋面、後院都看得到（原本在樓頂往內 5 m，被屋頂邊緣擋住，打不到，這段永遠清不完）
+      { type: 'sniper', x: -24, z: 62.7, y: 16, yaw: Math.PI, post: true },
       { type: 'drone', x: -16, z: 45, y: 12 },
       { type: 'drone', x: -4, z: 43, y: 11 },
       { type: 'trooper', x: -12, z: 43.3, y: 6, yaw: -Math.PI / 2 },
       { type: 'trooper', x: 0, z: 48, y: 6, yaw: -Math.PI / 2 },
     ],
-    lines: [[DOG, '（公開頻道）聯邦的殘兵，聽好。你們的指揮所已經淪陷。'], [DOG, '交出蒼焰的駕駛員，其他人可以活命。'], [ME, '……北邊樓頂有紅光，狙擊手。', NOW]],
-    done: [[ME, '……匝道下去，就是基地西側。']],
-  },
-  {
-    // 橋面上的干擾器（map.js 的 jamA／jamB／jamC；指揮所斷訊就是它們）：零號是修機體的，一看就認得。打掉三台＋兩台守著的無人機
-    //   繞過第一台燒毀的車、到南側車道（跟 J2 同一條路）才開始；三台都在這裡往東 15 m 內，一台架在翻倒的貨櫃頂上，一台躲在護欄和第二個貨櫃中間
-    id: 'J3', ch: 4, obj: '往匝道走', fight: '炸掉干擾器',
-    route: [[-30.75, 30], [-30.75, 41, 6], [-27, 46.1, 6], [-21.35, 46.2, 6], [-21.3, 43.2, 6]], guide: [-19.5, 41.3, 6],
-    trigger: (p) => p.y > 4 && p.x > -22.1 && p.z < 43.3,
-    targets: ['jamA', 'jamB', 'jamC'], tgName: '干擾器',
-    enemies: [
+    op('確認車隊位置',[go('由逃生梯上橋',[-30.75,41,6],[[-30.75,30]],{event:'convoy'})])),
+  phase('J3', 4, '替車隊開通出口', [-19.5,41.3,6], [
       { type: 'drone', x: -6, z: 45, y: 10 },
       { type: 'drone', x: -11, z: 47.5, y: 11 },
     ],
-    lines: [[ME, '……等等。這幾台箱子在發訊號。'], [ME, '是干擾器。難怪頻道全是雜訊。'], [ME, '打掉它們，也許接得回白鷺。']],
-    done: [[NOISE, '（雜訊）……零……號……聽……', NOW], [ME, '白鷺？……訊號太弱了。', NOW]],
-  },
-  {
-    // 干擾器一斷，他們就知道橋上有人：從匝道下面一波波上來，守住匝道口 38 秒（每 4 秒一波，從空地、倉庫穿堂出來）
-    //   守點＝匝道頂端往下看（路線跟 J2 同一段：從第三台燒毀的車西邊繞到匝道）
-    id: 'J4', ch: 4, obj: '守住匝道口', fight: '守住匝道口', route: [[-4.4, 41.3, 6], [-2.9, 42.7, 6], [-1.95, 41.2, 6]], guide: [1, 38.6, 5.4],
-    after: 'J3', wait: 2,
-    enemies: [
+    op('車隊開始移動',[use('扳開分流閘或擊破高處的干擾器',[-19.5,41.3,6],'split',[[-27,46.1,6],[-21.35,46.2,6],[-21.3,43.2,6]],{alternate:'jamC'})],'convoyRoute'),
+    {done:[[OP,'……是我，零號。他們打碎了電台。車隊已經過橋！']]}),
+  phase('J4', 4, '橋面斷裂！從南側車道撤離', [1,38.6,5.4], [
       { type: 'trooper', x: 4.5, z: 15.2, yaw: 0, alert: true },
       { type: 'trooper', x: -1.2, z: 18.5, yaw: 0, alert: true },
     ],
-    hold: {
-      t: 38, gap: 4,
-      waves: [
-        [{ type: 'trooper', x: 4.6, z: 20.2 }],
-        [{ type: 'trooper', x: 9.5, z: 16.5 }],
-        [{ type: 'drone', x: 2, z: 22, y: 9 }],
-        [{ type: 'trooper', x: 3.5, z: 22.5 }],
-        [{ type: 'officer', x: 11, z: 17.2 }],
-        [{ type: 'trooper', x: -1.2, z: 18.5 }],
-        [{ type: 'drone', x: 5, z: 18, y: 10 }],
-        [{ type: 'heavy', x: 9.5, z: 16.5 }],
-        [{ type: 'trooper', x: 4.5, z: 15.2 }, { type: 'trooper', x: 3.5, z: 22.5 }],
-      ],
-      lines: [null, null, [[EN, '無人機，從上面包過去！', NOW]], null, null, null, null, [[EN, '重裝兵上去，把他壓在橋上！', NOW]]],
-      done: [[ME, '後面沒人再上來了。', NOW]],
-    },
-    lines: [[EN, '干擾器全斷了！橋上有人！', NOW], [EN, '匝道下面的，上去堵他！', NOW], [ME, '……從匝道上來了。守住這裡。', NOW]],
-    done: [[ME, '……清掉了。下去。']],
-  },
-  {
-    // 橋面的路：樓梯口往北繞過第一台燒毀的車 → 從車和貨櫃中間的縫往南 → 沿南側護欄往東 → 繞過木箱北邊 → 匝道正中間往下
-    //（北側車道也走得通：沿北側護欄過第二台車，再從車和貨櫃中間往南）；開頭多一個樓梯下的點：人在後院時先帶回樓梯
-    id: 'J2', ch: 4, obj: '走匝道下去', fight: '清除匝道下的敵人', mark: V(10, 16.5), next: '穿過倉庫，進貨櫃場',
-    route: [[-30.75, 30], [-30.75, 41, 6], [-27, 46.1, 6], [-21.35, 46.2, 6], [-21.3, 43.2, 6], [-19.5, 41.3, 6], [-4.4, 41.3, 6], [-2.9, 42.7, 6], [-1.95, 41.2, 6], [1, 38, 5.1]], guide: [2, 25], nextRoute: [[2, 18], [6, 16.5]],
-    trigger: (p) => p.z < 27 && p.x > -2.5 && p.y < 2.5,
-    response: { delay: 7, enemies: [{ type: 'trooper', x: 1, z: 15.7, yaw: Math.PI }, { type: 'officer', x: 10, z: 16.5, yaw: Math.PI }] },
-    enemies: [
+    op('通過斷橋',[go('沿紅燈下匝道',[1,36.3,4.4],rampExit)]),{
+      after:'J3',lines:[[EN,'獵犬機已進入高架路。']],
+    }),
+  phase('J2', 4, '從匝道下到倉庫', [2,25], [
       { type: 'trooper', x: 1, z: 15.7, yaw: 0, alert: true },
       { type: 'trooper', x: 4.5, z: 20.5, yaw: 0, alert: true },
       { type: 'officer', x: -1.4, z: 16.6, yaw: 0, alert: true },
@@ -378,31 +277,15 @@ export const ENCOUNTERS = [
       { type: 'trooper', x: 5.5, z: 17.5, yaw: 0 },
       { type: 'trooper', x: 5, z: 21, yaw: 0 },
     ],
-    lines: [[EN, '西側匝道，目標出現！', NOW]],
-    done: [[OP, '……零號？零號，聽得到嗎？'], [ME, '白鷺！'], [OP, '指揮所沒了。我換到機庫的備用線路……受了點傷，死不了。'], [OP, '金鑰拿到了？'], [ME, '拿到了。隼他……'],
-      [OP, '……我知道。走吧，穿過倉庫就是貨櫃場。']],
-  },
-  {
-    // 貨櫃場的三個哨兵（還沒發現你）：獵犬機正從圍牆外走過（MECH_WALK，x > 14 就開始走，這段 x > 15.2 才開始，對白排在它後面）
-    //   三個人彼此隔 28 m 以上：一次打一個、離其他人 32 m 外開槍就不會驚動別人（巡邏的走到南邊時再打東北角那個）；被發現就叫增援
-    id: 'E0', ch: 4, obj: '穿過倉庫，進貨櫃場', fight: '摸掉哨兵', route: [[2, 18], [4, 16.5], [10, 16.5]], guide: [16.5, 16.5],
-    trigger: (p) => p.x > 15.2 && p.z > -34,
-    enemies: [
+    op('離開高架道路',[go('穿過橋底，進入倉庫',[4,16.6],[[2,25],[3.6,21]])])),
+  phase('E0', 4, '穿過貨倉', [16.5,16.5], [
       { type: 'trooper', x: 40, z: 15.4, yaw: Math.PI / 2 },
       { type: 'trooper', x: 15.6, z: -4, yaw: Math.PI, patrol: [[15.6, -4], [15.6, -20]] },
       { type: 'trooper', x: 44, z: -22, yaw: Math.PI / 2 },
     ],
-    stealth: {
-      reinforce: [{ type: 'trooper', x: 26, z: -31 }, { type: 'trooper', x: 33, z: -31 }, { type: 'officer', x: 36, z: 1 }],
-      lines: [[EN, '貨櫃場有入侵者！全員過來！', NOW], [OP, '被發現了！先收拾趕過來的人。', NOW]],
-    },
-    lines: [[OP, '貨櫃場裡還有三個哨兵，都還沒發現你。', NOW], [OP, '他們一叫，增援就會過來。一個一個摸掉。', NOW]],
-    done: [[OP, '三個都倒了。', NOW], [OP, '……他們的回報斷了，會有人來查。', NOW]],
-  },
-  {
-    id: 'E', ch: 4, obj: '穿過倉庫，進貨櫃場', fight: '清除貨櫃場', mark: V(28, 23), next: '進入基地大門', route: [[4, 16.5], [10, 16.5]], guide: [16, 16.5], nextRoute: [[21, 18.5], [28, 18.5]],
-    trigger: (p) => p.z > -24 && p.x > 13,
-    enemies: [
+    op('進入貨櫃場',[go('穿過倉庫東門',[16.5,16.5],[[6.3,16.5],[10,16.5]])]),
+    {stealth:{reinforce:[{type:'drone',x:43,z:-17,y:7}],lines:[[EN,'貨場有動靜！']]} }),
+  phase('E', 4, '趕在獵犬機之前打開基地大門', [28,18.5], [
       { type: 'trooper', x: 24, z: -10, yaw: Math.PI },
       { type: 'trooper', x: 36, z: -12, yaw: Math.PI, patrol: [[36, -12], [36, 0], [44, -8]] },
       { type: 'heavy', x: 30, z: 4, yaw: Math.PI },
@@ -414,14 +297,13 @@ export const ENCOUNTERS = [
       { type: 'trooper', x: 34, z: -2, yaw: Math.PI },
       { type: 'trooper', x: 20, z: -9, yaw: Math.PI, patrol: [[20, -9], [20, -12]] },
     ],
-    lines: [[OP, '有重裝兵，他的護甲很厚——瞄準頭。', NOW], [EN, '入侵者在貨櫃區！全員就位！', NOW]],
-    done: [[OP, '大門就在前面。進了門就是第七機庫的地面設施。']],
-  },
-  // ---------------- 第 5 章：第七機庫
-  {
-    id: 'F', ch: 5, fight: '清除地面設施', route: [[28, 19]], guide: [28, 28.5], obj: '穿過地面設施', mark: V(32, 53.5),
-    trigger: (p) => p.z > 26,
-    enemies: [
+    op('第七機庫的引道已開', G=>G.journeyState.convoyRoute==='manual'
+      ? [go('救護隊從裡面接應，穿越大門',[28,19.7],[[21,18.5]],{event:'gate'})]
+      : [use('在貨場手動解鎖大門',[18.3,7.8],'gate',[[17.2,14]]),go('從北側入口接近基地',[28,19.7],[[17.2,17.5],[21,18.5]])]),
+    { mark:V(28,23),next:'進入基地大門' }),
+
+  // 05  保險絲與電箱沿用實體道具。開機作業由載人升降台及懸空天橋接替。
+  phase('F', 5, '潛入機庫地面設施', [32,39], [
       { type: 'trooper', x: 23, z: 33, yaw: Math.PI },
       { type: 'trooper', x: 40, z: 33.5, yaw: Math.PI },
       { type: 'officer', x: 39, z: 44, yaw: -Math.PI / 2 * -1 },
@@ -431,36 +313,19 @@ export const ENCOUNTERS = [
       { type: 'trooper', x: 30, z: 34, yaw: Math.PI },
       { type: 'trooper', x: 43, z: 48, yaw: Math.PI },
     ],
-    lines: [[OP, '他們已經攻進設施了。走廊很窄——手槍比較好用（按 2）。', NOW]],
-    done: [[OP, '設施清掉了。……等等，維修架沒電。'], [OP, '他們把配電箱的保險絲拔了。沒電，艙門打不開。'], [ME, '控制室有備用的。我去拿。']],
-  },
-  {
-    // 潛行：機庫派四個人過來查看（從機庫南門進走廊，巡控制室、倉庫、營房）；被看到就叫增援。保險絲在控制室桌上
-    id: 'F2', ch: 5, obj: '去控制室拿保險絲', fight: '拿保險絲，別被發現', route: [[28, 29], [28, 33], [32, 35], [32, 43]], guide: [36, 43],
-    trigger: (p) => p.x > 34.6 && p.x < 44 && p.z > 36.5 && p.z < 51.6,
-    enemies: [
+    op('已進入維修區',[go('從入口大廳向東進入中央走廊',[32,39],[[28,28.5],[28,33],[32,34]])]),
+    {route:[[28,19],[28,29],[28,33],[32,34]]}),
+  phase('F2', 5, '取回備用保險絲', [37.9,43.8], [
       { type: 'trooper', x: 32, z: 55.5, yaw: Math.PI, patrol: [[32, 50.5], [32, 37.5]] },
       { type: 'officer', x: 31.2, z: 57.2, yaw: Math.PI, patrol: [[32, 44], [36, 43], [40.5, 41.5], [40.5, 49.5], [40.5, 41.5], [36, 43], [32, 44], [32, 50.5]] },
       { type: 'trooper', x: 32.8, z: 56.8, yaw: Math.PI, patrol: [[32, 47], [28.2, 47], [28.2, 45], [22.5, 45], [28.2, 45], [28.2, 47], [32, 47], [32, 40], [26.5, 40], [32, 40], [32, 50.5]] },
       { type: 'trooper', x: 32, z: 53.5, yaw: Math.PI, patrol: [[32, 53.5], [32, 48.5]] },
     ],
-    stealth: {
-      // 增援直接出在走廊北端（出在機庫裡的話，隔著牆走不進設施）
-      reinforce: [{ type: 'trooper', x: 32, z: 50.8, yaw: Math.PI }, { type: 'trooper', x: 31.1, z: 49.4, yaw: Math.PI }, { type: 'trooper', x: 32.9, z: 49.4, yaw: Math.PI }],
-      lines: [[EN, '設施裡有人！全員過來！'], [OP, '被發現了……打吧，零號！']],
-    },
-    pickups: [{ id: 'fuse', text: '按 E　拿保險絲', lines: [[ME, '拿到了。']] }], itemName: '保險絲',
-    lines: [[EN, '第二小隊，去設施看一下。剛才有槍聲。', NOW], [OP, '機庫那邊有人過來了。躲好，別讓他們叫人。', NOW]],
-    done: [[OP, '好。機庫門在走廊盡頭。']],
-  },
-  {
-    id: 'G1', ch: 5, fight: '阻止他們拖走蒼焰', route: [[32, 43], [32, 50]], guide: [32, 56], obj: '奪回第七機庫', mark: null,
-    trigger: (p) => p.z > 53.5,
-    alarm: true,
-    beats: [{ t: 14, lines: [[EN, '修理工進機庫了！守住發電機，別讓他碰機體！'], [OP, '他們知道你要做什麼。先斷拖吊機的電，再清守衛。']] }],
-    targets: ['tow1', 'tow2'], tgName: '發電機',
-    response: { delay: 7, enemies: [{ type: 'trooper', x: 26, z: 70, yaw: Math.PI }, { type: 'trooper', x: 54, z: 76, yaw: Math.PI }] },
-    enemies: [
+    op('維修箱已開啟',[]),{
+      route:[[32,43],[35,43]],pickups:[{id:'fuse',text:'按 E　取出保險絲',lines:[[ME,'這種型號……是我去年換的。']]}],itemName:'備用零件',
+      stealth:{reinforce:[{type:'trooper',x:32,z:54,yaw:Math.PI}],lines:[[EN,'控制室有動靜！']]},
+    }),
+  phase('G1', 5, '切斷兩座拖吊發電機', [32,56], [
       { type: 'trooper', x: 26, z: 70, yaw: Math.PI },
       { type: 'trooper', x: 40, z: 72, yaw: Math.PI },
       { type: 'trooper', x: 54, z: 76, yaw: Math.PI },
@@ -472,14 +337,12 @@ export const ENCOUNTERS = [
       { type: 'trooper', x: 32, z: 66, yaw: Math.PI },
       { type: 'trooper', x: 50, z: 82, yaw: Math.PI, patrol: [[50, 82], [54, 82]] },
     ],
-    lines: [[OP, '那就是蒼焰……他們想把它拖走！', NOW], [OP, '拖吊機靠東門那兩台發電機。打爆它們！', NOW]],
-    done: [[OP, '拖吊機停了。'], [OP, '配電箱在西側走道，保險絲裝回去就有電。']],
-  },
-  {
-    // 走道：西側走道（y 7）上的兩個配電箱裝回保險絲；對面東側走道有狙擊手，北側走道和上層平台有人守
-    id: 'G3', ch: 5, obj: '上西側走道', fight: '裝回保險絲', route: [[14, 68], [14.1, 55.2, 7]], guide: [11.3, 54.6, 7],
-    trigger: (p) => p.y > 6 && p.x < 13,
-    enemies: [
+    op('拖吊機停止', [go('進入機庫，確認蒼焰的位置',[32,56],[[35,43],[32,43],[32,50]],{r:2.8,event:'reveal'})]),{
+      alarm:true,targets:['tow1','tow2'],tgName:'拖吊機供電',
+      lines:[[EN,'牽引索固定完畢。準備拖離。'],[ME,'我認得那個聲音。絞盤在東門！']],
+      done:[[OP,'蒼焰停住了。爬上西側維修架，把供電接回去。']],
+    }),
+  phase('G3', 5, '到西側走道恢復供電', [11.3,76,7], [
       { type: 'sniper', x: 68.5, z: 99, y: 7, yaw: -Math.PI / 2, post: true },
       { type: 'officer', x: 27, z: 110.5, y: 12.4, yaw: -Math.PI * 0.75, post: true },
       { type: 'trooper', x: 25, z: 110.4, y: 7, yaw: -Math.PI / 2, post: true },
@@ -487,44 +350,19 @@ export const ENCOUNTERS = [
       { type: 'drone', x: 34, z: 86, y: 10 },
       { type: 'trooper', x: 32, z: 110.4, y: 7, yaw: Math.PI, post: true },
     ],
-    pickups: [{ id: 'panel1', text: '按 E　裝上保險絲', lines: [[ME, '南邊這個裝好了。']] }, { id: 'panel2', text: '按 E　裝上保險絲', lines: [[ME, '北邊這個裝好了。']] }], itemName: '配電箱',
-    lines: [[EN, '走道上有人！', NOW], [OP, '對面走道有狙擊手。看到紅線就蹲低。', NOW]],
-    done: [[OP, '電來了……維修架有反應了。'], [OP, '我開始跑開機檢查。']],
-  },
-  {
-    // 守點：開機檢查 40 秒，每 4 秒一波：東門進來的步兵，無人機，還有爬上對面走道（東南角平台、東側、北側走道、維修架東側）守著打的
-    //   地面的步兵找不到人會躲到西側走道底下（從上面打不到）、從南門進來的會退回設施走廊，所以一半的增援放在對面的走道上、地面的都從東門進來
-    id: 'G4', ch: 5, obj: '守住機庫', fight: '撐到開機檢查完成', guide: [11.8, 90, 7],
-    after: 'G3', wait: 3,
-    enemies: [
+    op('機庫供電恢復',[]),{
+      route:viaWest,pickups:[{id:'panel1',text:'按 E　接通主電源',lines:[[ME,'主開關接上了。']]}],itemName:'主開關',
+    }),
+  phase('G4', 5, '搭乘維修升降台', [16.5,85,7], [
       { type: 'trooper', x: 73, z: 66, yaw: -Math.PI / 2, alert: true },
       { type: 'trooper', x: 73, z: 71, yaw: -Math.PI / 2, alert: true },
       { type: 'drone', x: 72, z: 68, y: 9, alert: true },
     ],
-    hold: {
-      t: 40, gap: 4,
-      waves: [
-        [{ type: 'trooper', x: 73, z: 63, yaw: -Math.PI / 2 }],
-        [{ type: 'sniper', x: 68.6, z: 54.5, y: 7, yaw: -Math.PI / 2, post: true }],
-        [{ type: 'drone', x: 74, z: 70, y: 9 }],
-        [{ type: 'trooper', x: 73, z: 73, yaw: -Math.PI / 2 }],
-        [{ type: 'trooper', x: 60, z: 110.5, y: 7, yaw: -Math.PI * 0.75, post: true }, { type: 'trooper', x: 64, z: 110.6, y: 7, yaw: -Math.PI * 0.75, post: true }],
-        [{ type: 'drone', x: 74, z: 62, y: 10 }],
-        [{ type: 'officer', x: 74, z: 66, yaw: -Math.PI / 2 }],
-        [{ type: 'trooper', x: 48.6, z: 107, y: 12.4, yaw: -Math.PI / 2, post: true }, { type: 'trooper', x: 68.5, z: 93, y: 7, yaw: -Math.PI / 2, post: true }],
-        [{ type: 'drone', x: 73, z: 72, y: 9 }],
-      ],
-      lines: [[], [[OP, '東南角的平台上有狙擊手！', NOW]], [], [[EN, '第二隊，從東門進去！', NOW]], [[EN, '北側走道就位！', NOW]], [], [], [[OP, '快好了……再撐一下！', NOW]], []],
-      done: [[OP, '檢查完成，艙門解鎖了！', NOW]],
-    },
-    lines: [[EN, '機庫的電恢復了！他們要啟動那台機體！', NOW], [DOG, '別讓它開機。全員進機庫。', NOW], [OP, '檢查要四十秒。撐住，零號！', NOW]],
-    done: [[EN, '重裝部隊，東門突入！', NOW], [OP, '重裝兵……最後一波了，撐住！', NOW]],
-  },
-  {
-    id: 'G2', ch: 5, guide: [40, 70], obj: '擊退增援', fight: '擊退東門的增援', mark: null,
-    after: 'G4', wait: 2,
-    response: { delay: 7, enemies: [{ type: 'trooper', x: 78, z: 60, yaw: Math.PI }, { type: 'trooper', x: 78, z: 76, yaw: Math.PI }] },
-    enemies: [
+    op('抵達胸甲高度',[
+      use('啟動升降台',[16.5,85,7],'lift',[[11.5,85,7],[13.7,85,7]],{r:.9,use:.35}),
+      go('升降台上行，留在平台上',[16.5,85,12.4],[],{auto:G=>G.map.journey.docked}),
+    ]), {after:'G3', lines:[[DOG,'關閉啟動通道。那個修理工不能離開這裡。']]}),
+  phase('G2', 5, '穿過懸空廊橋，登上蒼焰', [40,96,12.4], [
       { type: 'heavy', x: 80, z: 64, yaw: -Math.PI / 2, alert: true },
       { type: 'heavy', x: 82, z: 72, yaw: -Math.PI / 2, alert: true },
       { type: 'officer', x: 86, z: 68, yaw: -Math.PI / 2, alert: true },
@@ -532,13 +370,13 @@ export const ENCOUNTERS = [
       { type: 'trooper', x: 78, z: 76, yaw: -Math.PI / 2, alert: true },
       { type: 'trooper', x: 90, z: 70, yaw: -Math.PI / 2, alert: true },
     ],
-    lines: [],
-    done: [[OP, '做得好，零號……機庫是你的了。'], [OP, '爬上維修架——駕駛艙在胸口。插上金鑰，蒼焰就是你的。']],
-  },
+    op('艙門已解鎖', () => [go('沿著燈帶穿過維修橋',[40,96,12.4],[[18.6,85,12.4],[40,85,12.4],[40,94,12.4]],{r:1.6,fallback:HATCH_ROUTE})]),{
+      after:'G4', done:[[OP,'零號，插上金鑰。換你把它帶出去了。']],
+    }),
 ];
 
 // 最後一段：從機庫地面爬到胸口平台（兩段樓梯＋走道），終點是駕駛艙前面
-export const HATCH_ROUTE = [[14, 68], [14.1, 55.2, 7], [11.3, 54.6, 7], [11.4, 94.6, 7], [14.1, 97, 7.2], [14.1, 107.5, 12.4], [14.2, 110.4, 12.4], [20, 110.5, 12.4], [31.5, 110.5, 12.4], [31.5, 98.3, 12.4], [38, 98.3, 12.4]];
+export const HATCH_ROUTE = [[14, 68], [14.1, 54.28, 7], [11.3, 54.6, 7], [11.4, 94.6, 7], [14.1, 97, 7.2], [14.1, 107.5, 12.4], [14.2, 110.4, 12.4], [20, 110.5, 12.4], [31.5, 110.5, 12.4], [31.5, 98.3, 12.4], [38, 98.3, 12.4]];
 
 // ---------------- 第 6 章：開蒼焰（mech6.js）
 // 前半在基地裡打四波；第四波的黑犬打到剩四成就飛過東牆逃進市區，後半在市區追他（再四波，最後一波跟他單挑）
@@ -562,10 +400,16 @@ export const MECH6 = {
     { title: '獵犬先遣隊', sub: '敵機 ×4　直升機 ×3', music: 4, lines: [[EN, '機庫東門有動靜……那是聯邦的試驗機！', NOW], [DOG, '慌什麼。獵犬隊，把它圍起來。']],
       reinforce: [['grunt', 96, 28]],
       list: [['grunt', 96, 28], ['grunt', 100, -40], ['grunt', 121, 10, 28], ['heli', 105, -90, 45], ['heli', 30, -70, 45], ['heli', 90, 100, 55]] },
-    { title: '空中增援', sub: '敵機 ×4　直升機 ×2　戰機 ×2', music: 5, lines: [[DOG, '一台而已。直升機、戰機，一起上。', NOW], [OP, '天上也有。右鍵按住掃過去，一次鎖好幾台。']],
-      reinforce: [['grunt', 80, -5]],
-      list: [['grunt', 121, -70, 28], ['grunt', 80, -5], ['grunt', 70, -100], ['heli', 110, 60, 50], ['heli', 40, -100, 45], ['jet'], ['jet']] },
-    { title: '重裝部隊', sub: '重裝機 ×1　敵機 ×4　直升機 ×2', music: 5, lines: [[EN, '重裝機到位，從南邊樓頂壓制！', NOW], [OP, '重裝機開火時按 F 展開防護罩，趁它收砲反擊。']],
+    // 走過的市場與封鎖線仍在場內。以機體高度折返，讓居民從地下通道撤走。
+    { go: [-80, -46, 32], cp: [-80, -46, Math.PI], obj: '返回市場，截斷空襲', hint: '越過屋頂，尋找修車行旁的廣場',
+      talk: [[OP, '救護頻道又響了。市場地下道還有人，出口被堵住了。'], [ME, '我認得那條路。白鷺，叫他們留在地下。']],
+      title: '市場上空', sub: '敵機 ×4　直升機 ×2　戰機 ×2', music: 5,
+      lines: [[DOG, '修車工，還想回你的小店？', NOW], [ME, '幾個鐘頭前，我還躲在那塊招牌底下。']],
+      reinforce: [['grunt', -55, -42]],
+      list: [['grunt', -90, -121, 34], ['grunt', -55, -42], ['grunt', -80, -8], ['heli', -110, 30, 52], ['heli', -25, -100, 45], ['jet'], ['jet']] },
+    { go: [16, -40, 37], cp: [16, -40, Math.PI / 2], obj: '沿商店街向東突破',
+      talk: [[OP, '最後一批人已經出來了！東側的重裝部隊在往機庫靠。'], [ME, '看見了。就在剛才那條封鎖線上。']],
+      title: '重裝部隊', sub: '重裝機 ×1　敵機 ×4　直升機 ×2', music: 5, lines: [[EN, '重裝機到位，從南邊樓頂壓制！', NOW], [OP, '重裝機開火時按 F 展開防護罩，趁它收砲反擊。']],
       reinforce: [['grunt', 86, -62]],
       list: [['heavy', 60, -121, 34], ['grunt', 96, 50], ['grunt', 86, -62], ['grunt', 121, 50, 28], ['heli', 70, -105, 45], ['heli', 115, 95, 60]] },
     { title: '黑犬', sub: 'BLACK DOG　王牌機', music: 6, boss: { ap: 1.8, flee: 0.4 }, lines: [[DOG, '……夠了。我親自來。', NOW], [DOG, '零號，是吧。隼把金鑰交給了一個修理工。'], [ME, '他交給了我。這就夠了。']],
@@ -617,10 +461,10 @@ export const MECH6 = {
 };
 
 export const LINES = {
-  start: [[OP, '零號，聽得到嗎？先別出巷子。'], [EN, '南區清查完畢。各隊往北推，逐戶搜。'], [OP, '他們正在掃街。第七機庫還沒失守，沿後巷往北走。']],
-  ch2: [[OP, '零號，前面就是他們的封鎖線。'], [OP, '你只有一把長槍一把手槍，別跟他們硬拚。'], [OP, '走對面那間工廠，從裡面繞到檢查哨旁邊。']],
-  ch3: [[OP, '這裡是北區住宅，昨晚被炸得最慘。'], [EN, '……各小隊注意，目標是聯邦試驗機的駕駛員，人在北區。'], [EN, '找到他。上面要活的。'], [OP, '……他們也在找隼。快，零號。']],
-  ch4: [[OP, '逃生梯上去是高架道路。先看樓頂，再出去。'], [EN, '找到聯邦指揮所了。突入！'], [OP, '零號，別回頭。把金鑰帶到機庫——'], [NOISE, '（槍聲、雜訊）……訊號中斷……'], [ME, '白鷺？……白鷺！']],
+  start: [[OP,'零號，聽得到嗎？修車行還在嗎？'],[ME,'前面塌了。我從後巷過去。'],[OP,'獵犬在逐戶搜。從店裡穿過去，別讓巡邏隊看見。']],
+  ch2: [[OP,'你面前有三條路。工廠能接通備用電源，商場能繞過檢查哨。'],[ME,'街上還有一台裝甲車。我也可以直接開過去。']],
+  ch3: [[OP,'山上的臨時站有昨夜的轉院名冊。北野的接駁車停在通廊盡頭。'],[EN,'各隊注意，聯邦試驗機的駕駛員還在北區。上面要活的。']],
+  ch4: [[OP, '接應隊上了高架。從逃生梯追上去。'], [EN, '找到聯邦指揮所了。突入！'], [OP, '零號，別回頭。把金鑰帶到機庫——'], [NOISE, '（槍聲、雜訊）……訊號中斷……'], [ME, '白鷺？……白鷺！']],
   ch5: [[OP, '大門後面就是第七機庫。'], [OP, '他們已經打進去了……快，零號。'], [OP, '金鑰收好。那是隼交給你的。']],
   mech: [[OP, '……停下。別動。', NOW], [OP, '圍牆外面，那是獵犬機。它的感測器掃過來了。', NOW], [OP, '……它往北走了。繼續前進。', NOW]],
   hatch: [[OP, '駕駛艙開了。金鑰插右手邊，轉到底——進去吧，零號。']],

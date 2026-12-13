@@ -78,7 +78,10 @@ test('mech event queue respects seven or nine live units while death events stay
   }
 });
 test('all three campaigns have finite authored reinforcements and leave infiltration objectives optional', () => {
-  assert.equal(ENCOUNTERS.flatMap(e => e.response?.enemies || []).length, 12);
+  // The prequel now uses resident patrols, alarm responses and story-triggered pursuers.
+  assert.equal(ENCOUNTERS.flatMap(e => e.response?.enemies || []).length, 0);
+  assert.equal(ENCOUNTERS.flatMap(e => e.stealth?.reinforce || []).length, 6);
+  assert.deepEqual(ENCOUNTERS.filter(e=>e.after).map(e=>[e.id,e.enemies.length]), [['D3',6],['I2',5],['J4',2],['G4',3],['G2',6]]);
   assert.equal(LAST.flatMap(e => e.response?.enemies || []).length, 19);
   assert.equal(MECH6.waves.flatMap(w => w.reinforce || []).length, 8);
   assert.equal(Object.values(MECH_CONFIGS).flatMap(c => c.waves).flatMap(w => w.reinforce).length, 22);

@@ -11,6 +11,7 @@ import { KOBE_RELIEF, kobeCityHeight } from '../kobe-relief.mjs';
 import { kobeHarborScenery, harborWindow } from '../kobe-harbor.mjs';
 import { ENCOUNTERS, RELAY_CUSTOMS, RELAY_RESTORE } from './script.js';
 import { createConvoy } from './convoy.js';
+import { portJourney } from './port-journey.mjs';
 import { kitanoBuilder, kitanoSignMaterial, kitanoSignUV } from '../kobe-kitano.js';
 import { kitanoGardenMaterial } from '../kobe-garden.mjs';
 import { kitanoHeritageMaterial } from '../kobe-heritage.mjs';
@@ -1450,6 +1451,9 @@ export function buildMap(scene, mats, solid, PL, A, world) {
   M.baseTriangles=M.totalTriangles-M.kitano.triangles-M.kitanoConnector.triangles;
   contactAtlas.bake(solid.list);
   ground.userData.bakeContacts=contactAtlas.bake;
+  // 沿用最近三盞燈的配置，照亮吊具和修船棚入口。
+  M.lights.push({p:V(4,21.5,10.8),c:0xffcc8e,i:215,d:20},{p:V(12,29.5,10.8),c:0xcfefff,i:168,d:17});
+  M.journey=portJourney(scene,solid,mats);
   scene.userData.lastlineLayout = M.layout;
   return M;
 }

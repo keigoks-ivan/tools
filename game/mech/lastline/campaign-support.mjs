@@ -1,6 +1,6 @@
 const footRewards = [
   'alarm', 'permit', 'engineer', 'evidence', 'medics', 'medicine', 'manifest', 'power',
-  'relay', 'frequency', 'auth', 'crane', 'cooling', 'boot', 'crew',
+  'relay', 'frequency', 'auth', 'crane', 'cooling', 'boot', 'crew', 'decoy',
 ];
 const vehicleRewards = [
   'oxygen-reserve', 'safe-cargo', 'channel-warning', 'quiet-channel', 'ground-crew', 'shuttle-tools',
@@ -51,6 +51,12 @@ export function applyEscortSupport(config, support) {
     const W = waves[1];
     waves[1] = { ...W, reinforce: W.reinforce.slice(0, -1) };
     addRadio(waves, 1, '白鷺', '海關警報斷線了。貨櫃場的第二支增援還沒收到呼叫。');
+  }
+
+  if (config.chapter === 4 && support.decoy) {
+    const W = waves[1];
+    waves[1] = { ...W, reinforce: W.reinforce.slice(0, -1) };
+    addRadio(waves, 1, '米拉', '裝甲車引走的那隊還沒跟上，貨櫃場少了一組追兵。');
   }
 
   if (config.chapter === 5) {

@@ -14,10 +14,13 @@ export class HillsideFront extends BattleLine {
   begin() {
     const {sec}=this.enc, start=this.C.cp;
     const x=start?.x??-550,z=start?.z??10;
-    this.integrity=start?.integrity??3;
+    this.route=start?.groundRoute??this.C.groundRoute;
+    this.capacity=this.route==='ridge'?4:3;
+    this.integrity=start?.integrity??this.capacity;
     this.wing=this.unit('ally',x-10,z-16,true);
     this.tanks=[this.unit('tank',x+9,z+13,true),this.unit('tank',x-18,z+21,true)];
-    this.site.reset(sec);
+    if(this.route==='road')this.tanks.push(this.unit('tank',x-30,z+14,true));
+    this.site.reset(sec,this.route);
     for(let i=0;i<sec;i++)for(let j=0;j<2;j++)this.site.signal(i,j,true);
     this.startLine(sec);
   }
@@ -33,9 +36,13 @@ export class HillsideFront extends BattleLine {
     const [road,path]=this.posts;
     this.order(this.tanks[0],[road.x-10,road.z+6]);
     this.order(this.tanks[1],[path.x-10,path.z-5]);
+    if(this.tanks[2])this.order(this.tanks[2],[road.x-29,road.z-7]);
     this.order(this.wing,[path.x-40,path.z+4]);
     this.marker=null;
-    if(!sec)this.deploy(road);
+    if(!sec){
+      this.deploy(this.route==='ridge'?path:road);
+      if(this.route)this.C.lines([['山麓救援隊',this.route==='ridge'?'居民已上車。醫療組走診所山道，車隊多一格耐久。':'公路打通了。第三輛戰車跟著你們上山。']],true,3);
+    }
     else this.C.say(this.line.name,sec===3?'守住北側水塔，纜車就能送來醫療組':'先靠近任一翼接防，斑鳩掩護另一翼',3,'cy');
   }
   deploy(post) {
@@ -158,8 +165,8 @@ export class HillsideFront extends BattleLine {
     if(live.length)return;
     const sec=this.enc.sec+1;
     if(sec===4&&this.leadPost===1&&!this.posts[1].cut){
-      const repaired=this.integrity<3;
-      this.integrity=Math.min(3,this.integrity+1);
+      const repaired=this.integrity<(this.capacity??3);
+      this.integrity=Math.min(this.capacity??3,this.integrity+1);
       this.C.lines([['醫療組',repaired?'纜車已到站，傷員由我們接手。車隊耐久恢復一格。':'醫療組到站，所有救護車都已通過。']],true,3);
     }
     this.resupply(2100);this.site.advance(sec);
@@ -168,7 +175,7 @@ export class HillsideFront extends BattleLine {
       this.C.say('敵軍撤退','最後一段已安全，去隧道口接應救護車',3,'gr');
     }else{
       const [x,z]=this.line.posts[0];
-      this.setCheckpoint(sec,x-16,z,Math.PI/2,{integrity:this.integrity});
+      this.setCheckpoint(sec,x-16,z,Math.PI/2,{integrity:this.integrity,...(this.route?{groundRoute:this.route}:{})});
       this.C.lines([[TANKS,'這一段守住了。讓救護車先走，我們到下一翼接防。']],true,2.3);
       this.startLine(sec);
     }
@@ -196,7 +203,7 @@ export class HillsideFront extends BattleLine {
     if(this.phase==='deploy')return {title:this.line.name+'・選擇防區',hint:this.enc.sec===3?'到北側水塔接防並守住不讓敵軍越線，車隊耐久可回復一格':'靠近任一翼燈號，斑鳩會帶戰車守另一翼'};
     if(this.phase!=='line')return null;
     const threat=this.posts.find(p=>p.breached);
-    return {title:(this.enc.sec+1)+'/6　'+this.line.name+'　車隊 '+this.integrity+'/3',
+    return {title:(this.enc.sec+1)+'/6　'+this.line.name+'　車隊 '+this.integrity+'/'+(this.capacity??3),
       hint:threat?threat.name+'已破，攔下標記敵機':this.enc.sec===3&&this.leadPost===1&&!this.posts[1].cut?'纜車載著醫療組，別讓敵機越過北側水塔':
         this.enc.sec===1&&(this.echelon===1||this.echelon===2)?'敵機穿過商店街，攔截轉角來敵':WAVES[this.echelon]+'　守住公路和山側'};
   }

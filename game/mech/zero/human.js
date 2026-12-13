@@ -401,6 +401,7 @@ export class Soldier {
     }]));
     this.gait = { angle:0, travel:0, active:[], aim:0, settling:0, moving:false, mix:0, stride:1, support:.575 };
     this.turn = null; this.supportBias = 0;
+    this.glanceK = this.restK = this.signalK = 0;
     this.hipOffset = new THREE.Vector3();
     this.hipDrop = 0; this.footBlend = 0; this.captureGait = 0;
     this.lastFootOrigin = new THREE.Vector3();
@@ -481,6 +482,10 @@ export class Soldier {
     const cal = this.cal, sc = this.root.scale.x;
     const sp = Math.hypot(this.vel.x,this.vel.z)/sc;
     const wRun = this._locomotion(dt,sp);
+    const resting = !far && sp<.3 && !this.turn && this.mode==='patrol' && this.reloadT<0;
+    this.restK = damp(this.restK,resting ? this.rest||0 : 0,6,dt);
+    this.glanceK = damp(this.glanceK,resting ? this.glance||0 : 0,9,dt);
+    this.signalK = damp(this.signalK,resting ? this.signal||0 : 0,resting?12:20,dt);
     if (this.reloadT >= 0) { this.reloadT += dt; if (this.reloadT > 1.6) this.reloadT = -1; }
     if (this.hitAction) {
       this.hitT += dt; const duration = this.hitAction.getClip().duration;
@@ -537,7 +542,7 @@ export class Soldier {
     const pitch = clamp(this.aimPitch, -0.9, 0.9) * (0.4 + 0.6 * this.aimW);
     const brace = this.weapon ? .064 + .066*this.aimW + .12*this.runW : 0;
     const lean = brace + .017*this.bounce + this.recoil*.048;
-    const roll = this.bank + this.sway*(.035-.025*this.aimW);
+    const roll = this.bank + this.restK*.024 + this.sway*(.035-.025*this.aimW);
     const bodyRight = _b.set(-Math.cos(this.bodyYaw), 0, Math.sin(this.bodyYaw));
     const forward = _c.set(Math.sin(this.bodyYaw),0,Math.cos(this.bodyYaw));
     _q.setFromAxisAngle(bodyRight,-lean).multiply(_q2.setFromAxisAngle(forward,-roll));
@@ -571,7 +576,7 @@ export class Soldier {
     if (this.weapon) this._placeWeapon(dt, far);
     if (far) return;
     // ---- 頭看向瞄準方向
-    const gaze = this.bodyYaw + clamp(wrap(this.aimYaw-this.bodyYaw),-1.65,1.65);
+    const gaze = this.bodyYaw + clamp(wrap(this.aimYaw-this.bodyYaw)+this.glanceK,-1.65,1.65);
     const ad = _d.set(Math.sin(gaze) * Math.cos(this.aimPitch), Math.sin(this.aimPitch), Math.cos(gaze) * Math.cos(this.aimPitch));
     const hf = _e.copy(cal.headFwd).applyQuaternion(B.Head.getWorldQuaternion(_q3)).normalize();
     _q.setFromUnitVectors(hf, ad); _q.slerp(_q2.identity(), 0.3);
@@ -954,7 +959,7 @@ export class Soldier {
                  - (feet.Left.planted ? 0 : Math.sin(feet.Left.progress*Math.PI));
     const exchange = braced ? -Math.sin(Math.PI*2*(this.phase+.068)) : weight;
     this.supportBias = damp(this.supportBias,exchange,34,dt);
-    const shift = this.supportBias*(braced ? .037 : this.turn ? .081 : .040)*sc;
+    const shift = (this.restK*.034 + this.supportBias*(braced ? .037 : this.turn ? .081 : .040))*sc;
     const center = footGoal.addVectors(feet.Left.ankle,feet.Right.ankle).multiplyScalar(.5).sub(this.pos);
     const balance = braced ? .52 : .42, limit = .095*sc;
     center.set(clamp(center.x*balance,-limit,limit)+cos*shift,0,clamp(center.z*balance,-limit,limit)-sin*shift);
@@ -1048,6 +1053,16 @@ export class Soldier {
     rightPole.copy(gripRight).addScaledVector(DOWN,sc).addScaledVector(gunRight, (.32 + .245*this.aimW + .14*recover) * sc);
     leftPole.copy(gripLeft).addScaledVector(DOWN,sc).addScaledVector(gunRight, -(.22 + .16*this.aimW - .09*recover) * sc);
     ik2(B.RightArm, B.RightForeArm, B.RightHand, gripRight, rightPole);
+    if (this.signalK>.002) {
+      // 交班時向同伴抬手示意，肩、手肘和指尖一起放鬆。
+      const k=this.signalK;
+      B.LeftArm.getWorldPosition(_a).addScaledVector(gunRight,-.19*sc);
+      _a.x+=Math.sin(this.bodyYaw)*sc*.31;_a.z+=Math.cos(this.bodyYaw)*sc*.31;
+      _a.y+=.08*sc;
+      gripLeft.lerp(_a,k);
+      leftPole.addScaledVector(gunRight,-.21*sc*k);
+      leftCurl*=1-.87*k;
+    }
     ik2(B.LeftArm, B.LeftForeArm, B.LeftHand, gripLeft, leftPole);
     // 手型：握把（右）／托護木（左）
     gunForward.set(0, 0, 1).applyQuaternion(this._wq); gunUp.set(0, 1, 0).applyQuaternion(this._wq);

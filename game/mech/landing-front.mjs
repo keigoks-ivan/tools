@@ -34,6 +34,7 @@ export class LandingFront extends BattleLine {
 
   prepare() {
     this.site=this.C.world.landingSite;
+    this.groundRoute=this.C.cp?.groundRoute??this.C.groundRoute;
     this.site.doors.reset(this.secured);
     this.site.fleetReleased=this.ashore;
     this.site.fleetRun=this.ashore?1:0;
@@ -44,8 +45,11 @@ export class LandingFront extends BattleLine {
       this.travel=LANDING.travel; this.lower=1;
       this.site.setPose(1,1);
     } else {
-      this.phase='inbound';
-      this.site.setPose(0,0);
+      this.phase=this.groundRoute?'ready':'inbound';
+      // The landing party has already brought this very same ship ashore.
+      if(this.groundRoute){
+        this.travel=LANDING.travel;this.lower=1;this.site.setPose(1,1);
+      }else this.site.setPose(0,0);
       this.carryPilot();
       this.deployAllies(0);
     }
@@ -128,11 +132,12 @@ export class LandingFront extends BattleLine {
     const pair=checkpoint>=3?[[restored.x-12,restored.z-12],[restored.x+12,restored.z-12]]
       :checkpoint===2?[[54,-45],[52,48]]
       :checkpoint===1?[[-159,-46],[-175,51]]
+      :this.groundRoute?[[-308,-14],[-310,13]]
         :[[this.site.ship.position.x-21,this.leftWingPilot?0:-12],[this.site.ship.position.x-21,12]];
     this.ikaru=this.unit('ally',...pair[0],true,'blue',{name:this.leftWingPilot?'蒼焰':'斑鳩',tanks:true});
     this.hayabusa=this.unit('ally',...pair[1],true,'blue',{name:'白隼',aggressors:true});
     for(const [i,a] of this.allies.entries()) {
-      if(!checkpoint)a.pos.y=LANDING.deck+this.site.ship.position.y;
+      if(!checkpoint&&!this.groundRoute)a.pos.y=LANDING.deck+this.site.ship.position.y;
       a.ap=a.maxAP=6000;
       a.weapon={...a.weapon,speed:26,cool:i===0?1.34:1.17,damage:i===0?390:300};
       a.cool=.35+i*.19;
@@ -164,7 +169,10 @@ export class LandingFront extends BattleLine {
     this.shoreCannon=cannon;
     this.order(guard,[-250,20],[-246,38]);
     this.order(tank,[-219,61],[-226,60]);
-    C.say('神戶外港・登陸','斑鳩、白隼，與蒼焰同艇進場',3,'cy');
+    if(this.groundRoute){
+      this.ashore=true;
+      this.enterBeach();
+    }else C.say('神戶外港・登陸','斑鳩、白隼，與蒼焰同艇進場',3,'cy');
   }
 
   waypoint(x,z) {
@@ -176,9 +184,10 @@ export class LandingFront extends BattleLine {
     this.phase='beach';
     this.waypoint(-203,-1);
     this.ikaru.mech.motion.signalAdvance();
-    this.order(this.ikaru,[-324,-14],[-274,-21],[-230,-16]);
-    this.order(this.hayabusa,[-324,13],[-268,24],[-230,18]);
-    this.C.say('第一波・跳板放下','穿過濕灘，擊破岸防火力',2.6,'cy');
+    // When the squad has seen the flyover, the two mechs are already on the sand.
+    this.order(this.ikaru,...(this.groundRoute?[]:[[-324,-14]]),[-274,-21],[-230,-16]);
+    this.order(this.hayabusa,...(this.groundRoute?[]:[[-324,13]]),[-268,24],[-230,18]);
+    this.C.say(this.groundRoute?'第一波・接應先遣隊':'第一波・跳板放下','穿過濕灘，擊破岸防火力',2.6,'cy');
     this.C.lines([['三號艇','我看得到你們的跳板。岸砲還在，我這一列靠不進去。'],['斑鳩','蒼焰，左前方那台重裝機。讓後面的艇也能上岸。']],true,2.7);
   }
 
@@ -214,7 +223,7 @@ export class LandingFront extends BattleLine {
   checkpoint(sec,x,z) {
     const C=this.C;
     if(C.cp?.sec===sec)return;
-    C.cp={sec,x,z,yaw:Math.PI/2,lane:this.lane,stats:{...C.stats},used:0};
+    C.cp={sec,x,z,yaw:Math.PI/2,groundRoute:this.groundRoute,lane:this.lane,stats:{...C.stats},used:0};
     C.player.ap=Math.min(C.player.apMax,C.player.ap+1850);
     C.rifle.ammo=C.rifle.mag; C.rifle.reload=-1;
     C.note('檢查點・重整彈藥','gr');
@@ -263,15 +272,28 @@ export class LandingFront extends BattleLine {
     }
     this.order(this.ikaru,[-187,-31],[-129,-55],[-75,-61],[-13,-61]);
     this.order(this.hayabusa,[-188,29],[-126,55],[-75,63],[-10,63]);
-    const north=this.unit('brawler',-16,-61,false,'seawall');
+    const open=this.groundRoute;
+    const north=open==='left'?null:this.unit('brawler',-16,-61,false,'seawall');
     const northSupport=this.unit('grunt',9,-78,false,'seawall');
-    const south=this.unit('tank',-16,63,false,'seawall');
+    const south=open==='right'?null:this.unit('tank',-16,63,false,'seawall');
     const southSupport=this.unit('tank',21,62,false,'seawall');
-    north.entity.label='左側反擊機'; south.entity.label='右側岸防戰車';
-    north.entity.ap=north.entity.apMax=3850; south.entity.ap=south.entity.apMax=2550;
-    this.order(north,[-27,-61],[-62,-61]);this.order(northSupport,[-19,-62]);
-    this.order(south,[-25,63]);this.order(southSupport,[4,64]);
-    this.wallGuards={left:[north,northSupport],right:[south,southSupport]};
+    if(north){
+      north.entity.label='左側反擊機';north.entity.ap=north.entity.apMax=3850;
+      this.order(north,[-27,-61],[-62,-61]);
+    }
+    if(south){
+      south.entity.label='右側岸防戰車';south.entity.ap=south.entity.apMax=2550;
+      this.order(south,[-25,63]);
+    }
+    this.order(northSupport,[-19,-62]);this.order(southSupport,[4,64]);
+    this.wallGuards={left:[north,northSupport].filter(Boolean),right:[south,southSupport].filter(Boolean)};
+    if(open){
+      const side=open==='left'?'左側北閘':'右側南閘';
+      this.wallMarkers[open==='left'?0:1].name=side+'・先遣隊通道';
+      this.C.say('第三波・'+side+'已開放','守軍只剩一台，仍可改走另一翼',3,'cy');
+      this.C.lines([['先遣隊',side+'已經交給你們了。注意門口的守軍！']],true,3.2);
+      return;
+    }
     this.C.say('第三波・兩翼破口',this.leftWingPilot?'擊退左側攔截機，替後方登陸艇打開左翼通道':'左側是攔截機，右側是戰車。選一側打穿海堤',3,'cy');
     this.C.lines([[COMMAND,this.leftWingPilot?'斑鳩，左側缺口交給你。蒼焰跟你走，白隼從右側壓上。堤內會合。':'斑鳩從左側攔截機那邊走，白隼去對付右側的戰車。蒼焰，選一側跟上。']],true,3.2);
   }
@@ -359,7 +381,7 @@ export class LandingFront extends BattleLine {
     this.armor.weapon={...this.armor.weapon,speed:23};
   }
   saveBase(sec,x,z,commandDuel=false) {
-    this.setCheckpoint(sec,x,z,0,{lane:this.lane,approach:this.approach,secured:[...this.secured],commandDuel});
+    this.setCheckpoint(sec,x,z,0,{groundRoute:this.groundRoute,lane:this.lane,approach:this.approach,secured:[...this.secured],commandDuel});
   }
   advanceLink(p) {
     const [road,crane,gate]=BREAK_IN;
@@ -532,6 +554,7 @@ export class LandingFront extends BattleLine {
     if(this.phase==='beach')return {title:'為第二列登陸艇開路',hint:this.site.fleetReleased?'艇隊正在靠岸，清除灘頭守軍':(this.leftWingPilot?'擊破肩砲或重裝機，讓艇隊駛入':'擊破左前方的岸防重裝機，讓艇隊駛入')};
     if(this.phase==='beachCounter')return {title:'灘岸反擊',hint:'擊退第二線的預備隊，往海堤靠近'};
     if(this.phase==='seawall'&&this.leftWingPilot)return {title:'打開左翼通道',hint:'擊破左側攔截機，與蒼焰穿過缺口'};
+    if(this.phase==='seawall'&&this.groundRoute)return {title:this.groundRoute==='left'?'左側北閘已開放':'右側南閘已開放',hint:'先遣隊已清出通道，擊退守軍後穿越海堤'};
     if(this.phase==='seawall')return {title:'選一側突破海堤',hint:'左側攔截機　／　右側岸防戰車'};
     if(this.phase==='crossing')return {title:'海堤內側反擊',hint:'清掉缺口後方的預備隊'};
     if(this.phase==='yard')return {title:'攻入外港裝卸區',hint:'擊破鐵獒的前衛再往前推'};

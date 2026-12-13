@@ -2,7 +2,7 @@
 export function cleanupTargets(active, player) {
   const targets = [];
   for (const a of active) {
-    if (a.E.operation?.bypass || a.E.stealth && !a.spotted) continue;
+    if (a.E.operation?.bypass || a.E.operation?.breakthrough || a.E.stealth && !a.spotted) continue;
     const left = a.list.filter(e => !e.dead);
     if (!left.length || left.length > 2) continue;
     for (const e of left) {

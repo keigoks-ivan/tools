@@ -8,7 +8,7 @@ export function createConvoy(scene) {
     new THREE.MeshStandardMaterial({ color: 0xc4c9bd, roughness: 0.72, metalness: 0.25 }),
     new THREE.MeshStandardMaterial({ color: 0x253339, roughness: 0.6, metalness: 0.65 }),
     new THREE.MeshStandardMaterial({ color: 0x101719, roughness: 0.94 }),
-    new THREE.MeshStandardMaterial({ color: 0x1b3947, roughness: 0.15, metalness: 0.56 }),
+    new THREE.MeshStandardMaterial({ color: 0x24465b, roughness: 0.12, metalness: 0.46, envMapIntensity: 1.35 }),
     new THREE.MeshStandardMaterial({ color: 0xb33728, roughness: 0.64, metalness: 0.2 }),
     new THREE.MeshStandardMaterial({ color: 0xffd394, emissive: 0xe6ab57, emissiveIntensity: 1.25, roughness: 0.4 }),
   ];
@@ -19,6 +19,8 @@ export function createConvoy(scene) {
     parts[m].push(g);
   };
   const box = (w, h, d, m, x, y, z, rx = 0, ry = 0) => add(new THREE.BoxGeometry(w, h, d), m, x, y, z, rx, ry);
+  // 車身貼片只保留朝外一面。輪圈內側被輪胎遮住，不必重畫實心圓柱。
+  const panel = (w,h,m,x,y,z,ry=Math.PI) => add(new THREE.PlaneGeometry(w,h),m,x,y,z,0,ry);
   const round = (w, h, d, m, x, y, z) => add(new RoundedBoxGeometry(w, h, d, 1, 0.14), m, x, y, z);
   // 輪拱、斜切車頭與設備艙，輪廓不依靠一個大方塊。
   round(3.9, 2.9, 6.8, 0, 0, 2.5, -1.5);
@@ -50,9 +52,13 @@ export function createConvoy(scene) {
     box(0.32, 0.04, 0.06, 1, s * 2.07, 2.97, 4.72);
     box(0.06, 0.27, 6.2, 4, s * 1.97, 1.97, -1.5);
     for (const z of [-3.25, -1.25, 3.7]) {
-      add(new THREE.CylinderGeometry(0.78, 0.78, 0.52, 12), 2, s * 1.8, 0.83, z, 0, 0, Math.PI / 2);
-      add(new THREE.CylinderGeometry(0.42, 0.42, 0.56, 12), 1, s * 1.83, 0.83, z, 0, 0, Math.PI / 2);
-      add(new THREE.CylinderGeometry(0.17, 0.17, 0.59, 8), 0, s * 1.85, 0.83, z, 0, 0, Math.PI / 2);
+      add(new THREE.CylinderGeometry(.78,.78,.52,14,1,true),2,s*1.8,.8,z,0,0,Math.PI/2);
+      const face=s*Math.PI/2;
+      add(new THREE.RingGeometry(.45,.78,14),2,s*2.06,.8,z,0,face);
+      add(new THREE.RingGeometry(.34,.45,14),0,s*2.068,.8,z,0,face);
+      add(new THREE.CircleGeometry(.34,12),1,s*2.072,.8,z,0,face);
+      add(new THREE.CircleGeometry(.16,8),0,s*2.076,.8,z,0,face);
+      for(let j=0;j<6;j++)panel(.057,.057,0,s*2.079,.8+.25*Math.cos(j*Math.PI/3),z+.25*Math.sin(j*Math.PI/3),face);
       box(0.5, 0.22, 1.95, 0, s * 1.77, 1.58, z);
     }
     for (const z of [-3.4, -1.8, -0.2]) {
@@ -81,6 +87,27 @@ export function createConvoy(scene) {
   box(0.055, 2.5, 0.05, 1, 0, 2.45, -4.98);
   box(3.48, 0.13, 0.36, 1, 0, 1.2, -5.13);
   for (const x of [-1.65, 1.65]) for (const y of [1.65, 2.9]) box(0.12, 0.28, 0.08, 1, x, y, -4.98);
+  for(const s of [-1,1]){
+    const x=s*.81;
+    panel(1.51,2.35,1,x,2.51,-4.905);
+    panel(1.42,2.27,0,x,2.51,-4.912);
+    panel(1.24,.89,2,x,3.08,-4.92);
+    panel(1.126,.79,3,x,3.08,-4.929);
+    panel(1.12,.037,0,x,3.36,-4.936);
+    panel(1.12,.055,1,x,2.95,-4.938);
+    panel(1.42,.19,4,x,2.41,-4.923);
+    panel(.57,.17,4,x,1.89,-4.925);
+    panel(.17,.57,4,x,1.89,-4.926);
+    panel(.29,.085,1,s*.24,2.21,-4.93);
+    panel(.24,.048,0,s*.24,2.22,-4.939);
+    panel(.19,1.69,1,s*1.72,2.56,-4.927);
+    for(const y of [1.94,2.18,3.31])panel(.12,.16,y===2.18?5:4,s*1.72,y,-4.936);
+    panel(.34,.09,5,s*1.45,1.56,-4.995);
+    panel(.45,.095,0,s*1.03,1.18,-5.314);
+    for(const z of [-3.4,-1.8,-.2])panel(1.1,.047,0,s*2.04,3.35,z,s*Math.PI/2);
+  }
+  panel(.78,.22,0,0,.94,-5.357);
+  panel(1.6,.08,4,0,3.81,-4.906);
   const geometries = parts.map(p => { const g = mergeGeometries(p); p.forEach(a => a.dispose()); return g; });
   const trucks = [0, 1].map(() => {
     const root = new THREE.Group();

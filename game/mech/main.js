@@ -237,16 +237,32 @@ async function game() {
   }
 
   // ---------------------------------------------------------------- 戰鬥
-  let combat = null, stageNo = 1;
+  let combat = null, stageNo = 1, ground = null, groundKit = null;
+  function leaveGround() {
+    if (!ground) return;
+    ground.dispose(); ground = null;
+    hud.clear(); fx.clear(); input.reset();
+    hero.root.visible = true;
+    for (const k of ['damage','speed','flash','danger']) post.u[k].value = 0;
+  }
   // 可破壞建築：特效／音效／座艙震動／HUD 提示
   world.hook({ fx, audio, cockpit, player, note: (t, c) => combat && combat.note(t, c) });
   function newCombat(n = stageNo, cp = null, keepBuildings = false) {
+    leaveGround();
     if (combat) combat.dispose();
     if (!keepBuildings) world.resetBuildings();   // 尾聲接續同一個戰場，保留決戰破壞
     fx.clear();
     stageNo = n;
     combat = new Combat({ scene, world, camera, player, hero, fx, audio, cockpit, post, onEnd: finish, stage: n, stageDef: sideStory ? STAGES[n-1] : undefined, campaignLength:STAGES.length, cp });
     window.__combat = combat;
+    // Load the infantry kit under the briefing only for Kobe's two ground chapters.
+    if (!sideStory && !cp && combat.def.ground && !groundKit) {
+      groundKit = import('./ground-sortie.mjs').then(m => m.loadGroundKit()).catch(err => {
+        console.error('[mech] 地面小隊無法載入',err);
+        groundKit = null;
+        return null;
+      });
+    }
   }
   newCombat();
 
@@ -445,6 +461,7 @@ async function game() {
 
   function launch(n = nextStage()) {
     audio.unlock();
+    $('title').inert = true;  // Hidden fullscreen and stage buttons must not intercept touches.
     $('title').classList.add('hide');
     resetPlayer(n); newCombat(n);
     brief(n, () => startBoot(3.4,true));
@@ -503,6 +520,7 @@ async function game() {
   }
   // 回標題選關：清掉戰場、機體擺回展示鏡頭
   function toTitle() {
+    leaveGround();
     leaveCoda();
     historyButton.hidden=true;
     $('result').style.display = 'none'; $('pause').style.display = 'none';
@@ -519,6 +537,7 @@ async function game() {
     syncLesson();
     renderStages();
     audio.music('title');
+    $('title').inert = false;
     $('title').classList.remove('hide');
   }
   function missionMusic(scenic=false) {
@@ -531,13 +550,34 @@ async function game() {
     }
   }
   function startBoot(len, firstRun=false) {
+    if (sideStory || !combat.def.ground || combat.cp) return startMech(len,firstRun);
+    const active = combat;
+    state = 'assembling';
+    input.enabled = true;
+    if (!input.touch.on) input.lock();
+    missionMusic();
+    Promise.resolve(groundKit).then(kit => {
+      if (combat !== active || state !== 'assembling') return;
+      if (!kit) {
+        startMech(len,firstRun);
+        combat.note('地面小隊載入失敗，改由機甲出擊','am');
+        return;
+      }
+      input.reset(); cockpitView(false); cockpit.root.visible=false; seeOff();
+      touchUI.style.display = input.touch.on ? 'block' : 'none';
+      historyButton.hidden = true;
+      ground = kit.deploy({ combat, world, camera, hero, scene, hud, audio, fx, input, post, touchUI });
+      state = 'ground'; clock.getDelta();
+    });
+  }
+  function startMech(len, firstRun=false) {
     historyButton.hidden=sideStory;
     combat.prep();
     world.tokyoTraffic?.reset(combat.enc.sec);
     world.klConvoy?.reset(combat.enc.sec);
     state = 'boot'; boot = 0; bootLen = len;
     input.enabled = true;
-    if (!input.touch.on) input.lock();
+    if (!input.touch.on && !input.locked) input.lock();
     touchUI.style.display = input.touch.on ? 'block' : 'none';
     openingShot = null;
     if (!combat.cp) {
@@ -552,11 +592,12 @@ async function game() {
     missionMusic();
   }
   function pause() {
-    if (state !== 'play' && state !== 'boot' && state !== 'coda') return;
+    if (state !== 'play' && state !== 'boot' && state !== 'coda' && state !== 'ground') return;
     if (scopeView) { combat.cancelScope(); scopeView = false; applyView(false); camera.fov = cockpit.baseFov; camera.updateProjectionMatrix(); }
     pausedFrom = state;
     state = 'paused';
     syncLesson();
+    if (pausedFrom === 'ground') touchUI.style.display = 'none';
     if (pausedFrom === 'coda') { codaHUD.hidden = true; codaFilm.hidden = true; touchUI.style.display = 'none'; }
     $('pause').style.display = 'flex';
     audio.setPaused(true); input.reset();
@@ -567,6 +608,7 @@ async function game() {
     audio.setPaused(false);
     if (!input.touch.on) input.lock();
     state = pausedFrom;
+    if (state === 'ground' && input.touch.on) touchUI.style.display = 'block';
     if (state === 'coda') syncCodaUI();
     clock.getDelta();
   }
@@ -859,7 +901,7 @@ async function game() {
   let t = 0, odV = 0, speedV = 0, flashV = 0, dangerV = 0;
   const fwd = new THREE.Vector3(), tmp = new THREE.Vector3(), foot = new THREE.Vector3();
   const idle = { mx: 0, my: 0, lookX: 0, lookY: 0 };
-  window.__game = { fake: null, titleVisual, launch: (n) => launch(n), toTitle: () => toTitle(), player, hero, world, post, cockpit, camera, get combat() { return combat; }, get state() { return state; }, get coda() { return codaTarget(); }, get codaFilm() { return coda?.film || null; }, get airFight() { return coda?.air || null; }, fx, audio, input };
+  window.__game = { fake: null, titleVisual, launch: (n) => launch(n), toTitle: () => toTitle(), player, hero, world, post, cockpit, camera, get combat() { return combat; }, get ground() { return ground; }, get state() { return state; }, get coda() { return codaTarget(); }, get codaFilm() { return coda?.film || null; }, get airFight() { return coda?.air || null; }, fx, audio, input };
 
   // 每秒最多畫 60 張：120Hz 螢幕不會多畫一倍（?fps=0 不限、?fps=30 之類可改）
   const FPS = q.has('fps') ? +q.get('fps') : 60;
@@ -897,6 +939,31 @@ async function game() {
     }
 
     frameTitle(camera, false);
+    if (state === 'assembling') {
+      hud.clear();
+      const x=hud.x;
+      x.save(); x.fillStyle='#0c171f'; x.fillRect(0,0,hud.c.width,hud.c.height);
+      x.fillStyle='#b8fbff'; x.textAlign='center'; x.font='bold '+Math.round(hud.d*21)+'px sans-serif';
+      x.fillText(combat.def.ground+'　整備中…',hud.c.width/2,hud.c.height/2); x.restore();
+      input.endFrame();
+      return;
+    }
+    if (state === 'ground') {
+      const controls=input.state(rdt);
+      if (window.__game.fake) Object.assign(controls,window.__game.fake);
+      if (controls.pause || input.pressed('Tview')) { input.unlock(); pause(); input.endFrame(); return; }
+      const route=ground.tick(rdt,controls,t,shake,quality);
+      input.endFrame();
+      if (route) {
+        combat.groundRoute=route;
+        // Death in the first mech sector must not replay the entire rescue.
+        leaveGround();
+        const {x,y,z}=player.pos;
+        combat.cp={sec:0,x,y,z,yaw:player.yaw,stats:{...combat.stats},groundRoute:route,used:0};
+        startMech(1.8,true);
+      }
+      return;
+    }
     // ---- 開機
     if (state === 'boot') {
       boot = Math.min(1, boot + rdt / bootLen);

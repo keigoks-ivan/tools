@@ -23,7 +23,7 @@ export class Pilot {
     this.stepPh = 0; this.stepSide = 0; this.onStep = null; this.onLand = null;
     this.moveK = 0;    // 移動速度 0..1（給晃動、準心擴散）
     this.stam = 0;     // 喘（衝刺累積）
-    this.frozen = false;
+    this.frozen = false; this.vault = null; this.vaultLean = 0;
   }
   // Each game can tune recovery without changing the series movement or defaults.
   setRecovery(profile = {}) {
@@ -31,6 +31,8 @@ export class Pilot {
     this.recovery = { shieldDelay: value('shieldDelay', P.regen), shieldRate: value('shieldRate', P.shieldRate), healthFloor: Math.min(P.hp, value('healthFloor', 40)), healthRate: value('healthRate', 6) };
   }
   reset(p, yaw) {
+    this.frozen = false; this.vault = null; this.vaultLean = 0;
+    this.sprint = false; this.sprintK = this.moveK = this.airT = this.stam = 0; this.grounded = true;
     this.stepPh = 0; this.stepSide = 0;
     this.pos.copy(p); this.vel.set(0, 0, 0); this.yaw = yaw; this.pitch = 0;
     this.hp = P.hp; this.shield = P.shield; this.dead = false; this.hurtT = 99; this.crouchK = 0; this.eyeH = P.stand;
@@ -39,11 +41,58 @@ export class Pilot {
   get eye() { return new THREE.Vector3(this.pos.x, this.pos.y + this.eyeH, this.pos.z); }
   fwd(out = new THREE.Vector3()) { return out.set(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch)); }
 
+  // 前進跳躍遇到矮牆時，先驗證頂面淨空、越過整段以及另一側的雙腳落點。
+  vaultPath(dir) {
+    const S=this.solid, p=this.pos, q=p.clone();
+    let top=p.y, edge=0;
+    for(let i=1;i<=24;i++){
+      const d=i*.1;
+      q.copy(p).addScaledVector(dir,d);
+      const h=S.floorAt(q.x,q.z,p.y+1.26,P.r*.6);
+      if(h>p.y+P.step){top=Math.max(top,h);edge=d;}
+      if(!edge && d>1.05)return null;
+      if(edge && d>edge+.32 && Math.abs(h-p.y)<.32){
+        if(S.pushOut(q.clone(),P.r,h,h+P.stand+P.head,0))return null;
+        // 不是平移穿牆，身體先上撐再往前。欄杆上方有橫樑或前方有第二道牆時照常跳躍。
+        for(let j=0;j<=i;j++){
+          const x=p.x+dir.x*j*.1,z=p.z+dir.z*j*.1;
+          if(S.ceilAt(x,z,p.y+.4,P.r)<top+1.91)return null;
+          if(S.pushOut(q.set(x,top,z),P.r,top+.005,top+1.91,0))return null;
+        }
+        return {start:p.clone(),end:q.set(p.x+dir.x*d,h,p.z+dir.z*d),top:top+.12,t:0,duration:.39+d*.117};
+      }
+    }
+    return null;
+  }
+  moveVault(dt) {
+    const v=this.vault;
+    v.t=Math.min(1,v.t+dt/v.duration);
+    const t=v.t, k=THREE.MathUtils.smoothstep(t,.29,.78);
+    const rise=THREE.MathUtils.smoothstep(t,0,.29), land=THREE.MathUtils.smoothstep(t,.78,1);
+    const q=this.pos.clone().lerpVectors(v.start,v.end,k);
+    q.y=v.start.y+(v.top-v.start.y)*rise+(v.end.y-v.top)*land;
+    if(this.solid.pushOut(q,P.r,q.y+.006,q.y+P.stand+P.head,0)){
+      this.vault=null;this.vaultLean=0;this.eyeH=P.stand;
+      return;
+    }
+    this.vel.set(0,0,0);this.pos.copy(q);
+    this.vaultLean=Math.sin(t*Math.PI);
+    this.eyeH=P.stand-.37*this.vaultLean;
+    this.sprintK=Math.max(this.sprintK,this.vaultLean);
+    this.grounded=t>=1;
+    if(this.grounded){this.vault=null;this.airT=0;this.onLand?.(.44);}
+  }
+
   // c：{mx,my,lookX,lookY,jump,sprint,crouch,ads}
   update(dt, c) {
     if (this.frozen) return;
     this.yaw -= c.lookX; this.pitch = clamp(this.pitch - c.lookY, -1.45, 1.45);
     const S = this.solid, p = this.pos;
+    if(!this.vault && c.jump && c.my>.5 && this.grounded && this.crouchK<.1 && !c.ads) {
+      this.vault=this.vaultPath(new THREE.Vector3(Math.sin(this.yaw),0,Math.cos(this.yaw)));
+      if(this.vault)this.onJump?.();
+    }
+    if(this.vault){this.moveVault(dt);this.hurtT+=dt;return;}
     // 蹲（頭頂有東西就站不起來）
     let want = c.crouch ? 1 : 0;
     if (!want && this.crouchK > 0.05 && S.ceilAt(p.x, p.z, p.y + 0.5, P.r * 0.8) < p.y + P.stand + 0.1) want = 1;

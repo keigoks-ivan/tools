@@ -4,6 +4,7 @@
 //         → E 貨櫃場 → F 基地走廊 → G 第七機庫（鋼彈）
 //   座標：公尺；x 東、z 北；地面 y＝0
 import * as THREE from 'three';
+import { buildZeroJourney } from './zero-journey.mjs';
 import { Builder, grimeShader } from './kit.js';
 import * as PR from './props.js';
 import { facade, FLOOR } from './models.js';
@@ -997,9 +998,9 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
   // ============================================================ C 市場廣場（x -95～-60，z -58～-30）
   mass(-114, -95, -40, -8, 17, 'wall', 'e', { kit: 'apt' });
   mass(-95, -64, -30, -10, 12, 'brick', 's', { shop: true, rowShops: true, kit: 'apt' });
-  // 東南角的小倉庫：打通成獵犬軍團的據點（第 1 章 C2 搜東西、C3 守點）；北門對廣場，西牆兩扇窗看得到修車行門口
+  // 東南角的小倉庫：打通成獵犬軍團的據點（東門連通地下街）；北門對廣場，西牆兩扇窗看得到修車行門口
   keepRnd(() => {
-    room(-65.7, -60.3, -61.7, -52.3, { h: 3.4, floor: 'floor', wall: 'plaster', ext: PL ? 'kbrick' : 'brick', doors: { n: [[-63, 1.6]] }, windows: { w: [[-59.8, 1.4], [-55.4, 1.4]] }, upper: 10, upperWin: 'nw', trim: PL ? 'kbrick' : null, lights: false });
+    room(-65.7, -60.3, -61.7, -52.3, { h: 3.4, floor: 'floor', wall: 'plaster', ext: PL ? 'kbrick' : 'brick', doors: { n: [[-63, 1.6]], e: [[-54.4, 1.9]] }, windows: { w: [[-59.8, 1.4], [-55.4, 1.4]] }, upper: 10, upperWin: 'nw', trim: PL ? 'kbrick' : null, lights: false });
     b.deco('lamp', -63.6, -62.4, 3.35, 3.4, -57.2, -57.04, { solid: false });
     // 牆上的搜索地圖（紙＋紅筆圈）：拍下來就好，不拿走
     b.deco('canvas', -64.35, -61.65, 1.05, 2.15, -61.69, -61.67, { tint: [0.86, 0.82, 0.68] });
@@ -1051,18 +1052,33 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
   M.zones.C = { x0: -95, x1: -60, z0: -58, z1: -30 };
 
   // ============================================================ 商店穿堂（x -60～-44，z -50～-34）→ 第 2 章起點
-  room(-60, -44, -50, -34, { h: 3.4, floor: 'tile', ext: PL ? 'kplaster' : 'plaster', doors: { w: [[-42, 1.8]], e: [[-42, 1.8]] }, windows: { n: [[-56], [-48]], w: [[-47.5, 2], [-37, 2]] }, upper: 15, upperWin: 'nw', lightP: 0.8, trim: PL ? 'kplaster' : null });
+  room(-60, -44, -50, -34, { h: 3.4, floor: 'tile', ext: PL ? 'kplaster' : 'plaster', doors: { w: [[-42, 1.8]], e: [[-42, 1.8]], s: [[-48.4, 2.2]] }, windows: { n: [[-56], [-48]], w: [[-47.5, 2], [-37, 2]] }, upper: 15, upperWin: 'nw', lightP: 0.8, trim: PL ? 'kplaster' : null });
   doorFrame('z', -60.15, -42, 1.8); doorFrame('z', -43.85, -42, 1.8);
   // 貨架
   for (const z of [-47.5, -44.5, -39, -36.5]) P.shelf(-57, -50, z - 0.3, z + 0.3, 1.8, 'olive', [0.6, 1.2]);
   b.block('paint2', -49, -46, 0, 1.0, -38.5, -37.5); b.deco('metal', -49.05, -45.95, 1.0, 1.05, -38.55, -37.45);   // 櫃台（淺色烤漆＋鐵檯面）
-  mass(-60, -36, -92, -50, 13, 'wall', 'nw', { kit: 'apt', hide: { n: [-60, -36] } });   // 北面整面被商店、D 街南側的樓擋住：窗框會穿進商店
+  // 挖通原本的基座，兩端分別接上傳令所、商店貨梯口。
+  keepRnd(() => {
+    mass(-60, -36, -92, -50, 13, 'wall', 'w', { y0:3.7 });
+    room(-59.7,-36.3,-82,-50.3,{h:3.4,wall:'tile',ext:'concrete',doors:{w:[[-54.4,1.9]],n:[[-48.4,2.2]]},lights:false});
+    b.block('concrete',-60,-36,0,3.7,-92,-82.3);
+    b.block('concrete',-54.4,-51,0,3.4,-74,-50.3);
+    b.block('concrete',-45,-36.3,0,3.4,-81,-64.4);
+  },[-60,-36,-92,-50,13,'nw',{kit:'apt'}]);
   mass(-60, -36, -34, -8, 15, 'brick', 's', { hide: { s: [-60, -43.7] } });
   M.marks.ch2 = new THREE.Vector3(-52, 0, -42); M.marks.ch2Yaw = Math.PI / 2 * -1 * -1;
 
   // ============================================================ D 檢查哨街道（x -44～36，z -48～-34）
   // 北側店面中間有一條穿過街區的商場走道（第 2 章被貨櫃牆擋住後往北繞）
-  mass(-36, -14.3, -34, -8, 20, 'wall', 'sn', { shop: true, kit: 'apt' });
+  keepRnd(() => {
+    room(-35.7,-14.6,-33.7,-8.3,{h:4.5,wall:'plaster',ext:'jpconcrete',doors:{s:[[-33,2.6],[-16.6,2.4]]},
+      windows:{s:[[-28,2.5],[-23,2.5]],n:[[-30,3],[-20,3]]},upper:20,upperWin:'sn'});
+    b.block('plaster',-30.6,-19.3,0,4.5,-33.7,-22);
+    P.shelf(-35.5,-34.9,-32,-20,1.7,'paint',[.55,1.1]);
+    P.shelf(-18.9,-18.25,-31.5,-22.7,1.55,'olive',[.5,1]);
+    P.shelf(-30.5,-20,-16.8,-16.2,1.75,'paint',[.6,1.2]);
+    M.lights.push({p:new THREE.Vector3(-27,3.9,-19),c:0xffb368,i:42,d:13});
+  },[-36,-14.3,-34,-8,20,'sn',{shop:true,kit:'apt'}]);
   mass(-5.7, 6, -34, -8, 20, 'wall', 'sn', { shop: true, kit: 'apt' });
   room(-14, -6, -33.7, -8.3, { h: 3.6, floor: 'tile', ext: PL ? 'kplaster' : 'plaster', doors: { s: [[-10, 2.4]], n: [[-10, 2.4]] }, windows: { s: [[-12.6, 1.2], [-7.4, 1.2]] }, upper: 20, upperWin: 's', lightP: 0.6, trim: PL ? 'kplaster' : null });
   for (const z of [-30, -25, -20, -15]) { P.shelf(-13.7, -12.9, z - 1.5, z + 1.5, 1.9, 'olive', [0.6, 1.25]); P.shelf(-7.1, -6.3, z - 1.2, z + 1.2, 1.9, 'paint2', [0.6, 1.25]); }
@@ -1101,12 +1117,12 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
   // 人行道邊石
   b.deco('concrete', -44, 14, 0, 0.15, -48, -46.8); b.deco('concrete', -44, 6, 0, 0.15, -35.2, -34);
   // 路上：燒毀車輛、護欄
-  P.car(-32, -44, 1.5); P.car(-20, -38, 1.9); P.jersey(-26, -41, 0.2); P.jersey(-14, -45, -0.3); P.rubble(-8, -37, 2, 12);
+  P.car(-30, -45, 1.5); P.car(-20, -38, 1.9); P.jersey(-26, -44.5, 0.2); P.jersey(-14, -45, -0.3); P.rubble(-8, -37, 2, 12);
   // 檢查哨：兩排護欄＋沙包＋崗亭＋閘門
-  P.jersey(-2, -45.5, Math.PI / 2); P.jersey(-2, -42, Math.PI / 2); P.jersey(2, -39, Math.PI / 2); P.jersey(2, -35.8, Math.PI / 2);
-  P.sandbags(6, -44, 5, Math.PI / 2); P.sandbags(9, -37, 4, 0);
+  P.jersey(-2, -45.5, Math.PI / 2); P.jersey(-4, -45.8, Math.PI / 2); P.jersey(2, -38.2, Math.PI / 2); P.jersey(2, -35.8, Math.PI / 2);
+  P.sandbags(6, -45, 3.2, Math.PI / 2); P.sandbags(9, -37, 4, 0);
   room(10, 14, -47, -43, { h: 2.8, wall: 'metal', ext: 'metal', floor: 'metal', doors: { n: [[12, 1.1]] }, windows: { w: [[-45, 2.4]], s: [[12, 2.4]] }, lightP: 1 });
-  b.deco('hazard', 0, 10, 1.05, 1.2, -43.1, -42.9);   // 閘門桿
+  b.deco('hazard', 9.3, 9.48, .15, 3.4, -43.1, -42.9);
   P.container(20, -44.5, 0); P.container(20, -44.5, 0, 2.6, 'olive'); P.container(26, -38, Math.PI / 2 + 0.05);
   // 高台（狙擊兵）：街尾貨櫃上
   P.container(33, -44, Math.PI / 2); P.stairs(29.2, 30.4, -38, -34.4, 0, 2.6, 'z', -1); P.deck(30.4, 35.6, -47, -38.5, 2.62, 'metal');
@@ -1154,7 +1170,7 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
   const C = [[20, -28, 0], [26, -28, 0, 1], [36, -25, Math.PI / 2], [42, -30, 0], [18, -18, Math.PI / 2], [24, -16, 0], [30, -16, 0, 1], [41, -16, Math.PI / 2],
     [20, -5, 0, 1], [32, -4, Math.PI / 2], [38, -6, 0], [44, 4, Math.PI / 2], [22, 6, Math.PI / 2], [28, 10, 0, 1], [38, 12, 0]];
   C.forEach(([x, z, ry, two], i) => { P.container(x, z, ry, 0, i % 3 ? 'rust' : 'olive'); if (two) P.container(x, z, ry + 0.02, 2.6, i % 2 ? 'olive' : 'rust'); });
-  P.crate(31, -9, 1.2); P.crate(32.2, -9.3, 1.0); P.crate(16.5, 0, 1.2); P.sandbags(30, 16, 4, 0); P.jersey(40, 17, 0);
+  P.crate(31, -9, 1.2); P.crate(32.2, -9.3, 1.0); P.crate(16.5, 0, 1.2); P.sandbags(31.45, 16, 4, 0); P.jersey(40, 17, 0);
   for (const [x, z] of [[33, 8], [33.6, 8.5], [45, -20], [45.5, -19.3], [16, -30]]) P.barrel(x, z, rnd() < 0.5 ? 'olive' : 'rust');
   P.puddle(26, -22, 3, 2, 0.2); P.puddle(35, 2, 2.5, 1.8, 1);
   M.zones.E = { x0: 14, x1: 47, z0: -34, z1: 22 };
@@ -1220,7 +1236,7 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
   for (const x of [HX0 + 0.6, HX1 - 0.6]) for (let z = HZ0 + 6; z < HZ1; z += 12) b.block('metal', x - 0.35, x + 0.35, 0, HH, z - 0.35, z + 0.35);
   // 周邊走道（y 7）＋樓梯
   const CW = 7;
-  P.deck(HX0, HX0 + 3, HZ0, HZ1, CW); P.rail('z', HX0 + 3, HZ0 + 4, 95, CW);
+  P.deck(HX0, HX0 + 3, HZ0, HZ1, CW); P.rail('z', HX0 + 3, HZ0 + 4, 83.65, CW); P.rail('z', HX0 + 3, 86.35, 95, CW);
   P.deck(HX1 - 3, HX1, HZ0, 58, CW); P.deck(HX1 - 3, HX1, 90, HZ1, CW);
   P.deck(HX0, HX1, HZ1 - 3, HZ1, CW); P.rail('x', HZ1 - 3, HX0 + 3, 29, CW); P.rail('x', HZ1 - 3, 51, HX1 - 3, CW);
   P.stairs(HX0 + 3.2, HX0 + 5, HZ0 + 2, HZ0 + 14, 0, CW, 'z', -1);
@@ -1300,7 +1316,7 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
     const oil = new THREE.MeshStandardMaterial({ color: 0x0a0a0a, transparent: true, opacity: 0.55, roughness: 0.15, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 });
     for (const [ox, oz, r] of [[36, 90, 1.6], [45, 84, 1.1], [27, 70, 2], [55, 66, 1.4], [40, 76, 0.9]]) { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 20).rotateX(-Math.PI / 2), oil); m.scale.set(1, 1, 0.6 + rnd() * 0.5); m.position.set(ox, 0.03, oz); m.receiveShadow = true; m.userData.noAO = true; scene.add(m); }
   }
-  // 第 5 章多出來的段落（script.js 的 G1 目標、G3 配電箱、G4 守點）；亂數用完還原，後面的樣子不變
+  // 第 5 章多出來的段落（script.js 的 G1 目標、G3 配電箱、G4 升降台）；亂數用完還原，後面的樣子不變
   {
     const s0 = seed;
     // G1：獵犬軍團的拖吊機（東門內側）：絞盤＋兩台發電機（任務目標），兩條鋼纜拖在地上接到蒼焰腳邊
@@ -1374,8 +1390,8 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
 
     // ---- I 市立醫院（x -60～-36，z 6～34）：南邊急診大門 → 大廳 → 北邊病房區 → 東門出後院
     // 大廳東牆開一個 7 m 寬的口，通到櫃台後面的病歷室（第 3 章 I0：找隼的病歷）
-    room(-59.6, -44, 6.3, 18, { h: 4, floor: 'tile', wall: 'plaster', ext: 'concrete', doors: { s: [[-52, 3]], n: [[-48, 2]], e: [[12, 7]] }, windows: { s: [[-57.3, 2], [-46.7, 2]] }, upper: 16, upperWin: 's', lightP: 0.7 });
-    room(-59.6, -36.3, 18.3, 34, { h: 3.6, floor: 'tile', wall: 'plaster', ext: 'concrete', doors: { e: [[28, 2]], s: [[-48, 2]] }, noWall: 's', skin: 's', windows: { e: [[22, 1.6], [32, 1.6]] }, upper: 16, lightP: 0.6 });
+    room(-59.6, -44, 6.3, 18, { h: 4, floor: 'tile', wall: 'plaster', ext: 'concrete', doors: { s: [[-52, 3]], n: [[-48, 2]], e: [[12, 7]] }, windows: { s: [[-57.3, 2], [-46.7, 2]] }, open:true,lightP:0 });
+    room(-59.6, -36.3, 18.3, 34, { h: 3.6, floor: 'tile', wall: 'plaster', ext: 'concrete', doors: { e: [[28, 2]], s: [[-48, 2]] }, noWall: 's', skin: 's', windows: { e: [[22, 1.6], [32, 1.6]] }, open:true,lightP:0 });
     // 病歷室（x -43.7～-36.3，z 6.3～17.7）：原本這裡是實心的樓（mass），外框跟原本一樣；西邊靠大廳的東牆（上面開的口），不另外蓋牆
     //   原本的 mass 抽了 16 次 rnd（窗戶亮不亮、破不破）：這裡蓋完把 rnd 接回原本的位置，後面的車、木箱、窗戶長相都不變
     {
@@ -1453,10 +1469,11 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
 
     // ---- J 高架道路（橋面 y＝6，x -36～6，z 40～50）：路障、燒毀的車、翻倒的貨櫃
     const DY = 6;
-    b.block('concrete', -36, 6, DY - 0.6, DY, 40, 50);
+    b.block('concrete', -36, 6, DY - 0.6, DY, 40, 47.95);
+    for (const [x0,x1] of [[-36,-20.4],[-12.8,6]]) b.block('concrete', x0,x1,DY-.6,DY,47.95,50);
     for (const x of [-30, -18, -6]) for (const z of [41.5, 48.5]) P.column(x, z, DY - 0.6, 0.6);
     b.block('concrete', -36, -32.2, DY, DY + 1, 40, 40.4); b.block('concrete', -29.3, -2, DY, DY + 1, 40, 40.4);
-    b.block('concrete', -36, 6, DY, DY + 1, 49.6, 50);
+    for (const [x0,x1] of [[-36,-20.4],[-12.8,6]]) b.block('concrete',x0,x1,DY,DY+1,49.6,50);
     b.deco('concrete', -36, 6, DY, DY + 0.02, 44.9, 45.1, { solid: false, skip: 'ny' });   // 中線
     const hulk = (x, z, ry) => { const r = rnd(), g = PR.car(Math.floor(r * 97) % 3, true); drawCar(g, x, DY, z, ry, true); scorch(x, DY, z, 3.4, ry); };
     const barrier = (x, z, ry) => {
@@ -1498,7 +1515,13 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
     M.zones.L = { x0: -2, x1: 6, z0: 14, z1: 26 };
 
     // ---- 北邊填空（橋面北側的樓，樓頂有狙擊手）
-    mass(-60, 10, 50, 114, 16, 'concrete', 's');
+    mass(-60, 10, 62, 114, 16, 'concrete', 's');
+    b.block('concrete',-60,10,5.35,6,51,60);
+    b.block('concrete',-60,10,6,7,59.6,60);
+    for (const x of [-47,-31,-15,2]) P.column(x,56,5.35,.68);
+    for (let x=-60; x<8; x+=4) b.deco('landmarkPaint', x,x+2,6,6.02,55.3,55.42,{tint:[.76,.72,.56]});
+    for (const x of [-57,6]) b.block('concrete',x,x+3,6,15,50,62);
+
   }
 
   // ============================================================ 其他填空的建築量體（圍住路線以外的空地）
@@ -1555,7 +1578,7 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
     {x:-88,z:-84,ry:-Math.PI/2,length:14,depth:.65,kind:'service'},
     {x:-79.5,z:-30.1,ry:Math.PI,length:30,depth:1.25,kind:'shopping'},
     {x:-95,z:-44,ry:Math.PI/2,length:22,depth:1,kind:'shopping'},
-    {x:-25.15,z:-34,ry:Math.PI,length:21.7,depth:1.2,ground:.15},
+    {x:-25.15,z:-34,ry:Math.PI,length:21.7,depth:1.2,ground:.15,gaps:[[-10.8,-6.9],[6.2,10.7]]},
     {x:.15,z:-34,ry:Math.PI,length:11.7,depth:1.2,ground:.15},
     {x:-21,z:-48,ry:0,length:29.4,depth:1.2,ground:.15,kind:'service',gaps:[[-14.2,-10.4],[10.7,14.3]]},
     {x:-19,z:5.96,ry:Math.PI,length:34,depth:1.16,ground:.15,kind:'residential'},
@@ -1570,6 +1593,7 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
     {x:-3,z:-34.45,length:1.5,ground:.15},{x:-7,z:5.47,length:1.7,ground:.15}],
   utilities:[{x:-94.74,z:-83.5,ry:Math.PI/2},{x:-42,z:-48,kind:'power'},{x:14,z:47,ry:-Math.PI/2,kind:'power'}]};
   M.streetscape=kobeBlockStreets(streetArt,M.streetSites);
+  M.journey = buildZeroJourney(scene,M,b,P,solid,mats);
   M.baseColliders=solid.list.length;
   const kitanoStart=[...new Set(Object.values(b.B))].reduce((n,bucket)=>n+bucket.p.length/9,0);
   M.kitano=kitanoBuilder(b,{x:130,z:26,yaw:Math.PI/2,ground:0,detail:true});

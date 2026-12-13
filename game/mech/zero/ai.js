@@ -5,6 +5,7 @@
 //   玩家躲太久就有人摸過去找（往最後看到的位置），步兵／指揮官會丟手榴彈把人逼出來
 import * as THREE from 'three';
 import { Soldier, wrap, lerpAngle, damp } from './human.js';
+import { loseContact, watchGesture } from './guard-duty.mjs';
 import { makeEnemyRifle } from './guns.js';
 import { steer, squadFlank, searchPoint, coveringFire, shareContact, flankAvailable, segmentBox, routeDirection, allyInLane } from '../tactics.js';
 
@@ -136,15 +137,15 @@ export class Trooper {
     }
     return false;
   }
-  alert(p, k = 1) {
+  alert(p, k = 1, report = false) {
     if (this.dead) return;
     this.aware = Math.min(1, this.aware + k);
-    if (p) { this.lastSeen.copy(p); this.contactAt = this.G.t; if (this.state !== 'combat') this.searchT = 6 + k * 3; }
+    if (p) { this.lostTime = 0; this.lastSeen.copy(p); this.contactAt = this.G.t; if (this.state !== 'combat') this.searchT = 6 + k * 3; }
     if (this.aware >= 1 && this.state !== 'combat') {
       this.state = 'combat'; this.phase = 'move'; this.cover = null; this.coverT = 0;
       if (this.G.t - this.lastSpeak > 3) { this.lastSpeak = this.G.t; this.G.audio.radio('enemy', this.pos); }
-      // 叫醒附近的同伴
-      for (const e of this.G.enemies) if (e !== this && !e.dead && e.pos.distanceTo(this.pos) < 28) e.alert(p, 0.8);
+      // 一個回報只傳一次，避免隔街的巡邏隊連鎖進入戰鬥。
+      if (!report) for (const e of this.G.enemies) if (e !== this && !e.dead && !e.sees && e.pos.distanceTo(this.pos) < 28) e.alert(p, 0.8, true);
     }
   }
 
@@ -164,14 +165,15 @@ export class Trooper {
       const to = _v.subVectors(eye, head); const L = to.length(); to.divideScalar(Math.max(L, 1e-6));
       const cone = this.state === 'combat' ? -1 : 0.05;
       const range = this.state === 'combat' ? 110 : 60;
-      this.sees = L < range && to.dot(fwd) > cone && G.solid.sees(head, eye) && !P.dead;
+      this.sees = L < range && to.dot(fwd) > cone && G.solid.sees(head, eye) && (G.ground?.occupied || G.ground?.hitTest?.(head, to, L) == null) && !P.dead;
       if (this.sees) { this.lastSeen.copy(P.pos); this.contactAt = G.t; this.seeT += 0.2; } else this.seeT = 0;
     }
     const scout = spotScout(this, dt), attack = scout || P, targetSeen = !!scout || this.sees;
+    loseContact(this, dt, targetSeen);
     // 無線電報位：同伴追的是上次回報的位置，沒有隔牆讀取玩家的新位置。
     if (this.state === 'combat' && this.sees && !scout && this.reportT <= 0) {
       this.reportT = this.type === 'officer' ? 0.65 : 1;
-      shareContact(G.enemies, this, this.type === 'officer' ? 42 : 32, (e, p) => e.alert(p, 0.8));
+      shareContact(G.enemies, this, this.type === 'officer' ? 42 : 32, (e, p) => { if (!e.sees) e.alert(p, 0.8, true); });
     }
     // ---- 察覺：看得到就累積（越近越快；蹲著、在暗處慢一點）
     if (this.state !== 'combat') {
@@ -193,10 +195,23 @@ export class Trooper {
             face = Math.atan2(next[0]-this.pos.x,next[1]-this.pos.z);
           }
           if (this.wait <= 0) { this.pi = (this.pi + 1) % this.patrol.length; this.wait = rr(1.5, 4); }
-        } else { mv.copy(_v).normalize(); speed = T.walk; face = Math.atan2(_v.x, _v.z); }
+        } else {
+          const distance = _v.length();
+          face = Math.atan2(_v.x, _v.z);
+          // 先把身體轉過來再起步，接近路口減速，把最後一步落在轉角。
+          const turn = Math.abs(wrap(face - s.bodyYaw));
+          speed = T.walk * (.35 + .65 * THREE.MathUtils.smoothstep(distance,.58,1.6));
+          speed *= 1 - THREE.MathUtils.smoothstep(turn, .86, 1.8);
+          mv.copy(_v).normalize();
+        }
       } else {
         // 站崗：偶爾左右看
-        face = (this.def.yaw ?? 0) + Math.sin(G.t * 0.3 + this.id) * 0.6;
+        face = (this.def.yaw ?? 0) + Math.sin(G.t * 0.3 + this.id) * 0.54;
+        const dx=this.def.x-this.pos.x, dz=this.def.z-this.pos.z;
+        if (!this.post && Math.hypot(dx,dz)>1.1) {
+          face=Math.atan2(dx,dz);mv.set(dx,0,dz).normalize();speed=T.walk;
+          moveGoal=this.def;
+        }
       }
       if (this.searchT > 0) {
         this.searchT -= dt; _v.subVectors(this.lastSeen, this.pos).setY(0);
@@ -385,6 +400,7 @@ export class Trooper {
     const sp = Math.hypot(s.vel.x, s.vel.z);
     if (sp > 0.6) { this.stepPh += dt * sp / 1.5; if (this.stepPh > 1) { this.stepPh -= 1; if (dist < 25) G.audio.trooperStep(this.pos); } }
     // 遠的少做程序層
+    watchGesture(this,dt,dist);
     s.update(dt, dist > 45);
   }
 
@@ -609,7 +625,7 @@ export class Drone {
     if (this.hp <= 0) { this.dead = true; this.fallV = 1; this.spin = rr(-6, 6); this.G.audio.droneStop(this.id); return true; }
     return false;
   }
-  alert(p, k = 1) { if (this.dead) return; if (p) this.lastSeen.copy(p); this.aware = Math.min(1, this.aware + k); if (this.aware >= 1) this.state = 'combat'; }
+  alert(p, k = 1, report = false) { if (this.dead) return; if (p) { this.lastSeen.copy(p); this.lostTime=0; } this.aware = Math.min(1, this.aware + k); if (this.aware >= 1) this.state = 'combat'; }
   update(dt) {
     const G = this.G, P = G.player;
     this.t += dt;
@@ -629,11 +645,13 @@ export class Drone {
     }
     const eye = G.playerEye;
     this.losT -= dt;
-    if (this.losT <= 0) { this.losT = 0.25; this.sees = this.pos.distanceTo(eye) < 50 && G.solid.sees(this.pos, eye) && !P.dead; if (this.sees) this.lastSeen.copy(P.pos); }
+    if (this.losT <= 0) { this.losT = 0.25; const distance = this.pos.distanceTo(eye);
+      this.sees = distance < 50 && G.solid.sees(this.pos, eye) && (G.ground?.occupied || G.ground?.hitTest?.(this.pos, _v.subVectors(eye, this.pos).normalize(), distance) == null) && !P.dead; if (this.sees) this.lastSeen.copy(P.pos); }
     const scout = spotScout(this, dt), attack = scout || P, targetSeen = !!scout || this.sees, targetEye = scout ? scout.pos : eye;
     this.reportT -= dt;
-    if (this.state === 'combat' && this.sees && !scout && this.reportT <= 0) { this.reportT = 1.2; shareContact(G.enemies, this, 36, (e, p) => e.alert(p, 0.8)); }
+    if (this.state === 'combat' && this.sees && !scout && this.reportT <= 0) { this.reportT = 1.2; shareContact(G.enemies, this, 36, (e, p) => { if (!e.sees) e.alert(p, 0.8, true); }); }
     if (this.state !== 'combat' && this.sees) { this.aware += dt * 1.2; if (this.aware >= 1) { this.state = 'combat'; G.audio.radio('enemy', this.pos); } }
+    loseContact(this, dt, targetSeen, true);
     // 移動：巡邏繞圈；戰鬥時在玩家前上方 8～14 m 的圈上側飛
     this.goalT -= dt;
     if (this.goalT <= 0) {

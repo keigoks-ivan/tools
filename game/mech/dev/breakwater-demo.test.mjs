@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Scene } from 'three';
+import { Scene, Vector3 } from 'three';
+import { createFootOperation } from '../lastline/foot-ops.js';
 import { fieldKit } from '../demo/field-kit.mjs';
 import { MechCompanion } from '../mech-companion.mjs';
 import { CHAPTERS, SAVE_KEY, ENCOUNTERS, HATCH_ROUTE, makeSortie, applyRoute, sections, readSortieCheckpoint } from '../demo/script.mjs';
@@ -81,4 +82,14 @@ test('mission pickups have visible geometry, share a material per prop and relea
     assert.equal(releases,meshes.length+1);
     assert.equal(scene.children.length,0);
   }
+});
+
+test('demo points at the fuse panel even though the sequel also uses G2 for a bridge',()=>{
+  const G={player:{pos:new Vector3(18,0,62),hurtT:10},hud:{pins:[]},routeObj:points=>points};
+  const action=createFootOperation(ENCOUNTERS[1],G,{keys:new Set(['Tlock']),touch:{on:true}});
+  action.update(.05);
+  assert.deepEqual(G.hud.obj,[[18,62,0]]);
+  assert.match(G.hud.prompt,/裝入保險絲/);
+  for(let i=0;i<31;i++)action.update(.05);
+  assert.ok(action.done);
 });
