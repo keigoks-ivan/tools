@@ -9,7 +9,7 @@ export function summon(e,x,z,facing){
   const max=copy?25:70;
   Object.assign(e,{alive:true,ward,max,hp:max,role:roles[e.index],copy,action:'idle',
     style:copy?2:e.index%2?3:1,wait:copy?1.64:1,timer:0,struck:false,windup:0,
-    recoil:0,split:false,attackLength:.92,turns:0});
+    slip:0,recoil:0,split:false,attackLength:.92,turns:0});
 }
 
 // A paper double may join each pair. It carries no independent story memory.

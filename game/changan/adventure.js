@@ -88,9 +88,11 @@ export function adventure(scene,mats,world,sound,notify,read){
     if(action==='down'||action==='hurt'||action==='burst')clearForm();
     motion={action,duration,angle,time:0,applied:false};
   }
-  function startCut(face,angle){
+  function startCut(face,angle,counter=false){
     const focus=battle.target;
-    const lock=battle.active&&focus?.alive&&dist(p,focus.p)<4.85&&sight(p,focus.p)?focus:targets(3.5,face)[0];
+    const canFace=focus?.alive&&Math.cos(towards(p,focus.p)-face)>.41;
+    const lock=battle.active&&focus?.alive&&sight(p,focus.p)&&(counter||canFace&&dist(p,focus.p)<3.32)?
+      focus:targets(3.32,face).find(e=>Math.cos(towards(p,e.p)-face)>.46);
     chain=state.drawn&&state.clock<chainUntil?chain%3+1:1;
     state.drawn=true;
     const cut=moonCuts[chain-1];
@@ -98,7 +100,15 @@ export function adventure(scene,mats,world,sound,notify,read){
     motion.peak=cut.peak;
     motion.travel=moonTravel(chain,0);
     motion.lock=lock;
-    motion.close=lock&&battle.active?clamp(dist(p,lock.p)-2.18,0,1.64):0;
+    motion.close=lock&&battle.active?clamp(dist(p,lock.p)-2.18,0,counter?1.64:.64):0;
+    // A double breaks away from a telegraphed approach. A committed echo
+    // cannot dodge, and after a slip it stays vulnerable for a full combo.
+    if(lock&&!counter&&lock.timer<=0&&lock.slip<=0&&state.window<=0&&
+       (lock.copy||lock.style===1&&dist(p,lock.p)>2.12)&&lock.wait<=.74){
+      lock.action='dodge';lock.timer=.41;lock.wait=.98;lock.slip=3.6;
+      lock.side=towards(lock.p,p)+(lock.turns%2?1:-1)*1.73;
+      sound('dodge');fight.announce(lock.copy?'移形':'側閃',.54);
+    }
     if(motion.close>.8)sound('rush');
     chainUntil=state.clock+motion.duration+.42;
     putAway=state.clock+motion.duration+2.3;
@@ -170,7 +180,7 @@ export function adventure(scene,mats,world,sound,notify,read){
       battle.target=state.reflection;
       state.reflection=null;state.window=0;
       state.drawn=true;chain=2;chainUntil=state.clock+1;queued=0;
-      startCut(face,angle);
+      startCut(face,angle,true);
       motion.counter=true;motion.duration*=.77;
       inv=.84;fight.announce('回身破影');return;
     }
@@ -249,8 +259,13 @@ export function adventure(scene,mats,world,sound,notify,read){
       fx.fly(start,end,flight);bolts.push({end,e,flight,full:m.full});sound('cast');
     }
     if(m.action==='slash'){
-      for(const e of echoes)if(e.alive&&dist(p,e.p)<2.93&&Math.abs(e.p.y-p.y)<2&&
-        (chain===3||Math.cos(towards(p,e.p)-m.angle)>.03)&&sight(p,e.p))hurt(e,m.counter?(e===m.lock?74:14):chain===3?46:27);
+      const group=echoes.filter(e=>e.alive&&dist(p,e.p)<(m.counter?2.83:chain===3?2.56:2.24)&&
+        Math.abs(e.p.y-p.y)<1.65&&Math.cos(towards(p,e.p)-m.angle)>(chain===3?.13:.56)&&sight(p,e.p));
+      group.sort((a,b)=>a===m.lock?-1:b===m.lock?1:dist(p,a.p)-dist(p,b.p));
+      for(const [i,e] of group.slice(0,chain===3?2:1).entries()){
+        if(e.action==='dodge'&&e.timer>.09&&!m.counter)continue;
+        hurt(e,i?16:m.counter?74:chain===3?46:27);
+      }
     }
     if(m.action==='burst'){
       fx.burst(p);sound('burst');
@@ -260,7 +275,7 @@ export function adventure(scene,mats,world,sound,notify,read){
   function guard(e,dt){
     if(!e.actor.root.visible)return;
     const d=dist(e.p,p), root=e.actor.root;
-    e.wait-=dt;e.timer-=dt;
+    e.wait-=dt;e.timer-=dt;e.slip-=dt;
     let pace=0,phase=0;
     if(!e.alive){
       if(battle.finish?.enemy===e){
@@ -273,7 +288,11 @@ export function adventure(scene,mats,world,sound,notify,read){
       root.position.y=.03-Math.max(0,.45-e.timer)*4;
       phase=Math.min(1,1.4-e.timer);
     }else if(e.timer>0){
-      phase=1-e.timer/(e.action==='slash'?e.attackLength:.36);
+      phase=1-e.timer/(e.action==='slash'?e.attackLength:e.action==='dodge'?.41:.36);
+      if(e.action==='dodge'){
+        const step=dt*5.35*Math.sin(phase*Math.PI);
+        slide(world,e.p,Math.sin(e.side)*step,Math.cos(e.side)*step);
+      }
       if(e.action==='hurt'&&e.recoil>0){
         slide(world,e.p,Math.sin(e.push)*dt*e.recoil,Math.cos(e.push)*dt*e.recoil);
         e.recoil*=Math.exp(-dt*11);
@@ -311,7 +330,7 @@ export function adventure(scene,mats,world,sound,notify,read){
         }else{
           // One approaches, the other echoes give ground or circle the pair.
           const lead=e===state.lead;
-          const offset=lead?(charge?2.34:1.49):2.73+.36*(e.index%3);
+          const offset=lead?(charge?2.34:1.49):3.08+.36*(e.index%3);
           const drift=lead||d>5?0:(e.index%2?-1.12:1.12);
           const s=Math.sin(angle),c=Math.cos(angle);
           const step=clamp((d-offset)*3.8,-1.75,lead?2.85:2.38);
