@@ -2,6 +2,7 @@ import { BattleLine } from './battle-line.mjs?v=3';
 import { LANDING, landingShore } from './landing-layout.mjs?v=4';
 
 import { BASE_OPS } from './base-layout.mjs';
+import { BREAK_IN } from './landing-ingress.mjs';
 
 const COMMAND = '白鷺（指揮所）';
 const DOG = '鐵獒（獵犬軍團）';
@@ -22,6 +23,7 @@ export class LandingFront extends BattleLine {
     this.lower=0;
     this.ashore=Boolean(combat.cp?.sec);
     this.lane=combat.cp?.lane??null;
+    this.approach=combat.cp?.approach??null;
     this.secured=[...(combat.cp?.secured??[])];
     this.defenders=[];
     this.boss=null;
@@ -144,7 +146,10 @@ export class LandingFront extends BattleLine {
     if(!this.site)this.prepare();
     const checkpoint=this.enc.sec;
     if(!this.ikaru)this.deployAllies(checkpoint);
-    if(checkpoint>=3) { this.nextBase();return; }
+    if(checkpoint>=3) {
+      if(this.approach==='column')this.deployArmor(this.C.cp.x,this.C.cp.z);
+      this.nextBase();return;
+    }
     if(checkpoint===2) { this.enterYard(false);return; }
     if(checkpoint===1) { this.enterSeawall(false);return; }
     this.phase='inbound';
@@ -338,6 +343,45 @@ export class LandingFront extends BattleLine {
     if(!boss.entity.dead)this.C.lines([[DOG,'主路交給支援組。我換陣地。']],true,2.8);
   }
 
+  enterLink() {
+    this.phase='link';this.marker=null;
+    this.retire((e,z)=>[[e.pos.x+25,e.pos.z],[361,z]]);
+    this.ingress=BREAK_IN.map(({x,z,height,name})=>{
+      const position=this.point(x,z);position.y+=height||12;
+      return {name,position};
+    });
+    this.order(this.ikaru,[247,89],[255,144]);
+    this.order(this.hayabusa,[273,63],[257,137]);
+    this.C.say('鐵獒倒下・選擇進攻路線','沿地面會合裝甲連，或升上橘色吊臂突襲南門',4,'cy');
+  }
+  deployArmor(x,z) {
+    this.armor=this.unit('tank',x,z-8,true,'column');
+    this.armor.weapon={...this.armor.weapon,speed:23};
+  }
+  saveBase(sec,x,z,commandDuel=false) {
+    this.setCheckpoint(sec,x,z,0,{lane:this.lane,approach:this.approach,secured:[...this.secured],commandDuel});
+  }
+  advanceLink(p) {
+    const [road,crane,gate]=BREAK_IN;
+    const above=({x,z,height})=>this.C.player.flying&&p.y-this.C.world.height(x,z)>=height-6&&Math.hypot(p.x-x,p.z-z)<31;
+    if(this.phase==='link'&&above(crane)){
+      this.phase='overflight';this.marker=this.ingress[2].position;
+      this.C.player.en=100;
+      this.C.say('岸橋航標已通過','飛越南門偵察天線，從上方干擾基地調度',3,'cy');
+      return;
+    }
+    if(this.phase==='overflight'&&above(gate)){
+      this.approach='air';
+      this.C.lines([['白隼','南門哨機還在等命令。趁現在切進去，指揮塔也叫不到後備隊了。']],true,3.1);
+    }else if(this.phase==='link'&&this.C.player.grounded&&this.nearby(p,[road.x,road.z],24)){
+      this.approach='column';
+      this.deployArmor(255,109);
+      this.C.lines([['第三裝甲連','三號艇的戰車到位了。我們跟你們一路打到指揮塔。']],true,3);
+    }else return;
+    this.saveBase(3,252,146);
+    this.resupply(2400);
+    this.nextBase();
+  }
   nextBase() {
     const open=BASE_OPS.filter(op=>!this.secured.includes(op.id));
     this.enc.sec=3+this.secured.length;
@@ -351,15 +395,17 @@ export class LandingFront extends BattleLine {
   }
   beginBase(op) {
     const duel=op.id==='hq'&&this.C.cp?.commandDuel;
-    this.phase='base';this.op=op;this.wave=duel?op.waves.length-1:0;this.sideSupport=false;this.bayOpen=false;
+    const airborne=this.approach==='air'&&op.id==='gate';
+    this.phase='base';this.op=op;this.wave=duel?op.waves.length-1:airborne?1:0;this.sideSupport=false;this.bayOpen=false;
     this.boss=null;this.focusTarget=null;this.C.boss=null;
     this.repairAt=this.clock+8;
     const [x,z]=op.point;
     this.waypoint(x,z);
     this.order(this.ikaru,[x-16,z-25],[x-16,z-6]);
     this.order(this.hayabusa,[x+16,z-25],[x+16,z-6]);
+    if(this.armor)this.order(this.armor,[x,z-18]);
     this.baseWave();
-    if(!duel)this.C.say(op.name,op.hint,3,'cy');
+    if(!duel)this.C.say(op.name,airborne?'首批守衛尚未出動，從上方壓制南門，降落接管':op.hint,3,'cy');
     if(op.id==='hq'&&!duel)this.C.lines([['白隼','我看到指揮塔了。從海上看，它只有一根火柴那麼小。'],['斑鳩','三號艇還在聽。把頻道開著吧。']],true,2.8);
   }
   baseWave() {
@@ -376,7 +422,7 @@ export class LandingFront extends BattleLine {
       boss.maxAP=18500;boss.entity.ap=boss.entity.apMax=boss.maxAP;
       boss.weapon={...boss.weapon,damage:840,cool:2.25,range:405,speed:16};
       this.C.boss=boss.entity;
-      this.C.say('司令機・白夜出庭','近衛列隊，司令機正從塔下接近',3,'am');
+      this.C.say('司令機・白夜出擊','近衛列隊，司令機正從塔下接近',3,'am');
     }
   }
   baseUpdate() {
@@ -398,8 +444,11 @@ export class LandingFront extends BattleLine {
     if(this.boss&&!this.boss.shifted&&this.boss.entity.ap<this.boss.maxAP*.55) {
       this.boss.shifted=true;this.boss.weapon={...this.boss.weapon,cool:1.52};
       this.order(this.boss,[x-29,z+7],[x-34,z-14]);
-      this.platoon('brawler heavy brawler',op.entries[0],op.id,[x-16,z+3]);
-      this.platoon('tank grunt brawler',op.entries[1],op.id,[x+16,z+3]);
+      if(this.approach==='air')this.C.note('南門干擾仍有效・後備隊未能出動','gr');
+      else{
+        this.platoon('brawler heavy brawler',op.entries[0],op.id,[x-16,z+3]);
+        this.platoon('tank grunt brawler',op.entries[1],op.id,[x+16,z+3]);
+      }
       this.regroup();
       this.order(this.ikaru,[x-37,z-20],[x-26,z+2]);
       this.order(this.hayabusa,[x+39,z-13],[x+19,z+12]);
@@ -419,7 +468,7 @@ export class LandingFront extends BattleLine {
     if(this.wave<op.waves.length&&near&&live.length<=(beforeDuel?0:2)) {
       if(beforeDuel){
         this.resupply(2200);
-        this.setCheckpoint(this.enc.sec,x,z-31,0,{lane:this.lane,secured:[...this.secured],commandDuel:true});
+        this.saveBase(this.enc.sec,x,z-31,true);
       }
       this.baseWave();this.C.note(op.name+'・第 '+this.wave+' 梯隊','am');
     }else if(this.wave===op.waves.length&&!live.length&&this.nearby(this.C.player.pos,capture,op.bay?14:30)){
@@ -430,7 +479,7 @@ export class LandingFront extends BattleLine {
         return true;
       }
       this.resupply(2000);
-      this.setCheckpoint(3+this.secured.length,x,z,0,{lane:this.lane,secured:[...this.secured]});
+      this.saveBase(3+this.secured.length,x,z);
       if(op.id==='transfer')this.C.lines([['三號艇','剛才同艇的小隊都上岸了。海上看得見你們走過的整條路。']],true,3);
       else if(op.id!=='launch')this.C.lines([['斑鳩',op.name+'已接管。白隼，我們往下一區。']],true,2.5);
       this.nextBase();
@@ -468,20 +517,9 @@ export class LandingFront extends BattleLine {
     } else if(this.phase==='crossing'&&p.x>20&&Math.abs(p.z)<116&&this.shoreCleared())this.enterYard();
     else if(this.phase==='yard'&&p.x>91&&Math.abs(p.z)<116&&this.shoreCleared())this.beginBoss();
     if(this.phase==='boss'&&!this.boss.shifted&&this.boss.entity.ap<this.boss.maxAP*.55)this.bossReserve();
-    if(this.phase==='boss'&&this.boss.entity.dead&&this.shoreCleared()) {
-      this.phase='link';this.waypoint(248,108);
-      this.retire((e,z)=>[[e.pos.x+25,e.pos.z],[361,z]]);
-      this.C.say('鐵獒倒下','向右轉，沿聯絡道攻進內陸機甲基地',2.8,'gr');
-    }
-    if(this.phase==='link') {
-      if(this.nearby(p,[248,108],45)) {
-        this.order(this.ikaru,[248,108],[238,158]);
-        this.order(this.hayabusa,[263,108],[259,158]);
-        this.setCheckpoint(3,247,146,0,{lane:this.lane,secured:[]});
-        this.resupply(2400);
-        this.nextBase();
-      }
-    } else if(this.phase==='wings') {
+    if(this.phase==='boss'&&this.boss.entity.dead&&this.shoreCleared())this.enterLink();
+    if(this.phase==='link'||this.phase==='overflight')this.advanceLink(p);
+    else if(this.phase==='wings') {
       for(const op of this.options)if(this.nearby(p,op.point,70)){this.beginBase(op);break;}
     } else if(this.phase==='base'&&this.baseUpdate())return true;
     this.stepBattle(dt);
@@ -498,7 +536,8 @@ export class LandingFront extends BattleLine {
     if(this.phase==='crossing')return {title:'海堤內側反擊',hint:'清掉缺口後方的預備隊'};
     if(this.phase==='yard')return {title:'攻入外港裝卸區',hint:'擊破鐵獒的前衛再往前推'};
     if(this.phase==='boss')return {title:'奪回外港裝卸區',hint:this.leftWingPilot?'擊破鐵獒推進器，讓蒼焰與白隼集火':'擊退鐵獒和護衛機'};
-    if(this.phase==='link')return {title:'登陸完成・轉入基地作戰',hint:'沿碼頭右側聯絡道向南門集結'};
+    if(this.phase==='link')return {title:'進攻基地・選擇路線',hint:'走聯絡道帶戰車同行，或起飛到橘色岸橋上方，截斷敵軍增援'};
+    if(this.phase==='overflight')return {title:'空中突襲・飛越南門',hint:'維持飛行，從橘色天線上方越過圍牆，高度至少 40 公尺'};
     if(this.phase==='wings')return {title:'選擇先奪取的設施',hint:'西翼供電所支援裝甲修復，東翼車輛庫派出增援'};
     if(this.phase==='base')return {title:'機甲基地 '+(this.secured.length+1)+'/8　'+this.op.name,hint:(this.bayOpen?'進入已開門的機庫，清除守軍並接管整備架':this.op.hint)+'　'+this.wave+'/'+this.op.waves.length};
     return null;
@@ -506,6 +545,8 @@ export class LandingFront extends BattleLine {
 
   get waypoints() {
     if(this.phase==='seawall')return this.leftWingPilot?[this.wallMarkers[0]]:this.wallMarkers;
+    if(this.phase==='link')return this.ingress.slice(0,2);
+    if(this.phase==='overflight')return [this.ingress[2]];
     if(this.phase==='wings')return this.baseMarkers;
     if(this.phase==='base'&&this.wave>=this.op.waves.length-(this.op.id==='hq'?1:0))return this.lastDefenders();
     return ['beachCounter','crossing','yard','boss'].includes(this.phase)?this.lastDefenders():[];
@@ -513,11 +554,13 @@ export class LandingFront extends BattleLine {
   get scorePart() {
     if(this.phase==='idle'&&this.C.cp?.commandDuel)return 4;
     if(this.op?.id==='hq'&&(this.boss||this.phase==='done'))return 4;
-    if(this.phase==='link'||this.phase==='wings')return 2;
+    if(this.phase==='link'||this.phase==='overflight'||this.phase==='wings')return 2;
     if(this.enc.sec>=3)return 3;
     if(this.enc.sec||this.ashore)return 1;
     return 0;
   }
   // 兩台僚機沿用 Combat 的雷達標記。
-  radar() {}
+  radar(out) {
+    if(this.armor&&this.canFight(this.armor))out.push({x:this.armor.pos.x,z:this.armor.pos.z,kind:'ally'});
+  }
 }

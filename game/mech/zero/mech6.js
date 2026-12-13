@@ -104,11 +104,29 @@ export async function startMech(X) {
   document.body.appendChild(cv);
   const mhud = new MechHUD(cv, camera);
   zhud.lift = 92;   // 字幕往上移，不壓在機體 HUD 的 AP／武器列上
-  // 操作說明（開場 25 秒；手機把按鈕字換成機體版）
-  const keys = document.createElement('div');
-  keys.style.cssText = 'position:fixed;right:24px;top:56%;z-index:7;pointer-events:none;font:500 16px/1.9 var(--type-body);color:#cfe6ec;background:rgba(6,12,16,0.55);padding:10px 16px;border-right:2px solid #7ff3ff;transition:opacity 1.2s';
-  keys.innerHTML = M6.keys.map(([k, t]) => `<div><b style="color:#7ff3ff;display:inline-block;min-width:92px">${k}</b>${t}</div>`).join('');
-  if (!input.touch.on) document.body.appendChild(keys);
+  // 開場只在右上安全區輪播兩列提示，完整按鍵表隨時能從暫停選單展開。
+  const keys = document.createElement('aside');
+  let hintPage = -1, showPage;
+  if (!input.touch.on) {
+    const rows = M6.keys.map(([key, label]) =>
+      `<div style="display:flex;gap:12px;align-items:baseline"><b style="color:#7ff3ff;white-space:nowrap">${key}</b><span>${label}</span></div>`);
+    const help = document.createElement('details');
+    help.style.cssText = 'margin-top:12px;width:min(760px,94vw);font:500 16px/1.55 var(--type-body);color:#e6f4f7;pointer-events:auto';
+    help.innerHTML = '<summary style="cursor:pointer;color:#7ff3ff">機甲操作說明</summary>' +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(315px,100%),1fr));gap:6px 26px;text-align:left;padding:12px 18px;max-height:32vh;overflow:auto;background:#06131ce8">' + rows.join('') + '</div>';
+    $('pause').insertBefore(help, $('resume').parentElement);
+    keys.style.cssText = 'position:fixed;right:2vw;top:4vh;z-index:6;pointer-events:none;font:500 clamp(15px,1.3vw,18px)/1.5 var(--type-body);color:#e4f3f6;background:rgba(5,15,22,.8);padding:8px 14px;border-right:2px solid #7ff3ff;transition:opacity .6s';
+    document.body.appendChild(keys);
+    const compact = matchMedia('(max-width:960px), (max-height:570px)');
+    function page(i) {
+      hintPage = i;
+      keys.innerHTML = compact.matches ? '<b style="color:#7ff3ff">P</b>　機甲操作說明' :
+        rows.slice(i*2,i*2+2).join('') + '<div style="color:#9bc4ce">P　暫停查看全部操作</div>';
+    }
+    page(0);
+    compact.addEventListener('change', () => { if (hintPage >= 0) page(hintPage); });
+    showPage = page;
+  }
   for (const [id, t] of M6.touch) { const b = $(id); if (b) { b.textContent = t; if(id==='tSupport') b.style.display='flex'; } }
   const nb = $('tNade'); if (nb) nb.style.display = 'none';
   for(const id of ['tFlight','tDescend']){const b=$(id);if(b)b.style.display='flex';}
@@ -533,7 +551,13 @@ export async function startMech(X) {
         flee(e, [[e.pos.x + Math.sin(a) * 600, e.pos.z + Math.cos(a) * 600, 70]]);
       }
     }
-    if (T > 25 && keys.style.opacity !== '0') keys.style.opacity = 0;
+    if (hintPage >= 0) {
+      if (T >= 25) { keys.style.opacity = '0'; hintPage = -1; }
+      else {
+        const page = Math.floor(T / 25 * Math.ceil(M6.keys.length / 2));
+        if (hintPage !== page) showPage(page);
+      }
+    }
     if (gate) gate.t += rdt;
 
     // ---- 戰鬥、特效、世界

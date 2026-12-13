@@ -466,7 +466,7 @@ function updateMissions(dt) {
     a.operation?.update(dt);
     if(E.pressure&&a.operation&&!a.operation.done){
       const due=Math.min(E.pressure.list.length,Math.floor(a.operation.task.time/E.pressure.gap));
-      if(a.pressure<due){reinforce(a,[E.pressure.list[a.pressure++]]);hud.note('裝卸門增援・守住配電箱','#ff6a55');}
+      if(a.pressure<due){reinforce(a,[E.pressure.list[a.pressure++]]);hud.note(E.pressure.note || '裝卸門增援・守住配電箱','#ff6a55');}
     }
     const arrived = a.reinforcements.tick(G.t, G.enemies.filter(e => !e.dead && (e.state === 'combat' || e.pos.distanceTo(player.pos) < 35)).length, arrive);
     if (arrived) { a.list.push(arrived); hud.note('增援到場・注意側翼', '#ff6a55'); }
@@ -571,6 +571,7 @@ function startChapter(n, announce = true) {
   for (const E of encounters) if (E.ch < n) markDone(E.id, true);
   map.setRelayOpening?.(n === 1 ? openingRelay : null);
   syncMissionProps(map, encounters, done, pickedItems);
+  map.syncTargets?.(encounters, done);
   G.ground.reset();G.ground.chapter=n;G.ground.done=done;
   player.reset(map.marks[C.start].clone(), C.yaw);
   G.nadeN = NADE_START;
@@ -927,6 +928,7 @@ function respawn() {
   chapter = cp.ch;
   map.setRelayOpening?.(chapter === 1 ? openingRelay : null);
   syncMissionProps(map, encounters, done, pickedItems);
+  map.syncTargets?.(encounters, done);
   G.ground.restore(cp.vehicles);G.ground.chapter=chapter;G.ground.done=done;
   player.reset(cp.p, cp.yaw); vm.refill(); G.nadeN = cp.nades ?? NADE_START;
   G.field.reset(cp.field);

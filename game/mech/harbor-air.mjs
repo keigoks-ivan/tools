@@ -2,13 +2,15 @@ export const HARBOR_BOSS = '封港指揮機・夜鷺';
 
 // 第 11 章使用正式戰鬥系統，波次由這裡管理，避免動到本篇原本關卡。
 export class HarborAirBattle {
-  constructor({ combat, player, world, relay }) {
-    Object.assign(this, { combat, player, world });
+  constructor({ combat, player, world, relay, route = [] }) {
+    Object.assign(this, { combat, player, world, route });
     this.relay = relay ? { target: relay.clone(), state: 'intact', left: 0, progress: 0, probe: 0, salvos: 0 } : null;
     this.status = 'idle'; this.interceptors = []; this.boss = null;
+    this.leg = -1; this.linked = false;
   }
 
-  get fighting() { return this.status === 'interceptors' || this.status === 'boss1' || this.status === 'boss2'; }
+  get fighting() { return this.status === 'interceptors' || this.status === 'pursuit' || this.status === 'boss1' || this.status === 'boss2'; }
+  get beacon() { return this.status === 'pursuit' && !this.linked ? this.route[this.leg] : null; }
   get focus() { return this.boss || this.interceptors.find(e => !e.dead) || this.interceptors[0] || null; }
   get relayState() { return this.relay?.state || 'intact'; }
   get relaySeconds() { return this.relay?.left || 0; }
@@ -51,6 +53,47 @@ export class HarborAirBattle {
     return e;
   }
 
+  startPursuit(leg) {
+    const stop = this.route[leg];
+    if (!stop) return false;
+    if (this.status !== 'idle') {
+      if (leg !== this.leg + 1 || this.interceptors.some(e => !e.dead)) return false;
+      if (this.status !== 'interceptors' && !(this.status === 'pursuit' && this.linked)) return false;
+    }
+    const C = this.combat;
+    this.status = 'pursuit'; this.leg = leg; this.linked = false;
+    C.phase = 'harbor';
+    this.interceptors = stop.patrol.map(([kind, x, z, height], i) => {
+      const side = (i + leg) % 2 ? 1 : -1;
+      const e = this.spawn(kind, i, x, z, height, { role: 'interceptor', side, heightBias: side * 18, range: i ? 115 : 74 });
+      e.ap = e.apMax = kind === 'ace' ? 4500 : 2400;
+      e.label = kind === 'ace' ? '封港先導機・灰翅' : '封港僚機';
+      return e;
+    });
+    C.say(stop.name, '飛過青色航標，切斷封港編隊的導引', 3.2, 'cy');
+    C.lines([['白鷺', stop.line]], true, 3.4);
+    return true;
+  }
+
+  pursue() {
+    const target = this.beacon, p = this.player;
+    if (target && p.flying && Math.hypot(p.pos.x - target.x, p.pos.z - target.z) <= target.radius &&
+        Math.abs(p.pos.y - this.world.height(target.x, target.z) - target.height) <= target.radius) {
+      this.linked = true;
+      p.en = 100; p.overheat = 0;
+      for (const e of this.interceptors) if (!e.dead) {
+        e.stagT = Math.max(e.stagT, 3.2);
+        e.charge = e.lunge = e.burst = e.volley = e.warn = 0;
+        e.m.swing = 0;
+      }
+      this.combat.audio.ui('confirm');
+      this.combat.note('導引中斷・航段能量補充','gr');
+    }
+    if (this.linked && this.interceptors.every(e => e.dead) && !this.startPursuit(this.leg + 1)) {
+      this.ceasefire(); this.status = 'awaitingBoss';
+    }
+  }
+
   ceasefire() {
     const C = this.combat;
     C.phase = 'done';
@@ -65,8 +108,9 @@ export class HarborAirBattle {
 
   update() {
     if (this.fighting && this.combat.dead) this.status = 'failed';
+    else if (this.status === 'pursuit') this.pursue();
     else if (this.status === 'interceptors' && this.interceptors.every(e => e.dead)) {
-      this.ceasefire(); this.status = 'awaitingBoss';
+      if (!this.startPursuit(0)) { this.ceasefire(); this.status = 'awaitingBoss'; }
     } else if ((this.status === 'boss1' || this.status === 'boss2') && this.boss.dead) {
       this.ceasefire(); this.status = 'won';
     } else if (this.status === 'boss1' && this.boss.harborAir.phase === 'missiles') this.status = 'boss2';

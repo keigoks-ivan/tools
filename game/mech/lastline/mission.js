@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Escort, ending } from './escort.mjs';
 import { createConvoy, createEvacGate } from './convoy.js';
 import { Operation } from './operations.mjs';
+import { buildHarborSector, transmissionTowers } from './harbor-sector.mjs?v=2';
 const read = k => { try { return JSON.parse(localStorage.getItem('lastline.' + k)); } catch { return null; } };
 const write = (k, v) => { try { localStorage.setItem('lastline.' + k, JSON.stringify(v)); } catch {} };
 const page = new URL('./', import.meta.url);
@@ -18,7 +19,15 @@ export function createMission({ scene, world, player, fx, config, combat, zhud, 
     : customsClue === 'fax-copy' ? '傳真底聯・港務維修支援' : '';
   const convoy = breakout ? null : new Escort(config.route, config.chapter > 4 ? read('arrival')?.hp : 100);
   const truck = convoy ? createConvoy(scene) : null, P = new THREE.Vector3(), Q = new THREE.Vector3();
-  const evacGate = convoy && config.final ? createEvacGate(scene, 600, -405, world.height(600, -405)) : null;
+  const [gx,gz,gyaw]=config.gate||[600,-405,0];
+  const evacGate = convoy && config.final ? createEvacGate(scene, gx, gz, world.height(gx, gz)) : null;
+  if(evacGate)evacGate.root.rotation.y=gyaw;
+  if(config.sector)buildHarborSector(scene,world,config);
+  const towers=transmissionTowers({scene,world,config,combat,fx});
+  const relay=config.waves.some(w=>w.operation?.flyby)?new THREE.Mesh(
+    new THREE.TorusGeometry(24,.48,5,40),new THREE.MeshBasicMaterial({color:0x66ffef,transparent:true,opacity:.67,depthWrite:false})):null;
+  if(relay){relay.visible=false;relay.name='lastline-air-relay';scene.add(relay);}
+  let intercepted=false, activeWave=-1;
   let operation=null,pressure=0,salvo=null,salvoCd=10;
   const markers=new THREE.Group();scene.add(markers);
   // 現場控制箱有底座、立柱、切角外殼與按鍵；各站共用一個網格和材質。
@@ -37,10 +46,23 @@ export function createMission({ scene, world, player, fx, config, combat, zhud, 
     const ringGeo=new THREE.RingGeometry(11.7,12,32).rotateX(-Math.PI/2),ringMat=new THREE.MeshBasicMaterial({color:0xff8054,transparent:true,opacity:.75,side:THREE.DoubleSide,depthWrite:false});
     warning=new THREE.Mesh(ringGeo,ringMat);warning.visible=false;warning.name='lastline-salvo-warning';scene.add(warning);
   }
+  function syncRelay(){
+    if(!relay)return;
+    relay.visible=!!(operation?.def.flyby&&!operation.done);
+    if(!relay.visible)return;
+    const p=operation.point,prev=operation.def.points[operation.index-1]||config.route[activeWave];
+    relay.position.set(p[0],world.height(p[0],p[1])+p.altitude,p[1]);
+    relay.rotation.y=Math.atan2(p[0]-prev[0],p[1]-prev[1]);
+  }
   function setupOperation(k) {
+    activeWave=k;intercepted=false;
+    towers?.begin(k,checkpoint?.wave===k?checkpoint.offline:null,list=>{
+      checkpoint.offline=list;write('checkpoint',checkpoint);
+    });
     operation=config.waves[k]?.operation?new Operation(config.waves[k].operation):null;pressure=0;salvoCd=10;salvo=null;
     if (warning) warning.visible=false;
     markers.clear();
+    syncRelay();
     for(const p of operation?.def.points||[]) {
       if (p.altitude) continue;
       const m=new THREE.Mesh(beaconGeo,beaconMat);m.position.set(p[0],world.height(p[0],p[1]),p[1]);m.castShadow=m.receiveShadow=true;markers.add(m);
@@ -51,6 +73,11 @@ export function createMission({ scene, world, player, fx, config, combat, zhud, 
   if (config.chapter > 4) convoy.choice = ['rescue', 'artillery'].includes(read('choice')) ? read('choice') : 'artillery';
   if(config.bombardment&&convoy.choice==='artillery')config.start.lines[1]=['白鷺','反抗軍正在壓制主砲，但出口供電仍被敵方控制站鎖住。清除守軍，接通旁路。'];
   const saved = resumeSave ? read('checkpoint') : null;
+  // 舊版後兩章經過同一條道路。先用舊路驗證快照，再按原本的安全路口編號還原。
+  if(saved?.chapter===config.chapter && config.previousRoute && !saved.sector && Number.isInteger(saved.wave)
+    && saved.wave>=0 && saved.wave<config.route.length && new Escort(config.previousRoute).restore(saved.convoy)){
+    saved.convoy={...saved.convoy,index:saved.wave,pos:[...config.route[saved.wave]]};
+  }
   let startWave = 0;
   if (saved?.chapter === config.chapter && (saved.breakout === true) === breakout && Number.isInteger(saved.wave)
     && saved.wave >= 0 && saved.wave < config.waves.length && (breakout || convoy.restore(saved.convoy))) {
@@ -90,6 +117,8 @@ export function createMission({ scene, world, player, fx, config, combat, zhud, 
     if (convoy?.choice === 'rescue' && checkpoint?.wave !== wave) convoy.hp = Math.min(100, convoy.hp + (completed.medicine?9:6));
     checkpoint = { chapter: config.chapter, wave, ...(breakout ? { breakout: true } : { convoy: convoy.snapshot() }), kills, time, operation:operation?.snapshot()||null };
     if (config.chapter === 4) checkpoint.customsClue = customsClue;
+    if (config.sector) checkpoint.sector = config.sector;
+    if (towers) checkpoint.offline = towers.disabled();
     if (config.support) checkpoint.support = config.support;
     write('checkpoint', checkpoint); saveChapter(config.chapter);
   }
@@ -118,14 +147,53 @@ export function createMission({ scene, world, player, fx, config, combat, zhud, 
     const enemy = C.enemies.find(e => !e.dead && !e.gone && !e.vehicle && Math.hypot(e.pos.x - convoy.pos[0], e.pos.z - convoy.pos[1]) < 230);
     if (enemy) { pending = { enemy, t: 2.8 }; zhud.say('米拉', '車隊被砲陣標定！先打掉正在瞄準的敵機！', 2, true); }
   }
+  // 支援隊在醫療車實際通過路段時出現。車隊停在當前位置，駕駛員可以前出攔截。
+  function intercept(C){
+    if(intercepted||convoy.index!==activeWave)return;
+    const wave=config.waves[activeWave];
+    const event=activeWave===1&&config.coastIntercept||wave?.intercept;
+    if(!event)return;
+    const from=convoy.route[activeWave],length=convoy.lengths[activeWave+1]-convoy.lengths[activeWave];
+    if(Math.hypot(convoy.pos[0]-from[0],convoy.pos[1]-from[1])<length*event.at)return;
+    intercepted=true;
+    zhud.say('米拉',event.call,4,true);
+    event.list.forEach(([kind,x,z,y],i)=>{
+      C.events.push({spawn:true,t:i*1.3,fn:()=>C.spawn(kind,i,event.list.length,{x,z,y,ground:!y,tx:convoy.pos[0],tz:convoy.pos[1]})});
+    });
+  }
+  const requiresTowers=()=>towers&&!towers.done;
   function drawOperation(h) {
+    if(requiresTowers()){
+      for(const t of towers.active)if(!t.dead){
+        const g=h.proj(Q.copy(t.body.position).setY(t.gy+24),{});
+        if(g.front && g.x>30 && g.x<h.w-30 && g.y>30 && g.y<h.h-30)
+          h.text(t.label+'・'+Math.ceil(t.hp/6*100)+'%',g.x,g.y,15,'am',1,'center',700);
+        else h.edgeMark(g,'am',t.label,h.w,h.h,1);
+      }
+      return;
+    }
     if (!operation || operation.done) return;
     const p=operation.point,ground=world.height(p[0],p[1]),goal=h.proj(Q.set(p[0],ground+(p.altitude??5),p[1]),{}),connect=input.touch.on?'按住接通':'按住 B';
+    if(operation.def.flyby){
+      const hint=player.flying ? '高度 '+p.altitude+'m' : input.touch.on?'按飛行起飛':'按 T 起飛';
+      const caption='空中廣播 '+(operation.index+1)+'/3　'+hint;
+      if(goal.front&&goal.x>30&&goal.x<h.w-30&&goal.y>30&&goal.y<h.h-30)h.text(caption,goal.x,goal.y-20*h.s,16,'cy',1,'center',700);
+      else h.edgeMark(goal,'cy',caption,h.w,h.h,1);
+      return;
+    }
     const label=operation.kind==='defend'?`${p.label} ${Math.ceil(p.seconds-operation.progress)} 秒`:`${Math.abs(player.pos.y-ground)>=4?'降落後':''}${connect}・${p.label} ${Math.round(operation.fraction*100)}%`;
-    if(goal.front)h.text(label,goal.x,goal.y-25*h.s,14,'am',1,'center',700);else h.edgeMark(goal,'am',p.altitude?'空中作業':'現場作業',h.w,h.h,1);
+    if (goal.front) {
+      const cockpit = combat().cockpit;
+      let y = goal.y - 25 * h.s;
+      // 全視野的雷達上留有空隙，實體艙則需避開整排儀表。
+      const overDash = cockpit?.root.visible && goal.x < h.w * .31 && y > h.h * .56 && y < h.h * .85;
+      if (overDash) y = h.h * .56;
+      const inset = overDash && !cockpit.panorama;
+      h.text(label, inset ? h.w * .22 : goal.x, y, 14, 'am', 1, inset ? 'left' : 'center', 700);
+    } else h.edgeMark(goal,'am',p.altitude?'空中作業':'現場作業',h.w,h.h,1);
   }
   return {
-    convoy, truck, panel, evacGate, get operation(){return operation;},get waveComplete(){return !operation||operation.done;},get blocked() { return choosing || stopped || finished; }, get startWave() { return startWave; },
+    convoy, truck, panel, evacGate, get operation(){return operation;},get waveComplete(){return !requiresTowers()&&(!operation||operation.done);},get blocked() { return choosing || stopped || finished; }, get startWave() { return startWave; },
     get hasCheckpoint() { return checkpoint !== null; },
     ready(k, W) {
       if (breakout) return !this.blocked && Math.hypot(player.pos.x - W.go[0], player.pos.z - W.go[1]) < W.go[2];
@@ -135,8 +203,15 @@ export function createMission({ scene, world, player, fx, config, combat, zhud, 
     onWave(k) {
       cooldown = 7; pending = null; setupOperation(k);
       if (checkpoint?.wave === k) operation?.restore(checkpoint.operation);
+      syncRelay();
       const connect = input.touch.on ? '按住接通' : '按住 B 接通';
-      if (operation) {
+      if (requiresTowers()){
+        zhud.say('白鷺',config.final?'雙塔替鎖潮分攤傷害。先摧毀兩座護盾塔，再到海側閘門接通電源。':'射擊琥珀標記的追蹤塔。全部摧毀後再前往現場作業。',5,true);
+      } else if (operation?.done) {
+        zhud.say('白鷺',operation.def.flyby?'廣播已傳到港外。清除剩下的攔截機。':'現場作業已完成，清除剩下的守軍。',4,true);
+      } else if (operation?.def.flyby) {
+        zhud.say('白鷺',operation.index?'前段頻道已接通。起飛，穿過剩下的青色空域。':'起飛，穿過三處青色空域。空中接力完成後，救援隊就能聽見我們。',5,true);
+      } else if (operation) {
         const altitude = operation.point?.altitude;
         const objective = altitude ? `升至離地 ${altitude} 公尺，在標記空域掩護作業。` : '留在指定區域保護作業，離開區域會停止進度。';
         zhud.say('白鷺', operation.kind === 'defend' ? objective
@@ -147,6 +222,7 @@ export function createMission({ scene, world, player, fx, config, combat, zhud, 
     restart() {
       close(); pending = null; cooldown = 7; finished = false;setupOperation(checkpoint?.wave??0);
       if (checkpoint) { convoy?.restore(checkpoint.convoy); kills = checkpoint.kills; time = checkpoint.time; operation?.restore(checkpoint.operation); }
+      syncRelay();
       // 恢復的安全波次已到達，可立刻重新開打。
       return checkpoint?.wave ?? 0;
     },
@@ -155,11 +231,13 @@ export function createMission({ scene, world, player, fx, config, combat, zhud, 
       const C = combat(); if (C.dead || C.phase === 'done') return;
       time += dt;
       const clear = convoy && C.phase === 'fight' && !C.enemies.some(e => !e.gone) && !C.events.some(e => e.spawn);
-      if(operation&&!operation.done&&C.phase==='fight') {
+      towers?.link(C.boss);
+      if(operation&&!operation.done&&C.phase==='fight'&&!requiresTowers()) {
         const before=operation.index, p=operation.point;
-        operation.step(dt,{player:[player.pos.x,player.pos.z],altitude:player.pos.y-world.height(p[0],p[1])-(p.altitude??0),held:input.keys.has('KeyB')||input.keys.has('Tsupport'),hurt:C.damageFx>.35});
+        operation.step(dt,{flying:player.flying,player:[player.pos.x,player.pos.z],altitude:player.pos.y-world.height(p[0],p[1])-(p.altitude??0),held:input.keys.has('KeyB')||input.keys.has('Tsupport'),hurt:C.damageFx>.35});
         if(operation.index!==before) {
-          C.note('現場作業完成','gr');
+          syncRelay();
+          C.note(operation.def.flyby?'空中廣播 '+operation.index+'/3':'現場作業完成','gr');
           if (convoy && operation.done && operation.def.convoyRepair) {
             const hp = convoy.hp, repair = operation.def.convoyRepair;
             convoy.hp = Math.min(100, hp + repair);
@@ -176,10 +254,12 @@ export function createMission({ scene, world, player, fx, config, combat, zhud, 
         }
       }
       if (breakout) return;
-      convoy.step(dt, clear&&this.waveComplete, [player.pos.x, player.pos.z]);
+      const moving=clear&&this.waveComplete&&convoy.index<=activeWave;
+      convoy.step(dt,moving,[player.pos.x,player.pos.z]);
+      if(moving)intercept(C);
       truck.update(convoy.pos, 0, terrain, trail);
       if (!clear) fireAtConvoy(dt, C);
-      if(config.bombardment&&!this.waveComplete&&convoy.choice!=='artillery') {
+      if(config.bombardment&&(towers?!towers.done:!this.waveComplete)&&convoy.choice!=='artillery') {
         salvoCd-=dt;
         if(!salvo&&salvoCd<=0){salvo={x:player.pos.x,z:player.pos.z,t:warningSeconds};warning.position.set(salvo.x,world.height(salvo.x,salvo.z)+.08,salvo.z);warning.visible=true;zhud.say('楠','砲擊落點已確認！離開紅色標記！',2,true);}
         if(salvo){salvo.t-=dt;warning.scale.setScalar(.95+.05*Math.sin(time*12));if(salvo.t<=0){const p=new THREE.Vector3(salvo.x,world.height(salvo.x,salvo.z)+1,salvo.z);fx.explosion(p,.7);C.audio.explosion(p,.7);if(player.pos.distanceTo(p)<12)C.hurt(player.apMax*.1,p);if(Math.hypot(convoy.pos[0]-salvo.x,convoy.pos[1]-salvo.z)<15)convoy.damage(6);salvo=null;warning.visible=false;salvoCd=12;}}
@@ -196,9 +276,14 @@ export function createMission({ scene, world, player, fx, config, combat, zhud, 
       if (breakout) { drawOperation(h); return; }
       const X = h.x, w = h.w, s = Math.max(.85, h.s);
       X.save(); X.globalAlpha = 1; X.textAlign = 'left'; X.textBaseline = 'alphabetic';
-      const x = 24 * s, y = 115 * s, width = 245 * s;
-      X.fillStyle = 'rgba(5,13,18,.85)'; X.fillRect(x, y, width, (customsSupport ? 80 : 63) * s);
-      X.fillStyle = '#b6c9ca'; X.font = `${Math.max(15, 16 * s)}px "Sortie Round",sans-serif`; X.fillText('撤離車隊  /  EVAC 02', x + 12 * s, y + 21 * s);
+      // 海關支援會多一列。保留全視野座艙左上能源帶的空間。
+      const height = (customsSupport ? 80 : 63) * s;
+      const x = 24 * s, y = Math.max(8, Math.min(115 * s, h.h * .19 - height)), width = 245 * s;
+      X.fillStyle = 'rgba(5,13,18,.85)'; X.fillRect(x, y, width, height);
+      const [cx,cz]=convoy.route[convoy.index];
+      const traveled=convoy.lengths[convoy.index]+Math.hypot(convoy.pos[0]-cx,convoy.pos[1]-cz);
+      const remain=Math.round(convoy.lengths.at(-1)-traveled);
+      X.fillStyle = '#b6c9ca'; X.font = `${Math.max(15, 16 * s)}px "Sortie Round",sans-serif`; X.fillText(remain?'撤離車隊  /  尚餘 '+remain+' m':'撤離車隊  /  已抵達', x + 12 * s, y + 21 * s);
       X.fillStyle = '#23373e'; X.fillRect(x + 12 * s, y + 34 * s, width - 24 * s, 5 * s);
       X.fillStyle = convoy.hp < 30 ? '#ff6659' : '#a5d9ad'; X.fillRect(x + 12 * s, y + 34 * s, (width - 24 * s) * convoy.hp / 100, 5 * s);
       X.fillText(`${Math.ceil(convoy.hp)}%　${pending ? '⚠ 敵機標定中' : this.blocked ? '等待指令' : Math.hypot(player.pos.x - convoy.pos[0], player.pos.z - convoy.pos[1]) > 110 ? '等待護衛靠近' : '清路後前進'}`, x + 12 * s, y + 56 * s);

@@ -83,7 +83,10 @@ export class HUD {
     X.globalAlpha = on;
     const C = g.combat, P = g.player;
     if (!C) return;
-    this.framed = !g.tp && !g.scoped;
+    this.inCab = !g.tp && !g.scoped;
+    this.framed = this.inCab && !C.cockpit?.panorama;
+    this.panoramic = this.inCab && !this.framed;
+    this.ink = C.cockpit?.falcon ? '111,255,212' : C.cockpit?.ikaruga ? '255,205,125' : COL.cy;
     this.cam.getWorldDirection(this.fwd);
     const northOffset = C.world?.bearingOffset || 0;
     const f = this.fwd, hdg = ((northOffset-Math.atan2(f.x, f.z) / D) % 360 + 360) % 360;
@@ -96,8 +99,10 @@ export class HUD {
     }
 
     if (C.world.scenicPoints && !C.lockTarget && !C.soft) {
+      const guide = C.enc?.wp && this.proj(C.enc.wp,{});
       for (const landmark of C.world.scenicPoints) {
         const p=this.proj(landmark.p,{});
+        if (guide?.front && Math.abs(guide.x-p.x)<94 && Math.abs(guide.y-p.y)<42) continue;
         if (p.front && Math.abs(p.x-W/2)<W*.17 && p.y>H*.13 && p.y<H*.52)
           this.text(landmark.name,p.x,p.y-12*s,12,'ink2',.86,'center',600,SANS);
       }
@@ -167,11 +172,15 @@ export class HUD {
       X.fillStyle = rgba(e.stagT > 0 ? 'am' : 'rd', 0.95); X.fillRect(p.x - bw / 2, yb, bw * clamp(e.ap / e.apMax, 0, 1), 2 * s);
       if (e.stagT <= 0 && e.stag > 0) { X.fillStyle = rgba('am', 0.85); X.fillRect(p.x - bw / 2, yb + 4 * s, bw * clamp(e.stag / e.K.stag, 0, 1), 1.5 * s); }
       // 距離、代號；鎖定目標多一行接近率（VC＋＝越來越近）
-      const tx = Math.min(p.x + bx + (locked ? 11 : 5) * s, this.framed ? W * .81 - 66 * s : W), ty = p.y - by + 5 * s;
+      // 鎖定目標優先靠左標記，同一路線的其他敵機保留右側標記。
+      const left = this.panoramic && locked && p.x - bx > Math.max(95,W*.23);
+      const align = left ? 'right' : 'left';
+      const tx = left ? p.x-bx-11*s : Math.min(p.x + bx + (locked ? 11 : 5) * s, this.framed ? W * .81 - 66 * s : W), ty = p.y - by + 5 * s;
+      const line = Math.max(13,13*s);
       if (e===C.marked || e===C.boss && C.echoActive) this.text(e===C.marked ? `羽標 ${Math.ceil(C.markFor)}s` : '回音干擾・可用羽標',p.x,p.y-by-28*s,13,'cy',1,'center',700,SANS);
-      this.text(`${Math.round(dist)}m`, tx, ty, locked ? 12 : 11, col, 0.95, 'left', 700);
-      this.text(e.label || (e.kind === 'ace' ? 'ACE' : e.kind === 'heavy' ? 'HVY' : 'GNT'), tx, ty + 13 * s, 10, col, 0.75);
-      if (locked) this.text(`VC ${this.vc >= 0 ? '+' : '-'}${pad(Math.abs(this.vc))}`, tx, ty + 26 * s, 10, 'am', 0.9);
+      this.text(`${Math.round(dist)}m`, tx, ty, locked ? 12 : 11, col, 0.95, align, 700);
+      this.text(e.label || (e.kind === 'ace' ? 'ACE' : e.kind === 'heavy' ? 'HVY' : 'GNT'), tx, ty + line, 10, col, 0.85, align);
+      if (locked) this.text(`VC ${this.vc >= 0 ? '+' : '-'}${pad(Math.abs(this.vc))}`, tx, ty + 2*line, 10, 'am', 0.9, align);
       if (e.stagT > 0) this.text('STAGGER', p.x, p.y - by - (locked ? 16 : 10) * s, 12, 'am', 0.6 + 0.4 * Math.sin(this.t * 14), 'center', 700);
       if (warn) this.text(e.kind === 'heavy' ? 'MISSILE' : e.lunge > 0 ? 'MELEE' : 'CHARGE', p.x, yb + 16 * s, 12, 'rd', 1, 'center', 700);
       // 飛彈鎖定數：框外一圈小菱形
@@ -246,30 +255,31 @@ export class HUD {
     }
 
     // ---- 上方：第幾關／區域、敵數、分數、時間
-    const EN = C.enc, short = this.framed && H < 620;
+    const EN = C.enc, short = this.inCab && H < 620;
     const tY = short && !(C.boss && !C.boss.dead) ? Math.max(36, H * .1) : this.tp(0, 0.5)[1];
-    if (this.framed) {
-      // 天空、逆光或反射玻璃前也能讀清任務列
-      const cx = W / 2, x = Math.min(W * .29, Math.max(186, 210 * s)), y = tY - Math.max(12, 14*s);
-      const h = Math.max(38, 42*s);
-      const band = X.createLinearGradient(cx-x, 0, cx+x, 0);
-      band.addColorStop(0, HALO(.08)); band.addColorStop(.2, HALO(.64));
-      band.addColorStop(.8, HALO(.64)); band.addColorStop(1, HALO(.08));
-      X.beginPath(); X.moveTo(cx-x, y); X.lineTo(cx+x, y); X.lineTo(cx+x-23*s, y+h);
-      X.lineTo(cx-x+23*s, y+h); X.closePath(); X.fillStyle = band; X.fill();
-      X.fillStyle = rgba('cy',.46); X.fillRect(cx-34*s, y, 68*s, 1);
-    }
-    this.text(g.label || (EN ? `STAGE ${C.stage}  AREA ${Math.min(EN.sec + 1, EN.N)}/${EN.N}` : `STAGE ${C.stage}/${g.stages}`), W / 2 - 12 * s, tY, 14, 'cy', 1, 'right', 700);
-    if (g.ceasefire) this.text('COMMS ONLY', W / 2 + 12 * s, tY, 14, 'dim', 1, 'left', 700);
+    if (this.panoramic) this.sortieStrip(g,tY);
     else {
-      const alive = C.enemies.filter((e) => !e.dead).length + C.events.filter((ev) => ev.spawn).length + (EN && EN.queue ? EN.queue.length : 0);
-      this.text(`HOSTILES ${alive}`, W / 2 + 12 * s, tY, 14, alive ? 'rd' : 'dim', 1, 'left', 700);
-      const mm = Math.floor(C.stats.time / 60), ss = Math.floor(C.stats.time % 60);
-      this.text(`SCORE ${C.stats.score.toLocaleString()}   ${mm}:${String(ss).padStart(2, '0')}`, W / 2, tY + Math.max(17, 17 * s), 11, 'cy', 0.75, 'center');
+      if (this.inCab) {
+        // 天空、逆光或反射玻璃前也能讀清任務列
+        const cx = W / 2, x = Math.min(W * .29, Math.max(186, 210 * s)), y = tY - Math.max(12, 14*s);
+        const h = Math.max(38, 42*s);
+        const band = X.createLinearGradient(cx-x, 0, cx+x, 0);
+        band.addColorStop(0, HALO(.08)); band.addColorStop(.2, HALO(.64));
+        band.addColorStop(.8, HALO(.64)); band.addColorStop(1, HALO(.08));
+        X.fillStyle = band; X.fillRect(cx-x, y, x*2, h);
+        X.fillStyle = rgba('cy',.46); X.fillRect(cx-34*s, y, 68*s, 1);
+      }
+      this.text(g.label || (EN ? `STAGE ${C.stage}  AREA ${Math.min(EN.sec + 1, EN.N)}/${EN.N}` : `STAGE ${C.stage}/${g.stages}`), W / 2 - 12 * s, tY, 14, 'cy', 1, 'right', 700);
+      if (g.ceasefire) this.text('COMMS ONLY', W / 2 + 12 * s, tY, 14, 'dim', 1, 'left', 700);
+      else {
+        const alive = C.enemies.filter((e) => !e.dead).length + C.events.filter((ev) => ev.spawn).length + (EN && EN.queue ? EN.queue.length : 0);
+        this.text(`HOSTILES ${alive}`, W / 2 + 12 * s, tY, 14, alive ? 'rd' : 'dim', 1, 'left', 700);
+        const mm = Math.floor(C.stats.time / 60), ss = Math.floor(C.stats.time % 60);
+        this.text(`SCORE ${C.stats.score.toLocaleString()}   ${mm}:${String(ss).padStart(2, '0')}`, W / 2, tY + Math.max(17, 17 * s), 11, 'cy', 0.75, 'center');
+      }
     }
-
     // ---- 航向帶：±30°、每 5° 一格、每 10° 標數字（N／E／S／W）；中央框＝目前航向，下方小三角＝機頭
-    const hx = W / 2, hy = Math.max(this.tp(0, 0.4)[1], this.framed ? tY + 46 : 0), hw = this.framed ? Math.max(108, 150 * s) : 150 * s, kp = hw / 30;
+    const hx = W / 2, hy = Math.max(this.tp(0, 0.4)[1], this.inCab ? tY + 46 : 0), hw = this.inCab ? Math.max(108, 150 * s) : 150 * s, kp = hw / 30;
     X.save(); X.beginPath(); X.rect(hx - hw - 2, hy - 30 * s, hw * 2 + 4, 44 * s); X.clip();
     X.beginPath(); X.moveTo(hx - hw, hy); X.lineTo(hx + hw, hy);
     const h0 = Math.ceil((hdg - 30) / 5) * 5;
@@ -277,7 +287,7 @@ export class HUD {
     this.sk('cy', 0.8, 1.1);
     for (let d = Math.ceil((hdg - 30) / 10) * 10; d <= hdg + 30; d += 10) {
       const x = hx + (d - hdg) * kp, v = ((d % 360) + 360) % 360;
-      if (Math.abs(x - hx) < (this.framed ? Math.max(27, 30 * s) : 30 * s) || Math.abs(x - hx) > hw - 12 * s) continue;
+      if (Math.abs(x - hx) < (this.inCab ? Math.max(27, 30 * s) : 30 * s) || Math.abs(x - hx) > hw - 12 * s) continue;
       this.text(v % 90 ? pad(v) : 'NESW'[v / 90], x, hy - 15 * s, 10, 'cy', 0.8, 'center', v % 90 ? 400 : 700);
     }
     X.restore(); this._f = null;
@@ -329,7 +339,10 @@ export class HUD {
 
     // ---- 下方中央：AP（裝甲）、EN（能量）、武器存量
     const cx = W / 2, y0 = H - 98 * s, bw = 360 * s, x0 = cx - bw / 2;
-    const apC = apR < 0.3 ? 'rd' : apR < 0.55 ? 'am' : 'cy', apA = apR < 0.3 ? 0.6 + 0.4 * Math.sin(this.t * 10) : 1;
+    const deck = this.inCab && W >= 980 && H >= 615;
+    const cb = deck ? Math.min(W*.375,536*s) : Math.min(W-16,Math.max(390,560*s)), cw=cb/5, wy=y0+38*s;
+    if(this.panoramic) this.instrumentDeck(cx,y0,bw,cb);
+    const apC = apR < 0.3 ? 'rd' : apR < 0.55 ? 'am' : this.panoramic ? this.ink : 'cy', apA = apR < 0.3 ? 0.6 + 0.4 * Math.sin(this.t * 10) : 1;
     this.text('AP', x0, y0 - 9 * s, 11, 'dim', 0.95);
     this.text(String(Math.ceil(P.ap)), x0 + 24 * s, y0 - 10 * s, 18, apC, apA, 'left', 700);
     this.text(`${Math.round(apR * 100)}%`, x0 + bw, y0 - 9 * s, 12, apC, apA, 'right', 700);
@@ -339,12 +352,16 @@ export class HUD {
     this.bar(x0, y0 + 10 * s, bw, 2 * s, P.en / 100, enC);
     if (P.overheat > 0) this.text('EN OVERHEAT', cx, y0 + 22 * s, 11, 'rd', 1, 'center', 700);
     else if(P.flying)this.text('空白 ↑　C／Ctrl ↓　Shift 推進　T 降落',cx,y0+22*s,11,'cy',.9,'center',600,SANS);
-    const M = C.msl, SH = C.shield, CN = C.cannon, OD = C.od, cb = Math.min(W - 16, Math.max(390, 560 * s)), cw = cb / 5, wy = y0 + 38 * s;
+    const M = C.msl, SH = C.shield, CN = C.cannon, OD = C.od;
     const chip = (i, label, val, v, col, hot) => {   // 五格武器：比血條寬一點，字才不會擠在一起
       const x = cx - cb / 2 + i * cw + 4 * s, w = cw - 8 * s;
-      this.text(label, x + w / 2, wy, 13, hot ? col : 'dim', 0.95, 'center');
-      this.text(val, x + w / 2, wy + this.fontSize(13) + 3, 13, col, hot ? 1 : 0.75, 'center', 700);
-      this.bar(x, wy + this.fontSize(13) * 1.6 + 5, w, 2 * s, v, col);
+      if (deck && i > 0) {
+        X.fillStyle = rgba('dim',.32);
+        X.fillRect(x-4*s,wy-7*s,1,33*s);
+      }
+      this.text(label, x + w / 2, wy, 13, this.panoramic ? 'ink2' : deck ? 'dim' : hot ? col : 'dim', 0.95, 'center', 400, MONO, w);
+      this.text(val, x + w / 2, wy + this.fontSize(13) + 3, 13, col, hot ? 1 : 0.75, 'center', 700, MONO, w);
+      this.bar(x, Math.min(H-4, wy + this.fontSize(13) * 1.6 + 5), w, 2 * s, v, col);
     };
     chip(0, C.def.pilot === '斑鳩' ? '平射炮' : C.weapons.rifle.mobile ? '掠翼' : 'RIFLE', R.reload >= 0 ? 'RELOAD' : `${R.ammo}/${R.mag}`, R.reload >= 0 ? R.reload : R.ammo / R.mag, R.reload >= 0 || R.ammo <= 3 ? 'am' : 'cy', true);
     if (C.def.pilot === '斑鳩') chip(1, '精準炮', M.cd >= 1 ? '就緒' : ((1-M.cd)*M.cooldownSeconds).toFixed(1)+'s', M.cd, M.cd >= 1 ? 'cy' : 'am', true);
@@ -391,12 +408,46 @@ export class HUD {
       X.fillStyle = rgba(B.color, 0.08 * a); X.fillRect(this.framed ? (W - span) / 2 : 0, y - 34 * s, this.framed ? span : W, 68 * s);
       X.fillStyle = rgba(B.color, 0.6 * a); X.fillRect(W / 2 - 260 * s * a, y - 34 * s, 520 * s * a, 1.5); X.fillRect(W / 2 - 260 * s * a, y + 33 * s, 520 * s * a, 1.5);
       this.text(B.text, W / 2, y - (this.framed ? 9 : 6) * s, this.framed ? 32 : 40, B.color, a, 'center', 700, SANS, span);
-      if (B.sub) this.text(B.sub, W / 2, y + (this.framed ? Math.max(17, 23*s) : 22*s), 15, B.color, 0.8 * a, 'center', 600, SANS, span);
+      if (B.sub) this.text(B.sub, W / 2, y + (this.inCab ? Math.max(17, 23*s) : 22*s), 15, B.color, 0.8 * a, 'center', 600, SANS, span);
     }
     X.globalAlpha = 1;
   }
 
   // 俯仰梯（貼著真實地平線畫，機身側傾時跟著斜）：每 10° 一條，上方實線、下方虛線，兩端小勾指向地平線
+  // 全景座艙的航電投影。只佔頂端一條窄帶，用亮段標出實際推進的區域。
+  sortieStrip(g, y) {
+    const x=this.x, s=this.s, W=this.w, c=W/2, C=g.combat, e=C.enc;
+    const a=Math.min(W*.27,Math.max(164,215*s)), t=y-Math.max(13,16*s), b=y+Math.max(23,26*s);
+    const ink=this.ink, k=Math.min(16,a*.08);
+    x.beginPath();x.moveTo(c-a,t);x.lineTo(c+a,t);x.lineTo(c+a-k,b);x.lineTo(c-a+k,b);x.closePath();
+    x.fillStyle=HALO(.71);x.fill();x.strokeStyle=rgba(ink,.34);x.lineWidth=1;x.stroke();
+    const n=e?.N||g.stages||1, current=e?Math.min(e.sec+1,n):C.stage;
+    const rail=(a-k-8)*2/Math.max(n,1);
+    for(let i=0;i<n;i++){
+      x.fillStyle=rgba(ink,i < current ? .95 : .25);
+      x.fillRect(c-a+k+8+i*rail,t,Math.max(1,rail-3),i===current-1?3:1.5);
+    }
+    const alive=C.enemies.filter(o=>!o.dead).length+C.events.filter(ev=>ev.spawn).length+(e?.queue?.length||0);
+    const id=g.label||(e?'STG '+pad(C.stage,2)+'   '+pad(current,2)+' / '+pad(n,2):'STAGE '+C.stage+' / '+n);
+    this.text(id,c-10*s,y,14,ink,1,'right',700,MONO,a-k-10);
+    this.text(g.ceasefire?'COMMS ONLY':'HOSTILES  '+pad(alive,2),c+10*s,y,14,alive&&!g.ceasefire?'rd':ink,1,'left',700,MONO,a-k-10);
+    if(!g.ceasefire) this.text('SCORE '+C.stats.score.toLocaleString()+'     '+pad(Math.floor(C.stats.time/60),2)+':'+pad(Math.floor(C.stats.time%60),2),c,y+Math.max(14,16*s),11,'ink2',.86,'center',500);
+  }
+
+  // 下方兩翼的切角跟隨實際顯示寬度，不把玻璃底色鋪到手或觸控鍵下方。
+  instrumentDeck(cx,y,bw,cb) {
+    const x=this.x, s=this.s, a=bw/2+30*s, b=cb/2+9*s, t=y-22*s, h=this.h-6*s;
+    x.beginPath();x.moveTo(cx-a,t);x.lineTo(cx+a,t);
+    x.lineTo(cx+a+17*s,y+17*s); x.lineTo(cx+b,y+27*s); x.lineTo(cx+b-18*s,h);
+    x.lineTo(cx-b+18*s,h); x.lineTo(cx-b,y+27*s); x.lineTo(cx-a-17*s,y+17*s);
+    x.closePath();x.fillStyle=HALO(.72);x.fill();
+    x.lineWidth=1;x.strokeStyle=rgba(this.ink,.48);x.stroke();
+    for(const side of [-1,1]){
+      x.beginPath();x.moveTo(cx+side*(a-33*s),t);x.lineTo(cx+side*a,t);x.lineTo(cx+side*(a+7*s),t+16*s);
+      x.lineWidth=2;x.strokeStyle=rgba(this.ink,.9);x.stroke();
+    }
+  }
+
   ladder() {
     const X = this.x, s = this.s, f = this.fwd, c = this.cam.position;
     const hz = Math.hypot(f.x, f.z);
@@ -611,9 +662,10 @@ export class HUD {
       this.text('!', p.x, p.y + 2 * s, 13, 'rd', a, 'center', 700);
     }
     const convoy=EN.C?.world?.klConvoy;
-    if (convoy?.fork?.sector === EN.sec && EN.state === 'move' && EN.course === undefined) {
-      this.text('選擇街口・車隊跟隨', W / 2, y + this.fontSize(15) + 5, 15, 'am', 1, 'center', 700, SANS);
-      for (const gate of convoy.gates) {
+    const choice=EN.fork || (convoy?.fork?.sector === EN.sec && EN.state === 'move' && EN.course === undefined ? convoy : null);
+    if (choice) {
+      this.text(EN.fork ? '選一路接應・支援持續至公園' : '選擇街口・車隊跟隨', W / 2, y + this.fontSize(15) + 5, 15, 'am', 1, 'center', 700, SANS);
+      for (const gate of choice.gates) {
         const at = this.proj(_o.set(gate.x, 10, gate.z), {});
         if (!at.front || at.x < 65 || at.x > W - 65 || at.y < 35 || at.y > H - 40)
           this.edgeMark(at, 'am', gate.name, W, H);
@@ -633,6 +685,9 @@ export class HUD {
     if (scoped) return;
     const p = this.proj(_o.set(EN.wp.x, EN.wp.y, EN.wp.z), {});
     if (!this.inWindow(p, 30)) { this.edgeMark(p, 'cy', `${Math.round(EN.dist)}m`, W, H, 0.9); return; }
+    // 距離已在任務列內；航向帶附近不重疊第二個標記。
+    if (this.inCab && Math.abs(p.x-W/2)<Math.min(W*.29,245) && p.y < y + (front ? 64 : 32)) return;
+    if (this.inCab && EN.C?.lockTarget && Math.abs(p.x-W/2)<46*s && Math.abs(p.y-H/2)<44*s) return;
     const r = 11 * s, b = 1 + 0.12 * Math.sin(this.t * 5);
     X.beginPath(); X.moveTo(p.x, p.y - r * b); X.lineTo(p.x + r * b, p.y); X.lineTo(p.x, p.y + r * b); X.lineTo(p.x - r * b, p.y); X.closePath();
     X.fillStyle = rgba('cy', 0.2); X.fill();

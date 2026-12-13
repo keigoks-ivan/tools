@@ -8,8 +8,8 @@ import { qualityLevel, pixelRatio, FrameGate } from './runtime.js';
 import { ScenicMusic } from './scenic-music.mjs';
 import { HistoryReader } from './kobe-history.mjs';
 import { createHistoryPlaques } from './kobe-history-plaques.mjs';
-import { CODA_START, CODA_STOPS, CODA_BYPASS, CODA_ARCHIVE, CODA_SCENES, codaApproach, codaStationPoint, codaStations } from './harbor-coda.js?v=4';
-import { HarborAirBattle } from './harbor-air.mjs?v=3';
+import { CODA_START, CODA_STOPS, CODA_BYPASS, CODA_CHASE, CODA_ARCHIVE, CODA_SCENES, codaApproach, codaStationPoint, codaStations } from './harbor-coda.js?v=6';
+import { HarborAirBattle } from './harbor-air.mjs?v=4';
 import { HarborCinematic } from './harbor-cinematic.mjs?v=1';
 import { LESSONS } from './tutorial.mjs?v=1';
 
@@ -597,7 +597,8 @@ async function game() {
       state = 'codaFail';
       input.reset(); input.enabled = false; input.unlock();
       syncCodaUI(); codaFail.hidden = false;
-      $('codaFailSub').textContent = coda.checkpoint === 'boss' ? '從夜鷺進場前重新出擊' : '從攔截隊出現前重新出擊';
+      $('codaFailSub').textContent = coda.checkpoint === 'boss' ? '從夜鷺進場前重新出擊' :
+        coda.checkpoint === 'pursuit' ? '從追擊航段「' + CODA_CHASE[coda.leg].name + '」重新出擊' : '從攔截隊出現前重新出擊';
       audio.setDanger(false); audio.setLockAlert(0); audio.music('fail');
     };
   }
@@ -637,7 +638,7 @@ async function game() {
 
   function codaTarget() {
     if (!coda) return null;
-    if (coda.air?.fighting) return { step: coda.air.status };
+    if (coda.air?.fighting) return { step: coda.air.status, beacon: coda.air.beacon };
     const stop = relayDisabled() && coda.index >= 2 ? CODA_BYPASS[coda.index - 2] : CODA_STOPS[coda.index];
     if (!stop) return { step: 'linked' };
     const ground = world.height(stop.x, stop.z);
@@ -691,9 +692,11 @@ async function game() {
   }
 
   function startCodaFight(kind, film) {
-    if (!coda.air) coda.air = new HarborAirBattle({ combat, player, world, relay: codaStationPoint(CODA_STOPS[2], world) });
+    if (!coda.air) coda.air = new HarborAirBattle({ combat, player, world, relay: codaStationPoint(CODA_STOPS[2], world), route: CODA_CHASE });
     coda.checkpoint = kind;
-    if (kind === 'boss') coda.air.startBoss(); else coda.air.start();
+    if (kind === 'boss') coda.air.startBoss();
+    else if (kind === 'pursuit') coda.air.startPursuit(coda.leg);
+    else coda.air.start();
     if (film) startCodaFilm(kind === 'boss' ? 'boss' : 'intercept', coda.air.focus);
     else audio.music(kind === 'boss' ? 'nightHeron' : 'intercept');
     syncCodaUI();
@@ -701,8 +704,11 @@ async function game() {
 
   function retryCoda() {
     if (state !== 'codaFail' || !coda?.checkpoint) return;
-    const { x, z, height } = CODA_STOPS[1];
-    resetPlayer(STAGES.length, { x, z, yaw: 0 });
+    const { x, z, height } = coda.checkpoint === 'boss' ? CODA_CHASE.at(-1) :
+      coda.leg > 0 ? CODA_CHASE[coda.leg - 1] : CODA_STOPS[1];
+    const next = coda.checkpoint === 'pursuit' ? CODA_CHASE[coda.leg] : null;
+    const yaw = next ? Math.atan2(next.x - x, next.z - z) : coda.checkpoint === 'boss' ? Math.atan2(4 - x, 274 - z) : 0;
+    resetPlayer(STAGES.length, { x, z, yaw });
     player.pos.y += height + 3;
     player.flightAltitude = player.pos.y; player.flying = true; player.grounded = false;
     codaCombat();
@@ -717,6 +723,11 @@ async function game() {
   function stepCodaFight(dt) {
     if (!coda?.air?.fighting || combat.dead) return;
     const status = coda.air.update(dt);
+    stations.track(coda.air.beacon, player);
+    if (status === 'pursuit') {
+      coda.checkpoint = status;
+      coda.leg = coda.air.leg;
+    }
     if (relayDisabled() && !coda.relayDamageShown) {
       coda.relayDamageShown = true;
       stations.setBackupDamaged(true);
@@ -745,6 +756,22 @@ async function game() {
     codaEmergency.hidden = !charging;
     if (coda.air?.fighting) {
       codaHeading.hidden = true;
+      if (point.step === 'pursuit') {
+        const b = point.beacon, leg = coda.air.leg;
+        text(codaObjective, `追擊 ${leg + 1} / ${CODA_CHASE.length}　${CODA_CHASE[leg].name}`);
+        if (b) {
+          const dx = b.x - player.pos.x, dz = b.z - player.pos.z;
+          codaHeading.hidden = false;
+          codaHeading.style.transform = `rotate(${Math.atan2(dx, dz) - player.yaw}rad)`;
+          const dy = Math.round(world.height(b.x, b.z) + b.height - player.pos.y);
+          text(codaDistance, `${Math.round(Math.hypot(dx,dz))} m　${Math.abs(dy)<=b.radius?'高度符合':(dy>0?'升高 ':'降低 ')+Math.abs(dy)+' m'}`);
+          text(codaHint, player.flying ? '飛過青色航標，補充能量並干擾敵機。' : (input.touch.on?'按飛行':'按 T 起飛')+'，穿過青色航標。');
+        } else {
+          text(codaDistance, '航標接通');
+          text(codaHint, '擊退剩餘攔截機，解除空域封鎖。');
+        }
+        return;
+      }
       if (charging) {
         text(codaObjective, '夜鷺正瞄準備援中繼台');
         text(codaDistance, `剩 ${coda.air.relaySeconds.toFixed(1)} 秒`);

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { fieldMaterial as material, PropBatch, signAtlas } from './front-scenery.mjs';
 import { buildBase, bayDoors } from './base-art.mjs';
 import { LANDING, SHORE_GLSL } from './landing-layout.mjs?v=4';
+import { ingressArt } from './landing-ingress.mjs';
 
 function shoreWater() {
   const mat=new THREE.MeshStandardMaterial({color:0x315965,roughness:.24,metalness:0});
@@ -81,9 +82,16 @@ function shoreWater() {
 function portArchitecture(world, root, materials) {
   const b=new PropBatch(materials);
   const collar=new THREE.CylinderGeometry(.65,1,1.55,8);
-  const tetra=new THREE.CylinderGeometry(.5,1,1.25,6);
+  const tetra=new THREE.CylinderGeometry(.5,1,1.25,5);
   const tower=new THREE.CylinderGeometry(.80,.91,1,14);
-  const pebble=new THREE.SphereGeometry(1,6,3);
+  const pebble=new THREE.SphereGeometry(1,5,3);
+  // 短標線僅四個角取地面高度，保留整段路面與岸坡的細分。
+  const dash=new THREE.PlaneGeometry().rotateX(-Math.PI/2);
+  const stripe=(key,x,z,w,d,lift)=>{
+    const g=dash.clone().scale(w,1,d).translate(x,0,z),v=g.attributes.position;
+    for(let i=0;i<v.count;i++)v.setY(i,world.height(v.getX(i),v.getZ(i))+lift);
+    b.collect(key,g,0xffffff);
+  };
   const barrier=new THREE.BoxGeometry();
   const corners=barrier.attributes.position;
   for(let i=0;i<corners.count;i++)if(corners.getY(i)>0)corners.setXYZ(i,corners.getX(i)*.91,.5,corners.getZ(i)*.81);
@@ -116,7 +124,7 @@ function portArchitecture(world, root, materials) {
     b.ground(world,'asphalt',x,z,83,24.5,.065);
     b.ground(world,'stripe',x,z-10,83,.25,.093);
     b.ground(world,'stripe',x,z+10,83,.25,.093);
-    for(let i=0;i<10;i++)b.ground(world,'mark',x-36+i*7.8,z,4,.22,.093);
+    for(let i=0;i<10;i++)stripe('mark',x-36+i*7.8,z,4,.22,.093);
     for(const iz of [-12.4,12.4]){
       b.box('trim',x+2,y+.45,z+iz,17.5,.85,.7);
       for(const ix of [-9,10])b.add('darkRock',collar,x+ix,y+.88,z+iz,1,.95,1);
@@ -159,15 +167,32 @@ function portArchitecture(world, root, materials) {
   }
 
   // 港區泊橋、冷鏈倉庫、繫船樁與岸橋。保留兩條可走的貨櫃走廊。
-  for(const [x,z,length,width] of [[139,0,258,31],[107,88,204,23],[166,-91,192,23]]) {
+  // 兩條海堤匝道在卸貨區串起來，再由南背線轉入基地。路口留白，標線不橫穿車道。
+  b.ground(world,'asphalt',6,-1.5,25,202,.047);
+  b.ground(world,'asphalt',247,-46,27,97,.042);
+  for(const s of [-1,1])for(const [z,d] of [[-38,38],[43,46]])
+    stripe('stripe',6+s*10.9,z,.22,d,.113);
+  for(const [x,z,length,width] of [[147,0,306,31],[107,88,219,23],[127,-91,250,23]]) {
     b.ground(world,'asphalt',x,z,length,width,.065);
-    for(const side of [-1,1])b.ground(world,'stripe',x,z+side*(width*.5-1.15),length,.23,.095);
-    for(let dx=-length/2+12;dx<length/2-7;dx+=17)b.ground(world,'mark',x+dx,z,7,.27,.095);
+    const end=z===0?182:z>0?215:232;
+    for(const side of [-1,1])b.ground(world,'stripe',(end+19)/2,z+side*(width*.5-1.15),end-19,.23,.095);
+    for(let dx=26;dx<end-3;dx+=17)stripe('mark',dx,z,7,.27,.095);
   }
   b.ground(world,'asphalt',249,4,137,61,.04);
   for(const z of [-24,32]){
     b.ground(world,'stripe',252,z,128,.23,.096);
-    for(let x=196;x<=312;x+=14)b.ground(world,'stripe',x,z+Math.sign(z)*2, .23,4,.096);
+    for(let x=196;x<=312;x+=14)stripe('stripe',x,z+Math.sign(z)*2, .23,4,.096);
+  }
+  for(const [x,z,width,count] of [[300,-111,16,6],[300,78,16,4],[366,-52,10,5],[370,63,14,5],[269,15,13,4]]){
+    const start=z-(count-1)*3.2;
+    stripe('mark',x+width*.5,z,.31,count*6.4,.19);
+    for(let i=0;i<=count;i++)stripe('stripe',x,start-3.2+i*6.4,width,.24,.19);
+  }
+  // 岸橋下的雙軌與卸貨黃線。輪座位置取自同一條大車軌跡。
+  for(const side of [-1,1]){
+    stripe('darkRock',324,side*36.6,334,.69,.15);
+    stripe('trim',324,side*36.6,334,.27,.156);
+    for(let i=0;i<32;i++)stripe('mark',161+i*10.45,side*33.55,6,.43,.167);
   }
   for(const [x,z,k] of [
     [76,-125,0x516f7e],[109,-125,0x9a5a47],[142,-125,0x8a8d78],[180,-130,0x496c61],[213,-130,0x9b9c93],
@@ -215,14 +240,39 @@ function portArchitecture(world, root, materials) {
       for(let dy=.9;dy<8.2;dy+=.85)b.box('hull',front-.58,y+dy,z+dz,.13,.10,wDoor);
       b.box('trim',front-1.18,y+9.0,z+dz,2.55,.25,wDoor+1.2);
     }
-    b.box('trim',x-2,eave+2.1,z-7,w*.29,2.35,d*.14);
+    // 屋脊採光帶及風機，側立面有分格、採光窗與落水管。
+    const ridge=eave+slope*d*.5;
+    b.box('trim',x,ridge+.16,z,w+2.5,.4,.59);
+    for(const side of [-1,1]){
+      const wall=z+side*(d*.5+.08);
+      b.box('glass',x,eave-3.4,wall,w-3,2.84,.25);
+      b.box('trim',x,eave-4.97,wall,w-2,.28,.61);
+      for(let j=-2;j<=2;j++)b.box('paint',x+w*.183*j,y+h*.5,wall,.45,h,.62);
+      for(const end of [-1,1])b.box('hull',x+end*(w*.5-1.65),y+h*.5,wall,.48,h,.62);
+      for(const t of [-.31,-.1,.1,.31]){
+        const roof=ridge-d*.21*slope+.29;
+        b.box('glass',x+t*w,roof,z+side*d*.21,w*.12,.18,d*.22,side*slope);
+      }
+    }
+    b.box('trim',x-2,ridge+.64,z,w*.29,1.8,d*.14);
+    b.box('hull',x-2,ridge+1.57,z,w*.25,.09,d*.095);
     fix(x,z,w,d,h+.8);
   }
   for(const x of [181,329,462]){
     for(const z of [-33,33]){
       const y=world.height(x,z),slant=z<0?-.13:.13;
       b.box('hull',x,y+29,z,3.8,58,4.2,slant);
-      b.box('concrete',x,y+.9,z,5.5,1.8,5.8);
+      const foot=z+Math.sign(z)*3.6;
+      b.box('concrete',x,y+.9,foot,6.5,2.1,6.2);
+      b.box('hull',x,y+2.5,foot,8.5,1.25,5.6);
+      for(const s of [-1,1])b.box('trim',x+s*2.3,y+14.3,foot-Math.sign(z)*1.74,1.15,25.5,.78,slant,0,s*.17);
+      for(const h of [10,39])b.box('cargo',x,y+h,z+(29-h)*Math.tan(slant),4.16,5,4.46,slant,0,0,0xe47838);
+      b.box('trim',x,y+8.1,z+2.73*Math.sign(z),4.25,.85,4.5,slant);
+      for(const h of [26,46]){
+        b.box('mark',x,y+h,z+(29-h)*Math.tan(slant),5.58,.45,6.2);
+        b.box('trim',x-2.7,y+h+1.6,z+(29-h)*Math.tan(slant),.17,.23,6.2);
+        for(const s of [-1,1])b.box('trim',x-2.7,y+h+.83,z+(29-h)*Math.tan(slant)+s*2.9,.15,1.54,.15);
+      }
       if(x!==181)fix(x,z,5.2,5.2,57);
       b.box('paint',x-10,y+54,z,24,2.75,3.4);
     }
@@ -239,12 +289,36 @@ function portArchitecture(world, root, materials) {
     b.box('cargo',x+3.35,y+50,-7,5.45,4.2,7.25,0,0,0,0x879c9b);
     b.box('glass',x+3.6,y+50.8,-10.68,4.5,2.1,.21);
     b.box('hull',x+11,y+62,-7,32,2.7,4,0,0,-.25);
-    b.box('darkRock',x-4,y+42,-7,.43,20,.43);
+    for(const side of [-1,1]){
+      b.box('hull',x+1.1,y+61,-7+side*1.55,.66,9.7,.62,0,0,-.15);
+      b.box('trim',x-1,y+60.8,-7+side*1.55,.31,9.6,.38,0,0,.56);
+      b.box('mark',x+11,y+62.5,-7+side*2.07,32,.54,.18,0,0,-.25);
+    }
+    // 橫梁維修步道、伸臂拉索與吊具共用起重機批次，吊鉤不進入空中航道。
+    for(const s of [-1,1]){
+      b.box('trim',x-3.23,y+53,s*16,1.4,.36,31.8);
+      b.box('cargo',x-3.78,y+54.4,s*16,.21,.2,31.8,0,0,0,0xf4b041);
+      for(const t of [-26,-13,0,13,26])if(t*s>0||t===0&&s>0)b.box('trim',x-3.78,y+53.7,t,.15,1.4,.15);
+      b.box('trim',x+13.3,y+61.65,-7+s*1.1,28,.17,.16,0,0,-.3);
+      b.box('hull',x-3.53,y+42,-7+s*3,.21,19.9,.19);
+    }
+    b.box('mark',x-3.54,y+32.15,-7,2.7,1.1,8.1);
+    b.box('hull',x-3.54,y+31.41,-7,3,.45,8.5);
   }
   for(const z of [165,-174]) {
     const x=474,y=world.height(x,z);
     b.add('trim',tower,x,y+11,z,10,22,10);
     b.add('concrete',tower,x+27,y+9,z+16,9,18,9);
+    for(const [cx,cz,r,h] of [[x,z,10,22],[x+27,z+16,9,18]]){
+      b.add('darkRock',tower,cx,y+.41,cz,r+1.12,1.15,r+1.12);
+      b.add('paint',tower,cx,y+h,cz,r*.95,1.25,r*.95);
+      b.add('mark',tower,cx,y+h-2.1,cz,r*.94,1.31,r*.94);
+      for(const a of [-.88,.88])b.box('hull',cx-r*.89,y+h*.48,cz+a,.31,h+.9,.35);
+      b.box('trim',cx,y+h+1.14,cz,5,1.5,5);
+      b.box('hull',cx,y+h+2,cz,4.2,.3,4.2);
+    }
+    b.box('paint',x+13.5,y+8,z+8,33,.84,.76,0,-.535);
+    b.box('trim',x+13.5,y+10,z+8,33,.47,.52,0,-.535);
   }
   for(const [x,z] of [[-130,-93],[-117,92],[12,-84],[13,82],[121,91],[211,-95],[351,34]]) {
     const y=world.height(x,z);
@@ -257,10 +331,11 @@ function portArchitecture(world, root, materials) {
   b.box('trim',181,14,-19,.48,13,.55);
   b.box('trim',181,14,19,.48,13,.55);
   buildBase(world,b);
-  b.finish(root);collar.dispose();tetra.dispose();tower.dispose();pebble.dispose();barrier.dispose();
+  ingressArt(world,b);
+  b.finish(root);dash.dispose();collar.dispose();tetra.dispose();tower.dispose();pebble.dispose();barrier.dispose();
   return signAtlas(root,[
-    ['神戸外港',180,20,0,-Math.PI/2,35],
-    ['機動部隊整備基地',247,world.height(247,178)+28,178,Math.PI,48],
+    ['神戸外港',180.36,20,0,-Math.PI/2,35],
+    ['機動部隊整備基地',247,world.height(247,178)+28,174.7,Math.PI,46],
     ['受変電設備',76,world.height(76,399)+15,399,Math.PI,23],
     ['車両整備庫',366,world.height(366,402)+15,402,Math.PI,23],
     ['機体整備庫',91,world.height(91,556)+23,556,Math.PI,34],
@@ -382,6 +457,38 @@ export function buildLandingSite(world, root) {
     mark:material(world,0xd69b45,.77,.12,'paint'),
     stripe:material(world,0xc7c9b9,.82,.02),
   };
+  // 鹽霧、接縫的積垢與屋面的擦痕共用已載入的表面圖集，不另建陰影或光源。
+  for(const m of [materials.hull,materials.paint,materials.cargo,materials.trim]){
+    if(!world.A?.rubD)continue;
+    m.map=world.A.rubD;
+    m.onBeforeCompile=shader=>{
+      shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+        vec3 salt=texture2D(map,vMapUv*.61).rgb;
+        float along=vMapUv.x*3.2;
+        float rib=1.-smoothstep(.015,.065,abs(fract(along)-.5));
+        float metalLine=rib*(1.-smoothstep(.06,.55,fwidth(along)));
+        diffuseColor.rgb*=(.76+salt*.86)*(1.-metalLine*.23);
+      `);
+    };
+  }
+  materials.hull.color.setHex(0x62767b);
+  materials.hull.emissive.setHex(0x0e1418);
+  materials.paint.emissive.setHex(0x0d1317);
+  materials.cargo.emissive.setHex(0x121416);
+  materials.asphalt.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+      #ifdef USE_MAP
+        vec2 road=vMapUv*4.2;
+        vec2 joint=abs(fract((road+vec2(4.7,.57))/vec2(17.6,6.6))-.5);
+        float seam=min(joint.x*2.67,joint.y);
+        float damp=texture2D(map,vMapUv*.18).r;
+        float tyre=abs(abs(road.y)-5.3);
+        diffuseColor.rgb*=(.88+min(.34,damp))*(.83+.17*smoothstep(.002,.012,seam))*
+          (.86+.14*smoothstep(.13,.83,tyre));
+      #endif`);
+  };
+  materials.glass.color.setHex(0x3c6572);
+  materials.glass.emissive.setHex(0x14222b);
   const {water,time,bow,moving,escort}=shoreWater();root.add(water);
   const scenery=new THREE.Group();scenery.name='神戶外港・海堤與港區';root.add(scenery);
   const map=portArchitecture(world,scenery,materials);

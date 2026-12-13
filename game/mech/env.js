@@ -18,11 +18,12 @@ import { kitanoScenery, kitanoSignMaterial, kitanoSignUV } from './kobe-kitano.j
 import { kitanoGardenMaterial } from './kobe-garden.mjs';
 import { kitanoHeritageMaterial } from './kobe-heritage.mjs';
 import { Solid } from './zero/kit.js';
+import { buildMountainSortie } from './mountain-sorties.mjs?v=2';
 import { buildBayCrossing, bayServiceFacade } from './airfield-bay.mjs';
 import { BAY, BATTLEFIELDS, fieldHeight, fieldLayout, routeDistance, fieldGridCoordinate, fieldGridIndex } from './battlefields.js';
 import { buildAlleyBuildings, chipAlleyFace, resetAlleyFaces, settleAlley } from './hillside-street.mjs';
 import { buildHillside } from './hillside-art.mjs';
-import { buildLandingSite } from './landing-art.mjs?v=5';
+import { buildLandingSite } from './landing-art.mjs?v=7';
 import { SHORE_GLSL } from './landing-layout.mjs?v=4';
 
 import { canopyAtlas, fieldTreeGeometry, fieldShrubGeometry, fieldRockGeometry, fieldArchitecture, fieldLeafMaterial, fieldRadar, fieldGroundMask } from './fieldart.js';
@@ -1327,6 +1328,7 @@ export class World {
     this.hillsideSite?.dispose(); this.hillsideSite=null;
     this.landingSite?.dispose(); this.landingSite=null;
     this.baySite?.dispose(); this.baySite=null;
+    this.mountainSite=null;
     if (this.fieldGroup) {
       this.fieldGroup.traverse(o => { if (o.userData.fieldGeometry) o.geometry.dispose(); if (o.userData.fieldMaterial) o.material.dispose(); if (o.isInstancedMesh) o.dispose(); });
       this.fieldGroup.removeFromParent(); this.fieldGroup = null;
@@ -1573,6 +1575,7 @@ export class World {
       }
       put(tanks,this.fieldRoofMaterial);
     }
+    if (this.fieldRoute?.sortie) this.mountainSite=buildMountainSortie(this,group,layout,{bucket:()=>new GeoBucket(),box:addBox,put});
   }
 
   prepareFoliage() {

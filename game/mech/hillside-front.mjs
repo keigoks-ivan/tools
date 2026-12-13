@@ -24,32 +24,46 @@ export class HillsideFront extends BattleLine {
   startLine(sec) {
     this.enc.sec=sec;
     this.line=HILL_LINES[sec];
-    this.phase='deploy';this.echelon=-1;this.boss=null;
+    this.phase='deploy';this.echelon=-1;this.boss=null;this.leadPost=null;
     this.posts=this.line.posts.map(([x,z,name],i)=>{
       const position=this.point(x,z);position.y+=16;
       this.site.signal(sec,i,true);
-      return {x,z,name,i,breached:false,waypoint:{name,position}};
+      return {x,z,name,i,breached:false,cut:false,waypoint:{name,position}};
     });
     const [road,path]=this.posts;
     this.order(this.tanks[0],[road.x-10,road.z+6]);
-    this.order(this.tanks[1],[road.x-30,road.z-4]);
-    this.order(this.wing,[path.x-11,path.z+4]);
-    this.marker=this.point((road.x+path.x)/2,(road.z+path.z)/2);this.marker.y+=14;
-    if(!sec)this.attack();
-    else this.C.say(this.line.name,'車隊正在轉移，前往任一翼接防',3,'cy');
+    this.order(this.tanks[1],[path.x-10,path.z-5]);
+    this.order(this.wing,[path.x-40,path.z+4]);
+    this.marker=null;
+    if(!sec)this.deploy(road);
+    else this.C.say(this.line.name,sec===3?'守住北側水塔，纜車就能送來醫療組':'先靠近任一翼接防，斑鳩掩護另一翼',3,'cy');
+  }
+  deploy(post) {
+    this.leadPost=post.i;
+    const opposite=this.posts[1-post.i];
+    this.order(this.wing,[opposite.x-10,opposite.z+(opposite.i?6:-6)]);
+    if(this.enc.sec)this.C.lines([['斑鳩','你守'+post.name+'，我和裝甲連去'+opposite.name+'。']],true,2.2);
+    if(this.enc.sec===3&&post.i===1)this.site.dispatchMedics?.();
+    this.attack();
   }
   attack() {
     this.phase='line';this.marker=null;this.echelon++;
     const wave=this.echelon;
     const kinds=[HILL_VANGUARD,this.line.reserves,HILL_RAID,HILL_RELIEF][wave];
-    const lead=(wave+this.enc.sec)%2;
+    const lead=wave===2 ? Number(this.posts[0].waypoint.position.distanceToSquared(this.C.player.pos)<
+      this.posts[1].waypoint.position.distanceToSquared(this.C.player.pos)) : (wave+this.leadPost)%2;
     const streetWing=this.enc.sec===1&&wave===1?0:this.enc.sec===1&&wave===2?1:-1;
     for(const lane of [lead,1-lead]){
       const p=this.posts[lane],depth=[204,184,154,211][wave];
       if(lane===streetWing)this.platoon(kinds[lane],[-80,0],lane,[p.x,p.z],[HILL_ALLEY[2],HILL_ALLEY[1]]);
+      else if(wave===2&&lane===lead&&this.enc.sec>=2){
+        // 突擊隊偵察兩翼後，沿橋間、配水場或林道中央切向主角較遠的一翼。
+        this.platoon(kinds[lane],[p.x+depth,0],lane,[p.x,p.z],[[p.x+49,0],[p.x+36,p.z*.72]]);
+      }
       else this.platoon(kinds[lane],[p.x+depth,p.z+(lane?-1:1)*(wave===2?28:8)],lane,[p.x,p.z]);
     }
-    this.C.say(this.line.name+'・'+WAVES[wave],streetWing>=0?'敵機進入商店街，正往'+this.posts[streetWing].name+'轉進':this.posts[lead].name+'先接敵，留意另一翼',2.6,'am');
+    this.C.say(this.line.name+'・'+WAVES[wave],streetWing>=0?'敵機進入商店街，正往'+this.posts[streetWing].name+'轉進':
+      wave===2&&this.enc.sec>=2?'中央出現突擊隊，正轉向'+this.posts[lead].name:this.posts[lead].name+'先接敵，留意另一翼',2.6,'am');
   }
   entryPoint(x,z,kind) {
     // 先找到整台機體都容得下的入口，並留出下坡的第一步。只在增援進場時查詢。
@@ -97,11 +111,20 @@ export class HillsideFront extends BattleLine {
   react(a) {
     if(this.phase!=='line'||a.friendly||!this.canFight(a))return;
     const p=this.posts[a.post],convoy=this.site.convoyPosition;
+    if(a.boss&&!a.through&&!a.rush&&a.entity.ap<a.maxAP*.52){
+      a.rush=true;a.marchSpeed*=1.65;
+      const flank=this.posts[1-a.post];
+      a.post=flank.i;
+      this.order(a,[flank.x+42,(p.z+flank.z)/2],[flank.x,flank.z]);
+      this.C.say('赤嶺強行換翼','敵隊長加速直撲'+flank.name+'，攔住它！',3,'rd');
+      return;
+    }
     a.weapon.speed=a.marchSpeed*(a.entity.stagT>0?.22:a.target&&!a.through?.72:.9);
     if(!a.through&&this.nearby(a.pos,[p.x,p.z],21)){
       a.through=true;a.maneuver=null;
       if(!p.breached)this.C.say(p.name+'被突破','攔下越線敵機，救護車在後方！',3,'rd');
-      p.breached=true;this.site.signal(this.enc.sec,p.i,false);
+      p.breached=p.cut=true;this.site.signal(this.enc.sec,p.i,false);
+      if(this.enc.sec===3&&p.i===1)this.site.cancelMedics?.();
       this.order(a,[convoy.x,convoy.z]);
     }
     if(!a.through||a.struck)return;
@@ -134,6 +157,11 @@ export class HillsideFront extends BattleLine {
     }
     if(live.length)return;
     const sec=this.enc.sec+1;
+    if(sec===4&&this.leadPost===1&&!this.posts[1].cut){
+      const repaired=this.integrity<3;
+      this.integrity=Math.min(3,this.integrity+1);
+      this.C.lines([['醫療組',repaired?'纜車已到站，傷員由我們接手。車隊耐久恢復一格。':'醫療組到站，所有救護車都已通過。']],true,3);
+    }
     this.resupply(2100);this.site.advance(sec);
     if(sec===HILL_LINES.length){
       this.phase='evacuate';this.marker=this.point(...HILL_EXIT);this.marker.y+=13;
@@ -148,7 +176,10 @@ export class HillsideFront extends BattleLine {
   update(dt) {
     if(this.C.dead||this.phase==='lost')return false;
     const planning=this.stepBattle(dt);
-    if(this.phase==='deploy'&&planning&&this.posts.some(p=>this.nearby(this.C.player.pos,[p.x,p.z],115)))this.attack();
+    if(this.phase==='deploy'&&planning){
+      const post=this.posts.find(p=>this.nearby(this.C.player.pos,[p.x,p.z],45));
+      if(post)this.deploy(post);
+    }
     else if(this.phase==='line'&&planning)this.pressure();
     if(this.phase==='evacuate'){
       if(this.nearby(this.C.player.pos,HILL_EXIT,39))this.site.advance(HILL_LINES.length+2);
@@ -162,11 +193,12 @@ export class HillsideFront extends BattleLine {
   }
   get objective() {
     if(this.phase==='evacuate')return {title:'山麓防線守住了',hint:'到隧道入口接應最後一輛救護車'};
-    if(this.phase==='deploy')return {title:this.line.name+'・接防',hint:this.enc.sec===1?'進入商店街。樓房可被擊穿，留意街口與破口':'跟隨車隊，前往公路或山側的識別燈'};
+    if(this.phase==='deploy')return {title:this.line.name+'・選擇防區',hint:this.enc.sec===3?'到北側水塔接防並守住不讓敵軍越線，車隊耐久可回復一格':'靠近任一翼燈號，斑鳩會帶戰車守另一翼'};
     if(this.phase!=='line')return null;
     const threat=this.posts.find(p=>p.breached);
     return {title:(this.enc.sec+1)+'/6　'+this.line.name+'　車隊 '+this.integrity+'/3',
-      hint:threat?threat.name+'已破，攔下標記敵機':this.enc.sec===1&&(this.echelon===1||this.echelon===2)?'敵機穿過商店街，攔截轉角來敵':WAVES[this.echelon]+'　守住公路和山側'};
+      hint:threat?threat.name+'已破，攔下標記敵機':this.enc.sec===3&&this.leadPost===1&&!this.posts[1].cut?'纜車載著醫療組，別讓敵機越過北側水塔':
+        this.enc.sec===1&&(this.echelon===1||this.echelon===2)?'敵機穿過商店街，攔截轉角來敵':WAVES[this.echelon]+'　守住公路和山側'};
   }
   get waypoints(){
     if(this.phase==='deploy')return this.posts.map(p=>p.waypoint);

@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { carGeometry } from './env.js';
 import { instancedCarMaterial } from './car-material.js';
+import { buildOperation } from './kobe-sorties.mjs';
 import { MechTutorial } from './tutorial.mjs?v=1';
 import { HillsideFront } from './hillside-front.mjs';
 import { LandingFront } from './landing-front.mjs?v=4';
@@ -40,12 +41,13 @@ export function parse(R, n) {
     const [a, m] = w.split('*'), [kind, where] = a.split('@');
     return Array.from({ length: +m || 1 }, () => ({ kind, where }));
   });
+  const preparePost = p => p.call ? { ...p, call:{ ...p.call, wave:L(p.call.wave) } } : p;
   const secs = R.secs.map((c, i) => {
     const a = P[c.at - 1], b = P[c.at], d = P[c.at + 1];
     const turn = !!d && Math.abs((b.x - a.x) * (d.z - b.z) - (b.z - a.z) * (d.x - b.x)) > 1;
-    return { i, at: c.at, s: b.s, turn, tip: c.tip, posts:c.posts?.map(p=>p.call ? {...p,call:{...p.call,wave:L(p.call.wave)}} : p), strike:c.strike, releaseFerry:c.releaseFerry, last: i === N - 1, trig: i === N - 1 ? R.fin : 58, pre: L(c.pre), waves: [c.amb, c.amb2, c.amb3].filter(Boolean).map(L),
-      advance: R.advance?.[i], flight: c.flight, go: c.go, lines: c.lines, talkClear: c.clear, hold: c.hold, gap: c.gap, waveGap: c.waveGap ?? R.waveGap,
-      boss: c.boss ? { ...c.boss, halfWave: L(c.boss.halfWave), lowWave: L(c.boss.lowWave) } : null,
+    return { i, at: c.at, s: b.s, turn, tip: c.tip, posts:c.posts?.map(preparePost), strike:c.strike, releaseFerry:c.releaseFerry, last: i === N - 1, trig: i === N - 1 ? R.fin : 58, pre: L(c.pre), waves: [c.amb, c.amb2, c.amb3].filter(Boolean).map(L),
+      advance: R.advance?.[i], flight: c.flight, altitude: c.altitude, through: c.through, go: c.go, lines: c.lines, talkClear: c.clear, hold: c.hold, gap: c.gap, waveGap: c.waveGap ?? R.waveGap,
+      boss: c.boss ? { ...c.boss, post: c.boss.post && preparePost(c.boss.post), halfWave: L(c.boss.halfWave), lowWave: L(c.boss.lowWave) } : null,
       beats: (c.beats || []).map(b => ({ ...b, spawn: L(b.spawn) })), targets: c.targets };
   });
   // 路線走過的路段、路口（斜線＝走進空地，不算街道）
@@ -68,10 +70,30 @@ export function parse(R, n) {
     if (!edges.has(k) && !bars.some((b) => b.k === k)) bars.push({ k, gi, gj, di, dj });
   }
   if (R.district) bars.length = 0;
+  // 兩條救援街道共用一組路障，分流前後都不封住另一個出口。
+  let fork;
+  if (R.rescueFork) {
+    const { sector, names, via, alternate } = R.rescueFork, index = secs[sector].at;
+    const pts = R.pts.slice(), altSecs = R.secs.slice(), advance = R.advance.slice();
+    pts[index] = via;
+    altSecs[sector] = alternate;
+    advance[sector] = names[1];
+    const alt = parse({ ...R, pts, secs:altSecs, advance, rescueFork:null }, n);
+    for (let i=bars.length-1;i>=0;i--) if (alt.edges.has(bars[i].k)) bars.splice(i,1);
+    fork = { sector, alt, gates:[P[index],alt.pts[index]].map((p,i)=>({...p,name:names[i]})) };
+  }
+  if(R.urbanOperation==='skyline') {
+    // 保留橋面與兩岸河道淨空，橋頭機的巡邏路段也不能被支路貨櫃封住。
+    for (let i=bars.length-1;i>=0;i--) {
+      const {gi,gj,di,dj}=bars[i];
+      if ((gj===3 && di) || (gi===4 && gj===2 && dj===-1)) bars.splice(i,1);
+    }
+  }
   const blocked = new Set(bars.map((b) => b.k));
+  if(R.urbanOperation==='skyline')for(let i=-5;i<5;i++)blocked.add(edgeKey(i,3,i+1,3));
   // 海灣兩岸不設實體路障。只從戰車路網移除通往海上的路段。
   if (R.bayCrossing) for (let j = -5; j <= 5; j++) for (const side of [-1, 1]) blocked.add(edgeKey(2 * side, j, side, j));
-  return { n, pts: P, len: end.s, secs, cp: R.cp, par: R.par, over: R.over || 1, waveDeadline:R.waveDeadline ?? 28, edges, bars, blocked, bayCrossing: R.bayCrossing };
+  return { n, fork, pts: P, len: end.s, secs, cp: R.cp, par: R.par, over: R.over || 1, waveDeadline:R.waveDeadline ?? 28, edges, bars, blocked, bayCrossing: R.bayCrossing };
 }
 // 給 stageWeight 用的「敵機清單」（每區一批）
 export const encGroups = (E) => E.secs.map((c) => [...c.pre, ...c.waves.flat()].map((o) => o.kind));
@@ -303,7 +325,10 @@ function markers(scene) {
 // ================================================================ 遭遇戰流程
 export class Encounter {
   constructor(C, E, from = 0) {
-    this.C = C; this.E = E; this.N = E.secs.length;
+    this.C = C; this.baseRoute = E;
+    this.forkChoice = from > 0 ? C.cp?.forkChoice : undefined;
+    if (E.fork && this.forkChoice === 1) E = E.fork.alt;
+    this.E = E; this.N = E.secs.length;
     this.sec = clamp(from, 0, this.N - 1);
     const convoy=C.world?.klConvoy;
     this.course=from>0 ? C.cp?.klCourse : undefined;
@@ -324,10 +349,15 @@ export class Encounter {
     C.stats.healed = C.stats.healed || 0;
   }
   get cur() { return this.E.secs[this.sec]; }
+  get fork() {
+    const fork=this.baseRoute?.fork;
+    return this.state==='move' && this.sec===fork?.sector && this.forkChoice===undefined ? fork : null;
+  }
   get wantsTutorial() { return !!this.C.def.tutorial && !this.C.cp && this.sec === 0; }
   // 開機時：擺路障、先擺好第一區的遠處戰車，光柱／警示光先畫一次（編好 shader，第一次出現不卡）
   prep() {
-    if (!this.front && !this.C.def.route?.district) this.R = setRoute(this.C.world, this.E);
+    if (!this.front && !this.C.def.route?.district) this.R = setRoute(this.C.world, this.baseRoute);
+    if (this.C.def.route?.urbanOperation) this.operation = buildOperation(this, pointAt);
     if (this.E.bayCrossing) this.C.world.blocked = this.E.blocked;
     this.front?.prepare?.();
     this.B = markers(this.C.scene);
@@ -375,7 +405,7 @@ export class Encounter {
   // 剩不到半條街時，在終點前的短路段重整。最後一區仍在原定的終點接戰。
   nextGate() {
     const c = this.cur, E = this.E, span = 80;
-    if (c.last || this.travel + span <= c.s) return E.pts[c.at];
+    if (c.last || c.altitude || c.flight || this.baseRoute?.fork?.sector===this.sec || this.travel + span <= c.s) return E.pts[c.at];
     const s = this.travel > E.len - span / 2 ? E.len - span : Math.min(E.len, this.travel + span);
     return { ...pointAt(E, s), s, reverse: s < this.travel };
   }
@@ -391,6 +421,16 @@ export class Encounter {
         const route=convoy.setCourse(choice===1);
         if(choice===1)this.E=parse(route,this.E.n);
         C.lines([['莉娜・末班車司機','收到，四輛都走'+convoy.gates[choice].name+'。']],true);
+      }
+    }
+    const fork=this.fork;
+    if (fork) {
+      const index=fork.gates.findIndex(g=>Math.hypot(g.x-p.x,g.z-p.z)<=46);
+      if (index>=0) {
+        this.forkChoice=index;
+        if(index===1)this.E=fork.alt;
+        this.gate=this.E.pts[this.cur.at];
+        C.note(fork.gates[index].name,'cy');
       }
     }
     const E=this.E,c=this.cur;
@@ -412,19 +452,33 @@ export class Encounter {
     } else if (pr && pr.d < 90) this.prog = Math.max(this.prog, pr.s);
     if (c.posts || c.boss?.post) this.updatePosts(dt);
     if (this.dispatchers?.length) this.updateDispatch();
+    if (this.state==='move' && c.through && !this.rolling) {
+      this.rolling=true;
+      // 行進戰一開始就派出攔截隊，通過路口即可脫離，倖存者會繼續追擊。
+      this.reinforce(c.waves[0]);
+    }
     this.updQueue(dt);
+    C.world?.mountainSite?.update(this,dt);
     const live = this.alive() + this.queue.length;
     if (live > this.peak) this.peak = live;
     if (this.state === 'move') {
       const V = this.gate || E.pts[c.at], distance = Math.hypot(p.x - V.x, p.z - V.z);
       if (c.advance) {
         const passed = pr.d < 32 && (V.reverse ? pr.s <= V.s : pr.s >= V.s);
-        if ((!c.flight || C.player.flying) && (distance <= 32 || passed)) this.ambush(1);
+        const heightOK=!c.altitude || (distance<=32 && p.y-C.world.height(p.x,p.z)>=c.altitude);
+        if (!this.fork && (!c.flight || C.player.flying) && heightOK && (distance <= 32 || (passed && !c.flight)) && !C.world?.mountainSite?.blocked(this)) {
+          if (c.through) {
+            this.state='fight';
+            this.queue.length=0;
+          } else this.ambush(1);
+        }
       } else if (this.prog >= c.s - c.trig || distance < c.trig * 0.8) this.ambush(1);
     } else if (this.state === 'fight') {
       this.fightT += dt;
+      if (c.through) return this.clear(c);
       if (c.strike && this.tgDone() && (!c.boss || this.bossE?.dead)) {
-        this.queue.length=0;
+        // 已經接到出動命令的援軍要繼續追到下一個街區。
+        this.queue=this.queue.filter(q=>q.dispatched);
         return this.clear(c);
       }
       for (let i = 0; i < c.beats.length; i++) {
@@ -541,13 +595,14 @@ export class Encounter {
       return { ...t, b };
     }).filter(t => t.b);
     if(c.boss?.post)this.spawnPost(c.boss,c.boss.post);
-    this.dispatchers = null;
+    this.dispatchers = c.boss?.post?.call ? [this.bossE] : null;
     for(const post of c.posts || []){
       const actor=this.spawnPost(post,post);
       if(post.call)(this.dispatchers??=[]).push(actor);
     }
     const cnt = {};
     for (const o of c.pre) {
+      if (this.alive()>=CAP) break;
       cnt[o.where] = (cnt[o.where] ?? -1) + 1;
       const v = this.C.spawn(o.kind, 0, 1, this.place({ kind: o.kind, where: o.where, k: cnt[o.where] }));
       v.hold = 1e4; v.pre = true; v.pref = rand(90, 150);
@@ -584,7 +639,7 @@ export class Encounter {
         if(partnerLost && state.callAt===undefined)state.callAt=this.fightT+4;
         if(this.fightT<Math.min(call.after,state.callAt??Infinity))continue;
         state.dispatched=true;
-        this.reinforce(call.wave);
+        this.reinforce(state.station.chase ? call.wave.map(q=>({...q,dispatched:true})) : call.wave);
         this.C.lines([['調度台',e.label+'已送出呼叫，'+call.unit+'正在進場。']],true);
       }
     }
@@ -599,7 +654,10 @@ export class Encounter {
       if(post.air)e.thrust=stopped?.15:.60;
       const t=state.age+=dt*(stopped?.21:1)*(e.stagT>0?.25:1);
       const speed=post.air?.18:.14;
-      const x=post.x+(post.slide||0)*Math.sin(t*speed), z=post.z+(post.travelZ||0)*Math.sin(t*speed), y=post.air?post.y+2.8*Math.sin(t*.37):e.pos.y;
+      // 領航機越過匝道才叫援軍。玩家在前一區停留時不會消耗追擊時間。
+      const run=post.chase ? Math.min(1,this.fightT/post.chase.seconds) : 0;
+      const x=post.x+(post.slide||0)*Math.sin(t*speed)+(post.chase?.dx||0)*run;
+      const z=post.z+(post.travelZ||0)*Math.sin(t*speed), y=post.air?post.y+2.8*Math.sin(t*.37):e.pos.y;
       e.vel.set((x-e.pos.x)/Math.max(dt,.001),(y-e.pos.y)/Math.max(dt,.001),(post.mobile||post.travelZ)?(z-e.pos.z)/Math.max(dt,.001):0);
       e.pos.set(x,y,z);
       // The flying ace turns to present its flank between volleys, exposing its rear module.
@@ -641,19 +699,19 @@ export class Encounter {
     // 補給：AP、機體部位、彈匣
     const checkpoint=[].concat(E.cp).includes(this.sec+1);
     const fieldRepair=C.def.battlefield==='kl';
-    const heal=fieldRepair ? (checkpoint ? .13 : .05) : HEAL;
+    const heal=fieldRepair ? (checkpoint ? .13 : .05) : this.forkChoice===1 ? .28 : HEAL;
     const add = Math.floor(Math.min(pl.apMax - pl.ap, pl.apMax * heal));
     if (add > 0) { pl.ap = Math.min(pl.apMax, pl.ap + add); C.stats.healed += add; }
     for (const k in C.parts) C.parts[k] = Math.min(1, C.parts[k] + (fieldRepair && !checkpoint ? .10 : .25));
     if (!fieldRepair || checkpoint) { C.rifle.ammo = C.rifle.mag; C.rifle.reload = -1; }
     const service=fieldRepair && !checkpoint ? '應急修補' : '補給';
     C.note(add > 0 ? `${service}　AP +${add}` : service+'完成', 'gr');
-    this.sec++; this.state = 'move'; this.beat = 0;
+    this.sec++; this.state = 'move'; this.beat = 0; this.rolling=false; this.fightT=0;
     if (this.cur.advance) this.gate = this.nextGate();
     if (checkpoint) {
       const q = pointAt(E, c.s + 5);
       const surface=C.def.battlefield==='tokyo' && q.z>116 ? {y:C.world.support(q.x,q.z,1,3)} : {};
-      C.cp = { sec: this.sec, ...(this.course===undefined?{}:{klCourse:this.course}), x: q.x, z: q.z, ...surface, yaw: Math.atan2(q.dx, q.dz), stats: JSON.parse(JSON.stringify(C.stats)), used: 0 };
+      C.cp = { sec: this.sec, ...(this.forkChoice===undefined?{}:{forkChoice:this.forkChoice}), ...(this.course===undefined?{}:{klCourse:this.course}), x: q.x, z: q.z, ...surface, yaw: Math.atan2(q.dx, q.dz), stats: JSON.parse(JSON.stringify(C.stats)), used: 0 };
       C.events.push({ t: 0.9, fn: () => C.note('CHECKPOINT　檢查點', 'am') });
     }
     C.events.push({ t: 1.8, fn: () => C.note('前進 ▶', 'cy') });
@@ -669,6 +727,7 @@ export class Encounter {
   // ---------------------------------------------------------------- 伏兵出現位置
   place(q) {
     const c = this.cur, V = this.E.pts[c.at];
+    if(q.where==='tunnel' && this.C.world.mountainSite) return this.C.world.mountainSite.tunnel(q,V);
     if(q.where==='deck'){
       // Each contact steps off a service float onto the same continuous platform as the pilot.
       const x=clamp(V.x-24-q.k*37,34,151),z=369+(q.k%2?6:-5);
@@ -933,6 +992,7 @@ export class Encounter {
   }
   fx(dt) {
     const C = this.C, E = this.E, B = this.B, c = this.cur, w = C.world;
+    if (dt > 0 && !C.dead && this.state !== 'training' && this.state !== 'idle') this.operation?.update(dt);
     this.t += dt;
     for (const o of this.warn) o.t -= dt;
     if (this.warn.length && this.warn[0].t <= 0) this.warn = this.warn.filter((o) => o.t > 0);
@@ -951,13 +1011,14 @@ export class Encounter {
     const lookout=c?.posts && this.mine.find(e=>e.frontActor?.station && !e.dead);
     const shieldEscort=this.bossE?.shieldEscort;
     const guard=shieldEscort && !shieldEscort.dead && !this.bossE.dead ? shieldEscort : null;
-    const ranged=guard || signal || priority || (this.bossE?.frontActor?.station && !this.bossE.dead ? this.bossE : lookout);
+    // 神戶街區的交戰要先抵達路口。避免移動中的敵機帶走導航，讓玩家飛過觸發點。
+    const ranged=move && c?.advance ? null : guard || signal || priority || (this.bossE?.frontActor?.station && !this.bossE.dead ? this.bossE : lookout);
     if (move && c?.advance && !this.training) {
-      const action = c.flight && !C.player.flying ? '起飛跨海' : gate.reverse ? '重整' : '前往';
+      const action = c.flight && !C.player.flying ? (E.bayCrossing ? '起飛跨海' : '起飛') : c.through ? '突破' : gate.reverse ? '重整' : '前往';
       this.deviceHint = action + '・' + c.advance;
     }
     if(ranged){this.strikeMarker??=new THREE.Vector3();this.deviceHint='擊破'+ranged.label;}
-    if(signal){
+    if(signal && ranged){
       const state=signal.frontActor,call=state.station.call;
       const remaining=Math.ceil(Math.max(0,Math.min(call.after,state.callAt??Infinity)-this.fightT));
       this.deviceHint=signal.label+'・截斷'+call.unit+(this.state==='fight'?' '+remaining+'s':'');
@@ -974,6 +1035,12 @@ export class Encounter {
       for (const P of E.pts) if (P.s > cursor + 15 && P.s < gate.s) A.push(P.x, P.z);
       A.push(gate.x, gate.z);
     } else if (c && this.state !== 'done' && !this.training && !this.front) { const q = pointAt(E, cursor); A.push(q.x, q.z); for (const P of E.pts) if (P.s > cursor + 1) A.push(P.x, P.z); }
+    if (move && c?.altitude && !this.training) {
+      this.deviceHint = (C.player.flying?'升至':'起飛至')+c.altitude+'m・'+c.advance;
+      this.wp={x:gate.x,y:w.height(gate.x,gate.z)+c.altitude+12,z:gate.z};
+      this.dist=C.player.pos.distanceTo(this.wp);
+    }
+    w?.mountainSite?.guide(this);
     if (this.R) { const on = Math.sin(this.t * 5) > 0; this.R.la.color.setRGB(on ? 6 : 0.3, on ? 0.45 : 0.02, on ? 0.2 : 0.01); this.R.lb.color.setRGB(on ? 0.3 : 6, on ? 0.02 : 0.45, on ? 0.01 : 0.2); }
     if (!B) return;
     if(C.def.pilot==='斑鳩')B.root.visible=!(C.scopeActive || C.followingShot);
@@ -981,11 +1048,16 @@ export class Encounter {
     const pillar = target || wp;
     if (pillar) B.root.position.set(pillar.x, ranged ? ranged.pos.y : w.height(pillar.x, pillar.z), pillar.z);
     const T = this.t;
-    B.mat.uniforms.t.value = T; B.mat.uniforms.a.value = B.a;
+    B.mat.uniforms.t.value = T;
+    // 接近光柱時保留腳下圓環，淡出眼前的高亮柱體。
+    const proximity = pillar ? Math.hypot(pillar.x-C.player.pos.x,pillar.z-C.player.pos.z) : 75;
+    const glass = C.cockpit?.root?.visible;
+    const intensity = glass && !this.training ? (C.lockTarget ? .11 : .38) : 1;
+    B.mat.uniforms.a.value = B.a * clamp((proximity-9)/55, .035, 1) * intensity;
     B.ring.material.opacity = 0.8 * B.a;
     const ph = (T * 0.6) % 1;
     B.pulse.scale.setScalar(1 + ph * 2.2); B.pulse.material.opacity = B.a * (1 - ph) * 0.9;
-    B.gem.material.opacity = B.a; B.gem.rotation.y = T * 1.6; B.gem.position.y = 38 + Math.sin(T * 2) * 1.5;
+    B.gem.material.opacity = B.a; B.gem.rotation.y = T * 1.6; B.gem.position.y = ((move && (c?.altitude || this.C.def.route?.secs?.[this.sec]?.climb)) ? this.wp.y-B.root.position.y : 38) + Math.sin(T * 2) * 1.5;
     for (const f of B.flares) {
       if (f.t <= 0) { if (f !== B.flares[0] || this.state !== 'idle') f.s.visible = false; continue; }
       f.t -= dt;
@@ -996,6 +1068,7 @@ export class Encounter {
   }
   dispose() {
     this.front?.dispose?.();
+    this.operation?.dispose();
     const B = this.B;
     this.queue.length = 0; this.warn.length = 0;
     if (!B) return;

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 // 用逆深度插值，讓玻璃、框與絲印在同一斜面。z 是往駕駛員方向的浮雕高度。
 const focal = 405 / Math.tan(35 * Math.PI / 180);
 function point([x, y, z]) {
-  const d = 1 / (0.91 + Math.max(305, Math.abs(x)) * 0.00058 + z * 0.002);
+  const d = 1 / (0.81 + Math.max(305, Math.abs(x)) * 0.00067 + z * 0.0032 + (y-300)*.00034);
   return [x * d / focal, (405 - y) * d / focal, -d];
 }
 
@@ -35,38 +35,105 @@ function batch() {
   return { face, build };
 }
 
-const seal = 0x0e1218, recess = 0x05080c, carbon = 0x242b34, steel = 0x586573, edge = 0x98a5ae;
+const seal = 0x151919, recess = 0x060a0d, carbon = 0x343b3d, steel = 0x636c6e, edge = 0xb5b8af;
 const trims = [
-  { paint: 0x45596e, trim: 0xe6772b, light: 0x65dfff, crest: [[0,26],[226,26],[375,43],[492,88],[604,206],[679,397]] },
-  { paint: 0xb7d0cb, trim: 0x299b99, light: 0x53ffdd, crest: [[0,18],[167,19],[289,27],[373,41],[451,65],[525,106],[601,180],[676,378]] },
+  { paint: 0x48504e, trim: 0xd88a36, light: 0x65dfff, crest: [[0,26],[226,26],[375,43],[492,88],[604,206],[679,397]] },
+  { paint: 0x77918b, trim: 0x299b99, light: 0x53ffdd, crest: [[0,18],[167,19],[289,27],[373,41],[451,65],[525,106],[601,180],[676,378]] },
   { paint: 0x494a50, trim: 0xca9e59, light: 0xffc373, crest: [[0,42],[158,42],[198,24],[341,24],[388,55],[510,75],[602,201],[686,416]] },
 ];
 
-// 只有跨過版面分界才重建三組靜態幾何。觸控時讓出右下操作區，手機兩頁都收在左上。
+// 全景投影沿用最初的球面方位與仰角。每頁朝向眼睛，寬高比與觸控避讓分開處理。
+function panorama(cab,active,mode,ratio) {
+  const compact=mode==='compact', full=mode==='full';
+  function page(key,azimuth,elevation,distance,width,height) {
+    const a=azimuth*Math.PI/180, e=elevation*Math.PI/180;
+    const g=cab.holos.find(h=>h.k===key).mesh.parent;
+    g.position.set(distance*Math.cos(e)*Math.sin(a),distance*Math.sin(e),-distance*Math.cos(e)*Math.cos(a));
+    const facing=new THREE.Matrix4().lookAt(new THREE.Vector3(),g.position,new THREE.Vector3(0,1,0));
+    const corner=new THREE.Vector3();
+    for(const m of g.children) {
+      const pos=m.geometry.attributes.position;
+      for(let i=0;i<4;i++){
+        corner.set((i%2?1:-1)*width*.5,(i<2?1:-1)*height*.5,0).applyMatrix4(facing);
+        pos.setXYZ(i,corner.x,corner.y,corner.z);
+      }
+      pos.needsUpdate=true;
+      m.geometry.computeBoundingSphere();
+    }
+    active.add(key);
+  }
+  if(compact){
+    page('radar',-43,18,1,.165,.18);
+    page('arms',-42,1,1,.213,.16);
+    return;
+  }
+  page('status',-41,4,1,.25,.1875);
+  page('arms',41,4,1,.25,.1875);
+  page('radar',-40,-12.3,.95,.187,.23*ratio);
+  if(full){
+    page('sys',-41,13.5,1,.25,.056);
+    page('gauge',41,13.5,1,.25,.056);
+    page('spd',37,-12.3,.95,.106,.127*ratio);
+    page('alt',44,-12.3,.95,.106,.127*ratio);
+  }
+}
+
+// 切換視野或跨過版面分界才更新。全景不建立實體框架。
 export function buildCockpitShell(cab) {
   const grunge = cab.M.frame.roughnessMap;
   const metal = new THREE.MeshStandardMaterial({
     vertexColors:true, color:new THREE.Color().setScalar(1.79), map:grunge,
-    roughness:.67, metalness:.32, roughnessMap:grunge, bumpMap:grunge, bumpScale:.00048,
+    roughness:.86, metalness:.46, roughnessMap:grunge, bumpMap:grunge, bumpScale:.00092,
   });
+  // 漆膜在稜線處較薄。以同一張磨耗貼圖的灰階取樣，避免每格再算雜訊。
+  metal.onBeforeCompile = sh => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `
+      #ifdef USE_MAP
+        float patina = texture2D(map,vMapUv).g;
+        float nick = smoothstep(.636,.727,patina) * smoothstep(.045,.22,diffuseColor.g);
+        diffuseColor.rgb = mix(diffuseColor.rgb * (.17+.72*patina), vec3(.30,.31,.30), nick*.55);
+      #endif`);
+  };
   const leds = new THREE.MeshBasicMaterial({vertexColors:true});
+  // 左右兩片夾層玻璃合併。側台上只有這一層反光，亮帶由艙內既有太陽方向驅動。
+  const coating = new THREE.ShaderMaterial({
+    uniforms:{ sunlight:cab.dome?.material.uniforms.sunDir ?? {value:new THREE.Vector3()},
+      power:cab.dome?.material.uniforms.pane ?? {value:0} },
+    transparent:true, depthWrite:false, premultipliedAlpha:true,
+    vertexShader:`varying vec2 st; varying float side;
+      void main(){st=uv; side=sign(position.x); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`varying vec2 st; varying float side; uniform vec3 sunlight; uniform float power;
+      void main(){
+        float facing = clamp(.43+sunlight.x*side*.56+sunlight.y*.27,.06,1.);
+        float line = st.y + .33*st.x - .19*facing;
+        float skylight = (1.-smoothstep(.07,.42,line))*.049;
+        float stripe = smoothstep(.39,.45,line)*(1.-smoothstep(.45,.46,line))*.018;
+        float shade = (1.-smoothstep(.0,.09,st.y))*.36;
+        float rim = 1.-smoothstep(.0,.017,min(min(st.x,1.-st.x),min(st.y,1.-st.y)));
+        gl_FragColor=vec4(vec3(.62,.81,.96)*power*facing*(skylight+stripe+.035*rim),shade+.11*rim);
+      }`,
+  });
   const group = new THREE.Group();
   const finish = trims[cab.ikaruga ? 2 : cab.falcon ? 1 : 0];
   cab.holoRoot.add(group);
-  let mode, ratio;
+  let mode, ratio, open;
   const active = new Set();
   function fit(aspect, height, touch) {
     const next = !touch ? 'full' : height < 700 ? 'compact' : 'tablet';
     const scale = aspect < 1.5 ? .75 : aspect > 2 ? 1.2 : 1;
-    if (next === mode && scale === ratio) return;
-    mode = next; ratio = scale;
+    if (next === mode && scale === ratio && open === cab.panorama) return;
+    mode = next; ratio = scale; open = cab.panorama;
     for (const m of group.children) m.geometry.dispose();
     group.clear();
     active.clear();
-    const { body, marks, lamps } = model(cab, active, mode, ratio, finish);
-    body.build(group, metal);
-    marks.build(group, cab.M.label);
-    lamps.build(group, leds);
+    if(open) panorama(cab,active,mode,ratio);
+    else {
+      const { body, marks, lamps, glass } = model(cab, active, mode, ratio, finish);
+      body.build(group, metal).receiveShadow = true;
+      marks.build(group, cab.M.label);
+      lamps.build(group, leds);
+      glass.build(group, coating).renderOrder = 3;
+    }
     for (const h of cab.holos) h.mesh.parent.visible = active.has(h.k);
     cab.screenT = 0;
   }
@@ -76,7 +143,7 @@ export function buildCockpitShell(cab) {
 function model(cab, active, mode, ratio, finish) {
   const compact = mode === 'compact', full = mode === 'full';
   const { paint, trim, light, crest } = finish;
-  const body = batch(), lamps = batch(), marks = batch(), face = body.face;
+  const body = batch(), lamps = batch(), marks = batch(), glass = batch(), face = body.face;
 
   // 沿折線掃出一組相連的斷面。每一層依序給寬度、高度、顏色及槽底遮蔽。
   function rail(path, profile, target = body) {
@@ -108,7 +175,10 @@ function model(cab, active, mode, ratio, finish) {
     const top=ring(0,0,1);
     if (bevel) {
       const mid=ring(-bevel,-bevel*.6,.65);
-      rim(mid,top,tint); rim(ring(-bevel*2,-bevel*2,.18),mid,carbon);
+      // 上緣吃光，下緣落入墊片的陰影。倒角留露出基材的窄邊。
+      for(const p of mid)p[3]*=Math.max(.18,1-(p[1]-y)*1.5/h);
+      rim(mid,top,tint===seal?carbon:tint===recess?seal:steel);
+      rim(ring(-bevel*2,-bevel*2,.21),mid,carbon);
     }
     fill(top,tint);
   }
@@ -151,6 +221,7 @@ function model(cab, active, mode, ratio, finish) {
   box(0,1,28,212,60,steel,4,14);
   box(0,9,34,112,30,seal,2,6);
   legend('M-07',0,10,36,22);
+  const deck=full?438:302, lean=-.145;
   for (const side of [-1,1]) {
     const s=side;
     // 頂角閉合板與通風百葉
@@ -167,7 +238,8 @@ function model(cab, active, mode, ratio, finish) {
     box(s*76,8,32,25,18,steel,2,4);
     stud(s*76,8,33,6);
     const rib = (points,profile,target) => rail(points.map(([x,y,z])=>[s*x,y,z]),profile.map(([w,...p])=>[s*w,...p]),target);
-    rib([[110,15,21],[134,10,21],[231,10,21]], [[0,0],[3,2,seal],[7,3,light],[10,2,carbon]],lamps);
+    for(let j=0;j<9;j++)strip(s*(127+j*12),6,24,s*7,5,seal);
+    stud(s*253,9,22,4);
     const knee=cab.falcon ? [[304,18,23],[368,28,23],[459,55,23],[520,90,23]]
       : cab.ikaruga ? [[361,11,23],[395,40,23],[517,60,23],[556,110,23]] : [[342,24,23],[382,31,23],[498,76,23],[546,125,23]];
     rib(knee,[[0,0],[3,1,seal],[8,5,steel],[10,6,edge],[29,7,paint],[32,8,trim],[38,5,seal],[49,2,carbon]]);
@@ -189,61 +261,63 @@ function model(cab, active, mode, ratio, finish) {
       for(let i=0;i<4;i++) strip(s*(477+i*7),64+3*i,42,s*3,13,seal,.46*s);
       stud(s*524,92,42,5);
     }
-    // 斜置側台、下方防眩罩
-    rib([[216,811,2],[336,717,2],[484,648,2],[590,586,2],[754,578,2]],
-      [[0,0],[-4,1,seal],[-8,4,edge],[-12,6,paint],[-15,5,seal],[-20,9,steel],[-27,13,paint],[-32,13,trim],[-39,10,carbon],[-47,11,seal],[-79,5,carbon],[-276,3,seal]]);
-    rib([[348,746,4],[474,686,4],[580,629,4],[740,621,4]],
-      [[0,10],[-3,11,seal],[-6,14,light],[-7,12,carbon]],lamps);
-    box(s*589,760,29,342,160,carbon,5,26,-.23*s);
-    box(s*616,741,37,180,106,paint,4,13,-.23*s);
-    box(s*616,742,40,147,84,seal,3,8,-.23*s);
-    for (let j=0;j<6;j++) {
-      const y=708+j*13;
-      strip(s*555,y+15,43,s*122,7,steel,-.23*s);
-      strip(s*555,y+20,44,s*122,4,carbon,-.23*s);
+    // 艙蓋滑軌和油壓桿沿窗角向下，管路收進儀表座。用同一批次的弧形剖面表現亮暗。
+    const strut=[[537,75,19],[591,134,19],[636,231,19],[666,358,19]];
+    rib(strut,[[0,0],[3,2,seal],[8,6,steel],[13,8,carbon],[27,8,paint],[32,4,seal],[39,6,carbon],[44,1,seal]]);
+    for(let i=0;i<2;i++){
+      const u=i*11;
+      rib([[554+u,66,30],[613+u,128,30],[661+u,219,30],[686+u,320,30]],
+        [[0,0],[2,3,seal],[5,5,i?steel:carbon],[7,4,i?carbon:seal],[9,0,recess]]);
     }
-    for (const x of [536,696]) for(const y of [703,779]) stud(s*x,y-(x-616)*.23,38);
-    // 系統電源與飛行儀表背後的承座
-    if(!full) {
-      // 觸控版側軌和下緣接合，遮住兩層飾條的交叉處
-      box(s*705,619,26,86,73,carbon,4,15);
-      box(s*704,620,32,55,45,steel,3,9);
-      stud(s*699,620,34,13);
+    rib([[567,126,35],[639,290,35]],[[0,0],[2,2,recess],[5,6,steel],[7,7,edge],[10,6,steel],[14,1,carbon],[17,0,seal]]);
+    for(const [x,y] of [[563,115],[617,240]]){
+      rib([[x,y,42],[x+14,y+32,42]],[[-5,0],[-1,4,seal],[4,8,carbon],[12,9,paint],[18,6,carbon],[22,2,recess]]);
+      for(const k of [4,25])rib([[x+k*.44,y+k,51],[x+(k+3)*.44,y+k+3,51]],[[-3,0],[20,1,steel]]);
     }
-    const bottom = full ? 653 : compact ? 396 : s < 0 ? 579 : 374;
-    if(!compact || s<0) {
-      box(s*681,(bottom+80)/2,21,201,bottom-80,carbon,6,31);
-      if(full || (!compact && s<0)) {
-        const join = full ? 445 : 396;
-        box(s*591,join,31,168,108,carbon,3,14);
-        for(let j=-1;j<=1;j++) strip(s*522,join+j*10,36,s*136,4,steel);
+    box(s*560,114,52,24,26,carbon,2,6);
+    stud(s*560,114,53,9);
+
+    // 防眩罩由前窗下緣折回駕駛側，主儀表真正嵌入斜台。右下角留給觸控按鍵。
+    rib([[244,751,0],[352,690,0],[466,627,0],[552,552,0],[755,504,0]],
+      [[0,0],[-4,4,seal],[-7,6,steel],[-11,5,seal],[-15,7,carbon],[-21,11,paint],[-25,12,steel],[-30,10,seal],[-44,8,carbon],[-302,2,seal]]);
+    if(compact && s>0) continue;
+    // 每側是一塊連續玻璃。觸控版將右下半片讓給操控區，窄螢幕的兩頁都移到左側。
+    const tilt=compact?0:s*lean, x=s*583;
+    const top=compact?20:deck-94, bottom=compact?406:full?738:s<0?584:399;
+    const mid=(top+bottom)*.5, h=bottom-top;
+    box(x,mid+31,12,283,h+111,carbon,5,21,tilt);
+    box(x,mid,28,265,h+24,paint,3,18,tilt);
+    box(x,mid,37,252,h+12,seal,2,13,tilt);
+    box(x,mid,48,239,h+3,recess,2,7,tilt);
+    // 一體成型的遮光唇與固定座
+    rib([[437,top+38,30],[459,top+14,30],[696,top-21,30],[735,top-20,30]],
+      [[0,0],[3,1,recess],[6,2,seal],[9,4,steel],[14,7,paint],[16,8,carbon],[24,10,seal],[27,9,steel],[31,6,carbon],[38,1,seal]]);
+    if(!compact){
+      for(let j=0;j<8;j++)strip(s*(528+12*j),top-12-1.74*j,42,s*8,5,seal,tilt);
+      strip(s*474,top-1,44,s*36,2,light,tilt,lamps);
+      for(let i=0;i<2;i++)stud(453*s,top+64+i*(h-92),36,4);
+      const y=deck+86;
+      strip(s*476,y+15,54,s*214,1,steel,tilt);
+      if (full) strip(s*476,bottom-37,54,s*214,1,steel,tilt);
+    }
+    // 保留少量戴手套也能摸到的實體控制件
+    if (full) {
+      box(s*624,782,33,211,56,seal,3,8,tilt);
+      dial(s*671,775,38);
+      legend(s<0?'BRT':'COMM',s*607,772,37,14,tilt);
+      for(let j=0;j<4;j++){
+        const u=540+26*j,v=797-3.77*j;
+        box(s*u,v,39,20,14,carbon,1,3,tilt);
+        strip(s*(u-5),v,41,s*10,2,j===0?light:steel,tilt,lamps);
       }
-      box(s*631,(bottom+108)/2,25,160,bottom-108,seal,3,14);
-      if(!compact) {
-        const mid=full ? 223 : 193;
-        box(s*612,mid,29,154,62,steel,4,13);
-        box(s*612,mid,35,126,42,seal,2,8);
-        for(let j=0;j<3;j++) {
-          box(s*(570+41*j),mid+3,39,33,14,carbon,1,2);
-          strip(s*(563+41*j),mid+2,41,s*14,2,j<2?light:steel,0,lamps);
-        }
-      }
     }
-    // 右側回報燈與模式旋鈕
-    if(full && s>0) {
-      box(610,616,28,212,79,carbon,5,13,.074);
-      box(593,617,33,121,44,seal,2,7,.074);
-      legend('FCS',559,608,36,15,.074);
-      legend('LINK',616,612,36,14,.074);
-      for(let j=0;j<6;j++) {
-        box(548+17*j,622+j*1.2,36,10,7,carbon,1,1);
-        strip(544+17*j,620+j*1.2,38,8,4,j<4?light:steel,.074,lamps);
-      }
-      dial(680,623,34);
-    }
+    const pane=(u,v)=>[x+s*(u-.5)*236,top+v*h+(u-.5)*236*tilt*s,59,1,u,v];
+    glass.face(0xffffff,pane(0,0),pane(1,0),pane(1,1),pane(0,1));
   }
   box(0,795,24,627,218,carbon,6,43);
   box(0,789,30,574,190,recess,3,26);
+  box(0,754,32,561,115,0x0d2025,1,16);
+  for(let j=-9;j<=9;j++)strip(j*27-11,802,34,22,4,seal);
   for(const s of [-1,1]) {
     stud(s*246,699,31,5);
     box(s*297,770,35,16,104,steel,2,5);
@@ -256,32 +330,10 @@ function model(cab, active, mode, ratio, finish) {
   }
 
   // 液晶玻璃與外框共用同一基準面。切換右側攝影機時沿用同一個開口。
-  function display(key,x,y,w,h,lean,main=false) {
+  function display(key,x,y,w,h,lean) {
     const s=Math.sign(x), tilt=s*lean, z=55;
     const unit=cab.holos.find(o=>o.k===key);
     const edgeY=(u,v)=>y+u*tilt+v;
-    const margin=main?28:15;
-    box(x,y,z-9,w+margin+8,h+margin+10,paint,4,main?18:10,tilt);
-    box(x,y,z-5,w+margin,h+margin+2,carbon,3,main?14:7,tilt);
-    box(x,y,z-2,w+10,h+10,steel,1.8,6,tilt);
-    box(x,y,z-1,w+7,h+7,recess,1,5,tilt);
-    if(main) {
-      const a=w/2+10;
-      for(const i of [-1,1]) {
-        for(const j of [-1,1]) stud(x+i*a,edgeY(i*a,j*(h/2-7)),z-4,3.5);
-        for(let j=-2;j<=2;j++) {
-          const u=j*(w/5.6);
-          box(x+u,edgeY(u,i*(h/2+11)),z-1,w/7,5,steel,1.3,1,tilt);
-        }
-      }
-      strip(x+s*(a+4),edgeY(s*(a+4),-36),z-3,s*4,72,trim);
-      // 機體識別色延伸到玻璃內緣的把手
-      const tab = x-s*(a+10);
-      box(tab,y,40,12,119,paint,2,5);
-      box(tab,y,44,8,84,seal,1,2);
-      for (const k of [-1,1]) stud(tab,y+k*51,42,3.5);
-      for(let j=0;j<3;j++) strip(tab-2,y-27+j*19,z-2,4,14,light,0,lamps);
-    }
     active.add(key);
     const g=unit.mesh.parent;
     g.position.set(...point([x,y,z]));
@@ -297,22 +349,19 @@ function model(cab, active, mode, ratio, finish) {
     }
   }
   if (compact) {
-    display('radar',-593,122,Math.min(200,176/ratio),176,-.045);
-    display('arms',-590,316,202,148,-.025,true);
+    display('radar',-583,122,Math.min(210,176/ratio),176,0);
+    display('arms',-583,311,216,162,0);
   } else {
-    const deck = full ? 336 : 301;
-    const aux = full ? 147 : 117;
-    const size = ratio < 1 ? 132 : ratio > 1 ? 100 : 115;
-    display('sys',-627,aux,size,size*ratio,-.095);
-    display('gauge',627,aux,size,size*ratio,-.095);
-    display('status',-590,deck,202,ratio < 1 ? 135 : 151.5,-.035,true);
-    display('arms',590,deck,202,ratio < 1 ? 135 : 151.5,-.035,true);
-    const radar = ratio < 1 ? 188 : ratio > 1 ? 145 : 170;
-    display('radar',-586,full ? 555 : 501,radar,radar*ratio,.055);
+    display('status',-583,deck,220,ratio < 1 ? 145 : 163,lean);
+    display('arms',583,deck,220,ratio < 1 ? 145 : 163,lean);
+    const radar = ratio < 1 ? 212 : ratio > 1 ? 137 : 164;
+    display('radar',-583,deck+174,radar,radar*ratio,lean);
     if (full) {
-      display('spd',535,522,87,87*ratio,.065);
-      display('alt',643,529,87,87*ratio,.065);
+      display('spd',528,deck+179,106,106*ratio,lean);
+      display('alt',638,deck+163,106,106*ratio,lean);
+      display('sys',-583,711,216,49,lean);
+      display('gauge',583,711,216,49,lean);
     }
   }
-  return {body, marks, lamps};
+  return {body, marks, lamps, glass};
 }

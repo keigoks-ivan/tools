@@ -339,19 +339,7 @@ async function battlefields() {
     let steps = 0;
     while (G.state !== 'result' && steps++ < 6000) {
       if(G.state==='paused') win.document.querySelector('#resume').click();
-      const sec = E.cur;
-      if(landing) {
-        // 等跳板放下，依實際戰線路標選左翼、接管兩翼設施並進入已開啟的機庫。
-        const front=E.front,p=front.marker??front.waypoints[0]?.position;
-        if(front.ashore&&p){G.player.pos.set(p.x,W.height(p.x,p.z),p.z);G.player.vel.set(0,0,0);}
-      } else if(sec) {
-        const p=E.E.pts[sec.at], pl=G.player;
-        pl.pos.set(p.x,W.height(p.x,p.z),p.z); pl.vel.set(0,0,0);
-        if (bay) {
-          pl.en = 100; pl.grounded = !sec.flight; pl.flying = !!sec.flight;
-          if (pl.flying) pl.pos.y = pl.flightAltitude = 42;
-        }
-      }
+      enterSector(G,E);
       G.player.ap = G.player.apMax;
       for(const e of C.enemies) if(!e.dead) C.damageEnemy(e,100000,1000,e.pos.clone(),new T.Vector3(0,1,0),true);
       for(const t of E.tg) if(t.b.st===0) W._dmg(t.b,1000,new T.Vector3(t.b.cx,3,t.b.z1),new T.Vector3(0,0,1),true);
@@ -586,6 +574,18 @@ async function prequelMechCampaign() {
   assert(errors.length===0,'前傳機甲增援沒有執行錯誤');
   report.textContent=JSON.stringify({checks:result,peak,steps:i,errors},null,2);state.textContent='前傳機甲全流程通過';
 }
+function enterSector(G,E) {
+  if(E.training)E.endTraining();
+  const f=E.front,c=E.cur,pl=G.player;
+  if (!c || (f && !f.ashore && f.phase==='inbound'))return;
+  const p=f ? f.marker || f.waypoints?.[0]?.position : E.E.pts[c.at];
+  if(!p)return;
+  const climb=G.combat.def.route.secs[E.sec].climb;
+  const alt=climb||c.altitude||(c.flight?42:0);
+  pl.en=100;pl.flying=!!alt;pl.grounded=!alt;
+  pl.pos.set(p.x,alt?alt+6:G.world.height(p.x,p.z),p.z);
+  pl.flightAltitude=pl.pos.y;pl.vel.set(0,0,0);
+}
 async function campaignMain() {
   await load('/game/mech/index.html','?mute&nobrief&all&fps=0');
   const G=win.__game,T=win.__T,W=G.world,steps=[];renderer=G.post.renderer;
@@ -595,14 +595,14 @@ async function campaignMain() {
     let i=0,peak=0;
     while(G.state!=='result'&&i++<6000) {
       if(G.state==='paused')win.document.querySelector('#resume').click();
-      if(E.cur){const p=E.E.pts[E.cur.at];G.player.pos.set(p.x,W.height(p.x,p.z),p.z);G.player.vel.set(0,0,0);}
+      enterSector(G,E);
       for(const e of C.enemies)if(!e.dead)C.damageEnemy(e,100000,1000,e.pos.clone(),new T.Vector3(0,1,0),true);
       for(const t of E.tg)if(t.b.st===0)W._dmg(t.b,1000,new T.Vector3(t.b.cx,3,t.b.z1),new T.Vector3(0,0,1),true);
       G.tick(.2);peak=Math.max(peak,C.alive.length);
       assertSilent(peak<=9&&C.enemies.every(e=>e.pos.toArray().every(Number.isFinite)),'本篇增援上限與座標');
       if(i%120===0)await new Promise(r=>setTimeout(r,0));
     }
-    assert(E.state==='done'&&G.state==='result',`第 ${n} 關全部伏兵、增援、守點、目標與頭目自然通關`);steps.push({stage:n,steps:i,peak});G.toTitle();
+    assert(E.state==='done'&&G.state==='result',`第 ${n} 關依路線完成目標與戰鬥`);steps.push({stage:n,steps:i,peak});G.toTitle();
   }
   renderer.render=render;G.tick(1/60);assert(errors.length===0,'本篇十關全流程沒有執行錯誤');
   report.textContent=JSON.stringify({checks:result,steps,errors},null,2);state.textContent='本篇全流程通過';
@@ -1084,6 +1084,25 @@ async function campaignFoot() {
   assert(map.baseTriangles < 130000 && map.kitano.triangles < 44000 && map.meshes.length <= 15, `港區結構含汽車 ${map.totalTriangles} 三角形／${map.meshes.length} 合併網格`);
   win.__step(60); assert(G.vm.cur === 'smg', '續作預設衝鋒槍、三武器可切換');
   await save('lastline-infantry');
+  const scrambler = map.targets.westScrambler.obj;
+  const visibleTarget = () => {
+    let visible=false;
+    const m=new T.Matrix4();
+    win.__scene.traverse(o=>{
+      if(!o.isInstancedMesh||visible)return;
+      for(let i=0;i<o.count;i++){
+        o.getMatrixAt(i,m);
+        if(m.elements.every((n,j)=>Math.abs(n-scrambler.handle.mat.elements[j])<1e-4)){visible=true;break;}
+      }
+    });
+    return visible;
+  };
+  G.destruct.hit(scrambler,10000,scrambler.pos,new T.Vector3(0,1,0));
+  assert(!scrambler.alive&&scrambler.box.dead&&!visibleTarget(),'破壞海關封鎖器後移除實體與碰撞');
+  win.document.querySelector('#quit').click();
+  win.document.querySelector('#chapters [data-c="1"]').click();
+  win.__step(2);
+  assert(scrambler.alive&&scrambler.hp===scrambler.hp0&&!scrambler.box.dead&&visibleTarget(),'同頁重新選關還原封鎖器、耐久與碰撞');
   let render = renderer.render.bind(renderer); renderer.render = () => {};
   T.Clock.prototype.getDelta = () => .05;
   const step = n => { win.__scene.updateMatrixWorld(true); win.__step(n); };
@@ -1122,6 +1141,7 @@ async function campaignFoot() {
       win.dispatchEvent(new win.KeyboardEvent('keyup',{code:'KeyE'}));
       assert(task.done,E.id+' 到場操作／分區防守／實際護送完成');
       if(task.kind==='console')assert(map.operationProps[E.id].every(h=>h.installed),E.id+' 操作完成保留設備與完成指示');
+      if(E.operation.crossing)assert(map.operationProps[E.id].every(h=>h.installed)&&steps<30,'三道感應門依序通過並亮燈，無須按鍵或原地等待');
       if(task.kind==='escort')assert(op.crew.every(s=>Math.hypot(s.pos.x-task.pos[0],s.pos.z-task.pos[1])<1.2),E.id+' 人物抵達護送終點');
 
     }
@@ -1199,12 +1219,23 @@ async function campaignMech(chapter = 4, choice = 'rescue') {
   const step = n => { win.__scene.updateMatrixWorld(true); for (let i = 0; i < n; i++) M.tick(.05); };
   const kill = () => { for (const e of M.combat.enemies) if (!e.dead) M.combat.damageEnemy(e, 100000, 1000, e.pos.clone(), new T.Vector3(0, 1, 0), true); };
   let chosen = false;
-  let ops=0;
+  let ops=0, towers=0, passes=0;
   for (let i = 0; i < 6000 && !M.ending; i++) {
     M.player.ap = M.player.apMax;
     if (!mission.panel.hidden && mission.panel.querySelector('[data-choice]')) { mission.panel.querySelector(`[data-choice="${choice}"]`).click(); chosen = true; }
     const task=mission.operation,p=task&&!task.done?task.point:mission.convoy.pos;
-    M.player.pos.set(p[0]-(task&&!task.done?0:18),0,p[1]);M.player.vel.set(0,0,0);
+    const flying=!!(task?.def.flyby&&!task.done);
+    if(flying&&task.index===passes)passes++;
+    M.player.flying=flying; M.player.flightAltitude=flying?p.altitude:0;
+    M.player.pos.set(p[0]-(task&&!task.done?0:18),M.player.flightAltitude,p[1]);M.player.vel.set(0,0,0);
+    if(chapter>=6)for(const box of win.__world.boxes) {
+      const tower=box.bld;
+      if(!tower?.body?.visible||!tower.label||tower.dead)continue;
+      const hit=tower.body.position.clone().setY(tower.gy+10);
+      win.__world.hitBuilding(hit,6,new T.Vector3(0,1,0));
+      assert(tower.dead&&box.top<0,tower.label+' 破壞後移除實體碰撞');
+      towers++;
+    }
     if(task&&!task.done) {win.dispatchEvent(new win.KeyboardEvent('keydown',{code:'KeyB'}));ops++;}
     else win.dispatchEvent(new win.KeyboardEvent('keyup',{code:'KeyB'}));
     kill(); step(1);
@@ -1214,6 +1245,8 @@ async function campaignMech(chapter = 4, choice = 'rescue') {
   }
   assert(!!M.ending, `第 ${chapter} 章所有戰鬥與車隊路段通關`);
   assert(mission.convoy.index === mission.convoy.route.length - 1, '車隊實際抵達終點，無跳過運送');
+  if(chapter===5)assert(passes===3,'實際飛過三處轉播空域');
+  if(chapter>=6)assert(towers===(chapter===6?6:2),'全部追蹤塔／護盾塔已摧毀');
   assert(ops>0,'機甲通關必須完成現場任務，清敵不能直接跳過');
   if (chapter === 4) {
     assert(chosen && mission.convoy.choice === choice, `分支選擇 ${choice} 正確保存`);
@@ -1225,7 +1258,7 @@ async function campaignMech(chapter = 4, choice = 'rescue') {
   renderer.render = render; M.tick(.05);
   if (chapter === 7) {
     step(170); renderer.render = render; M.tick(.05);
-    assert(mission.evacGate.beam.rotation.z > 1.5 && mission.truck.trucks[1].position.z < -405, '閘門打開，兩輛車實際通過救援站');
+    assert(mission.evacGate.beam.rotation.z > 1.5 && mission.truck.trucks[1].position.x > 602 && Math.abs(mission.truck.trucks[1].position.z+520)<1, '閘門打開，兩輛車實際通過救援站');
     await save('lastline-evacuation');
     renderer.render = () => {}; step(380); renderer.render = render;
     assert(!mission.panel.hidden && mission.panel.textContent.includes('全篇完'), '自然進入完整結局、統計、重玩與大廳入口');
@@ -1238,7 +1271,10 @@ async function campaignEdges() {
   await load('/game/mech/lastline/index.html', '?mute&ch=4&all&fps=0'); await wait(() => win.__m6); win.__step(200);
   let M = win.__m6, mission = M.mission;
   let saved = JSON.parse(win.localStorage.getItem('lastline.checkpoint'));
-  const enemy = M.combat.enemies.find(e => !e.vehicle); enemy.pos.set(mission.convoy.pos[0] + 60, 0, mission.convoy.pos[1]);
+  for(let i=0;i<180&&!M.combat.enemies.some(e=>!e.vehicle);i++) M.tick(.05);
+  const enemy = M.combat.enemies.find(e => !e.vehicle);
+  assert(!!enemy,'首波機甲實際進場');
+  enemy.pos.set(mission.convoy.pos[0] + 60, 0, mission.convoy.pos[1]);
   const hp = mission.convoy.hp;
   for (let i = 0; i < 220; i++) mission.tick(.05);
   assert(mission.convoy.hp < hp, '遠程標定後的實際射線命中車隊');

@@ -20,8 +20,9 @@ export function customsConvoyConfig(base, clue) {
       lines: [['米拉', '兩輛車都到了。靠岸邊月台先轉移傷員，蒼焰，幫我們守住路口。']],
       operation: { ...transfer.operation, points: [Object.assign([607, -120], { label: '掩護海側月台轉車', seconds })] },
     };
+    waves[2].intercept={at:.58,list:[['heli',565,150,62],['grunt',610,144]],call:'岸邊出現伏兵！兩輛車都要過這個彎。'};
     const route = [...base.route]; route[2] = stop;
-    return { ...base, customsClue: clue, route, waves };
+    return { ...base, customsClue: clue, route, waves, coastIntercept:{at:.42,list:[['heli',570,-165,68],['grunt',556,-90]],call:'海側貨門提早換班！攔截隊從兩側過來了！'} };
   }
   waves[2] = {
     ...transfer, title: '筒倉維修接應', obj: '筒倉維修接應', sub: '守住車隊，掩護港務維修組',

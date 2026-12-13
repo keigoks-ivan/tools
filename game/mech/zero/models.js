@@ -97,6 +97,7 @@ export class Placer {
     const i = e.mats.length;
     e.mats.push(mat);
     const h = { mat, hide() { for (const im of e.ims || []) { im.setMatrixAt(i, ZERO); im.instanceMatrix.needsUpdate = true; } } };
+    if (o.restorable) h.show = () => { for (const im of e.ims || []) { im.setMatrixAt(i, mat); im.instanceMatrix.needsUpdate = true; } };
     let box = null;
     const brk = BRK[name] && !o.noBreak && !o.bag;
     if (o.solid || brk) {

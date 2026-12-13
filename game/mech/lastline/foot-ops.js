@@ -13,12 +13,12 @@ export function createFootOperation(E,G,input) {
   }
   let rewarded=false;
   return {
-    task,crew,get done(){return task.done;},get status(){return def.kind==='escort'?'護送救援人員・靠近帶隊，清除前方威脅':task.done?'操作完成':`${def.points[task.index].label}　${Math.round(task.fraction*100)}%`;},
+    task,crew,get done(){return task.done;},get status(){return def.crossing ? (task.done?'啟動完成':def.points[task.index].label+'　'+(task.index+1)+' / '+def.points.length) : def.kind==='escort'?'護送救援人員・靠近帶隊，清除前方威脅':task.done?'操作完成':`${def.points[task.index].label}　${Math.round(task.fraction*100)}%`;},
     update(dt) {
       const p=G.player.pos,at=task.point;
       const threat=def.kind==='escort'&&G.enemies.some(e=>!e.dead&&Math.hypot(e.pos.x-at[0],e.pos.z-at[1])<10&&G.solid.sees(e.pos.clone().add(new THREE.Vector3(0,1.4,0)),new THREE.Vector3(at[0],1.2,at[1])));
       const onFoot=!G.scout?.active&&!G.player.dead;
-      task.step(dt,{player:[p.x,p.z],held:onFoot&&(input.keys.has('KeyE')||input.keys.has('Tlock')),hurt:G.player.hurtT<.25,threat});
+      task.step(dt,{player:[p.x,p.z],held:onFoot&&(input.keys.has('KeyE')||input.keys.has('Tlock')),hurt:G.player.hurtT<.25,threat,onFoot,altitude:def.crossing?p.y:0});
       if(task.index!==shownIndex){for(let i=shownIndex;i<task.index;i++)props[i]?.install();shownIndex=task.index;}
       for(const [i,s] of crew.entries()) {
         const previous=s.pos.clone(),x=task.pos[0]+i*.65,z=task.pos[1]-i*.7;

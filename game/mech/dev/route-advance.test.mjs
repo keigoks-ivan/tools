@@ -10,14 +10,16 @@ function fixture(R, sec = 0) {
   const E = parse(R, 1), p = new Vector3();
   const C = {
     player: { pos: p, ap: 50, apMax: 100, yaw: 0 }, def: { route: R }, stats: {}, events: [], enemies: [],
-    parts: {}, rifle: { mag: 40 }, audio: { ui() {} }, lines() {}, note() {}, say() {}, spawn() { return {}; },
-    world: { height: () => 0, collide: () => false, support: () => 0, nearBoxes: () => [], blocked: E.blocked },
+    parts: {}, rifle: { mag: 40 }, audio: { ui() {} }, lines() {}, note() {}, say() {}, spawn() {
+      return { id:1, apMax:100, stagT:0, pos:new Vector3(),vel:new Vector3(),m:{animate(){}},chest(out){return out.copy(this.pos);} };
+    },
+    world: { height: () => 0, collide: () => false, support: () => 0, nearBoxes: () => [], raycast:()=>1, blocked: E.blocked },
   };
   const e = new Encounter(C, E, sec);
   e.state = 'move';
   const move = s => {
     const pt = pointAt(E, s);
-    p.set(pt.x, 0, pt.z);
+    p.set(pt.x, C.player.flying ? e.cur.altitude || 42 : 0, pt.z);
     e.update(.05); e.fx(.05);
   };
   const clear = () => {
@@ -33,6 +35,7 @@ test('Kobe streets advance at their named anchors and restore existing checkpoin
     const saved = [];
     for (const c of E.secs) {
       assert(c.advance);
+      C.player.flying=!!c.flight;
       move(c.s - 42);
       assert.equal(e.state, 'move', n + ' ' + c.advance);
       assert(e.deviceHint.includes(c.advance) && e.wp);
@@ -97,7 +100,8 @@ test('a rush into the final arena can regroup within one street without looping 
   assert.equal(e.state, 'fight'); clear();
   move(E.len);
   assert.equal(e.state, 'fight');
-  assert.equal(e.holdLeft, 75);
+  assert.equal(e.holdLeft, null);
+  assert.equal(e.cur.posts.length, 3);
 });
 
 const bay = route(8);
@@ -134,4 +138,90 @@ test('the bay keeps heavy units on land before and after the vehicle road snap',
       }
     }
   }
+});
+
+test('the two rescue streets are open and the repair choice survives retry',()=>{
+  for (const which of [0,1]) {
+    const {E,e,C,p,clear}=fixture(route(1),2);
+    const {alt,gates}=E.fork;
+    const goal=gates[which];
+    for(const path of [E,alt])for(const k of path.edges) assert(!E.blocked.has(k));
+    p.set(goal.x,0,goal.z);
+    e.update(.05);
+    assert.equal(e.state,'fight');
+    assert.equal(e.forkChoice,which);
+    assert.equal(e.cur.advance,goal.name);
+    assert.equal(e.cur.waves[0][0].kind,which?'heli':'grunt');
+    clear();
+    assert.equal(C.player.ap,which?78:68);
+    p.set(-240,0,-360);
+    e.update(.05);e.update(.05);
+    assert.equal(C.cp.forkChoice,which);
+    const retry=new Encounter(C,E,C.cp.sec);
+    assert.equal(retry.forkChoice,which);
+    assert.equal(retry.E,which?alt:E);
+    assert.equal(retry.cur.at,5);
+  }
+});
+
+test('expressway leader crosses the exit once and calls reinforcements only if it gets there',()=>{
+  for(const early of [true,false]){
+    const {e,move}=fixture(route(2),2);
+    e.stock();
+    const leader=e.bossE;
+    const before=leader.pos.x;
+    e.update(.1);
+    assert.equal(leader.pos.x,before);
+    move(e.cur.s);
+    e.fightT=6;e.update(.01);
+    assert(leader.pos.x<before-100);
+    const waves=[];
+    e.reinforce=list=>waves.push(list.map(q=>q.kind));
+    if(early)leader.dead=true;
+    e.fightT=12.1;
+    e.update(.02);e.update(.02);
+    assert.deepEqual(waves,early?[]:[['heli','heli','grunt']]);
+    if(!early) assert.equal(leader.pos.x,-238);
+  }
+});
+
+test('through sectors dispatch on approach and surviving troops can chase into the next area',()=>{
+  const {e,C,move}=fixture(route(1),3);
+  C.enemies.push({dead:false});
+  move(e.cur.s-85);assert(e.queue.length>0);
+  const count=e.queue.length;
+  move(e.cur.s-65);assert.equal(e.queue.length,count);
+  move(e.cur.s);e.update(.05);
+  assert.equal(e.sec,4);assert.equal(C.enemies.length,1);
+  assert.equal(e.queue.length,0);
+});
+
+test('the skyline must actually be flown over, and going past at street level does not count',()=>{
+  for(const sec of [6,7,8]){
+    const {e,C,p,E}=fixture(route(10),sec);
+    const point=E.pts[e.cur.at],y=e.cur.altitude;
+    p.set(point.x,0,point.z);e.update(.05);e.fx(.05);
+    assert.equal(e.state,'move');assert.match(e.deviceHint,/起飛/);
+    C.player.flying=true;
+    p.y=y-1;e.update(.05);assert.equal(e.state,'move');
+    p.y=y+4;e.update(.05);assert.equal(e.state,'fight');
+  }
+});
+
+test('dispatch crosses the sector boundary if the leader falls after sending orders',()=>{
+  const {e,move}=fixture(route(2),2);
+  e.stock();move(e.cur.s);
+  e.fightT=12.1;e.update(.01);
+  assert.equal(e.queue.filter(q=>q.dispatched).length,3);
+  e.bossE.dead=true;e.update(.05);
+  assert.equal(e.sec,3);
+  assert.deepEqual(e.queue.map(q=>q.kind),['heli','heli','grunt']);
+  assert(e.queue.every(q=>q.dispatched));
+});
+
+test('the canal closes the tank road graph but neither the bridge nor its sentry path',()=>{
+  const E=parse(route(10),10);
+  for(let i=-5;i<5;i++)assert(E.blocked.has(edgeKey(i,3,i+1,3)));
+  assert(!E.bars.some(b=>b.gj===3 && b.di));
+  for(let j=1;j<=3;j++)assert(!E.blocked.has(edgeKey(4,j,4,j+1)));
 });

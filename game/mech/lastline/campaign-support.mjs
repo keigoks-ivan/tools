@@ -63,7 +63,7 @@ export function applyEscortSupport(config, support) {
     adjustPoint(waves, 1, 0, support.evidence ? 4 : 6, support.evidence ? '上傳清除命令原始簽章' : '上傳海關現場紀錄');
     const upload = waves[1], defense = waves[2];
     waves[1] = { ...upload, lines: [['白鷺', '車隊到位。到路旁的控制站上傳紀錄，再接備援頻道。'], ...upload.lines.slice(1)] };
-    if (!support.evidence) {
+    if (!support.manifest) {
       waves[2] = { ...defense, lines: [defense.lines[0], ['零號', '城裡還有人。讓港外聽見。', true], ...defense.lines.slice(2)] };
     }
     if (support.evidence) addRadio(waves, 1, '白鷺', '海關原檔已核驗，接上控制站就能直接傳送。');
@@ -80,7 +80,7 @@ export function applyEscortSupport(config, support) {
     }
     if (support.crew) {
       adjustPoint(waves, 2, 0, 20);
-      addRadio(waves, 2, '楠', '修船棚出來的地面隊已到對面接應。我們能更快過裝卸場。');
+      addRadio(waves, 2, '楠', '修船棚出來的地面隊已到對面接應。我們能更快穿過變電場。');
     }
   }
 

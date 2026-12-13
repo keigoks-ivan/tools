@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { PropBatch } from './front-scenery.mjs';
 
 export const CODA_START = { x: 0, z: -66, yaw: 0 };
 export const CODA_STOPS = [
@@ -9,6 +10,18 @@ export const CODA_STOPS = [
 export const CODA_BYPASS = [
   { ...CODA_STOPS[2], step: 'isolate', name: '降落到受損的備援中繼台', action: '拉開手動斷電扳桿' },
   { step: 'bypass', x: 0, z: 196, height: 0, radius: 12, name: '前往路邊維修箱', action: '接通港務醫療旁路' },
+];
+// 航標沿 120 m 街廓的開放路口佈設，沿線腳下仍可降落回復能量。
+export const CODA_CHASE = [
+  { name: '東區樓谷', x: 120, z: 120, height: 40, radius: 22,
+    line: '他們沿著港務頻道追蹤你。飛過第一座航標，我能讓攔截機暫時失去導引。',
+    patrol: [['grunt', 120, 251, 68], ['grunt', 120, 5, 46]] },
+  { name: '港務高塔', x: 120, z: 360, height: 85, radius: 23,
+    line: '灰翅從塔頂下來了。爬升到高層天線，別和它留在街道裡。',
+    patrol: [['ace', 0, 360, 118], ['grunt', 120, 380, 67]] },
+  { name: '西側港道', x: -120, z: 360, height: 37, radius: 21,
+    line: '最後一組訊號在西側。從樓頂降下去，讓我看清楚是誰下的命令。',
+    patrol: [['grunt', -120, 246, 46], ['grunt', -120, 376, 91]] },
 ];
 
 const cabinetOffset = (stop) => stop.step === 'bypass' ? -10 : 10;
@@ -41,6 +54,60 @@ export function codaStations(scene, world) {
   const amber = glow(0xff9c40), cold = glow(0x76eeff), dark = glow(0x9d3830);
   const ring = new THREE.RingGeometry(.94, 1, 44).rotateX(-Math.PI / 2);
   const marker = new THREE.MeshBasicMaterial({ color: 0x8ef3ff, transparent: true, opacity: .74, side: THREE.DoubleSide, depthWrite: false, toneMapped: false });
+  // 轉播塔在街角，中心的航道保持淨空。三座塔合併繪製，活動航標共用原本的環形網格。
+  const towerMat=new THREE.MeshStandardMaterial({vertexColors:true,metalness:.4,roughness:.53,normalMap:world.A?.wearN??null,normalScale:new THREE.Vector2(.21,.21)});
+  const towers = new PropBatch({mast:towerMat});
+  const dish=new THREE.LatheGeometry([new THREE.Vector2(.04,.02),new THREE.Vector2(1,.13),new THREE.Vector2(2,.42),
+    new THREE.Vector2(3.4,1.17),new THREE.Vector2(3.45,.98),new THREE.Vector2(2,.21),new THREE.Vector2(1,-.15),new THREE.Vector2(.04,-.21)],24);
+  const rim=new THREE.TorusGeometry(3.4,.12,5,24).rotateX(Math.PI/2);
+  const mast = (x,y,z,w,h,d,tint,rz=0,rx=0) => towers.box('mast',x,y,z,w,h,d,rx,0,rz,tint);
+  for (const stop of CODA_CHASE) {
+    const x=stop.x+Math.sign(stop.x)*12, z=stop.z-11, base=world.height(x,z), h=stop.height-9;
+    const steel=0x657782, light=0xe0e7df, safety=0xe05b26;
+    mast(x,base+.39,z,6.6,.78,6.6,0x41494b);
+    mast(x,base+2.05,z,5.64,3.1,5.64,steel);
+    mast(x,base+3.68,z,6,.44,6,light);
+    const r=y=>2.34-y/h;
+    for(const side of [-1,1]){
+      mast(x+side*1.6,base+h+2.6,z,.25,6,.28,light);
+      mast(x+side*1.6,base+h+5.4,z,.44,.68,.44,safety);
+      mast(x,base+2,z+side*2.82,3.7,1.85,.13,0x27373d);
+      for(const t of [-1,1]){
+        mast(x+side*r(h/2),base+h/2,z+t*r(h/2),.45,h,.45,steel,side/h,-t/h);
+        mast(x+side*2.68,base+h-.18,z+t*2.26,.16,1.54,.16,light);
+      }
+      mast(x,base+h+.48,z+side*2.26,5.62,.18,.18,light);
+      mast(x+side*2.68,base+h+.48,z,.18,.18,4.5,light);
+    }
+    // 四面錐形桁架沿塔身收束。斜撐端點跟著立柱，不會從側面看成懸空的橫桿。
+    const spans=Math.ceil((h-5)/4.8), rise=(h-5)/spans;
+    for(let i=0;i<spans;i++){
+      const y=3.92+(i+.5)*rise,u=r(y),angle=(i%2?-1:1)*Math.atan2(2*u,rise);
+      const length=Math.hypot(2*u,rise), tint=i%4<2?safety:light;
+      for(const side of [-1,1]){
+        mast(x,base+y,z+side*u,.21,length,.26,tint,angle,-side/h);
+        mast(x+side*u,base+y,z,.26,length,.21,tint,side/h,angle);
+      }
+    }
+    mast(x,base+h-1,z,6.8,1,5.3,safety);
+    mast(x,base+h-.35,z,6.94,.32,5.42,steel);
+    mast(x,base+h+1.25,z-1.32,1.18,3.44,1.21,steel);
+    const tilt=-.85, originY=base+h+2.86,originZ=z-2.08;
+    const dishPart=(g,u,v,tint)=>towers.add('mast',g,x,originY+Math.cos(tilt)*u,originZ+Math.sin(tilt)*u,v,v,v,tilt,0,0,tint);
+    dishPart(dish,0,1,light);dishPart(rim,1.13,1,steel);
+    for(const side of [-1,1])mast(x+side*1.13,originY+1.28,originZ-1.48,.14,3.11,.14,steel,side*.81,tilt);
+    mast(x,originY+2.02,originZ-2.32,.72,.76,.72,safety,0,tilt);
+  }
+  towers.finish(root);dish.dispose();rim.dispose();
+  // 航道只留薄環與四組外側刻度，避免面向逆光時堵住追擊目標。
+  const guideGeometry=new THREE.RingGeometry(.976,1,64).rotateX(-Math.PI/2);
+  const guideRing=new THREE.Mesh(guideGeometry,marker);
+  const ticks=new THREE.InstancedMesh(new THREE.RingGeometry(1.027,1.057,10,1,0,.48).rotateX(-Math.PI/2),marker,4);
+  const pivot=new THREE.Matrix4();
+  for(let i=0;i<4;i++)ticks.setMatrixAt(i,pivot.makeRotationY(Math.PI*i/2-.24));
+  ticks.userData.noAO=true;guideRing.add(ticks);
+  root.add(guideRing);
+  guideRing.visible=false;guideRing.userData.noAO=true;
   const part = (group, mat, x, y, z, w, h, d, geo = cube) => {
     const m = new THREE.Mesh(geo, mat);
     m.position.set(x, y, z); m.scale.set(w, h, d); group.add(m); return m;
@@ -99,10 +166,17 @@ export function codaStations(scene, world) {
   refresh();
   root.visible = false; scene.add(root);
   return {
-    hide() { root.visible = false; },
+    hide() { root.visible = guideRing.visible = false; },
+    track(stop,player) {
+      guideRing.visible = !!stop;
+      if (!stop) return;
+      guideRing.position.set(stop.x,world.height(stop.x,stop.z)+stop.height,stop.z);
+      guideRing.scale.setScalar(stop.radius);
+      guideRing.rotation.set(Math.PI/2,Math.atan2(player.pos.x-stop.x,player.pos.z-stop.z),0,'YXZ');
+    },
     show(step, withGuide = true) {
       index = step; guide = withGuide;
-      root.visible = true; refresh();
+      guideRing.visible = false; root.visible = true; refresh();
     },
     setBackupDamaged(value) { damaged = !!value; refresh(); },
   };
