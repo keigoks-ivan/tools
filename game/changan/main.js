@@ -10,6 +10,10 @@ import { stickPace } from './stride.js';
 import { sightline } from './sightline.js';
 import { bindInspection } from './inspection.js';
 import { fieldbook, stops } from './fieldbook.js';
+import { showMap } from './map.js';
+import { available, campaign, chapters, chapterName, newChapter, opening } from './campaign.js';
+import { investigate, riverPanel } from './river.js';
+import { riverScene } from './river-scene.js';
 
 const $=id=>document.getElementById(id);
 const canvas=$('view'),book=$('book'),pages=$('pages');
@@ -27,7 +31,7 @@ const stick={x:0,y:0},tmp=new T.Vector3();
 let viewGuide,rightHeld=false;
 let yaw=0,pitch=0,zoom=0,filmStart,last=0,active='cover',audio,ctx,muted=false,noticeTime=0;
 const notes=fieldbook();
-let track=-1,selection=0,encounter=-1;
+let track=-1,revisit=false,selection=0,encounter=-1;
 let lastForward=-1,doubleRun=false,followY,focusBlend=0;
 let holdSource=null;
 let musicLevel=80,effectLevel=90,preview=false,away=null;
@@ -140,7 +144,87 @@ function chapter(view,where,title,copy,detail,actions,locked=false){
     copy.split('\n').map(line=>line.startsWith('「')?'<blockquote>'+line+'</blockquote>':'<p>'+line+'</p>').join('')+
     detail+'<footer>'+actions+'</footer></div></article>',locked);
 }
+let scenery,storyView,puzzleStep='',viewStart=0,canSave=true;
+const journal=campaign((()=>{try{return localStorage;}catch{return null;}})());
+function remember(r){
+  canSave=journal.save(r);
+  showContinue();
+}
+function showContinue(){
+  const r=journal.latest;
+  $('continue').hidden=!r;
+  if(r)$('continue').textContent=r.done&&chapters[r.chapter+1]?'接續'+chapterName(r.chapter+1):'續玩'+chapterName(r.chapter);
+}
+function continueStory(){
+  const r=journal.latest;
+  if(!r)return;
+  if(r.done&&chapters[r.chapter+1])launchChapter(r.chapter+1,r);
+  else start(!r.started,false,r);
+}
+function launchChapter(number,previous){
+  const r=newChapter(number,previous);
+  remember(r);start(true,false,r);
+}
+function titleScreen(){
+  mode('cover');scenery?.visible(false);s.river=null;s.study=false;
+  audio?.silence();previewButton();showContinue();
+}
+function storyPanel(view,action=''){
+  const r=s.river,part=chapters[r.chapter];
+  if(!action){puzzleStep='';viewStart=worldTime();}
+  storyView=view;
+  let panel;
+  if(r.chapter===2){
+    const i=view;
+    let wrong=false;
+    if(i===1&&!action)puzzleStep='water';
+    if(action==='back'){puzzleStep='back';sound('paper');}
+    if(action.startsWith('turn')){puzzleStep=action.slice(4);sound('drop');}
+    if(action==='open'||action==='flip'||action==='market'||action==='studio'||action.startsWith('solve')){
+      const choice=action.startsWith('solve')?action.slice(5):action;
+      wrong=!investigate(r,i,choice);
+      if(wrong)sound('page');
+      else{
+        sound(i===3?'gate':i===4?choice==='flip'?'chime':choice==='market'?'loom':'return':'echo');
+        if(i===3){
+          remember(r);track=-1;book.close();yaw=Math.PI/2;pitch=.055;
+          notify('封泥脫落。走進倉內，靠近秤盤。');return;
+        }
+      }
+    }
+    panel=riverPanel(r,i,puzzleStep,wrong);
+  }
+  if(panel.sound)sound(panel.sound);
+  if(view!=='log')track=-1;
+  remember(r);
+  if(panel.close){book.close();return;}
+  const next=r.chapter+1;
+  let actions=panel.actions||'';
+  if(!r.done&&(view==='log'||view==='arrival'))actions+=button('輿圖 · 就近落腳','map');
+  if(r.done){
+    actions=(chapters[next]?button('進入'+chapterName(next)+' · '+chapters[next].title,'nextChapter'):'')+actions+
+      button('從本章重選','retryChapter')+button('返回封面','cover');
+  }
+  const message=canSave?'':'<p class="trail">此瀏覽器未開啟儲存。關閉分頁後，進度將會消失。</p>';
+  display('<article class="journal reading chapter river"><div class="leaf"><div class="loc">'+
+    chapterName(r.chapter)+'　／　'+panel.where+'</div><header><h2>'+panel.title+'</h2></header>'+
+    panel.body+message+'<footer>'+actions+button(r.done?'自由探索':'繼續行旅','resume')+'</footer></div></article>');
+  panel.paint?.(pages);
+}
+function routeTo(i){
+  const r=s.river;
+  if(!available(r,i))return;
+  track=-1;revisit=r.done;r.selected=i;remember(r);book.close();
+  notify(chapters[r.chapter].points[i].hint);noticeTime=worldTime()+5;
+}
+function chapterList(){
+  display(heading('章回','長安逆旅　／　各章最近一次進度')+
+    button('第一章　空市','reset')+[...journal.saves].map(([n,r])=>
+      button(chapterName(n)+'　'+chapters[n].title+(r.done?'　✓':''),'load'+n)).join('')+
+    '<p>章末可重選本章的決定。進入下一章時，新的分歧會接替該章原有的進度。</p>'+button('返回','resume'));
+}
 function read(i){
+  if(s.river&&!s.dead){sound('paper');storyPanel(i);return;}
   if(i===4){
     display(heading('時辰重置','鏡中人已攔下你')+'<p>鼓聲再度響起。你回到方才走過的那條街。</p>'+button('重返西市','revive')+button('重新開始','reset'),true);return;
   }
@@ -197,69 +281,52 @@ function overlay(section){
     selectPlace(selection,true);return;
   }
   if(section==='guide'){
-    display(heading('行旅指南','長安逆旅　／　第一章')+
+    display(heading('行旅指南','長安逆旅　／　'+chapterName(s.river?.chapter||1))+
       '<div class="mix">'+slider('musicLevel','音樂',musicLevel)+slider('effectLevel','音效',effectLevel)+
       button(muted?'開啟聲音':'關閉聲音','mute')+'</div>'+
-      '<p>你是文物修復師沈硯。尋訪絹行、井欄和屋脊，三處不分先後。靠近金色標記按 E，調查後才會驚動赤衣人。</p>'+
+      (s.river?'<p>跟隨金色標記，抵達後按 E 或點選調查。輿圖可改換路線，行記可重讀線索。每次查驗後，進度會儲存在此瀏覽器。</p>':
+        '<p>你是文物修復師沈硯。尋訪絹行、井欄和屋脊，三處不分先後。靠近金色標記按 E，調查後才會驚動赤衣人。</p>')+
       '<p><b>照影</b>　紅光會指出赤衣人來向。亮起時按 K 或點「閃」，在金圈散去前按 R 或點「照」，可聽見他的記憶。也能直接跑開。</p>'+
       '<p><b>細看</b>　按住右鍵、V 或畫面上的「細看」，轉向物件看清紋理。東大街北段陶鋪有碗聲，靠近按 B 或點提示回應。</p>'+
+      '<p><b>西市輿圖</b>　按 M 或點「輿圖」查看方向與線索。點地名可以追蹤，選「就近落腳」直接走到附近。牆頭與屋脊需要自行攀上去。赤衣人逼近時，先離開追逐。</p>'+
       '<p><b>西市見聞</b>　到達地點按 F 考察，按 H 開啟見聞，用上下鍵選地點，按 Enter 考察或追蹤。從封面進入「西市導覽」可以避開追兵。瀏覽器允許時，見聞進度會存在這部裝置。</p>'+
       '<p><b>第一人稱探索</b>　WASD 移動、按住 Shift 或連按兩次 W 並按住即可奔跑，拖曳畫面或用方向鍵環顧四周，滾輪調整視野。空白鍵起跳，助跑可跳得更遠。靠近院牆或店簷，朝向它按空白鍵攀上去。</p>'+
       '<p><b>月魄刃</b>　按 J 或輕點畫面拔刃，連按可接折月三式。停止出招後會自動收回。K 閃避，鏡光滿時按 R 發動破曉。</p>'+
       '<p><b>金烏弓</b>　按 Q 或點「金烏弓」切換。按住 J 或滑鼠左鍵拉弓，放開射箭。圓環蓄滿後命中可額外回復鏡光。輕點可速射。按 Q 切回月魄刃。</p>'+
       '<p><b>觸控</b>　左側搖桿輕推走路、推到底奔跑，右側滑動鏡頭。點「弓」後按住「拉弓」，拖曳可轉向，放開射箭。點「刃」切回近戰。西市導覽不會出現追兵，可從見聞錄開始劇情探索。</p>'+
       button(active==='play'?'繼續行旅':'返回','resume')+
-      (active==='play'?button('回到街口','rescue')+button('重看序章','restart'):'')+archive);
+      (active==='play'?button(s.river?'回到落腳處':'回到街口','rescue')+button(s.river?'重看本章片頭':'重看序章','restart')+
+        button('返回封面','cover'):'')+(journal.latest?button('選擇章回','chapterList'):'')+archive);
   }
-  if(section==='map'){
-    const guide=s.study||track>=0,points=guide?stops:clues;
-    const list=guide?button('西市見聞','journal')+(s.study?'':button('回到劇情線索','unpin')):
-      clues.map((q,i)=>button((s.found.has(i)?'✓ ':'')+q.title,'pin'+i)).join('');
-    display(heading('西市輿圖','北在上方　／　街區節選')+'<canvas id="chart" width="800" height="800"></canvas>'+
-      (guide?'<p>點選編號追蹤考察地點。青色為已訪，朱框為目的地，三角是你。</p>':'<p>選擇一處線索追蹤。朱點為追兵，黑色三角是你。</p>')+list);
-    const chart=$('chart'),c=chart.getContext('2d');
-    c.translate(400,400);c.scale(7,7); c.lineWidth=.16;
-    c.fillStyle='#b3986950';c.fillRect(-56,-56,112,112);
-    c.fillStyle='#fff3d0';c.fillRect(-8,-56,16,112);c.fillRect(-56,-8,112,16);
-    for(const r of world.blocks) {
-      c.fillStyle=r.roof?'#66513d':'#9f8564';
-      c.fillRect(r.x-r.hx,r.z-r.hz,r.hx*2,r.hz*2);
-      if(r.passage)c.clearRect(r.x-(r.passage==='x'?2.4:4),r.z-(r.passage==='x'?4:2.4),r.passage==='x'?4.8:8,r.passage==='x'?8:4.8);
-    }
-    for(const [i,q] of points.entries()){
-      if(guide){
-        c.beginPath();c.arc(q.x,q.z,2.43,0,7);c.fillStyle=notes.seen.has(q.id)?'#346353':'#794718';c.fill();
-        c.lineWidth=.47;c.strokeStyle=i===track?'#e53b15':'#f9eac9';c.stroke();
-        c.textAlign='center';c.font='bold 3.3px Georgia';c.fillStyle='#fff3d0';c.fillText(i+1,q.x,q.z+1.03);
-        continue;
-      }
-      c.fillStyle=s.found.has(i)?'#2f6458':'#b5701b';c.beginPath();c.arc(q.x,q.z,2.2,0,7);c.fill();
-      c.textAlign='center';c.font='bold 3.6px serif';c.strokeStyle='#fce4b9';c.lineWidth=.84;
-      c.strokeText(q.title,q.x,q.z+6);c.fillStyle='#391e0e';c.fillText(q.title,q.x,q.z+6);
-    }
-    for(const e of s.echoes)if(e.alive){c.fillStyle='#b12d18';c.beginPath();c.arc(e.p.x,e.p.z,1.36,0,7);c.fill();}
-    c.translate(p.x,p.z);c.rotate(yaw);c.fillStyle='#121419';c.strokeStyle='#ffecb2';c.lineWidth=.42;
-    c.beginPath();c.moveTo(0,-3);c.lineTo(2.1,2.1);c.lineTo(0,1);c.lineTo(-2.1,2.1);c.closePath();c.fill();c.stroke();
-    chart.onclick=e=>{
-      const rect=chart.getBoundingClientRect(),q={x:((e.clientX-rect.left)/rect.width-.5)*800/7,z:((e.clientY-rect.top)/rect.height-.5)*800/7};
-      const i=points.reduce((j,v,k)=>dist(v,q)<(j<0?7:dist(points[j],q))?k:j,-1);
-      if(i>=0)guide?trackStop(i):pin(i);
-    };
-  }
+  if(section==='map')showMap(pages,display,{world,s,yaw,track,notes,clues},travel);
   if(section==='log'){
+    if(s.river){storyPanel('log');return;}
     display(heading('沈硯行記','初秋　未時　／　'+s.found.size+' 道回聲')+
       '<p>翻開銅鏡前，手機裡還停著爸給我的七秒語音。我得弄清楚，這到底是第幾次來長安。</p>'+
       clues.slice(0,3).map((q,i)=>'<h3>'+q.title+'</h3><p>'+(s.found.has(i)?q.text:q.area+'　·　尚待尋訪')+'</p>').join('')+
-      viewGuide.journal()+(s.ended?'<h3>北門　·　'+(s.ending==='stay'?'留唐':'歸途')+'</h3><p>'+s.ended+'</p>'+button('西市見聞','journal'):button('追蹤線索','map'))+archive);
+      viewGuide.journal()+(s.ended?'<h3>北門　·　'+(s.ending==='stay'?'留唐':'歸途')+'</h3><p>'+s.ended+'</p>'+button('進入第二章 · 水上來書','river')+button('西市見聞','journal'):button('追蹤線索','map'))+archive);
   }
 }
+function travel(i,q,point,guide){
+  if(guide)track=i;
+  else if(s.river){revisit=s.river.done;s.river.selected=i;remember(s.river);}
+  else if(!s.found.has(i)&&!s.ended)s.selected=i;
+  game.relocate(point);
+  resetCamera();yaw=point.yaw;
+  book.close();sound('page');
+  const clue=q.y?'按空白或「攀」，翻上去再往標記走':guide||(!s.river&&(s.found.has(i)||s.ended))?
+    '按 F 或點「考察」':'按 E 或點「'+q.title+'」';
+  notify(q.title+'　·　'+clue);noticeTime=worldTime()+4.5;
+}
 function pin(i){
+  if(s.river){routeTo(i);return;}
   if(i===3&&s.found.size<3){notify('先找齊三道回聲');}
   else if(!s.found.has(i)&&!s.ended)s.selected=i;
   else notify('已收錄於行記');
   book.close();
 }
 book.addEventListener('keydown',e=>{
+  if(e.code==='KeyM'&&pages.querySelector('.wayfinder')&&!e.metaKey&&!e.ctrlKey){e.preventDefault();book.close();return;}
   if(!pages.querySelector('.atlas')||e.altKey||e.metaKey||e.ctrlKey)return;
   const move={ArrowUp:-1,KeyW:-1,ArrowDown:1,KeyS:1,PageDown:5,PageUp:-5};
   if(e.code in move){
@@ -276,6 +343,19 @@ document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>overlay(b.data
 pages.onclick=e=>{
   const id=e.target.closest('button')?.dataset.command;
   if(!id)return;
+  if(id==='cover'){book.close();titleScreen();return;}
+  if(id==='chapterList'){chapterList();return;}
+  if(id.startsWith('load')){
+    const r=journal.saves.get(Number(id.slice(4)));
+    book.close();start(!r.started,false,r);return;
+  }
+  if(id==='river'){book.close();continueStory();return;}
+  if(id==='nextChapter'||id==='retryChapter'){
+    book.close();launchChapter(s.river.chapter+(id==='nextChapter'?1:0),s.river);return;
+  }
+  if(id==='river-log'){storyPanel('log');return;}
+  if(id.startsWith('river-pin')){routeTo(Number(id.slice(9)));return;}
+  if(id.startsWith('river-')||id.startsWith('story-')){storyPanel(storyView,id.slice(6));return;}
   if(id==='journal'){overlay('journal');return;}
   if(id.startsWith('pick')){selectPlace(Number(id.slice(4)));return;}
   if(id==='story'){book.close();start(true);return;}
@@ -300,19 +380,28 @@ pages.onclick=e=>{
     const stay=id==='stay';
     s.ended=stay?'你把銅鏡翻扣。語音回到七秒。無人的絹行裡，織機響了。半張貨單從機下滑出來。\n「我家阿滿若來，勞你替他把餅分開。他嫌燙，又不肯等。　綾」\n一匹藍絹正沿著路溝逆水而上。絹端縫著你在修復室用的白籤。交件日期是明天。':
       '你回到修復臺前。手機裡，爸的七秒語音只剩沙沙聲。你記得昨晚去過醫院，卻想不起他最後說了什麼。\n「沈硯，明日取鏡。」\n鏡背的墨跡還沒乾。一根藍線從鏡中探出，勾住你的交件籤。你伸出手，讓它在指上繞了第二圈。';
+    remember(newChapter(2,{origin:id}));
     chapter(stay?'yard':'well','第一章　終　／　'+(stay?'留唐':'歸途'),stay?'織機響了':'明日取鏡',s.ended,
-      '<p class="trail">第一章完　·　第二章待續</p>',button('回到空市自由探索','resume')+button('重玩本章','reset'));return;
+      '<p class="trail">第一章完　·　'+(canSave?'已記下你的選擇':'本頁暫存進度')+'</p>',button('進入第二章 · 水上來書','river')+
+        button('回到空市自由探索','resume')+button('重玩本章','reset'));return;
   }
   book.close();
-  if(id==='revive'||id==='rescue'){game.recover();resetCamera();notify('已回到街口');}
-  if(id==='restart'||id==='reset')start(true);
+  if(id==='revive'||id==='rescue'){game.recover();resetCamera();notify(s.river?'已回到落腳處':'已回到街口');}
+  if(id==='restart')start(true,false,s.river);
+  if(id==='reset')start(true);
 };
 function resetCamera(){
-  yaw=entryYaw(camera.aspect);pitch=.065;zoom=focusBlend=0;followY=p.y;
+  yaw=s.river?chapters[s.river.chapter].spawn(s.river).yaw:entryYaw(camera.aspect);pitch=.065;zoom=focusBlend=0;followY=p.y;
 }
-function start(withMovie,study=false){
+function start(withMovie,study=false,r=null){
   enableAudio();preview=false;audio?.silence();
-  s.hero.firstPerson(false);s.hero.root.visible=true;game.reset();s.study=study;track=study?Math.max(0,notes.next()):-1;
+  scenery??=riverScene(scene,world,mats);
+  scenery.visible(false);
+  if(r){
+    scenery.visible(true);scenery.update(worldTime(),r);
+  }
+  s.hero.firstPerson(false);s.hero.root.visible=!r;game.reset(r);s.study=study;revisit=false;track=study?Math.max(0,notes.next()):-1;
+  $('time').textContent=r?chapterName(r.chapter)+'　'+chapters[r.chapter].title:'天寶元年　未時';
   if(withMovie){beginFilm(-1);openMovie();}
   else enter();
 }
@@ -325,7 +414,7 @@ $('film').onpointermove=$('film').onpointerdown=revealControls;
 function openMovie(){
   const video=movie=document.createElement('video');
   video.playsInline=true;
-  video.setAttribute('aria-label','長安逆旅　序章');
+  video.setAttribute('aria-label',s.river?chapters[s.river.chapter].title:'長安逆旅　序章');
   video.muted=muted;
   video.volume=(musicLevel+effectLevel)/200;
   video.onerror=()=>fallback(video);
@@ -340,7 +429,7 @@ function openMovie(){
   $('filmPause').hidden=$('filmSound').hidden=$('buffering').hidden=false;
   $('filmSound').textContent=muted?'開啟聲音':'靜音';
   audio?.mute(true);
-  video.src='./assets/empty-market.mp4';
+  video.src=opening(s.river);
   playMovie();
 }
 function playMovie(){
@@ -361,7 +450,8 @@ function closeMovie(){
 function fallback(video){
   if(video!==movie)return;
   closeMovie();
-  audio?.intro();filmStart=away??worldTime();
+  if(!s.river)audio?.intro();
+  filmStart=away??worldTime();
 }
 $('filmPause').onclick=()=>{
   if(movie.paused)playMovie();else movie.pause();
@@ -374,7 +464,7 @@ function beginFilm(i){
   mode('film');encounter=i;
   $('location').textContent=$('caption').textContent='';
   delete $('location').dataset.place;
-  $('skip').textContent=i<0?'略過序章　›':'略過特寫　›';
+  $('skip').textContent=i>=0?'略過特寫　›':s.river?'略過片頭　›':'略過序章　›';
   filmStart=worldTime();
 }
 function endFilm(){
@@ -389,6 +479,10 @@ function endFilm(){
 function enter(){
   mode('play');audio?.stopIntro();camera.clearViewOffset();
   resetCamera();s.hero.firstPerson(true);s.hero.root.visible=false;
+  if(s.river){
+    const arrival=!s.river.started;s.river.started=true;
+    storyPanel(arrival?'arrival':'log');return;
+  }
   if(s.study){notify(small?'導覽無追兵　·　點見聞可切換劇情':'導覽無追兵　·　按 H 開啟見聞可切換劇情');return;}
   notify(small?'靠近金色標記調查，赤衣人就會出現':'靠近金色標記按 E 調查，赤衣人就會出現');
 }
@@ -422,7 +516,7 @@ function command(code,source=null){
   if(game.command(code,yaw,...vector(),source!==null)&&s.holding)holdSource=source;
 }
 window.addEventListener('keydown',e=>{
-  if(book.open||e.metaKey||e.ctrlKey||e.altKey)return;
+  if(e.defaultPrevented||book.open||e.metaKey||e.ctrlKey||e.altKey)return;
   if(active==='film'){
     if((e.code==='Space'||e.code==='Enter')&&e.target.closest?.('#filmControls button'))return;
   }else if((active==='cover'||e.code==='Enter')&&e.target.closest?.('button,a'))return;
@@ -504,16 +598,19 @@ function screen(node,x,y,z){
 function hud(){
   const station=viewGuide.near(),guided=s.study||track>=0;
   viewGuide.update(yaw,command,station);
-  const q=track>=0?stops[track]:clues[s.selected], d=dist(p,q), angle=Math.atan2(q.x-p.x,p.z-q.z)-yaw;
+  const r=s.river,points=r?chapters[r.chapter].points:clues;
+  const selected=r?r.selected:s.selected;
+  const q=track>=0?stops[track]:points[selected], d=dist(p,q), angle=Math.atan2(q.x-p.x,p.z-q.z)-yaw;
   $('hud').classList.toggle('study',s.study);
   $('hud').classList.toggle('tracking',guided);
-  $('target').hidden=track<0&&(s.study||!!s.ended);
-  const arrived=guided&&track===station&&station>=0;
+  if(revisit&&s.near===selected)revisit=false;
+  $('target').hidden=track<0&&(s.study||!!s.ended||r?.done&&!revisit);
+  const arrived=guided?track===station&&station>=0:s.near===selected;
   $('bearing').textContent=arrived?'◇':'↑';$('bearing').style.transform='rotate('+(arrived?0:angle)+'rad)';
   $('objective').textContent=q.title+(q.y>p.y+1.1?' ↑':q.y<p.y-1.1?' ↓':'');
   $('metres').textContent=arrived?'已抵達':Math.ceil(d)+' m';
   $('hud').classList.toggle('running',s.running);
-  $('area').textContent=p.y>1.8?(p.y<2.6?'院牆':'屋脊'):Math.abs(p.x)<9?(Math.abs(p.z)<9?'十字街':'東大街'):Math.abs(p.z)<9?'北大街':'後坊曲巷';
+  $('area').textContent=r?.chapter===2&&p.x>35&&p.x<49&&Math.abs(p.z)<6.5?'無影倉':p.y>1.8?(p.y<2.6?'院牆':'屋脊'):Math.abs(p.x)<9?(Math.abs(p.z)<9?'十字街':'東大街'):Math.abs(p.z)<9?'北大街':'後坊曲巷';
   $('hp').firstElementChild.style.width=s.hp+'%';$('qi').firstElementChild.style.width=s.qi+'%';
   $('mode').textContent=s.study?'西市導覽':s.mode==='bow'?'金烏弓':'月魄刃';
   const bow=s.mode==='bow',ready=s.charge>=1;
@@ -529,13 +626,13 @@ function hud(){
   $('focusCue').hidden=!s.holding;
   $('focusCue').textContent=ready?'蓄滿　·　放開射箭':'蓄力中　·　放開射箭';
   $('glow').style.strokeDashoffset=100*(1-s.charge);
-  $('counter').textContent=s.study?'踏查　'+notes.seen.size+' / '+stops.length:'回聲　'+s.found.size+' / 3';
+  $('counter').textContent=s.study?'踏查　'+notes.seen.size+' / '+stops.length:r?r.chapter===2?'查驗　'+r.found.length+' / 3':chapters[r.chapter].title:'回聲　'+s.found.size+' / 3';
   $('notice').style.opacity=worldTime()<noticeTime?1:0;
   $('hud').style.setProperty('--danger',s.danger);
   const prompt=$('interact');
   prompt.hidden=s.near<0&&!s.climb;
   prompt.dataset.key=s.near>=0?'KeyE':'Space';
-  const hint=s.near>=0?'<kbd>E</kbd> '+clues[s.near].title:'<kbd>空白</kbd> '+(s.climb?.wall?'翻上院牆':'攀上屋簷');
+  const hint=s.near>=0?'<kbd>E</kbd> '+points[s.near].title:'<kbd>空白</kbd> '+(s.climb?.wall?'翻上院牆':'攀上屋簷');
   if(prompt.innerHTML!==hint)prompt.innerHTML=hint;
   const note=$('observe');
   note.hidden=station<0||s.dead||s.action==='climb'||s.action==='jump';
@@ -543,8 +640,8 @@ function hud(){
     const label='<kbd>F</kbd> 考察 · '+stops[station].title;
     if(note.innerHTML!==label)note.innerHTML=label;
   }
-  if(!$('target').hidden&&(guided?station!==track:s.near<0)){
-    if(guided)screen($('marker'),q.x,q.y+1.6,q.z);
+  if(!$('target').hidden&&(guided?station!==track:s.near!==selected)){
+    if(guided||r)screen($('marker'),q.x,q.y+1.6,q.z);
     else{
       const [x,y,z]=encounters[s.selected].anchor;
       screen($('marker'),x,Math.max(q.y+1.05,y+.22),z);
@@ -562,6 +659,7 @@ function hud(){
   }
 }
 function cameraRig(dt){
+  if(camera.view?.enabled)camera.clearViewOffset();
   yaw+=dt*2.3*(Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft')));
   pitch=clamp(pitch+dt*1.5*(Number(keys.has('ArrowDown'))-Number(keys.has('ArrowUp'))),-1.25,1.34);
   // Follow the traveller's feet, never the animated neck or the direction of a dodge.
@@ -588,6 +686,60 @@ const game=adventure(scene,mats,world,sound,notify,read);
 const s=game.state,p=s.p,studio=createStudio(T,mats);
 viewGuide=sightline({hud:$('hud'),book,pages,display,sound,state:s});
 const renderFilm=await prologue({studio,camera,scene,draw,light,hero:s.hero});
+// A short camera move through the actual chapter if the movie is unavailable.
+function chapterOpening(t){
+  const r=s.river,n=r.chapter;
+  const returned=n===2&&r.origin==='return';
+  const first=returned;
+  const cut=3.8,length=8.2;
+  const k=t<cut?t/cut:(t-cut)/(length-cut);
+  const fade=1-T.MathUtils.smoothstep(k,0,.19)*T.MathUtils.smoothstep(1-k,0,.18);
+  if(t<cut&&first){
+    const lens=studio.camera;
+    lens.aspect=camera.aspect;studio.frame(9.1+2.8*k);lens.updateProjectionMatrix();
+    draw(studio.scene,lens,t,lens.userData.focus,8,fade);
+  }else{
+    const q=chapters[n].points[r.selected];
+    const [x,y,z]=t<cut?[p.x,p.y,p.z]:[q.x,q.y,q.z];
+    const a=t<cut?chapters[n].spawn(r).yaw:k*.46-.7;
+    const d=t<cut?3-k:10-4*k;
+    camera.position.set(x-d*Math.sin(a),y+(t<cut?2.2+k:10-4*k),z+d*Math.cos(a));
+    camera.lookAt(x,y+1,z);camera.fov=camera.aspect<1?66:48;camera.updateProjectionMatrix();
+    light(p,t);draw(scene,camera,t,d,3,fade);
+  }
+  const lines=['','',returned?'那根線，從鏡背一直通到井底。':'織機響了。有人把半張貨單塞到了機下。'];
+  return {place:t>cut+.3?chapterName(n)+'　'+chapters[n].title:'',date:'',caption:t>.55&&t<cut-.2?lines[n]:''};
+}
+
+// Keep the scale, windows and water in motion while the player examines them.
+const evidenceShots=[
+  [-2.72,1.65,-18.54,-4.25,1.27,-19.39,42],
+  [23.51,7.14,-13.96,26.02,6.56,-13.8,45],
+  [12.2,1.33,6,12.72,.45,7.35,43],
+  [30,1.6,0,35,1.85,0,48],
+  [41,1.75,0,44,1.43,0,48]
+];
+function evidenceView(now){
+  const r=s.river;
+  const i=storyView,age=now-viewStart;
+  let shot=evidenceShots[i];
+  if(r.chapter===2){
+    if(i===1&&puzzleStep==='water')shot=[28.1,3.93,0,31.85,0,0,52];
+    if(i===1&&r.found.includes(1))shot=[30,4.65,-6.1,34.67,2.23,-4.29,43];
+    if(i===4&&(r.ending==='studio'||(!r.ending&&r.lights===3&&age>2.8)))shot=[45.37,1.77,.97,46.05,.82,1.19,54];
+    if(i==='arrival')shot=r.origin==='stay'?[-19,1.62,23.5,-20.75,1.2,20.8,46]:[21,1.93,-27.8,21,.72,-29,47];
+  }
+  if(shot){
+    const [x,y,z,u,v,w,fov]=shot;
+    camera.position.set(x,y+.04*Math.sin(age*.53),z);camera.lookAt(u,v,w);
+    const portrait=camera.aspect<.96;
+    const shift=innerHeight<580?.31:.204;
+    camera.fov=(portrait?fov*1.85:fov)-2*T.MathUtils.smoothstep(age,0,3);
+    camera.setViewOffset(innerWidth,innerHeight,portrait?0:-innerWidth*shift,portrait?innerHeight*.338:0,innerWidth,innerHeight);
+    s.hero.root.visible=false;
+  }else cameraRig(0);
+  light(p,now);draw(scene,camera,now);
+}
 function tick(ms){
   requestAnimationFrame(tick);
   const now=ms/1000,dt=clamp(now-last,.0001,.052);last=now;
@@ -596,9 +748,14 @@ function tick(ms){
     if(preview)audio?.update(null,book.open);
     return;
   }
-  if(book.open){audio?.update(s,true);return;}
+  if(s.river&&!movie)scenery.update(now,s.river);
+  if(book.open){
+    audio?.update(s,true);
+    if(s.river&&pages.querySelector('.river'))evidenceView(now);
+    return;
+  }
   if(movie){
-    if(movie.ended)endFilm();
+    if(movie.ended){endFilm();if(book.open)return;}
     else{
       if(movie.paused)filmStart=now;
       else if(now-filmStart>8)fallback(movie);
@@ -607,15 +764,15 @@ function tick(ms){
   }
   if(active==='film'){
     const t=now-filmStart;
-    const length=encounter<0?prologueSeconds:encounterSeconds;
+    const length=s.river?8.2:encounter<0?prologueSeconds:encounterSeconds;
     if(t<length){
-      if(encounter>=0)audio?.update(s,true);
-      const {place,date,caption}=renderFilm(Math.max(0,t),encounter);
+      if(s.river||encounter>=0)audio?.update(s,true);
+      const {place,date,caption}=s.river?chapterOpening(Math.max(0,t)):renderFilm(Math.max(0,t),encounter);
       if($('location').dataset.place!==place){
         $('location').dataset.place=place;
         $('location').innerHTML=place+'<small>'+date+'</small>';
       }
-      $('film').style.setProperty('--matte',1-T.MathUtils.smoothstep(t,prologueSeconds-1.1,prologueSeconds));
+      $('film').style.setProperty('--matte',1-T.MathUtils.smoothstep(t,length-1.1,length));
       $('caption').textContent=caption;
       return;
     }
@@ -636,6 +793,7 @@ function tick(ms){
   cameraRig(dt);light(p,now);
   draw(scene,camera,now);hud();
 }
+showContinue();$('continue').onclick=continueStory;
 $('start').textContent='進入序章';
 $('tour').disabled=$('direct').disabled=$('start').disabled=false;
 $('tour').onclick=()=>start(false,true);

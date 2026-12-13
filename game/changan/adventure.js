@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { campaignNear, chapters } from './campaign.js';
 import { createActor } from './actor.js';
 import { createRelics } from './relic.js';
 import { moonCuts, moonTravel } from './moon-motion.js';
@@ -57,9 +58,10 @@ export function adventure(scene,mats,world,sound,notify,read){
     clearForm();state.pulse=0;state.combo=0;
     state.running=false;state.speed=0;state.action='idle';state.stage=null;
   }
-  function reset(){
-    Object.assign(state,{hp:100,qi:100,mode:'blade',ending:null,ended:false,danger:0,defeated:0,selected:0,dead:false});
-    state.memories=new Set();state.found.clear();p.copy(spawn);hero.root.rotation.y=Math.PI;
+  function landing(){return state.river?chapters[state.river.chapter].spawn(state.river):spawn;}
+  function reset(river=null){
+    Object.assign(state,{river,hp:100,qi:100,mode:'blade',ending:null,ended:false,danger:0,defeated:0,selected:0,dead:false});
+    state.memories=new Set();state.found.clear();p.copy(landing());hero.root.rotation.y=Math.PI;
     resetFeet();motion=null;cool=inv=0;bolts.length=0;
     hero.update(state.clock,0,'idle');
     fx.update(2);
@@ -108,6 +110,11 @@ export function adventure(scene,mats,world,sound,notify,read){
   }
   function interact(){
     if(state.ended||state.study)return;
+    if(state.river){
+      const i=campaignNear(state.river,p);
+      if(i>=0&&feet.grounded)read(i);
+      return;
+    }
     const i=clues.findIndex((q,j)=>!state.found.has(j)&&activeRange(p,q));
     if(i<0)return;
     if(i===3&&state.found.size<3){notify('鏡中還缺 '+(3-state.found.size)+' 道回聲');return;}
@@ -410,7 +417,8 @@ export function adventure(scene,mats,world,sound,notify,read){
     }
     if(!state.dead)encounter(dt,yaw);
     else if(progress>=1)read(4);
-    state.near=state.ended||state.study||feet.climbing?-1:clues.findIndex((q,j)=>!state.found.has(j)&&activeRange(p,q));
+    state.near=state.ended||state.study||feet.climbing?-1:
+      state.river?(feet.grounded?campaignNear(state.river,p):-1):clues.findIndex((q,j)=>!state.found.has(j)&&activeRange(p,q));
     state.climb=!motion&&feet.grounded&&climbTarget(world,p,Math.sin(yaw),-Math.cos(yaw));
     state.action=move;
     state.target=state.mode==='bow'?targets(34,Math.PI-yaw)[0]:null;
@@ -421,9 +429,13 @@ export function adventure(scene,mats,world,sound,notify,read){
     state.hp=100;state.qi=100;state.target=null;
   }
   function recover(){
-    p.copy(spawn);resetFeet();hero.root.rotation.y=Math.PI;
+    p.copy(landing());resetFeet();hero.root.rotation.y=Math.PI;
     state.hp=state.qi=100;state.dead=false;state.danger=0;
     inv=3;cool=0;motion=null;
   }
-  return {state,command,releaseCharge,update,reset,finish,recover};
+  function relocate(point){
+    p.copy(point);resetFeet();motion=null;
+    hero.root.rotation.y=Math.PI-point.yaw;
+  }
+  return {state,command,releaseCharge,update,reset,finish,recover,relocate};
 }

@@ -1,0 +1,61 @@
+#book .journal.wayfinder{
+ display:grid;grid-template-areas:"title chart" "routes chart";grid-template-columns:minmax(0,1fr) min(50vw,83dvh);grid-template-rows:auto minmax(0,1fr);
+ gap:0 4vw;padding:6dvh 7vw 7dvh var(--gutter);
+ background:radial-gradient(ellipse at 65% 32%,#243936,#0c2025 51%,#071218 94%)
+}
+#book .wayfinder:before{background:repeating-linear-gradient(68deg,#f1e7b801 0 2px,transparent 2px 5px)}
+.wayfinder .map-title{grid-area:title;align-self:end}
+.wayfinder header{margin:.3em 0}
+.map-frame{grid-area:chart;display:grid;align-content:center;justify-items:center}
+#book .wayfinder #chart{display:block;width:100%;max-height:80dvh;aspect-ratio:1;object-fit:contain;margin:0}
+.map-key{display:flex;justify-content:center;gap:1.5em;letter-spacing:.08em;font-size:clamp(13px,1.12vw,19px);margin-top:.65em;color:#cebc99}
+.map-key span:first-child{color:#fff8df}
+.map-key span:nth-child(2){color:#ffcb75}
+.map-key span:nth-child(3){color:#8bd2bb}
+.map-key span:nth-child(4){color:#f09775}
+.map-nav{grid-area:routes;display:flex;flex-direction:column;min-height:0}
+#book .map-nav>p{color:#d8ccb8;line-height:1.6;margin:.55em 0 1.1em;font-size:clamp(14px,1.16vw,22px);letter-spacing:.045em}
+.routes{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#ccac71 #ddcead1c;position:relative}
+.waypoint{display:flex;align-items:center;gap:.2em;padding-right:1em;border-block-start:1px solid #f6d8aa36}
+.waypoint.selected{background:linear-gradient(95deg,#b0762f43,#efca8930 62%,#e9aa5012);box-shadow:inset 3px 0 #dcb474}
+#book .waypoint button[data-command]{flex:1;display:flex;gap:.8em;align-items:center;padding:.85em .55em;font-size:clamp(15px,min(1.35vw,2.65dvh),26px)}
+#book .waypoint button[data-command]:hover{background:#ffe7bd0d}
+.waypoint button i{display:grid;place-items:center;flex-shrink:0;font:normal .78em Georgia;width:1.95em;height:1.95em;border-radius:50%;color:#f7deb4;background:#40291c;border:1px solid #d5b78090}
+.waypoint.selected button i{background:#953f27;border-color:#ffdc86}
+.waypoint.visited button i{background:#286158}
+.waypoint button b{font-weight:normal;letter-spacing:.14em}
+.waypoint em{color:#e9c893;font-style:normal;font-size:.73em;letter-spacing:.08em}
+#book .waypoint small{display:block;color:#c7bba6;font-size:.76em;line-height:1.55;margin-top:.3em;letter-spacing:.045em}
+#book .waypoint button[data-travel]{padding:.58em .78em;font-size:clamp(13px,1.03vw,20px);border:1px solid #cbad734f;color:#efcf94;letter-spacing:.08em;background:#ad782218}
+#book .waypoint button[data-travel]:hover{background:#d5aa68;color:#342719}
+#book .map-nav footer{border-top:1px solid var(--rule);padding-top:.86em;color:var(--gold);margin-top:auto}
+@media(max-width:1000px),(max-height:610px){
+ #book .journal.wayfinder{column-gap:2vw;padding:6dvh 6vw 5dvh 4vw;grid-template-columns:minmax(0,1fr) min(46vw,74dvh)}
+ #book .map-nav footer{padding-top:.2em}
+ #book .map-nav>p{margin:.18em 0 .5em}
+ #book .waypoint button[data-command]{padding:.44em .52em}
+ #book .waypoint button[data-travel]{padding:.44em .48em}
+ .map-key{gap:.9em;letter-spacing:0;font-size:12px}
+}
+@media(max-height:540px) and (orientation:landscape){
+ #book .journal.wayfinder{grid-template-columns:minmax(0,1fr) min(44vw,75dvh);padding-right:7vw}
+ .wayfinder .map-title{display:flex;align-items:center;gap:1em}
+ .wayfinder .map-title .loc{font-size:12px;order:2}
+ #book .wayfinder .map-title h2{font-size:23px}
+ .wayfinder header em{display:none}
+ #book .waypoint small{font-size:12px}
+ .waypoint{padding-right:.3em}
+}
+@media(max-aspect-ratio:1/1){
+ #book .journal.wayfinder{grid-template-areas:"title" "chart" "routes";grid-template-columns:100%;grid-template-rows:auto auto minmax(0,1fr);padding:4dvh 5vw 2.5dvh}
+ #book .wayfinder .map-title h2{font-size:clamp(24px,6vw,40px)}
+ .wayfinder .map-title{display:flex;align-items:center;gap:1em}
+ .wayfinder .map-title .loc{font-size:12px;letter-spacing:.09em;order:2}
+ .wayfinder header em{display:none}
+ #book .wayfinder #chart{width:min(100%,41dvh)}
+ .map-key{margin:.38em auto;gap:1.36em}
+ #book .map-nav>p{font-size:14px;margin:.48em 0}
+ #book .waypoint button[data-command]{gap:.58em;padding:.55em .5em}
+ .waypoint{padding-right:.45em}
+ #book .waypoint small{font-size:12px}
+}
