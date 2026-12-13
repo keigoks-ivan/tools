@@ -1,5 +1,5 @@
 import {guest,palette} from './data.js?v=18';
-import {HairGL,domeTris} from './hair-gl.js?v=20';
+import {HairGL,domeTris} from './hair-gl.js?v=21';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
 const css=(c,m=1)=>`rgb(${c.map(v=>Math.round(clamp(v*m,0,255))).join(',')})`;
@@ -142,7 +142,7 @@ export class HairSystem{
  if(guest.hair.bangs)for(let i=0;i<40;i++){let q=i/39,lane=((i%8)-3.5)/3.5,n=[];for(let j=0;j<10;j++){let t=j/9,rx=130+q*130,ex=140+q*113,x=rx+(ex-rx)*(1-(1-t)*(1-t))+Math.sin(t*Math.PI)*(q-.5)*4,y=123+Math.pow(q-.5,2)*175+(118+Math.sin(q*Math.PI)*13-Math.pow(q-.5,2)*130+Math.sin(q*Math.PI*5)*2)*t*(1+((i*7)%5-2)*.028);n.push(pt(x,y,guest.hair.color))}add(n,true,true,lane,Math.floor(i/8),Math.sign(q-.5)||1)}
  // 沒有瀏海：前面的頭髮往後梳，髮尾沿圓弧排（真的髮際線是弧形，不是兩條斜線）
  if(!guest.hair.bangs)for(let i=0;i<40;i++){const q=i/39,lane=((i%8)-3.5)/3.5,n=[];for(let j=0;j<10;j++){const t=j/9,rootY=123+(q-.5)**2*175,endY=214+48*Math.pow(Math.abs(q-.5)*2,1.7)+((i*7)%5-2)*1.5;n.push(pt(130+q*130+(q-.5)*16*t*t,rootY+(endY-rootY)*t,guest.hair.color))}add(n,true,true,lane,Math.floor(i/8),Math.sign(q-.5)||1)}
-
+  this.partFringe();
  }
  step(dt,H=844,headDx=0){dt=Math.min(dt,.034);this.elapsed+=dt;const h=dt/2;
   for(let sub=0;sub<2;sub++)for(const s of this.strands){let n=s.nodes;if(n.length<2)continue;n[0].x=s.rootX+headDx;n[0].y=s.rootY;n[0].px=n[0].x;n[0].py=n[0].y;
@@ -257,27 +257,70 @@ export class HairSystem{
  }
  tieMode(){return this.strands.find(s=>s.tie)?.tie.mode||'loose'}
 
+ // Use the same parted fringe for rendering, cutting, dye and foam anchors.
+ partFringe(){
+  for(const s of this.strands){
+   if(!s.bang||s.parted)continue;
+   const q=(s.group*8+(s.lane+1)*3.5)/39;
+   if(!(q>=0&&q<=1))continue;
+   const split=.34,side=q<split?-1:1,u=Math.abs(q-split)/(side<0?split:1-split);
+   const root=179+side*(1+u*30);
+   const base=123+(q-.5)**2*175;
+   const end=this.profile.hair.bangs?118+Math.sin(q*Math.PI)*13-(q-.5)**2*130+Math.sin(q*Math.PI*5)*2:214+48*Math.pow(Math.abs(q-.5)*2,1.7)-base;
+   for(const p of s.nodes){
+    const t=clamp(((p.paintY??p.homeY)-base)/end,0,1);
+    const dx=(root-s.rootX)*(1-t)**2+Math.tanh((q-split)*16)*(side<0?16:25)*Math.sin(t*Math.PI*.95)*(1-u*.48)+3*Math.sin(q*28)*t;
+    const dy=(123+13*u*u-s.rootY)*(1-t)**2+(5*u-9*Math.exp(-u*6)+4*Math.sin(q*27))*t*t;
+    p.px=p.x+=dx;p.py=p.y+=dy;p.homeX+=dx;p.homeY+=dy;
+    p.paintX=(p.paintX??p.homeX-dx)+dx;p.paintY=(p.paintY??p.homeY-dy)+dy;
+   }
+   s.rootX=s.nodes[0].x;s.rootY=s.nodes[0].y;s.parted=true;
+   s.rest=s.nodes.slice(1).map((p,i)=>Math.hypot(p.homeX-s.nodes[i].homeX,p.homeY-s.nodes[i].homeY));
+  }
+ }
  draw(ctx,front){
   const list=this.strands.filter(s=>s.front===front).map(s=>({s,nodes:s.nodes}));
+  if(!front){
+   // Underside of gathered locks wraps behind each ear and narrows into the band.
+   for(const s of this.strands){
+    if(!s.tie||s.tie.y<267||s.side*(s.tie.x-195)<47||s.id%3)continue;
+    const u=(s.lane+1)/2,nodes=[];
+    for(let j=0;j<=10;j++){
+     const t=j/10,v=1-t,x=v*v*(195+s.side*(38+u*47))+2*t*v*(195+s.side*(32+u*72))+t*t*s.tie.x;
+     nodes.push({x,y:211+(s.tie.y-211)*t,c:s.nodes[Math.round(t*s.tie.index)].c.map(k=>k*.72)});
+    }
+    list.push({s:{...s,styled:true,width:12,age:0,rest:undefined},nodes});
+   }
+  }
   if(drawGpu(ctx,front?this.capStrands().concat(list):list))return;
-  ctx.lineJoin='round';ctx.lineCap='round';for(let s of this.strands)if(s.front===front)ribbon(ctx,s)}
+  ctx.lineJoin='round';ctx.lineCap='round';for(const {s,nodes} of list)ribbon(ctx,s,nodes)}
  // 頭頂的短髮（顯示卡畫法用）：從頭頂往下、往外梳到髮際線，一整圈蓋住頭皮；畫在前層頭髮底下，太陽穴、髮縫、綁起來後的兩側都不會露出頭皮。
  // 顏色取左右兩側髮根的平均（染色也會跟著變）。髮尾收尖，自然形成細碎的髮際線。
  capStrands(){
   const L=[],R=[];for(const s of this.strands){const c=s.nodes[0]?.c;if(c)(s.side<0?L:R).push(c)}
   if(!L.length&&!R.length)return [];
   const avg=a=>a.length?a.reduce((m,c)=>m.map((v,i)=>v+c[i]/a.length),[0,0,0]):null,cl=avg(L)||avg(R),cr=avg(R)||avg(L);
-  // 髮際線：額頭那段是拱門形的圓弧（上面平、兩側往太陽穴陡下；中間 y 221、兩側 y 275），太陽穴外側再往耳朵上方收
-  const line=[[104,266],[114,276]];for(let i=0;i<=24;i++){const x=126+138*i/24,u=Math.min(1,Math.abs(x-195)/69);line.push([x,221+54*(1-Math.sqrt(1-u*u))])}line.push([276,276],[286,266]);
+  // 髮際線：額頭那段是拱門形的圓弧（上面平、兩側往太陽穴陡下；中間 y 208、兩側 y 268），太陽穴外側再往耳朵上方收
+  const line=[[104,266],[114,276]];for(let i=0;i<=24;i++){const x=126+138*i/24,u=Math.min(1,Math.abs(x-195)/69);line.push([x,208+2*Math.sin(i*1.7)+60*(1-Math.sqrt(1-u*u))])}line.push([276,276],[286,266]);
   const seg=line.slice(1).map((q,i)=>Math.hypot(q[0]-line[i][0],q[1]-line[i][1])),total=seg.reduce((a,b)=>a+b,0),out=[],N=40;
   for(let k=0;k<N;k++){let d=(k+.5)/N*total,i=0;while(i<seg.length-1&&d>seg[i]){d-=seg[i];i++}const f=d/seg[i],ex=line[i][0]+(line[i+1][0]-line[i][0])*f,ey=line[i][1]+(line[i+1][1]-line[i][1])*f;
-   const side=ex-195,col=mix(cl,cr,clamp((ex-104)/182,0,1)),x0=195+side*.06,y0=121,cx=195+side*1.08,cy=150,nodes=[];
+   const side=ex-195,col=mix(cl,cr,clamp((ex-104)/182,0,1)),x0=179+side*.04,y0=127,cx=195+side*1.14,cy=138,nodes=[];
    for(let j=0;j<7;j++){const t=j/6,u=1-t,x=u*u*x0+2*u*t*cx+t*t*ex,y=u*u*y0+2*u*t*cy+t*t*ey;nodes.push({x,y,c:col,paintX:x,paintY:y})}
    out.push({s:{width:12,bang:true},nodes});
   }
   // 最底下先鋪一片圓頂（上緣照頭形、下緣是髮際線），頭頂不會有尖角或階梯
-  const top=[[104,266]];for(let i=0;i<=24;i++){const a=Math.PI*(1.06-1.12*i/24);top.push([195+93*Math.cos(a),232-120*Math.sin(a)])}top.push([286,266]);
+  const top=[[104,266]];for(let i=0;i<=24;i++){const a=Math.PI*(1.06-1.12*i/24);top.push([195+106*Math.cos(a),232-117*Math.sin(a)])}top.push([286,266]);
   out.unshift({tris:domeTris(top,line,cl,cr)});
+  // Short tapered temple hairs bridge the hairline and gathered side sections.
+  for(const side of [-1,1])for(let i=0;i<14;i++){
+   const u=i/13,nodes=[],col=side<0?cl:cr;
+   for(let j=0;j<=9;j++){
+    const t=j/9,x=195+side*(41+u*27+(27+u*6)*Math.sin(t*2.45)+5*t);
+    const y=171+u*12+t*(114+Math.sin(i*2.4)*4+9*u);
+    nodes.push({x,y,c:col,paintX:x,paintY:y});
+   }
+   out.push({s:{id:220+i,width:7,bang:true},nodes});
+  }
   return out;
  }
  // 頭髮落在臉上的影子：前層髮束的剪影縮到 1/8 畫、再放大（放大時自然變模糊），往下挪一點、只畫在臉的範圍裡。
@@ -335,7 +378,7 @@ export class HairSystem{
   const valid=saved.strands.every(s=>s&&Number.isFinite(s.width)&&s.width>0&&s.width<=30&&[-1,1].includes(s.side)&&typeof s.front==='boolean'&&(!s.loose||(Array.isArray(s.loose)&&s.loose.every(finitePoint)))&&(!s.tie||(Number.isInteger(s.tie.index)&&s.tie.index>=1&&s.tie.index<s.nodes?.length&&finitePoint(s.tie)&&(TIE_MODES.includes(s.tie.mode)||s.tie.mode==='free'&&s.tie.guided===true&&Number.isInteger(s.tie.band)&&s.tie.band>=0&&s.tie.band<saved.ties?.length)&&(!s.tie.extra||(Array.isArray(s.tie.extra)&&s.tie.extra.every(e=>finitePoint(e)&&Number.isInteger(e.i)&&e.i>=1&&e.i<16)))))&&Array.isArray(s.nodes)&&s.nodes.length>=2&&s.nodes.length<=16&&Array.isArray(s.rest)&&s.rest.length===s.nodes.length-1&&s.rest.every(v=>Number.isFinite(v)&&v>=0)&&s.nodes.every(p=>p&&['x','y','px','py','homeX','homeY'].every(k=>Number.isFinite(p[k])&&Math.abs(p[k])<2000)&&(p.bx===undefined||(Number.isFinite(p.bx)&&Number.isFinite(p.by)))&&Array.isArray(p.c)&&p.c.length===3&&p.c.every(v=>Number.isFinite(v)&&v>=0&&v<=255))&&Number.isFinite(s.rootX)&&Number.isFinite(s.rootY));
   if(!valid||!Array.isArray(saved.ties||[])||!(saved.ties||[]).every(b=>finitePoint(b)&&(TIE_MODES.includes(b.mode)||b.mode==='free')&&(b.color===undefined||Number.isInteger(b.color)&&b.color>=0&&b.color<palette.length)&&Number.isFinite(b.size)&&b.size>0&&b.size<100))return false;
   this.strands=structuredClone(saved.strands);for(const s of this.strands){s.textureDirty=true;for(const p of s.nodes){p.px=p.x;p.py=p.y}}
-  this.ties=structuredClone(saved.ties||[]);this.cutCount=saved.cutCount||0;this.fallen=[];this.particles=[];const legacy=this.strands.find(s=>s.tie&&!s.tie.guided);if(legacy)this.tie(legacy.tie.mode,this.ties[legacy.tie.band]?.color??0);return true;
+  this.partFringe();this.ties=structuredClone(saved.ties||[]);this.cutCount=saved.cutCount||0;this.fallen=[];this.particles=[];const legacy=this.strands.find(s=>s.tie&&!s.tie.guided);if(legacy)this.tie(legacy.tie.mode,this.ties[legacy.tie.band]?.color??0);return true;
  }
  stats(){let max=0,up=0,finite=true,nodes=0;for(let s of this.strands){nodes+=s.nodes.length;for(let j=1;j<s.nodes.length;j++){let a=s.nodes[j-1],b=s.nodes[j];max=Math.max(max,Math.hypot(b.x-a.x,b.y-a.y));if(b.y<a.y-.01&&b.bx===undefined)up++;finite&&=Number.isFinite(b.x)&&Number.isFinite(b.y)}}return{strands:this.strands.length,nodes,maxSegment:max,upwardSegments:up,finite,fallen:this.fallen.length,cutCount:this.cutCount}}
 }

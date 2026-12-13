@@ -19,15 +19,15 @@ void main(){
  // A strand-local coordinate keeps filaments attached when the mesh bends.
  float x=silk.x-195., y=silk.y, seed=silk.z;
  float line=vE.x*12.+seed+.52*sin(y*.037+seed);
- float fibre=sin(line)*.067+sin(line*1.83)*.041+sin(seed)*.054;
+ float fibre=sin(line)*.033+sin(line*1.83)*.024+sin(seed)*.032;
  float arch=y-.0034*x*x+3.*sin(seed);
  float crest=exp(-pow(abs(arch-170.)/21.,2.));
  float gleam=exp(-pow(abs(arch-166.)/6.,2.));
  float wave=sin(y*.037+abs(x)*.023+seed*.009);
  float locks=smoothstep(258.,340.,y);
- float shine=(crest*.18+gleam*.085)*(1.-locks)+locks*pow(.5+.5*wave,4.)*.19;
- float edge=1.-.17*vE.x*vE.x;
- float depth=.77+.23*smoothstep(116.,160.,y)-.13*exp(-abs(y-263.)*.03);
+ float shine=(crest*.095+gleam*.025)*(1.-locks)+locks*pow(.5+.5*wave,4.)*.105;
+ float edge=1.-.095*vE.x*vE.x;
+ float depth=.68+.32*smoothstep(116.,168.,y)-.13*exp(-abs(y-263.)*.03);
  vec3 col=vC*(k+fibre)*edge*depth;
  col+=mix(vC,vec3(1.,.89,.76),.55)*shine*(.8+.3*sin(line)+.25*sin(seed));
  col+=vec3(1.,.8,.65)*.055*smoothstep(72.,130.,-x);
@@ -128,7 +128,7 @@ function writeStrand(out, v, s, n, alpha) {
       const a = n[j - 1], seg = Math.hypot(q.x - a.x, q.y - a.y), prev = pp[j - 1];
       if (py - prev.py < seg * .5) { px = prev.px + (q.x - a.x); py = prev.py + Math.max(q.y - a.y, seg * .7); }
     }
-    if(s.styled){px=((s.lane??0)+1)*.34+((s.group??0)%3)*.025;py=j?(pp[j-1].py+(s.rest?.[j-1]??Math.hypot(q.x-n[j-1].x,q.y-n[j-1].y))/600):0;}
+    if(s.styled||s.bang){px=((s.lane??0)+1)*.34+((s.group??0)%3)*.025;py=j?(pp[j-1].py+(s.rest?.[j-1]??Math.hypot(q.x-n[j-1].x,q.y-n[j-1].y))/600):0;}
     pp.push({ px, py });
   }
   const pts = _pts; pts.length = 0;
@@ -155,7 +155,7 @@ function writeStrand(out, v, s, n, alpha) {
     const sx = 195 + (P.u - 195) * 1.17, sy = 123 + (P.w - 123) * syScale, ru = r * 1.17;
     const col = [0, 1, 2].map((k) => (P.c0[k] + (P.c1[k] - P.c0[k]) * P.f) / 255);
     // 左、右兩個點：位置沿法線、頭髮圖上的位置也沿圖上的法線
-    if(s.styled){const u=P.u,span=.055*r/(s.width*.5*1.25);V.push([P.x-dy*r,P.y+dx*r,u-span,P.w,col,-1,fa,1],[P.x+dy*r,P.y-dx*r,u+span,P.w,col,1,fa,1]);continue;}
+    if(s.styled||s.bang){const u=P.u,span=.055*r/(s.width*.5*1.25);V.push([P.x-dy*r,P.y+dx*r,u-span,P.w,col,-1,fa,1],[P.x+dy*r,P.y-dx*r,u+span,P.w,col,1,fa,1]);continue;}
     V.push([P.x - dy * r, P.y + dx * r, (sx - dw * ru) / 390, (sy + du * ru) / 844, col, -1, fa, 0],
       [P.x + dy * r, P.y - dx * r, (sx + dw * ru) / 390, (sy - du * ru) / 844, col, 1, fa, 0]);
   }
