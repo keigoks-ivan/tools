@@ -4,7 +4,7 @@ import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { Arena } from '../2d/combat.js?v=20261002j';
 import { heroFor } from './heroes.js?v=20261002w';
 import { Campaign, CHAPTERS, chapterTuning } from './campaign.js?v=20261213a';
-import { createHeroEquipment } from './hero-equipment.js?v=20261213e';
+import { createHeroEquipment } from './hero-equipment.js?v=20261213f';
 import { createHeroMovement, createMotionBlend } from './motion-flow.js?v=20261213d';
 import { createGreatswordClips, createDualBladeClips, createArcherClips } from './hero-motion.js?v=20261213d';
 import { createArrowFx } from './hero-bow.js?v=20261002w';

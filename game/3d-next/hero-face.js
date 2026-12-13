@@ -1,84 +1,99 @@
-// The six facial primitives share the GLB's blend shapes, including lids,
-// pupils, and the inner mouth. Drive them together after the body mixer.
-// shape: jaw width, chin lift (mm), eye aperture, outer corner rise (mm).
-// planes: cheek lift, chin breadth, mouth width and lip fullness.
-// nose: width, tip lift and projection. All offsets are millimetres.
+// All six primitives share the GLB's expression targets. Sculpt them together
+// in bind-space millimetres, after the expression and before the head turns.
+// shape: jaw scale, chin lift, lid aperture, outer canthus rise.
+// planes: cheek lift, chin breadth, mouth width, lip fullness.
+// nose: nasal width, tip lift and bridge depth. Orbit: spacing, width, depth.
 const features = {
-  violet: { iris: 0x8752be, brow: 0x371a51, focus: .33, smile: .01, soft: 0, blink: 3.73,
-    shape: [.98, 2, .86, 1.9], planes: [3.9, .21, 1.04, 1.13], nose: [.96, -.9, -1.8],
-    tint: 0xffe4df, lip: 0xa33351, shadow: 0x703d64, browLine: [2, 2.8, .90], mark: 1 },
-  azure:  { iris: 0x397bad, brow: 0x23324d, focus: .47, smile: 0, soft: 0, blink: 4.24,
-    shape: [1.20, 1, .79, 1.7], planes: [1.3, .66, .95, .86], nose: [1.17, .1, -2.7],
-    tint: 0xfee5e2, lip: 0xa45959, shadow: 0x493446, browLine: [1.2, .7, 1.10], mark: 2 },
-  amber:  { iris: 0xba5a16, brow: 0x602620, focus: .10, smile: .62, soft: .09, blink: 2.75,
-    shape: [1.08, 5, .96, -.25], planes: [2.2, .34, 1.08, .98], nose: [1.03, 1.8, -4.7],
-    tint: 0xffd4bd, lip: 0xc2533e, shadow: 0x8e3d2c, browLine: [5, 3.2, .85], mark: 3 },
-  jade:   { iris: 0x137e68, brow: 0x173932, focus: .035, smile: .39, soft: .37, blink: 3.22,
-    shape: [1.06, 5.5, 1.085, -1.2], planes: [-1.9, .52, .86, 1.08], nose: [.84, 2.7, -5.3],
-    tint: 0xffebe3, lip: 0xa95058, shadow: 0x65433c, browLine: [4, 1.7, .75], mark: 0 },
+  violet: { iris: 0x68434c, brow: 0x321d22, focus: .25, smile: .015, soft: 0, blink: 3.73,
+    shape: [.99, -10.5, .62, .94], planes: [3.4, .245, 1.25, 1.13], nose: [1.36, -1.65, 3.1], orbit: [35.4, .714, 2.9],
+    tint: 0xffeee8, lip: 0xa33346, shadow: 0x824544, browLine: [.3, 2.7, .98], mark: 1 },
+  azure:  { iris: 0x414b50, brow: 0x241e21, focus: .34, smile: 0, soft: 0, blink: 4.24,
+    shape: [1.14, -13.8, .57, .65], planes: [4.8, .51, 1.24, .87], nose: [1.53, -2.45, 4.7], orbit: [34.6, .685, 3.7],
+    tint: 0xf9e6db, lip: 0xa85149, shadow: 0x78514f, browLine: [-.1, .42, 1.13], mark: 2 },
+  amber:  { iris: 0x7d4d25, brow: 0x49261d, focus: .075, smile: .24, soft: .06, blink: 2.75,
+    shape: [1.035, -6.7, .68, .5], planes: [1.6, .36, 1.24, .99], nose: [1.36, .55, 2.1], orbit: [36.1, .73, 1.55],
+    tint: 0xffe1ce, lip: 0xb54832, shadow: 0x915548, browLine: [1.1, 3.2, 1.01], mark: 3 },
+  jade:   { iris: 0x46564a, brow: 0x332526, focus: .025, smile: .17, soft: .23, blink: 3.22,
+    shape: [.97, -10.6, .66, -.34], planes: [2.1, .27, 1.14, 1.2], nose: [1.24, -.65, 2.55], orbit: [36.3, .69, 2.25],
+    tint: 0xfff1ea, lip: 0xa74a50, shadow: 0x82514f, browLine: [.2, 1.75, .96], mark: 0 },
 };
 
-// Sculpt all primitives in the same space *after* expression morphs, so
-// the liner, eyeball and eyelid keep their contact throughout a blink.
 const sculpt = `
+  // Restrain the source's exaggerated smile at the lip corners, including
+  // the inside of the mouth. Keep cheeks and eyelids free to move.
+  vec2 bind = vec2(abs(position.x),position.y-1.5)*1000.;
+  float corner = smoothstep(6.,16.,bind.x)*(1.-smoothstep(25.,36.,bind.x));
+  float smile = uSmile*corner*(1.-smoothstep(5.,15.,abs(bind.y+11.)));
+  transformed.xy = mix(transformed.xy,position.xy,vec2(.54,.35)*smile);
   vec3 p = (transformed - vec3(0.,1.5,0.))*1000.;
-  float x = abs(p.x);
-  float front = smoothstep(16.,41.,p.z);
-  float lower = 1.-smoothstep(-30.,38.,p.y);
-  float chin = 1.-smoothstep(-44.,-19.,p.y);
-  float eye = smoothstep(6.,22.,x)*(1.-smoothstep(62.,83.,x))
-    * smoothstep(19.,38.,p.y)*(1.-smoothstep(65.,90.,p.y));
-  vec2 cheek = vec2((x-52.)/21.,(p.y-17.)/13.);
-  float cheekBone = front*exp(-dot(cheek,cheek));
-  float mouth = (1.-smoothstep(17.,35.,x))*(1.-smoothstep(5.,15.,abs(p.y+11.)));
-  vec2 bridge = vec2(x/10.,(p.y-13.)/11.);
-  float tip = front*exp(-dot(bridge,bridge));
-  p.x *= 1.+front*lower*(uShape.x-1.+uPlanes.y*chin*(1.-smoothstep(13.,28.,x)));
-  p.x *= 1.+front*mouth*(uPlanes.z-1.)+tip*(uNose.x-1.);
-  p.y += front*mouth*(uPlanes.w-1.)*(p.y+11.) + uPlanes.x*cheekBone + tip*uNose.y;
-  p.y += front*((uShape.y+(1.2+4.3*uPlanes.y)*exp(-x*x/400.))*chin + eye*((uShape.z-1.)*(p.y-52.)+uShape.w*(x-41.)/22.));
-  p.x -= front*eye*sign(p.x)*(x-41.)*.074;
-  p.z += front*1.3*chin + tip*uNose.z + (2.+.35*uPlanes.x)*cheekBone;
+  float x = abs(p.x), side = sign(p.x);
+  float front = smoothstep(10.,34.,p.z);
+  float jaw = 1.-smoothstep(-30.,34.,p.y);
+  float chin = (1.-smoothstep(-37.,-15.,p.y))*(1.-smoothstep(12.,34.,x));
+  float eye = smoothstep(5.,17.,x)*(1.-smoothstep(68.,94.,x))
+    * smoothstep(20.,35.,p.y)*(1.-smoothstep(73.,102.,p.y));
+  vec2 cheek = vec2((x-49.)/23.,(p.y-24.)/17.);
+  float cheekBone = exp(-dot(cheek,cheek));
+  float mouth = (1.-smoothstep(16.,38.,x))*(1.-smoothstep(6.,17.,abs(p.y+11.)));
+  vec2 bridge = vec2(x/8.3,(p.y-29.)/18.);
+  vec2 wing = vec2((x-7.5)/5.5,(p.y-11.)/7.);
+  float ridge = uNose.z*exp(-dot(bridge,bridge));
+  float alar = 2.0*exp(-dot(wing,wing));
+  float tip = (1.-smoothstep(5.,19.,x))*(1.-smoothstep(4.,18.,abs(p.y-12.)));
+  float socket = (x-uOrbit.x-(x-41.1)*uOrbit.y)*eye;
+  float orbitDepth = uOrbit.z*exp(-pow(abs(p.y-51.)/15.,2.));
+  float lengthen = 1.-smoothstep(-44.,22.,p.y);
+  float taper = smoothstep(23.,71.,x)*(1.-smoothstep(7.,61.,p.y));
+  // Move eye whites, lids and brows together along the curve of the skull.
+  float width = (uShape.x-1.)*jaw+uPlanes.y*chin+(uPlanes.z-1.)*mouth+(uNose.x-1.)*tip;
+  p.x += front*side*(x*width - socket - 4.1*taper);
+  p.y += front*(uShape.y*lengthen + uPlanes.x*cheekBone + uNose.y*tip
+    + (uPlanes.w-1.)*mouth*(p.y+11.) + (1.0+2.6*exp(-x*x/112.))*chin
+    + eye*((uShape.z-1.)*(p.y-52.)+uShape.w*(x-41.)/22.));
+  p.z += front*(7.4*chin + ridge + alar - 3.35*tip*exp(-x*x/16.) + (2.+.45*uPlanes.x)*cheekBone
+    + .38*socket - eye*orbitDepth);
+  #if defined(USE_SKINNING) && !defined(FLAT_SHADED)
+    // Compensate the original smooth normals for the new bridge and cheek slopes.
+    vec2 slope = 2.*(ridge*bridge/vec2(8.3,18.)+alar*wing/vec2(5.5,7.)
+      +(2.+.45*uPlanes.x)*cheekBone*cheek/vec2(23.,17.));
+    slope.y -= 2.*eye*orbitDepth*(p.y-52.)/225.;
+    vNormal = normalize(normalize(vNormal) + normalMatrix*mat3(skinMatrix)*vec3(slope*vec2(side,1.),0.)*front*.40);
+  #endif
   transformed = p*.001 + vec3(0.,1.5,0.);
   #include <skinning_vertex>
 `;
 
 const irisShader = `
-  vec2 p = (bindFace.xy-vec2(sign(bindFace.x)*.0411,1.554))/vec2(.014,.013);
-  vec2 pupil = p-uGaze*.36;
-  float r = length(p), d = length(pupil);
-  float a = atan(pupil.y,pupil.x+.00001);
-  float fibre = sin(37.*a+sin(12.*d))*.075 + sin(61.*a+2.*sin(5.*d))*.055;
-  fibre *= 1.-smoothstep(.024,.12,fwidth(d));
-  float shadow = smoothstep(-.56,.28,p.y);
-  vec3 ink = vec3(.005,.003,.013);
-  vec3 lens = uIris*(1.12-.95*shadow+fibre);
-  float ring = exp(-65.*(d-.59)*(d-.59));
-  lens += vec3(.24,.13,.04)*ring*(1.-shadow);
-  lens = mix(lens, ink, smoothstep(.70,.96,r));
-  lens = mix(ink, lens, smoothstep(.30,.40,d));
-  // A cool reflection under the upper eyelid, a narrow lower caustic
-  // and two window highlights on the cornea above the moving pupil.
-  lens += vec3(.032,.036,.064)*exp(-15.*(p.y-.09)*(p.y-.09));
-  float lid = smoothstep(.08,.43,p.y-.09*sign(bindFace.x)*p.x);
-  lens = mix(lens,lens*vec3(.34,.27,.43)+vec3(.009,.004,.018),lid);
-  float crescent = exp(-220.*(r-.76)*(r-.76)) * smoothstep(.31,.7,-p.y);
-  lens += (.17*uIris+vec3(.09,.045,.018))*crescent;
-  vec2 window = (p-vec2(-.32,.038))*vec2(1.,1.35);
-  float glint = 1.-smoothstep(.085,.162,length(window));
-  glint += .68*(1.-smoothstep(.015,.076,length(p-vec2(-.14,.14))));
-  glint += .92*(1.-smoothstep(.026,.087,length(p-vec2(.36,-.37))));
-  outgoingLight = mix(lens+vec3(1.9,2.05,2.4)*glint,ink,smoothstep(.57,.86,uLid));
+  // The iris cap also covers part of the sclera. Feather its circumference
+  // inside that cap and keep the pupil circular through different lid shapes.
+  vec2 p = (bindFace.xy-vec2(sign(bindFace.x)*.0411,1.5547)) * vec2(uOrbit.y,uShape.z) / .00855;
+  float d = length(p);
+  float a = atan(p.y,p.x+.00001);
+  float fibre = sin(37.*a+sin(12.*d))*.17 + sin(61.*a+2.*sin(5.*d))*.13;
+  fibre *= 1.-smoothstep(.03,.16,fwidth(d));
+  float shadow = smoothstep(-.65,.35,p.y);
+  vec3 ink = vec3(.006,.003,.005);
+  vec3 lens = uIris*(.73-.52*shadow+fibre);
+  lens += vec3(.055,.022,.006)*exp(-68.*(d-.53)*(d-.53));
+  lens = mix(lens, ink, smoothstep(.71,.99,d));
+  lens = mix(ink, lens, smoothstep(.42,.48,d));
+  lens += vec3(.027,.025,.028)*exp(-11.*(p.y-.23)*(p.y-.23));
+  vec2 window = (p-vec2(-.32,.12)+uGaze*.46)*vec2(1.,1.3);
+  float glint = 1.-smoothstep(.06,.155,length(window));
+  glint += .53*(1.-smoothstep(.015,.095,length(window-vec2(.22,-.04))));
+  glint += .35*(1.-smoothstep(.015,.103,length(p-vec2(.39,-.47))));
+  diffuseColor.a *= 1.-smoothstep(.91,1.055,d);
+  outgoingLight = mix(lens+vec3(1.4,1.5,1.7)*glint,ink,smoothstep(.5,.86,uLid));
   #include <opaque_fragment>
 `;
 
 const whiteShader = `
   vec2 p = (vec2(abs(bindFace.x),bindFace.y)-vec2(.042,1.551))/vec2(.021,.011);
-  float corner = smoothstep(.49,1.1,abs(p.x));
-  float shade = smoothstep(-.36,.91,p.y-.22*p.x);
-  outgoingLight *= mix(vec3(.92,.85,.82),vec3(.48,.26,.27),corner)
-    * mix(vec3(1.),vec3(.31,.27,.38),shade);
-  outgoingLight = mix(outgoingLight,vec3(.028,.012,.020),smoothstep(.53,.84,uLid));
+  float corner = smoothstep(.29,1.02,abs(p.x));
+  float shade = smoothstep(-.54,.65,p.y-.09*p.x);
+  outgoingLight = mix(vec3(.51,.465,.44),vec3(.29,.14,.12),corner)
+    * mix(vec3(1.),vec3(.22,.18,.21),shade);
+  outgoingLight = mix(outgoingLight,vec3(.036,.015,.019),smoothstep(.53,.84,uLid));
   #include <opaque_fragment>
 `;
 
@@ -87,27 +102,39 @@ const skinShader = `
   vec2 p = vec2(abs(bindFace.x),bindFace.y-1.5)*1000.;
   vec2 q = vec2(bindFace.x*1000.,p.y);
   float rim = 1.-abs(dot(normal,normalize(vViewPosition)));
-  float cheek = wash(p,vec2(50.,23.),vec2(23.,12.));
-  float lid = wash(p,vec2(47.,62.),vec2(26.,9.));
-  float lower = wash(p,vec2(42.,40.),vec2(17.,4.));
-  float temple = wash(p,vec2(65.,52.),vec2(17.,8.));
-  float bridge = wash(p,vec2(0.,27.),vec2(3.,12.));
-  float tip = wash(p,vec2(0.,14.),vec2(3.,2.4));
-  float plane = wash(p,vec2(38.,29.),vec2(16.,6.));
-  float contour = wash(p,vec2(54.,6.),vec2(17.,13.));
-  // Use the original lip island: it stretches with the corners of the
-  // mouth and separates cleanly on a shout.
+  float cheek = wash(p,vec2(45.,26.),vec2(25.,14.));
+  float socket = wash(p,vec2(41.,58.),vec2(31.,15.));
+  float lower = wash(p,vec2(42.,39.),vec2(19.,4.));
+  float root = wash(p,vec2(15.,48.),vec2(9.,18.));
+  float bridge = wash(p,vec2(0.,29.),vec2(4.5,16.));
+  float tip = wash(p,vec2(0.,14.),vec2(4.1,3.5));
+  float contour = wash(p,vec2(60.,8.),vec2(17.,18.));
   vec2 lip = vec2(abs(vMapUv.x-.5)/.072,(vMapUv.y-.756)/.026);
-  float rose = 1.-smoothstep(.68,1.,lip.x*lip.x + lip.y*lip.y + .36*lip.x);
-  float light = wash(lip,vec2(.19,.48),vec2(.24,.14));
-  float fold = wash(lip,vec2(0.,.04),vec2(.83,.10));
-  float alar = wash(p,vec2(0.,7.),vec2(5.8,5.5));
+  float rose = 1.-smoothstep(.65,1.03,lip.x*lip.x + lip.y*lip.y + .32*lip.x);
+  float light = wash(lip,vec2(.19,.43),vec2(.24,.12));
+  float fold = wash(lip,vec2(0.,.02),vec2(1.05,.11));
   float front = smoothstep(.024,.043,bindFace.z);
-  vec3 tone = uTint*(1.-.4*smoothstep(1.559,1.64,bindFace.y));
-  tone *= mix(vec3(1.),vec3(1.,.48,.46),.62*cheek);
-  tone *= mix(vec3(1.),uShadow,clamp(lid*.65+temple*.53+lower*.27+contour*.30,0.,.86));
-  tone = mix(tone,uLip,rose*.67);
-  tone *= 1.-.23*fold;
+  vec3 tone = uTint*(1.-.43*smoothstep(1.563,1.622,bindFace.y));
+  tone *= mix(vec3(1.),vec3(1.,.57,.49),.50*cheek);
+  tone *= mix(vec3(1.),uShadow,clamp(socket*.59+root*.38+lower*.43+contour*.37,0.,.87));
+  // Lid fold, waterline and tear duct are anchored to the moving socket.
+  float lidX = (p.x-45.)/23.;
+  float lidDist = p.y - 60.7 + 5.4*lidX*lidX;
+  float under = p.y - 41.6 - 8.8*lidX*lidX;
+  float edge = 1.-smoothstep(.71,1.07,abs(lidX));
+  float crease = edge*exp(-pow(abs(lidDist-4.6)/1.05,2.));
+  float tear = edge*exp(-pow(abs(under+.9)/1.1,2.));
+  tone *= 1.-.55*crease-.49*tear-.18*edge*exp(-pow(abs(under+5.)/2.3,2.));
+  tone *= 1.-.26*wash(p,vec2(22.,51.),vec2(5.,4.));
+  tone *= 1.-.28*uLid*wash(p,vec2(24.,50.),vec2(7.,10.));
+  tone *= 1.+.20*edge*exp(-pow(abs(lidDist-2.3)/1.42,2.));
+  tone = mix(tone,uLip,rose*.68);
+  tone *= 1.-.63*fold;
+  tone *= 1.-.13*wash(p,vec2(0.,.5),vec2(2.6,4.));
+  // The nose wings and the groove beneath the lower lip turn away from the key light.
+  float nostril = wash(p,vec2(6.9,10.5+.29*(p.x-6.9)),vec2(2.8,1.16));
+  tone *= 1.-.68*nostril-.058*wash(p,vec2(0.,7.),vec2(12.,2.8))
+    -.18*wash(p,vec2(0.,-21.),vec2(10.,3.));
   if (uMark == 1) {
     tone *= 1.-.92*wash(q,vec2(-54.,32.),vec2(1.35));
   } else if (uMark == 2) {
@@ -121,20 +148,29 @@ const skinShader = `
     speck *= 1.-smoothstep(1.8,4.2,fwidth(q.x));
     tone *= 1.-vec3(.37,.53,.55)*speck*(cheek+wash(p,vec2(0.,19.),vec2(22.,5.)));
   }
+  // Band-limit fine skin grain in the texture's rest coordinates for battle distances.
+  vec2 cellUV = floor(vMapUv*1290.);
+  float grain = fract(52.982*fract(dot(cellUV,vec2(.06711056,.00583715))))-.5;
+  grain *= 1.-smoothstep(.5,2.4,fwidth(q.x));
+  tone *= 1.+.077*grain;
   diffuseColor.rgb *= mix(vec3(1.),tone,front);
-  roughnessFactor -= rose*.23 + .17*tip;
-  normal = normalize(mix(normal,normalize(vViewPosition),.44*alar+.14*rose));
-  totalEmissiveRadiance += vec3(.058,.031,.029)*(1.+rim*rim*1.28);
-  totalEmissiveRadiance += front*(vec3(.105,.064,.052)*(.44*plane+.64*bridge+1.4*tip)
-    + vec3(.19,.072,.068)*light + vec3(.108,.055,.039)*alar);
+  roughnessFactor = clamp(.66 - rose*.18 - .07*bridge + grain*.16,.30,.80);
+  float base = wash(p,vec2(0.,7.),vec2(7.,5.2));
+  normal = normalize(mix(normal,normalize(vViewPosition),front*(.52*base+.28*rose)));
+  totalEmissiveRadiance += front*(vec3(.087,.045,.033)*base+vec3(.056,.012,.009)*rose*(1.-fold));
+  totalEmissiveRadiance += vec3(.022,.011,.009)*(1.+rim*rim*1.92);
+  totalEmissiveRadiance += front*(vec3(.06,.042,.029)*(.7*bridge+.77*tip)
+    + vec3(.113,.06,.049)*light);
 `;
 
 export function createHeroFace(T, meshes) {
   const faces = meshes.filter(mesh => mesh.morphTargetDictionary?.Fcl_EYE_Close !== undefined);
   const iris = new T.Color(), gaze = new T.Vector2(), shape = new T.Vector4();
+  const orbit = new T.Vector3();
   const planes = new T.Vector4(), nose = new T.Vector3(), closing = { value: 0 };
   const browLine = new T.Vector3(), brow = new T.Color();
   const tint = new T.Color(), lip = new T.Color(), shadow = new T.Color(), mark = { value: 0 };
+  const opening = { value: 0 }, grin = { value: 0 };
   let style, time, tension, hurt, smile, voice, closed;
   for (const mesh of faces) {
     const m = mesh.material;
@@ -142,11 +178,13 @@ export function createHeroFace(T, meshes) {
     const part = /EyeIris/.test(m.name) ? 'iris' : /Atelier face skin/.test(m.name) ? 'skin'
       : /EyeWhite/.test(m.name) ? 'white' : /FaceEyeline/.test(m.name) ? 'liner' : /FaceBrow/.test(m.name) ? 'brow' : /FaceMouth/.test(m.name) ? 'mouth' : 'face';
     m.onBeforeCompile = shader => {
+      shader.uniforms.uSmile = grin;
+      shader.uniforms.uOrbit = { value: orbit };
       shader.uniforms.uShape = { value: shape };
       shader.uniforms.uNose = { value: nose };
       shader.uniforms.uPlanes = { value: planes };
       shader.uniforms.uLid = closing;
-      shader.vertexShader = 'uniform vec4 uShape, uPlanes; uniform vec3 uNose; varying vec3 bindFace;\n' + shader.vertexShader
+      shader.vertexShader = 'uniform float uSmile; uniform vec4 uShape, uPlanes; uniform vec3 uNose, uOrbit; varying vec3 bindFace;\n' + shader.vertexShader
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nbindFace = position;')
         .replace('#include <skinning_vertex>', part === 'liner'
           ? 'eyePos = (transformed.xy-vec2(0.,1.5))*1000.;\n' + sculpt : sculpt);
@@ -154,21 +192,32 @@ export function createHeroFace(T, meshes) {
       if (part === 'iris') {
         shader.uniforms.uIris = { value: iris };
         shader.vertexShader = 'uniform vec2 uGaze;\n' + shader.vertexShader.replace('#include <skinning_vertex>', `
-          transformed.xy += .009*uGaze;
+          transformed.xy += .007*uGaze;
           #include <skinning_vertex>
         `);
         shader.uniforms.uGaze = { value: gaze };
-        shader.fragmentShader = 'uniform vec3 uIris; uniform vec2 uGaze;\n'
+        shader.fragmentShader = 'uniform vec3 uIris, uOrbit; uniform vec4 uShape; uniform vec2 uGaze;\n'
           + shader.fragmentShader.replace('#include <opaque_fragment>', irisShader);
       } else if (part === 'white') {
         shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', whiteShader);
       } else if (part === 'mouth') {
+        shader.uniforms.uVoice = opening;
+        shader.vertexShader = 'uniform float uVoice;\n' + shader.vertexShader.replace('#include <skinning_vertex>', `
+          // Keep the upper incisors below the raised lip during a battle cry.
+          if (uv.x < .5 && uv.y < .25) transformed.y -= .006*uVoice;
+          #include <skinning_vertex>
+        `);
+        shader.fragmentShader = 'uniform float uVoice;\n' + shader.fragmentShader;
         // Upper and lower teeth occupy the first quadrant of the atlas.
         shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
           #ifdef USE_MAP
           float enamel = (1.-step(.5,vMapUv.x))*(1.-step(.5,vMapUv.y));
-          vec3 oral = mix(vec3(.055,.004,.016),vec3(.28,.055,.063),smoothstep(.043,.068,bindFace.z));
-          outgoingLight = mix(oral,vec3(.59,.45,.42),enamel);
+          vec3 oral = mix(vec3(.055,.004,.016),vec3(.11,.014,.022),smoothstep(.043,.068,bindFace.z));
+          float upper = 1.-step(.25,vMapUv.y);
+          float light = (1.-smoothstep(.004,.019,abs(bindFace.x)))*smoothstep(.04,.24,uVoice);
+          float gap = 1.-smoothstep(.0,.16,abs(sin(bindFace.x*430.)));
+          vec3 teeth = vec3(.47,.395,.333)*mix(.18,1.,upper)*(1.-.31*gap);
+          outgoingLight = mix(oral,teeth,enamel*light);
           #endif
           #include <opaque_fragment>
         `);
@@ -177,16 +226,21 @@ export function createHeroFace(T, meshes) {
         shader.uniforms.uBrowLine = { value: browLine };
         shader.vertexShader = 'uniform vec3 uBrowLine;\n' + shader.vertexShader.replace('#include <skinning_vertex>', `
           float along = clamp((x-20.)/51.,0.,1.);
-          float raise = mix(uBrowLine.x,-2.,along)+uBrowLine.y*sin(along*3.14159);
+          float raise = mix(uBrowLine.x,-7.2,along)+uBrowLine.y*sin(along*3.14159);
           transformed.y += raise*.001+(uBrowLine.z-1.)*(position.y-1.581);
-          transformed.z += max(0.,raise)*.00023;
+          transformed.z += .00068 + max(0.,raise)*.00023;
           #include <skinning_vertex>
         `);
         shader.fragmentShader = 'uniform vec3 uBrow;\n' + shader.fragmentShader.replace('#include <opaque_fragment>', `
-          float taper = smoothstep(.021,.042,abs(bindFace.x));
-          float grain = sin((abs(bindFace.x)-bindFace.y*1.1)*4200.);
-          diffuseColor.a *= .66+.31*taper;
-          outgoingLight = uBrow*(.48+.08*grain);
+          float t = (abs(vMapUv.x-.5)-.05)/.4;
+          float line = .777-.27*smoothstep(0.,.83,t)+.033*smoothstep(.69,1.,t);
+          float w = (.092-.072*smoothstep(.28,.98,t))*smoothstep(.0,.16,t);
+          float h = vMapUv.y-line;
+          float hair = sin((t+h*(.29+.37*t))*293.+sin(t*45.)*2.2)*(1.-smoothstep(.008,.021,fwidth(t)));
+          float softness = .035+.022*(1.-smoothstep(.0,.33,t));
+          float brow = 1.-smoothstep(w-softness,w+softness,abs(h)+.012*hair);
+          diffuseColor.a = brow*smoothstep(.0,.22,t)*(1.-smoothstep(.84,1.,t))*(.81+.12*hair);
+          outgoingLight = uBrow*(.69+.23*hair);
           #include <opaque_fragment>
         `);
       } else if (part === 'liner') {
@@ -201,15 +255,20 @@ export function createHeroFace(T, meshes) {
           #include <skinning_vertex>
         `);
         shader.fragmentShader = 'varying vec2 eyePos;\n' + shader.fragmentShader.replace('#include <opaque_fragment>', `
-          float wing = smoothstep(.038,.062,abs(bindFace.x));
           float along = (abs(eyePos.x)-43.)/25.;
-          float closed = (1.-smoothstep(.82,1.,abs(along)))*smoothstep(.68,.98,uLid);
+          float closed = (1.-smoothstep(.78,.96,abs(along)))*smoothstep(.68,.98,uLid);
           float seam = (1.-smoothstep(.26,1.34,abs(eyePos.y-41.5-5.*along*along)))*closed*.88;
-          float lash = smoothstep(1.544,1.553,bindFace.y);
-          diffuseColor.a *= mix(.38,1.,lash);
-          diffuseColor.a = max(seam,pow(diffuseColor.a, .84-.22*wing));
-          outgoingLight = mix(outgoingLight,vec3(.012,.003,.01),max(seam,.44*wing));
-          outgoingLight += vec3(.035,.018,.014)*(1.-lash);
+          float t = (abs(vMapUv.x-.5)-.006)/.37;
+          float v = vMapUv.y;
+          float tip = smoothstep(.88,1.06,t);
+          float base = .418+.013*tip;
+          float stroke = smoothstep(.03,.54,t)*(1.-smoothstep(.9,1.09,t));
+          float lash = smoothstep(base-.05-.112*stroke,base-.075*stroke,v)*(1.-smoothstep(.44,.50,v));
+          float hairs = sin(t*159.+v*(3.+t*45.)+sin(t*27.))*(1.-smoothstep(.015,.04,fwidth(t)));
+          lash = max(lash,smoothstep(.49,.86,hairs)*smoothstep(.18,.36,v)*step(v,.43)*stroke);
+          float waterline = smoothstep(.47,.485,v)*(1.-smoothstep(.486,.518,v));
+          diffuseColor.a = max(seam,min(1.,lash+.76*waterline)*smoothstep(.0,.14-.09*uLid,t)*(1.-smoothstep(.965,1.07,t)));
+          outgoingLight = mix(vec3(.15,.056,.042),vec3(.010,.004,.007),min(1.,max(lash,closed)));
           #include <opaque_fragment>
         `);
       } else if (part === 'skin') {
@@ -227,7 +286,7 @@ export function createHeroFace(T, meshes) {
         ` + shader.fragmentShader.replace('#include <emissivemap_fragment>', skinShader);
       }
     };
-    m.customProgramCacheKey = () => 'atelier-' + part + '-v2';
+    m.customProgramCacheKey = () => 'atelier-' + part + '-v3';
     m.needsUpdate = true;
   }
   function update(hero, dt) {
@@ -242,32 +301,34 @@ export function createHeroFace(T, meshes) {
     hurt += ((pain ? 1 : 0) - hurt) * ease;
     smile += ((action === 'win' ? .83 : attack || pain ? 0 : style.smile) - smile) * ease;
     const elapsed = hero?.actionTime || 0;
-    const cry = special ? .35 + .29*Math.cos(elapsed*8) : attack ? .37*Math.exp(-64*(elapsed-.16)**2) : 0;
+    const cry = special ? .29 + .22*Math.cos(elapsed*8) : attack ? .37*Math.exp(-64*(elapsed-.16)**2) : 0;
     voice += (cry - voice) * ease;
+    grin.value = smile;
     const beat = time % style.blink;
     const blink = beat < .174 ? Math.sin(Math.PI*beat/.174)**2 : 0;
     closed += ((action === 'dead' ? 1 : pain ? .85 : 0) - closed) * ease;
     const lid = Math.max(closed, blink*(1-tension));
     closing.value = lid;
+    opening.value = Math.max(voice,hurt*.24)*(1-closed*closed);
     const free = (1-lid)*(1-tension);
     gaze.set(Math.tanh(Math.sin(time*2.1)*3)*.09*free, (-.03 + Math.sin(time*1.3)*.035)*free);
     for (const mesh of faces) {
       const d = mesh.morphTargetDictionary, v = mesh.morphTargetInfluences;
-      v[d.Fcl_BRW_Angry] = (style.focus + tension*.51) * (1-hurt);
+      v[d.Fcl_BRW_Angry] = (style.focus + tension*.38) * (1-hurt)*(1-smile*.84);
       v[d.Fcl_BRW_Sorrow] = hurt*.71;
-      v[d.Fcl_EYE_Angry] = (style.focus*.8 + tension*.45)*(1-lid);
+      v[d.Fcl_EYE_Angry] = (style.focus*.8 + tension*.38)*(1-lid);
       v[d.Fcl_EYE_Sorrow] = style.soft*(1-lid)*(1-tension);
       v[d.Fcl_EYE_Close] = lid;
-      v[d.Fcl_MTH_Up] = smile*.64;
+      v[d.Fcl_MTH_Up] = smile*.08;
       v[d.Fcl_MTH_Fun] = smile;
-      v[d.Fcl_MTH_Angry] = Math.max(tension*.42,hurt*.68);
-      v[d.Fcl_MTH_A] = Math.max(voice,hurt*.24)*(1-closed*closed);
+      v[d.Fcl_MTH_Angry] = Math.max(tension*.31,hurt*.42);
+      v[d.Fcl_MTH_A] = opening.value;
     }
   }
   return {
     apply(id) {
       style = features[id]; iris.setHex(style.iris); shape.fromArray(style.shape);
-      planes.fromArray(style.planes); nose.fromArray(style.nose);
+      orbit.fromArray(style.orbit); planes.fromArray(style.planes); nose.fromArray(style.nose);
       browLine.fromArray(style.browLine); brow.setHex(style.brow);
       tint.setHex(style.tint); lip.setHex(style.lip); shadow.setHex(style.shadow); mark.value = style.mark;
       for (const mesh of faces) if (/FaceBrow/.test(mesh.material.name)) mesh.material.color.setHex(style.brow);

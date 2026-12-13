@@ -1,5 +1,5 @@
 import { dressHero, finishDress } from './hero-regalia.js?v=20261213e';
-import { createHeroFace } from './hero-face.js?v=20261213e';
+import { createHeroFace } from './hero-face.js?v=20261213f';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createHairKit } from './hero-hair.js?v=20261213e';
 import { forgedBlade } from './hero-weapons.js?v=20261002w';

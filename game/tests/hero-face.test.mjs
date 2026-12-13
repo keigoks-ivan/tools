@@ -24,7 +24,7 @@ test('skin, mouth and eyes share the selected facial sculpt after expression mor
     assert.ok(vertex.indexOf('uShape.x') < vertex.indexOf('#include <skinning_vertex>'));
     return shader;
   });
-  for (const key of ['uShape','uNose','uPlanes']) {
+  for (const key of ['uShape','uNose','uPlanes','uOrbit']) {
     const profiles = new Set();
     for (const id of Object.keys(HEROES)) {
       kit.apply(id);
@@ -41,5 +41,24 @@ test('skin, mouth and eyes share the selected facial sculpt after expression mor
       assert.deepEqual(sculpt.toArray(), rest);
     }
     assert.equal(profiles.size, 4, key);
+  }
+  // Mouth interior, lips and cheeks must ease together when the player
+  // changes expression, and a hero swap must clear the last battle cry.
+  const voice = shaders.find(s => s.uniforms.uVoice).uniforms.uVoice;
+  const smile = shaders[0].uniforms.uSmile;
+  for (const shader of shaders) assert.equal(shader.uniforms.uSmile, smile);
+  for (const id of Object.keys(HEROES)) {
+    kit.apply(id);
+    assert.equal(voice.value, 0);
+    const rest = smile.value;
+    for (const action of ['win', 'special', 'hurt', 'dead']) {
+      kit.update({ action, actionTime: 0 }, .4);
+      if (action === 'win') assert.ok(smile.value > rest);
+      if (action === 'special') assert.ok(voice.value > .4);
+      for (const mesh of meshes) {
+        assert.equal(voice.value, mesh.morphTargetInfluences[dictionary.Fcl_MTH_A]);
+        assert.equal(smile.value, mesh.morphTargetInfluences[dictionary.Fcl_MTH_Fun]);
+      }
+    }
   }
 });

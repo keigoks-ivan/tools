@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { toonVroidHero } from './battle.js?v=20261213e';
-import { createHeroEquipment } from './hero-equipment.js?v=20261213e';
+import { toonVroidHero } from './battle.js?v=20261213f';
+import { createHeroEquipment } from './hero-equipment.js?v=20261213f';
 import { createHeroEnvironment } from './hero-hair.js?v=20261213e';
 import { createGreatswordClips, createArcherClips } from './hero-motion.js?v=20261213d';
 import { HEROES } from './heroes.js?v=20261002w';
@@ -99,8 +99,8 @@ async function portrait() {
   const scene = new T.Scene();
   scene.environment = createHeroEnvironment(T, renderer).texture;
   const camera = new T.PerspectiveCamera(30, 1, .025, 15);
-  scene.add(new T.HemisphereLight(0xfff0ed, 0x736389, 1.42));
-  for (const [color, power, position] of [[0xffe0c1, 2.15, [-4, 5, 5]], [0xd4dfff, 1.1, [4, 2, 4]], [0xc4baff, 3.6, [3, 3, -5]]]) {
+  scene.add(new T.HemisphereLight(0xfff0ed, 0x826889, .88));
+  for (const [color, power, position] of [[0xffe6cf, 2.85, [-5, 4, 5]], [0xc8d7ff, .86, [4, 2, 3]], [0xb8caff, 4.1, [4, 2, -5]]]) {
     const light = new T.DirectionalLight(color, power);
     light.position.set(...position);
     scene.add(light);
@@ -167,7 +167,9 @@ async function portrait() {
     distance = T.MathUtils.lerp(distance ?? d, d, k);
     center = T.MathUtils.lerp(center ?? y, y, k);
     const x = headPos.x * Math.min(1, .96 / distance);
-    camera.position.set(x, headPos.y + center + distance * Math.sin(pitch), headPos.z + distance * Math.cos(pitch));
+    // The idle stance looks down. Ease to eye level for the close-up only.
+    const elevation = pitch - .12 * (1 - T.MathUtils.smoothstep(distance, 1.24, 1.98));
+    camera.position.set(x, headPos.y + center + distance * Math.sin(elevation), headPos.z + distance * Math.cos(elevation));
     camera.lookAt(x, headPos.y + center, headPos.z);
     renderer.render(scene, camera);
   }
