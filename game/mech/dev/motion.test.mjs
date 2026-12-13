@@ -599,7 +599,7 @@ function campaignRig(){
   m.root.userData.originalCangyan=true;
   m.heavy=true;
   m.L.pelvis=b.pelvis.position.y=thigh+shin+1.128;
-  m.footToe=2; m.footHeel=1.25;
+  m.footToe=1.65; m.footHeel=.88;
   Object.assign(m.stance,{w:2.3936/1.28656,toe:.16,fwd:.15,bend:.04});
   for(const [n,sx] of [['R',-1],['L',1]]){
     b['hip'+n].position.set(sx*1.28656,0,-.0752);
@@ -642,6 +642,52 @@ test('campaign walk extends the loaded knee, rolls through the sole and clears t
     assert(low>.19 && low<.51 && high<.78 && high-low>.15);
     assert(peak<52 && clearance>.55 && clearance<1.1);
     assert(heelStrikes>5 && toeOffs>5);
+  }
+});
+
+test('campaign turns and lateral steps load the outside leg without dropping or snapping the pelvis',()=>{
+  for(const fps of [30,60])for(const [angle,turn] of [[0,1.35],[Math.PI,.8],[Math.PI/2,0],[-Math.PI/2,-.8]]){
+    const m=campaignRig(),s=state(),b=m.bones,mo=m.motion;
+    for(let i=0;i<5*fps;i++){
+      const speed=Math.min(14,i/fps*14/.55);
+      const yaw=s.torsoYaw=turn*i/fps,dir=yaw+angle;
+      s.vel.set(speed*Math.sin(dir),0,speed*Math.cos(dir));
+      const y=b.pelvis.position.y;
+      tick(m,s,1/fps);
+      if(i<fps*2)continue;
+      assert(Math.abs(b.pelvis.position.y-y)*fps<8);
+      assert(mo.st.L || mo.st.R);
+      for(const n of ['R','L'])if(mo.st[n]){
+        const f=mo.feet[n],offset=f.pitch<0?mo.toe:-mo.heel;
+        const sole=b['ankle'+n].localToWorld(V(0,-mo.ankleY,offset));
+        const contact=f.anchor.clone().add(V(Math.sin(f.yaw)*offset,-mo.ankleY,Math.cos(f.yaw)*offset));
+        assert(sole.distanceTo(contact)<.01);
+        assert(b['knee'+n].rotation.x<1.15);
+      }
+    }
+  }
+});
+
+test('campaign gaze settles during long strides and aiming quiets the shoulders without freezing the walk',()=>{
+  for(const fps of [30,60]){
+    const m=campaignRig(),s=state(),b=m.bones;
+    const yaw=o=>new THREE.Euler().setFromQuaternion(o.getWorldQuaternion(new THREE.Quaternion()),'YXZ').y;
+    let free=0,aimed=0,steps=0;
+    for(let i=0;i<6*fps;i++){
+      s.vel.z=Math.min(14,i/fps*14/.55);
+      if(i===3*fps)s.aim=V(0,15,300);
+      const planted=m.motion.st.R;
+      tick(m,s,1/fps);
+      if(i>=2*fps && i<3*fps){
+        assert(Math.abs(yaw(b.head))<.04);
+        free=Math.max(free,Math.abs(yaw(b.torso)));
+      }
+      if(i>=4*fps){
+        aimed=Math.max(aimed,Math.abs(yaw(b.torso)));
+        if(!planted && m.motion.st.R)steps++;
+      }
+    }
+    assert(free>.10 && aimed<.6*free && steps>=2);
   }
 });
 
