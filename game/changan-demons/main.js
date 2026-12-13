@@ -1,0 +1,228 @@
+import { bestiary } from './bestiary.js';
+import * as T from 'three';
+import { createAudio } from '../3d-next/audio.js';
+import { Battle, point } from './director.js';
+import { regions, readSave, saveKey, styles } from './regions.js';
+import { roster, heroFor } from './roster.js';
+import { atlas, scenery } from './scenery.js';
+import { actors } from './actors.js';
+import { effects } from './fx.js';
+import { controls } from './controls.js';
+import { display } from './hud.js';
+
+const $=id=>document.getElementById(id);
+const small=matchMedia('(pointer:coarse)').matches||innerWidth<900;
+let storage;
+try{storage=localStorage}catch{}
+const save=readSave(storage),ids=Object.keys(roster),hud=display($);
+const audio=createAudio({slashWhoosh:true,storage:{
+  getItem:k=>storage?.getItem(saveKey+k),setItem:(k,v)=>storage?.setItem(saveKey+k,v)
+}});
+const camera=new T.PerspectiveCamera(54,1,.07,650);
+let renderer,team,fx,a,mode='cover',yaw=0,pitch=.31,last=0,freeze=0,shake=0,clock=0;
+let pending,toastEnd=0,titleEnd=0,ending=0,queuedHero;
+const playing=()=>mode==='play';
+function persist(){
+  try{storage.setItem(saveKey,JSON.stringify(save))}catch{$('resume').textContent='暫時無法儲存進度'}
+}
+function intro(){
+  $('resume').textContent=heroFor(save.hero).name+'　／　'+regions.find(r=>r.id===save.place).name+'　／　鎮守 '+save.cleared.length+' 境';
+}
+intro();
+function toast(s,seconds=2){
+  $('toast').textContent=s;
+  toastEnd=clock+seconds;
+}
+function resize(){
+  if(!renderer)return;
+  camera.aspect=innerWidth/innerHeight;
+  camera.fov=camera.aspect<1?72:53;
+  camera.updateProjectionMatrix();
+  renderer.setPixelRatio(Math.min(devicePixelRatio,Math.sqrt((small?810000:1950000)/(innerWidth*innerHeight))));
+  renderer.setSize(innerWidth,innerHeight,false);
+}
+addEventListener('resize',resize);
+
+function outfit(){
+  document.documentElement.style.setProperty('--tint',heroFor(save.hero).color);
+  if(a)team.dress(a);
+  persist();intro();
+}
+function swap(id){
+  if(a&&!a.change(id)){
+    queuedHero=id;toast('收招後換將　'+heroFor(id).name);return;
+  }
+  queuedHero=null;save.hero=id;
+  outfit();
+  if(a)toast(a.heroProfile.name+'　'+a.heroProfile.style);
+}
+const keys=controls($,{playing,rotate:(x,y)=>{yaw+=x;pitch=T.MathUtils.clamp(pitch+y,-.08,.86)},
+  ride:()=>a.ride(),switch:i=>swap(ids[i]),
+  pause:()=>mode==='play'?menu('help'):close(),
+  map:()=>['cover','play'].includes(mode)?menu('places'):close()});
+function close(){
+  if(mode!=='menu')return;
+  if(a?.state==='dead'){menu('dead');return}
+  $('menu').hidden=true;keys.reset();
+  mode=a?'play':'cover';
+  if(a)audio.setPaused(false);
+  last=performance.now();
+}
+function menu(tab,index=0){
+  mode='menu';keys.reset();
+  if(a)audio.setPaused(true);
+  $('menu').hidden=false;
+  $('close').hidden=tab==='dead';
+  $('eyebrow').textContent='鎮守 '+save.cleared.length+' / 6　月印 '+save.relics.length+' / 6　擊破 '+save.kills;
+  const content=$('content');
+  const heading=$('heading');
+  const button=(text,key)=>'<button data-link="'+key+'">'+text+'</button>';
+  if(tab==='book'){
+    heading.textContent='長安異聞錄';
+    content.innerHTML=bestiary(index);
+  }else if(tab==='places'){
+    heading.textContent='長安六境';
+    content.innerHTML='<div class="grid">'+regions.map(r=>{
+      const file=r.id==='hanyuan'?'hanyuan.webp':'../changan/assets/'+(r.id==='market'?'cover.jpg':r.id+'.webp');
+      return '<button class="'+(r.id===save.place?'selected':'')+'" data-travel="'+r.id+'" style="background-image:linear-gradient(transparent,#060613ed),url('+file+')"><b>'+r.name+'</b><span>'+(save.cleared.includes(r.id)?'已鎮守 · ':r.id===a?.area.id?'重開 · ':'')+r.boss+'</span></button>';
+    }).join('')+'</div><p class="note">可直接前往任一境。進入戰場會重置當地戰鬥，保留鎮守紀錄和月印。每枚月印增加 4% 傷害。'+
+      (save.relics.length===6&&!save.secret?'蝕月獸未滅，可回西市再戰。':'')+'</p>';
+  }else if(tab==='heroes'){
+    heading.textContent='四方鎮妖使';
+    const chosen=queuedHero||save.hero;
+    content.innerHTML='<div class="grid heroes">'+Object.values(roster).map((p,i)=>
+      '<button data-hero="'+p.id+'" class="'+(chosen===p.id?'selected':'')+'"><b style="color:'+p.color+'">'+(i+1)+'　'+p.name+'</b>'+p.weapon+' · '+p.special+'<span>'+p.description+'</span></button>').join('')+
+      '</div><p class="note">'+heroFor(chosen).name+'　／　行裝</p><div class="choices">'+styles.map((s,i)=>{
+        const lock=i===2&&!save.cleared.length||i===3&&!save.secret;
+        return '<button data-dye="'+i+'" class="'+(save.outfits[chosen]===i?'selected':'')+'" '+(lock?'disabled':'')+'>'+s+(lock?(i===2?' · 鎮守一境':' · 擊破蝕月獸'):'')+'</button>';
+      }).join('')+'</div><p class="note">戰鬥中按 1 至 4 可隨時換將，出招中會等動作結束。'+(queuedHero?'回到戰場後換將。':'')+'</p><button class="gold" data-link="close">'+(a?'回到戰場':'確認人選')+'</button>';
+  }else if(tab==='help'){
+    heading.textContent='鎮妖要訣';
+    content.innerHTML='<p>先擊破兩旗守軍，再靠近王旗迎戰妖王。金色月印能恢復體力。紅圈亮起時，跳躍或閃避。</p><p>WASD 移動，拖曳畫面或方向鍵轉動視角。按住 J 連擊，中途接 K 變招，L 施放絕技。Shift 閃避後接 J 反擊。<br>R 上下馬。空白鍵跳躍，空中按 K 俯衝，在西市面向屋簷跳躍能攀上鋪頂。手機用左側搖桿，右手滑動畫面轉向。</p><p class="note">架空唐代奇譚　人物與妖變為虛構。進度只存於此瀏覽器。</p><div class="choices">'+button('繼續','close')+button('戰場','places')+button('換將','heroes')+button('異聞錄','book')+button(audio.state().muted?'開啟音效':'靜音','sound')+button('回封面','home')+'</div>';
+  }else{
+    const dead=tab==='dead',complete=save.cleared.length===6;
+    heading.textContent=dead?'此戰失利':complete?'月落長安':a.area.name+'　封印復明';
+    content.innerHTML='<p>'+(dead?'旗火猶在，整軍後可再入戰場。':complete?'六境的更鼓依次響起。含元殿上，血色從月輪退去。坊門重開時，四人的名字已寫入鎮妖錄。':a.area.boss+'伏誅。長安還有 '+(6-save.cleared.length)+' 道封印等待修復。')+'</p><p>此戰擊破　'+a.kills+'　／　'+a.heroProfile.name+'</p><div class="choices">'+button(dead?'再戰':'自由討伐',dead?'retry':'close')+button('其他戰場','places')+button('回封面','home')+'</div>';
+  }
+  $('menu').querySelector('.panel').scrollTop=0;
+}
+$('close').onclick=close;
+for(const b of document.querySelectorAll('[data-menu]'))b.onclick=()=>menu(b.dataset.menu);
+$('content').onclick=e=>{
+  const b=e.target.closest('button');
+  if(!b)return;
+  const {hero,travel,link,dye}=b.dataset;
+  if(b.dataset.book!==undefined)return menu('book',Number(b.dataset.book));
+  if(travel)return enter(travel);
+  if(hero){swap(hero);menu('heroes');return}
+  if(dye!==undefined){save.outfits[queuedHero||save.hero]=Number(dye);outfit();menu('heroes');return}
+  if(link==='close')close();
+  else if(link==='home')location.reload();
+  else if(link==='retry')enter(save.place);
+  else if(link==='sound'){audio.toggleMuted();menu('help')}
+  else if(link)menu(link);
+};
+$('start').onclick=()=>enter(save.place);
+addEventListener('blur',()=>{if(playing())menu('help')});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing())menu('help')});
+addEventListener('pagehide',persist);
+
+async function enter(id){
+  if(mode==='loading')return;
+  mode='loading';keys.reset();queuedHero=null;
+  const region=regions.find(r=>r.id===id);
+  $('loading').textContent=region.name;
+  $('lore').textContent=region.tale;
+  $('wait').hidden=false;$('menu').hidden=true;
+  audio.unlock();audio.reset();audio.setPaused(false);
+  try{
+    await new Promise(requestAnimationFrame);
+    if(!renderer){
+      renderer=new T.WebGLRenderer({canvas:$('field'),antialias:!small,powerPreference:'high-performance'});
+      resize();
+      renderer.shadowMap.enabled=true;
+      renderer.shadowMap.type=T.PCFSoftShadowMap;
+      renderer.toneMapping=T.ACESFilmicToneMapping;
+      renderer.toneMappingExposure=1.03;
+      fx=effects();
+      pending=Promise.all([atlas(),actors(renderer,small)]).then(([,units])=>units);
+    }
+    const [units,world]=await Promise.all([pending,scenery(region,renderer,small)]);
+    team=units;
+    if(a){
+      team.root.removeFromParent();fx.root.removeFromParent();
+      if(a.world!==world)a.world.dispose();
+    }
+    a=new Battle(region,world,save,small);
+    save.place=id;persist();
+    world.scene.add(fx.root);
+    fx.clear();team.enter(a);
+    document.documentElement.style.setProperty('--tint',a.heroProfile.color);
+    yaw=a.hero.facing+Math.PI/2;pitch=.31;
+    clock=freeze=shake=ending=titleEnd=0;
+    $('ultimate').textContent='';
+    draw(0);
+    $('hud').hidden=false;$('cover').hidden=true;$('wait').hidden=true;
+    audio.onEvent({type:'segment',index:1});
+    toast('奪下兩陣　引出'+region.boss,3);
+    mode='play';last=performance.now();
+  }catch(err){
+    console.error(err);
+    $('lore').textContent='無法載入戰場，請確認網路與 WebGL 2 支援。';
+    const retry=document.createElement('button');retry.textContent='重新載入';retry.className='gold';
+    retry.onclick=()=>location.reload();$('lore').append(retry);
+  }
+}
+function event(e){
+  team.event(e,a);fx.event(e,a);audio.onEvent(e);
+  if(e.type==='message')toast(e.text);
+  if(e.type==='save')persist();
+  if(e.type==='special'){$('ultimate').textContent=a.heroProfile.special;titleEnd=clock+.96}
+  if(e.type==='hitstop'||e.type==='musouFreeze')freeze=Math.max(freeze,e.real||e.duration);
+  if(e.type==='hit'||e.type==='hurt'||e.type==='musouFinish')shake=Math.max(shake,e.type==='hit'?.042:.14);
+  if(e.type==='slash'&&e.name)toast(e.name,.7);
+  if(e.type==='dead'||e.type==='cleared')ending=clock+1.05;
+}
+const focus=new T.Vector3(),eye=new T.Vector3();
+function draw(dt){
+  const h=a.hero,p=point(h),w=a.world;
+  w.update(a.time,{step:0},p);w.cycle(a.time);
+  if(dt)team.update(a,dt);
+  fx.update(a,dt,p);
+  const special=h.action==='special'?Math.sin(Math.PI*Math.min(1,h.actionTime/(a.attack?.profile?.duration||3))):0;
+  const angle=yaw+special*.52;
+  const r=(a.mounted?6.8:4.95)+special*1.35;
+  const height=p.y+1.28+(h.height||0)*.64+(a.mounted?.74:0);
+  focus.set(p.x,height,p.z);
+  eye.set(p.x-r*Math.sin(angle)*Math.cos(pitch),Math.max(p.y+.48,height+r*Math.sin(pitch)+.36),p.z+r*Math.cos(angle)*Math.cos(pitch));
+  while(!w.visible(focus,eye)&&eye.distanceToSquared(focus)>1.3)eye.lerp(focus,.16);
+  camera.position.copy(eye);
+  camera.position.y+=shake*(Math.random()-.5);
+  camera.position.x+=shake*(Math.random()-.5);
+  focus.x+=Math.sin(angle)*1.7;focus.z-=Math.cos(angle)*1.7;
+  focus.y+=.16;
+  camera.lookAt(focus);
+  renderer.render(w.scene,camera);
+  hud.update(a,p,yaw);
+}
+function frame(now){
+  requestAnimationFrame(frame);
+  if(!playing())return;
+  const real=Math.max(0,Math.min(.1,(now-last)/1000));
+  last=now;clock+=real;
+  if(clock>=toastEnd)$('toast').textContent='';
+  if(clock>=titleEnd)$('ultimate').textContent='';
+  if(ending&&clock>ending){ending=0;menu(a.state==='dead'?'dead':'clear');return}
+  if(freeze>0){freeze-=real;return}
+  const dt=real*a.timeScale()*(ending ? .54 : 1);
+  if(dt<=0)return;
+  shake*=Math.exp(-11*real);
+  const input=keys.read(yaw,dt);
+  if(queuedHero&&!a.attack&&!a.air&&!a.climbing&&a.state==='play')swap(queuedHero);
+  if(input.special&&a.hero.energy<100)toast('靈力不足　連擊蓄力');
+  a.step(dt,input);
+  for(const e of a.drainEvents())event(e);
+  audio.update(real,dt/real,a.hero);
+  draw(dt);
+}
+requestAnimationFrame(frame);

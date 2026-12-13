@@ -1,0 +1,59 @@
+import { point,distance } from './director.js';
+
+export function display($){
+  const c=$('radar').getContext('2d');
+  function radar(a,p,yaw){
+    c.clearRect(0,0,320,320);
+    c.save();c.translate(160,160);
+    c.strokeStyle='#f3d89e55';c.lineWidth=1.5;
+    for(const r of [65,114,154]){
+      c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.stroke();
+    }
+    c.fillStyle='#fff1c921';
+    c.beginPath();c.moveTo(0,0);c.arc(0,0,158,-2.15,-.99);c.fill();
+    c.rotate(-yaw);
+    const scale=a.area.id==='pingkang'?9:4.4;
+    function dot(q,color,size,label){
+      const s=Math.min(scale,142/Math.max(.001,distance(p,q)));
+      const x=(q.x-p.x)*s,z=(q.z-p.z)*s;
+      c.fillStyle=color;c.beginPath();c.arc(x,z,size,0,Math.PI*2);c.fill();
+      if(label){
+        c.save();c.translate(x,z);c.rotate(yaw);
+        c.fillStyle='#17121e';c.textAlign='center';c.font='bold 21px serif';c.fillText(label,0,7);c.restore();
+      }
+    }
+    dot({x:p.x,z:p.z-500},'#fff6dc',14,'北');
+    for(const e of a.enemies)dot(point(e),e.role==='boss'?'#fc85ff':'#ff6751',e.role==='boss'?14:5,e.role==='boss'?'王':'');
+    for(const f of a.posts)dot(f,f.taken?'#80f1e3':'#ffdb82',13,f.label[0]);
+    if(a.relic)dot(a.relic,'#ffe8bb',13,'月');
+    if(!a.started&&a.posts.every(f=>f.taken))dot(a.throne,'#ef84ff',16,'王');
+    c.restore();c.fillStyle='white';c.beginPath();c.moveTo(160,145);c.lineTo(171,174);c.lineTo(160,168);c.lineTo(149,174);c.fill();
+  }
+  const set=(id,v)=>{if($(id).textContent!==String(v))$(id).textContent=v};
+  function update(a,p,yaw){
+    const h=a.hero,boss=a.secret||a.boss;
+    set('name',a.heroProfile.name);set('weapon',a.heroProfile.weapon);
+    $('hp').style.transform='scaleX('+h.hp/h.maxHp+')';
+    $('energy').style.transform='scaleX('+h.energy/100+')';
+    set('skill',a.heroProfile.special+'　'+(h.energy>=100?'絕技就緒':Math.floor(h.energy)+'%'));
+    set('area',a.area.name);
+    set('task',a.done?'已鎮守　自由討伐':'奪旗 '+a.posts.filter(f=>f.taken).length+' / 2　妖兵 '+a.enemies.length);
+    set('hits',a.streak>1?a.streak:'');set('combo',a.streak>1?'連擊':'');
+    set('kills',a.kills);
+    $('boss').hidden=!boss;
+    if(boss){
+      $('boss').firstElementChild.textContent=boss.label+(boss.rage?'　狂暴':'');
+      $('boss').querySelector('i').style.transform='scaleX('+boss.hp/boss.maxHp+')';
+    }
+    const goal=a.objective();
+    if(goal){
+      const next=a.routes.toward(p,goal,true);
+      const theta=Math.atan2(next.x-p.x,p.z-next.z)-yaw;
+      const arrow='↑↗→↘↓↙←↖'[(Math.round(theta*4/Math.PI)%8+8)%8];
+      const count=a.enemies.filter(e=>e.post===goal).length;
+      set('target',arrow+'　'+goal.label+'　'+Math.round(distance(goal,p))+' 步'+(count?'　守軍 '+count:''));
+    }else set('target','');
+    radar(a,p,yaw);
+  }
+  return {update};
+}

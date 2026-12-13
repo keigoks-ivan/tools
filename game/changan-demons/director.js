@@ -1,0 +1,296 @@
+import { streets } from './streets.js';
+import { Arena } from '../2d/combat.js?v=20261002j';
+import { heroFor } from './roster.js';
+import { regions } from './regions.js';
+
+export const X=x=>(x-640)/60, Z=y=>(y-500)/60;
+const u=x=>640+x*60, v=z=>500+z*60;
+const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
+export const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+const moveTo=(unit,p)=>{unit.x=u(p.x);unit.y=v(p.z)};
+export const point=unit=>({x:X(unit.x),z:Z(unit.y),y:unit.ground||0});
+
+export class Battle extends Arena {
+  constructor(region,world,save,small=false){
+    const [w,e,n,s]=world.bounds;
+    super({director:true,warriorMode:true,musou:true,jump:true,musouFlurry:true,
+      maxAttackers:3,heroProfile:heroFor(save.hero),
+      bounds:{minX:u(w),maxX:u(e),minY:v(n),maxY:v(s)}});
+    this.area=region;
+    this.world=world;
+    this.routes=streets(world,region.id==='pingkang'?.38:region.id==='market'?.63:1);
+    this.routeAt=0;
+    this.save=save;
+    this.limit=small?32:64;
+    this.size=Math.min(region.count,this.limit-6);
+    this.mounted=false;
+    this.hazards=[];
+    this.allies=[];
+    this.patrol=12;
+    this.lastHit=-10;
+    this.streak=0;
+    this.started=false;
+    const origin=this.near(...region.start);
+    moveTo(this.hero,origin);
+    this.hero.ground=world.floor(origin.x,origin.z);
+    this.hero.energy=100;
+    this.posts=region.flags.map(([x,z],i)=>({...this.near(x,z),label:['壹','貳'][i]+'陣',active:false,taken:false}));
+    this.throne={...this.near(...region.throne),label:region.boss};
+    this.relic=save.relics.includes(region.id)?null:{...this.near(...region.relic),label:'月印'};
+    this.hero.facing=Math.atan2(this.posts[0].z-origin.z,this.posts[0].x-origin.x);
+    this.routes.update(origin);
+    this.begin(this.posts[0]);
+    this.drainEvents();
+  }
+
+  near(x,z){
+    const [w,e,n,s]=this.world.bounds;
+    for(let i=0;i<450;i++){
+      const r=.4*Math.sqrt(i),a=2.4*i;
+      const p={x:clamp(x+r*Math.sin(a),w+.4,e-.4),z:clamp(z+r*Math.cos(a),n+.4,s-.4)};
+      if(this.world.pass(p.x,p.z))return p;
+    }
+    throw new Error('找不到可通行的街道');
+  }
+
+  message(text){this._emit('message',{text})}
+
+  change(id){
+    const h=this.hero,profile=heroFor(id);
+    if(h.action==='dead'||this.air||this.attack||this.climbing)return false;
+    h.hp=Math.ceil(h.hp*profile.maxHp/h.maxHp);
+    h.maxHp=profile.maxHp;
+    h.combo=0;
+    this.inputBuffer=null;
+    this.heroProfile=profile;
+    this.save.hero=profile.id;
+    return true;
+  }
+
+  squad(center,count,post=null){
+    const h=point(this.hero);
+    for(let i=0;i<count&&this.enemies.length<this.limit;i++){
+      const r=1+Math.sqrt(i)*.87,a=2.4*i;
+      const p=this.near(center.x+r*Math.sin(a),center.z+r*Math.cos(a));
+      const role=i%10===0?'elite':i%5===1?'runner':'grunt';
+      const captain=role==='elite',fast=role==='runner';
+      const enemy=this.spawn(role,u(p.x),v(p.z),{post,hp:captain?24:fast?9:7,
+        guard:captain||this.area.id==='daming'&&i%5===2,evade:fast?.24:0,
+        damage:captain?11:6,speed:fast?145:80+this._rand()*32,
+        facing:Math.atan2(h.z-p.z,h.x-p.x),ground:this.world.floor(p.x,p.z)});
+      enemy.cooldown+=i*.03;
+    }
+  }
+
+  begin(post){
+    post.active=true;
+    this.squad(post,this.size,post);
+    this.message(post.label+'開戰　擊破守軍');
+  }
+
+  summon(secret=false){
+    const end=this.area.id==='hanyuan',p=secret?this.relic:this.throne;
+    const strength=end?regions.filter(r=>r.id!==this.area.id&&!this.save.cleared.includes(r.id)).length:0;
+    const boss=this.spawn('boss',u(p.x),v(p.z),{hp:secret?220:end?300+strength*45:156,
+      damage:secret||end?19:15,armor:true,range:126,speed:104,specialScale:.68,ground:this.world.floor(p.x,p.z)});
+    boss.label=secret?'蝕月獸':this.area.boss;
+    boss.secret=secret;
+    boss.cast=this.time+3;
+    if(secret)this.secret=boss;
+    else{this.boss=boss;this.started=true}
+    this.squad(p,6);
+    this.message(boss.label+'　現身');
+    this._emit('segment',{index:3});
+  }
+
+  curse(boss,p){
+    if(boss.hp<boss.maxHp*.52&&!boss.rage){
+      boss.rage=true;
+      boss.speed=155;
+      boss.damage+=4;
+      this.squad(point(boss),7);
+      this.message(boss.label+'　妖力暴走');
+    }
+    if(boss.cast>this.time||distance(point(boss),p)>13)return;
+    const type=boss.secret?'天罰':this.area.hazard;
+    const number=({火陣:3,錢雨:6,幻影:2,暗潮:1,軍令:2,天罰:5})[type];
+    boss.cast=this.time+(boss.rage?3.5:5);
+    if(type==='幻影'||type==='軍令')this.squad(point(boss),3);
+    for(let i=0;i<number;i++){
+      const angle=i*Math.PI*2/Math.max(1,number-1)+this.time;
+      const r=i?3.6:0,x=p.x+Math.sin(angle)*r,z=p.z+Math.cos(angle)*r;
+      this.hazards.push({x,z,radius:type==='暗潮'?4.2:type==='錢雨'?1.6:2.15,
+        until:this.time+1.35+i*.12,owner:boss});
+    }
+    this.message(type+'　跳躍或閃避');
+  }
+
+  objective(){
+    const p=point(this.hero);
+    const pending=this.posts.filter(f=>!f.taken);
+    if(pending.length)return pending.sort((a,b)=>distance(a,p)-distance(b,p))[0];
+    if(this.boss)return {...point(this.boss),label:this.boss.label};
+    return this.done?null:this.throne;
+  }
+
+  // The combat engine works on a flat plane. Reject hits through eaves and walls.
+  clear(a,b){
+    if(Math.abs((a.ground||0)-(b.ground||0))>1.9)return false;
+    const p=point(a),q=point(b);
+    p.y+=1;q.y+=1;
+    return this.world.visible(p,q);
+  }
+  _hurtHero(e){
+    if(e.x!==undefined&&!this.clear(e,this.hero))return;
+    super._hurtHero(e);
+  }
+  _damageEnemy(e,damage,source,push){
+    if(!this.clear(e,this.hero))return;
+    const before=e.hp;
+    const bonus=1+.04*this.save.relics.length+(this.mounted?.18:0);
+    super._damageEnemy(e,Math.ceil(damage*bonus),source,push);
+    if(e.hp<before){
+      this.streak=this.time-this.lastHit>2.3?1:this.streak+1;
+      this.lastHit=this.time;
+    }
+  }
+
+  _advanceEnemies(dt){
+    const at=point(this.hero);
+    if(this.time>=this.routeAt){
+      this.routes.update(at);
+      this.routeAt=this.time+.33;
+      for(const e of this.enemies){
+        const next=this.routes.toward(point(e),at);
+        e.turn=next===at?null:next;
+      }
+    }
+    const reroute=[];
+    for(const e of this.enemies)if(e.turn&&e.action==='chase'){
+      reroute.push([e,point(e)]);
+      e.engaged=false;
+    }
+    super._advanceEnemies(dt);
+    for(const [e,here] of reroute){
+      if(e.action!=='chase')continue;
+      const d=distance(e.turn,here),step=Math.min(d,e.speed*dt/60);
+      e.facing=Math.atan2(e.turn.z-here.z,e.turn.x-here.x);
+      e.x=u(here.x+Math.cos(e.facing)*step);
+      e.y=v(here.z+Math.sin(e.facing)*step);
+      e.engaged=false;
+    }
+  }
+
+  // Project the simulation back onto the walkable geometry after each short step.
+  resolve(unit,old,dt){
+    const w=this.world,player=unit===this.hero;
+    w.move(old,X(unit.x)-old.x,Z(unit.y)-old.z);
+    moveTo(unit,old);
+    let floor=w.floor(old.x,old.z);
+    if(player&&w.roof&&old.y>0){
+      floor=Math.max(floor,w.roof(old.x,old.z,old.y+.46));
+      if(old.y>floor+.5){
+        this.falling=(this.falling||0)+24*dt;
+        floor=Math.max(floor,old.y-this.falling*dt);
+      }else this.falling=0;
+    }
+    unit.ground=floor;
+  }
+
+  ride(){
+    if(!['idle','run'].includes(this.hero.action)||this.climbing||this.hero.ground>1&&this.world.roof)return;
+    this.mounted=!this.mounted;
+    this.message(this.mounted?'踏風　騎乘中':'下馬');
+  }
+
+  step(dt,input){
+    if(this.state!=='play')return;
+    const h=this.hero,p=point(h),w=this.world;
+    if(input.jump&&this.mounted)this.mounted=false;
+    if(input.jump&&w.climb&&!this.climbing&&['idle','run'].includes(h.action)){
+      const facing=Math.hypot(input.x,input.y)>.1?Math.atan2(input.y,input.x):h.facing;
+      const target=w.climb(p,Math.cos(facing),Math.sin(facing));
+      if(target){h.facing=facing;this.climbing={from:p,target,t:0};h.invulnerable=1;this._emit('jump',{duration:.84})}
+    }
+    const old=new Map(this.enemies.map(e=>[e,point(e)]));
+    super.update(dt,this.climbing?{}:input);
+    if(this.climbing){
+      const c=this.climbing,to=c.target;
+      c.t=Math.min(1,c.t+dt/.84);
+      const a=c.t*c.t*(3-2*c.t),b=c.from;
+      moveTo(h,{x:b.x+(to.x-b.x)*a,z:b.z+(to.z-b.z)*a});
+      h.ground=b.y+(to.y-b.y)*a+Math.sin(c.t*Math.PI)*1.2;
+      if(c.t===1)this.climbing=null;
+    }else{
+      if(this.mounted&&h.action==='run'){
+        h.x+=1.25*(h.x-u(p.x));h.y+=1.25*(h.y-v(p.z));
+      }
+      this.resolve(h,p,dt);
+    }
+    for(const e of this.enemies)this.resolve(e,old.get(e),dt);
+    const at=point(h);
+    if(this.time-this.lastHit>2.3)this.streak=0;
+    const fallen=this.kills-(this.lastKills||0);
+    if(fallen){
+      this.lastKills=this.kills;
+      this.save.kills+=fallen;
+      h.hp=Math.min(h.maxHp,h.hp+fallen);
+      this._emit('save',{});
+    }
+    if(this.state!=='play')return;
+    for(const post of this.posts){
+      if(!post.active&&distance(at,post)<(this.area.id==='pingkang'?5:13))this.begin(post);
+      if(post.active&&!post.taken&&!this.enemies.some(e=>e.post===post)){
+        post.taken=true;
+        h.energy=100;
+        this.allies.push({...post,y:w.floor(post.x,post.z),cast:this.time});
+        this.message(post.label+'已收復　援軍抵達');
+      }
+    }
+    if(this.posts.every(f=>f.taken)&&!this.started&&distance(at,this.throne)<14)this.summon();
+    if(this.save.relics.length===regions.length&&!this.save.secret&&!this.secret&&!this.relic&&this.area.id==='market'){
+      this.relic={...this.near(...this.area.relic),label:'蝕月獸'};
+    }
+    if(this.relic&&distance(at,this.relic)<1.8){
+      if(!this.save.relics.includes(this.area.id))this.save.relics.push(this.area.id);
+      h.hp=h.maxHp;
+      this.message('月印入手　全隊傷害提升');
+      if(this.save.relics.length===regions.length&&!this.save.secret)this.summon(true);
+      this.relic=null;
+      this._emit('save',{});
+    }
+    for(const ally of this.allies){
+      const target=this.enemies.find(e=>distance(point(e),ally)<6&&e.hp>1);
+      if(target&&this.time>ally.cast){
+        ally.cast=this.time+1.6;
+        target.hp=Math.max(1,target.hp-4);
+        this.stagger(target,.35);
+        this._emit('aid',{ally,target:point(target)});
+      }
+    }
+    for(const e of this.enemies)if(e.role==='boss')this.curse(e,at);
+    this.hazards=this.hazards.filter(zone=>{
+      if(zone.owner.hp<=0)return false;
+      if(zone.until>this.time)return true;
+      if(distance(at,zone)<zone.radius)this.hurtHero(zone.owner.damage,{ground:true});
+      this._emit('blast',{...zone});
+      return false;
+    });
+    if(this.boss?.hp===0){
+      this.done=true;
+      this.boss=null;
+      if(!this.save.cleared.includes(this.area.id))this.save.cleared.push(this.area.id);
+      this._emit('save',{});
+      this._emit('cleared',{});
+    }
+    if(this.secret?.hp===0){this.save.secret=true;this.secret=null;this.message('蝕月獸伏誅　月白流雲解鎖');this._emit('save',{})}
+    if(this.time>this.patrol){
+      this.patrol=this.time+16;
+      if(this.enemies.length<12){
+        const a=h.facing+this._rand()-.5;
+        this.squad(this.near(at.x+Math.cos(a)*9,at.z+Math.sin(a)*9),this.done?12:7);
+        this.message('妖兵來襲');
+      }
+    }
+  }
+}

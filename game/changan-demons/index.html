@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#100e1b">
+<title>長安鎮妖錄｜天寶元年</title>
+<meta name="description" content="血月壓城，四名鎮妖使奔走於唐代長安六境。騎馬穿街、奪旗破陣，迎戰六位妖王。">
+<link rel="stylesheet" href="./style.css">
+<script type="importmap">{"imports":{"three":"../lib/three.module.js","three/addons/":"../lib/addons/"}}</script>
+</head>
+<body>
+<canvas id="field"></canvas>
+<section id="cover">
+  <div class="opening">
+    <small>大唐　天寶元年</small>
+    <h1>長安鎮妖錄</h1>
+    <div class="en">GUARDIANS OF CHANG’AN</div>
+    <p>血月當空，六道封印一夜盡碎。<br>天明之前，誰能守住長安？</p>
+    <button id="start" class="gold">踏入長安</button>
+    <button data-menu="places">選擇戰場</button>
+    <button data-menu="heroes">鎮妖使</button>
+    <button data-menu="book">異聞錄</button>
+    <div id="resume"></div>
+  </div>
+  <a href="/games/">‹　遊戲大廳</a>
+</section>
+<section id="hud" hidden>
+  <div class="vitals"><b id="name"></b><span id="weapon"></span>
+    <div class="bar"><i id="hp"></i></div><div class="bar power"><i id="energy"></i></div>
+    <div id="skill"></div>
+  </div>
+  <div id="boss" hidden><b></b><div class="bar"><i></i></div></div>
+  <div class="corner">
+    <button id="map" data-menu="places" aria-label="戰場與地圖"><canvas id="radar" width="320" height="320"></canvas></button>
+    <div id="area"></div><span id="task"></span>
+  </div>
+  <div id="stack"><strong id="hits"></strong><small id="combo"></small></div>
+  <div id="tally"><strong id="kills"></strong> 擊破</div>
+  <div id="toast" role="status"></div>
+  <div id="ultimate"></div>
+  <div id="target"></div>
+  <nav><button data-menu="heroes">換將 <kbd>1–4</kbd></button><button data-menu="places">戰場 <kbd>M</kbd></button><button data-menu="help">暫停 <kbd>Esc</kbd></button></nav>
+  <div id="hint">WASD 移動　拖曳轉向　J 連擊　K 重擊　L 絕技　Shift 閃避　空白 跳躍　R 騎乘</div>
+  <div id="touch">
+    <div id="stick"><i></i></div>
+    <button data-do="ride">馬</button><button data-do="jump">躍</button>
+    <button data-do="dodge">閃</button><button data-do="heavy">重</button>
+    <button data-do="attack">攻</button><button data-do="special">絕</button>
+  </div>
+</section>
+<section id="menu" hidden>
+  <div class="panel">
+    <button id="close" aria-label="關閉">×</button>
+    <small id="eyebrow"></small><h2 id="heading"></h2>
+    <div id="content"></div>
+  </div>
+</section>
+<section id="wait" hidden><div><h2 id="loading"></h2><p id="lore"></p><div class="loading"></div></div></section>
+<script type="module" src="./main.js"></script>
+</body>
+</html>
