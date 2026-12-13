@@ -3,23 +3,22 @@ import { BODY, MONO } from '../typography.mjs';
 const clamp=t=>Math.max(0,Math.min(1,t));
 const smooth=t=>t*t*(3-2*t);
 export function ignition() {
-  return {seat:0,key:0,power:0,ready:0,released:false,yaw:0,pitch:0};
+  return {seat:0,key:0,power:0,ready:0,yaw:0,pitch:0};
 }
-export function advanceIgnition(s,dt,forward,interact) {
+// 登艙後依序播完入座、授權及啟動。
+export function advanceIgnition(s,dt) {
   if(s.seat<1) {
-    s.seat=clamp(s.seat+dt*(forward || interact?1/1.85:0));
-    if(s.seat===1){s.released=!interact;return 'seated';}
+    s.seat=clamp(s.seat+dt/1.65);
+    if(s.seat===1)return 'seated';
   } else if(s.key<1) {
-    if(!interact)s.released=true;
-    if(s.released)s.key=clamp(s.key+dt*(interact?1.12:-.4));
-    if(s.key===1){s.released=!forward;return 'key';}
+    s.key=clamp(s.key+dt*1.3);
+    if(s.key===1)return 'key';
   } else if(s.power<1) {
-    if(!forward)s.released=true;
-    if(s.released&&forward)s.power=clamp(s.power+dt*.63);
+    s.power=clamp(s.power+dt*.84);
     if(s.power===1)return 'power';
   } else {
     s.ready+=dt;
-    if(s.ready>1.42)return 'launch';
+    if(s.ready>.88)return 'launch';
   }
 }
 export function ignitionView(s,F,camera,controls) {
@@ -90,9 +89,7 @@ export function drawIgnition(hud,s,touch) {
       label(name,px,H*.622,17,charge===1?cyan:'#a1afbe');
     }
   }
-  const key=touch?'互動':'E',move=touch?'左側搖桿向前推':'按住 W';
-  const text=!seated?move+'　進入駕駛座':!authorized?(s.released?'按住 '+key+'　轉動金鑰':'放開 '+key+'　插入金鑰')
-    :live?'系統就緒　／　解除固定':s.released?move+'　啟動蒼焰':'放開前進鍵　接通電源';
+  const text=!seated?'進入駕駛座':!authorized?'驗證啟動金鑰':live?'系統就緒　／　解除固定':'蒼焰啟動中';
   const y=H*(seated?.804:.69);
   x.fillStyle='rgba(3,15,23,.88)';x.fillRect(-w/2,y-23*unit,w,46*unit);
   label(text,0,y,21,live?cyan:white,BODY,w-16);

@@ -11,20 +11,19 @@ const lamp=[.14,.62,.63],amber=[1.1,.38,.042],blue=[.13,.25,.32],ivory=[.76,.81,
 const clamp=THREE.MathUtils.clamp;
 const V=(x,y,z)=>new THREE.Vector3(x,y,z);
 
-export function railMotion(state,dt,throttle) {
+export function railMotion(state,dt) {
   const train=state.train;
   if(!train||train.docked)return;
-  const before=train.x;
-  train.speed=clamp(train.speed+dt*(throttle?3.7:-7.5),0,13);
-  // 東站的止衝擋前自動減速；中途是否停車仍由玩家決定。
-  train.speed=Math.min(train.speed,Math.sqrt(15*(end-before)));
-  train.x=Math.min(end,before+train.speed*dt);
-  if(!state.trainRescue&&Math.abs(train.x-stop)<=6.6&&train.speed===0){
-    state.trainRescue=true;
-    return 'rescue';
-  }
-  if(train.x>=end){train.speed=0;train.docked=true;return 'dock';}
-  if(before<=stop+6.6&&train.x>stop+6.6&&!state.trainRescue)return 'miss';
+  // 已經越過中途站的舊存檔繼續往東，避免把玩家拉回去。
+  const pickup=!state.trainRescue&&train.x<=stop;
+  const target=pickup?stop:end;
+  train.speed=Math.min(train.speed+dt*7,20,Math.sqrt(24*(target-train.x)));
+  train.x=Math.min(target,train.x+train.speed*dt);
+  if(train.x<target)return;
+  train.speed=0;
+  if(pickup){state.trainRescue=true;return 'rescue';}
+  train.docked=true;
+  return 'dock';
 }
 
 export function buildNightTrain(scene,M,solid,mats){
@@ -117,17 +116,15 @@ export function buildNightTrain(scene,M,solid,mats){
       G.player.pos.set(start,y,track);G.player.vel.setScalar(0);
       G.player.crouchK=0;G.player.moveK=G.player.sprintK=0;
       G.player.eyeH=1.62;G.player.frozen=true;G.player.yaw=Math.PI/2;G.player.pitch=0;
-      G.hud.say('站務員','綠燈那裡有人！看著黃色煞車線，鬆開就能停。',4,true);
+      G.hud.say('站務員','我來開車。中途接兩個人，東站下車！',4,true);
     }
     position(s);
   }
-  function drive(G,dt,input){
+  function drive(G,dt){
     const p=G.player,s=G.journeyState,t=s.train;
     if(!t||t.docked)return !!t?.docked;
     if(G.scout?.active){G.scout.return();return false;}
-    const keys=input.keys;
-    const throttle=!boarding&&(G.railInput?.my>.25||keys.has('KeyW')||keys.has('KeyE')||keys.has('Tlock'));
-    const event=railMotion(s,dt,throttle);
+    const event=boarding?null:railMotion(s,dt);
     p.frozen=!t.docked;p.pos.set(t.x,y,track);p.vel.setScalar(0);
     if(G.railInput) {
       p.yaw=clamp(p.yaw-(G.railInput.lookX||0),.11,Math.PI-.11);
@@ -138,30 +135,21 @@ export function buildNightTrain(scene,M,solid,mats){
       if(crew.length)boarding=.01;
       G.audio.door(p.pos);G.hud.say('避難乘客','我們是北區車庫的夜班。到了東站，讓我們先去替你開路！',4,true);
       G.saveJourney();
-    }else if(event==='miss')G.hud.say('站務員','錯過月台了。先去東站，我安排另一班車。',3,true);
-    else if(event==='dock'){
+    }else if(event==='dock'){
       G.audio.vehicleStop?.('rescue-rail');G.audio.door(p.pos);G.shake(.1);position(s);
       p.yaw=0;p.pitch=0;G.hud.prompt=null;
       G.hud.say('站務員','綠燈亮了，下車！東口被倒下的鋼梁擋住了，從舊車廂穿過去。',4,true);
       return true;
     }
     position(s);
-    const dist=stop-t.x,coast=t.speed*t.speed/15;
-    const key=input.touch?.on?'按住行駛':'按住 W';
-    const approaching=!s.trainRescue&&dist>=-6.6;
-    const braking=approaching&&dist-coast<4.3;
-    const cue=boarding?'乘客上車中':!approaching?key+' 往東站':
-      braking?'現在放開，煞停接人':key+'，黃燈時放開煞停';
-    // 顯示現在位置和依慣性滑行的預計停車點，避免用倒數決定是否救得到人。
+    const approaching=!s.trainRescue&&t.x<=stop;
     const panel=G.hud.rail??={};
     panel.progress=(t.x-start)/(end-start);
-    panel.rest=Math.min(1,(t.x+coast-start)/(end-start));
-    panel.zone=(stop-start)/(end-start);panel.radius=6.6/(end-start);
-    panel.speed=Math.round(t.speed*3.6);panel.braking=braking;
-    panel.status=boarding?'開門接應':approaching?'救援月台':s.trainRescue?'東站・已接應 2 人':'東站';
+    panel.speed=Math.round(t.speed*3.6);
+    panel.status=boarding?'接應乘客':approaching?'中途月台':'東站';
     panel.distance=boarding?0:Math.max(0,Math.round((approaching?stop:end)-t.x));
-    panel.instruction=cue;
-    G.hud.prompt=cue;
+    panel.instruction=boarding?'乘客上車中':approaching?'檢修車行駛中':'準備下車';
+    G.hud.prompt=null;
     G.hud.obj=null;
     return false;
   }

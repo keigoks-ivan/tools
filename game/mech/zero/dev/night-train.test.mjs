@@ -11,11 +11,11 @@ import { ENCOUNTERS } from '../script.js';
 const fresh=()=>({train:{x:-102,speed:0,docked:false}});
 const route=ENCOUNTERS.find(e=>e.id==='C3');
 
-test('coasting reaches the rescue platform at 20, 30, 60 and 120 Hz and stopping a second time cannot duplicate the rescue',()=>{
+test('automatic transfer reaches the rescue platform at 20, 30, 60 and 120 Hz and stopping a second time cannot duplicate the rescue',()=>{
   for(const fps of [20,30,60,120]){
     const s=fresh(),events=[];
     for(let i=0;i<fps*23;i++){
-      const event=railMotion(s,1/fps,s.train.x< -29||s.trainRescue&&i>fps*11);
+      const event=railMotion(s,1/fps);
       if(event)events.push(event);
       if(event==='rescue'){
         assert(Math.abs(s.train.x+18)<1);
@@ -27,15 +27,14 @@ test('coasting reaches the rescue platform at 20, 30, 60 and 120 Hz and stopping
   }
 });
 
-test('the train stays put without controls and can skip the platform without losing the east exit',()=>{
+test('past the pickup, an old save continues east without retracing the route',()=>{
   const s=fresh(),events=[];
-  for(let i=0;i<600;i++)railMotion(s,1/30,false);
-  assert.deepEqual(s,fresh());
-  for(let i=0;i<600;i++){
-    const event=railMotion(s,1/30,true);
+  s.train.x=-5;
+  for(let i=0;i<300;i++){
+    const event=railMotion(s,1/30);
     if(event)events.push(event);
   }
-  assert.deepEqual(events,['miss','dock']);
+  assert.deepEqual(events,['dock']);
   assert.equal(!!s.trainRescue,false);
 });
 
@@ -55,10 +54,10 @@ test('street collision remains continuous across the tunnel except for the two p
   assert(!belowStreet(-18,-7,-101));
 });
 
-test('touch drive, reload at the rescue stop and exit on foot through the actual C3 operation',()=>{
+test('hands-free transfer, reload at the rescue stop and exit on foot through the actual C3 operation',()=>{
   const solid=new Solid(),scene=new THREE.Scene(),player=new Pilot(solid);
   const train=buildNightTrain(scene,{lights:[]},solid,{});
-  const input={touch:{on:true},keys:new Set(['Tlock'])},say=()=>{};
+  const input={touch:{on:true},keys:new Set()},say=()=>{};
   let cp;
   const G={player,journeyState:{railSupply:true},map:{journey:{train,act:train.act}},
     saveJourney(){cp=structuredClone(G.journeyState);},audio:{door:say},hud:{say},routeObj:()=>({}),shake:say};
@@ -67,16 +66,15 @@ test('touch drive, reload at the rescue stop and exit on foot through the actual
   G.journeyState.trail={id:'C3',next:step};
   let op=createFootOperation(route,G,input);
   for(let i=0;i<360&&!cp;i++){
-    if(G.journeyState.train.x>=-29)input.keys.clear();
     op.update(1/30);
   }
-  assert.match(G.hud.prompt,/按住行駛/);
+  assert.equal(G.hud.prompt,null);
   assert(player.frozen&&cp.trainRescue);
   assert.equal(cp.trail.next,step);
   player.reset(player.pos.clone(),player.yaw);
   G.journeyState=cp;train.reset(G,1,new Set());
   op=createFootOperation(route,G,input);
-  G.railInput={my:1,lookX:0,lookY:0};
+  G.railInput={my:0,lookX:0,lookY:0};
   for(let i=0;i<360&&op.task.index===step;i++)op.update(1/30);
   assert.equal(op.task.index,step+1);
   assert(!player.frozen);

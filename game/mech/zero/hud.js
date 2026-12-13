@@ -149,7 +149,7 @@ export class HUD {
   _rail(W,H) {
     const x=this.x,p=this.rail,compact=H<500||W<680;
     const w=Math.min(492,W-(compact?96:172)),h=compact?84:100;
-    const speedWidth=compact?70:94, track=w-32,accent=p.braking?AM:CY;
+    const speedWidth=compact?70:94, track=w-32,accent=CY;
     x.save();x.translate(Math.min((W-w)/2,Math.max(10,W-w-86)),compact?10:22);
     x.fillStyle='rgba(5,17,24,.90)';x.fillRect(0,0,w,h);
     x.fillStyle=accent;x.fillRect(0,0,3,h);
@@ -160,12 +160,10 @@ export class HUD {
     x.fillStyle='#35515d';x.fillRect(speedWidth,12,1,h*.54);
     x.textAlign='left';x.fillStyle=accent;x.font='600 '+(compact?14:16)+'px '+BODY;
     x.fillText(p.status+'  ·  '+p.distance+' m',speedWidth+14,h*.22,w-speedWidth-28);
-    x.font='700 '+(compact?17:21)+'px '+BODY;x.fillStyle=p.braking?'#ffc15c':'#f3fbff';
+    x.font='700 '+(compact?17:21)+'px '+BODY;x.fillStyle='#f3fbff';
     x.fillText(p.instruction,speedWidth+14,h*.5,w-speedWidth-28);
     x.translate(16,h-17);x.fillStyle='#2a464f';x.fillRect(0,-2,track,4);
-    x.fillStyle='#27d596';x.fillRect((p.zone-p.radius)*track,-6,2*p.radius*track,12);
     x.fillStyle=CY;x.fillRect(0,-2,track*p.progress,4);
-    x.fillStyle=AM;x.fillRect(p.rest*track-1.5,-8,3,16);
     x.fillStyle='#f8fbfa';x.beginPath();x.arc(p.progress*track,0,5,0,Math.PI*2);x.fill();
     x.restore();
   }

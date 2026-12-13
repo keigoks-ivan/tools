@@ -9,23 +9,37 @@ export function createFootOperation(E, G, input) {
   const state = G.journeyState;
   const spec = E.operation;
   const steps = spec.steps(G);
-  let index = 0, hold = 0, route, selected, preview;
+  let index = 0, route, selected, preview;
   const resume = state.trail;
   if (resume?.id === E.id && Number.isInteger(resume.next) && resume.next>0 && resume.next<steps.length && steps[resume.next-1].checkpoint) index=resume.next;
-  const target=G.equipment?.workIndex(state,E.id,steps)??-1;
+  // 舊版只有完成現場互動後才寫入 work。保留已選的路線，接回原步驟。
+  const pending=state.work?.encounter===E.id?state.work:null;
+  const target=pending?steps.findIndex(step=>step.label===pending.label):-1;
   if(target>=0)index=target;
+  else if(pending)delete state.work;
   const task = { time: 0, get index() { return index; }, get point() { return steps[index]?.at; } };
   const touch = input.touch?.on;
   function advance(step) {
-    if(G.equipment?.begin(E,step,selected,choice=>{selected=choice;commit(step);}))return;
-    commit(step);
-  }
-  function commit(step) {
+    // 現場設備與救援動畫隨主線推進。
+    if(E.id==='A'&&index===0)state.reliefVented=true;
+    if(E.id==='D1')state.reliefTow=true;
+    if(E.id==='D2')state.reliefRail=true;
+    if(E.id==='D3'&&index===1)state.reliefCargo=true;
+    if(E.id==='H2'&&index===steps.length-1)state.tracePatient=62;
+    switch(step.event){
+      case 'dispatch':state.reliefConvoy=true;break;
+      case 'clinic':state.traceSlip='K42';break;
+      case 'record':state.traceTape=true;break;
+      case 'nurseCall':state.traceRescued=11;break;
+      case 'stretcher':state.traceLanes=true;break;
+      case 'split':state.traceRiders??=state.ambulance?4:2;break;
+      case 'storeGate':state.traceLift=true;break;
+    }
     if (step.event==='radio'||step.event==='record') G.audio.radio('in');
     else if (step.use) G.audio.door(v(step.at));
     if (step.event) journey.act(step.event, G);
     if (step.say && !(E.id==='A'&&state.householdActive)) G.hud.say(...step.say, 3.2, true);
-    index++; hold = 0; route = null;
+    index++; route = null;
     if (step.checkpoint) {
       state.trail={id:E.id,next:index};
       G.saveJourney();
@@ -45,7 +59,11 @@ export function createFootOperation(E, G, input) {
       task.time += dt;
       const p = G.player.pos, step = steps[index];
       if (!step || G.player.dead) return;
-      if(state.work?.encounter===E.id&&index===target){
+      if(pending&&index===target){
+        selected=pending.selected;
+        if(pending.result?.flags)Object.assign(state,pending.result.flags);
+        delete state.work;
+        if(step.use)journey.operate(step.event,1);
         advance(step);
         return;
       }
@@ -108,13 +126,11 @@ export function createFootOperation(E, G, input) {
         }
       }
       if (step.item) G.hud.pins.push({ p: items[step.item].pin, h: .15 });
-      if (!inside(p, step.at, step.r)) { if(hold) journey.operate(step.event,0); hold = 0; return; }
+      if (!inside(p, step.at, step.r)) return;
       if (step.use) {
-        hold = interact ? hold + dt : 0;
-        const duration = step.use;
-        journey.operate(step.event,Math.min(1,hold/duration));
-        G.hud.prompt = (touch ? '按住互動' : '按住 E') + '　' + step.label + ' ' + Math.min(100, Math.floor(hold / duration * 100)) + '%';
-        if (hold < duration) return;
+        G.hud.prompt = (touch ? '點互動' : '按 E') + '　' + step.label;
+        if (!interact&&!input.pressed?.('KeyE')&&!input.pressed?.('Tlock')) return;
+        journey.operate(step.event,1);
         G.hud.prompt = null;
       }
       advance(step);

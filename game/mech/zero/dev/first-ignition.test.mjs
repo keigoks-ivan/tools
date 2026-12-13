@@ -6,26 +6,16 @@ import { openServiceStairs, belowStreet } from '../service-levels.mjs';
 import { createPursuit } from '../hound-chase.mjs';
 import { createDiversion } from '../freight-diversion.mjs';
 
-test('a held boarding command cannot also authorize or start the mech',()=>{
-  const s=ignition(),events=[];
-  const step=(forward,interact,n=120)=>{
-    for(let i=0;i<n;i++){
-      const event=advanceIgnition(s,1/60,forward,interact);
+test('登艙後自動授權和啟動，不再要求額外按鍵',()=>{
+  for(const fps of [20,30,60,120]){
+    const s=ignition(),events=[];
+    for(let i=0;i<fps*5;i++){
+      const event=advanceIgnition(s,1/fps);
       if(event)events.push(event);
+      if(event==='launch')break;
     }
-  };
-  step(true,true,240);
-  assert.deepEqual(events,['seated']);
-  assert.equal(s.key,0);
-  step(true,false,1);
-  step(true,true,120);
-  assert.deepEqual(events,['seated','key']);
-  assert.equal(s.power,0);
-  step(false,false,1);
-  step(true,false);
-  assert.deepEqual(events,['seated','key','power']);
-  step(false,false,62);
-  assert.equal(events.at(-1),'launch');
+    assert.deepEqual(events,['seated','key','power','launch']);
+  }
 });
 
 test('terrain opens over the four staircases and retains the street on both sides',()=>{
