@@ -1,5 +1,5 @@
 import {guest,palette} from './data.js?v=18';
-import {HairGL,domeTris} from './hair-gl.js?v=18';
+import {HairGL,domeTris} from './hair-gl.js?v=20';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
 const css=(c,m=1)=>`rgb(${c.map(v=>Math.round(clamp(v*m,0,255))).join(',')})`;
@@ -120,6 +120,14 @@ function ribbon(ctx,s,nodes=s.nodes,alpha=1){if(nodes.length<2)return;const pts=
    ctx.save();ctx.translate(a.x,a.y);ctx.rotate(Math.atan2(dy,dx)-Math.PI/2);
    ctx.drawImage(tile,0,t*510,24,Math.max(1,512*count/(len-1)), -width/2,-.6,width,length+1.2);ctx.restore();
   }ctx.restore();
+ }
+ // Fine contour filaments also follow the sampled path on Canvas-only devices.
+ if(s.id%3===0){
+  ctx.lineWidth=.65;
+  for(const edge of [left,right]){
+   ctx.globalAlpha=alpha*.24;ctx.strokeStyle=edge===left?'#fff0ce':'#412037';
+   ctx.beginPath();for(const p of edge)ctx.lineTo(p.x,p.y);ctx.stroke();
+  }
  }
  ctx.globalAlpha=1;
 }
@@ -268,7 +276,7 @@ export class HairSystem{
    out.push({s:{width:12,bang:true},nodes});
   }
   // 最底下先鋪一片圓頂（上緣照頭形、下緣是髮際線），頭頂不會有尖角或階梯
-  const top=[[104,266]];for(let i=0;i<=24;i++){const a=Math.PI*(1.06-1.12*i/24);top.push([195+93*Math.cos(a),232-116*Math.sin(a)])}top.push([286,266]);
+  const top=[[104,266]];for(let i=0;i<=24;i++){const a=Math.PI*(1.06-1.12*i/24);top.push([195+93*Math.cos(a),232-120*Math.sin(a)])}top.push([286,266]);
   out.unshift({tris:domeTris(top,line,cl,cr)});
   return out;
  }

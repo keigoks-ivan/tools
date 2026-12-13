@@ -17,3 +17,5 @@ Same production specification, with this character replacement: light peach skin
 ## 2026-09-29 檔案格式
 
 為了加快開啟速度，上面的 PNG 全部轉成 WebP（同名 `.webp`，總量 13.3 MB → 1.3 MB）；`cover.png` 維持 PNG（遊戲入口頁在用）。
+
+2026-12-13 · rose-room.jpg — original built-in ImageGen background for Little Salon. Pastel gouache salon with flower window, illuminated gold arch mirror and perfume shelves, no characters. JPEG export.
