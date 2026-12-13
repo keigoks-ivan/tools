@@ -33,8 +33,11 @@ export function createPursuit(root,diversion) {
     const h=G.hound,p=G.player.pos,pos=h.root.position;
     t+=dt;
     const yard=done.has('J2')||p.z<25,bridge=!yard&&p.x<-.3;
-    const decoy=G.journeyState.ambulance&&!yard&&t<5;
+    const dark=yard&&G.journeyState.relayOff;
+    const decoy=!yard&&(G.journeyState.ambulance&&t<5||G.journeyState.beacon&&!done.has('J4'));
+    if((dark||decoy)&&charge){marker.visible=false;charge=0;delay=2.7;}
     if(bridge)goal.set(decoy?-6:clamp(p.x+G.player.vel.x*.28,-32,2),8.1,54.8);
+    else if(dark)goal.set(37,20,-25);
     else if(yard)goal.set(clamp(p.x+7,16,44),p.x<14?13:4,1);
     else goal.set(9.8,11,p.z+6);
     goal.y+=.6*Math.sin(t*1.7);
@@ -50,7 +53,7 @@ export function createPursuit(root,diversion) {
       thrust:.58+.18*Math.sin(t*2),lookAt:G.playerEye,aim:null,lean:.06});
     eye.copy(pos);eye.y+=9.4;
     const cover=G.solid.ceilAt(p.x,p.z,p.y+1.35)<p.y+6;
-    const exposed=!decoy&&!cover&&p.y>=0&&p.distanceToSquared(pos)<46*46&&G.solid.sees(eye,G.playerEye);
+    const exposed=!dark&&!decoy&&!cover&&p.y>=0&&p.distanceToSquared(pos)<46*46&&G.solid.sees(eye,G.playerEye);
     hidden=exposed?0:hidden+dt;
     if(!seen&&decoy){seen=true;G.hud.say('救護隊','我們把探照燈引開，現在過橋！',3,true);}
     if(hidden>1.4&&focus){focus=false;G.hud.note('已脫離獵犬視線','#94ecc2');}

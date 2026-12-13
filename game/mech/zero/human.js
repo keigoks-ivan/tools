@@ -633,6 +633,7 @@ export class Soldier {
     // 遠處保留雙手握槍，省略腳掌接地與手指細節。
     if (this.weapon) this._placeWeapon(dt, far);
     else if(!far && this.traverse)this._braceHand();
+    else if(!far && this.evacuee)this._freeArms();
     if (far) return;
     // ---- 頭看向瞄準方向
     const gaze = this.bodyYaw + clamp(wrap(this.aimYaw-this.bodyYaw)+this.glanceK,-1.65,1.65);
@@ -1011,7 +1012,8 @@ export class Soldier {
       * (1-THREE.MathUtils.smoothstep(uneven,.015,.09));
     const locomotion = THREE.MathUtils.smoothstep(forward,.82,.99)
       * THREE.MathUtils.smoothstep(speed,.32,1.1)*(1-this.crouch);
-    this.captureGait = damp(this.captureGait,locomotion*level,12,dt);
+    // 疏散者需在狹窄室內跟隨拐彎，腳掌只在離地時跟隨動捕，接地全程鎖定。
+    this.captureGait = this.evacuee?0:damp(this.captureGait,locomotion*level,12,dt);
     // Keep contact samples warm, but skip both leg solves on a settled, level stride.
     if (this.captureGait>.999 && locomotion*level>.999) {
       this.captureGait = 1;
@@ -1091,6 +1093,25 @@ export class Soldier {
       setW(foot,footState.rotation);
       const touch = footState.planted ? 1 : 1-Math.sin(Math.PI*footState.progress);
       B[side+'ToeBase'].quaternion.slerp(this.cal.toes[side],touch);
+    }
+  }
+
+  // 沿用動捕的擺臂時序與彎肘角度，僅限縮超出身形的外張和侵入雨衣的軌跡。
+  // 胸骨的局部空間會隨轉身、坡度和蹲姿變化，不需要為每種姿勢重算世界軸。
+  _freeArms(){
+    const B=this.B,chest=B.Spine2;
+    for(const side of SIDES) {
+      const sign=side==='Left'?1:-1;
+      const arm=B[side+'Arm'],elbow=B[side+'ForeArm'],hand=B[side+'Hand'];
+      const e=chest.worldToLocal(elbow.getWorldPosition(rightPole));
+      const reach=clamp(Math.abs(e.z)*.045,0,1);
+      e.x=sign*clamp(e.x*sign,26.4-reach*2,28.5+reach);
+      aimChild(arm,elbow,chest.localToWorld(e));
+      const w=chest.worldToLocal(hand.getWorldPosition(leftPole));
+      const front=THREE.MathUtils.smoothstep(w.z,17,34);
+      const outer=lerp(29,24,front);
+      w.x=sign*clamp(w.x*sign,26.8-8*front,outer);
+      aimChild(elbow,hand,chest.localToWorld(w));
     }
   }
 

@@ -72,7 +72,8 @@ function play(ids,chapter,start,opts={}) {
     const op=e.operation&&createFootOperation(e,G,input);
     for(const [index,step]of steps.entries()) {
       if(!step.auto)walk([...(step.via||[]),step.at],id);
-      for(let i=0;i<260&&index===op.task.index;i++){
+      const frames=id==='C3'&&step.auto?20/dt:260;
+      for(let i=0;i<frames&&index===op.task.index;i++){
         map.journey.update(dt,G,chapter,done);
         op.update(dt);
       }

@@ -101,33 +101,63 @@ function resident(kit,solid,parent,i) {
   for(let j=1;j<path.length;j++)
     marks.push(marks[j-1]+Math.hypot(path[j][0]-path[j-1][0],path[j][1]-path[j-1][1]));
   const end=marks.at(-1);
+  // 彎道提前收步。只在水平轉角內以短圓弧取代折線，不跨過樓梯上下緣。
+  const turns=new Map();
+  for(const j of [1,2,3,4,5,6,7,8,9,12,13,14]){
+    const [x,z]=path[j],a=path[j-1],b=path[j+1];
+    const before=marks[j]-marks[j-1],after=marks[j+1]-marks[j];
+    const ux=(x-a[0])/before,uz=(z-a[1])/before,vx=(b[0]-x)/after,vz=(b[1]-z)/after;
+    if(ux*vx+uz*vz>.88)continue;
+    const r=Math.min(.49,before*.44,after*.44);
+    turns.set(j,{x,z,r,ux,uz,vx,vz});
+  }
   let distance=0,speed=0;
   function place(m) {
     let j=1;
     while(j<marks.length-1&&m>marks[j])j++;
     const t=(m-marks[j-1])/(marks[j]-marks[j-1]);
-    const a=path[j-1],b=path[j],x=a[0]+t*(b[0]-a[0]),z=a[1]+t*(b[1]-a[1]);
+    const a=path[j-1],b=path[j];
+    let x=a[0]+t*(b[0]-a[0]),z=a[1]+t*(b[1]-a[1]);
+    const k=t<.5?j-1:j,turn=turns.get(k);
+    if(turn&&Math.abs(m-marks[k])<turn.r) {
+      const q=.5+(m-marks[k])/(turn.r*2),u=(1-q)**2*turn.r,v=q*q*turn.r;
+      x=turn.x-turn.ux*u+turn.vx*v;
+      z=turn.z-turn.uz*u+turn.vz*v;
+    }
     actor.pos.set(x,solid.floorAt(x,z,j<=10?4.3:8.1),z);
     distance=m;
   }
   return {
     spawn(m){
       place(Number.isFinite(m)?Math.min(end,Math.max(0,m)):0);
-      actor.aimYaw=actor.bodyYaw=actor.yaw=distance===0?0:Math.PI;
+      // 讀取屋頂檢查點時延續當前路段，避免住戶原地轉半圈、從零速重新起跑。
+      const j=marks.findIndex(at=>at>distance);
+      const moving=distance>0&&j>0;
+      speed=moving?3.2:0;
+      actor.aimYaw=actor.bodyYaw=actor.yaw=moving?Math.atan2(path[j][0]-actor.pos.x,path[j][1]-actor.pos.z):0;
       actor.crouchT=actor.crouch=distance===0&&!i?.84:0;
     },
     move(dt,p,limit,time) {
       const x=actor.pos.x,z=actor.pos.z;
       // 在倒櫃、和室與門前排隊，玩家停下查看時兩人也不會重疊。
       const gap=(marks[limit]??end)-distance-(i&&limit>0&&limit<15?1.15:0);
-      const desired=Math.min(distance>marks[10]&&distance<marks[11]?2.83:3.68,Math.sqrt(Math.max(0,14*gap)));
+      let desired=Math.min(distance>marks[10]&&distance<marks[11]?2.83:4.08,Math.sqrt(Math.max(0,14*gap)));
+      for(const [j,turn]of turns) {
+        const ahead=marks[j]-distance;
+        if(ahead< -turn.r)continue;
+        if(ahead<1.35)desired=Math.min(desired,Math.sqrt(7.95+14*Math.max(0,ahead-turn.r)));
+        break;
+      }
       speed+=Math.max(-10*dt,Math.min(7*dt,desired-speed));
       if(gap>0)place(distance+Math.min(gap,speed*dt));
       actor.vel.set(actor.pos.x-x,0,actor.pos.z-z).multiplyScalar(1/Math.max(.001,dt));
       const walking=actor.vel.lengthSq()>.02;
       actor.mode=speed>2?'run':'patrol';
       actor.crouchT=(!i&&limit===0||i&&distance===end)?.89:0;
-      actor.yaw=actor.aimYaw=walking?Math.atan2(actor.vel.x,actor.vel.z):distance===end?(i?-1.04:.46):Math.atan2(p.x-x,p.z-z);
+      const yaw=walking?Math.atan2(actor.vel.x,actor.vel.z):distance===end?(i?-1.04:.46):Math.atan2(p.x-x,p.z-z);
+      const delta=yaw-actor.aimYaw;
+      actor.aimYaw+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-dt*(walking?19:6)));
+      actor.yaw=actor.aimYaw;
       actor.nod=walking?0:Math.sin(time*3.8+i)*.28;
       actor.rest=!walking&&distance===end?.68:0;
       actor.update(dt);

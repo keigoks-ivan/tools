@@ -162,11 +162,15 @@ export function createFootOperation(E,G,input) {
         }
       }
       for(const [i,s] of crew.entries()) {
-        const previous=s.pos.clone(),x=task.pos[0]+i*.65,z=task.pos[1]-i*.7;
+        // 路線仍以任務實際位置為準，腳下位置略為滯後，讓隊員在直角和避難時有煞停空間。
+        const beforeX=s.pos.x,beforeZ=s.pos.z;
+        const mix=1-Math.exp(-dt*(blocked?17:11));
+        const x=beforeX+(task.pos[0]+i*.65-beforeX)*mix,z=beforeZ+(task.pos[1]-i*.7-beforeZ)*mix;
         s.pos.set(x,G.solid.floorAt(x,z,1),z);G.solid.pushOut(s.pos,.3,s.pos.y,s.pos.y+1.7,.45);
-        s.vel.copy(s.pos).sub(previous).multiplyScalar(1/Math.max(dt,.001));
+        s.vel.set(s.pos.x-beforeX,0,s.pos.z-beforeZ).multiplyScalar(1/Math.max(dt,.001));
         const walking=Math.hypot(s.vel.x,s.vel.z)>.2;
         s.crouchT=blocked?1:0;
+        s.mode=walking&&s.vel.lengthSq()>4?'run':'patrol';
         if(walking)s.yaw=s.aimYaw=Math.atan2(s.vel.x,s.vel.z);
         else if(blocked || p.distanceToSquared(s.pos)>4)s.aimYaw=Math.atan2(p.x-s.pos.x,p.z-s.pos.z);
         s.update(dt);G.hud.pins.push({p:s.pos,h:2});

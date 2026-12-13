@@ -461,7 +461,8 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
   // 室內空間：地板、天花板、四面牆（有門窗）、上方樓層量體
   const room = (x0, x1, z0, z1, o = {}) => {
     const h = o.h || H1, t = 0.3, wm = o.wall || 'plaster', ext = o.ext || wm;
-    b.deco(o.floor || 'tile', x0, x1, 0, 0.03, z0, z1, { skip: 'ny', dim: 0.8 });
+    if(o.stairwell) streetFloor(b,o.floor||'tile',x0,x1,z0,z1);
+    else b.deco(o.floor || 'tile', x0, x1, 0, 0.03, z0, z1, { skip: 'ny', dim: 0.8 });
     if (!o.open) b.block(o.ceil || 'plaster', x0 - t, x1 + t, h, h + 0.3, z0 - t, z1 + t, { dim: 0.75 });
     const D = o.doors || {}, Wn = o.windows || {};
     const ops = (side) => [...(D[side] || []).map(([c, w = 1.4]) => ({ a0: c - w / 2, a1: c + w / 2, y0: 0, y1: 2.3 })),
@@ -1061,7 +1062,7 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
   // 挖通原本的基座，兩端分別接上傳令所、商店貨梯口。
   keepRnd(() => {
     mass(-60, -36, -92, -50, 13, 'wall', 'w', { y0:3.7 });
-    room(-59.7,-36.3,-82,-50.3,{h:3.4,wall:'tile',ext:'concrete',doors:{w:[[-54.4,1.9]],n:[[-48.4,2.2]]},lights:false});
+    room(-59.7,-36.3,-82,-50.3,{stairwell:true,h:3.4,wall:'tile',ext:'concrete',doors:{w:[[-54.4,1.9]],n:[[-48.4,2.2]]},lights:false});
     b.block('concrete',-60,-36,0,3.7,-92,-82.3);
     b.block('concrete',-54.4,-51,0,3.4,-74,-50.3);
     b.block('concrete',-45,-36.3,0,3.4,-81,-64.4);

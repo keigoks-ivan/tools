@@ -73,7 +73,7 @@ export function createFootOperation(E, G, input) {
         }
       }
       if (step.auto) {
-        if (step.auto(G)) advance(step);
+        if (step.auto(G,dt,input)) advance(step);
         return;
       }
       if (step.alternate) {

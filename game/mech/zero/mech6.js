@@ -40,9 +40,31 @@ const BEAM_FS = `uniform float t, a, k; varying vec2 vUv; varying vec3 vN, vV;
     gl_FragColor = vec4(vec3(0.3, 1.6, 2.1) * (0.15 + f * f * 0.9) * band * fade * a * k, 1.0);
   }`;
 
+const cpOf = (W) => (W.cp ? { x: W.cp[0], z: W.cp[1], yaw: W.cp[2] } : { x: W.go[0], z: W.go[1], yaw: 0 });
+
+// 前傳的續玩沿用大破重來的落點。趕路時保留下一個目標，但不把玩家直接送進下一場戰鬥。
+export function sortieSave({ S, resumeSave, readSave, writeSave }) {
+  const { waves, restart, mission, demo } = S.MECH6;
+  if ((S.SAVE_KEY || 'zero') !== 'zero' || mission || demo) return null;
+  const saved = resumeSave && readSave('checkpoint');
+  let resume = null;
+  if (saved?.chapter === 6 && Number.isInteger(saved.wave) && waves[saved.wave]) {
+    const wave = saved.wave, gate = saved.gate === true && !!waves[wave].go;
+    let last = wave - Number(gate);
+    while (last >= 0 && !waves[last].go) last--;
+    resume = { wave, cp: last < 0 ? restart : cpOf(waves[last]), fled: saved.fled === true && !!waves[wave].boss?.flee };
+  }
+  return {
+    resume,
+    save(wave, gate, fled) { writeSave('checkpoint', { chapter: 6, wave, gate, fled }); },
+    win() { writeSave('clear', 1); writeSave('checkpoint', null); }
+  };
+}
+
 export async function startMech(X) {
   const { renderer, scene, camera, vScene, vCam, post, world, hero, audio, input, zhud, solid, D, fxl, G, S, $, pause, exit } = X;
   const M6 = { ...S.MECH6 };
+  const sortie = sortieSave(X);
   let mission = null;
   const sequel = S.SAVE_KEY === 'lastline';
   let scoredChoice;
@@ -238,7 +260,6 @@ export async function startMech(X) {
   // 市區：gate＝目前的目標點（上一波打完、這一波還沒開打）；cp＝大破時從哪裡重來；fled＝基地那台黑犬已經逃了
   let gate = null, cp = M6.restart, fled = false;
   const told = new Set(), flyers = [], pods = [];
-  const cpOf = (W) => (W.cp ? { x: W.cp[0], z: W.cp[1], yaw: W.cp[2] } : { x: W.go[0], z: W.go[1], yaw: 0 });
   const reached = (W) => Math.hypot(player.pos.x - W.go[0], player.pos.z - W.go[1]) < W.go[2];
   // 還沒輪到的劇情對白丟掉（戰鬥喊話留著）：打得快的時候，上一段的對白不會一路排到下一段、排到結尾
   const flushTalk = () => { const q = zhud.subQ; for (let i = q.length - 1; i >= 0; i--) if (!q[i].now) q.splice(i, 1); };
@@ -250,6 +271,7 @@ export async function startMech(X) {
     this.group++;
     wave = k; gate = null;
     if (W.go) cp = cpOf(W);
+    sortie?.save(wave, false, fled);
     mission?.onWave(k);
     if (!M6.demo || k !== 0) this.say(W.title, W.sub, 3.6, W.boss ? 'am' : 'cy');
     this.audio.ui('wave');
@@ -279,7 +301,7 @@ export async function startMech(X) {
     const W = M6.waves[k];
     gate = { k, W, x: W.go[0], z: W.go[1], t: 0 };
     wave = k;
-    if (!C.dead) scoreWave(k, false);
+    if (!C.dead) { scoreWave(k, false); sortie?.save(wave, true, fled); }
     if (told.has(k) || C.dead) return;   // 大破畫面中：重來之後才講
     told.add(k);
     flushTalk();
@@ -305,7 +327,7 @@ export async function startMech(X) {
     Object.defineProperty(C, 'def', { value: DEF });
     world.blocked = BLOCK;   // Combat 開場會把路障清掉（setRoute），這裡再封一次
     C.spawnGroup = spawnGroup;
-    C.canAdvance = () => !mission || mission.waveComplete;
+    C.canAdvance = () => mission ? mission.waveComplete : !C.dead;
     C.missionRetry = restart;
     const say = C.say.bind(C);
     C.say = (text, sub, t, color) => (text === 'STAGE CLEAR' || text === 'ALL CLEAR' ? say(M6.clear[0], M6.clear[1], 4, 'am') : say(text, sub, t, color));
@@ -338,6 +360,8 @@ export async function startMech(X) {
   function onEnd(ok) {
     if (mission) mission.onEnd(ok);
     if (!ok) { audio.music('fail'); if (!mission) setTimeout(restart, 3400); return; }   // 大破畫面由本篇 HUD 顯示（AP ZERO）
+    if (sortie && C.dead) return;
+    sortie?.win();
     ending = { t: 0 };
     if (M6.demo) {
       tpView = true; applyView();
@@ -481,7 +505,13 @@ export async function startMech(X) {
   let T = 0, boot = M6.demo ? 1 : 0, odV = 0, speedV = 0, flashV = 0, dangerV = 0;
   zhud.sub = null; zhud.subQ.length = 0;   // 上一章（駕駛艙）還沒播完的字幕不帶過來
   if (!M6.demo) zhud.title(M6.breakout ? M6.label : `第 ${M6.chapter || 6} 章　${M6.name}`, M6.en, 4.5);
-  for (const [w, t] of M6.start.lines) zhud.say(w, t, 3.6);
+  if (sortie?.resume) {
+    ({ wave, cp, fled } = sortie.resume);
+    place(cp); fight(wave); boot = 0.7;
+  } else {
+    if (sortie) X.writeSave('checkpoint', { chapter: 6 });
+    for (const [w, t] of M6.start.lines) zhud.say(w, t, 3.6);
+  }
   scoreWave(wave, false);
   $('fade').style.transition = 'opacity 1.2s'; $('fade').style.opacity = 0;
   const fwd = new THREE.Vector3(), foot = new THREE.Vector3(), tmp = new THREE.Vector3();
@@ -539,6 +569,7 @@ export async function startMech(X) {
     // 基地的黑犬打到剩四成：撤退（僚機留下來掩護）
     if (boss && boss.flee && !boss.fleeing && !boss.dead && !boss.dropping && boss.ap <= boss.apMax * boss.flee) {
       fled = true; flee(boss, M6.flee.path);
+      sortie?.save(wave, false, fled);
       for (const [w, t, now] of M6.flee.lines) zhud.say(w, t, 3.4, now);
     }
     // 市區的黑犬被打倒：逃生艙彈出去，剩下的僚機跟著撤

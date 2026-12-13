@@ -58,6 +58,11 @@ export class HUD {
     for (let i = this.dmg.length - 1; i >= 0; i--) {
       if ((this.dmg[i].t -= dt) <= 0) this.dmg.splice(i, 1);
     }
+    if(G.railInput&&this.rail&&!P.dead){
+      this._rail(W,H);this._subs(dt,W,H);this._banner(dt,W,H);
+      this.hit=Math.max(0,this.hit-dt);
+      return;
+    }
     if(G.ground?.occupied){this._orders(W,H,G);G.ground.draw(this,W,H);if(this.obj)this._objective(W,H,G);this._radar(W,H,G);this._subs(dt,W,H);this._banner(dt,W,H);this.hit=Math.max(0,this.hit-dt);return;}
     if (G.scout?.active) { this._scout(W, H, G); this.hit = Math.max(0, this.hit - dt); this._radar(W, H, G); this._subs(dt, W, H); this._banner(dt, W, H); return; }
     const reflex = vm.reflexReady && !P.dead && P.sprintK < .35;
@@ -139,6 +144,30 @@ export class HUD {
     G.ground?.draw(this,W,H);
     this._subs(dt, W, H);
     this._banner(dt, W, H);
+  }
+
+  _rail(W,H) {
+    const x=this.x,p=this.rail,compact=H<500||W<680;
+    const w=Math.min(492,W-(compact?96:172)),h=compact?84:100;
+    const speedWidth=compact?70:94, track=w-32,accent=p.braking?AM:CY;
+    x.save();x.translate(Math.min((W-w)/2,Math.max(10,W-w-86)),compact?10:22);
+    x.fillStyle='rgba(5,17,24,.90)';x.fillRect(0,0,w,h);
+    x.fillStyle=accent;x.fillRect(0,0,3,h);
+    x.textBaseline='middle';x.textAlign='center';
+    x.font='700 '+(compact?29:36)+'px '+DISPLAY;
+    x.fillStyle='#f4fcff';x.fillText(p.speed,speedWidth*.53,h*.28);
+    x.font='600 13px '+DISPLAY;x.fillStyle='#aec6cf';x.fillText('KM/H',speedWidth*.53,h*.54);
+    x.fillStyle='#35515d';x.fillRect(speedWidth,12,1,h*.54);
+    x.textAlign='left';x.fillStyle=accent;x.font='600 '+(compact?14:16)+'px '+BODY;
+    x.fillText(p.status+'  ·  '+p.distance+' m',speedWidth+14,h*.22,w-speedWidth-28);
+    x.font='700 '+(compact?17:21)+'px '+BODY;x.fillStyle=p.braking?'#ffc15c':'#f3fbff';
+    x.fillText(p.instruction,speedWidth+14,h*.5,w-speedWidth-28);
+    x.translate(16,h-17);x.fillStyle='#2a464f';x.fillRect(0,-2,track,4);
+    x.fillStyle='#27d596';x.fillRect((p.zone-p.radius)*track,-6,2*p.radius*track,12);
+    x.fillStyle=CY;x.fillRect(0,-2,track*p.progress,4);
+    x.fillStyle=AM;x.fillRect(p.rest*track-1.5,-8,3,16);
+    x.fillStyle='#f8fbfa';x.beginPath();x.arc(p.progress*track,0,5,0,Math.PI*2);x.fill();
+    x.restore();
   }
 
   _orders(W,H,G) {

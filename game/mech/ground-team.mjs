@@ -25,7 +25,7 @@ export class GroundTeam {
       const x=route.landing?LANDING.departure-25:-293,z=route.landing?s*2:-3+s*.6;
       person.pos.set(x,G.solid.ground(x,z),z);
       const path=crewPath(route.landing,s);
-      return {person,s,path,at:0,cool:.6,delay:0};
+      return {person,s,path,at:0,cool:.6,delay:0,pace:0};
     });
   }
   get arrived(){return this.people.every(a=>a.at>=a.path.length)&&!!this.route.fork;}
@@ -56,6 +56,8 @@ export class GroundTeam {
       }
       if(!route.landing&&!route.step){p.update(dt);continue;}
       member.delay+=dt;
+      // 平民通過中途路標時不插入一幀靜止，減少換腳及跨步相位重置。
+      if(!route.landing&&path[member.at]&&distance(p.pos,path[member.at])<.32)member.at++;
       const pt=path[member.at];
       const shelter=!route.landing&&!route.signal&&pt?.[0]>-249;
       const gate=route.landing&&!open&&pt?.[0]>40;
@@ -80,12 +82,23 @@ export class GroundTeam {
         else {
           const pace=route.landing?(route.fork?6.35:5.3):4.1;
           const catchUp=clamp((p.pos.distanceTo(G.player.pos)-5)/12,0,1);
-          p.vel.set(pt[0]-p.pos.x,0,pt[1]-p.pos.z).setLength(Math.min(d/dt,pace+(7-pace)*catchUp));
+          let speed=pace+(7-pace)*catchUp;
+          if(!route.landing){
+            const next=path[member.at+1];
+            const stop=!next||(!route.signal&&next[0]>-249);
+            const corner=next&&((next[0]-pt[0])*(pt[0]-p.pos.x)+(next[1]-pt[1])*(pt[1]-p.pos.z))<.78*d*Math.hypot(next[0]-pt[0],next[1]-pt[1]);
+            const ceiling=stop||corner?Math.sqrt((stop?0:3.6)+14*Math.max(.04,d-.32)):5;
+            const goal=Math.min(ceiling,pace+.9*catchUp);
+            member.pace+=clamp(goal-member.pace,-10*dt,7*dt);
+            speed=member.pace;
+          }
+          p.vel.set(pt[0]-p.pos.x,0,pt[1]-p.pos.z).setLength(Math.min(d/dt,speed));
           p.pos.addScaledVector(p.vel,dt);
           p.pos.y=G.solid.ground(p.pos.x,p.pos.z);
           p.yaw=Math.atan2(p.vel.x,p.vel.z);
         }
       }
+      if(!move)member.pace=0;
       p.aimYaw=p.yaw;p.mode=move?'run':'patrol';
       if(p.weapon){
         member.cool-=dt;

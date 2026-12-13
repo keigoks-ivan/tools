@@ -7,9 +7,11 @@ const levels = [
   { x0:-31,x1:-4,z0:20,z1:48,y:-4.2,stairs:[[-10,31,38],[-27,31,38]] },
   { x0:13,x1:63,z0:53,z1:104,y:-6,stairs:[[30,59,69],[17.6,59,69]] },
 ];
-const cuts=levels.flatMap(l=>l.stairs.map(([x,a,b])=>[x-1.15,x+1.15,a,b]));
+export const railLevel={x0:-115,x1:86,z0:-109,z1:-52,y:-5.6,stairs:[[-57,-67,-57],[-48.4,-80,-70]]};
+const floors=[...levels,railLevel];
+const cuts=floors.flatMap(l=>l.stairs.map(([x,a,b])=>[x-1.15,x+1.15,a,b]));
 export function belowStreet(x,y,z) {
-  return levels.some(l=>x>l.x0&&x<l.x1&&z>l.z0&&z<l.z1&&y>=l.y-.01&&y<0);
+  return floors.some(l=>x>l.x0&&x<l.x1&&z>l.z0&&z<l.z1&&y>=l.y-.01&&y<0);
 }
 function split(x0,x1,z0,z1,draw,holes=cuts) {
   for(const [l,r,a,b] of holes) {
@@ -21,6 +23,12 @@ function split(x0,x1,z0,z1,draw,holes=cuts) {
     return;
   }
   draw(x0,x1,z0,z1);
+}
+export function railCeiling(solid) {
+  const {x0,x1,z0,z1}=railLevel;
+  const panels=[];
+  split(x0,x1,z0,z1,(x0,x1,z0,z1)=>panels.push(solid.add({x0,x1,z0,z1,y0:-.32,y1:0,mat:'concrete'})));
+  return panels;
 }
 export function streetFloor(b,mat,x0,x1,z0,z1) {
   split(x0,x1,z0,z1,(l,r,a,d)=>b.deco(mat,l,r,0,mat==='floor'?.02:.03,a,d,{skip:'ny nx px nz pz'}));
@@ -288,7 +296,7 @@ function tractionHall(group,d,mats,solid,y) {
 }
 
 export function buildServiceLevels(scene,M,b,P,solid,mats) {
-  solid.lowerLevels=levels;
+  solid.lowerLevels=floors;
   const locals=[];
   for(const l of levels) {
     const {x0,x1,z0,z1,y}=l,parking=l===levels[0],base={ground:y};

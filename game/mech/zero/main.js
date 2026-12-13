@@ -157,11 +157,23 @@ console.log('[zero] 掃描模型', placed);
 // 點光源：每個像素都要把場景裡的每一盞點光算一遍（離多遠都算），地圖六盞很貴。
 //   改成固定三盞，每次畫之前搬到離鏡頭最近的三個燈位（機庫三盞同時亮，其他地方最多兩盞）：畫面一樣，shader 少算三盞
 const mapLights = map.lights.slice(0, 3).map((L) => { const l = new THREE.PointLight(L.c, 0, L.d, 2); scene.add(l); return l; });
-const lightOrder = map.lights.map((L, i) => [0, i]);
+// 只保留前三名，避免整張地圖的室內外燈位每幀重排。
+const nearLights = new Array(mapLights.length), cost = new Float64Array(mapLights.length);
 scene.onBeforeRender = (r, s, cam) => {
-  for (const o of lightOrder) { const L = map.lights[o[1]]; o[0] = cam.position.distanceTo(L.p) - L.d + (!campaign && (cam.position.y < 0) !== (L.p.y < 0) ? 70 : 0); }
-  lightOrder.sort((a, b) => a[0] - b[0]);
-  mapLights.forEach((l, k) => { const L = map.lights[lightOrder[k][1]]; l.color.set(L.c); l.intensity = L.i; l.distance = L.d; l.position.copy(L.p); l.updateMatrixWorld(); });
+  cost.fill(Infinity);
+  for(const L of map.lights) {
+    if(!L.i)continue;
+    const d=cam.position.distanceTo(L.p)-L.d+(!campaign && (cam.position.y<0)!==(L.p.y<0)?70:0);
+    let k=cost.length-1;
+    if(d>=cost[k])continue;
+    while(k>0&&d<cost[k-1]){cost[k]=cost[k-1];nearLights[k]=nearLights[k-1];k--;}
+    cost[k]=d;nearLights[k]=L;
+  }
+  for(let k=0;k<mapLights.length;k++){
+    const l=mapLights[k],L=nearLights[k];
+    if(cost[k]===Infinity){l.intensity=0;continue;}
+    l.color.set(L.c);l.intensity=L.i;l.distance=L.d;l.position.copy(L.p);l.updateMatrixWorld();
+  }
 };
 vScene.environment = world.envMap;
 
@@ -1057,7 +1069,8 @@ function updateFinale(dt,controls) {
     bootPanel.ignitionView(s,F,camera,controls);
     if(step==='launch'&&!F.go) {
       F.go=true;
-      store.set('ch',S.CHAPTERS.length);store.set('clear',1);
+      store.set('ch',S.CHAPTERS.length);
+      writeSave('checkpoint',{chapter:S.CHAPTERS.length});
       touchUI.classList.remove('boarding');
       input.reset();
       hero.root.visible=true;
@@ -1348,7 +1361,8 @@ function resume() {
   state = 'play'; clock.getDelta();
 }
 function toTitle() {
-  touchUI.classList.remove('boarding');
+  touchUI.classList.remove('boarding','rail');
+  $('tLock').textContent='互動';G.railInput=null;
   journey?.hide(); weather?.hide();
   if (storeInterior) storeInterior.visible = false;
   G.ground.suspend();
@@ -1402,21 +1416,28 @@ function frame(now = performance.now()) {
   frameTitle(camera, false);
   if (stage === 'mech') { if (M6) M6.tick(dt); input.endFrame(); return; }   // 第 6 章（載入中先停在黑畫面）
   const c = input.state(dt), K = input.keys;
-  if(!demo&&stage==='play'&&!finale&&!player.dead&&input.pressed('KeyK')){G.ground.openMenu();input.endFrame();return;}
-  if(!demo&&stage==='play'&&!finale&&!player.dead&&input.pressed('KeyJ')){G.ground.reader.open(G.ground.historyId());input.endFrame();return;}
+  const inCab=!!(!campaign&&chapter===1&&stage==='play'&&G.journeyState.train&&!G.journeyState.train.docked);
+  if(input.touch.on&&touchUI.classList.contains('rail')!==inCab){
+    touchUI.classList.toggle('rail',inCab);
+    $('tLock').textContent=inCab?'行駛':'互動';
+  }
+  if(!inCab&&!demo&&stage==='play'&&!finale&&!player.dead&&input.pressed('KeyK')){G.ground.openMenu();input.endFrame();return;}
+  if(!inCab&&!demo&&stage==='play'&&!finale&&!player.dead&&input.pressed('KeyJ')){G.ground.reader.open(G.ground.historyId());input.endFrame();return;}
   if (stage === 'play' && !finale && input.pressed('KeyM')) { showFieldMap(); input.endFrame(); return; }
   if (c.pause && (!finale||finale.pilot)) { pause(); input.endFrame(); return; }
-  if (!G.scout.active && (input.pressed('KeyC') || input.pressed('Tod'))) crouchToggle = !crouchToggle;
-  if (stage === 'play' && !finale && !player.vault && !G.ground.occupied && (input.pressed('KeyN') || input.pressed('Tscout'))) G.scout.toggle();
+  if (!inCab && !G.scout.active && (input.pressed('KeyC') || input.pressed('Tod'))) crouchToggle = !crouchToggle;
+  if (stage === 'play' && !finale && !player.vault && !inCab && !G.ground.occupied && (input.pressed('KeyN') || input.pressed('Tscout'))) G.scout.toggle();
   const run = K.has('ShiftLeft') || K.has('ShiftRight') || K.has('Tboost');
   if (run && c.my > 0.3) crouchToggle = false;
   const lookK = vm.scoped ? WEAPONS.rifle.fov / FOV * 1.1 : 1 - vm.ads * 0.3;
   let ctl = { mx: c.mx, my: c.my, lookX: c.lookX * lookK, lookY: c.lookY * lookK, jump: c.jump, sprint: run && !vm.scoped, crouch: crouchToggle || K.has('ControlLeft'), ads: K.has('M2') || K.has('Tmsl') };
   if (window.__botCtl) ctl = { mx: 0, my: 0, lookX: 0, lookY: 0, jump: false, sprint: false, crouch: false, ads: false, ...window.__botCtl };   // 測試腳本用：自動走路
   if (stage === 'play' && !finale) {
+    G.railInput=inCab?ctl:null;
+    if(inCab) {player.frozen=true;vm.scoped=false;vm.ads=0;crouchToggle=false;}
     G.stats.time += dt;
     G.scout.update(dt, { ...ctl, up: K.has('Space') || K.has('Tjump'), down: K.has('KeyC') || K.has('ControlLeft') || K.has('Tod') });
-    if (!player.vault) G.ground.controls(dt,ctl);
+    if (!inCab && !player.vault) G.ground.controls(dt,ctl);
     if (input.touch.on && touchUI.classList.contains('driving') !== G.ground.occupied) {
       touchUI.classList.toggle('driving', G.ground.occupied);
       $('tJump').textContent = G.ground.occupied ? '煞車' : '跳';
@@ -1431,7 +1452,7 @@ function frame(now = performance.now()) {
   // 鏡頭
   if (!finale) {
     const eyeY = player.pos.y + player.eyeH;
-    const bob = player.grounded ? Math.sin(player.stepPh * Math.PI * 2) * 0.025 * Math.min(1, player.moveK) * (1 - vm.ads * 0.8) : 0;
+    const bob = inCab ? 0 : player.grounded ? Math.sin(player.stepPh * Math.PI * 2) * 0.025 * Math.min(1, player.moveK) * (1 - vm.ads * 0.8) : 0;
     let yaw = player.yaw, pitch = player.pitch + recoil;
     // 狙擊鏡晃動（屏息幾乎不動）
     if (vm.scoped) { const k = vm.holding ? 0.1 : 1 + player.stam; yaw += Math.sin(G.t * 0.9) * 0.0035 * k + Math.sin(G.t * 2.3) * 0.0012 * k; pitch += Math.sin(G.t * 1.3) * 0.003 * k; }
@@ -1448,13 +1469,13 @@ function frame(now = performance.now()) {
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
   // 武器
-  if (stage === 'play' && !finale && !player.dead && !G.scout.active && !G.ground.occupied) {
+  if (stage === 'play' && !finale && !player.dead && !G.scout.active && !G.ground.occupied && !inCab) {
     if (!player.vault && (input.pressed('KeyG') || input.pressed('Tnade'))) { if (G.nadeN <= 0) hud.note('沒有手榴彈了', '#8aa3ab'); else if (vm.throwNade()) audio.throw(); }
     const interact = !!hud.prompt && (K.has('KeyE') || K.has('Tlock') || input.pressed('KeyE') || input.pressed('Tlock'));
     const shot = vm.update(dt, { interact, fire: !player.vault && (K.has('M0') || K.has('Tfire')), ads: !player.vault && ctl.ads, reload: c.reload || input.pressed('Tshield'), swap: input.pressed('KeyQ') || input.pressed('Tcannon'), swapTo: input.pressed('Digit1') ? 'rifle' : input.pressed('Digit2') ? 'pistol' : input.pressed('Digit3') ? 'smg' : null, hold: run }, player, { x: c.lookX, y: c.lookY });
     if (shot) playerShoot(shot);
     if (vm.nadeGo) playerNade();
-  } else if (player.dead) { vm.holder.visible = false; vm.arms.root.visible = false; }
+  } else if (player.dead || inCab) { vm.holder.visible = false; vm.arms.root.visible = false; }
   // 視角場景的光：在陰影裡嗎（往太陽方向打一條線）
   const inShade = !!solid.ray(G.playerEye, world.lightDir, 80);
   G.ground.cameraOverride();
@@ -1474,6 +1495,7 @@ function frame(now = performance.now()) {
     if(!G.ground.occupied){updateEncounters();updateHatch(dt);updateMissions(dt);updatePickup();updateLoot();G.field.update(input);journey?.assist?.(dt,G,input,done);}
     else hud.prompt=null;
     if (!demo&&!finale) G.ground.update(dt,chapter,done);
+    if(inCab)G.ground.shortcuts.hidden=true;
     if (input.touch.on && hud.prompt) hud.prompt = hud.prompt.replace('按住 E','按住互動').replace('按 E','點互動');
   }   // updateHatch 每幀先清提示，任務的「按 E」要排在它後面
   updateFoes();

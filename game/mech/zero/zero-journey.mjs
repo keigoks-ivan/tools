@@ -3,9 +3,12 @@ import * as THREE from 'three';
 import { buildServiceLevels } from './service-levels.mjs';
 import { createDiversion } from './freight-diversion.mjs';
 import { createPursuit } from './hound-chase.mjs';
+import { createRescueLine } from './rescue-line.mjs';
 import { createRescue } from './workshop-rescue.mjs';
+import { buildNightTrain } from './night-train.mjs';
 import { buildWorkshop } from './workshop.mjs';
 import { Builder } from './kit.js';
+import { createNorthLink } from './north-link.mjs';
 import { createIndustrialDistrict } from './industrial-district.mjs';
 import { van } from './props.js';
 import { Patrols } from './patrol.js';
@@ -37,7 +40,7 @@ function wayfinding(scene,b,solid) {
   }
   sign('手動開閉',-74.55,1.88,-62.47,Math.PI,1.16);
   sign('地下連絡通路',-60.54,2.68,-54.4,-Math.PI/2,2.12);
-  sign('← 東口・商店街',-57,2.38,-81.8);
+  sign('地下ホーム ↓',-57,2.52,-57.04);
   sign('東改札口',-48.4,2.45,-66,Math.PI);
   sign('広域避難所',-33,2.9,-34.26,Math.PI);
   sign('非常用電源',-15,1.85,-59.73,0,1.55);
@@ -111,17 +114,18 @@ function passages(b,P,M) {
       b.deco('metal',x-.27,x+.27,3.17,3.39,z,z+2.5);
       b.deco('lamp',x-.19,x+.19,3.14,3.17,z+.12,z+2.38,{tint:cyan});
     }
-    b.deco('painted',x-.19,x+.19,.032,.044,-77,-53,{tint:[.88,.52,.055]});
+    const z=x===-57?-57:-70;
+    b.deco('painted',x-.19,x+.19,.032,.044,z,-53,{tint:[.88,.52,.055]});
     light(x,2.77,-60,0x8addee,24,11); light(x,2.9,-76,0xffce88,26,12);
   }
-  b.deco('painted',-56.8,-48.6,.032,.044,-77.19,-76.81,{tint:[.88,.52,.055]});
+
   for(const x of [-50.42,-49.38,-47.45,-46.22]) {
     b.block('painted',x-.13,x+.13,.03,.84,-66.75,-65.15,{tint:chrome});
     b.deco('void',x-.14,x+.14,.84,.92,-66.78,-65.13);
     b.deco('lamp',x-.083,x+.083,.65,.75,-66.79,-66.78,{tint:green});
     b.deco('lamp',x-.076,x+.076,.925,.93,-66.69,-66.45,{tint:cyan});
   }
-  for(const z of [-66,-81.8]) for(const x of z===-66?[-49.42,-47.38]:[-58.02,-55.98])
+  for(const z of [-66,-57.04]) for(const x of z===-66?[-49.42,-47.38]:[-58.02,-55.98])
     b.deco('metal',x-.02,x+.02,2.57,3.34,z-.02,z+.02);
   for(const x of [-31.1,-18.95]) {
     for(let z=-31;z<-21;z+=2) {
@@ -249,7 +253,7 @@ function roller(root,mats,solid,name,x,z,w,h,cross=false,base=0) {
 function responseVehicle(root,mats,solid) {
   return assembly(root,mats,solid,'救護車',b=>{
     const g=van();
-    for(const [part,key] of [['body','painted'],['dark','painted'],['metal','painted'],['glass','glass']])
+    for(const [part,key] of [['body','landmarkPaint'],['dark','void'],['metal','metal'],['glass','glass']])
       b.mesh(key,g[part],0,0,0,0,{shade:1,tint:part==='body'?[1.4,1.4,1.4]:[1,1,1]});
     b.deco('lamp',-.72,.72,2.67,2.78,.89,1.11,{tint:[2.1,.03,.018]});
     for(const x of [-.78,.78]) b.deco('lamp',x-.165,x+.165,.86,1.03,3,3.03,{tint:[1.45,1.9,1.94]});
@@ -329,6 +333,10 @@ function kitanoWatch(G) {
     x:x-(i===0?20:0),y,z:z+(i%2===0?1:-1),yaw:-Math.PI/2,type:i===3?'officer':'trooper',
     patrol:[[x-7,z+1],[x+6,z-1]],
   }));
+  if(G.journeyState.mountainRun)for(const i of [6,7,8]){
+    const [x,y,z]=path[i];
+    guards.push({type:i===7?'officer':'trooper',x,y,z:z+(i===6?2:-2),yaw:-Math.PI/2,patrol:[[x-5,z+1],[x+8,z-1]]});
+  }
   guards.push({type:'drone',x:path[4][0],y:path[4][1]+7,z:path[4][2]-2});
   const residents=new Patrols(G,[{id:'H1-hill',enemies:guards}],G.patrols.spawn);
   residents.reset(new Set(),G.journeyState.hillGuards);
@@ -339,10 +347,12 @@ export function buildZeroJourney(scene,M,b,P,solid,mats) {
   passages(b,P,M);
   const lower=buildServiceLevels(scene,M,b,P,solid,mats);
   const workshop=buildWorkshop(scene,M,b,P,solid,mats);
+  const train=buildNightTrain(scene,M,solid,mats);
   wayfinding(scene,b,solid);
   const root=new THREE.Group();root.name='zero-operations';scene.add(root);
   const household=createRescue(root,M,mats,solid);
   const district=createIndustrialDistrict(root,solid,mats);
+  const link=createNorthLink(root,solid,mats,M);
   const garage=roller(root,mats,solid,'工場',-77,-62.12,3.4,2.3);
   const station=roller(root,mats,solid,'地下街',-60,-54.4,1.9,2.3,true);
   const market=roller(root,mats,solid,'商場西門',-33,-33.84,2.6,2.3);
@@ -351,6 +361,7 @@ export function buildZeroJourney(scene,M,b,P,solid,mats) {
   const northMotor=roller(root,mats,solid,'牽引機隔門',35.22,92,4,5.66,true,-6);
   const diversion=createDiversion(root,mats,solid);
   const pursuit=createPursuit(root,diversion);
+  const rescueLine=createRescueLine(root,mats,solid);
   const road=bridge(root,mats,solid);
   const lift=elevator(root,mats,solid);
   const rescue=responseVehicle(root,mats,solid);
@@ -395,6 +406,8 @@ export function buildZeroJourney(scene,M,b,P,solid,mats) {
   function operate(id,k) {
     const lever=levers.find(l=>l.id===id);
     if(lever)lever.k=k;
+    else if(id==='railSupply'||id==='railExit')train.operate(id,k);
+    else link.operate(id,k);
   }
   const alarmLamp=assembly(root,mats,solid,'救護車應答燈',g=>{
     for(const x of [-.91,.91])g.deco('lamp',x-.14,x+.14,.81,1.03,-.05,.03,{tint:[1.8,2.1,2.5]});
@@ -420,8 +433,8 @@ export function buildZeroJourney(scene,M,b,P,solid,mats) {
   }
   let owner;
   function silence(G) {
-    district.hide();
-    pursuit.stop(G);diversion.hide();
+    district.hide();link.hide();
+    pursuit.stop(G);diversion.hide();rescueLine.hide();train.hide(G);
     if(animation&&G?.hound) G.hound.root.visible=false;
     animation=null;
     if(ride&&G)G.player.frozen=false;
@@ -433,12 +446,15 @@ export function buildZeroJourney(scene,M,b,P,solid,mats) {
     silence(G);owner=G;chapter=n;elapsed=0;root.visible=true;
     for(const l of levers)l.k=G.journeyState.controls?.[l.id]?1:0;
     diversion.reset(n,G.journeyState,done);
-    household.reset(G,n,done);
+    rescueLine.reset(n,G,done);
+    household.reset(G,n,done);train.reset(G,n,done);
     if(n===4)G.mechDone=true;
     northMotor.set(+!!G.journeyState.east);
     lights(G.journeyState.west||done.has('G3'));
     lockdown(+(n===3&&!!G.journeyState.lockdown));
     alarmLamp.visible=false;
+    if(n===3&&G.journeyState.kitano&&!G.journeyState.clinic)G.journeyState.mountainRun=true;
+    if(n===2||n===3)link.reset(n,G,done);
     if(n===2){
       G.ground.ensureTransport('apc','zero-breach',[-37,0,-41.4],Math.PI/2);
       district.reset(G,done);
@@ -453,7 +469,7 @@ export function buildZeroJourney(scene,M,b,P,solid,mats) {
     marketT=done.has('C')?3:0;collapse(marketT);
     for(const [L,i]of blackout)L.i=n===1?i:i*.65;
     for(const [L,i]of hangar)L.i=n!==5||done.has('G3')?i:i*.26;
-    if(n===5&&done.has('G3'))M.items.panel2.h.install();
+    if(n===5&&(done.has('G4')||G.journeyState.coupler||done.has('G3')&&G.journeyState.engineer))M.items.panel2.h.install();
     rescue.visible=convoy.visible=false;
     setClinic(n===3&&G.journeyState.kitano&&!G.journeyState.returned);
     if(n===3&&G.journeyState.kitano&&!G.journeyState.returned)hill=kitanoWatch(G);
@@ -499,6 +515,7 @@ export function buildZeroJourney(scene,M,b,P,solid,mats) {
   }
   function transfer(G,up) {
     const s=G.journeyState,p=G.player;
+    if(up)s.mountainRun=true;
     s.kitano=true;s.returned=!up;setClinic(up);
     p.pos.copy(up?V(131,.15,26):V(-11.3,0,-4));
     p.yaw=up?Math.PI/2:-Math.PI/2;
@@ -519,11 +536,11 @@ export function buildZeroJourney(scene,M,b,P,solid,mats) {
         const at=V(-18,1,32.4);
         s.lockdown=true;
         // 封路聲只引來原有的外圍守軍，低畫質下尚未載入的巡邏兵也會接到消息。
-        for(const r of G.patrols.records||[])if(r.def.perimeter&&!r.dead) {
+        if(!s.silentExit)for(const r of G.patrols.records||[])if(r.def.perimeter&&!r.dead) {
           if(r.actor)r.actor.alert(at,1,true);
           else Object.assign(r.data,{state:'combat',aware:1,lastSeen:at.toArray(),lostTime:0,searchT:9});
         }
-        blast(G,at,.66);
+        if(!s.silentExit)blast(G,at,.66);
         G.hud.say('醫療站','橋下封死了！穿過地下車庫，西側出口還能用。',3,true);break;
       }
       case 'ambulance':s.ambulance=true;G.fx.flash?.(V(-17,-3.1,40.86),0xefffff,80,8,.36);
@@ -531,14 +548,23 @@ export function buildZeroJourney(scene,M,b,P,solid,mats) {
       case 'east':s.east=true;northMotor.drive(1);G.shake(.21);break;
       case 'west':s.west=true;lights(true);G.audio.mechBoot(V(19,-4,93));break;
       case 'garage': garage.drive(1);break;
+      case 'railSupply':case 'railBoard':case 'railExit':train.act(event,G);break;
       case 'radio': station.drive(1);M.items.radio.h.install();break;
       case 'arcade': market.drive(0); break;
       case 'hoist':case 'rewire':case 'cashier':district.act(event,G);break;
       case 'factory': G.hud.note('工廠備援電力接通・可繞過崗亭','#7edbe4'); break;
+      case 'releaseTow':case 'depotDoor':case 'dispatch':case 'hillWarning':
+      case 'moegi':case 'hillPost':case 'hillNurse':case 'archiveLine':
+      case 'wardLine':case 'nurseCall':case 'silentExit':
+        if(hill)s.hillGuards=hill.snapshot();
+        link.act(event,G);break;
       case 'depart':transfer(G,true);break;
       case 'clinic':s.clinic=true;s.hillGuards=hill?.snapshot();G.saveJourney();break;
       case 'return':transfer(G,false);break;
       case 'diversion':diversion.release(G,false);break;
+      case 'stretcher':case 'beacon':case 'canopy':case 'storeGate':case 'relayOff':case 'span':
+      case 'engineer':case 'barracks':case 'pawl':case 'vent':case 'feed':case 'coupler':
+        rescueLine.act(event,G);break;
       case 'convoy':pursuit.start(G,false);break;
       case 'split':blast(G,V(-16.7,6,49),1.1);break;
       case 'gate':gate.drive(1);break;
@@ -550,7 +576,7 @@ export function buildZeroJourney(scene,M,b,P,solid,mats) {
   function update(dt,G,n,done) {
     if(chapter!==n)enter(n,done,G);
     const s=G.journeyState,p=G.player;
-    lower.tick(p.pos,s,dt); workshop.tick(p.pos);
+    lower.tick(p.pos,s,dt); workshop.tick(p.pos);train.tick(G,dt);
     elapsed+=dt;
     for(const door of doors)door.tick(dt);
     for(const l of levers){
@@ -574,7 +600,7 @@ export function buildZeroJourney(scene,M,b,P,solid,mats) {
       }
       if(landing)for(const [L,i]of blackout)L.i=i*(elapsed<1.44?.35+.32*Math.sin(elapsed*44):.5);
     } else if(n===2) {
-      district.update(dt,G,done);
+      district.update(dt,G,done);link.update(dt,G,done);
       if(G.ground.occupied&&G.ground.vehicle.id==='zero-breach') {
         s.transport=true;
         if(p.pos.x>-12||s.transit)s.crossed=true;
@@ -584,11 +610,12 @@ export function buildZeroJourney(scene,M,b,P,solid,mats) {
       }
       north.drive(+done.has('D2'));
     } else if(n===3) {
+      link.update(dt,G,done);
       if(s.lockdown){s.blockTime=clamp((s.blockTime||0)+dt*1.8);lockdown(s.blockTime);}
       alarmLamp.visible=!!s.ambulance;
       rescue.visible=!done.has('H1');
       if(s.kitano&&!s.returned) {
-        const [kx,ky,kz]=M.kitano.routes.walk[5];
+        const [kx,ky,kz]=M.kitano.routes.walk[s.mountainRun?8:5];
         const z=kz-1.86;
         const a=solid.floorAt(kx-2,z,ky+1),b=solid.floorAt(kx+2,z,ky+1);
         rescue.position.set(kx,(a+b)/2,z);
@@ -596,6 +623,7 @@ export function buildZeroJourney(scene,M,b,P,solid,mats) {
         hill?.update(dt);
       } else {rescue.position.set(-10.1,0,-5.1);rescue.rotation.set(0,0,0);}
     } else if(n===4) {
+      rescueLine.update(dt,G,done);
       if(done.has('J3')){
         trucks+=dt;
         if(fall<1) {
@@ -615,8 +643,9 @@ export function buildZeroJourney(scene,M,b,P,solid,mats) {
       if(done.has('J1')&&!done.has('E')&&!p.dead&&!pursuit.active)pursuit.start(G,done.has('J4'));
       pursuit.update(G,dt,done);diversion.tick(G,dt);
     } else if(n===5) {
+      rescueLine.update(dt,G,done);
       if(done.has('G3')&&!away) {
-        away=true;M.items.panel2.h.install();
+        away=true;if(s.engineer||s.coupler||done.has('G4'))M.items.panel2.h.install();
         for(const [L,i]of hangar)L.i=i;
         G.audio.mechBoot(M.marks.mech);
       }
@@ -637,7 +666,7 @@ export function buildZeroJourney(scene,M,b,P,solid,mats) {
     moveMech(G,dt);
   }
   return {
-    update,act,operate,assist:household.update,reset:enter,get docked(){return raised===1;},
+    update,act,operate,train,assist:household.update,reset:enter,get docked(){return raised===1;},
     hide(){household.hide();lower.hide();workshop.hide();silence(owner);setClinic(false);root.visible=false;chapter=0;for(const [L,i]of [...blackout,...hangar])L.i=i;},
   };
 }
