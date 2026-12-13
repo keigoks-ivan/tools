@@ -102,11 +102,11 @@ export class MechMotion {
     this.ankleY = L.pelvis + b.hipR.position.y + th.y + sh.y;   // 靜止時腳踝離地高度
     this.ankleZ = b.hipR.position.z + th.z + sh.z;
     this.toe = m.footToe || (this.gait ? 2.5 : 2.3); this.heel = m.footHeel || (this.gait ? 1.95 : 1.7);
-    this.cyc = 0; this.g = 0; this.dir = 1;
+    this.cyc = 0; this.g = 0; this.dir = 1; this.line = 0;
     this.turning = false; this.forwardStride = 0; this.sideStride = 0;
     this.readyToStep = true; this.boostLead = 1; this.boosting = false;
     this.st = { R: true, L: true };
-    this.feet = Object.fromEntries(['R', 'L'].map((n) => [n, { anchor: new THREE.Vector3(), from: new THREE.Vector3(), to: new THREE.Vector3(), yaw: 0, fromYaw: 0, toYaw: 0, ready: false, stance: true, sampleT: 0, neutral: new THREE.Vector3(), neutralW: new THREE.Vector3() }]));
+    this.feet = Object.fromEntries(['R', 'L'].map((n) => [n, { target: new THREE.Vector3(), anchor: new THREE.Vector3(), from: new THREE.Vector3(), to: new THREE.Vector3(), yaw: 0, fromYaw: 0, toYaw: 0, ready: false, stance: true, sampleT: 0, neutral: new THREE.Vector3(), neutralW: new THREE.Vector3() }]));
     this.rootPrev = null;
     this.t = Math.random() * 10;
     this.shock = 0;
@@ -257,6 +257,7 @@ export class MechMotion {
       this.previousSpeed = speed;
     }
     // 推進結束後還會滑行，速度回到可踏步範圍才切回步態。
+    const decel = (this.previousSpeed - speed) / Math.max(dt, .001);
     const coasting = P && this.boosting && speed > (st.runSpeed || enemy?.glide || 15);
     const glide = st.grounded && (st.boost > .5 || !!coasting);
     const brakingImpulse = st.grounded && !this.wasAirborne && !glide
@@ -264,7 +265,7 @@ export class MechMotion {
     this.braking = Math.min(1, this.braking * Math.exp(-5.5 * dt) + brakingImpulse);
     // 正在滑行時也需要煞車姿勢。略過快速閃避回到巡航速度的短暫降速。
     const slowing = P && (coasting && !st.boost || !st.grounded && this.wasAirborne)
-      ? smooth(3, 21, (this.previousSpeed - speed) / Math.max(dt, .001)) : 0;
+      ? smooth(3, 21, decel) : 0;
     this.airBrake = damp(this.airBrake, slowing, slowing ? 11 : 6, dt);
     this.previousSpeed = speed;
     this.wasAirborne = !st.grounded;
@@ -355,11 +356,18 @@ export class MechMotion {
     const restingWidth = Sn ? Math.max(1.6, Sn.w) : P.stance;
     // 直線橫移放寬兩腳的行進線，變向時縮短跨步，給後腳留出回收空間。
     const sweep = P ? (1 - smooth(.14, .95, Math.max(Math.abs(this.travelTurn), Math.abs(yawRate)))) * lateral ** 2 : 0;
-    // 原地轉向沿用站姿，不要在轉完後又多踏兩步換回站姿。
+    // 直走收回到髖下，轉彎與橫跨仍用原本的寬步線。長腿機種以髖寬決定落腳線。
+    const along = P && st.grounded && !glide
+      ? smooth(.65, .96, Math.abs(fwd) / Math.max(1, af)) * (1 - .8 * smooth(.35, 1.4, Math.abs(this.travelTurn))) : 0;
+    const drive = along * smooth(.6, 4, af);
+    this.line = teleported ? 0 : damp(this.line, drive, drive ? 12 : 18, dt);
+    const walk = this.line < .001 ? 0 : this.line * walkW;
     const stanceBlend = P ? this.g * smooth(.3, 2.5, af) : this.g;
-    const sw = lerp(restingWidth, Math.max(1.44, restingWidth * .8) + lerp(.43, .61, sweep) * lateral, stanceBlend);
+    const narrow = m.root.userData.originalCangyan;
+    const lane = narrow ? 1.25 : 1.38;
+    const sw = lerp(restingWidth, lerp(Math.max(1.44, restingWidth * .8) + lerp(.43, .61, sweep) * lateral, lane, walk), stanceBlend);
     const toe = lerp(Sn?.toe ?? .16, .065, stanceBlend);
-    const fw = lerp(Math.max(Sn?.fwd ?? 0, this.legLen * .13), .16, stanceBlend);
+    const fw = lerp(Math.max(Sn?.fwd ?? 0, this.legLen * .13), .16 * (1 - walk), stanceBlend);
     const atRest = af < .6 && Math.abs(yawRate) < .2;
     const fz = (n) => (n === 'L' ? fw : -fw * 0.5);
     for (const n of ['R', 'L']) {
@@ -369,6 +377,9 @@ export class MechMotion {
       // 橫跨時為仍在承重的後腳提早留出伸展空間。
       const d2 = (x - side * .069 * strafe) ** 2 + z * z, xs = x + b['hip' + n].position.x * (1 - sw), zs = z - fz(n);
       foot.needsStep = xs * xs + zs * zs > (pivot ? .31 : .18) || (P && Math.abs(wrap(m.legYaw + (n === 'L' ? toe : -toe) - foot.yaw)) > .24);
+      // 停步後保留自然的前後錯位。只有真的站不穩，才收回偏遠的腳。
+      if (P && atRest && !this.turning && Math.abs(wrap(foot.yaw - m.legYaw)) < .31 &&
+          Math.abs(x) < this.legLen * .21 && Math.abs(z) < this.legLen * .34) foot.needsStep = false;
       if (atRest && foot.needsStep) settle = true;
       // 轉向或後退時，支撐腳快伸直前加快另一腳的落地，避免膝關節鎖死。
       if (P && foot.stance && af > 1.5 && walkW > .9) {
@@ -378,6 +389,17 @@ export class MechMotion {
         if (predicted > d2) urgency = Math.max(urgency, smooth(.34, .58, predicted / (this.legLen * this.legLen)));
       }
       if (foot.stance) reachCrouch = Math.max(reachCrouch, this.legLen - Math.sqrt(Math.max(4, this.legLen * this.legLen - d2)) + 0.35);
+    }
+    // 如果兩腳各自都伸得到，合起來卻跨得太遠，只收回較偏離站姿的一腳。
+    if (P && atRest && !this.turning && !settle && this.feet.L.stance && this.feet.R.stance) {
+      const { L: left, R: right } = this.feet;
+      const split = (left.anchor.x - right.anchor.x) * sL + (left.anchor.z - right.anchor.z) * cL;
+      if (Math.abs(split) > this.legLen * .44 * k) {
+        const forward = (left.anchor.x + right.anchor.x - 2 * m.root.position.x) * sL
+          + (left.anchor.z + right.anchor.z - 2 * m.root.position.z) * cL;
+        (forward * split > 0 ? left : right).needsStep = true;
+        settle = true;
+      }
     }
     const gT = walkW * Math.max(smooth(0.6, 2.6, vg), settle ? 0.45 : 0);
     // 滑行或飛行結束，從當前方向重新選擇支撐腳，不沿用離地前的半步。
@@ -394,16 +416,22 @@ export class MechMotion {
     const engage = P ? 4 + P.pivot : 5, release = P ? 2 + P.pivot * .65 : 3.5;
     this.g = damp(this.g, gT, gT > this.g ? engage : release, dt);
     const g = this.g;
-    const D0 = P ? Math.max(.535, P.support - .085 * run) : 0.64, D = m.heavy ? D0 + HEAVY.hold : D0;   // D0 只管步頻，重量模式加長的 D 只拉長落地期
+    const D0 = P ? Math.max(.535, P.support - .085 * run) : 0.64;
+    // 行進時拉長擺腿時間；重型步態靠較長的步距表現重量，不擠壓後腳追上的時間。
+    const hold = m.heavy ? HEAVY.hold : 0;
+    const D = P ? lerp(D0 + hold, .598 + .15 * (P.support - .67) - .067 * run, walk) : D0 + hold;
     const shorter = Math.max(.10 * tracking, enemy ? (.10 + .06 * lateral) * smooth(0, .3, lateral) : 0);
     const stride = lerp((1 - .38 * lateral ** 2) * (1 - shorter), .67, sweep);
     const S = P ? clamp(P.stride + af * 0.34, P.stride, P.max) * stride : clamp(2.4 + af * 0.3, 2.4, 6.6);
-    const steps = Math.max(vg, 2.4) * D0 / S + (P ? .5 * (1 - smooth(.6, 4, vg)) : 0);
+    const strideRate = P ? lerp(D0 / S, D / Math.min(this.legLen * (.5 + .25 * P.weight), S * 1.08), walk) : D0 / S;
+    const steps = Math.max(vg, 2.4) * strideRate + (P ? .5 * (1 - smooth(.6, 4, vg)) : 0);
     // 保留每一機種的步長。原地踏轉與收腳不靠平移速度推動。
     const gather = Math.min(1.96, .78 + .098 * af);
     const recovery = enemy ? .38 * smooth(.04, .58, urgency) * smooth(5, 10, -fwd) * (1 - strafe) : 0;
-    const cadence = P ? recovery + lerp(Math.min(steps * (1 + .36 * urgency), enemy ? 2.55 : 2.35),
+    const rate = P ? recovery + lerp(Math.min(steps * (1 + .36 * urgency), enemy ? 2.55 : 2.35),
       Math.min(2, Math.max(gather, steps) * (1 + .24 * urgency)), strafe) : steps;
+    const gatherStep = P && atRest && !this.turning && settle;
+    const cadence = gatherStep ? Math.max(rate, this.feet.R.stance && this.feet.L.stance ? 2.1 : 1.1) : rate;
     if (af > 0.4) this.dir = fwd < 0 ? -1 : 1;
     else if (Math.abs(yawRate) > 0.1) this.dir = 1;
     if (g > 0.02 || (!this.feet.R.stance || !this.feet.L.stance)) this.cyc += dt * cadence;
@@ -414,8 +442,8 @@ export class MechMotion {
       const f = this.feet[n];
       if (f.ready && !f.stance) {
         // 擺腿後半段先估計觸地時髖部的位置，提前屈膝，避免著地當幀才突然壓低骨盆。
-        const u = (this.cyc + off) % 1, landed = u < D;
-        const load = landed ? 1 : P ? smooth(.08, .76, (u - D) / (1 - D)) : 0;
+        const u = (this.cyc + off) % 1, start = f.liftPhase || D, landed = u < start;
+        const load = landed ? 1 : P ? smooth(.08, .76, (u - start) / (1 - start)) : 0;
         if (!load) continue;
         const remain = landed ? 0 : .9 * (1 - u) / cadence;
         const dx = (f.to.x - m.root.position.x - vx * remain) / k;
@@ -428,19 +456,25 @@ export class MechMotion {
     this.supportDrop = Math.max(drop, damp(this.supportDrop || 0, drop, 4.7 - 2.2 * Math.max(strafe,-this.forwardStride), dt));
     this.low=damp(this.low||0,st.low||0,6,dt);
     const braceDrop = enemy ? (this.brace * enemy.plant + .24 * this.flinch + 2.45 * this.collapse) * walkW : 0;
-    const crouch = Math.max(braceDrop + 0.3 + Math.max(this.low*.78, this.guard*.85, this.stagger*1.25) + (Sn ? Sn.bend : P.bend) * idle + this.brace * 0.12 * idle + g * Math.min(0.75, af * 0.045), this.supportDrop * walkW);
+    const loadDrop = braceDrop + Math.max(this.low*.78, this.guard*.85, this.stagger*1.25);
+    const baseDrop = Math.max(loadDrop + 0.3 + (Sn ? Sn.bend : P.bend) * idle + this.brace * 0.12 * idle + g * Math.min(0.75, af * 0.045), this.supportDrop * walkW);
+    // 雙腳交接時骨盆最低，單腳承重經過腳掌上方時伸膝。起伏量隨步距變化。
+    const span = Math.min(.44 * this.legLen, af * D / (2 * cadence));
+    const transfer = .5 + .5 * Math.cos(2 * TAU * this.cyc + .19);
+    const walkDrop = this.legLen * .020 + .39 * span * span / this.legLen * transfer;
+    const crouch = lerp(baseDrop, walkDrop + loadDrop, walk);
     const H = (P ? (P.lift + Math.min(.65, af * .042) + run * .47 / P.weight) * (1 - .46 * Math.max(0, -this.forwardStride)) : 0.55 + Math.min(1.2, af * 0.075)) * g;
 
     // ---- 骨盆：落腳下沉、支撐期升起；重心移到支撐腳；隨步伐扭腰
     const pc = this.cyc * TAU;
-    const bob = (P ? loadPose[1] * (1 + .42 * run) * (1 - .36 * Math.max(0,-this.forwardStride)) : -.13 * Math.cos(2 * (pc - .15))) * (m.heavy ? HEAVY.bob : 1) * g;
-    const sway = (P ? P.sway * loadPose[0] : -.34 * Math.sin(pc - .45)) * g;
+    const bob = (P ? loadPose[1] * (1 + .42 * run) * (1 - .36 * Math.max(0,-this.forwardStride)) : -.13 * Math.cos(2 * (pc - .15))) * (m.heavy ? HEAVY.bob : 1) * g * (1 - .72 * walk);
+    const sway = (P ? P.sway * loadPose[0] * (1 + .48 * walk) : -.34 * Math.sin(pc - .45)) * g;
     const reach = P ? loadPose[2] * g * this.forwardStride : 0;
     m.landV += (-m.land * 90 - m.landV * 14) * dt;
     m.land = Math.max(-0.1, m.land + m.landV * dt);
     const dip = this.dip.step(0, dt);
     const boostDrop = HR && !P ? -.9 : .15 + .18 * Math.abs(this.sideStride);
-    const compression = Math.max(m.land * 1.3, .65 * this.touchdown) * (P ? P.weight : 1) + (P ? .31 * this.braking + change[0] : .62 * this.braking) + .20 * run * tracking;
+    const compression = Math.max(m.land * 1.3, .65 * this.touchdown) * (P ? P.weight : 1) + (P ? .22 * this.braking + change[0] * .62 : .62 * this.braking) + .20 * run * tracking;
     // 突進可在一幀內加速至 95 m/s。離地瞬間從承重姿勢過渡，別讓上一腳把膝蓋拉直。
     const launch = P && glide && Bst > .05 && this.rootPrev !== null;
     const legBlend = launch ? 1 - Math.exp(-22 * dt) : 1;
@@ -462,8 +496,6 @@ export class MechMotion {
       b.pelvis.rotation.z -= .045 * sway + .12 * this.collapse;
       b.pelvis.position.x += .44 * this.collapse;
     }
-    b.pelvis.updateMatrix();
-    _inv.copy(b.pelvis.matrix).invert();
 
     // ---- 雙腳：支撐腳固定世界位置，擺動腳預測半個支撐期後的落點。
     m.root.updateWorldMatrix(true, false);
@@ -483,8 +515,10 @@ export class MechMotion {
       }
       // 轉身晚於抬腳時點時，從當前腳掌開始走完整弧線，避免第一幀從半空起步。
       const late = P && pivot && foot.stance && u > D + .35 * (1 - D);
-      const inSt = (P && reset) || u < D || (foot.stance && (g < .015 || late || (P && (atRest || pivot) && !foot.needsStep)));
-      if (foot.stance) foot.liftPhase = !inSt && P && pivot ? Math.max(D, u - dt * cadence * .5) : 0;
+      // 腳離地後鎖住該步的起點，減速時支撐期變長也不能把半空的腳瞬移到落點。
+      const support = foot.stance ? D : foot.liftPhase || D;
+      const inSt = (P && reset) || u < support || (foot.stance && (g < .015 || late || (P && (atRest || pivot) && !foot.needsStep)));
+      if (foot.stance) foot.liftPhase = !inSt && P ? Math.max(D, u - dt * cadence) : 0;
       const liftPhase = foot.liftPhase || D, swingPhase = Math.max(0, (u - liftPhase) / (1 - liftPhase));
       const liftOff = !inSt && foot.stance;
       if (liftOff) {
@@ -492,7 +526,12 @@ export class MechMotion {
         foot.checkedLanding = false; foot.heightDelta = 0;
       }
       if (liftOff || (P && !inSt && swingPhase < .68)) {
-        const remaining = P ? (1 - u + D * .5) / cadence : Math.min(1.1, S / Math.max(vg, 2.4) * ((1 - D) / D + 0.5));
+        let remaining = P ? (1 - u + D * .5) / cadence : Math.min(1.1, S / Math.max(vg, 2.4) * ((1 - D) / D + 0.5));
+        // 放開方向鍵時預測煞停點，禁止把落腳點一路外推過去。
+        if (walk && speed > 0 && decel > 1) {
+          const t = Math.min(remaining, speed / decel);
+          remaining = lerp(remaining, t * (1 - .5 * t * decel / speed), walk);
+        }
         const turn = pivot ? clamp(wrap(st.torsoYaw - m.legYaw), -1.25, 1.25) : clamp(yawRate * remaining, -.35, .35);
         _landing.copy(neutral).applyAxisAngle(UP, turn).applyMatrix4(m.root.matrixWorld);
         const bend = clamp(this.travelTurn * remaining * .5, -.28, .28);
@@ -520,7 +559,8 @@ export class MechMotion {
           const axis = pivot ? lerpAngle(other.yaw, toYaw, .5) : m.legYaw;
           const cx = Math.cos(axis), cz = -Math.sin(axis);
           const gap = sx * ((_landing.x - other.anchor.x) * cx + (_landing.z - other.anchor.z) * cz);
-          const shift = sx * Math.max(0, this.legLen * lerp(.46, .38, sweep) * k - gap);
+          const minGap = lerp(this.legLen * lerp(.46, .38, sweep), 2 * Math.abs(hp.position.x) * lane, walk);
+          const shift = sx * Math.max(0, minGap * k - gap);
           _landing.x += cx * shift; _landing.z += cz * shift;
           if (strafe > 0) {
             const x = Math.cos(st.torsoYaw), z = -Math.sin(st.torsoYaw);
@@ -567,7 +607,7 @@ export class MechMotion {
         if (P) {
           const back = this.forwardStride < 0;
           pitch = ((back ? -.16 : .12) * (1 - smooth(0, .26, u / D))
-            + (back ? .12 : -.16) * smooth(.68, 1, u / D)) * g * Math.abs(this.forwardStride);
+            + (back ? .12 : -.16) * smooth(.68 + .14 * walk, 1, u / D)) * g * Math.abs(this.forwardStride);
         }
       }
       else {
@@ -583,7 +623,9 @@ export class MechMotion {
           if (af < 2) sample(ARC.pivot, w, arcPose, 1 - smooth(0, 2, af));
           opening = arcPose[3];
         }
-        const e = P ? arcPose[0] : w * w * w * (w * (w * 6 - 15) + 10);
+        // 直走的腳踝先讓膝蓋領路，再順勢伸到腳跟著地；兩端的水平速度為零。
+        const rollThrough = w * w * (3 - 2 * w - .44 * (1 - w) ** 2);
+        const e = P ? lerp(arcPose[0], rollThrough, .9 * walk) : w * w * w * (w * (w * 6 - 15) + 10);
         if (P && w >= .68 && !foot.checkedLanding && st.grounded && st.groundAt) {
           // 落點確定後才再量一次坡高，在鞋底觸地前接順高度。
           const y = this.contactHeight(st, foot.to, k);
@@ -597,10 +639,10 @@ export class MechMotion {
         if (foot.checkedLanding) _v.y += e * foot.heightDelta * (1 - smooth(.68, 1, w));
         if (strafe > 0) _v.lerp(foot.to, .085 * strafe * Math.sin(w * Math.PI));
         const arc = P ? arcPose[1] : Math.sin(Math.PI * w) ** 2;
-        const outward = sx * this.legLen * (P ? .06 + .038 * run * (1 - lateral) : .055) * arc * g * k * (1 - .87 * strafe);
+        const outward = sx * this.legLen * (P ? .06 + .038 * run * (1 - lateral) : .055) * arc * g * k * (1 - .87 * strafe) * (1 - (narrow ? .75 : .65) * walk);
         _v.x += cL * outward; _v.z -= sL * outward;
-        _v.y += (H + .28 * g) * k * arc;
-        pitch = P ? arcPose[2] * g : -Math.sin(TAU * w) * .18 * g * this.dir;
+        _v.y += (H + .28 * g) * k * arc * (1 - .55 * walk);
+        pitch = P ? arcPose[2] * g * (1 - .44 * walk * Math.sin(Math.PI * w)) : -Math.sin(TAU * w) * .18 * g * this.dir;
         footYaw = lerpAngle(foot.fromYaw, foot.toYaw, e);
       }
       if (pitch) {
@@ -630,7 +672,21 @@ export class MechMotion {
         pitch = lerp(pitch, .04 * lead + .03 * this.airBrake, Bst);
         footYaw = lerpAngle(footYaw, m.legYaw + sx * .13 + side * .24, Bst);
       }
-      _v.applyMatrix4(_inv);
+      foot.target.copy(_v); foot.pitch = pitch; foot.heading = footYaw; foot.opening = opening;
+      if (walk && !launch) {
+        // 依兩腳實際高度及骨盆旋轉限制髖高，保留一點膝彎，支撐腳才不會被拉離坡面。
+        _landing.copy(hp.position).applyQuaternion(b.pelvis.quaternion);
+        const dx = _v.x - b.pelvis.position.x - _landing.x, dz = _v.z - b.pelvis.position.z - _landing.z;
+        const ceiling = _v.y - _landing.y + Math.sqrt(Math.max(0, (this.legLen * .989) ** 2 - dx * dx - dz * dz));
+        b.pelvis.position.y = Math.min(b.pelvis.position.y, Math.max(L.pelvis - .36 * this.legLen, ceiling));
+      }
+    }
+    b.pelvis.updateMatrix();
+    _inv.copy(b.pelvis.matrix).invert();
+    for (const [n, , sx] of LEGS) {
+      const hp = b['hip' + n], foot = this.feet[n];
+      const { pitch, heading: footYaw, opening } = foot;
+      _v.copy(foot.target).applyMatrix4(_inv);
       // 在膝蓋朝向的平面內解算，腳尖朝外時膝蓋跟著打開，不能在 IK 之後再扭髖。
       const plane = P ? clamp(.55 * wrap(footYaw - m.legYaw - b.pelvis.rotation.y)
         + sx * (.055 + opening) + .105 * this.sideStride * g, -.46, .46) * walkW : 0;
@@ -724,10 +780,10 @@ export class MechMotion {
       const pivotLead = clamp(yawRate * .064, -.21, .21) * (1 - tracking) * walkW;
       b.torso.rotation.y += pivotLead * (1 - smooth(2, 9, af));
       b.torso.rotation.x += loadPose[4] * g * (1 - .6 * tracking) + change[1] * this.forwardStride;
-      this.armDrive = stride * (1 - this.brace * .75) / Math.sqrt(P.weight);
+      this.armDrive = stride * (1 - this.brace * .75) * (1 - .34 * walk) / Math.sqrt(P.weight);
       this.armBalance = damp(this.armBalance || 0, clamp(yawRate * .15 + this.accS * .009, -.6, .6) * walkW, 11, dt);
       b.torso.rotation.y -= (.083 + .088 * run) * (1 - .72 * tracking) * stride;
-      b.torso.rotation.x += (.125 * run / P.weight) * g * this.forwardStride * (1 - .7 * tracking);
+      b.torso.rotation.x += ((.125 - .079 * walk) * run / P.weight) * g * this.forwardStride * (1 - .7 * tracking);
       b.torso.rotation.x -= tracking * bob * .30;
       b.torso.rotation.z -= sway * .06;
       b.torso.rotation.y += (.09 * this.corner - .055 * this.surge * this.boostLead * Bst) * (1 - .72 * tracking);

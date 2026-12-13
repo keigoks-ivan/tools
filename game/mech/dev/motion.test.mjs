@@ -591,3 +591,77 @@ test('turning to aim without changing velocity does not fake a new impulse or br
     assert(m.motion.airBrake<.001);
   }
 });
+
+// 蒼焰用劇情版骨架的長腿、窄髖與反向肩窩，不能用一般敵兵的腿長估算落腳。
+function campaignRig(){
+  const m=rig('hero'),b=m.bones;
+  const thigh=Math.hypot(.59664,4.02,.4512), shin=Math.hypot(.5104,5.832,.47);
+  m.root.userData.originalCangyan=true;
+  m.heavy=true;
+  m.L.pelvis=b.pelvis.position.y=thigh+shin+1.128;
+  m.footToe=2; m.footHeel=1.25;
+  Object.assign(m.stance,{w:2.3936/1.28656,toe:.16,fwd:.15,bend:.04});
+  for(const [n,sx] of [['R',-1],['L',1]]){
+    b['hip'+n].position.set(sx*1.28656,0,-.0752);
+    b['knee'+n].position.set(0,-thigh,0);
+    b['ankle'+n].position.set(0,-shin,0);
+    b['shoulder'+n].position.x=-sx*3.108;
+  }
+  m.motion=new MechMotion(m);
+  return m;
+}
+
+test('campaign walk extends the loaded knee, rolls through the sole and clears the other leg without kicking out',()=>{
+  for(const fps of [30,60]){
+    const m=campaignRig(),s=state(),b=m.bones,mo=m.motion;
+    const prev={R:V(),L:V()};
+    let low=Infinity,high=0,peak=0,clearance=0,heelStrikes=0,toeOffs=0;
+    for(let i=0;i<5*fps;i++){
+      s.vel.z=Math.min(14,i/fps*14/.55);
+      tick(m,s,1/fps);
+      for(const n of ['R','L']){
+        const ankle=b['ankle'+n], p=ankle.getWorldPosition(V());
+        const delta=p.distanceTo(prev[n])*fps;
+        prev[n].copy(p);
+        if(i<2*fps)continue;
+        const heel=ankle.localToWorld(V(0,-mo.ankleY,-mo.heel));
+        const toe=ankle.localToWorld(V(0,-mo.ankleY,mo.toe));
+        assert(Math.abs(p.x)>1.37 && Math.abs(p.x)<2.13);
+        peak=Math.max(peak,delta);
+        if(mo.st[n]){
+          const angle=b['knee'+n].rotation.x;
+          low=Math.min(low,angle);high=Math.max(high,angle);
+          const f=mo.feet[n],offset=heel.y<toe.y?-mo.heel:mo.toe;
+          const contact=f.anchor.clone().add(V(Math.sin(f.yaw)*offset,-mo.ankleY,Math.cos(f.yaw)*offset));
+          assert((heel.y<toe.y?heel:toe).distanceTo(contact)<.01);
+          if(toe.y-heel.y>.10)heelStrikes++;
+          if(heel.y-toe.y>.10)toeOffs++;
+        }else clearance=Math.max(clearance,Math.min(heel.y,toe.y));
+      }
+    }
+    assert(low>.19 && low<.51 && high<.78 && high-low>.15);
+    assert(peak<52 && clearance>.55 && clearance<1.1);
+    assert(heelStrikes>5 && toeOffs>5);
+  }
+});
+
+test('releasing movement at different phases completes the active swing without snapping or shuffling in place',()=>{
+  for(const fps of [30,60])for(const speed of [5,9,14])for(const delay of [0,.14,.26,.4,.61,.85,1.26]){
+    const m=campaignRig(),s=state(),mo=m.motion;
+    const off=3*fps+Math.round(delay*fps),stop=off+Math.ceil(speed*fps*.6/14);
+    let corrections=0;
+    for(let i=0;i<stop+fps;i++){
+      s.vel.z=Math.max(0,Math.min(speed,(i/fps-.15)*14/.55,speed-(i-off)/fps*14/.6));
+      const l=mo.st.L,r=mo.st.R;
+      const left=m.bones.ankleL.getWorldPosition(V()),right=m.bones.ankleR.getWorldPosition(V());
+      tick(m,s,1/fps);
+      if(i<off)continue;
+      assert(left.distanceTo(m.bones.ankleL.getWorldPosition(V()))*fps<58);
+      assert(right.distanceTo(m.bones.ankleR.getWorldPosition(V()))*fps<58);
+      if(i>=stop && ((l&&!mo.st.L)||(r&&!mo.st.R)))corrections++;
+      if(i>stop+.7*fps)assert(mo.st.L && mo.st.R);
+    }
+    assert(corrections<=1);
+    assert(Math.abs(mo.feet.L.anchor.z-mo.feet.R.anchor.z)<mo.legLen*.45);
+  }
+});
