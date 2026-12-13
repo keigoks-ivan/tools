@@ -121,3 +121,67 @@ test('the fifth chapter can be finished without collecting any more exhibits',()
   assert.deepEqual(enabled(resume(r)),[0]);
   assert.equal(r.signed,false);assert.equal(r.knocked,false);
 });
+
+function sixth(ready=false){
+  let r=openGate(beginFifth());
+  if(ready)r=collect(r);
+  doAt(r,'place');
+  r.chapter=6;finale[6].init(r);
+  return resume(r);
+}
+test('the final decision is reversible. A locked release cannot be restored or forced',()=>{
+  let r=sixth();
+  assert.doesNotMatch(doAt(r,'').actions,/story-release/);
+  doAt(r,'release');
+  assert.equal(r.choice,null);
+  restoreFinale(r,{...r,choice:'release',detached:true,taps:3,finale:'release',done:true});
+  assert.equal(r.done,false);assert.equal(r.finale,null);
+  doAt(r,'stay');assert.equal(r.choice,'stay');
+  doAt(r,'backToGate');assert.equal(r.choice,null);
+  for(const k of ['home','stay']){
+    doAt(r,k);r=resume(r);
+    const page=doAt(r,'commit');
+    assert.match(page.body,/全劇終/);
+    assert.equal(r.finale,k);assert.equal(r.done,true);
+    const saved=resume(r);
+    doAt(saved,'again');
+    assert.equal(saved.done,false);assert.equal(saved.finale,null);
+    r=saved;
+  }
+});
+test('every combination of route, lamp and hospital history reaches the right final scene',()=>{
+  for(const origin of ['stay','return'])for(const ending of ['market','studio']){
+    let r={...sixth(),origin,ending};
+    doAt(r,'review');r=resume(r);
+    r=collect(r);
+    assert.match(doAt(r,'resolve').actions,/story-release/);
+    const price=doAt(r,'release');
+    assert.match(price.body,origin==='stay'?/跟著笑了/:/暖氣很足/);
+    doAt(r,'loosen');r=resume(r);
+    doAt(r,'rap2');assert.equal(r.taps,0);
+    for(let i=0;i<3;i++){
+      doAt(r,'rap'+i);r=resume(r);
+      assert.equal(r.done,false);assert.equal(r.taps,i+1);
+    }
+    assert.equal(doAt(r,'answer').title,'餅還是熱的');
+    assert.equal(r.finale,'release');assert.equal(r.done,false);
+    r=resume(r);
+    const page=doAt(r,'wake');
+    assert.equal(page.title,'今天');assert.ok(page.finalImage);
+    assert.match(page.body,ending==='market'?/床頭的小燈/:/晃的床頭桌/);
+    assert.equal(r.done,true);r=resume(r);
+    assert.ok(doAt(r,'','log').finalImage);
+    doAt(r,'again');assert.equal(r.taps,0);assert.equal(r.detached,false);
+    assert.match(doAt(r,'').actions,/story-release/);
+    doAt(r,'home');
+    assert.match(doAt(r,'commit').body,/始終沒能落下去/);
+  }
+});
+test('the last knock may be withheld, without losing any evidence',()=>{
+  const r=sixth(true);
+  doAt(r,'release');doAt(r,'loosen');doAt(r,'rap0');doAt(r,'rap1');
+  doAt(r,'answer');assert.equal(r.done,false);assert.equal(r.finale,null);
+  doAt(r,'backToGate');assert.equal(r.choice,null);assert.equal(r.taps,0);
+  doAt(r,'stay');assert.match(doAt(r,'commit').body,/六雙手/);
+  assert.equal(resume(r).knocked,true);
+});

@@ -319,6 +319,7 @@ export const finale={
 export function restoreFinale(r,value){
   readFourth(r,value);
   if(r.chapter>=5)readFifth(r,value);
+  if(r.chapter===6)readSixth(r,value);
 }
 
 // 27–32 · Unfold the cloth, turn between the two echoes, then decide
@@ -445,7 +446,7 @@ function dossier(r){
   const list=returns.flatMap((q,k)=>q.enabled(r)?[pin(k+1,'<span>'+q.area+'</span>'+q.title)]:[]);
   if(list.length)body+='<div class="choices">'+list.join('')+'</div>';
   body+=trail(proof(r)?'兩路物證、藍絹和手書都在。可以請阿滿來領鏡了。':
-    '物證 '+r.found.length+' / 2　·　'+(r.knocked?'已回敲':'未回敲')+'　·　'+(r.signed?'已認帳':'未認帳')+'。此刻也可以先放鏡，解開紅布前都能回頭。');
+    '已查 '+r.found.length+' 路　·　'+(r.knocked?'已回敲':'未回敲')+'　·　'+(r.signed?'已認帳':'未認帳')+'。此刻也可以先放鏡，解開紅布前都能回頭。');
   return {title:'把帳攤開',where:'西市　·　北門內',body,shot:threshold,
     actions:(r.chapter===5?step('place','把銅鏡放到門檻上'):step('resolve','回到門檻'))+
       (list.length?go('map','輿圖 · 就近落腳'):'')};
@@ -543,3 +544,178 @@ function readFifth(r,v){
 }
 finale[5]={title:'六個守門人',points:fifth,init:startFifth,panel:fifthPanel,
   spawn:atGate,shots:[[0,1.47,-43.37,0,1.784,-49.21,47],...returnShots]};
+
+// 33–38 · Looking at a price is reversible. Only the last gesture commits
+// the ending. A replay at the threshold keeps the evidence just recovered.
+const sixth=[{...north,title:'第三百聲',hint:'到北門的門檻前。最後一響之前，仍然能回街上補查。',checked:r=>r.done,enabled:()=>true},...returns];
+const silkShot=[.173,1.912,-47.252,0,.872,-48.836,30];
+const breadShot=[7.27,1.72,24.412,8.284,1.079,24.733,41];
+const again=()=>step('again','回到第三百聲前重選');
+const rethink=()=>step('backToGate','先不解開紅布');
+function startSixth(r){
+  Object.assign(r,{openLedger:true,choice:null,finale:null,taps:0,detached:false,review:false,selected:0,done:false});
+}
+function lastVisit(r){
+  return {title:'第三百聲',where:'北門　·　門檻',shot:threshold,
+    body:p(market(r)?'城裡的燈一盞接一盞，從餅家窗下亮到你腳邊。每盞都有人等。':
+      '你把白籤翻到背面。被你墊住的那個「滿」字，在斜光下還看得見。')+
+      p(stayed(r)?'七秒的錄音終於放完。父親叫了你一聲「小硯」，又笑你怎麼長這麼大，還把自己的名字寫錯。':
+      '空白的錄音走完七秒。窗紙上浮出昨夜的病房筆記。「他喊我小硯。笑我字還寫錯。」')+
+      say('陸七','一響就落定了。想好了，你自己解開。')+
+      (proof(r)?p('另一半絹從門縫裡伸了出來。兩隻鳥隔著一道細縫相望。'):
+        trail('若想讓阿滿自己來領，還缺'+[r.found.length<2?'第二路物證':'',r.knocked?'':'櫃板下的回聲',r.signed?'':'認帳的手書'].filter(Boolean).join('、')+'。')),
+    actions:step('home','取鏡回家')+step('stay','以身替押')+(proof(r)?step('release','讓阿滿來領 · 先聽清代價'):'')+step('review','回頭補查')};
+}
+
+function tieTag(c,n){
+  mirror(c,false,.28+n*.08);
+  c.fillStyle='#e7d6a5';c.fillRect(72,26,116,302);
+  c.strokeStyle='#875128';c.lineWidth=3;c.strokeRect(77,32,106,290);
+  c.fillStyle='#331a0b';c.font='51px Clerk,serif';c.textAlign='center';
+  for(const [i,glyph] of [...'明日取鏡'].entries())c.fillText(glyph,130,84+i*51);
+  c.beginPath();c.arc(130,286,11,0,tau);c.fill();
+  c.strokeStyle='#b1361b';c.lineWidth=12;c.shadowColor='#2c0904';c.shadowBlur=6;
+  const cord=new Path2D('M40 352L130 286');
+  if(n>1)cord.quadraticCurveTo(224,307,295,277);
+  if(n>2)cord.bezierCurveTo(386,242,455,343,480,272);
+  if(n>3)cord.bezierCurveTo(578,108,658,335,499,288);
+  if(n>4)cord.bezierCurveTo(335,264,466,155,487,265);
+  if(n>5)cord.bezierCurveTo(510,310,575,332,644,316);
+  c.stroke(cord);c.shadowBlur=0;
+}
+function pledge(c,n){
+  const bg=c.createLinearGradient(0,170,960,190);
+  bg.addColorStop(0,'#97683d');bg.addColorStop(.43,'#f2dba5');bg.addColorStop(1,'#bd925e');
+  c.fillStyle=bg;c.fillRect(0,0,960,360);
+  c.fillStyle='#5d39152f';
+  for(let x=30;x<960;x+=150)c.fillRect(x,18,2,324);
+  c.fillStyle='#371607';c.font='72px Clerk,serif';c.textAlign='center';
+  for(const [i,glyph] of [...'作抵'].entries())c.fillText(glyph,709,142+i*99);
+  for(const [i,glyph] of [...'西市'].entries()){
+    c.globalAlpha=n>i?.095:1;c.fillText(glyph,557,132+i*107);
+  }
+  c.globalAlpha=1;c.fillStyle=n>=4?'#241207':'#4132212c';autograph(c,402,114,121,true);
+  if(n===3){
+    c.fillStyle='#241207';c.font='104px Clerk,serif';c.fillText('沈',404,150);
+  }
+}
+function soleChoice(r){
+  const home=r.choice==='home',marks=home?[[130,286],[295,277],[480,272],[568,217],[437,218],[644,316]]:[[557,108],[557,224],[402,115],[402,249]];
+  return {title:home?'那張白籤':'獨留鏡中',where:'門檻　·　取捨',shot:threshold,
+    body:p(home?'把白籤繫回鏡鈕，你能帶著昨夜回西安。西市會永遠停在未時。':
+      '抵物欄裡寫著一整座西市。抹掉那兩個字，換上你的名字。門外的人都能回家，你會留在這裡。')+
+      art(home?'穿過白籤，繞鏡鈕打結':'抹去西市，再署名沈硯',360,true)+progress,
+    paint:root=>trace(root,'commit',marks,home?tieTag:pledge,n=>n===marks.length?(home?'白籤已繫妥。':'抵物欄裡只剩一個名字。'):
+      (home?'沿光點牽動紅線，或按空白鍵。':n<2?'沿光點擦掉西市，或按空白鍵。':'沿光點填入自己的名字。')),
+    actions:step('commit',home?'收起銅鏡，解開紅布':'按下手印，替他們留下')+rethink()};
+}
+function price(r){
+  return {title:'把昨天還回去',where:'門檻　·　鏡背',shot:silkShot,
+    body:say('陸七','退了這筆，借來的也得還。你能回自己的年月。可你爹認得你的那一晚，你會忘乾淨。連記下來的字、錄下來的聲音，都得留下。')+
+      p(stayed(r)?'錄音裡，父親在笑。你終於聽清第七秒的聲音。那是你自己也跟著笑了。':'你記不起父親怎麼笑了。但你還記得自己坐在床沿聽，兩隻鞋很濕，暖氣很足。')+
+      say('阿滿','沈家哥哥，你再坐一會兒。我等得住。')+
+      art('拉開兩截絹，讓補過的線重新透光')+'<input type="range" aria-label="將兩端藍絹各退半分" value="0">'+progress,
+    paint:root=>pull(root,'loosen',(c,v)=>{
+      mirror(c,v>.83,.43+.14*v);
+      for(const sign of [-1,1]){
+        c.save();c.translate(480+sign*v*140,158);c.scale(sign,1);
+        c.fillStyle='#2f666cda';c.fillRect(0,-20,510,42);
+        c.fillStyle='#f5d891';c.fillRect(0,-15,510,2);c.fillRect(0,15,510,2);c.restore();
+      }
+      c.save();c.globalAlpha=v*v;c.shadowColor='#ffffd8';c.shadowBlur=36;c.fillStyle='#fffbe6';c.fillRect(476,75,8,160);c.restore();
+      return v===1?'那一晚的白光從縫裡透了出來。':'慢慢拉開兩截絹，退去昨天的補筆。';
+    }),actions:step('loosen','讓出那一線空白')+step('backToGate','把兩截絹分開，再想想')};
+}
+function knockAtGate(r,action){
+  if(r.taps<3&&action==='rap'+r.taps)r.taps++;
+  const beats=[0,1,2].map(i=>'<i class="'+(i<r.taps?'lit':'')+'"></i>').join('');
+  const taps=r.taps;
+  return {title:'掌心底下',where:'門檻　·　餅鋪的暗號',shot:silkShot,
+    body:p('你把鏡子平放在兩截藍絹上。這回，由你先敲三下。')+
+      (taps<3?'<div class="last-call">'+step('rap'+taps,'<span>'+beats+'</span>輕敲鏡背　'+taps+' / 3')+'</div>':
+        '<div class="last-call"><span>'+beats+'</span></div>'+p('很久都沒人回應。那隻手還在等你鬆開。'))+
+      trail('若讓阿滿領回鏡子，父親認得你的那一晚也會還回去。'),
+    paint:root=>control(root,taps===3?'answer':'rap'+taps).focus({preventScroll:true}),
+    actions:(taps===3?step('answer','鬆手，等他來領'):'')+rethink(),sound:action.startsWith('rap')?'knock1':null};
+}
+function tomorrow(r){
+  return {title:'明日取鏡',where:'結局一　·　西安',shot:threshold,
+    body:p('你把白籤繫回鏡鈕。第三百聲響起，修復室的門自動開了。')+
+      p(stayed(r)?'手機裡那個熟悉的聲音還在。你戴上耳機，按了一遍，又一遍。':
+        '錄音仍舊空白。你照著筆記，一字一字把父親昨晚說的話打進手機。')+
+      p('早上九點，交件簿上有你的簽名。你把筆帽扣好。樓下賣餅的打來，問今天怎麼又多訂了一份。')+
+      p(r.knocked?'聽筒裡響了三下。你把手指貼在桌面上，始終沒能落下去。':'你下樓拿餅。留給另一個人的那一半，到了晚上還在冒熱氣。')+
+      trail('全劇終'),actions:again()};
+}
+function guest(r){
+  return {title:'長安留客',where:'結局二　·　鏡裡的西市',shot:threshold,
+    body:p('第三百聲落下。街對面有人用力咳嗽，有人捲起簾子，抱怨買賣才剛開張，怎麼就要收攤。')+
+      p('你跨過門檻，卻又走回同一條空街。聲音都在門外。')+
+      p(market(r)?'那些燈一盞盞熄了。最後一盞滅前，有人把一張餅從窗縫送進來。':'白籤上的名字一個個淡了。最後只剩你的名字。紙背慢慢沁出一圈餅油。')+
+      p(stayed(r)?'你靠著門柱，把父親那段錄音放給門外的人聽。':'你照著病房筆記，一個字一個字，念給門外的人聽。')+
+      say('阿滿','你那個硯字，我阿姊也說錯了。')+
+      p('這回是你先敲了三下。外頭六雙手搶著回你，敲得亂七八糟。')+trail('全劇終'),actions:again()};
+}
+function breakfast(){
+  return {title:'餅還是熱的',where:'結局三　·　西市散場',shot:breadShot,
+    body:p('第四下，從你掌心底下傳來。')+say('阿滿','我來領。')+
+      p('手上一輕。第三百聲響起，萬千腳步從四面湧來。')+
+      p('餅鋪的空櫃上，半張大的被拿走，只剩半張小的。又過了一會兒，一小角從窗外遞回來，湊在小的那邊。')+
+      say('阿綾','好了。這下你大，我小。'),
+    actions:step('wake','睜開眼睛')};
+}
+function today(r){
+  return {title:'今天',where:'尾聲　·　西安病房',finalImage:true,
+    body:p('病房裡的鐘走得很準。你不知道自己昨天有沒有來過。你拿著兩份早飯，輕手輕腳地坐下。')+
+      p(market(r)?'你把床頭的小燈開了。隔簾的床也亮起一盞。':'你翻過白籤。上面什麼也沒寫。你用它墊住了總在晃的床頭桌。')+
+      say('父親','你哪位？')+p('你照例想報上名字。話到了嘴邊，先把餅掰開了。')+
+      say('沈硯','我姓沈。您吃大的還是小的？')+say('父親','大的給我。小的涼得快，你先吃。')+
+      p('你把椅子拖近些。這次，沒有人催你走。')+trail('全劇終'),actions:again()};
+}
+function curtain(r,action){
+  if(r.finale==='release'&&action==='wake')r.done=true;
+  const page=r.finale==='home'?tomorrow(r):r.finale==='stay'?guest(r):r.done?today(r):breakfast();
+  if(action==='commit'||action==='answer')page.sound='gong';
+  if(action==='wake')page.sound='hushBell';
+  return page;
+}
+function finalGate(r,action){
+  if(action==='backToGate'||action==='resolve')startSixth(r);
+  if(action==='review'&&!r.choice)r.review=true;
+  if(r.review)return dossier(r);
+  if(!r.choice){
+    if(action==='home'||action==='stay'||(action==='release'&&proof(r)))r.choice=action;
+    else return lastVisit(r);
+  }
+  const release=r.choice==='release';
+  if(release&&action==='loosen')r.detached=true;
+  if((!release&&action==='commit')||(release&&r.taps===3&&action==='answer'&&proof(r))){
+    r.finale=r.choice;r.done=!release;
+    return curtain(r,action);
+  }
+  return !release?soleChoice(r):r.detached?knockAtGate(r,action):price(r);
+}
+function sixthPanel(r,view,action=''){
+  if(r.done&&action==='again')startSixth(r);
+  if(r.finale)return wrap(curtain(r,action));
+  if(view===0)return wrap(finalGate(r,action));
+  if(Number.isInteger(view)&&sixth[view]?.enabled(r))return wrap(revisit(r,view,action));
+  return wrap({title:view==='arrival'?'第三百聲':'沈硯行記',where:'北門　·　鏡鈕上的紅布',
+    body:p('紅布裹住了最後一聲。取回鏡子，那一市就永遠停在未時。留下自己，門外的人都能回家。')+
+      p(proof(r)?'門縫下露出一角藍絹。阿滿就在另一頭。':'阿滿還在餅鋪等著。放手之前，隨時能循地圖回頭補查。')+
+      trail(sixth[r.selected].hint),actions:hint(sixth,r.selected)});
+}
+function readSixth(r,v){
+  startSixth(r);
+  if(['home','stay'].includes(v.choice)||(v.choice==='release'&&proof(r)))r.choice=v.choice;
+  if(r.choice==='release'&&v.detached===true){
+    r.detached=true;
+    if([1,2,3].includes(v.taps))r.taps=v.taps;
+  }
+  if(r.choice&&v.finale===r.choice&&(r.choice!=='release'||r.taps===3)){
+    r.finale=r.choice;r.done=r.finale!=='release'||v.done===true;
+  }
+  r.review=!r.choice&&v.review===true;
+  if(Number.isInteger(v.selected)&&sixth[v.selected]?.enabled(r))r.selected=v.selected;
+}
+finale[6]={title:'第三百聲',points:sixth,init:startSixth,panel:sixthPanel,spawn:atGate,shots:[threshold,...returnShots]};

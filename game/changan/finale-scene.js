@@ -530,10 +530,11 @@ function threshold(s,{point,birds,oilFlame},chapter){
   const mirror=bronzeMirror(s,birds);
   mirror.position.set(0,1.047,z);mirror.rotation.x=-.417;
   const beam=s.glow(0,1.083,z+.153,.836,0xf8b749);
+  const cradle=s.group(0,.792,z),flames=[];
   for(const d of both){
-    rod([.128*d,.791,z-.14],[.106*d,.949,z+.109],.022,cedar);
-    rod([.138*d,.813,z+.104],[.121*d,1.124,z-.11],.021,bronze,metal);
-    oval(.106*d,.934,z+.118,.028,.036,.034,gold,metal);
+    rod([.128*d,0,-.14],[.106*d,.157,.109],.022,cedar,mats.wood,cradle);
+    rod([.138*d,.021,.104],[.121*d,.332,-.11],.021,bronze,metal,cradle);
+    oval(.106*d,.142,.118,.028,.036,.034,gold,metal,cradle);
     const x=.734*d;
     rod([x,.781,z],[x,.893,z],.046,bronze,metal);
     for(const [y,r] of [[.796,.111],[.846,.063],[.878,.081],[.908,.109],[.946,.149]]){
@@ -544,7 +545,7 @@ function threshold(s,{point,birds,oilFlame},chapter){
       const a=tau*j/12;
       oval(x+.126*sin(a),.942,z+.126*cos(a),.031,.025,.031,gold,metal);
     }
-    oilFlame(s,x,.988,z);
+    flames.push(oilFlame(s,x,.988,z));
   }
   const light=point(s,.08,1.564,z+.567,0xffcb73,3.48);
   s.ticks.push((t,r)=>{
@@ -552,7 +553,7 @@ function threshold(s,{point,birds,oilFlame},chapter){
     light.intensity=(bright?1.21:.732)+.061*sin(9*t);
     beam.material.opacity=(bright?.27:.091)+.064*sin(4*t);
   });
-  return {mirror,beam,z};
+  return {mirror,beam,z,cradle,flames,light};
 }
 
 function evidenceTable(s,{slip,birds},z){
@@ -577,6 +578,279 @@ function evidenceTable(s,{slip,birds},z){
   });
 }
 
+
+// The last strike frees the knot. Keep one clock for the two lengths of
+// silk, the witnesses' lamps, the mirror and the sunlight through the gate.
+function lastStrike(s){
+  const clock={};
+  let opened,ended,previous,taps,knock;
+  s.ticks.unshift((t,r)=>{
+    if(s.fresh||t<previous){
+      opened=t;ended=undefined;knock=t-2;taps=0;
+    }
+    clock.dt=s.fresh?0:Math.max(0,Math.min(.075,t-previous));
+    previous=t;
+    if(!r.finale)ended=undefined;
+    else if(ended===undefined)ended=t;
+    if((r.taps||0)!==taps){taps=r.taps||0;knock=t;}
+    clock.elapsed=t-opened;
+    clock.age=ended===undefined?-1:t-ended;
+    clock.home=r.finale==='home'?ease(clock.age,0,1.48):0;
+    clock.stay=r.finale==='stay'?ease(clock.age,.067,2.61):0;
+    clock.release=r.finale==='release'?ease(clock.age,.49,2.85):0;
+    const pulse=x=>x<0?0:Math.exp(-9*x)*sin(19*x);
+    clock.knock=pulse(t-knock)+pulse(clock.age-.43);
+  });
+  return clock;
+}
+
+function curtain(s,{birds},clock){
+  const map=birds('#911d18','#dec078');
+  for(const d of both){
+    const mat=new T.MeshStandardMaterial({map,side:T.DoubleSide,emissive:0x824134,emissiveMap:map,roughness:.62});
+    const cloth=s.item(new T.PlaneGeometry(2.51,4.046,44,53),mat,1.29*d,4.044,-49.743);
+    const {uv,position:p}=cloth.geometry.attributes;
+    const tassel=s.group(2.181*d,1.454,-49.514);
+    const {oval,loop,rod,metal,mats}=s;
+    for(let j=-1;j<=1;j++)loop(0,j*.036,0,.348,.018,gold,'y',tassel);
+    oval(-.144*d,-.187,.317,.069,.089,.067,gold,metal,tassel);
+    for(let j=0;j<22;j++){
+      const a=j*tau/22;
+      rod([-.144*d,-.217,.318],[-.144*d+.047*sin(a),-.693+.049*sin(8*a),.361+.061*cos(a)],
+        .009,j%4?red:gold,mats.cloth,tassel);
+    }
+    s.ticks.push(t=>{
+      const open=.54+.28*clock.release-.24*clock.stay;
+      const phase=sin(t*2.1+d);
+      const pinch=1.76+.43*clock.release-.389*clock.stay;
+      for(let j=0;j<p.count;j++){
+        const u=(uv.getX(j)-.5)*d,v=1-uv.getY(j),y=4.03*v;
+        const b=1-ease(Math.abs(v-.646),0,.71);
+        const width=2.51*(1-b*.801);
+        const centre=1.297+b*(pinch-.863);
+        const ripple=sin(41*u+v*2+sin(2.6*y-2*t)*.34);
+        p.setXYZ(j,d*(centre-1.29+width*u+v*v*.064*phase),-y+.064*v*v*cos(16*u+t*2),
+          (.13-.052*b)*ripple+v*v*.094*cos(t*1.52+11*u)+.177*b);
+      }
+      p.needsUpdate=true;cloth.geometry.computeVertexNormals();
+      tassel.position.x=d*(pinch+.434);tassel.rotation.z=.043*phase;
+      mat.emissiveIntensity=open;
+    });
+  }
+  s.solid(0,-49.74,5.67,.614,4.1);
+}
+
+function lightShafts(s,clock){
+  // Sun behind the timber lintel. Shafts stay in world space and the gate,
+  // cloth, suspended bronze and table occlude them in the ordinary depth pass.
+  const uniforms={time:{value:0},tint:{value:new T.Color()},opening:{value:0}};
+  const light=new T.ShaderMaterial({
+    transparent:true,depthWrite:false,blending:T.AdditiveBlending,uniforms,
+    vertexShader:`
+      varying vec2 v;
+      void main(){
+        v=uv;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader:`
+      varying vec2 v;
+      uniform float time,opening;
+      uniform vec3 tint;
+      void main(){
+        vec2 p=(v-vec2(.458,.333))*vec2(1.49,1.);
+        float dist=length(p);
+        float flash=1.-smoothstep(.017,.026,dist);
+        float n=atan(p.y,p.x)+.001*sin(.93*time);
+        float veins=.51+.22*sin(37.*n)+.15*sin(127.*n+.336*time)+.12*cos(281.*n);
+        float shaft=pow(veins,3.)*exp(-4.13*dist)*.749;
+        float milk=1.14*exp(-8.1*dist)+.533*exp(-1.82*dist);
+        float edge=smoothstep(.0,.107,min(min(v.x,v.y),min(1.-v.x,1.-v.y)))*smoothstep(.075,.253,v.y);
+        gl_FragColor=vec4(tint*(flash*3.41+milk+shaft*1.41+opening*1.27),edge);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`
+  });
+  s.item(new T.PlaneGeometry(6.21,4.83),light,0,2.04,-52.348);
+  const sun=s.glow(-.276,1.245,-50.127,3.62,0xffb64b);
+  const floor=paint(512,768,c=>{
+    const shade=c.createLinearGradient(0,0,0,768);
+    shade.addColorStop(0,'#eeb25700');shade.addColorStop(.21,'#ffbb46c8');shade.addColorStop(1,'#fca13e00');
+    c.fillStyle=shade;c.filter='blur(13px)';
+    for(const u of [-1,0,1]){
+      c.beginPath();c.moveTo(237+u*69,0);c.lineTo(272+u*69,0);
+      c.lineTo(176+u*212,768);c.lineTo(63+u*212,768);c.closePath();c.fill();
+    }
+  });
+  const lit=s.item(new T.PlaneGeometry(5.11,8.37).rotateX(-PI/2),new T.MeshBasicMaterial({
+    map:floor,transparent:true,depthWrite:false,blending:T.AdditiveBlending}),0,.021,-47.61);
+  const dust=[],motion=[];
+  for(let i=0;i<116;i++){
+    dust.push(s.rng()*4.9-2.45,3.942*s.rng(),-49.9+3.561*s.rng());
+    motion.push(s.rng());
+  }
+  const geo=new T.BufferGeometry();
+  const positions=new T.Float32BufferAttribute(dust,3);
+  geo.setAttribute('position',positions);
+  const sparks=new T.Points(geo,new T.PointsMaterial({color:0xffcf6e,transparent:true,depthWrite:false,
+    size:.021,blending:T.AdditiveBlending}));
+  s.root.add(sparks);
+  const goldLight=new T.Color(0xffb256),whiteLight=new T.Color(0xc9edff);
+  s.ticks.push(t=>{
+    const bright=.673+clock.release*.43-clock.stay*.601;
+    uniforms.time.value=t;uniforms.opening.value=.76*clock.release+.29*clock.home;
+    uniforms.tint.value.copy(goldLight).lerp(whiteLight,clock.home).multiplyScalar(bright);
+    sun.material.color.copy(uniforms.tint.value);
+    sun.material.opacity=.35+.095*clock.knock+.611*clock.release;
+    lit.material.opacity=.47*bright;
+    sparks.material.opacity=.58*bright;
+    for(let i=0;i<motion.length;i++){
+      const u=motion[i],h=(dust[3*i+1]+(.073+.113*u)*t+.51*clock.release)%3.99;
+      positions.setXYZ(i,dust[i*3]+.143*sin(t+u*41)+.269*h,h,dust[i*3+2]+.16*cos(t*2+u*46));
+    }
+    positions.needsUpdate=true;
+  });
+}
+
+function lampRoad(s,clock){
+  const centers=[],order=[];
+  const {oval,rod,loop,metal}=s;
+  for(let j=0;j<23;j++){
+    const d=j%2?-1:1,z=j<20?24.55-j*3.511:-45.829-(j-20)*.889;
+    const x=d*(j<20?6.447:j===20?5.673:j===21?3.296:2.291);
+    const y=.624-.084*cos(6*j);
+    centers.push(x,y,z);order.push(j/22);
+    oval(x,.039,z,.15,.039,.15,bronze,metal);
+    rod([x,.037,z],[x,y-.035,z],.049,dark);
+    oval(x,y-.058,z,.145,.054,.145,bronze,metal);
+    loop(x,y-.026,z,.143,.009,gold);
+    oval(x,y-.025,z,.132,.013,.132,dark);
+    s.solid(x,z,.198,.198,y);
+  }
+  // One draw for all flames. Each lamp glows on its own beat, then cools
+  // toward the gate in the same order should Shen choose to stay.
+  const geo=new T.InstancedBufferGeometry().copy(new T.PlaneGeometry(1,1));
+  geo.instanceCount=order.length;
+  geo.setAttribute('center',new T.InstancedBufferAttribute(new Float32Array(centers),3));
+  geo.setAttribute('arrival',new T.InstancedBufferAttribute(new Float32Array(order),1));
+  const mat=new T.ShaderMaterial({
+    transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+    uniforms:{time:{value:0},journey:{value:0},fade:{value:0}},
+    vertexShader:`
+      attribute vec3 center;
+      attribute float arrival;
+      uniform float time,journey,fade;
+      varying float light;
+      varying vec2 v;
+      void main(){
+        float t=time+arrival*14.;
+        float flutter=.91+.04*sin(9.*t)+.066*cos(14.*t);
+        light=flutter*smoothstep(arrival,arrival+.09,journey)*(1.-smoothstep(arrival,arrival+.1,fade));
+        vec4 p=modelViewMatrix*vec4(center+vec3(0.,.064,0.),1.);
+        p.xy+=position.xy*1.58;
+        v=(uv-.5)*vec2(1.,1./flutter);
+        gl_Position=projectionMatrix*p;
+      }`,
+    fragmentShader:`
+      varying float light;
+      varying vec2 v;
+      void main(){
+        vec2 p=v;
+        p.x+=.012*sin(27.*p.y);
+        float h=length(p*vec2(2.47,1.));
+        float halo=pow(max(0.,1.-length(v)*2.),5.);
+        float core=1.-smoothstep(.021,.045,h);
+        gl_FragColor=vec4(vec3(1.,.266,.042)*halo*.57+vec3(4.,1.831,.65)*core,light);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`
+  });
+  const lamps=s.item(geo,mat,0,0,0);lamps.frustumCulled=false;
+  s.ticks.push((t,r)=>{
+    lamps.visible=r.ending==='market';
+    mat.uniforms.time.value=t;
+    mat.uniforms.journey.value=clock.elapsed*.374;
+    mat.uniforms.fade.value=clock.stay*1.14;
+  });
+}
+
+function returnMirror(s,{birds,slip},table,clock){
+  const {mirror,beam,z,cradle,flames,light}=table;
+  const map=birds('#113f59','#e6c989');
+  const halves=[];
+  for(const d of both){
+    const geo=new T.PlaneGeometry(.286,.893,13,39);
+    const {uv,position:p}=geo.attributes;
+    for(let i=0;i<p.count;i++){
+      const u=uv.getX(i),v=1-uv.getY(i);
+      const along=v*.893-.282;
+      const fold=Math.max(0,along-.384);
+      uv.setX(i,(d===1?.5:0)+u*.5);
+      p.setXYZ(i,p.getX(i)+.009*sin(v*37)+.003*cos(v*47),
+        .005*sin(u*18+v*7)-fold+.001*cos(v*47),Math.min(.384,along)+.026*sin(fold*12));
+    }
+    geo.computeVertexNormals();
+    const cloth=s.item(geo,new T.MeshStandardMaterial({map,emissiveMap:map,emissive:0x536673,
+      side:T.DoubleSide,roughness:.74}),0,.805,z);
+    halves.push(cloth);
+  }
+  const tag=slip(s,['滿'],.145,.251,.444,.815,z+.093);
+  tag.rotation.set(-PI/2,.077,0,'YXZ');
+  const note=slip(s,['他喊我小硯'],.129,.266,-.464,.814,z+.041);
+  note.rotation.set(-PI/2,-.153,0,'YXZ');
+  const sparks=s.glow(0,.872,z+.241,.963,0x86e5e1,.089);
+  let close=0;
+  s.ticks.push((t,r)=>{
+    const eligible=r.signed&&r.knocked&&r.found.length>=2;
+    const join=r.choice==='release'||r.finale==='release';
+    close+=((join?1:0)-close)*(s.fresh?1:1-Math.exp(-clock.dt*4));
+    const {stay,knock,home,release}=clock;
+    for(let j=0;j<2;j++){
+      halves[j].position.x=(j?1:-1)*(.304-.153*close);
+      halves[j].visible=j===0||eligible;
+      flames[j].visible=stay<(j?.84:.95)&&home<.72;
+    }
+    note.visible=r.origin==='return';tag.visible=r.ending==='studio';
+    tag.position.y=.815+home*.19;
+    tag.rotation.x=-PI/2+home*1.28;
+    const tilt=.34*close+.66*release;
+    cradle.scale.y=Math.max(.006,1-tilt);
+    mirror.rotation.x=-.417-(PI/2-.417)*tilt+.036*knock;
+    mirror.rotation.y=.084*sin(2*t)*(home+stay)+stay*PI;
+    mirror.position.y=1.047-.212*tilt+.036*knock+home*.348;
+    mirror.position.z=z+.06*tilt;
+    beam.position.copy(mirror.position);beam.position.z+=.112;
+    light.intensity=(1.1+.073*sin(7*t))*(1-stay*.972);
+    beam.material.opacity=(.127+.043*sin(t*4)+.571*home+.158*release)*(1-stay);
+    sparks.material.opacity=.09*close+.47*Math.abs(knock)+.663*release;
+  });
+}
+
+// An empty place on the board, followed by a corner of the large half
+// crossing back to meet the smaller one. No unseen hand has to be shown.
+function lastMeal(s,loaves,steam,clock){
+  const corner=loaves[0].clone(false);corner.scale.set(.246,.66,.25);
+  s.root.add(corner);
+  const crumbs=s.group(8.258,1.052,24.312);
+  for(let j=0;j<50;j++)s.oval((s.rng()-.5)*.31,.002,(s.rng()-.5)*.219,
+    .005,.003,.006,s.rng()>.5?oak:cedar);
+  s.ticks.push((t,r)=>{
+    const share=r.finale==='release';
+    corner.visible=crumbs.visible=share;
+    if(!share)return;
+    const age=r.done?6:clock.age;
+    const small=loaves[1],large=loaves[0];
+    large.visible=age<.71;
+    const remove=ease(age,.097,.71);
+    large.position.x+=.417*remove;large.position.y+=.19*sin(PI*remove)-.266*remove;
+    small.visible=true;small.rotation.set(0,0,0);
+    small.position.set(8.292,1.052,24.772);
+    const u=ease(age,1.32,2.064);
+    corner.visible=u>0;corner.position.set(8.683-.367*u,1.056+.073*sin(PI*u),24.583+.084*u);
+    corner.rotation.y=.451-.387*u;
+    steam.visible=true;steam.position.z=24.782;
+  });
+}
+
 export function finaleScene(s,chapter,tools){
   receipt(s,tools.point);
   rubbingWindow(s,tools);
@@ -584,8 +858,15 @@ export function finaleScene(s,chapter,tools){
     recorder(s,tools);gateRibbons(s,tools);
     return;
   }
-  tools.evidence();
-  sixFolds(s);percussion(s,tools,chapter);drum(s);
+  percussion(s,tools,chapter);drum(s);
   const table=threshold(s,tools,chapter);
-  evidenceTable(s,tools,table.z);
+  if(chapter===5){
+    tools.evidence();
+    sixFolds(s);evidenceTable(s,tools,table.z);
+  }else{
+    const clock=lastStrike(s);
+    tools.evidence((loaves,steam)=>lastMeal(s,loaves,steam,clock));
+    curtain(s,tools,clock);lampRoad(s,clock);lightShafts(s,clock);
+    returnMirror(s,tools,table,clock);
+  }
 }

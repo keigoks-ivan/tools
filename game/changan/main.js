@@ -69,6 +69,17 @@ $('listen').onclick=()=>{
   if(preview)audio.update(null);else audio.silence();
   previewButton();
 };
+let theme,resumeTheme=false;
+function stopTheme(){
+  theme?.pause();theme=null;resumeTheme=false;
+}
+function playTheme(){
+  audio?.silence();
+  theme=new Audio('./assets/today.m4a');
+  theme.volume=musicLevel/100;theme.muted=muted||!musicLevel;
+  theme.play().catch(()=>{});
+}
+book.addEventListener('close',()=>{if(!book.open)stopTheme();});
 function resumeAudio(){
   if(ctx&&ctx.state!=='running'&&!document.hidden)ctx.resume().catch(()=>{});
 }
@@ -79,11 +90,14 @@ document.addEventListener('visibilitychange',()=>{
     away=worldTime();clearKeys();
     resumeMovie=movie&&!movie.paused;
     movie?.pause();
+    resumeTheme=theme&&!theme.paused;
+    theme?.pause();
     if(ctx?.state==='running')ctx.suspend().catch(()=>{});
   }else{
     if(away!==null&&active==='film')filmStart+=worldTime()-away;
     away=null;resumeAudio();
     if(movie&&resumeMovie)playMovie();
+    if(theme&&resumeTheme)theme.play().catch(()=>{});
   }
 });
 function notify(text){
@@ -104,7 +118,7 @@ function heading(text,sub){return '<small>'+sub+'</small><h2>'+text+'</h2>';}
 function button(label,id){return '<button data-command="'+id+'">'+label+'</button>';}
 const archive='<a href="./history.html" target="_blank" rel="noopener">查閱歷史考證 ↗</a>';
 function display(html,locked=false){
-  clearKeys();pages.innerHTML=html;$('close').hidden=locked;
+  stopTheme();clearKeys();pages.innerHTML=html;$('close').hidden=locked;
   if(!book.open)book.showModal();
   book.scrollTop=0;
 }
@@ -199,13 +213,14 @@ function storyPanel(view,action=''){
     panel=riverPanel(r,i,puzzleStep,wrong);
   }else panel=part.panel(r,view,action);
   storyShot=panel.shot;
-  if(panel.sound)sound(panel.sound);
+  const curtain=r.chapter===6&&r.done;
+  if(!curtain&&panel.sound)sound(panel.sound);
   if(view!=='log')track=-1;
   remember(r);
   if(panel.close){book.close();return;}
   const next=r.chapter+1;
   let actions=panel.actions||'';
-  if(!r.done&&(view==='log'||view==='arrival'))actions+=button('輿圖 · 就近落腳','map');
+  if(!r.done&&!r.finale&&(view==='log'||view==='arrival'))actions+=button('輿圖 · 就近落腳','map');
   if(r.done){
     actions=(chapters[next]?button('進入'+chapterName(next)+' · '+chapters[next].title,'nextChapter'):'')+actions+
       button('從本章重選','retryChapter')+button('返回封面','cover');
@@ -214,9 +229,11 @@ function storyPanel(view,action=''){
     actions+='<a href="./history.html#bread" target="_blank" rel="noopener">西市考記 · 唐人吃的餅 ↗</a>';
   }
   const message=canSave?'':'<p class="trail">此瀏覽器未開啟儲存。關閉分頁後，進度將會消失。</p>';
-  display('<article class="journal reading chapter river"><div class="leaf"><div class="loc">'+
+  const vista=panel.finalImage?'<img class="vista" src="./assets/today.webp" alt="西安病房的晨光落在父子分食的早點上">':'';
+  display('<article class="journal reading chapter river">'+vista+'<div class="leaf"><div class="loc">'+
     chapterName(r.chapter)+'　／　'+panel.where+'</div><header><h2>'+panel.title+'</h2></header>'+
     panel.body+message+'<footer>'+actions+button(r.done?'自由探索':'繼續行旅','resume')+'</footer></div></article>');
+  if(curtain)playTheme();
   panel.paint?.(pages);
 }
 function routeTo(i){
@@ -835,7 +852,7 @@ function tick(ms){
   }
   if(s.river&&!movie)scenery.update(now,s.river);
   if(book.open){
-    audio?.update(s,true);
+    if(!theme)audio?.update(s,true);
     if(s.river&&pages.querySelector('.river'))evidenceView(now);
     return;
   }

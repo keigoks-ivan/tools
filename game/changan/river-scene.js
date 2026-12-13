@@ -1155,7 +1155,7 @@ function flatbread(s,i){
   return bread;
 }
 
-function breadBoard(s,world){
+function breadBoard(s,world,after){
   const {box,mats}=s;
   box(8.29,.989,24.52,.486,.109,1.258,cedar);
   box(8.29,1.036,24.52,.494,.019,1.275,bronze);
@@ -1205,10 +1205,11 @@ function breadBoard(s,world){
     }
     steam.visible=r.wicks===3||r.traced;
   });
+  if(after)after(loaves,steam);
 }
 
-function bakery(s,world){
-  oven(s,world);breadBoard(s,world);
+function bakery(s,world,after){
+  oven(s,world);breadBoard(s,world,after);
   const {box,oval,rod,loop,metal,mats,group}=s;
   const z=24.52;
   box(8.325,.44,z,.461,.633,1.295,dark);
@@ -1378,7 +1379,8 @@ const weather={
   2:[0x839aa4,.011,0xb8defc,2.04,0x9acce9,0x7b7770,1.56,0x94b8d4],
   3:[0x475e74,.015,0x94b4ed,.94,0x83a7e6,0x776069,1.28,0x486899],
   4:[0x657085,.013,0xaccafa,1.65,0x81b1cf,0x907468,1.47,0x6a86a6],
-  5:[0xa66950,.012,0xffa258,2.27,0xdba48c,0x765560,1.63,0xcc876a]
+  5:[0xa66950,.012,0xffa258,2.27,0xdba48c,0x765560,1.63,0xcc876a],
+  6:[0xf0b570,.015,0xffbd70,2.53,0xc2b4ba,0x9e5e37,1.39,0xffb064]
 };
 
 export function riverScene(scene,world,mats){
@@ -1427,8 +1429,8 @@ export function riverScene(scene,world,mats){
           evening(s,world);wellPaper(s);bakery(s,world);silkWindow(s);localLights(s,scene);
         }else{
           s.sources=[];
-          const evidence=()=>{
-            bakery(s,world);
+          const evidence=after=>{
+            bakery(s,world,after);
             leads(s,birds('#123750','#edcc80'));
           };
           finaleScene(s,chapter,{birds,waterDesk,point,slip,oilFlame,evidence});

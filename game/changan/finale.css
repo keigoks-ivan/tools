@@ -38,3 +38,12 @@
 @media(prefers-reduced-motion:no-preference){
  #book .creases button:not(:disabled){animation:leafTurn .32s ease-out}
 }
+/* The pattern from the bread counter returns with the roles reversed. */
+.last-call{display:flex;justify-content:center;margin-block:1.4em}
+#book .last-call button{display:grid;place-content:center;min-width:12em;aspect-ratio:1;border-radius:50%;color:#ffe7b5;box-shadow:0 .3em 1.4em #0409047d,inset 0 0 1.3em #a77c3257;outline-offset:5px;border:5px double #b88b50;background:repeating-radial-gradient(circle,#93c49f05 0 3px,#15241811 4px 6px),radial-gradient(circle at 61% 33%,#47533d,#1e392f 51%,#2b382b 62%,#7b6338 64%,#1d2c21 66%);text-shadow:0 .1em .28em #061e12}
+#book .last-call button:hover{border-color:#ffe2a5}
+.last-call span{display:flex;gap:.7em;justify-content:center;margin-bottom:.78em}
+.last-call i{height:.63em;width:.63em;border:1px solid #ffe0a7b8;transform:rotate(45deg)}
+.last-call i.lit{background:#fff3d4;box-shadow:0 0 .85em #ffbc44}
+@keyframes mirrorPulse{from{filter:brightness(1.52)}to{filter:brightness(1)}}
+@media(prefers-reduced-motion:no-preference){.last-call button{animation:mirrorPulse .66s ease-out}}
