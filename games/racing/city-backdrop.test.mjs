@@ -44,8 +44,11 @@ for (const mobile of [false, true]) test(`city horizons ${mobile ? 'mobile' : 'd
         assert.equal(node.material.depthWrite, false);
         assert.equal(node.material.side, THREE.FrontSide, 'transparent photo stays within one render draw');
         assert.equal(node.geometry.attributes.uv.getX(0), 1, 'a photograph viewed inside the horizon is not mirrored');
-        const shader = { vertexShader: THREE.ShaderLib.basic.vertexShader, fragmentShader: THREE.ShaderLib.basic.fragmentShader };
+        const shader = { uniforms: {}, vertexShader: THREE.ShaderLib.basic.vertexShader, fragmentShader: THREE.ShaderLib.basic.fragmentShader };
         node.material.onBeforeCompile(shader);
+        assert.equal(shader.uniforms.citySkyStart.value, CITY_BACKDROP_PROFILES[city].skyStart);
+        assert.ok(shader.uniforms.citySkyStart.value > 0 && shader.uniforms.citySkyStart.value < 1);
+        assert.match(shader.fragmentShader, /uniform float citySkyStart/);
         assert.ok(shader.fragmentShader.includes('smoothstep(.68, .98, cityHorizonUv.y)'), 'top photo boundary fades into the sky');
       }
     });

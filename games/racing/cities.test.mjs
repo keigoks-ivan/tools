@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { TRACKS } from './track.mjs';
 import { CITY_THEMES, CITY_STREET_PROFILES, cityGroundLevel, addCityScenery } from './world-cities.js';
 import { cityDistrictForPoint } from './world-city-districts.mjs';
+import { addCityRoofs } from './world-city-roofs.js';
 
 const context = new Proxy({
   font: '16px Arial',
@@ -40,7 +41,8 @@ for (const city of CITY_THEMES) for (const mobile of [false, true]) {
   test(`${city} ${mobile ? 'mobile' : 'desktop'}: recognizable landmark geometry is finite and street structures clear the racing surface`, () => {
     const scene = new THREE.Scene(), track = TRACKS[city];
     const concrete = new THREE.MeshStandardMaterial(), shoulder = new THREE.MeshStandardMaterial(), rock = new THREE.MeshStandardMaterial();
-    const built = addCityScenery({ scene, track, mobile, groundHeight: () => 4.65, materials: { concrete, shoulder, rock } });
+    const built = addCityScenery({ scene, track, mobile, groundHeight: () => 4.65,
+      materials: { concrete, shoulder, rock, shops:new THREE.Texture(), trees:new THREE.Texture() } });
     scene.traverse(object => {
       const local = object.userData.localStreets;
       if (!local) return;
@@ -82,6 +84,8 @@ for (const city of CITY_THEMES) for (const mobile of [false, true]) {
       meshes++; triangles += object.geometry.index.count / 3;
       for (const attribute of Object.values(object.geometry.attributes)) assert.ok(attribute.array.every(Number.isFinite), `${object.name}: finite vertex attributes`);
       const positions = object.geometry.attributes.position;
+      if (object.material.vertexColors) assert.equal(object.geometry.attributes.color.count,positions.count,
+        `${city}: a truncated vertex colour buffer makes the entire facade batch disappear`);
       if (object.material.name === 'city-foliage') {
         assert.ok(object.geometry.attributes.color, 'broadleaf clusters carry subtle diffuse colour variation');
         for (let i = 0; i < positions.count; i += 4) {
@@ -135,6 +139,32 @@ for (const city of CITY_THEMES) for (const mobile of [false, true]) {
     for (const mesh of built.group.children) if (mesh.material.name === 'city-foliage') assert.equal(mesh.castShadow, true, 'high quality adds foliage shadows');
     built.setQuality('low');
     assert.ok(built.group.children.every(mesh => !mesh.castShadow), 'low quality preserves the shadow draw budget');
+    const architecture = new THREE.Scene();
+    const roofs = addCityRoofs(architecture,track,built.group.userData,cityGroundLevel,()=>4.65,mobile);
+    assert.ok(architecture.children.length <= 4);
+    const trim = architecture.getObjectByName('Local architectural details');
+    assert.ok(trim?.count > 0);
+    roofs.setQuality('low'); assert.equal(trim.castShadow,false);
+    roofs.setQuality('high'); assert.equal(trim.castShadow,true);
+    const riverside = ['london','melbourne','paris','prague','newcastle','bangkok','warwick'].includes(city);
+    assert.equal(!!architecture.getObjectByName('Far riverbank'), riverside);
+    const matrix = new THREE.Matrix4(), point = new THREE.Vector3();
+    let instances = 0;
+    for (const mesh of architecture.children) {
+      instances += mesh.count;
+      assert.ok(mesh.instanceMatrix.array.every(Number.isFinite));
+      for (let i=0;i<mesh.count;i++) {
+        mesh.getMatrixAt(i,matrix);
+        for (const x of [-.5,.5]) for (const z of [-.5,.5]) {
+          point.set(x,-.5,z).applyMatrix4(matrix);
+          if (mesh.name==='Far riverbank') assert.equal(cityGroundLevel(city,point.x,point.z),4.65);
+          if (mesh===trim) assert.ok(track.nearest(point.x,point.z).distance > track.wallOffset,
+            `${city}: building trim inside the safety barrier at ${point.x}, ${point.z}`);
+        }
+      }
+      mesh.geometry.dispose(); mesh.material.dispose(); mesh.dispose();
+    }
+    assert.ok(instances < (mobile ? 5600 : 11000), `${city}: ${instances} architectural parts`);
     let disposed = 0;
     const resources = new Set([concrete, shoulder, rock]);
     scene.traverse(object => {

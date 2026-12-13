@@ -5,7 +5,7 @@ import { VEHICLES } from './vehicles.mjs?v=city-drive-17';
 import { readLapRecord, writeLapRecord, lapRecordTrackId } from './records.mjs?v=city-drive-17';
 import { createDrivingState, resetDriving, stepDriving } from './physics.mjs?v=apex-21';
 import { createCar } from './car.js?v=apex-20';
-import { createWorld } from './world.js?v=apex-21';
+import { createWorld } from './world.js?v=apex-22';
 import { createRace, stepRace, standings } from './race.mjs?v=apex-21';
 import { createProductionCar } from './cars-production.js?v=apex-20';
 import { installTouchControls } from './touch-controls.mjs?v=city-drive-17';
@@ -114,7 +114,12 @@ function prepareSelectionUI() {
   const text = document.createElement('p');
   text.textContent = '新增跑車依車廠尺寸與外形資料製作原創 3D 模型；操控參數為遊戲調校。城市依真實地標與街景特色製作，路線為競速改編布局。本遊戲為獨立作品。';
   const sources = document.createElement('p');
-  for (const [href, label] of [['./assets/PRODUCTION-CARS.md', '車款資料來源'], ['./assets/CITY-SOURCES.md', '城市與實景參考'], ['./assets/CITY-PHOTO-SOURCES.md', '當地實景照片與授權'], ['./assets/COCKPIT-REFERENCES.md', '駕駛艙參考'], ['./assets/SEASONS.md', '季節資料來源']]) {
+  for (const [href, label] of [
+    ['./assets/PRODUCTION-CARS.md', '車款資料來源'], ['./assets/COCKPIT-REFERENCES.md', '駕駛艙參考'],
+    ['./assets/CITY-SOURCES.md', '城市與地標'], ['./assets/CITY-PHOTO-SOURCES.md', '19 座城市全景照片與授權'],
+    ['./assets/CITY-STREET-REFERENCES.md', '當地街景'], ['./assets/FACADE-REFERENCES.md', '建築立面'],
+    ['./assets/SCENIC-REFERENCES.md', '原創賽道參考'], ['./assets/SEASONS.md', '季節資料來源'],
+  ]) {
     const link = document.createElement('a'); link.href = href; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = `${label} ↗`;
     sources.append(link, '　');
   }

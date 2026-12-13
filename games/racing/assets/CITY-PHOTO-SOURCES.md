@@ -4,6 +4,8 @@ Each asset below is a real photograph of the named city or its local geographic 
 
 The bundled WebP files are capped at 1600 pixels wide. Most are proportional size/encoding derivatives; Kobe is cropped to its upper 65% to retain Mount Maya and remove the foreground expressway. The manifest records every modification. Runtime rendering curves and softly blends the photograph at the distant horizon; it does not claim a surveyed road position or a current 2026 capture for older photographs. Each image and its displayed photographic derivative retain the license listed below. Photo licenses apply to the individual photo assets; the original game geometry and code are separate works.
 
+The renderer sets the horizon and sky transition for each photograph separately. Two layers of 3D terrain add depth between the roads and distant scenery. The [street photographs](CITY-STREET-REFERENCES.md), [façade references](FACADE-REFERENCES.md) and [locations that inspired the four fictional circuits](SCENIC-REFERENCES.md) guide the architecture and materials. Those reference images are not included in the game.
+
 | City ID | Photographer | Photograph / capture date | License | Bundled asset |
 | --- | --- | --- | --- | --- |
 | taipei | Ludovic Lubeigt | [Yangmingshan National Park panorama.jpg](https://commons.wikimedia.org/wiki/File:Yangmingshan_National_Park_panorama.jpg) · Taken on 12 March 2017 14:02:39 | [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0) | [city-photos/taipei.webp](city-photos/taipei.webp) · 1600×371 · 137 KiB |

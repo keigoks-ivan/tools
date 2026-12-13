@@ -15,10 +15,32 @@ function window(c, rand, x, y, w, h, { trim = '#d1c8ac', sash = '#ded8c3', panes
   c.fillStyle = 'rgba(31,28,23,.28)'; c.fillRect(x - 5, y - 3, w + 10, h + 12);
   c.fillStyle = trim; c.fillRect(x - 3, y - 5, w + 6, h + 9);
   c.fillStyle = '#263735'; c.fillRect(x, y, w, h);
-  const glass = c.createLinearGradient(x, y, x + w * .45, y + h);
-  glass.addColorStop(0, '#829a9b'); glass.addColorStop(.36, '#5e7475'); glass.addColorStop(.40, '#738481'); glass.addColorStop(1, '#253b3a');
+  const light = rand(), cool = light > .28;
+  const glass = c.createLinearGradient(x, y, x + w * .28, y + h);
+  glass.addColorStop(0, '#263739');
+  glass.addColorStop(.17, cool ? '#81969c' : '#877e6c');
+  glass.addColorStop(.61, cool ? '#43565a' : '#4d4437');
+  glass.addColorStop(1, '#172830');
   c.fillStyle = glass; c.fillRect(x + 2, y + 2, w - 4, h - 4);
-  if (rand() < .42) { c.fillStyle = ['#c4c3ad', '#a9a78f', '#d1c9b5'][Math.floor(rand() * 3)]; c.fillRect(x + 3, y + 3, w - 6, h * (.14 + rand() * .46)); }
+  if (rand() < .4) {
+    const drop = h * (.17 + rand() * .55);
+    c.fillStyle = ['#b9b59f', '#999989', '#c5bfac'][Math.floor(rand() * 3)]; c.fillRect(x + 3, y + 3, w - 6, drop);
+    c.fillStyle = 'rgba(40,34,29,.29)';
+    for (let k = 4; k < drop; k += 4) c.fillRect(x + 3, y + k, w - 6, 1);
+  } else {
+    const fabric = cool ? 'rgba(217,221,211,.43)' : 'rgba(225,199,159,.6)';
+    for (const edge of [x + 3, x + w - 3]) {
+      const span = (edge < x+w/2 ? 1 : -1) * w * (.08 + rand() * .23);
+      c.fillStyle = fabric; c.fillRect(edge, y + 2, span, h - 4);
+      c.fillStyle = 'rgba(57,53,45,.25)'; c.fillRect(edge + span * .65, y + 2, span * .17, h - 4);
+    }
+    if (light < .13) {
+      c.fillStyle = '#fce4a7'; c.fillRect(x+w*.24, y+h*.31, w*.28, 2);
+      c.fillStyle = 'rgba(199,155,91,.33)'; c.fillRect(x+3, y+h*.34, w*.62, h*.29);
+    }
+  }
+  c.fillStyle = 'rgba(12,17,18,.34)'; c.fillRect(x, y, w, h*.109); c.fillRect(x, y, 4, h);
+  c.fillStyle = 'rgba(55,46,36,.24)'; c.fillRect(x-5, y+h+6, w+13, 5);
   c.fillStyle = sash; c.fillRect(x + w / 2 - 1.1, y, 2.2, h);
   for (let pane = 1; pane < panes; pane++) c.fillRect(x, y + pane * h / panes, w, 2.2);
   c.fillStyle = trim; c.fillRect(x - 6, y + h + 3, w + 12, 4);
@@ -33,7 +55,18 @@ function window(c, rand, x, y, w, h, { trim = '#d1c8ac', sash = '#ded8c3', panes
   }
   if (rail) {
     c.fillStyle = '#343d38'; c.fillRect(x - 10, y + h - 9, w + 20, 3); c.fillRect(x - 10, y + h + 9, w + 20, 2);
-    for (let bar = -8; bar < w + 10; bar += 7) c.fillRect(x + bar, y + h - 8, 1.6, 17);
+    for (let bar = -8; bar < w + 10; bar += 7) {
+      c.fillRect(x + bar, y + h - 8, 1.6, 17);
+      c.fillRect(x + bar-1, y + h - 1, 3.5, 3);
+    }
+    c.fillStyle = 'rgba(14,24,23,.4)'; c.fillRect(x-9, y+h+11, w+20, 3);
+    if (rand() < .21) {
+      c.fillStyle = '#874532'; c.fillRect(x+1,y+h-13,w*.59,5);
+      for(let i=0;i<14;i++) {
+        c.fillStyle = i%4===0 ? '#b64f43' : i%2 ? '#344f2c' : '#68804d';
+        c.fillRect(x+w*rand()*.6,y+h-15-rand()*6,3+rand()*2,4);
+      }
+    }
   }
 }
 function office(c, rand, index, palette) {
@@ -138,6 +171,11 @@ function paris(c, rand, index) {
   masonry(c, rand, palette, 86, 38, '#b6ad98'); grain(c, rand);
   for (let floor = 0; floor < 7; floor++) {
     const y = floor * 146.3; c.fillStyle = '#e5dcc4'; c.fillRect(0, y + 126, 512, floor === 1 || floor === 5 ? 8 : 3); c.fillStyle = '#a89f8c'; c.fillRect(0, y + 134, 512, 2);
+    if (floor === 1 || floor === 5) {
+      c.fillStyle = '#373c3d'; c.fillRect(0,y+105,512,3); c.fillRect(0,y+123,512,2);
+      for (let x=0; x<512; x+=8) c.fillRect(x,y+105,1.65,19);
+      c.fillStyle = 'rgba(51,41,27,.39)'; c.fillRect(0,y+136,512,7);
+    }
     for (let bay = 0; bay < 5; bay++) {
       const x = bay * 102.4 + 32;
       window(c, rand, x, y + 28, 40, 89, { trim: '#e5dcc2', sash: '#c6c5b1', panes: 3, rail: floor === 1 || floor === 5 || (index + bay) % 3 === 0 });

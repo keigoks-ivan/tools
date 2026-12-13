@@ -57,7 +57,7 @@ export function crossingSites(track) {
   return sites;
 }
 
-export function addTrackside({ scene, track, mobile, season, materials, groundHeight, groundMaterial, buildings = [] }) {
+export function addTrackside({ scene, track, mobile, season, materials, groundHeight, groundMaterial, buildings = [], reservations = [] }) {
   const profile = ROUTE_SCENERY[track.id], { accent } = profile;
   const group = new THREE.Group(); group.name = track.id + '-trackside'; scene.add(group);
   const boxes = [], rods = [], bulbs = [], cloth = [], fabric = [], groves = [], shades = [];
@@ -398,6 +398,29 @@ export function addTrackside({ scene, track, mobile, season, materials, groundHe
         const light = .74 + rand()*.38;
         groves.push([matrix,new THREE.Color().setRGB(light*.92,light,light*.91)]);
         shades.push([q.x,q.z,width*.41]);
+      }
+    }
+    // Small groves interrupt the bare ground between successive blocks.
+    // Preserve the harbour, side streets and sight lines to monuments.
+    if (city && buildings.length) {
+      for (let s=0;s<track.length;s+=mobile ? 49 : 33) for (const side of [-1,1]) {
+        const district = cityDistrictAt(track,s,side);
+        if (['beach','quay','port','cliff'].includes(district.frontage) || rand()<.25) continue;
+        const p = track.sample(s), offset = 27+rand()*65;
+        for(let i=0;i<3;i++) {
+          const q = position(p,side*(offset+rand()*11),0,7*i+rand()*4);
+          const near = track.nearest(q.x,q.z);
+          q.y = groundHeight(q.x,q.z)-.31;
+          if (near.distance < track.wallOffset+18 || q.y < 3.1) continue;
+          if (track.id === 'taipei' ? taipeiJunctionAt(track,near.s,12) : urbanJunctionAt(track,near.s,9)) continue;
+          if (reservations.some(b=>Math.hypot(b.x-q.x,b.z-q.z)<b.radius+5)) continue;
+          if (buildings.some(b=>Math.hypot(q.x-b.x,q.z-b.z)<Math.hypot(b.w,b.d)*.5+4)) continue;
+          const h = 7.5+rand()*8.3, width = h*(palm || conifer ? .61 : .89);
+          const matrix = new THREE.Matrix4().makeRotationY(p.heading+rand()*1.6).scale(new THREE.Vector3(width,h,width));
+          const tone = .55+rand()*.3;
+          groves.push([matrix.setPosition(q),new THREE.Color().setRGB(tone*.91,tone,tone*.84)]);
+          shades.push([q.x,q.z,width*.56]);
+        }
       }
     }
     const shrubs = [];

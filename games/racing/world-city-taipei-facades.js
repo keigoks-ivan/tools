@@ -17,6 +17,11 @@ export function paintTaipeiFacade(c, width, height, index) {
     }
     if (index === 1) { c.fillStyle = '#8d9b96'; c.fillRect(0, 0, 68, h); c.fillRect(451, 0, 61, h); }
     if (index === 3) for (let x = 0; x < w; x += 64) { c.fillStyle = 'rgba(66,63,55,.12)'; c.fillRect(x, 0, 1.3, h); }
+    for (const x of [3,506]) {
+      c.fillStyle = 'rgba(22,31,28,.28)'; c.fillRect(x+2,0,5,h);
+      c.fillStyle = '#969688'; c.fillRect(x,0,4,h);
+      c.fillStyle = '#cac9b8'; c.fillRect(x,0,1.6,h);
+    }
   }
   const rows = office ? 8 : 6, cols = office ? 8 : index === 1 ? 3 : 4, cw = w / cols, ch = h / rows;
   for (let row = 0; row < rows; row++) {
@@ -42,6 +47,7 @@ export function paintTaipeiFacade(c, width, height, index) {
       } else if (rand() > .78) {
         c.fillStyle = 'rgba(185,147,93,.29)'; c.fillRect(x + 5, y + hh * .43, ww - 10, hh * .48);
       }
+      c.fillStyle = 'rgba(17,29,26,.36)'; c.fillRect(x,y,ww,hh*.13); c.fillRect(x,y,5,hh);
       const panes = office ? 2 : index === 0 ? 3 : 2;
       c.fillStyle = office ? '#a7b5b1' : '#b1b6ab';
       for (let pane = 1; pane < panes; pane++) c.fillRect(x + ww * pane / panes - 1, y, 2, hh);
@@ -49,10 +55,14 @@ export function paintTaipeiFacade(c, width, height, index) {
       c.fillStyle = 'rgba(25,33,29,.44)'; c.fillRect(x - 4, y + hh + 5, ww + 12, 4);
       c.fillStyle = 'rgba(238,236,216,.60)'; c.fillRect(x - 5, y + hh + 2, ww + 12, 3);
       if (!office && index !== 3 && rand() > .65) {
-        c.fillStyle = '#a5aaa0'; c.fillRect(x + ww - 25, y + hh + 15, 28, 18);
-        c.fillStyle = '#727e73'; for (let line = 0; line < 5; line++) c.fillRect(x + ww - 22, y + hh + 18 + line * 2, 21, 1);
+        const left = x+ww-28, top = y+hh+13;
+        c.fillStyle = 'rgba(40,36,27,.42)'; c.fillRect(left+3,top+4,30,20);
+        c.fillStyle = '#c3c3b5'; c.fillRect(left,top,30,18);
+        c.fillStyle = '#62685e'; c.beginPath(); c.arc(left+10,top+9,7.1,0,Math.PI*2); c.fill();
+        c.fillStyle = '#acb19f'; for (let line = 0; line < 5; line++) c.fillRect(left+3, top+3+line*3, 14, 1);
+        c.fillStyle = '#888b80'; c.fillRect(left+21,top+3,6,2);
       }
-      if (index === 2 && row % 3 === 1) {
+      if (!office && (index === 2 || index === 0 && row % 3 === 1)) {
         c.strokeStyle = '#a3a99f'; c.lineWidth = 1.4;
         for (let bar = 1; bar < 6; bar++) { c.beginPath(); c.moveTo(x + ww * bar / 6, y); c.lineTo(x + ww * bar / 6, y + hh); c.stroke(); }
       }

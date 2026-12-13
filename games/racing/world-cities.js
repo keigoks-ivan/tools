@@ -1,18 +1,18 @@
 import * as THREE from 'three';
-import { configureCityGlazing, configureCurtainWall } from './world-city-surfaces.js?v=apex-19';
+import { configureCityGlazing, configureCurtainWall } from './world-city-surfaces.js?v=apex-22';
 import { addCityUrbanDetails, urbanJunctionAt } from './world-city-urban-details.js?v=city-drive-17';
 import { streetMassing } from './world-city-massing.mjs?v=city-drive-17';
 import { CITY_DESIGN_PROFILES } from './world-city-design.mjs?v=city-drive-17';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { addExtraCityLandmarks } from './world-cities-extra.js?v=city-drive-17';
 import { createCityWaterMaterial } from './world-city-australia.js?v=city-drive-17';
-import { paintTaipeiFacade, paintTaipeiStorefront, paintTaipeiPaving } from './world-city-taipei-facades.js?v=city-drive-17';
+import { paintTaipeiFacade, paintTaipeiStorefront, paintTaipeiPaving } from './world-city-taipei-facades.js?v=apex-22';
 import { getTaipeiJunctions, taipeiJunctionAt, taipeiStreetAt, addTaipeiStreetDetails, paintTaipeiCornerFacade, paintTaipeiJunctionPaving } from './world-city-taipei-streets.js?v=city-drive-17';
 import { CITY_ROAD_PROFILES, addCityRoadMarkings } from './world-city-roadmarkings.js?v=city-drive-17';
-import { CITY_STREETFRONT_CITIES, HERITAGE_SHOP_CITIES, paintCityStreetfront, paintHeritageShopfront, paintCityPaving } from './world-city-streetfronts.js?v=city-drive-17';
+import { CITY_STREETFRONT_CITIES, HERITAGE_SHOP_CITIES, paintCityStreetfront, paintHeritageShopfront, paintCityPaving } from './world-city-streetfronts.js?v=apex-22';
 import { CITY_DISTRICT_PLANS, cityDistrictAt, cityDistrictForPoint } from './world-city-districts.mjs?v=city-drive-17';
 import { clipGroundTriangle } from './world-city-ground.mjs?v=city-drive-17';
-import { CITY_FACADE_DEPTH_PROFILES, paintCityDepthWall, createFacadeDepth, cutFacadeFront, configureFacadeUpperMaterial } from './world-city-facade-depth.js?v=city-drive-17';
+import { CITY_FACADE_DEPTH_PROFILES, paintCityDepthWall, createFacadeDepth, cutFacadeFront, configureFacadeUpperMaterial } from './world-city-facade-depth.js?v=apex-22';
 
 export const CITY_THEMES = Object.freeze(['taipei', 'kualalumpur', 'kobe', 'london', 'sydney', 'goldcoast', 'melbourne', 'paris', 'prague', 'newcastle', 'bangkok', 'sanfrancisco', 'newyork', 'vancouver', 'hanoi', 'lisbon', 'marseille', 'nice', 'warwick']);
 // Street-scale architecture is authored per location, not a shared tower grid.
@@ -65,11 +65,58 @@ function canvasMap(width, height, paint) {
   const map = new THREE.CanvasTexture(canvas); map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = map.wrapT = THREE.RepeatWrapping; return map;
 }
+// Kyukyoryuchi stone pilasters alternate with the horizontal glass strips
+// and darker spandrels on newer harbour offices.
+function kobeFacade(c, index) {
+  const rand = random(15741 + index * 719);
+  const stone = index === 0 || index === 2;
+  const bays = [5,7,4,8,6,8][index], floors = stone ? 7 : 8;
+  const cw = 512/bays, ch = 1024/floors;
+  c.fillStyle = ['#a79e89','#738281','#afa797','#59676b','#7d7c74','#65777c'][index];
+  c.fillRect(0,0,512,1024);
+  for (let floor=0; floor<floors; floor++) {
+    const y = floor*ch;
+    const bottom = y + ch - (stone ? 15 : index===5 ? 7 : 22);
+    const top = y + (stone ? 29 : index===4 ? 20 : 8);
+    c.fillStyle = 'rgba(18,24,28,.55)'; c.fillRect(0,bottom+4,512,3);
+    c.fillStyle = 'rgba(240,236,216,.31)'; c.fillRect(0,bottom+7,512,2);
+    if (stone) for (let k=0;k<5;k++) {
+      c.fillStyle = 'rgba(30,24,19,.27)'; c.fillRect(0,y+k*ch/5,512,1);
+      for (let x=-45*(k%2);x<512;x+=90) c.fillRect(x,y+k*ch/5,1,ch/5);
+    }
+    for(let bay=0;bay<bays;bay++) {
+      const inset = stone ? cw*.228 : index===1 ? 9 : 3;
+      const x = bay*cw+inset, w = cw-2*inset, h = bottom-top;
+      const pane = c.createLinearGradient(x,top,x,bottom);
+      pane.addColorStop(0,'#172728');
+      pane.addColorStop(.22,stone ? '#4a5959' : index===4 ? '#666964' : '#4c676e');
+      pane.addColorStop(.65,rand()>.5 ? '#344549' : '#283d47');
+      pane.addColorStop(1,'#172228');
+      c.fillStyle = '#282e2c'; c.fillRect(x-2,top-3,w+4,h+6);
+      c.fillStyle = pane; c.fillRect(x,top,w,h);
+      if (rand() < .33) {
+        const drop = rand() * h * .63;
+        c.fillStyle = '#777d77'; c.fillRect(x+1,top+1,w-2,drop);
+        c.fillStyle = '#59625d';
+        for (let yy=4; yy<drop; yy+=4) c.fillRect(x+1,top+yy,w-2,1);
+      }
+      c.fillStyle = stone ? '#837c6e' : '#687373';
+      c.fillRect(x+w*.5,top,2,h); c.fillRect(x,top+h*.32,w,2);
+      if (stone) {
+        c.fillStyle = '#c7baa2'; c.fillRect(x-6,top-9,w+12,5);
+        c.fillStyle = '#665e51'; c.fillRect(x-5,bottom+3,w+10,5);
+        c.fillStyle = 'rgba(26,20,16,.4)'; c.fillRect(x-inset+9,y,5,ch);
+        c.fillStyle = 'rgba(249,232,207,.33)'; c.fillRect(x-inset+1,y,6,ch);
+      }
+    }
+  }
+}
 function facadeMap(city, index, mobile) {
   return canvasMap(mobile ? 256 : 512, mobile ? 512 : 1024, (c, width, height) => {
     if (city === 'taipei') { paintTaipeiFacade(c, width, height, index); return; }
     if (paintCityStreetfront(c, width, height, city, index)) return;
     c.scale(width / 512, height / 1024); const w = 512, h = 1024;
+    if (city === 'kobe') { kobeFacade(c,index); return; }
     const profile = CITY_STREET_PROFILES[city], modern = index >= 3 && ['sydney', 'melbourne', 'bangkok', 'newyork'].includes(city);
     const rand = random(7621 + index * 721), concreteFrontage = city === 'taipei' && index < 4;
     const historic = concreteFrontage || !modern && !['taipei', 'kualalumpur', 'goldcoast', 'vancouver', 'kobe'].includes(city);
@@ -129,7 +176,24 @@ function facadeMap(city, index, mobile) {
       c.fillStyle = historic ? '#e6dfcd' : '#b9c2bf'; c.fillRect(x + ww / 2 - 1, y, 2, hh);
       c.fillRect(x, y + hh * .55, ww, historic ? 2.5 : 1.5);
       c.fillStyle = 'rgba(30,43,42,.3)'; c.fillRect(x - 3, y + hh + 4, ww + 6, 3);
-      if (historic && ['nice', 'marseille', 'prague', 'hanoi', 'lisbon'].includes(city)) {
+      if (city === 'kobe') {
+        c.fillStyle = 'rgba(17,28,36,.42)'; c.fillRect(x,y,ww,8);
+        c.fillStyle = 'rgba(244,235,206,.54)'; c.fillRect(x-5,y-5,ww+10,4);
+        c.fillStyle = 'rgba(26,31,35,.25)'; c.fillRect(x-5,y+hh+5,ww+10,5);
+      }
+      if (city === 'hanoi' || city === 'bangkok') {
+        c.fillStyle = 'rgba(33,25,17,.31)'; c.fillRect(col*cw,row*ch+ch-9,cw,6);
+        c.fillStyle = '#49443a'; c.fillRect(x-17,y+hh-19,ww+34,3);
+        for(let bx=-15;bx<ww+17;bx+=9) c.fillRect(x+bx,y+hh-18,2,21);
+        if (city === 'hanoi' && rand() < .52) {
+          c.fillStyle = '#8e503b'; c.fillRect(x+7,y+hh-14,20,12);
+          for(let i=0;i<28;i++) {
+            c.fillStyle = i%2 ? '#3a5934' : '#718342';
+            c.fillRect(x+rand()*32,y+hh-28+rand()*13,7,7);
+          }
+        }
+      }
+      if (historic && ['nice', 'marseille', 'prague', 'hanoi', 'lisbon', 'bangkok'].includes(city)) {
         c.fillStyle = ['#7b8773', '#77847d', '#8a7665'][index % 3]; c.fillRect(x - 15, y, 10, hh); c.fillRect(x + ww + 5, y, 10, hh);
         c.fillStyle = 'rgba(23,38,28,.25)'; for (let slat = 0; slat < 12; slat++) { c.fillRect(x - 15, y + slat * hh / 12, 10, 1); c.fillRect(x + ww + 5, y + slat * hh / 12, 10, 1); }
       }
@@ -245,12 +309,12 @@ export function addCityScenery({ scene, track, mobile = false, groundHeight, gro
       }
     });
   }
-  const windowMaterials = Array.from({ length: 6 }, (_, i) => material('#ffffff', { map: facadeMap(city, i, mobile), metalness: 0, roughness: city === 'taipei' ? i < 4 ? .91 : .30 : historic ? .86 : .5 }));
+  const windowMaterials = Array.from({ length: 6 }, (_, i) => material(city === 'kobe' ? '#d4d7d4' : '#ffffff', { map: facadeMap(city, i, mobile), metalness: 0, roughness: city === 'taipei' ? i < 4 ? .91 : .30 : historic ? .86 : city === 'kobe' ? .76 : .5 }));
   windowMaterials.forEach((mat, index) => {
     mat.vertexColors = true;
-    if (['kualalumpur', 'vancouver', 'goldcoast'].includes(city) || index >= 4 && city === 'taipei' || index >= 3 && ['sydney', 'melbourne', 'bangkok', 'newyork'].includes(city)) configureCurtainWall(mat, index);
+    if (['kualalumpur', 'vancouver', 'goldcoast'].includes(city) || index >= 4 && city === 'taipei' || index >= 3 && ['sydney', 'melbourne', 'bangkok', 'newyork'].includes(city)) configureCurtainWall(mat, index, city);
   });
-  const depthWall = material('#ffffff', { map: canvasMap(mobile ? 384 : 768, mobile ? 256 : 512, (c, w, h) => paintCityDepthWall(c, w, h, city, street.palette)), metalness: 0, roughness: .94 });
+  const depthWall = material('#ffffff', { map: canvasMap(mobile ? 384 : 768, mobile ? 256 : 512, (c, w, h) => paintCityDepthWall(c, w, h, city, street.palette)), metalness: 0, roughness: .94, vertexColors: true });
   depthWall.name = 'city-facade-masonry'; depthWall.map.anisotropy = mobile ? 2 : 4;
   let upperFacade;
   const taipeiStorefront = city === 'taipei' ? material('#ffffff', { map: materials.shops || canvasMap(mobile ? 256 : 512, mobile ? 128 : 256, paintTaipeiStorefront), roughness: .32, metalness: 0 }) : null;
@@ -847,6 +911,20 @@ export function addCityScenery({ scene, track, mobile = false, groundHeight, gro
       if (!modernSkyline && index % 3 === 0) { cylinder(1.6, 1.6, 3.1, bark, 0, h + 3.2, 0, 12); cylinder(0, 1.8, .7, roof, 0, h + 5.1, 0, 12); for (const xx of [-1, 1]) box(.16, 2.1, .16, steel, xx, h + 1.9, 0); }
     }
     if (near) {
+      // Continue corner shops onto their side streets rather than exposing
+      // a storey of bare concrete at the end of a block.
+      if (display && !wrapSide && !roundedKL && !['bangkok','hanoi','sanfrancisco'].includes(city)) {
+        const count = Math.max(1,Math.floor((d-4)/5)), length = (d-4)/count;
+        for (const side of [-1,1]) for (let bay=0;bay<count;bay++) {
+          const zz = 1+(bay+.5-count/2)*length;
+          const xx = side*(w/2+.037);
+          shopWindow(length-.34,2.74,xx,1.68,zz,index+bay+(side>0 ? 1 : 0),side*Math.PI/2);
+          if (!mobile) {
+            box(.20,.24,length+.02,steel,xx,3.17,zz);
+            box(.18,3.24,.24,stone,xx,1.64,zz-length/2);
+          }
+        }
+      }
       if (city === 'taipei') {
         const bays = Math.max(2, Math.round(w / 5.5)), bayWidth = w / bays;
         box(w + .8, .42, 4.3, stone, 0, 4.16, -d / 2 - 1.45);
@@ -1330,6 +1408,7 @@ export function addCityScenery({ scene, track, mobile = false, groundHeight, gro
   const urban = addCityUrbanDetails({ scene, track, mobile, groundHeight, groundSurfaceHeight, materials, buildings: footprints, reserved, cityGroundLevel });
   // Unused materials have no world traversal owner and are cleaned immediately.
   for (const mat of ownedMaterials) if (!batches.has(mat)) { mat.map?.dispose(); mat.dispose(); }
+  group.userData.reservations = reserved;
   group.userData.landmarks = reserved.map(({ name }) => name); group.userData.buildings = footprints; group.userData.streetProfile = street; group.userData.districtPlan = CITY_DISTRICT_PLANS[city];
   if (city === 'taipei') { group.userData.junctions = getTaipeiJunctions(track); group.userData.parkedScooters = taipeiScooters; group.userData.parkedTaxis = taipeiTaxis; }
   return { group, update(state, elapsed) { extra.update?.(state, elapsed); cityWater?.normalMap.offset.set(elapsed * .004, elapsed * .003); }, setQuality(level) {

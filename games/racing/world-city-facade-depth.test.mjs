@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import { configureCurtainWall } from './world-city-surfaces.js';
 import { CITY_FACADE_DEPTH_PROFILES, createFacadeDepth, cutFacadeFront, configureFacadeUpperMaterial } from './world-city-facade-depth.js';
 
 test('street windows have real openings and glazing behind the masonry face', () => {
@@ -48,6 +49,35 @@ test('partial phone skin leaves the original upper and lower faces without filli
   assert.equal(ray.intersectObject(mesh).length, 0, 'the physical-window band is actually cut away');
   for (const y of [2, 14]) { ray.set(new THREE.Vector3(0, y, -20), new THREE.Vector3(0, 0, 1)); assert.ok(ray.intersectObject(mesh).length > 0); }
   geo.dispose(); mesh.material.dispose();
+});
+
+test('clipped street fronts keep the daylight gradient on every retained vertex', () => {
+  const body = new THREE.BoxGeometry(18,20,19), p = body.attributes.position;
+  const rgb = [];
+  for (let i = 0; i < p.count; i++) rgb.push(.6 + p.getY(i) * .03, .75, .87);
+  body.setAttribute('color',new THREE.Float32BufferAttribute(rgb,3));
+  cutFacadeFront(body,18,20,19,3.9,10.9);
+  const { color, position } = body.attributes;
+  assert.equal(color.count,position.count);
+  for (let i = 0; i < position.count; i++) {
+    assert.ok(Math.abs(color.getX(i) - (.6 + position.getY(i)*.03)) < 1e-6);
+  }
+  body.dispose();
+});
+
+test('curtain glass follows local window bays and floor bands', () => {
+  for (const [city, variant, bays, floors] of [
+    ['taipei', 4, 8, 8], ['kualalumpur', 1, 6, 7], ['goldcoast', 0, 4, 8],
+    ['newyork', 4, 10, 8], ['bangkok', 5, 10, 8],
+  ]) {
+    const material = new THREE.MeshStandardMaterial();
+    configureCurtainWall(material, variant, city);
+    const shader = { ...THREE.ShaderLib.standard, uniforms: {} };
+    material.onBeforeCompile(shader);
+    assert.deepEqual(shader.uniforms.urbanFacadeLayout.value.slice(0,2),[bays,floors]);
+    assert.ok(shader.fragmentShader.includes('#include <map_fragment>'));
+    material.dispose();
+  }
 });
 
 test('physical panes vary in brightness and partial blinds without extra material roles', () => {

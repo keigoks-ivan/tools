@@ -48,9 +48,48 @@ function rockGeometry(seed, width, height, depth, layers = 11) {
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geometry.setIndex(indices); geometry.computeVertexNormals(); return geometry;
 }
 
+// Each tile represents one storey of a house. A shared set of windows and
+// shutters keeps hundreds of individual hillside buildings in one draw.
+function villageWalls(alpine, mobile) {
+  const canvas = document.createElement('canvas'), size = mobile ? 128 : 256;
+  canvas.width = size * 4; canvas.height = size * 2;
+  const c = canvas.getContext('2d'), rand = random(119);
+  const palette = alpine
+    ? ['#774e32', '#936546', '#58392a', '#825d40', '#f0e4cc', '#cab594', '#d5c9b6', '#e3dcce']
+    : ['#cc7d58', '#d9b876', '#cc9376', '#e2d0a8', '#cbad90', '#c39078', '#dbc18d', '#aaaf99'];
+  function rect(x, y, w, h, fill) { c.fillStyle = fill; c.fillRect(x, y, w, h); }
+  for (let n = 0; n < 8; n++) {
+    c.save(); c.translate(n % 4 * size, Math.floor(n / 4) * size); c.scale(size / 256, size / 256);
+    rect(0, 0, 256, 256, palette[n]);
+    if (alpine && n < 4) {
+      for (let y = 0; y < 256; y += 13) rect(0, y, 256, 3, '#27170570');
+    }
+    for (let i = 0; i < 1900; i++) rect(rand() * 252, rand() * 247, 1 + rand() * 3, 1 + rand() * 8, i % 2 ? '#40220e11' : '#ffeeeb13');
+    for (const x of [43, 128, 213]) {
+      c.save(); c.translate(x, 128); c.scale(alpine ? .8 : .62, alpine ? .8 : .91); c.translate(-x, -128);
+      rect(x - 21, 51, 43, 157, '#f4dec3');
+      rect(x - 18, 55, 37, 148, '#2c271e');
+      rect(x - 16, 68, 29, 133, rand() < .32 ? '#776c55' : '#2e3940');
+      rect(x - 1, 62, 2, 135, '#93877a');
+      rect(x - 17, 94, 35, 5, '#baa589');
+      for (const dx of [-36, 21]) {
+        if (!alpine && (n % 3 === 0 || n === 5 && x === 128)) continue;
+        rect(x + dx, 55, 15, 150, alpine ? '#472920' : n % 2 ? '#374b43' : '#334746');
+        for (let y = 61; y < 204; y += 9) rect(x + dx + 1, y, 13, 3, '#1a231c7d');
+      }
+      rect(x - 20, 205, 44, 16, '#311c1663'); rect(x - 23, 202, 46, 7, '#e5d7bf');
+      c.restore();
+    }
+    for (let i = 0; i < 6; i++) rect(0, i * 7, 256, 7, 'rgba(30,21,12,' + (.35 - .06 * i) + ')');
+    c.restore();
+  }
+  const map = new THREE.CanvasTexture(canvas); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = mobile ? 2 : 4;
+  return new THREE.MeshStandardMaterial({ map, roughness: .92 });
+}
+
 // Bake small architectural components together so details do not add one draw call each.
 export function addLandmarks({ scene, track, mobile = false, groundHeight, materials = {} }) {
-  const theme = track.theme, rand = random(4973), batches = new Map(), shadowMeshes = [];
+  const theme = track.theme, rand = random(4973), batches = new Map(), shadowMeshes = [], buildings = [];
   const concrete = surface(materials.concrete, '#b9bab2');
   const plaster = surface(materials.concrete, theme === 'canyon' ? '#b49c77' : '#d9d1bc');
   const stone = surface(materials.rock, theme === 'canyon' ? '#bb9470' : theme === 'alpine' ? '#89918d' : '#bbb5a2');
@@ -95,7 +134,9 @@ export function addLandmarks({ scene, track, mobile = false, groundHeight, mater
   }
   function foundation(width, depth, centerX, centerZ, top, material = stone) {
     const columns = Math.ceil(width / 3), rows = Math.ceil(depth / 3), cellWidth = width / columns, cellDepth = depth / rows;
-    const originY = new THREE.Vector3().setFromMatrixPosition(frame).y;
+    const centre = new THREE.Vector3(centerX, 0, centerZ).applyMatrix4(frame), originY = centre.y;
+    buildings.push({ x: centre.x, z: centre.z, w: width, d: depth,
+      yaw: Math.atan2(frame.elements[8], frame.elements[10]), near: true });
     for (let column = 0; column < columns; column++) for (let row = 0; row < rows; row++) {
       const x = centerX - width * .5 + (column + .5) * cellWidth, z = centerZ - depth * .5 + (row + .5) * cellDepth;
       let bottom = top - .7;
@@ -115,11 +156,13 @@ export function addLandmarks({ scene, track, mobile = false, groundHeight, mater
       for (let row = 0; row < 9; row++) box(.15, .075, width * .32, timber, x - .15, y - height * .44 + row * height / 10, z + side * width * .73, 0, 0, .15);
     }
   }
-  function roofGable(width, depth, height, rise, centerZ, tiled = false) {
+  function roofGable(width, depth, height, rise, centerZ, tiled = false, distantRoof = null) {
     const slope = Math.atan2(rise, width * .5), panelWidth = Math.hypot(width * .5, rise);
     for (const side of [-1, 1]) {
       const angle = -side * slope;
-      box(panelWidth + .5, .16, depth + 1.1, tiled ? tile[1] : roof, side * width * .25, height + rise * .5, centerZ, 0, 0, angle);
+      const overhang = distantRoof && theme === 'alpine' ? 1.5 : .5;
+      box(panelWidth + overhang, .16, depth + overhang * 2.2, distantRoof || (tiled ? tile[1] : roof), side * width * .25, height + rise * .5, centerZ, 0, 0, angle);
+      if (distantRoof) continue;
       if (tiled) {
         const rows = Math.ceil(panelWidth / .52), columns = Math.ceil(depth / .25), prototype = new THREE.CylinderGeometry(.105, .105, .56, mobile ? 5 : 7, 1, true, 0, Math.PI);
         for (let row = 0; row < rows; row++) for (let col = 0; col < columns; col++) {
@@ -140,7 +183,70 @@ export function addLandmarks({ scene, track, mobile = false, groundHeight, mater
       geometry.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, width / 3, 0, width / 6, rise / 3], 2));
       geometry.setIndex(front ? [0, 2, 1] : [0, 1, 2]); geometry.computeVertexNormals(); bake(geometry, tiled ? plaster : timber, 0, 0, 0);
     }
-    box(.24, .24, depth + 1.2, tiled ? tile[0] : steel, 0, height + rise + .1, centerZ);
+    if (!distantRoof) box(.24, .24, depth + 1.2, tiled ? tile[0] : steel, 0, height + rise + .1, centerZ);
+  }
+  function hillTowns(alpine) {
+    const walls = villageWalls(alpine, mobile), roll = random(804);
+    const centres = alpine ? [[-323, 228], [135, 413], [315, -45], [-131, -152], [-219, -400]]
+      : [[-134, 444], [172, 316], [257, 144], [266, -157], [192, -377], [-141, -400]];
+    for (const [town, [cx, cz]] of centres.entries()) {
+      const limit = alpine ? 2 : 3, step = alpine ? 22 : 17;
+      for (let i = -limit; i <= limit; i++) for (let j = -limit; j <= limit; j++) {
+        const x = cx + i * step + (roll() - .5) * 3, z = cz + j * step + (roll() - .5) * 3;
+        const chapel = town % 3 === 0 && !i && !j;
+        if (Math.hypot(i, j) > limit + .37 || !chapel && roll() < (alpine ? .25 : .10)) continue;
+        const near = track.nearest(x, z);
+        if (near.distance < track.wallOffset + 39 || !alpine && x < -186) continue;
+        const w = 7.8 + roll() * 4, d = 8.2 + roll() * 3.8;
+        const yaw = Math.sin(town * 2.7) * .46 + (roll() - .5) * .45;
+        const heights = [groundHeight(x, z)];
+        for (const dx of [-6, 6]) for (const dz of [-6, 6]) heights.push(groundHeight(x + dx, z + dz));
+        const low = Math.min(...heights), high = Math.max(...heights);
+        if ((!alpine && low < 1) || high - low > 9) continue;
+        const y = (high + heights[0]) / 2;
+        frame.makeRotationY(yaw).setPosition(x, y, z);
+        buildings.push({ x, z, w: w + 2, d: d + 2, yaw, near: true });
+        const floors = chapel ? 2 : 2 + Math.floor(roll() * (alpine ? 2 : 4));
+        const h = floors * 3.35, rise = alpine ? 3.5 : 1.85, roofMat = alpine ? roof : tile[Math.floor(roll() * 3)];
+        const variant = Math.floor(roll() * (alpine ? 4 : 8));
+        box(w + .5, y - low + 2.1, d + .5, stone, 0, (low - y - 1.9) / 2, 0);
+        if (chapel) {
+          box(w, h, d, plaster, 0, h / 2, 0);
+          box(5.5, y - low + 2.1, 5.5, stone, 0, (low - y - 1.9) / 2, -d / 2);
+          const bell = alpine ? 17 : 22;
+          box(4.8, bell, 4.8, plaster, 0, bell / 2, -d / 2);
+          box(5.1, .5, 5.1, stone, 0, bell - 4.5, -d / 2);
+          for (const side of [-1, 1]) {
+            box(1.6, 2.7, .1, dark, 0, bell - 2.35, -d / 2 + side * 2.41);
+            box(.1, 2.7, 1.6, dark, side * 2.41, bell - 2.35, -d / 2);
+          }
+          const spire = alpine ? 10.5 : 6.4;
+          bake(new THREE.ConeGeometry(3.95, spire, alpine ? 4 : 8), roofMat, 0, bell + spire / 2, -d / 2, 0, Math.PI / 4);
+          cylinder(.08, 2.2, steel, 0, bell + spire + .8, -d / 2);
+          box(1.26, .12, .12, steel, 0, bell + spire + 1.1, -d / 2);
+        } else {
+          for (let f = 0; f < floors; f++) {
+            const wall = new THREE.BoxGeometry(w, 3.35, d), uv = wall.attributes.uv;
+            const panel = alpine && !f ? variant + 4 : variant;
+            for (let k = 0; k < uv.count; k++) uv.setXY(k, (panel % 4 + .015 + uv.getX(k) * .97) / 4, (1 - Math.floor(panel / 4) + .015 + uv.getY(k) * .97) / 2);
+            bake(wall, walls, 0, f * 3.35 + 1.675, 0);
+            if (!alpine && f && (variant + f) % 3 === 1) {
+              box(w + .16, .14, d + .16, plaster, 0, f * 3.35, 0);
+              box(3.5, .21, 1.12, stone, 0, f * 3.35, -d / 2 - .42);
+              box(3.5, .08, .07, dark, 0, f * 3.35 + .94, -d / 2 - .96);
+              for (const px of [-1.68, 0, 1.68]) box(.07, .92, .07, dark, px, f * 3.35 + .47, -d / 2 - .96);
+            }
+            if (alpine && f) for (const side of [-1, 1]) {
+              box(w + .5, .23, 1.34, timber, 0, f * 3.35, side * (d / 2 + .6));
+              box(w + .5, .84, .14, timber, 0, f * 3.35 + .48, side * (d / 2 + 1.16));
+            }
+          }
+          box(1.4, 2.45, .19, dark, 0, 1.2, -d / 2);
+        }
+        roofGable(w, d, h, rise, 0, !alpine || chapel, roofMat);
+        if (!chapel) box(.83, rise + .6, .86, stone, w * .22, h + rise * .65, 2.1);
+      }
+    }
   }
   function fence(distance, offset, length, height = 2.6) {
     const wire = [], wireColor = new THREE.Color('#72807b');
@@ -297,6 +403,31 @@ export function addLandmarks({ scene, track, mobile = false, groundHeight, mater
         bake(rockGeometry(23 + j + fraction * 378, 26 + rand() * 13, 17 + rand() * 15, 28, 13), j % 2 ? darkStone : stone, 0, -3, 0);
       }
     }
+    // Small rail stops in the gaps between cuts in the sandstone. Keep
+    // the tank and its supporting trestle distinct against the distant mesas.
+    for (const [fraction, side] of [[.144, -1], [.327, 1], [.626, -1], [.925, -1]]) {
+      setFrame(track.length * fraction, side * 44);
+      if (side < 0) frame.multiply(new THREE.Matrix4().makeRotationY(Math.PI));
+      foundation(12, 27, 0, 0, .07);
+      box(8, 4.65, 22, plaster, 0, 2.35, 0);
+      roofGable(10, 23, 4.7, 1.84, 0);
+      box(3.5, .2, 22.8, tile[0], -5.48, 3.4, 0, 0, 0, .12);
+      for (let i = -10; i <= 10; i += 4) {
+        box(.15, 3.47, .15, timber, -6.9, 1.72, i);
+        if (i < 10) windowFace(-4.08, 1.84, i + 2, 2.2, 1.64);
+      }
+      if (fraction === .327) continue;
+      foundation(8.9, 8.9, 0, 19, .05);
+      for (const a of [-1, 1]) for (const b of [-1, 1]) {
+        beam([a * 3.5, 0, 19 + b * 3.5], [a * 2.7, 12, 19 + b * 2.7], .5, timber);
+        beam([a * 3.5, 0, 19 + b * 3.5], [-a * 2.7, 11.8, 19 + b * 2.7], .22, dark);
+        beam([a * 3.5, 0, 19 + b * 3.5], [a * 2.7, 11.8, 19 - b * 2.7], .22, dark);
+      }
+      box(8.7, .53, 8.7, timber, 0, 12, 19);
+      cylinder(3.92, 7.3, tile[1], 0, 15.8, 19, 0, 0, 0, 18);
+      for (let y = 12.4; y <= 19.3; y += 1.35) cylinder(4.02, .16, dark, 0, y, 19, 0, 0, 0, 18);
+      bake(new THREE.ConeGeometry(4.46, 2.55, 18), steel, 0, 20.71, 19);
+    }
   } else {
     setFrame(30, 35);
     foundation(23, 113, 0, 41, -.22, concrete);
@@ -315,6 +446,49 @@ export function addLandmarks({ scene, track, mobile = false, groundHeight, mater
     const pitSign = new THREE.MeshBasicMaterial({ map: signMap('APEX INTERNATIONAL', 'PIT LANE · TIME ATTACK', '#262c29', 30 / 1.15) });
     bake(new THREE.PlaneGeometry(30, 1.15), pitSign, -5.6, 8.4, 43, 0, -Math.PI / 2);
     for (const z of [6, 31, 63, 87]) { box(3.5, .5, 2.6, trim, 3, 9.04, z); box(3, .16, 2.3, dark, 3, 9.4, z); }
+
+    // Folded canopy over the pit terraces, with a glazed control room.
+    const red = new THREE.MeshStandardMaterial({ color: '#ab2631', roughness: .62, metalness: .38 });
+    for (let i = 0; i < 12; i++) {
+      const z = i * 8 - 1, rise = 1.4 + (i > 6 ? Math.pow((i - 6) / 5, 2) * 6.8 : Math.sin(i * .73) * .85);
+      const pitch = Math.atan2(rise, 18);
+      box(Math.hypot(rise, 18), .31, 8.1, trim, .2, 9.13 + rise / 2, z, 0, 0, -pitch);
+      box(.36, .54, 8.1, red, -8.8, 9.13 + rise, z);
+      beam([-7.6, 8.45, z], [-8.8, 9.13 + rise, z], .28);
+      beam([1.8, 8.63, z], [-8.8, 9.13 + rise, z], .21);
+    }
+    box(13.5, 22, 13.5, concrete, 1, 11, 105);
+    for (let i = 0; i < 4; i++) {
+      box(16 + i, 3.19, 16 + i, glass, 1, 12 + i * 3.3, 105);
+      box(17 + i, .36, 17 + i, i % 2 ? trim : red, 1, 13.58 + i * 3.3, 105);
+      for (let j = -3; j <= 3; j++) {
+        box(.16, 3.3, .17, steel, 1 + j * 2.38, 12 + i * 3.3, 96.95 - i * .5);
+        box(.16, 3.3, .17, steel, -7.04 - i * .5, 12 + i * 3.3, 105 + j * 2.38);
+      }
+    }
+    cylinder(.13, 8, steel, 2, 27, 105);
+    for (const [fraction, side] of [[.13, -1], [.223, -1], [.39, -1], [.625, 1], [.80, -1]]) {
+      setFrame(track.length * fraction, side * 48);
+      if (side < 0) frame.multiply(new THREE.Matrix4().makeRotationY(Math.PI));
+      foundation(17, 58, 0, 0, -.15, concrete);
+      box(16, 7.66, 57, concrete, 0, 3.59, 0);
+      for (const y of [2.7, 6.25, 9.65]) {
+        box(16.94, 2.82, 58, glass, 0, y, 0);
+        box(18.4, .55, 59, trim, 0, y + 1.56, 0);
+        for (let z = -27; z <= 27; z += 3) box(.16, 2.94, .14, steel, -8.53, y, z);
+      }
+      for (let z = -24; z <= 24; z += 12) {
+        bake(new THREE.ConeGeometry(8.35, 4.2, 4), trim, -1.6, 13.52, z, 0, Math.PI / 4);
+        box(2.8, 9.9, .46, z % 24 ? steel : red, -9.52, 5.1, z);
+      }
+      for (const z of [-35, 35]) {
+        cylinder(.34, 38, steel, -12, 13.9, z);
+        for (let i = 0; i < 3; i++) {
+          box(.35, .78, 6.8, steel, -12, 30 + i, z, 0, 0, -.15);
+          for (let j = -3; j <= 3; j++) box(.3, .59, .74, trim, -12.23, 30 + i, z + j, 0, 0, -.15);
+        }
+      }
+    }
 
     setFrame(64, -37); frame.multiply(new THREE.Matrix4().makeRotationY(-Math.PI / 2));
     const rows = 9, columns = mobile ? 44 : 54, rowDepth = 1.7, rowRise = .59, width = columns * .62 + 4;
@@ -378,12 +552,16 @@ export function addLandmarks({ scene, track, mobile = false, groundHeight, mater
     fence(track.length * .31, -track.wallOffset - 4, 84); fence(track.length * .67, track.wallOffset + 4, 115);
   }
 
+  const group = new THREE.Group(); group.name = theme + ' architecture';
+  if (theme === 'costa' || theme === 'alpine') hillTowns(theme === 'alpine');
+  group.userData.buildings = buildings;
+  scene.add(group);
   for (const [material, geometries] of batches) {
     const geometry = mergeGeometries(geometries); geometries.forEach(part => part.dispose());
     if (!geometry) continue;
-    const mesh = new THREE.Mesh(geometry, material); mesh.castShadow = true; mesh.receiveShadow = true; scene.add(mesh); shadowMeshes.push(mesh);
+    const mesh = new THREE.Mesh(geometry, material); mesh.castShadow = true; mesh.receiveShadow = true; group.add(mesh); shadowMeshes.push(mesh);
   }
   // Materials unused in the selected theme have no scene owner to dispose them.
   for (const material of [concrete, plaster, stone, darkStone, timber, steel, dark, glass, trim, ...tile, roof, seatBlue, seatGrey]) if (!batches.has(material)) material.dispose();
-  return { setQuality(level) { shadowMeshes.forEach(mesh => { mesh.castShadow = level !== 'low'; }); } };
+  return { group, setQuality(level) { shadowMeshes.forEach(mesh => { mesh.castShadow = level !== 'low'; }); } };
 }
