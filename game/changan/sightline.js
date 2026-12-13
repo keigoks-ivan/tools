@@ -4,9 +4,10 @@ import { bowls } from './bowls.js';
 
 const clearView=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 const angles=(pos,x,z,yaw)=>Math.atan2(x-pos.x,pos.z-z)-yaw;
+const cakeStand=stops.find(q=>q.id==='cash');
 const bowlStand=stops.find(q=>q.id==='wares');
 
-export function sightline({hud,book,pages,display,sound,state:s}){
+export function sightline({hud,book,pages,display,sound,state:s,visitPool,canVisitPool}){
   const small=matchMedia('(pointer:coarse)').matches;
   const add=(id,tag='div')=>{
     const el=document.createElement(tag);
@@ -29,7 +30,7 @@ export function sightline({hud,book,pages,display,sound,state:s}){
       s.hp=s.qi=100;
     });
   };
-  errand.onclick=listen;
+  errand.onclick=()=>{if(offer==='cake')visitPool();else if(offer)listen();};
   focus.onpointerdown=e=>{focus.setPointerCapture(e.pointerId);held=true;};
   focus.onlostpointercapture=focus.onpointerup=focus.onpointercancel=()=>{held=false;};
   focus.oncontextmenu=e=>e.preventDefault();
@@ -83,17 +84,18 @@ export function sightline({hud,book,pages,display,sound,state:s}){
   }
   function update(yaw,act,station){
     const p=s.p,dist=Math.hypot(p.x-bowlStand.x,p.z-bowlStand.z);
-    offer=dist<3.55&&p.y<1&&!s.threat&&!s.dead&&!s.window&&!s.holding&&!s.river;
-    if(offer&&errand.hidden)sound('bowl0');
+    const cakes=Math.hypot(p.x-cakeStand.x,p.z-cakeStand.z)<3.55;
+    offer=p.y<1&&canVisitPool()&&(cakes?'cake':dist<3.55&&!s.river?'bowl':false);
+    if(offer&&errand.hidden)sound(offer==='cake'?'hushBell':'bowl0');
     errand.hidden=!offer;
-    if(offer)errand.textContent=(saved?'再敲一曲':'隔牆的碗聲')+(small?'':'　B');
+    if(offer)errand.textContent=(offer==='cake'?'小海池 · 擲瓦贏餅':saved?'再敲一曲':'隔牆的碗聲')+(small?'':'　B');
     showThreat(yaw,act);
     haveMark=zoom>.25&&station>=0;
     if(haveMark)lens.dataset.name=stops[station].title;
     else lens.dataset.name='';
   }
   function action(code){
-    if(code==='KeyB'&&offer){listen();return true;}
+    if(code==='KeyB'&&offer){errand.onclick();return true;}
     if(code==='KeyE'&&haveMark&&s.near<0){return 'observe';}
     return false;
   }

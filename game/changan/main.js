@@ -7,6 +7,7 @@ import { cinema, prologue, prologueSeconds, encounters, encounterSeconds, entryY
 import { createStudio } from './studio.js';
 import { soundtrack } from './sound.js';
 import { stickPace } from './stride.js';
+import { fair, bestToss } from './fair.js';
 import { sightline } from './sightline.js';
 import { bindInspection } from './inspection.js';
 import { fieldbook, stops } from './fieldbook.js';
@@ -42,7 +43,7 @@ function resize(){
   camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
 }
 resize();window.addEventListener('resize',resize);
-function sound(name){audio?.play(name);}
+function sound(name,side){audio?.play(name,side);}
 function enableAudio(){
   const Audio=window.AudioContext||window.webkitAudioContext;
   if(!Audio)return;
@@ -87,6 +88,7 @@ function notify(text){
   $('notice').textContent=text;noticeTime=worldTime()+2.7;
 }
 function clearKeys(){
+  if(active==='fair')activity.cancel();
   rightHeld=false;viewGuide?.release();
   if(holdSource!==null)endHold(holdSource,true);
   keys.clear();drag.clear();stick.x=stick.y=0;
@@ -276,6 +278,32 @@ pages.oninput=e=>{
   if(active==='cover'&&input.id==='musicLevel'){preview=true;previewButton();}
 };
 pages.onchange=e=>{if(e.target.id==='effectLevel')sound('open');};
+let activity;
+function canVisitPool(){
+  return active==='play'&&!s.dead&&!s.holding&&!s.window&&!s.threat&&!s.danger&&
+    !(s.lead&&dist(s.lead.p,p)<9)&&s.action!=='climb'&&s.action!=='jump';
+}
+function visitPool(){
+  if(!canVisitPool())return;
+  if(book.open)book.close();
+  const previous=s.echoes.filter(e=>e.actor.root.visible);
+  for(const e of previous)e.actor.root.visible=false;
+  s.hero.root.visible=false;
+  scenery.visible(false);
+  mode('fair');
+  activity??=fair(scene,mats,sound,finishPool);
+  pausedEchoes=previous;
+  activity.reset();
+}
+let pausedEchoes=[];
+function finishPool(prize){
+  if(prize){s.hp=s.qi=100;return;}
+  for(const e of pausedEchoes)e.actor.root.visible=true;
+  pausedEchoes=[];
+  if(s.river)scenery.visible(true);
+  mode('play');
+  noticeTime=0;
+}
 function overlay(section){
   sound('open');
   if(section==='journal'||(s.study&&section==='log')){
@@ -291,6 +319,8 @@ function overlay(section){
         '<p>你是文物修復師沈硯。尋訪絹行、井欄和屋脊，三處不分先後。靠近金色標記按 E，調查後才會驚動赤衣人。</p>')+
       '<p><b>照影</b>　紅光會指出赤衣人來向。亮起時按 K 或點「閃」，在金圈散去前按 R 或點「照」，可聽見他的記憶。也能直接跑開。</p>'+
       '<p><b>細看</b>　按住右鍵、V 或畫面上的「細看」，轉向物件看清紋理。東大街北段陶鋪有碗聲，靠近按 B 或點提示回應。</p>'+
+      (canVisitPool()?button('入鏡遊玩 · 小海池擲瓦','fair'):'')+
+      '<p><b>擲瓦贏餅</b>　到餅鋪旁按 B，或在遊玩時由這裡入鏡。按住亮幡或空白鍵，金圈合攏時放開。三幡皆中，回滿體力與鏡光。</p>'+
       '<p><b>西市輿圖</b>　按 M 或點「輿圖」查看方向與線索。點地名可以追蹤，選「就近落腳」直接走到附近。牆頭與屋脊需要自行攀上去。赤衣人逼近時，先離開追逐。</p>'+
       '<p><b>西市見聞</b>　到達地點按 F 考察，按 H 開啟見聞，用上下鍵選地點，按 Enter 考察或追蹤。從封面進入「西市導覽」可以避開追兵。瀏覽器允許時，見聞進度會存在這部裝置。</p>'+
       '<p><b>第一人稱探索</b>　WASD 移動、按住 Shift 或連按兩次 W 並按住即可奔跑，拖曳畫面或用方向鍵環顧四周，滾輪調整視野。空白鍵起跳，助跑可跳得更遠。靠近院牆或店簷，朝向它按空白鍵攀上去。</p>'+
@@ -307,7 +337,7 @@ function overlay(section){
     display(heading('沈硯行記','初秋　未時　／　'+s.found.size+' 道回聲')+
       '<p>翻開銅鏡前，手機裡還停著爸給我的七秒語音。我得弄清楚，這到底是第幾次來長安。</p>'+
       clues.slice(0,3).map((q,i)=>'<h3>'+q.title+'</h3><p>'+(s.found.has(i)?q.text:q.area+'　·　尚待尋訪')+'</p>').join('')+
-      viewGuide.journal()+(s.ended?'<h3>北門　·　'+(s.ending==='stay'?'留唐':'歸途')+'</h3><p>'+s.ended+'</p>'+button('進入第二章 · 水上來書','river')+button('西市見聞','journal'):button('追蹤線索','map'))+archive);
+      viewGuide.journal()+(bestToss()?'<h3>小海池　·　最佳 '+bestToss()+' 擲</h3><p>孩子贏了餅。那個收瓦片的人，贏下了整塊地。</p><a href="./history.html#pool" target="_blank" rel="noopener">重讀小海池逸聞 ↗</a>':'')+(s.ended?'<h3>北門　·　'+(s.ending==='stay'?'留唐':'歸途')+'</h3><p>'+s.ended+'</p>'+button('進入第二章 · 水上來書','river')+button('西市見聞','journal'):button('追蹤線索','map'))+archive);
   }
 }
 function travel(i,q,point,guide){
@@ -348,6 +378,7 @@ pages.onclick=e=>{
   const id=e.target.closest('button')?.dataset.command;
   if(!id)return;
   if(id==='cover'){book.close();titleScreen();return;}
+  if(id==='fair'){visitPool();return;}
   if(id==='chapterList'){chapterList();return;}
   if(id.startsWith('load')){
     const r=journal.saves.get(Number(id.slice(4)));
@@ -521,6 +552,12 @@ function command(code,source=null){
 }
 window.addEventListener('keydown',e=>{
   if(e.defaultPrevented||book.open||e.metaKey||e.ctrlKey||e.altKey)return;
+  if(active==='fair'){
+    if(['Escape','Digit1','Digit2','Digit3','Space'].includes(e.code)){
+      e.preventDefault();if(!e.repeat)activity.key(e.code,true);
+    }
+    return;
+  }
   if(active==='film'){
     if((e.code==='Space'||e.code==='Enter')&&e.target.closest?.('#filmControls button'))return;
   }else if((active==='cover'||e.code==='Enter')&&e.target.closest?.('button,a'))return;
@@ -534,6 +571,7 @@ window.addEventListener('keydown',e=>{
   keys.add(e.code);command(e.code,e.code==='KeyJ'?'key':null);
 });
 window.addEventListener('keyup',e=>{
+  if(active==='fair'){activity.key(e.code,false);return;}
   if(e.code==='KeyJ')endHold('key');
   keys.delete(e.code);if(e.code==='KeyW')doubleRun=false;
 });
@@ -688,7 +726,7 @@ const lighting=createEnvironment(scene,renderer,mats,world.trees,small);
 function light(player,time){world.wind.value=time;lighting(player,time,s);}
 const game=adventure(scene,mats,world,sound,notify,read);
 const s=game.state,p=s.p,studio=createStudio(T,mats);
-viewGuide=sightline({hud:$('hud'),book,pages,display,sound,state:s});
+viewGuide=sightline({hud:$('hud'),book,pages,display,sound,state:s,visitPool,canVisitPool});
 const renderFilm=await prologue({studio,camera,scene,draw,light,hero:s.hero});
 // A short camera move through the actual chapter if the movie is unavailable.
 function chapterOpening(t){
@@ -759,6 +797,11 @@ function tick(ms){
   if(active==='cover'){
     if(preview)audio?.update(null,book.open);
     return;
+  }
+  if(active==='fair'){
+    audio?.update(s);
+    const lens=activity.draw(now,dt,camera.aspect);
+    light(lens.position,now);draw(scene,lens,now);return;
   }
   if(s.river&&!movie)scenery.update(now,s.river);
   if(book.open){

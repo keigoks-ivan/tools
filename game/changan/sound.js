@@ -30,8 +30,11 @@ export function soundtrack(ctx) {
   safety.attack.value=.003;safety.release.value=.14;
   master.connect(safety);safety.connect(ctx.destination);
   const music=ctx.createGain(),effects=ctx.createGain();
-  music.connect(master);effects.connect(master);
+  const focus=ctx.createGain();
+  let sfxLevel=1;
+  music.connect(focus);focus.connect(master);effects.connect(master);
   function levels(score,sfx){
+    sfxLevel=sfx;
     music.gain.setTargetAtTime(score,ctx.currentTime,.018);
     effects.gain.setTargetAtTime(sfx,ctx.currentTime,.018);
   }
@@ -63,10 +66,11 @@ export function soundtrack(ctx) {
   }
   for(let i=0;i<pcm.length;i++)pcm[i]+=signal()*.083*Math.exp(-i/(rate*.012));
 
-  function cue(track,start) {
+  function cue(track,start,offset=0) {
     function voice(src,node,t,d,volume,attack,pan,send,hold) {
       const at=start+t, env=ctx.createGain(), out=ctx.createStereoPanner();
-      out.pan.value=pan;
+      // Keep the original spread at centre and narrow it near either ear.
+      out.pan.value=offset+(1-Math.abs(offset))*pan;
       env.gain.setValueAtTime(0,at);
       env.gain.linearRampToValueAtTime(volume,at+attack);
       if(hold>attack)env.gain.setValueAtTime(volume,at+hold);
@@ -99,6 +103,11 @@ export function soundtrack(ctx) {
       band.frequency.setValueAtTime(f,start+t);
       band.frequency.exponentialRampToValueAtTime(to,start+t+d*.85);
       voice(s,band,t,d,gain,attack,pan,send,hold);
+    }
+    function droplets(t,level){
+      const src=ctx.createBufferSource();
+      src.buffer=bubbles();src.playbackRate.value=.95+.1*random();
+      voice(src,src,t,1,level,.002,0,.35,.87);
     }
     function string(t,f,volume,pan=0) {
       const s=ctx.createBufferSource();
@@ -140,7 +149,7 @@ export function soundtrack(ctx) {
       tone(t,293,.23,level*.51,.003,pan,.49,184);
       wind(t,3015,338,.18,level*1.58,.004,pan,.5,.74);
     }
-    return {tone,wind,string,bell,drum,flute,pad,tap};
+    return {tone,wind,string,bell,drum,flute,pad,tap,droplets};
   }
 
   function release(track,fade) {
@@ -294,15 +303,59 @@ export function soundtrack(ctx) {
     }
   }
 
+  // Small air bubbles ring for just a few cycles. Bake the bubble cloud
+  // once on demand. Larger droplets arrive later in loose clusters.
+  let spray;
+  function bubbles(){
+    if(spray)return spray;
+    spray=buffer(.98);
+    const pcm=spray.getChannelData(0);
+    for(let i=0;i<496;i++){
+      const splash=i<420,k=i%3;
+      const t=splash?.032+.493*random()**1.7:[.431,.59,.781][k]+.091*random()**2;
+      const f=(splash?386:515)*Math.pow(9,random());
+      const w=2*Math.PI*f/rate,at=Math.floor(rate*t);
+      const n=Math.floor(.096*rate*Math.sqrt(454/f));
+      let level=(.13+.87*random())*(splash?1:.71)*(1-.65*t);
+      const decay=Math.exp(-5.9/n),shift=random()*.043/n;
+      for(let j=0;j<n;j++){
+        pcm[at+j]+=level*Math.min(1,j*7*w)*Math.sin(j*w*(1+j*shift));
+        level*=decay;
+      }
+    }
+    return spray;
+  }
+  function ripples(v,t,gain,impact){
+    if(impact){
+      v.tone(t,164,.154,.081*gain,.005,0,.27,81);
+      v.wind(t,3050,1093,.227,.187*gain,.004,0,.28,.9);
+      v.wind(t+.011,629,179,.347,.225*gain,.014,.06,.38,.75);
+    }
+    v.droplets(t,.032*gain);
+    v.wind(t+.031,1540,1930,.57,.078*gain,.043,-.07,.32,.78);
+    v.wind(t+.117,3810,2180,.734,.078*gain,.096,.083,.29,.71);
+  }
+
   const last=new Map();
-  let foot=1;
-  function play(name) {
+  let foot=1,chain=0;
+  function play(name,side=0) {
     const now=ctx.currentTime;
     const gap=name==='step' ? .086 : name==='hit' ? .058 : .036;
-    if(now-(last.get(name)??-1)<gap)return;
+    const elapsed=now-(last.get(name)??-1);
+    if(elapsed<gap)return;
     last.set(name,now);
-    const {tone,wind,string,bell,drum}=cue(game,now);
+    const offset=Number.isFinite(side)?Math.max(-1,Math.min(1,side)):0;
+    const v=cue(game,now,offset);
+    const {tone,wind,string,bell,drum}=v;
     const r=1+.073*signal(),pan=.29*signal();
+    // Let close sounds emerge from the music without touching the
+    // user's level, the ambience, or any other effect's dynamics.
+    function space(gain,hold){
+      focus.gain.cancelScheduledValues(now);
+      focus.gain.setTargetAtTime(1-(1-gain)*sfxLevel,now,.042);
+      focus.gain.setTargetAtTime(1,now+hold,.21);
+    }
+    if(typeof name==='string'&&name.startsWith('hush'))space(.62,.89);
     switch(name){
       case 'step':
         foot*=-1;
@@ -348,6 +401,166 @@ export function soundtrack(ctx) {
       case 'gong':
         bell(0,261.6,.122,3.8);
         for(const mul of [1.47,2.03,2.97,3.41])tone(.01,261.6*mul,1.72,.053,.011,.04,.55,262.1*mul);
+        break;
+      case 'poolOpen':
+        space(.53,.87);
+        string(0,440,.103,-.27);
+        string(.075,587.33,.123,-.11);
+        string(.146,880,.092,.14);
+        ripples(v,.23,.61,false);
+        break;
+      case 'tileToss':
+        space(.73,.86);
+        wind(0,2183*r,849,.119,.126,.007,-.09,.16);
+        tone(.018,942*r,.133,.031,.002,-.04,.22,891*r);
+        tone(.023,1798*r,.127,.012,.002,-.04,.22);
+        wind(.023,542*r,2520,.283,.162,.086,.04,.17,.71);
+        wind(.119,1320,486,.238,.111,.049,.069,.13);
+        break;
+      case 'tileSplash':
+        ripples(v,0,1,true);
+        break;
+      case 'flagHit0':
+      case 'flagHit1':
+      case 'flagHit2':{
+        space(.61,.57);
+        const f=[392,493.883,587.33][Number(name.at(-1))];
+        // Cloth gives first. The slat catches, then bounces on its ties.
+        wind(0,1410,321,.29,.252,.018,-.09,.23,.72);
+        wind(.124,290,1312,.37,.143,.051,.09,.24);
+        wind(.344,610,381,.32,.104,.035,-.06,.19,.82);
+        for(const [at,level] of [[.015,1],[.142,.44],[.222,.19]]){
+          tone(at,217*r,.177,.053*level,.002,0,.26,172*r);
+          wind(at,3641,986,.103,.164*level,.003,.032,.27,.84);
+        }
+        tone(.029,f,1.14,.089,.003,0,.58);
+        tone(.03,f*2.69,.42,.033,.002,0,.51);
+        tone(.032,f*4.93,.23,.013,.003,0,.47);
+        string(.045,f,.048,.04);
+        break;
+      }
+      case 'cakeWin':
+        space(.24,2.23);
+        // Answer the three banners with a turn back to the market theme.
+        for(const [i,f] of [392,493.883,587.33,880].entries())
+          string(i*.135,f,.128-i*.008,i*.159-.24);
+        v.flute(.41,783.99,.467,.028,.12);
+        v.flute(.817,659.255,.246,.026,.15);
+        v.flute(1.019,587.33,.83,.035,.12);
+        string(.445,195.998,.124,-.17);
+        string(.582,587.33,.067,.23);
+        string(.777,293.665,.091,-.27);
+        string(1.02,220,.111,-.09);
+        string(1.402,493.883,.093,.26);
+        string(1.572,293.665,.15,-.26);
+        string(1.646,440,.085,.17);
+        bell(1.691,587.33,.042,1.45,.03);
+        break;
+      case 'hushCloth':
+        wind(0,397*r,679,.51,.109,.101,-.06,.21,.85,.142);
+        wind(.104,1254,666,.529,.089,.125,.073,.22,.72);
+        for(const [at,level] of [[.121,.93],[.316,.56],[.709,1],[.775,.49]]){
+          wind(at,495*r,223,.22,.183*level,.015,.05,.21,.66);
+          wind(at+.014,1563,735,.23,.108*level,.027,-.05,.19,.91);
+        }
+        wind(.618,1090*r,428,.568,.103,.087,-.06,.2,.72,.145);
+        break;
+      case 'hushWater':
+        ripples(v,0,.68,false);
+        break;
+      case 'hushBell':
+        wind(0,4314,1510,.051,.096,.002,0,.3,1.43);
+        bell(.006,987.77,.037,1.49);
+        tone(.009,1728.6,.947,.015,.004,0,.49);
+        bell(.391,990.1,.018,.98,.037);
+        break;
+      case 'hushKnock':
+        for(const [at,level] of [[0,.86],[.217,.64],[.702,1]]){
+          const f=227+7*signal();
+          tone(at,f,.237,.051*level,.003,0,.36,f*.977);
+          tone(at,f*1.63,.135,.042*level,.002,0,.34);
+          tone(at,f*3.61,.116,.018*level,.002,0,.27);
+          wind(at,1687*r,927,.081,.197*level,.002,0,.29,.88);
+          wind(at+.007,582,354,.162,.149*level,.005,0,.21,1.1);
+        }
+        break;
+      case 'hushPaper':
+        wind(.013,1740*r,3001,.47,.092,.135,-.06,.13,.82);
+        wind(.325,3051,1864,.547,.059,.157,.031,.12,1.14);
+        for(const at of [.087,.246,.283,.386,.51,.796,.833]){
+          const length=.047+.049*random();
+          wind(at,5442*r,2620,length,.054+.044*random(),.003,.08*signal(),.14,.83);
+          wind(at+.004,904*r,624,length,.11,.003,.03,.17,1.4);
+        }
+        wind(.772,2356*r,630,.284,.064,.049,-.03,.21);
+        break;
+      case 'warIn':
+        space(.43,1.01);
+        drum(0,.237);
+        drum(.329,.301);
+        wind(.039,383,2618,.639,.202,.241,-.37,.52,.74);
+        wind(.284,4726,984,.813,.147,.063,.34,.5,.86);
+        tone(.361,117.3,.87,.07,.01,0,.43,78);
+        tone(.394,927,.782,.031,.043,.26,.56,881);
+        v.droplets(.304,.013);
+        break;
+      case 'ward':
+        tone(0,158*r,.327,.189,.003,0,.18,98);
+        tone(.007,239*r,.283,.096,.003,0,.27,224);
+        tone(.009,419*r,.279,.046,.004,0,.33,412);
+        tone(.011,1034*r,.171,.023,.003,.04,.28);
+        wind(0,1936*r,231,.152,.276,.002,.02,.19,.77);
+        wind(.013,557,201,.319,.241,.007,-.02,.21,.73);
+        break;
+      case 'shatter':
+        wind(0,2987*r,531,.179,.258,.004,0,.28,.69);
+        tone(.003,286*r,.261,.128,.003,0,.24,135);
+        for(const [i,f] of [1141,1857,2074,3527,2506,3158,4368,2673].entries()){
+          const at=.003+i*i*.0061,side=.39*signal(),gain=1-i*.097;
+          tone(at,f*r,.452-i*.039,.035*gain,.002,side,.43,f*r*.988);
+          wind(at,5437*r,2110,.119,.215*gain,.002,side,.31,.78);
+        }
+        wind(.154,1560,3617,.494,.117,.081,-.13,.31,.87);
+        break;
+      case 'rush':
+        wind(0,237*r,1849,.298,.248,.072,-.33,.24,.59);
+        wind(.092,1956*r,193,.302,.218,.036,.31,.31,.83);
+        tone(.044,94*r,.266,.085,.022,0,.21,64);
+        wind(.248,816,173,.188,.169,.007,.16,.15,.74);
+        break;
+      case 'streak':{
+        chain=elapsed<.87?(chain+1)%5:0;
+        const f=[293.665,329.628,392,440,587.33][chain];
+        const side=chain%2?.18:-.18;
+        wind(0,409*r,2136,.242,.149,.041,side,.15,.6);
+        wind(.093,1894,738,.216,.129,.032,-side,.21,.65);
+        tone(.041,f*.967,.342,.028,.043,-side,.38,f);
+        tone(.049,f*2.01,.167,.014,.019,side,.29);
+        break;
+      }
+      case 'closeup':
+        // A low impact stretches into ringing metal, then the silhouette
+        // scatters. Leave the final quarter-second of the shot clear.
+        space(.118,1.18);
+        clearAt=Math.min(clearAt,now+1.33);
+        wind(0,2264,187,.265,.361,.004,0,.18,.68);
+        wind(.015,584,172,.372,.271,.013,0,.26,.76);
+        tone(0,163,.814,.293,.004,0,.23,46);
+        tone(.007,268,.333,.138,.005,0,.23,97);
+        tone(.027,89,.748,.179,.063,0,.18,58);
+        wind(.094,164,2385,.566,.152,.331,-.216,.23,.67);
+        for(const [i,f] of [587.33,914.7,1582.8,2309.7,3296].entries()){
+          const at=.427+i*.0019;
+          tone(at,f,.905-i*.088,.079/(1+i*.51),.005,i%2?.19:-.177,.36,f*.997);
+        }
+        tone(.438,593.7,.753,.032,.013,.05,.31);
+        tone(.442,1554,.409,.015,.008,.021,.32);
+        wind(.424,5144,2213,.133,.169,.003,.09,.31);
+        for(const [i,at] of [.636,.692,.871,.919,1.026,1.128].entries()){
+          const side=(i%2?-1:1)*(.13+i*.119);
+          wind(at,1560+883*random(),4310,.184,.09-i*.006,.034,side,.16,.87);
+          wind(at+.032,3821,1137,.15,.087-i*.007,.005,side,.13,.91);
+        }
         break;
       case 'bowl0':
       case 'bowl1':

@@ -1,0 +1,40 @@
+#poolGame{position:absolute;inset:0;isolation:isolate;touch-action:none;color:var(--paper);text-shadow:0 2px 5px #1c0802,0 1px 22px #050908;background:linear-gradient(#090e15ae,transparent 29%,transparent 64%,#0a0e13dc)}
+#poolGame header{position:absolute;inset:max(4%,env(safe-area-inset-top)) 5% auto;display:flex;align-items:start;justify-content:space-between}
+#poolGame small{color:#ffd897;font-weight:bold;letter-spacing:.26em;font-size:clamp(12px,1.1vw,18px)}
+#poolGame h2{margin:.17em 0 0;font:clamp(30px,4.3vw,68px)/1.1 var(--brush);letter-spacing:.12em}
+#poolGame .return{min-height:44px;border-block:1px solid #fbd59660;letter-spacing:.19em;text-shadow:inherit;font-weight:bold}
+#poolGame .rounds{position:absolute;top:9%;left:50%;transform:translate(-50%,-50%);display:flex;gap:16px}
+#poolGame .rounds i{width:15px;height:15px;transform:rotate(45deg);background:#1917138c;border:1px solid #e3c990;box-shadow:inset 0 0 0 2px #4128138f,0 0 12px #110b11}
+#poolGame .rounds .earned{background:#ffdf90;box-shadow:inset 0 0 0 2px #603013,0 0 17px #ffbe32}
+#poolGame .call,#poolGame .poolScore{position:absolute;bottom:max(12%,54px);left:50%;text-align:center;transform:translateX(-50%);pointer-events:none;letter-spacing:.14em;font:bold clamp(16px,1.58vw,28px) var(--s);width:94%}
+#poolGame .poolScore{bottom:max(6%,20px);color:#f9d494;font-size:clamp(14px,1.1vw,18px)}
+#poolGame .poolFlag,#poolGame .poolFocus{position:absolute;transform:translate(-50%,-50%);touch-action:none;-webkit-touch-callout:none}
+#poolGame .poolFlag{display:block;outline-offset:-5px;cursor:default}
+#poolGame .poolFlag.lit{cursor:pointer}
+#poolGame .poolFlag kbd{position:absolute;left:50%;bottom:0;transform:translateX(-50%);font-size:15px;color:#fff2d8;background:#130d09ae;padding:1px 5px}
+#poolGame .poolFlag:not(.lit),#poolGame.held kbd{opacity:0}
+#poolGame .poolFocus{aspect-ratio:1;pointer-events:none;border-radius:50%;border:1px solid #ffe0a1b8;box-shadow:0 0 20px #ffc95d78}
+#poolGame .poolFocus i{position:absolute;inset:0;transform:scale(var(--reach));border-radius:50%;border:2px solid #ffd679;box-shadow:0 0 13px #ffbd4ad9,inset 0 0 5px #ffcf4a}
+#poolGame .poolFocus b{display:grid;place-items:center;position:absolute;inset:0;font:bold clamp(21px,2.4vw,44px) var(--s)}
+#poolGame .poolFocus:before{content:'';position:absolute;left:50%;bottom:calc(100% + 8px);width:14px;height:14px;background:#ffde87;transform:translateX(-50%) rotate(45deg);box-shadow:0 0 12px #ffa530}
+#poolGame.held .poolFocus:before{visibility:hidden}
+#poolGame.ready .poolFocus i{background:#8f421b7a;box-shadow:0 0 35px #fff2a2,inset 0 0 23px #ffcd68;border-color:#fff8db}
+#poolGame.ready .call{color:#ffe29f}
+#poolGame.complete>:not(.poolEnd){display:none}
+.poolEnd:not([hidden]){position:absolute;inset:0;display:grid;align-items:center;background:linear-gradient(91deg,#110f0ff2 3%,#161008b5 40%,transparent 96%);overflow:auto}
+.poolEnd>div{width:min(86vw,475px);margin:1.7em 0 1.7em 7%;line-height:1.85;font-size:clamp(16px,1.4vw,20px)}
+.poolEnd .score,.poolEnd a{color:#ffd99c;font-size:.9em}
+.poolEnd footer{display:flex;gap:2em;margin-top:1.35em}
+.poolEnd .leave{padding:.49em 1em;background:linear-gradient(110deg,#d8ae67,#f9e4b0);color:#281605;font-weight:bold}
+@media(max-width:620px),(max-height:480px){
+ #poolGame .rounds{top:22%}
+ #poolGame .call{letter-spacing:.055em}
+ .poolEnd:not([hidden]){background:#0f1018c7}
+ .poolEnd>div{margin:1em auto}
+}
+@media(max-height:480px){
+ #poolGame .rounds{top:9%}
+ #poolGame .call{bottom:13%}
+ #poolGame .poolScore{bottom:4%}
+ .poolEnd>div{line-height:1.5}
+}
