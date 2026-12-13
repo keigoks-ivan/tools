@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f4eedf">
+<title>西市考記 · 長安逆旅</title>
+<link rel="icon" href="data:,">
+<style>
+@font-face{font-family:MarketBrush;src:url('./assets/brush.ttf');font-display:swap}
+*{box-sizing:border-box}
+:root{--ink:#222d2a;--ochre:#77531e;--red:#992f21;--rule:#bca77b;--sans:system-ui,"PingFang TC","Microsoft JhengHei",sans-serif}
+body{margin:0;color:var(--ink);background:radial-gradient(ellipse at 40% 10%,#fffbf0 0,transparent 60%),#f4eedd;font:18px/1.95 "Songti TC","Noto Serif TC","Noto Serif CJK TC","PMingLiU",serif;text-wrap:pretty}
+body:before{content:"";position:fixed;inset:0;opacity:.065;pointer-events:none;background:url("data:image/svg+xml,%3Csvg width='180' height='180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence baseFrequency='.79' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23000' filter='url(%23noise)' d='M0 0h180v180H0z'/%3E%3C/svg%3E")}
+main{max-width:1180px;width:88%;margin:clamp(24px,5vw,72px) auto;border-top:4px double var(--rule)}
+h1,h2,h3,p,figure{margin:0}
+h1,h2,h3{line-height:1.35;text-wrap:balance}
+h1{font-size:clamp(52px,5.9vw,82px);letter-spacing:.09em}
+h2{font-size:clamp(29px,3.2vw,42px);font-weight:600;letter-spacing:.067em}
+h3{font-size:23px;font-weight:600;letter-spacing:.06em}
+a{color:#4c4f47;text-decoration-color:#bb9b66;text-underline-offset:.28em;text-decoration-thickness:1px}
+a:hover,a:focus-visible{color:var(--red);text-decoration-color:currentColor}
+section,footer{border-bottom:1px solid var(--rule);padding:clamp(34px,4vw,60px) 0;position:relative}
+section:after{content:"";position:absolute;width:7px;height:7px;bottom:-4px;left:0;background:var(--rule);transform:rotate(45deg)}
+.intro,.duo,.plate{display:grid;grid-template-columns:1fr 1.13fr;align-items:center;gap:6%}
+.brand{display:flex;align-items:center;gap:.42em;font:clamp(39px,4.1vw,56px)/1 MarketBrush,serif;margin-bottom:.75em}
+.seal{font:700 17px/1.16 "Kaiti TC",KaiTi,serif;letter-spacing:.1em;color:#ffeed0;background:var(--red);box-shadow:inset 0 0 0 2px var(--red),inset 0 0 0 3px #f2d4af;border-radius:3px;padding:5px;transform:rotate(-4deg)}
+.eyebrow{color:var(--ochre);font:600 14px/1.6 var(--sans);letter-spacing:.21em;margin-bottom:10px}
+p{margin-top:.95em}
+.tag{font:600 14px/1.5 var(--sans);letter-spacing:.08em;display:inline-block;margin-right:.65em;border-bottom:2px solid currentColor;padding-bottom:1px;vertical-align:.12em}
+.evidence{color:#285449}.analogy{color:var(--ochre)}.story{color:var(--red)}
+.cite,figcaption,footer{font:14px/1.85 var(--sans);color:#5b5549}
+.cite{margin-top:1.15em;padding-left:1em;border-left:2px solid var(--rule)}
+.cite a{display:inline}
+.cite a+a:before{content:' '}.cite div+div{margin-top:4px}
+svg{width:100%;height:auto;display:block;overflow:visible}
+svg text{font-family:"Songti TC","Noto Serif CJK TC",serif;fill:#343833;font-size:21px;letter-spacing:2px}
+svg .measure{font:19px Georgia,serif;letter-spacing:.7px;fill:var(--ochre)}
+svg .vermilion{fill:var(--red)}
+figcaption{display:flex;gap:1em;align-items:baseline;margin-top:14px}
+figcaption b{white-space:nowrap;font-weight:600;letter-spacing:.14em;color:var(--ochre)}
+.duo{grid-template-columns:1fr 1fr;align-items:start;margin-top:32px}
+.plate{grid-template-columns:.83fr 1.17fr}
+.survey{margin:28px auto 0;width:min(100%,920px)}
+.swatches{display:flex;gap:2px;margin-bottom:22px}
+.swatches span{height:56px;flex:1;color:#fff9eb;display:grid;place-items:center;font:14px var(--sans);letter-spacing:.17em;background:repeating-linear-gradient(74deg,#ffffff0b 0 .8px,transparent .8px 2px),repeating-linear-gradient(154deg,#00000012 0 1px,transparent 1px 3px)}
+.end{background:linear-gradient(90deg,#972a190a,transparent);padding-left:clamp(18px,3.1vw,42px);border-left:3px solid var(--red)}
+footer{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:22px 0;border-bottom:4px double var(--rule)}
+footer strong{font:31px MarketBrush,serif;color:var(--ink)}
+@media(max-width:860px){
+  body{font-size:17px}.intro,.duo,.plate{grid-template-columns:1fr;gap:28px}
+  .intro figure,.plate figure{max-width:540px;justify-self:center}
+  .intro figure{width:100%}.plate figure{order:2}.duo{gap:35px}
+}
+@media(max-width:550px){
+  main{width:90%}.eyebrow{letter-spacing:.12em;font-size:13px}h1{font-size:46px}
+  .survey svg text{font-size:30px;letter-spacing:0}.survey svg .measure{font-size:30px}
+  figcaption{gap:.68em}.cite,figcaption,footer{font-size:13px}footer{display:block}
+  footer strong{display:block;margin-bottom:8px}
+}
+@media print{body{font-size:12pt;background:white}main{margin:0;width:100%}figure,.duo article,.plate,.end{break-inside:avoid}}
+</style>
+</head>
+<body>
+<main>
+<section class="intro" id="map">
+  <div>
+    <div class="brand">長安逆旅<span class="seal" aria-hidden="true">西市<br>考記</span></div>
+    <div class="eyebrow">天寶元年　壬午　公元 742 年　初秋未時</div>
+    <h1>西市考記</h1>
+    <p>你站在十字街口。兩道車轍陷進土裡，水從腳邊的木板下淌過。抬頭望去，布棚、灰瓦和遠處的樓閣，哪些真在這裡留下過痕跡？</p>
+    <p><span class="tag evidence">考古實證</span>西市南北約 1,031 公尺，東西約 927 公尺。兩縱兩橫的主街交成「井」字，劃出九個街區。考古人員在東北一處十字街發現了路面、水溝和臨街建築的遺跡。</p>
+    <p><span class="tag story">遊戲取景</span>遊戲以東北十字街為原型，取約 110 公尺見方的範圍。圖上朱框只表示大小。兩座市門和樓閣都移近了路口，位置由遊戲設計。</p>
+    <div class="cite"><a href="https://www.sxhm.com/info/industry/detail/13160.html">陝西歷史博物館刊載〈大唐西市遺址考古〉</a>，2016 年 12 月 1 日，原載《西安晚報》。</div>
+  </div>
+  <figure>
+  <svg viewBox="0 0 596 592" role="img" aria-labelledby="mapTitle mapDesc">
+    <title id="mapTitle">唐長安西市平面比例示意圖</title>
+    <desc id="mapDesc">北朝上，西市呈長方形。四條主街交成井字，東北十字街上有一塊紅色方框，示意約一百一十公尺的遊戲取景尺度。</desc>
+    <defs>
+      <pattern id="grid" width="43" height="43" patternUnits="userSpaceOnUse"><path d="M0 43V0H43" fill="none" stroke="#9f926f" stroke-width="1" opacity=".42"/></pattern>
+      <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(42)"><path d="M0 0V6" stroke="#856f42" stroke-width="1.35" opacity=".36"/></pattern>
+      <g id="block">
+        <rect width="123.1" height="138.1" fill="#ded6ba" stroke="#756649" stroke-width="1.4"/>
+        <rect x="4" y="4" width="115.1" height="130.1" fill="url(#hatch)" stroke="#c5b491"/>
+      </g>
+      <g id="row"><use href="#block"/><use href="#block" x="130"/><use href="#block" x="260"/></g>
+    </defs>
+    <rect x="7" y="4" width="581" height="579" rx="1" stroke="#b1a178" fill="#e8debf" fill-opacity=".32"/>
+    <rect x="14" y="11" width="567" height="565" fill="url(#grid)" stroke="#cfbe96" stroke-width=".8"/>
+    <g fill="none" stroke="#907449" stroke-width="1">
+      <path d="M90 69V40M489 69V40M90 49H236M342 49H489M525 77H498M525 520H498M515 77V241M515 353V520"/>
+      <path d="M85 54l10-10M484 54l10-10M510 82l10-10M510 525l10-10"/>
+    </g>
+    <text x="289" y="55" class="measure" text-anchor="middle">927 m</text>
+    <text class="measure" transform="translate(509 298)rotate(90)" text-anchor="middle">1,031 m</text>
+    <g transform="translate(90,77)">
+      <rect width="398.61" height="443.33" fill="#fcf4da" stroke="#3a4136" stroke-width="4"/>
+      <g transform="translate(7.7,7.6)"><use href="#row"/><use href="#row" y="145"/><use href="#row" y="290"/></g>
+      <path d="M134 0v443M264 0v443M0 149h399M0 294h399" fill="none" stroke="#84724d" stroke-dasharray="5 5" opacity=".55"/>
+      <path d="M0 149h399M264 0v443" stroke="#315d53" stroke-width="5.2" opacity=".7"/>
+      <g text-anchor="middle">
+        <text x="68" y="134">北大街</text>
+        <text x="68" y="280">南大街</text>
+        <text transform="translate(114 360)" writing-mode="vertical-rl">西大街</text>
+        <text transform="translate(244 360)" writing-mode="vertical-rl">東大街</text>
+        <text transform="translate(199 219)" style="font-family:MarketBrush;font-size:52px" opacity=".80" dy="18">西市</text>
+        <rect x="240.35" y="125.35" width="47.3" height="47.3" fill="#ac2d21" fill-opacity=".19" stroke="#a13322" stroke-width="2.6"/>
+        <circle cx="264" cy="149" r="5" fill="#a13322"/>
+        <path d="M264 149l32-55h78" stroke="#a13322" fill="none" stroke-width="1.7"/>
+        <text x="329" y="82" class="vermilion">取景</text>
+        <text x="333" y="118" class="measure vermilion">110 m</text>
+      </g>
+    </g>
+    <g transform="translate(50 90)" text-anchor="middle"><text y="-7">北</text>
+      <path d="M0 0L-10 38L0 28L10 38Z" fill="none" stroke="#414c43"/><path d="M0 0L-10 38L0 28Z" fill="#414c43"/>
+    </g>
+    <g transform="translate(90 550)"><path d="M0 -8V3H86V-8M43 -8V3" fill="none" stroke="#4a463a" stroke-width="1.8"/><path d="M0 0H43" stroke="#4a463a" stroke-width="5"/>
+      <text x="100" y="6" class="measure">200 m</text>
+    </g>
+    <rect x="334" y="540" width="17" height="17" fill="none" stroke="#a13322" stroke-width="2"/>
+    <text x="362" y="555" class="vermilion">遊戲取景尺度</text>
+  </svg>
+  <figcaption><b>圖一</b><span>外廓按公尺比例繪製。街線與街區位置簡化，朱框只比較大小，框內配置另行設計。</span></figcaption>
+  </figure>
+</section>
+<section id="street">
+  <div class="eyebrow">壹　路面與街肆</div>
+  <h2>車輪在什麼路上走？</h2>
+  <figure class="survey">
+    <svg viewBox="0 0 910 316" role="img" aria-labelledby="streetTitle streetDesc">
+      <title id="streetTitle">街道和前店的示意剖面</title>
+      <desc id="streetDesc">街道寬十六公尺，路邊設溝和木板過道。圖中前店進深約三公尺，後房合在同一片屋頂下為遊戲設計。</desc>
+      <defs>
+        <pattern id="earth" width="22" height="12" patternUnits="userSpaceOnUse">
+          <path d="M0 7h7m5-4h8M7 11h4" stroke="#887249" stroke-width="1.15"/>
+        </pattern>
+        <pattern id="brick" width="28" height="14" patternUnits="userSpaceOnUse">
+          <path d="M0 0H28M0 7H28M0 0v7m14 0v7" stroke="#655c49" stroke-width="1.4"/>
+        </pattern>
+        <g id="pot" stroke="#694129" fill="#b7653a"><path d="M-4 0h8Q10-9 4-13L3-16H-3L-4-13Q-10-9-4 0Z"/><path d="M-6-11H6" fill="none"/></g>
+      </defs>
+      <path fill="#ddcda3" d="M11 236H84V255H106V236H540V255H562V236H899V269H11Z"/>
+      <path fill="url(#earth)" d="M11 236H84V255H106V236H540V255H562V236H899V269H11Z"/>
+      <path fill="none" stroke="#554733" stroke-width="2.4" d="M11 236H84V255H106V236H180q5 8 10 0h29q5 7 10 0H415q4 7 11 0H452q4 7 11 0H540V255H562V236H899"/>
+      <path d="M84 250h22M540 250h22" stroke="#537a75" stroke-width="8"/>
+      <path stroke="#75442e" stroke-width="4" d="M85 235v20M105 235v20M541 235v20M561 235v20M530 234h43"/>
+      <g stroke="#3a3932" fill="#eee3c9" stroke-width="1.7">
+        <path d="M630 231V126L738 69L847 126V231Z"/>
+        <path d="M618 231H854V237H618Z" fill="url(#brick)"/>
+        <path d="M621 125H851M651 115H825M679 101H801M738 77v150" stroke="#835335" stroke-width="5"/>
+        <path d="M630 126v103M719 124v107M846 124v107M626 138H851" stroke="#72402d" stroke-width="7"/>
+        <path d="M608 133Q681 111 738 72Q808 116 872 133" stroke="#764330" stroke-width="6" fill="none"/>
+        <path d="M589 133Q673 112 738 67Q805 113 889 133L889 125Q802 101 738 57Q671 104 589 125Z" fill="#5d6d68"/>
+        <path d="M589 129Q673 108 738 62Q804 108 889 129" fill="none" stroke="#c0af85" stroke-width="4" stroke-dasharray="2 9"/>
+        <path d="M730 58h16v8h-16z" fill="#474f4b"/>
+        <path d="M630 146L573 157v9M594 155l36 19" stroke="#8c4531" stroke-width="3" fill="none"/>
+        <path d="M630 147q-28 12-58 10v13l7-2v-7q30 0 51-14" fill="#a64a2a"/>
+        <path d="M632 230v-29h26v29Z" fill="#a36c45"/>
+        <path d="M684 230v-67h30v67m-30-23h30m-30-22h30" stroke="#6d462e" stroke-width="3" fill="none"/>
+        <path d="M775 230v-35h47v35Z" fill="url(#brick)"/>
+        <use href="#pot" x="644" y="200"/><use href="#pot" x="693" y="183"/><use href="#pot" x="706" y="183"/>
+        <use href="#pot" x="701" y="205"/><use href="#pot" x="667" y="231"/>
+      </g>
+      <g fill="none" stroke="#896e41" stroke-width="1.4">
+        <path d="M84 225V93M562 145V93M84 105H254M395 105H562M78 111l12-12M556 111l12-12"/>
+        <path d="M630 247v45M719 247v45M630 284H719M624 290l12-12M713 290l12-12"/>
+        <path d="M184 238l54-54h66M550 247l-58-63h-60M652 163l-39-107h-67"/>
+      </g>
+      <g text-anchor="middle">
+        <text x="323" y="65">東大街</text>
+        <text x="323" y="112" class="measure">16 m</text>
+        <text x="270" y="173">車轍</text><text x="449" y="173">木溝</text>
+        <text x="565" y="45" class="vermilion">前店</text>
+        <text x="795" y="179" class="vermilion">後房</text>
+        <text x="675" y="314" class="measure">≈ 3 m</text>
+      </g>
+      <path d="M15 293H165" stroke="#3f483c" stroke-width="6"/><path d="M45 293h30M105 293h30" stroke="#f3e1c0" stroke-width="4"/>
+      <text class="measure" x="179" y="301">5 m</text>
+    </svg>
+    <figcaption><b>圖二</b><span>按遊戲中一間鋪子的尺寸繪製。街寬與前店進深參照遺址記錄，溝與車轍略放大。跨溝的木板、屋架與後房為推演。</span></figcaption>
+  </figure>
+  <div class="duo">
+    <article>
+      <h3>木板怎麼留在溝裡？</h3>
+      <p><span class="tag evidence">考古實證</span>面向北沿東大街走，橫過眼前的就是北大街。兩條街在這裡交會，各寬約 16 公尺。考古人員找到朽木和柱洞，推知隋至盛唐時，工匠用木板護住溝壁，再用立柱固定。晚唐的磚溝有些疊在舊溝上，有些挪了位置。</p>
+      <p><span class="tag analogy">時代類比</span>考古記錄中，車轍清晰可見的是晚期主街路面。天寶年間的車輪走哪一側、留下多深的痕跡？遊戲只能推想。</p>
+      <div class="cite"><a href="https://www.sxhm.com/info/industry/detail/13160.html">陝西歷史博物館，西市道路與排水溝</a>，2016 年。<br><a href="https://www.archaeologysr.net/2024-09/30/content_10849806.html">何歲利〈唐長安城西市考古新發現與相關研究〉</a>，絲綢之路考古合作研究中心，2024 年 9 月 30 日刊載。</div>
+    </article>
+    <article>
+      <h3>從前店走到後坊</h3>
+      <p><span class="tag evidence">考古實證</span>路旁有進深約 3 公尺的小隔間基址，考古人員推測是店鋪。轉到西大街中段偏南，還有骨簪等骨器與成堆的加工廢料。成品可以從遠方運來。成堆的廢料，卻是匠人在市內加工的有力線索。</p>
+      <p><span class="tag evidence">兩市對照</span>長安東、西兩市發現的水井，多數直接在土裡挖成，集中在店後的作坊區。少數磚井靠近道路。井口已殘，井上有沒有轆轤，仍無從確定。</p>
+      <p><span class="tag story">遊戲設計</span>店鋪與後房合用一座屋頂，井上架木梁、懸繩取水。井的位置、店旗上的字和各攤的擺法都由美術設定。</p>
+      <div class="cite"><a href="https://www.cuhk.edu.hk/ics/journal/articles/v26p111.pdf#page=7">游學華〈唐代長安城建築規模與設計規劃初探〉</a>，1986 年，頁 117。<br><a href="https://www.cass.cn/xueshuchengguo/wenzhexuebulishixuebu/201701/t20170106_3372549.shtml">龔國強、李春林〈古絲路起點覓真跡〉</a>，中國社會科學院，2017 年 1 月 6 日。</div>
+    </article>
+  </div>
+</section>
+<section class="plate" id="tiles">
+  <figure>
+    <svg viewBox="0 0 430 364" role="img" aria-label="蓮花紋瓦當的紋樣示意，中央蓮蓬，外有八瓣蓮花和聯珠紋">
+      <defs>
+        <g id="petal" stroke="#4c5851" stroke-linejoin="round" fill="#dfd8bd">
+          <path d="M0-32Q-37-56-32-77Q-29-96 0-111Q29-96 32-77Q37-56 0-32Z" stroke-width="2.7"/>
+          <path d="M0-39Q-30-62-23-78L0-102Q-9-67 0-39Z" fill="#8b927b" stroke-width=".85"/>
+          <path d="M6-46Q38-77 10-94M5-53Q18-72 7-94" fill="none" stroke-width="1.5"/>
+        </g>
+        <g id="seed" fill="#6a7364" stroke="#26362c"><circle cy="-16" r="4.3"/></g>
+      </defs>
+      <g transform="translate(208 179)">
+        <circle r="155" stroke="#293a32" fill="#8e9075" stroke-width="4"/>
+        <circle r="145" stroke="#e4d6ad" fill="none" stroke-width="5"/>
+        <circle r="133" stroke="#263e32" fill="#98a08a" stroke-width="2"/>
+        <circle r="127" stroke="#4d5444" fill="none" stroke-dasharray=".1 14.676" stroke-width="7" stroke-linecap="round"/>
+        <circle r="118" stroke="#e0d7b6" fill="#697766" stroke-width="3"/>
+        <use href="#petal"/><use href="#petal" transform="rotate(45)"/><use href="#petal" transform="rotate(90)"/><use href="#petal" transform="rotate(135)"/>
+        <use href="#petal" transform="rotate(180)"/><use href="#petal" transform="rotate(225)"/><use href="#petal" transform="rotate(270)"/><use href="#petal" transform="rotate(315)"/>
+        <circle r="29" fill="#d8ceb1" stroke="#314039" stroke-width="2.6"/>
+        <circle r="5" fill="#4b594b"/>
+        <use href="#seed"/><use href="#seed" transform="rotate(60)"/><use href="#seed" transform="rotate(120)"/>
+        <use href="#seed" transform="rotate(180)"/><use href="#seed" transform="rotate(240)"/><use href="#seed" transform="rotate(300)"/>
+      </g>
+      <path d="M88 138H20V82M321 117L364 65H418M258 236L345 311H410" fill="none" stroke="#a23f24" stroke-width="1.8"/>
+      <text x="10" y="70">聯珠</text><text x="362" y="55">外輪</text><text x="348" y="337">蓮瓣</text>
+    </svg>
+    <figcaption><b>圖三</b><span>依唐代裝飾語彙繪製的蓮紋。瓣數、比例與排列採遊戲設計，未對應特定出土標本。</span></figcaption>
+  </figure>
+  <article>
+    <div class="eyebrow">貳　瓦作與樓閣</div>
+    <h2>灰瓦下的木構街市</h2>
+    <p><span class="tag evidence">考古實證</span>西市出土過板瓦、筒瓦和瓦當。沿屋簷看去，一排筒瓦末端的圓形端面就是瓦當。僅靠地基與瓦片，還無法知道每間鋪子的屋脊有多高。</p>
+    <p><span class="tag analogy">時代類比</span>懿德太子墓《闕樓圖》畫的是宮門前的闕樓，獻陵瓦件也出自皇家陵園。遊戲參考這些例子，替門樓和高樓設計朱色木構、斗栱、鴟尾與蓮紋瓦當。街邊店鋪則採雙坡屋面與素脊。遠處的塔只示意城中景色，沒有指定寺名。</p>
+    <div class="cite"><a href="https://www.sxhm.com/info/industry/detail/13160.html">陝西歷史博物館，西市出土構件</a>，2016 年。<br><a href="https://www.sxhm.com/collections/detail/9972.html">陝西歷史博物館〈唐闕樓圖（之二）〉</a>，墓葬於 1971 年發掘。<br><a href="https://lishiwenhua.snnu.edu.cn/__local/C/E4/44/0299CA7764EE41BD31D1AFEDB0B_D88BAC01_2FD409.pdf#page=9">陝西省考古研究院〈唐高祖獻陵陵園遺址考古勘探與發掘簡報〉</a>，《考古與文物》2013 年第 5 期，頁 39。<br><a href="https://lhsr.sh.gov.cn/jnylwh/20221008/8d6e46b5544149ad9da6d6779bb52564.html">上海市綠化和市容管理局〈瓦石營造：磚瓦研究〉</a>，2022 年 10 月 8 日。</div>
+  </article>
+</section>
+<section id="dress">
+  <div class="eyebrow">參　衣冠與市聲</div>
+  <h2>看袍袖，聽市鼓</h2>
+  <div class="duo">
+    <article>
+      <div class="swatches" aria-label="主角服裝的美術配色">
+        <span style="background-color:#456574">灰藍</span>
+        <span style="background-color:#142d36">墨青</span>
+        <span style="background-color:#73432b">褐革</span>
+        <span style="background-color:#896634">古金</span>
+      </div>
+      <h3>圓領窄袖，軟腳幞頭</h3>
+      <p><span class="tag analogy">時代類比</span>中國國家博物館所藏唐代陶男俑，頭裹幞頭，身著圓領窄袖袍，腳穿高靴。幞頭後面的兩段繫帶叫作「腳」，初唐到中唐多用軟腳，能自然垂下。</p>
+      <p><span class="tag evidence">文獻記載</span>唐朝用服色區分官階。但若在街上遇見穿綠袍的人，就能斷定他是官員嗎？開元四年的詔書特地要求查察，因為朝廷聽說有人無官卻冒穿綠衣。</p>
+      <p><span class="tag story">遊戲設計</span>沈硯的灰藍袍、墨青緣邊、金色織紋與斜帶，方便你從背影認出他。這套配色不能用來辨認唐代行商。</p>
+      <div class="cite"><a href="https://www.chnmuseum.cn/zp/zpml/kgfjp/202111/t20211116_252268.shtml">中國國家博物館〈陶男俑〉</a>，唐代藏品。<br><a href="https://www.cnacs.net.cn/19/202406/6091.html">中國工藝美術學會〈瑰麗繽紛的隋唐服飾〉</a>，2024 年 6 月 11 日。<br><a href="https://zh.wikisource.org/wiki/唐會要/卷031">《唐會要》卷三十一〈內外官章服〉</a>，開元四年二月二十三日詔。</div>
+    </article>
+    <article>
+      <h3 id="hours">聽見鉦聲，離日落還有多久？</h3>
+      <p><span class="tag evidence">文獻記載</span>《唐六典》規定，兩京市場正午擊鼓三百聲聚眾，日落前七刻擊鉦三百聲散市。同書記載漏刻計時，晝夜合計一百刻。把一天的 1,440 分鐘分成一百份，七刻約合 101 分鐘。日落有早晚，散市也跟著變。</p>
+      <p><span class="tag story">故事時辰</span>沈硯抵達時已是午後的未時。依照市署規定，這時還能買賣。滿街貨物，卻連一名顧客也沒有，才顯得反常。</p>
+      <div class="cite"><a href="https://zh.wikisource.org/wiki/唐六典_(四庫全書本)/卷20">《唐六典》卷二十〈太府寺〉兩京諸市署條</a>，四庫全書本。<br><a href="https://zh.wikisource.org/wiki/唐六典/卷10">《唐六典》卷十〈太史局〉</a>，漏刻計時。</div>
+      <h3 id="mirror" style="margin-top:1.35em">翻到鏡背看雙鸞</h3>
+      <p><span class="tag analogy">時代類比</span>中國國家博物館的雙鸞銅鏡上，兩鳥隔著鏡鈕相對，嘴裡銜著綬帶。「綬」與「壽」同音，寄託長壽之意。修復臺上的鏡子借用雙鸞，又參考故宮月宮鏡的八瓣菱花外形和雲紋。</p>
+      <div class="cite"><a href="https://www.chnmuseum.cn/zp/zpml/csp/202008/t20200826_247453.shtml">中國國家博物館〈雙鸞銅鏡〉</a>、<a href="https://www.dpm.org.cn/collection/bronze/233249.html">故宮博物院〈月宮鏡〉</a>，均為唐代藏品。</div>
+    </article>
+  </div>
+</section>
+<section id="trade">
+  <div class="eyebrow">肆　絹帛與銅錢</div>
+  <h2>走進絹行，拿什麼付帳？</h2>
+  <div class="duo">
+    <article>
+      <h3 id="silk">絹也能拿來付帳</h3>
+      <p><span class="tag evidence">文獻記載</span>開元二十年（732），朝廷聽說有店家只肯收現錢，特地下令，綾、羅、絹、布等貨物都可以和錢兼用。一匹絹，既能裁成袍子，也能用來買別的貨物。</p>
+      <p>同是絹，品質不同，怎麼定價？《唐六典》記載，市署依貨物好壞分上、中、下三等估價，與官府交易時採用中價。這條規定不能拿來推算每家店的零售價。</p>
+      <p><span class="tag analogy">筆記線索</span>《唐兩京城坊考》所引的故事裡有「西市絹行」幾個字，卻沒有天寶元年的店址。你在東大街翻到的那本帳簿，是遊戲道具。</p>
+      <div class="cite"><a href="https://zh.wikisource.org/wiki/唐會要/卷088">《唐會要》卷八十八</a>，開元二十年九月二十九日敕。<br><a href="https://zh.wikisource.org/wiki/全唐文/卷0025">《全唐文》卷二十五〈令錢貨兼用制〉</a>。<br><a href="https://zh.wikisource.org/wiki/唐六典_(四庫全書本)/卷20">《唐六典》卷二十</a>，兩京諸市署「以三賈均市」條。<br><a href="https://zh.wikisource.org/wiki/唐兩京城坊考/06">《唐兩京城坊考》卷六</a>，西市絹行條。</div>
+    </article>
+    <article>
+      <h3 id="coins">兩枚出土錢，哪枚來得太晚？</h3>
+      <p><span class="tag evidence">考古實證</span>西市遺址出土過開元通寶和乾元重寶。只看出土地點，兩枚錢似乎都能擺上櫃臺。再對照沈硯抵達的年份呢？</p>
+      <p><span class="tag evidence">文獻記載</span>故事發生在玄宗天寶元年，歲次壬午（742）。開元通寶早在高祖武德四年（621）就已發行，比玄宗的開元年號還早。乾元重寶則要等到肅宗乾元元年（758）才奉詔鑄造，晚了十六年。</p>
+      <p>錢幣的發行年代，能告訴你最早何時可能用到它。至於這一枚錢是哪年鑄的，又是哪年掉進土裡的，還得另找證據。</p>
+      <div class="cite"><a href="https://www.sxhm.com/info/industry/detail/13160.html">陝西歷史博物館，西市出土錢幣</a>。<br><a href="https://zh.wikisource.org/wiki/資治通鑑/卷215">《資治通鑑》卷二一五</a>，天寶元年條。<br><a href="https://zh.wikisource.org/wiki/舊唐書/卷48">《舊唐書》卷四十八〈食貨志〉</a>，武德四年及乾元元年七月。</div>
+    </article>
+  </div>
+</section>
+<section class="end">
+  <div class="eyebrow">尾記　故事的起點</div>
+  <h3>銅鏡上的一道裂痕</h3>
+  <p>銅鏡的紋樣有實物可參考，鏡上的裂痕與空無一人的西市則屬於故事。沈硯的身世、時空穿越、追兵與「月魄刃」「金烏弓」的傳說，皆為《長安逆旅》原創。</p>
+</section>
+<footer><strong>長安逆旅</strong><span>圖版依資料重繪　｜　資料核對於 2026 年 12 月 13 日</span></footer>
+</main>
+</body>
+</html>

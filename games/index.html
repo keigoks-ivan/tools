@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#0a0b14">
 <title>遊戲機台 · Games | InvestMQuest</title>
-<meta name="description" content="自己做的網頁遊戲：星弧突擊、逆風郵差、王國工坊即時戰略、天際航線飛行模擬、RALLY 桌球俱樂部、實況野球風、紫刃夜行、鋼鐵黃昏系列、倉鼠搬家、小鴨過溪、小龍泡泡島、泡泡跳跳谷、小小美髮師、小花食堂、創業之城。打開瀏覽器就能玩。">
+<meta name="description" content="自己做的網頁遊戲：星弧突擊、逆風郵差、王國工坊即時戰略、天際航線飛行模擬、RALLY 桌球俱樂部、實況野球風、長安逆旅、紫刃夜行、鋼鐵黃昏系列、倉鼠搬家、小鴨過溪、小龍泡泡島、泡泡跳跳谷、小小美髮師、小花食堂、創業之城。打開瀏覽器就能玩。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
@@ -53,6 +53,7 @@ a{color:inherit}
 .card::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;z-index:2;background:linear-gradient(90deg,var(--ac),var(--ac2))}
 .card:hover{transform:translateY(-4px);border-color:color-mix(in srgb,var(--ac) 55%,transparent);
   box-shadow:0 22px 48px rgba(0,0,0,.45),0 0 0 1px color-mix(in srgb,var(--ac) 30%,transparent),0 0 34px color-mix(in srgb,var(--ac) 22%,transparent)}
+.card.changan{--ac:#f2d398;--ac2:#dc9467;--btn-ink:#281a12}
 .card.violet{--ac:#b06aff;--ac2:#ff4fa3;--btn-ink:#fff}
 .card.zenith{--ac:#ffb66f;--ac2:#9ce8ff;--btn-ink:#071221}
 .card.gale-courier{--ac:#f5c77f;--ac2:#97c3a4;--btn-ink:#182826}
@@ -184,9 +185,9 @@ a:focus-visible{outline:3px solid #ffd84f;outline-offset:3px}
 
 <main class="wrap">
   <header class="hero">
-    <div class="kicker">Game Shelf<i></i>20 Games</div>
+    <div class="kicker">Game Shelf<i></i>21 Games</div>
     <h1><span class="lang-en">Pick a game.</span><span class="lang-zh" style="display:none">今天玩哪一台？</span></h1>
-    <p><span class="lang-en">Twenty home-made games on one shelf. Hit Play and you're in.</span><span class="lang-zh" style="display:none">二十個自己做的遊戲都放在這裡，按下按鈕就直接進去。</span></p>
+    <p><span class="lang-en">Twenty-one home-made games on one shelf. Hit Play and you're in.</span><span class="lang-zh" style="display:none">二十一個自己做的遊戲都放在這裡，按下按鈕就直接進去。</span></p>
   </header>
 
   <nav class="chips" aria-label="Categories">
@@ -309,6 +310,22 @@ a:focus-visible{outline:3px solid #ffd84f;outline-offset:3px}
         <p><span class="lang-en">Seven infantry battlefields, each with three operation plans. Defend the evacuation line or lead a squad through three sectors; command your squad, adapt to changing enemy formations and earn combat medals. The final two enemies are tracked automatically.</span><span class="lang-zh" style="display:none">獨立步兵篇：山區關隘、山城、森林、水壩、機場、地下工廠、鐵路站，每場三種作戰方案。下達小隊指令、應對變化的敵軍編隊，守住防線或奪下據點並收集獎章。最後兩名敵軍自動定位。</span></p></div>
         <span class="spin-play"><span class="lang-en">Play Greyline →</span><span class="lang-zh" style="display:none">玩灰線 →</span></span>
       </a>
+    </article>
+
+    <article class="card changan">
+      <a class="thumb" href="/game/changan/" tabindex="-1" aria-hidden="true">
+        <img src="/game/changan/assets/cover.jpg" width="1672" height="941" alt="" loading="lazy">
+        <span class="tag"><span class="lang-en">Historical mystery</span><span class="lang-zh" style="display:none">歷史懸疑冒險</span></span>
+      </a>
+      <div class="body">
+        <h3 class="title">長安逆旅 <small>Chang’an</small></h3>
+        <p class="pitch"><span class="lang-en">Art restorer Shen Yan wakes up in Chang’an in 742. The Western Market is deserted, yet his name is in yesterday’s ledger.</span><span class="lang-zh" style="display:none">修復師沈硯在天寶元年的長安醒來。整座西市空無一人，昨天的帳簿上，卻有他的名字。</span></p>
+        <ul class="ctrl">
+          <li><span class="lang-en">Chapter 1 · The Empty Market</span><span class="lang-zh" style="display:none">第一章・空市</span></li>
+          <li><span class="lang-en">WASD move · E clues · F history</span><span class="lang-zh" style="display:none">WASD 移動・E 調查・F 考察</span></li>
+        </ul>
+        <div class="actions"><a class="play" href="/game/changan/"><span class="lang-en">Enter Chang’an</span><span class="lang-zh" style="display:none">進入長安</span><span class="arrow" aria-hidden="true">▶</span></a></div>
+      </div>
     </article>
 
     <!-- 2. 紫刃夜行 -->

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#191c1a">
+<title>長安逆旅 · 第一章 空市</title>
+<meta name="description" content="一面古鏡把文物修復師沈硯帶回天寶元年的長安。西市空無一人，昨日的帳簿上卻有他的名字。循著三道回聲，查明整座西市消失的原因。">
+<meta property="og:title" content="長安逆旅 · 第一章 空市">
+<meta property="og:description" content="你今天才來到唐朝。為什麼昨天的帳簿上，已經有了你的名字？">
+<meta property="og:image" content="https://tools.investmquest.com/game/changan/assets/cover.jpg">
+<meta property="og:url" content="https://tools.investmquest.com/game/changan/">
+<link rel="icon" href="data:,">
+<link rel="preload" as="image" href="./assets/cover.jpg" fetchpriority="high">
+<link rel="stylesheet" href="./game.css">
+<script type="importmap">{"imports":{"three":"../lib/three.module.js","three/addons/":"../lib/addons/"}}</script>
+</head>
+<body data-state="cover">
+<canvas id="view" tabindex="0" aria-label="長安西市，可拖曳旋轉鏡頭"></canvas>
+<div id="shade"></div>
+<a id="lobby" href="/games/"><span aria-hidden="true">‹</span> 遊戲大廳</a>
+<button id="listen" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" fill="none"><path d="M3 10v4M7.5 6v12M12 3v18M16.5 8v8M21 5v14"/></svg><span>播放配樂</span></button>
+<div id="film"><div id="location"></div><div id="caption"></div><button id="skip">略過序章　›</button></div>
+<section id="cover">
+  <div class="subtitle">大唐　天寶元年　<span>京兆府</span></div>
+  <h1>長安逆旅<i>西<br>市</i></h1>
+  <div class="roman">CHANG’AN<span>第一章　空市</span></div>
+  <p>古鏡一閃，修復師沈硯醒在長安西市。<br>街上空無一人。昨日的帳簿上，卻有他的名字。</p>
+  <div class="actions"><button id="start" disabled>正在入城…</button><button id="direct" disabled>直接探索</button><button id="tour" disabled>西市導覽</button><button data-open="guide">遊玩說明</button><a href="history.html" target="_blank" rel="noopener">歷史考證 ↗</a></div>
+  <div id="loading" role="status"></div>
+</section>
+<div id="hud">
+  <div id="place"><b>西市</b><span id="area">東大街</span><div id="time">天寶元年　未時</div></div>
+  <div id="target"><span id="bearing"></span><span id="objective"></span><span id="metres"></span></div>
+  <div id="nav"><button data-open="map">輿圖 <kbd>M</kbd></button><button data-open="journal">見聞 <kbd>H</kbd></button><button data-open="log">行記 <kbd>N</kbd></button><button data-open="guide" aria-label="暫停及說明">Ⅱ</button></div>
+  <div id="reticle" hidden><svg viewBox="0 0 60 60" aria-hidden="true">
+    <circle cx="30" cy="30" r="21"/><circle id="glow" cx="30" cy="30" r="21" pathLength="100" transform="rotate(-90 30 30)" stroke-dasharray="100"/>
+    <path d="M1 30h12M47 30H59M30 1v12M30 47v12"/><path class="diamond" d="M30 26l4 4-4 4-4-4z"/>
+  </svg></div><div id="focusCue" hidden></div><div id="marker"></div>
+  <div id="vital"><div id="hp"><i></i></div><div id="qi"><i></i></div><strong id="mode"></strong><span id="counter"></span></div>
+  <div id="keys"><span>移動 <kbd>WASD</kbd></span><span id="runKey">奔跑 <kbd>Shift</kbd></span><span>跳躍／攀簷 <kbd>空白</kbd></span><button data-key="KeyQ" id="swap"><span>金烏弓</span> <kbd>Q</kbd></button><button data-key="KeyJ" id="invoke"><span>連斬</span> <kbd>J</kbd></button><span>閃避 <kbd>K</kbd></span><span>大招 <kbd>R</kbd></span></div>
+  <div id="mob"><div id="stick"><b></b></div>
+    <button data-key="KeyQ" id="swapTouch" aria-label="切換金烏弓">弓</button><button data-key="KeyR">絕</button><button data-key="KeyK">閃</button><button data-key="Space">攀</button><button data-key="KeyJ" id="go"><span>斬</span><small></small></button>
+  </div>
+  <div id="notice" role="status"></div><button id="interact" data-key="KeyE"></button><button id="observe" data-key="KeyF" hidden></button>
+  <div id="enemy"></div>
+</div>
+<dialog id="book"><button id="close" aria-label="關閉">×</button><div id="pages"></div></dialog>
+<script type="module" src="./main.js"></script>
+</body>
+</html>

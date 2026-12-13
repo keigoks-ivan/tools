@@ -121,6 +121,7 @@ var ZONES = [
     {href:'/games/stock/',en:'Market Sense LAB (Starter)',zh:'盤感 LAB 新手版'},
     {href:'/games/table-tennis/',en:'RALLY Table Tennis',zh:'RALLY 競技桌球'},
     {href:'/games/baseball/',en:'MLB-style Baseball',zh:'MLB 實況野球風'},
+    {href:'/game/changan/',en:'Chang’an',zh:'長安逆旅'},
     {href:'/game/violet-edge/',en:'Violet Edge',zh:'紫刃夜行'},
     {href:'/game/mech/',en:'Iron Dusk (Mech)',zh:'鋼鐵黃昏'}]}],
     more:{href:'/games/',en:'All games →',zh:'全部遊戲 →',exact:true}},
