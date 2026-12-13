@@ -8,7 +8,7 @@ import { MarchDirector, LAYOUT, toWorld } from './march.js';
 import { createMarchArt } from './march-art.js?v=20261213c';
 import { createChapterWorld } from './chapter-world.js?v=20261213c';
 import { CHAPTERS } from './campaign.js';
-import { prepareRiggedOni, createRiggedOni } from './oni.js?v=20261213b';
+import { prepareRiggedOni, createRiggedOni } from './oni.js?v=20261213d';
 
 const params = new URLSearchParams(location.search);
 const $ = id => document.getElementById(id);

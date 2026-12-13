@@ -74,7 +74,7 @@ export function createContactShadows(T, scene, groundAt, { hero, heroModel, hero
       const gap = Math.max(0, sole.y - groundAt(sole.x, sole.z) - 0.12);
       ellipse(sole.x, sole.z, 0.255, 0.22, 0.76 * Math.max(0, 1 - 3 * gap));
     }
-    if (peers) for (const peer of peers.values()) body(peer.root, 1, peer.model.position.y - heroBaseY);
+    if (peers) for (const peer of peers.values()) body(peer.root, 1, peer.model ? peer.model.position.y - heroBaseY : 0);
     for (const { root, role } of enemies.values()) {
       body(root, root.scale.x * ((role || root.userData.role) === 'boss' ? 1.55 : 1.08));
     }

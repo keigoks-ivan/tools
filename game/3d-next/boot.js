@@ -63,7 +63,7 @@ const assets = createPreloader({
   plan: assetPlan({ hero: vroid ? 'vroid' : 'rumi', march: vroid && params.get('level') !== 'single' }),
   loadEngine: () => loadBattleModule().then(async module => { await module.loadLazyModules(); return module; }),
 });
-const loadBattleModule = () => import('./battle.js?v=20261213c');
+const loadBattleModule = () => import('./battle.js?v=20261213d');
 if (params.has('debug')) window.__assets = assets;   // ?debug：各項下載／步驟的開始與完成時間（__assets.progress.items）
 let audio = null;
 const audioReady = vroid
@@ -104,8 +104,8 @@ function setupSoundUi() {
 let battlePromise = null, battleReady = false, prefetching = false;
 // battle.js 的 import 圖：一次全部送出請求，不用等 battle.js 下載完才發現要抓 three.js（版本字串與 battle.js 相同，測試會比對）
 const ENGINE_MODULES = ['../lib/three.module.js', '../lib/addons/loaders/GLTFLoader.js', '../lib/addons/utils/SkeletonUtils.js',
-  '../2d/combat.js?v=20261002j', '../frame-pacing.js', './world.js', './oni.js?v=20261213b', './oni-art.js?v=20261213b', './touch-input.js',
-  './battle-light.js', './battle-optics.js', './boss-crest.js', './contact-shadows.js', './field-map.js',
+  '../2d/combat.js?v=20261002j', '../frame-pacing.js', './world.js', './oni.js?v=20261213d', './oni-art.js?v=20261213b', './touch-input.js',
+  './battle-light.js', './battle-optics.js?v=20261213d', './boss-crest.js', './contact-shadows.js?v=20261213d', './field-map.js',
   ...(vroid ? ['./combat-fx.js?v=20261213b'] : []), ...(vroid && params.get('level') !== 'single' ? ['./march.js?v=20261213a', './chapter-sky.js?v=20261213c', './march-art.js?v=20261213c'] : [])];
 function preloadModules() {
   for (const href of ENGINE_MODULES) {
@@ -210,6 +210,29 @@ function selectCharacter(id) {
 }
 selectCharacter(selectedCharacter);
 const chapterSelect = document.getElementById('chapterSelect');
+const fieldMode = params.get('level') === 'stronghold';
+if (fieldMode) {
+  document.getElementById('storyLink').removeAttribute('aria-current');
+  document.getElementById('fieldLink').setAttribute('aria-current', 'page');
+  document.getElementById('loadoutTitle').textContent = '烽火戰場';
+  document.getElementById('fieldBrief').hidden = false;
+  chapterSelect.hidden = document.querySelector('.chapter-label').hidden = true;
+  document.querySelector('.loadout-note').textContent = '青旗為我軍　·　擊破守將後站進旗圈奪營　·　本陣失守即敗';
+  document.querySelector('.hud-footer span:last-child').textContent = 'STRONGHOLD';
+  document.getElementById('battle').setAttribute('aria-label', '3D 烽火戰場');
+}
+for (const link of document.querySelectorAll('.mode-choices a')) {
+  link.addEventListener('click', event => {
+    if (link.hasAttribute('aria-current')) { event.preventDefault(); return; }
+    const url = new URL(link.href);
+    url.searchParams.set('character', selectedCharacter);
+    if (audio?.state().muted ?? params.get('mute') === '1') url.searchParams.set('mute', '1');
+    else url.searchParams.delete('mute');
+    if (params.has('debug')) url.searchParams.set('debug', '1');
+    url.searchParams.set('chapter', selectedChapter);
+    link.href = url.href;
+  });
+}
 selectedChapter = Math.max(0, Math.min(CHAPTERS.length - 1, Math.floor(selectedChapter)));
 chapterSelect.value = String(selectedChapter);
 chapterSelect.addEventListener('change', () => { selectedChapter = Number(chapterSelect.value); });

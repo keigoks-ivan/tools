@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0c0919">
   <title>紫刃夜行｜Violet Edge</title>
   <link rel="preload" href="../assets/violet/ma-shan-zheng.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="title.css?v=20261213a">
+  <link rel="stylesheet" href="title.css?v=20261213d">
 </head>
 <body>
   <main class="cover" aria-labelledby="gameTitle">
@@ -18,7 +18,10 @@
       <h1 id="gameTitle">紫刃夜行</h1>
       <div class="roman" lang="en">Violet Edge</div>
       <a class="play-action" id="new3d" href="../3d-next/?select=1">開始遊戲</a>
-      <button class="instructions" id="guide">操作說明</button>
+      <div class="cover-links">
+        <a class="instructions" id="openField" href="../3d-next/?select=1&amp;level=stronghold">烽火戰場</a>
+        <button class="instructions" id="guide">操作說明</button>
+      </div>
     </div>
     <dialog id="how" aria-labelledby="howTitle">
       <h2 id="howTitle">操作說明</h2>
@@ -33,6 +36,7 @@
       </dl>
       <p>手機請橫向遊玩。左手滑動移動，右手點按招式。</p>
       <p>小地圖上，紅點是敵兵，橙色菱形是敵將，金色菱形是任務目標。</p>
+      <p>烽火戰場以青色標記友軍。擊破兩營守將後，站在旗圈內佔領據點，再進攻天守閣。本陣失守即敗。</p>
       <form method="dialog"><button class="play-action">返回</button></form>
       <small>音樂　Matthew Pablo・jobro・Tomasz Kucza（CC-BY）／Cleyton Kauffman・nene（CC0）via OpenGameArt</small>
     </dialog>
@@ -45,6 +49,7 @@
       const muted = sound.getAttribute('aria-pressed') !== 'true';
       sound.setAttribute('aria-pressed', String(muted));
       sound.setAttribute('aria-label', muted ? '開啟聲音' : '靜音');
+      document.getElementById('openField').href = '../3d-next/?select=1&level=stronghold' + (muted ? '&mute=1' : '');
       start.href = '../3d-next/?select=1' + (muted ? '&mute=1' : '');
     });
     document.getElementById('guide').addEventListener('click', () => how.showModal());

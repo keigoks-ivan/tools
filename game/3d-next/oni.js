@@ -1,3 +1,4 @@
+import { createMotionBlend } from './motion-flow.js?v=20261213d';
 import { createOniArt, createOniGearTexture, ONI_LOOKS } from './oni-art.js?v=20261213b';
 
 /**
@@ -288,6 +289,7 @@ const RIG_SCALE = { grunt: 1, runner: 0.92, elite: 1.12, boss: 1.4 };
 
 // Cloth, lacquer and mask. Keep each rank recognisable in its own colour family.
 const LIVERIES = {
+  ally: [[0x126cff,0x479bff,0xf4ffff,0x1bdeff]],
   grunt: [[0xb82630,0xffbe94,0xffebcc], [0xe8552e,0xc4d3ed,0xc88059], [0x993243,0xe3acae,0xffb798], [0xc21e4c,0xd6bd95,0xe9dbcf]],
   runner: [[0x219986,0xa4e9df,0xd7f9e2], [0x338b9f,0xa6ceec,0x8cc5cd], [0x589553,0xe3d397,0xbcca8f], [0x27a37b,0x99c3cb,0xc7e9dc]],
 };
@@ -441,14 +443,14 @@ totalEmissiveRadiance*=1.0-oniGearMask;
 }
 
 /**
- * Animated oni instance. `clone` is SkeletonUtils.clone. update(action, time, dt, enemy) follows the
+ * Animated oni instance. `clone` is SkeletonUtils.clone. update(action, time, dt, enemy, air) follows the
  * Arena state; battle.js forwards combat events through onTelegraph / onHit / onKill.
  */
 export function createRiggedOni(THREE, shared, role, clone, { style = role, appearance = 0, chapter = 0 } = {}) {
   // A stable spawn ID gives the same outfit on every client without network state.
   const serial = LIVERIES[style] && Number.isSafeInteger(appearance) ? Math.abs(appearance) : 0;
   const guardian = style === 'boss' && Number.isInteger(chapter) && BOSS_LIVERIES[chapter] ? chapter : 0;
-  const cut = guardian || serial % 3, dye = guardian || serial % 4;
+  const cut = guardian || serial % 3, dye = guardian || serial % (LIVERIES[style]?.length || 1);
   const phase = (serial * 0.618034) % 1;
   const boss = role === 'boss';
   const keep = boss ? 'oni_boss' : 'oni_grunt';
@@ -461,7 +463,7 @@ export function createRiggedOni(THREE, shared, role, clone, { style = role, appe
   let body = null, shell = null;
   model.traverse(object => { if (object.isSkinnedMesh) body = object; });
   if (body) {
-    body.geometry = shared.art.geometry(style, cut);
+    body.geometry = shared.art.geometry(style === 'ally' ? 'captain' : style, cut);
     body.material = shared.material(style, dye);
     shell = body.clone(false);   // shares geometry + skeleton; inverted-hull ink line
     shell.material = shared.outline;
@@ -475,6 +477,7 @@ export function createRiggedOni(THREE, shared, role, clone, { style = role, appe
   model.scale.set(scale * bulk * build, scale, scale);
   root.add(model);
   const mixer = new THREE.AnimationMixer(model);
+  const blend = createMotionBlend(THREE, mixer);
   const actions = new Map();
   const action = name => {
     if (!actions.has(name)) {
@@ -485,7 +488,11 @@ export function createRiggedOni(THREE, shared, role, clone, { style = role, appe
     return actions.get(name);
   };
   let current = null, currentName = '', lock = 0, attackName = '', attackPhase = '', telegraphTotal = 0;
-  let downStage = '', gaitName = '';
+  let downStage = '', gaitName = '', fallSpeed = 0, fatalLaunch = false;
+  // In the 30 fps knockdown take the knees coil at .54 s, the body
+  // rolls over at .85 s and the back touches the ground at 1.18 s.
+  const contact = 1.18;
+  let release = .54, launchSpeed = 0;
   // Reserve the wide-armed roar for the unarmed scouts and guardians.
   const idleName = boss || style === 'runner' ? 'idle' : 'idle2';
   const torso = LIVERIES[style] && model.getObjectByName('mixamorigSpine2');
@@ -498,20 +505,14 @@ export function createRiggedOni(THREE, shared, role, clone, { style = role, appe
   let lastAttack = Math.random() < 0.5 ? 'attack' : 'attack2';
 
   function play(name, { fade = 0.2, loop = true, timeScale = 1, at = 0, hold = false } = {}) {
-    const next = action(name);
+    let next = action(name);
     if (!next) return null;
     if (current === next && currentName === name && loop) { next.setEffectiveTimeScale(timeScale); return next; }
-    next.reset();
-    next.enabled = true;
+    next = blend.begin(next, fade, loop);
     next.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, loop ? Infinity : 1);
     next.clampWhenFinished = !loop;
-    next.time = at;
-    next.setEffectiveWeight(1);
+    if (!next.time) next.time = at;
     next.setEffectiveTimeScale(hold ? 0 : timeScale);
-    if (current && current !== next) current.crossFadeTo(next, fade, false);
-    // The first frame already has a valid stance. Fading up from zero
-    // weight exposed the source bind pose when a formation appeared.
-    next.play();
     current = next; currentName = name;
     return next;
   }
@@ -543,16 +544,20 @@ export function createRiggedOni(THREE, shared, role, clone, { style = role, appe
     },
     /** source: 'attack' | 'heavy' | 'special' (Arena hit sources). */
     onHit(source, alive = true) {
-      if (!alive) return;
-      attackPhase = '';
       const heavy = source === 'heavy' || source === 'special';
+      if (!alive) { fatalLaunch = heavy; return; }
+      attackPhase = '';
       if (heavy && !boss) {
-        downStage = 'knockdown';
-        play('knockdown', { fade: 0.08, loop: false, timeScale: 1.5 });
+        // A second launch keeps the curled pose instead of standing the
+        // target up for a frame. The battle's vertical arc drives the take.
+        release = downStage ? .86 : .54;
+        launchSpeed = 0;
+        downStage = 'launch';
+        play('knockdown', { fade: .09, loop: false, at: release, hold: true });
         lock = Infinity;
       } else if (!downStage) {
         const big = heavy || boss && source !== 'attack';
-        play(big ? 'hitbig' : 'hit', { fade: 0.06, loop: false, timeScale: big ? 1.35 : 1.5, at: big ? 0 : 0.1 });
+        play(big ? 'hitbig' : 'hit', { fade: .065, loop: false, timeScale: big ? 1.35 : 1.5, at: big ? .46 : .24 });
         lock = big ? 0.85 : 0.45;
       }
     },
@@ -565,9 +570,16 @@ export function createRiggedOni(THREE, shared, role, clone, { style = role, appe
       if(actor.dying>=0) return;
       // Held equipment retires with its owner, even while the longer fall animation is still playing.
       if(body) { body.geometry=shared.art.corpseGeometry(style, cut);shell.geometry=body.geometry; }
+      // Keep an airborne or prone body in the same take through impact.
+      if (downStage === 'launch' || downStage === 'knockdown') {
+        current.setEffectiveTimeScale(1.35);
+      } else if (downStage === 'getup' && current.time < 1.1) {
+        play('knockdown', { fade: .16, loop: false, at: contact });
+      } else {
+        const name = boss ? 'bossDeath' : fatalLaunch || Math.random() < .5 ? 'death' : 'death2';
+        play(name, { fade: .10, loop: false, at: boss ? .46 : 0, timeScale: boss ? 1 : 1.25 });
+      }
       attackPhase = ''; downStage = '';
-      const name = boss ? 'bossDeath' : Math.random() < 0.5 ? 'death' : 'death2';
-      play(name, { fade: 0.08, loop: false, timeScale: boss ? 1 : 1.25 });
       lock = Infinity;
       actor.dying = 0;
     },
@@ -576,8 +588,8 @@ export function createRiggedOni(THREE, shared, role, clone, { style = role, appe
       return actor.dying > 1.3;
     },
     /** True while the actor lies on the floor or gets up: battle.js slows its visual catch-up. */
-    grounded() { return !!downStage; },
-    update(state = 'chase', time = 0, dt = 0, enemy = null) {
+    grounded() { return downStage === 'knockdown' || downStage === 'getup'; },
+    update(state = 'chase', time = 0, dt = 0, enemy = null, air = null) {
       const step = Math.max(0, Math.min(dt || 0, 0.1));
       if (step > 0) {
         const moved = Math.hypot(root.position.x - last.x, root.position.z - last.z) / step;
@@ -590,11 +602,28 @@ export function createRiggedOni(THREE, shared, role, clone, { style = role, appe
       if (torso && posture) torso.quaternion.copy(pose);
       if (actor.dying >= 0) {
         posture = 0;
-        mixer.update(step);
+        blend.update(step);
         const done = !current || current.time >= current.getClip().duration - 0.02;
-        if (actor.dying < 0.5 && root.position.y > 0) root.position.y = Math.max(0, root.position.y - step * 5);
+        // Removed actors no longer receive air updates from battle.js.
+        // Carry the last vertical velocity down to the local stair/roof.
+        if (actor.dying < .5 && (root.position.y > 0 || fallSpeed > 0)) {
+          fallSpeed -= 22 * step;
+          root.position.y = Math.max(0, root.position.y + step * fallSpeed);
+        }
         if (done) { actor.dying += step; if (actor.dying > 0.5) root.position.y -= step * 0.6; }
         return;
+      }
+      fallSpeed = air?.vy ?? 0;
+      if (downStage === 'launch' && current) {
+        if (!launchSpeed) launchSpeed = Math.max(0, fallSpeed);
+        if (!air || !launchSpeed || air.y <= 0 && current.time > release) {
+          downStage = 'knockdown';
+          if (launchSpeed) current.time = contact;
+          current.setEffectiveTimeScale(1.45);
+        } else {
+          const progress = THREE.MathUtils.clamp(.5 - .5 * fallSpeed / launchSpeed, 0, 1);
+          current.time = Math.max(current.time, release + (contact - release) * progress);
+        }
       }
       if (attackPhase === 'windup') {
         const timing = RIG_CLIPS[attackName];
@@ -615,9 +644,9 @@ export function createRiggedOni(THREE, shared, role, clone, { style = role, appe
         if (state === 'dead') downStage = '';
         else {
           downStage = 'getup';
-          play('getup', { fade: 0.18, loop: false, timeScale: 1.7, at: 0.5 });
+          play('getup', { fade: .22, loop: false, timeScale: 1.8, at: .16 });
         }
-      } else if (downStage === 'getup' && current && !current.isRunning()) {
+      } else if (downStage === 'getup' && current && current.time >= 1.75) {
         downStage = ''; lock = 0;
       }
       if (lock !== Infinity) lock -= step;
@@ -626,7 +655,7 @@ export function createRiggedOni(THREE, shared, role, clone, { style = role, appe
         if (state === 'telegraph' && enemy) actor.onTelegraph(time + (enemy.telegraph || 0.4));
         else locomotion(step);
       }
-      mixer.update(step);
+      blend.update(step);
       if (torso) {
         const resting = currentName === idleName || currentName === 'walk' || currentName === 'run';
         posture += ((resting ? 1 : 0)-posture)*Math.min(1,step*12);

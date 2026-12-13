@@ -28,6 +28,6 @@ test('battle sync never recreates dead actors or their gear from retained death 
 test('result frame clears unfinished corpses before the render loop stops',()=>{
   const scene=new THREE.Scene(),live=actor(),corpse=actor();scene.add(live.root,corpse.root);corpse.finished=()=>false;
   const corpses=[corpse],nodes={resultTitle:{},resultText:{},result:{hidden:true}};let stopped=0,rendered=0;
-  const finish=battleFunction('finish',{scene,corpses,updateHud(){},stopFrames(){stopped++;},running:true,renderer:{render(){rendered=scene.children.length;}},camera:{},campaign:null,arena:{state:'win',kills:1},march:null,nextChapterButton:null,restartCampaignButton:null,$:id=>nodes[id],document:{body:{dataset:{}}}});
+  const finish=battleFunction('finish',{scene,corpses,updateHud(){},stopFrames(){stopped++;},running:true,renderer:{render(){rendered=scene.children.length;}},camera:{},campaign:null,field:null,arena:{state:'win',kills:1},march:null,nextChapterButton:null,restartCampaignButton:null,$:id=>nodes[id],document:{body:{dataset:{}}}});
   finish();assert.equal(stopped,1);assert.equal(corpses.length,0);assert.equal(corpse.root.parent,null);assert.equal(rendered,1,'last result frame still rendered dead gear');assert.equal(nodes.result.hidden,false);
 });

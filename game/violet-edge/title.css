@@ -20,6 +20,10 @@ body{margin:0;background:#0c0919;color:var(--paper);font-family:-apple-system,"P
 .cover-menu>.play-action{margin-top:clamp(44px,10vh,130px)}
 .cover-menu .instructions,.lobby{display:inline-flex;align-items:center;justify-content:center;gap:13px;min-height:44px;color:#fff0d6;text-shadow:0 1px 5px #070514,0 0 10px #070514;letter-spacing:.21em;font:500 16px var(--serif);background:none;border:none}
 .cover-menu .instructions{margin-top:10px;font-family:var(--serif);font-weight:600}
+.cover-links{display:flex;align-items:center;gap:clamp(6px,1.3vw,26px)}
+.cover-links .instructions{gap:8px;white-space:nowrap;padding:0}
+.cover-links #openField{color:#ffdda3}
+.cover-links .instructions:after{display:none}
 .instructions:before,.instructions:after{content:"";width:5px;height:5px;transform:rotate(45deg);border:1px solid var(--foil);background:#4d3449}
 .lobby{position:absolute;left:max(3vw,20px + env(safe-area-inset-left));top:max(3.5vh,10px + env(safe-area-inset-top));font-size:14px;letter-spacing:.15em}
 .lobby:before{content:"";width:10px;height:10px;border:solid var(--foil);border-width:0 0 1px 1px;transform:rotate(45deg)}

@@ -9,15 +9,15 @@ export function createBattleOptics(T, renderer, scene, moon, hero, groundAt, lay
   shadow.bias = -0.0003;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   scene.add(moon.target);
-  const floor = new T.PlaneGeometry(36, 120, 36, 240);
+  const floor = layout.stairs ? new T.PlaneGeometry(36, 120, 36, 240) : new T.PlaneGeometry(layout.maxX - layout.minX, layout.maxZ - layout.minZ);
   floor.rotateX(-Math.PI / 2);
-  floor.translate(0, 0, -50);
+  floor.translate(0, 0, layout.stairs ? -50 : (layout.minZ + layout.maxZ) / 2);
   const pos = floor.attributes.position;
-  const { ramps, sideStairs } = layout.stairs;
+  const { ramps, sideStairs } = layout.stairs || {};
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i);
-    const steps = ramps.some(r => z <= r.z0 && z >= r.z1)
-      || (Math.abs(x) >= sideStairs.fromX && z <= sideStairs.maxZ && z >= sideStairs.minZ);
+    const steps = ramps?.some(r => z <= r.z0 && z >= r.z1)
+      || (sideStairs && Math.abs(x) >= sideStairs.fromX && z <= sideStairs.maxZ && z >= sideStairs.minZ);
     pos.setY(i, groundAt(x, z) + (steps ? 0.086 : 0.019));
   }
   const matte = new T.ShadowMaterial({ color: 0x08051c, opacity: 0.51, depthWrite: false, toneMapped: false });

@@ -1,4 +1,4 @@
-import { createHeroArt } from './hero-art.js?v=20261213b';
+import { createHeroArt } from './hero-art.js?v=20261213d';
 
 // Moves a captured arm's hand onto a nearby target with the smallest change: the elbow bends
 // for the new reach, then the whole arm swings by the shortest arc. Unlike a full two-bone
@@ -45,7 +45,7 @@ export function createHeroEquipment(THREE, root, sword) {
   const art = createHeroArt(THREE, root, sword);
   return {
     ready: art.ready,
-    update() {
+    update(hero, dt) {
       if(activeId==='azure') {
         // The capture already holds the great sword two-handed; only settle the left palm onto
         // the grip where it lies, so retargeted arm lengths (up to ~13 cm off) do not leave a gap.
@@ -68,7 +68,7 @@ export function createHeroEquipment(THREE, root, sword) {
           }
         }
       }
-      art.update();
+      art.update(hero, dt);
     },
     dispose() { art.dispose(); geometry.dispose(); },
     apply(profile) {

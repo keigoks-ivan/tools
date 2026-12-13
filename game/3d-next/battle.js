@@ -4,21 +4,22 @@ import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { Arena } from '../2d/combat.js?v=20261002j';
 import { heroFor } from './heroes.js?v=20261002w';
 import { Campaign, CHAPTERS, chapterTuning } from './campaign.js?v=20261213a';
-import { createHeroEquipment } from './hero-equipment.js?v=20261213b';
-import { createGreatswordClips, createDualBladeClips, createArcherClips } from './hero-motion.js?v=20261002w';
+import { createHeroEquipment } from './hero-equipment.js?v=20261213d';
+import { createHeroMovement, createMotionBlend } from './motion-flow.js?v=20261213d';
+import { createGreatswordClips, createDualBladeClips, createArcherClips } from './hero-motion.js?v=20261213d';
 import { createArrowFx } from './hero-bow.js?v=20261002w';
 import { createHeroSpecialFx } from './hero-special-fx.js?v=20261213a';
-import { createHeroEnvironment } from './hero-hair.js?v=20261213b';
+import { createHeroEnvironment } from './hero-hair.js?v=20261213d';
 import { createChapterWorld } from './chapter-world.js?v=20261213c';
 import { createChapterProps } from './chapter-props.js?v=20261213a';
 import { FramePacer } from '../frame-pacing.js';
 import { createNightMarket } from './world.js';
-import { createContactShadows } from './contact-shadows.js';
-import { createBattleOptics } from './battle-optics.js';
+import { createContactShadows } from './contact-shadows.js?v=20261213d';
+import { createBattleOptics } from './battle-optics.js?v=20261213d';
 import { createBattleLight } from './battle-light.js';
 import { createFieldMap } from './field-map.js';
 import { createBossCrest } from './boss-crest.js';
-import { createOni, prepareRiggedOni, createRiggedOni } from './oni.js?v=20261213b';
+import { createOni, prepareRiggedOni, createRiggedOni } from './oni.js?v=20261213d';
 import { touchHint, HoldRepeat } from './touch-input.js';
 import { assetPlan, createPreloader } from './preload.js?v=20261002bg8';
 
@@ -104,7 +105,7 @@ export function toonVroidHero(root) {
   let nextBlink = 2.5, blinkAt = -1;
   return {
     update(time) {
-      if (!faces.length) return;
+      if (!faces.length || root.userData.atelierFace) return;
       if (time > nextBlink) { blinkAt = time; nextBlink = time + 2.8 + Math.random() * 2.6; }
       const t = (time - blinkAt) / 0.14;
       const value = t >= 0 && t < 1 ? rest + (1 - rest) * Math.sin(t * Math.PI) : rest;
@@ -190,6 +191,10 @@ export async function createBattle(canvas, { audio = null, assets = null, coop =
       .catch(error => { console.warn('fx textures preload failed, loading directly', error); assets.skip('fx-particles', 'fx-strips'); return null; })
     : Promise.resolve(null);
   const [marchModules, fxModule] = await assets.engine().then(() => loadLazyModules());
+  const field = marchLevel && !coop && pageParams.get('level') === 'stronghold'
+    ? await import('./stronghold.js?v=20261213d') : null;
+  const fieldView = field ? await import('./stronghold-view.js?v=20261213d') : null;
+  const layout = field?.STRONGHOLD_LAYOUT || marchModules?.[0].LAYOUT;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -197,7 +202,7 @@ export async function createBattle(canvas, { audio = null, assets = null, coop =
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x111327);
   scene.fog = new THREE.FogExp2(0x16182e, 0.018);
-  const camera = new THREE.PerspectiveCamera(50, 1, 0.08, 100);
+  const camera = new THREE.PerspectiveCamera(50, 1, 0.08, field ? 170 : 100);
   scene.add(new THREE.HemisphereLight(0xc4ceff, 0x49324b, 2.15));
   const moon = new THREE.DirectionalLight(0xdac7ff, 2.1);
   moon.position.set(marchLevel ? -11 : -7, 12, marchLevel ? 2 : 4);
@@ -219,7 +224,18 @@ export async function createBattle(canvas, { audio = null, assets = null, coop =
     throw error;
   }
   assets.progress.begin('battle');
-  const groundAt = (x, z) => world ? world.heightAt(x, z) : 0;
+  const groundAt = field ? layout.heightAt : (x, z) => world ? world.heightAt(x, z) : 0;
+  let battlefield = null;
+  if (field) {
+    world.group.visible = false;
+    const { createStrongholdArt } = await import('./stronghold-art.js?v=20261213d');
+    battlefield = createStrongholdArt(THREE, scene, world, layout);
+    battlefield.apply(true);
+    scene.fog = new THREE.FogExp2(0x7c5374, .012);
+    scene.background.setHex(0x7c5374);
+    moon.color.setHex(0xffdbb8);
+    rim.color.setHex(0xf88459);
+  }
 
   let heroBaseY = 0;   // 建好模型後改成真正的基準高度（見下方）；無雙躍起時疊加在這個基準上，不動 Arena 的模擬
   const hero = new THREE.Group();
@@ -253,19 +269,16 @@ export async function createBattle(canvas, { audio = null, assets = null, coop =
   }
   let currentAction = null;
   let currentName = '';
+  const motionBlend = createMotionBlend(THREE, mixer);
+  const moveHero = createHeroMovement(THREE, hero, heroModel, motionBlend);
   function play(name, duration = 0) {
-    const next = actions.get(name) || actions.get('idle');
     if (currentName === name && duration === 0) return;
-    const blend = name.startsWith('azure') ? 0.14 : 0.08;
-    if (currentAction && currentAction !== next) currentAction.fadeOut(blend);
-    next.reset();
-    next.enabled = true;
-    next.setEffectiveWeight(1);
-    next.setEffectiveTimeScale(duration > 0 ? next.getClip().duration / duration : 1);
-    next.setLoop(duration > 0 ? THREE.LoopOnce : THREE.LoopRepeat, duration > 0 ? 1 : Infinity);
-    next.clampWhenFinished = duration > 0;
-    if (currentAction !== next || !name.startsWith('azure')) next.fadeIn(blend);
-    next.play();
+    const loop = duration === 0;
+    const blend = loop ? (/idle$/i.test(name) ? .18 : .115) : name.startsWith('azure') ? .14 : .08;
+    const next = motionBlend.begin(actions.get(name) || actions.get('idle'), blend, loop);
+    next.setEffectiveTimeScale(loop ? 1 : next.getClip().duration / duration);
+    next.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, loop ? Infinity : 1);
+    next.clampWhenFinished = !loop;
     currentAction = next;
     currentName = name;
   }
@@ -283,7 +296,7 @@ export async function createBattle(canvas, { audio = null, assets = null, coop =
   if (equipment) scene.environment = createHeroEnvironment(THREE, renderer).texture;
   equipment?.apply(heroProfile);
   const heroSpecialFx = equipment ? createHeroSpecialFx(THREE, scene, groundAt) : null;
-  const campaign = marchLevel ? new Campaign(pageParams.get('chapter')) : null;
+  const campaign = marchLevel && !field ? new Campaign(pageParams.get('chapter')) : null;
   const chapterWorld = campaign && world?.group ? createChapterWorld(THREE, scene, world) : null;
   const chapterProps = campaign && world ? createChapterProps(THREE, scene, { heightAt: world.heightAt, world }) : null;   // 裂隙、城門等章節任務道具
   const rankBadge = document.getElementById('rank');
@@ -302,8 +315,8 @@ export async function createBattle(canvas, { audio = null, assets = null, coop =
     }) || null;
   } catch (error) { console.warn('combat-fx init failed, using built-in effects', error); }
   const fxPos = new THREE.Vector3(), fxFocus = new THREE.Vector3();
-  const battleLight = campaign ? createBattleLight(THREE, scene, groundAt) : null;
-  const optics = campaign ? createBattleOptics(THREE, renderer, scene, moon, hero, groundAt, marchModules[0].LAYOUT) : null;
+  const battleLight = marchLevel ? createBattleLight(THREE, scene, groundAt) : null;
+  const optics = marchLevel ? createBattleOptics(THREE, renderer, scene, moon, hero, groundAt, layout) : null;
   const quality = document.getElementById('battleQuality');
   if (optics) {
     let high = !isMobile();
@@ -321,7 +334,8 @@ export async function createBattle(canvas, { audio = null, assets = null, coop =
       });
     }
   }
-  const drawMap = campaign ? createFieldMap(document.getElementById('radar'), marchModules[0].LAYOUT) : null;
+  const radar = document.getElementById('radar');
+  const drawMap = marchLevel && radar ? (fieldView?.createSiegeMap || createFieldMap)(radar, layout) : null;
   let fxWarm = false;
   if (debug && combatFx) window.__combatFx = combatFx;
   const trail = !combatFx && sword?.isSkinnedMesh ? makeBladeTrail(scene, sword) : { update() {}, clear() {} };
@@ -329,7 +343,7 @@ export async function createBattle(canvas, { audio = null, assets = null, coop =
   const effects = [];
   const enemies = new Map();
   const syncShadows = createContactShadows(THREE, scene, groundAt, {
-    hero, heroModel, heroBaseY, moon, props: marchModules?.[0].LAYOUT.breakables, isBroken: world?.breakables.isBroken,
+    hero, heroModel, heroBaseY, moon, props: layout?.breakables, isBroken: world?.breakables.isBroken,
   });
   const corpses = [];   // rigged oni finishing their death clip after the Arena removed them
   // 骨架版使用合併裝備的兵種模型；程序模型保留輕量配件作為載入失敗時的替代。
@@ -391,16 +405,16 @@ export async function createBattle(canvas, { audio = null, assets = null, coop =
   const crests = new Map();
   const makeEnemy = (role, enemy) => {
     if (SPECIAL_LOOK[role]) return makeSpecial(role);
-    if (role === 'boss' && enemy && riggedOni && campaign) {
-      const actor = createRiggedOni(THREE, riggedOni, role, cloneSkinned, { chapter: campaign.index });
-      const id = campaign.chapter.id;
+    if (role === 'boss' && enemy && riggedOni && (campaign || field)) {
+      const actor = createRiggedOni(THREE, riggedOni, role, cloneSkinned, { chapter: campaign?.index ?? 4 });
+      const id = campaign?.chapter.id ?? CHAPTERS[4].id;
       if (!crests.has(id)) crests.set(id, createBossCrest(THREE, id));
       const crest = crests.get(id);
       actor.root.add(crest);
       const update = actor.update, dispose = actor.dispose;
       let age = 0;
-      actor.update = (state, time, dt, unit) => {
-        update(state, time, dt, unit);
+      actor.update = (state, time, dt, unit, air) => {
+        update(state, time, dt, unit, air);
         age += dt;
         crest.visible = state !== 'dead';
         crest.position.y = 1.52 + .055 * Math.sin(age * 2.2);
@@ -418,7 +432,9 @@ export async function createBattle(canvas, { audio = null, assets = null, coop =
     actor.root.scale.setScalar(enemy?.variant === 'chase' ? 1 : 0.8);
     return actor;
   };
-  const march = marchModules ? new marchModules[0].MarchDirector({ seed: 17, mobile: isMobile(), formation: coop === null, ...(campaign ? { tuning: chapterTuning(campaign.index), heroProfile } : {}) }) : null;
+  const march = field ? new field.StrongholdDirector({ mobile: isMobile(), heroProfile }) : marchModules ? new marchModules[0].MarchDirector({ seed: 17, mobile: isMobile(), formation: coop === null, ...(campaign ? { tuning: chapterTuning(campaign.index), heroProfile } : {}) }) : null;
+  const squad = fieldView?.createSquad(THREE, scene, march.allies, () => riggedOni
+    ? createRiggedOni(THREE, riggedOni, 'grunt', cloneSkinned, { style: 'ally' }) : createOni(THREE, 'grunt'));
   if (march && debug) window.__march = march;   // ?debug：主控台可用 __march.skipTo(0-3) 跳段
   // 紫刃（?hero=vroid）：跳躍與無雙亂舞；Rumi 預設單場維持原本的 Arena
   const arena = march ? march.arena : new Arena({ ...(heroChoice === 'vroid' && !coop ? { heroProfile } : {}), seed: 17, warriorMode: true, musou: heroChoice === 'vroid', ...(heroChoice === 'vroid' ? { jump: true, musouFlurry: true } : {}) });
@@ -439,7 +455,7 @@ export async function createBattle(canvas, { audio = null, assets = null, coop =
   let crowdView = 0, shoulder = 0, duel = 0;
   // 無雙亂舞期間鏡頭 yaw 停止追人：角色朝向→鏡頭 yaw 追上→（相機相對）輸入方向跟著轉→再改角色朝向，
   // 若不打斷這個迴圈，握著搖桿不放會讓角色整段無雙一直原地自轉。天刃演出本身也會接管鏡頭（cameraPre/Post）。
-  let musouYawLock = null;
+  let musouYawLock = null, travelYaw = null;
   // 無雙亂舞躍起（musouStart.leapAt → impact）：hero 模型額外抬升的視覺曲線，與 Arena 模擬（2D）分開疊加
   let leapWindow = null, leapStarted = false;
 
@@ -459,6 +475,7 @@ export async function createBattle(canvas, { audio = null, assets = null, coop =
     if (running) audio?.setPaused(paused || isPortrait());   // 直向暫停時音效也一起壓下
   }
   function clearInput() {
+    travelYaw = null;
     keys.clear();
     for (const action of Object.keys(edges)) delete edges[action];
     joystick.x = joystick.y = 0;
@@ -732,8 +749,9 @@ export async function createBattle(canvas, { audio = null, assets = null, coop =
       }
       if (event.type === 'hurt') { play('hurt', 0.38); toast('注意敵人起手！', 0.9); }
       if (event.type === 'wave') toast(event.wave === 'boss' ? '鬼門守將現身' : `第 ${event.wave} 波敵人`);
-      if (event.type === 'kill') {
-        if (!combatFx) { flash(x, z, 0x9d66de, event.role === 'boss' ? 2.4 : 0.8, 0.4); burst(x, z, 0xb58cff, 18, 0.9); }
+      if (event.type === 'allyHit') burst(x, z, 0x5fffea, 4, 1.1);
+      if (event.type === 'kill' || event.type === 'allyKill') {
+        if (!combatFx || event.type === 'allyKill') { flash(x, z, 0x9d66de, event.role === 'boss' ? 2.4 : 0.8, 0.4); burst(x, z, 0xb58cff, 18, 0.9); }
         launch(event.enemyId, 8, 12);
         const actor = enemies.get(event.enemyId);
         if (actor?.rigged) {
@@ -864,6 +882,8 @@ export async function createBattle(canvas, { audio = null, assets = null, coop =
   function marchResultText(level) {
     const r = level.result || {};
     const clock = seconds => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+    if (field && level.state !== 'clear') return level.sites[0].owner === 'foe' ? '本陣失守。留意小地圖上的紅點，及早回防。' : '體力耗盡。先擊破守將，站進旗圈奪營，首次攻下據點能恢復體力。';
+    if (field) return `時間 ${clock(r.time)}　·　最大連擊 ${r.maxCombo}　·　擊倒 ${r.kills}　·　友軍擊倒 ${level.allyKills}`;
     if (level.state === 'clear') return `${rankBadge ? '' : '評價 ' + r.rank + '　·　'}時間 ${clock(r.time)}　·　最大連擊 ${r.maxCombo}　·　剩餘體力 ${Math.ceil(r.hp)}　·　擊倒 ${r.kills}`;
     return `倒在${level.hud().segmentName}（${clock(level.time)}）。看到紅圈先閃避；敵將正面會擋，用重擊破防或繞到背後。`;
   }
@@ -895,7 +915,7 @@ export async function createBattle(canvas, { audio = null, assets = null, coop =
         }
         actor.root.position.y = groundAt(actor.root.position.x, actor.root.position.z) + (air ? air.y : 0) + (enemy.lift || 0);
         if (air) combatFx?.trackAirborne(enemy.id, actor.root.position.x, groundAt(actor.root.position.x, actor.root.position.z), actor.root.position.z, air.y);
-        actor.update(enemy.action, enemy.actionTime, dt, enemy);
+        actor.update(enemy.action, enemy.actionTime, dt, enemy, air);
         continue;
       }
       actor.root.position.set(toWorldX(enemy.x), groundAt(toWorldX(enemy.x), toWorldZ(enemy.y)) + (air ? air.y : 0) + (enemy.lift || 0), toWorldZ(enemy.y));
@@ -914,7 +934,6 @@ export async function createBattle(canvas, { audio = null, assets = null, coop =
     const h = arena.hero;
     heroGround = groundAt(toWorldX(h.x), toWorldZ(h.y));
     hero.position.set(toWorldX(h.x), heroGround + (h.height || 0), toWorldZ(h.y));
-    hero.rotation.y = yawFromFacing(h.facing);
     if (h.action === 'idle' || h.action === 'run') play(equipment && ['azure','jade'].includes(heroProfile.id) ? `${heroProfile.id}${h.action==='run'?'Run':'Idle'}` : h.action);
     if (h.action === 'dead' && currentName !== 'death') play('death', 1);
     if (h.action === 'win' && currentName !== 'win') play('win', 1.2);
@@ -933,8 +952,8 @@ export async function createBattle(canvas, { audio = null, assets = null, coop =
       }
     }
     heroModel.position.y = heroBaseY + lift;
-    mixer.update(dt);
-    equipment?.update();
+    moveHero(h, yawFromFacing(h.facing), dt, currentAction, heroProfile, arena.time === 0);
+    equipment?.update(h, dt);
     heroLook.update(performance.now() / 1000);
     hero.updateMatrixWorld(true);
     if (!combatFx) trail.update(heroProfile.id !== 'jade' && (h.action === 'attack' || h.action === 'heavy' || h.action === 'special' || h.action === 'airSlash' || h.action === 'plunge'));
@@ -946,9 +965,9 @@ export async function createBattle(canvas, { audio = null, assets = null, coop =
       cameraYaw = turnToward(cameraYaw, targetYaw, Math.min(1, dt * (h.action === 'run' ? 2.6 : 1.6)));
     }
     const fx = Math.sin(cameraYaw), fz = Math.cos(cameraYaw);
-    optics?.follow(enemies, coop?.teammates?.peers);
+    optics?.follow(enemies, squad?.allies || coop?.teammates?.peers);
     // Pull back as the flanks close in. Keep the same yaw basis for the stick and special camera.
-    if (campaign && !coop) {
+    if (marchLevel && !coop) {
       let pressure = 0, boss = 0;
       for (const e of arena.enemies) {
         if (e.prop || e.action === 'dead') continue;
@@ -963,15 +982,17 @@ export async function createBattle(canvas, { audio = null, assets = null, coop =
       const bias = (0.75 + 1.65 * duel) * (1 - 0.68 * crowdView) * Math.min(1, camera.aspect / 1.6);
       shoulder = THREE.MathUtils.damp(shoulder, bias, 4.8, dt);
     }
-    const dist = 4.12 + crowdView * 1.8;
+    const dist = (field ? 5.3 : 4.12) + crowdView * 1.8;
     // 鏡頭跟地面高度，跳躍時只跟七成，避免整個畫面上下晃又不讓角色出框
     const lift = (hero.position.y - heroGround) * 0.7;
-    viewPosition.set(hero.position.x - fx * dist - fz * shoulder, heroGround + lift + 2.06 + crowdView * 1.44, hero.position.z - fz * dist + fx * shoulder);
+    viewPosition.set(hero.position.x - fx * dist - fz * shoulder, heroGround + lift + (field ? 2.53 : 2.06) + crowdView * 1.44, hero.position.z - fz * dist + fx * shoulder);
     camera.position.lerp(viewPosition, Math.min(1, dt * 7));
-    world?.constrainCamera(camera.position, hero.position);
+    if (field) fieldView.clearSight(camera.position, hero.position, layout);
+    else world?.constrainCamera(camera.position, hero.position);
     const ahead = 1.7 - crowdView * .48 + duel * .48;
     focus.set(hero.position.x + fx * ahead - fz * shoulder * .44, heroGround + lift + 0.92 + .15 * duel, hero.position.z + fz * ahead + fx * shoulder * .44);
     camera.lookAt(focus);
+    squad?.adjustMarkers(camera);
   }
   function updateHud() {
     const h = arena.hero;
@@ -1003,7 +1024,7 @@ export async function createBattle(canvas, { audio = null, assets = null, coop =
     corpses.length = 0;
     renderer.render(scene, camera);
     if (campaign && arena.state === 'win') campaign.complete(march.result);
-    $('resultTitle').textContent = arena.state === 'win' ? (campaign ? `${campaign.chapter.name}・完成` : '夜市重歸寧靜') : '重新集結';
+    $('resultTitle').textContent = arena.state === 'win' ? (campaign ? `${campaign.chapter.name}・完成` : field ? '烽火戰場・制霸' : '夜市重歸寧靜') : '重新集結';
     if (nextChapterButton) {
       nextChapterButton.hidden = !(campaign && arena.state === 'win' && campaign.hasNext && (coop?.isHost() ?? true));
       if (!nextChapterButton.hidden) nextChapterButton.querySelector('span').textContent = '前往下一關';
@@ -1015,7 +1036,7 @@ export async function createBattle(canvas, { audio = null, assets = null, coop =
       const kills = completed.reduce((sum, result) => sum + result.kills, 0);
       $('resultText').textContent += `\n已完成 ${completed.length} 關，共擊倒 ${kills} 名敵人。`;
     }
-    if (campaign && rankBadge) {
+    if (march && rankBadge) {
       rankBadge.hidden = !march.result?.rank;
       rankBadge.textContent = march.result?.rank || '';
     }
@@ -1046,7 +1067,9 @@ export async function createBattle(canvas, { audio = null, assets = null, coop =
     // 無雙亂舞期間鏡頭 yaw 停在啟動當下：輸入方向改用這個凍結值換算，避免跟 syncCamera 的追人形成迴授而自轉
     const inMusouFlurry = !!(arena.attack?.flurry && arena.hero.action === 'special');
     musouYawLock = inMusouFlurry ? (musouYawLock ?? cameraYaw) : null;
-    const yawBasis = musouYawLock ?? cameraYaw;
+    // Holding a diagonal through a long open-field run must not turn into a circle as the camera catches up.
+    travelYaw = field && Math.hypot(inputX, inputY) > .05 ? (travelYaw ?? cameraYaw) : null;
+    const yawBasis = musouYawLock ?? travelYaw ?? cameraYaw;
     const fx = Math.sin(yawBasis), fz = Math.cos(yawBasis);
     const moveX = fx * -inputY + -fz * inputX;
     const moveZ = fz * -inputY + fx * inputX;
@@ -1056,12 +1079,15 @@ export async function createBattle(canvas, { audio = null, assets = null, coop =
     onEvents();
     syncEnemies(dt);
     const marchView = march?.view();
-    world?.update(marchView, dt, performance.now() / 1000);
+    if (field) {
+      battlefield.update(dt, marchView.sites);
+      squad.sync(marchView.allies, dt);
+    } else world?.update(marchView, dt, performance.now() / 1000);
     chapterProps?.update(marchView, dt);
     chapterWorld?.update(realDt);
     syncHero(dt);
     coopView?.update(realDt);   // [coop] 隊友插值與動作
-    syncShadows(enemies, coop?.teammates?.peers, campaign?.index === 0);
+    syncShadows(enemies, squad?.allies || coop?.teammates?.peers, campaign?.index === 0);
     syncCamera(realDt);
     updateImpact(combatFx ? dt : realDt);
     updatePopups(realDt);
@@ -1136,17 +1162,20 @@ export async function createBattle(canvas, { audio = null, assets = null, coop =
     audio?.reset();   // 配樂由重置時的 segment／wave 事件啟動（入口市集）
     clearPopups();
     cameraYaw = Math.PI;
-    musouYawLock = null; leapWindow = null; leapStarted = false;
+    travelYaw = musouYawLock = null; leapWindow = null; leapStarted = false;
     camera.position.set(0, 2.16, 4.12);
     lastAnimSerial = 0;
     onEvents();
     syncEnemies(0);
+    squad?.sync(march.allies, 0);
+    battlefield?.update(0, march.sites);
     syncHero(0);
-    syncShadows(enemies, coop?.teammates?.peers, campaign?.index === 0);
+    syncShadows(enemies, squad?.allies || coop?.teammates?.peers, campaign?.index === 0);
     syncCamera(1);
     drawMap?.(march, march.view(), cameraYaw);
     if (combatFx && !fxWarm) { fxWarm = true; prewarmShaders(); }
     updateHud();
+    if (field) toast('守住本陣，擊破東西兩營守將，站進旗圈奪營，再攻天守閣。', 6);
     if (campaign) toast(`第 ${campaign.index + 1} 關・${campaign.chapter.name}：${campaign.chapter.intro}`, 5);
     $('result').hidden = true;
     $('pauseOverlay').hidden = true;

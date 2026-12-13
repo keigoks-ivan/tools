@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
-import { prepareRiggedOni, createRiggedOni } from './oni.js?v=20261213b';
+import { prepareRiggedOni, createRiggedOni } from './oni.js?v=20261213d';
 import { ONI_LOOKS } from './oni-art.js?v=20261213b';
 
 const $=id=>document.getElementById(id);

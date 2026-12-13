@@ -105,7 +105,21 @@ function bakeMocap(T, source, name, duration, segments, { lower, overlay } = {})
   }
   return new T.AnimationClip(name, duration, tracks).optimize();
 }
-const loop = (T, source, name, clip) => bakeMocap(T, source, name, mocap(T, clip).clip.duration, [{ clip, warp: [[0, 0], [1, 1]] }]);
+function loop(T, source, name, clip) {
+  const duration = mocap(T, clip).clip.duration;
+  // The great-sword run travels backwards (-1.75 m). Retain its two-handed
+  // carry above the waist and use the +Z stride for both runners.
+  const run = name.endsWith('Run'), forward = 'lb_standing_run_forward';
+  const lower = clip === 'gs_run' ? [{ clip: forward, warp: [[0, 0], [duration, mocap(T, forward).clip.duration]] }] : undefined;
+  const result = bakeMocap(T, source, name, duration, [{ clip, warp: [[0, 0], [1, 1]] }], { lower });
+  if (run) {
+    // Horizontal travel is supplied by the Arena. A clamped displacement
+    // would otherwise snap back twelve centimetres at the loop boundary.
+    const hips = result.tracks.find(track => track.name === 'J_Bip_C_Hips.position').values;
+    for (let i = 3; i < hips.length; i += 3) { hips[i] = hips[0]; hips[i + 2] = hips[2]; }
+  }
+  return result;
+}
 
 // Great sword (蒼鋒). Source seconds come from the right-hand speed peak of each
 // capture; game seconds are the chain clocks in heroes.js.
