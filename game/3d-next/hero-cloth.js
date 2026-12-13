@@ -29,7 +29,9 @@ export function createClothKit(T, root, { name, pin, shape, cols = 11, rows = 16
     // The pinned row carries only straight-down links: shear or bend links to it would make the curved
     // shoulder line act like a rigid shell, so a leaning chest would hold the whole cape out at an angle.
     if (j === 0) continue;
-    // Weak shear and vertical-only bend links: across-the-cape bend links also stiffen a curved cape.
+    // Weak shear and bend links. Below the shoulders a loose horizontal
+    // stay keeps the cloth from creasing permanently through the middle.
+    if (j > 2 && cols >= 8 && i + 3 < cols) link(n, n + 3, .09);
     if (i + 1 < cols && j + 1 < rows) { link(n, n + cols + 1, .25); link(n + 1, n + cols, .25); }
     if (j + 2 < rows) link(n, n + cols * 2, .08);
   }

@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
-import { toonVroidHero } from './battle.js?v=20261213d';
-import { createHeroEquipment } from './hero-equipment.js?v=20261213d';
+import { toonVroidHero } from './battle.js?v=20261213e';
+import { createHeroEquipment } from './hero-equipment.js?v=20261213e';
 import { createGreatswordClips, createDualBladeClips, createArcherClips, createComboPreview } from './hero-motion.js?v=20261213d';
 import { HEROES } from './heroes.js?v=20261002w';
 import { createArrowFx } from './hero-bow.js?v=20261002w';
 import { createHeroSpecialFx } from './hero-special-fx.js?v=20261002w';
-import { createHeroEnvironment } from './hero-hair.js?v=20261213d';
+import { createHeroEnvironment } from './hero-hair.js?v=20261213e';
 
 const canvas = document.getElementById('view');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>紫刃夜行｜武者圖鑑</title>
+  <link rel="stylesheet" href="../violet-edge/title.css?v=20261213d">
+  <link rel="stylesheet" href="./portraits.css?v=20261213e">
+  <script type="importmap">{"imports":{"three":"../lib/three.module.js","three/addons/":"../lib/addons/"}}</script>
+</head>
+<body>
+  <div id="scenery" aria-hidden="true"></div>
+  <div class="halo" aria-hidden="true"></div>
+  <canvas id="view" aria-label="角色模型，可拖曳旋轉或使用方向鍵" tabindex="0"></canvas>
+  <div id="status" role="status">載入模型…</div>
+  <header>
+    <a href="./?select=1" id="return">‹　返回選角</a>
+    <div class="focus" role="group" aria-label="鏡頭距離">
+      <button data-focus="face" aria-pressed="true">臉部</button><button data-focus="bust">半身</button><button data-focus="full">全身</button>
+    </div>
+  </header>
+  <section id="description" aria-label="角色資料">
+    <div class="index">武者圖鑑　<span id="serial"></span></div>
+    <h1 id="name"></h1>
+    <div id="style"></div>
+    <p>奧義　<span id="special"></span></p>
+  </section>
+  <nav id="heroes" aria-label="角色"></nav>
+  <footer>
+    <div class="turn"><button id="rotate">自動旋轉</button><button id="reset">回正</button></div>
+    <div class="moods" role="group" aria-label="表情">
+      <button data-action="idle" aria-pressed="true">平靜</button><button data-action="attack">專注</button><button data-action="special">奮戰</button><button data-action="hurt">受傷</button><button data-action="win">勝利</button>
+    </div>
+    <small>拖曳旋轉　／　左右鍵換角</small>
+  </footer>
+  <script type="module" src="./portraits.js?v=20261213e"></script>
+</body>
+</html>

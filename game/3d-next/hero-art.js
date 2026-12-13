@@ -1,10 +1,12 @@
-import { createHeroFace } from './hero-face.js?v=20261213d';
+import { dressHero, finishDress } from './hero-regalia.js?v=20261213e';
+import { createHeroFace } from './hero-face.js?v=20261213e';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { createHairKit } from './hero-hair.js?v=20261213d';
+import { createHairKit } from './hero-hair.js?v=20261213e';
 import { forgedBlade } from './hero-weapons.js?v=20261002w';
 import { indexGeometry } from './index-geometry.js?v=20261002c';
 import { createBowKit } from './hero-bow.js?v=20261002w';
-import { createClothKit } from './hero-cloth.js?v=20261213b';
+import { createClothKit } from './hero-cloth.js?v=20261213e';
+import { embroider } from './hero-brocade.js?v=20261213e';
 
 // One GPU texture per asset across the local character and all teammates.
 const textureCache = new Map();
@@ -55,10 +57,10 @@ export function createHeroArt(T, root, sword) {
     material.needsUpdate = true; return material;
   }
   const palette = {
-    violet: { cloth: 0x783fb0, metal: 0xb3a1ce, trim: 0xffc36d, glow: 0xc871ff, hair: 0x77549c },
-    azure: { cloth: 0x3362a7, metal: 0x88a8bd, trim: 0xdbedff, glow: 0x66ddff, hair: 0x4b687c },
-    amber: { cloth: 0xef801e, metal: 0x4a4650, trim: 0xffcb66, glow: 0xffce68, hair: 0x946334 },
-    jade: { cloth: 0x198865, metal: 0xe4dfcd, trim: 0xffd881, glow: 0x91e5b6, hair: 0x466455 },
+    violet: { cloth: 0x643695, metal: 0xafa8d8, trim: 0xf1b456, glow: 0xc871ff, hair: 0x77549c },
+    azure: { cloth: 0x254f91, metal: 0x88a8bd, trim: 0xdbedff, glow: 0x66ddff, hair: 0x4b687c },
+    amber: { cloth: 0xda6420, metal: 0x4a4650, trim: 0xffcb66, glow: 0xffce68, hair: 0x946334 },
+    jade: { cloth: 0x16765f, metal: 0xe4dfcd, trim: 0xffd881, glow: 0x91e5b6, hair: 0x466455 },
   };
   const baseMeshes = [];
   root.traverse(o => { if (o.isMesh) baseMeshes.push(o); });
@@ -214,7 +216,7 @@ export function createHeroArt(T, root, sword) {
     const cloth = textured(new T.MeshStandardMaterial({ color: p.cloth, emissive: p.cloth, emissiveIntensity: 0.15, side: T.DoubleSide, roughness: 0.68 }), row, id === 'violet' ? 1 : 0, 1, 0.75);
     const dark = textured(new T.MeshStandardMaterial({ color: 0x171b25, roughness: 0.68, metalness: 0.05 }), row, id === 'violet' ? 3 : 1);
     const steel = textured(new T.MeshStandardMaterial({ color: p.metal, roughness: 0.42, metalness: 0.45 }), row, 2);
-    const trim = textured(new T.MeshStandardMaterial({ color: p.trim, emissive: p.trim, emissiveIntensity: 0.17, roughness: 0.32, metalness: 0.56 }), row, 2);
+    const trim = textured(new T.MeshStandardMaterial({ color: p.trim, emissive: p.trim, emissiveIntensity: 0.045, roughness: 0.27, metalness: 0.72 }), row, 2);
     const glow = new T.MeshStandardMaterial({ color: p.glow, emissive: p.glow, emissiveIntensity: 1.6, roughness: 0.22, metalness: 0.35 });
     const edge = new T.MeshStandardMaterial({ color: 0xe5ebf6, emissive: p.glow, emissiveIntensity: 0.46, metalness: 0.85, roughness: 0.2 });
     const forgedSteel = new T.MeshStandardMaterial({ color: id==='azure'?0xaab7c0:0x7b848c, metalness: id==='azure'?.72:.86, roughness: id==='azure'?.34:.29 });
@@ -254,51 +256,6 @@ export function createHeroArt(T, root, sword) {
       g.computeVertexNormals(); add(bone, g, mat, pos);
       line(bone, [...points, points[0]].map(([x, y]) => [pos[0] + x * scale, pos[1] + y * scale, pos[2] + 0.012 + 0.025 * (1 - Math.pow(x * scale / Math.max(0.02, half), 2))]));
     }
-    // Woven border and insignia share the moving fabric's UVs, including its folds.
-    // All four designs reuse the existing swatch atlas.
-    function embroidery(material, isCape) {
-      if (!atlas) return;
-      const sampleFabric = material.onBeforeCompile, programKey = material.customProgramCacheKey();
-      material.onBeforeCompile = shader => {
-        sampleFabric(shader);
-        shader.uniforms.thread = { value: new T.Color(p.trim) };
-        shader.uniforms.silk = { value: new T.Color(p.glow) };
-        shader.uniforms.petals = { value: isCape ? (id === 'azure' ? 6 : id === 'jade' ? 4 : 8) : 0 };
-        shader.fragmentShader = 'uniform vec3 thread, silk; uniform float petals;\n' + shader.fragmentShader;
-        shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-          vec2 q = vec2(vMapUv.x - 0.5, vMapUv.y);
-          float dist = min(0.5 - abs(q.x), q.y * 1.5);
-          float aa = clamp(fwidth(dist), 0.004, 0.05);
-          float hem = 1.0 - smoothstep(0.013-aa, 0.013+aa, abs(dist-0.028));
-          hem += 0.75 * (1.0 - smoothstep(0.006-aa, 0.006+aa, abs(dist-0.085)));
-          q.y = (q.y-0.51)*1.7;
-          float r = length(q);
-          float flower = cos(atan(q.y,q.x+0.00001)*petals);
-          float crest = abs(r - (0.185 + 0.089*flower));
-          float gem = abs(q.x) + abs(q.y)*0.6;
-          float stitch = min(crest, abs(gem - 0.34));
-          float motif = step(1.0,petals)*(1.0-smoothstep(0.005,0.015+min(fwidth(stitch),0.05),stitch));
-          float accent = step(1.0,petals)*(1.0-smoothstep(0.04,0.067,gem));
-          float vein = abs(r - (0.121 + 0.055*flower));
-          float detail = 1.0 - smoothstep(0.006,0.015+min(fwidth(vein),0.05),vein);
-          float gold = min(1.0,hem + motif * 0.82 + detail*0.55*step(1.0,petals));
-          float rim = 1.0 - abs(dot(normal, normalize(vViewPosition)));
-          // A woven scallop follows the moving hem, with long pleats catching the light.
-          float arc = length(vec2(fract(vMapUv.x*6.0)-0.5, (vMapUv.y-0.075)*9.0));
-          float brocade = abs(arc-0.47);
-          float lace = 1.0-smoothstep(0.016,0.06+min(fwidth(arc),0.25),brocade);
-          gold = max(gold, lace * 0.78 * smoothstep(0.07,0.105,vMapUv.y) * step(1.0,petals));
-          float pleat = cos(q.x*31.416 + 0.5*sin(q.y*4.0));
-          diffuseColor.rgb *= (0.28 + 1.12*vMapUv.y)*(1.0 + 0.25*pleat);
-          diffuseColor.rgb += silk * 0.17 * max(0.0,pleat)*max(0.0,pleat)*vMapUv.y;
-          diffuseColor.rgb += thread*0.1*step(1.0,petals)*max(0.0,0.9-abs(gem*4.0));
-          diffuseColor.rgb = mix(diffuseColor.rgb, thread, gold);
-          totalEmissiveRadiance += thread * gold * 0.26 + silk * (accent + rim*rim*0.27 + 0.04);
-          roughnessFactor = mix(0.71-0.09*pleat, 0.34, gold);
-        `);
-      };
-      material.customProgramCacheKey = () => programKey + ':brocade';
-    }
     // Simulated cloth (see hero-cloth.js). Spheres follow the torso and legs in rest space (model faces +Z,
     // character's left is +X) so a cape or tabard drapes over the body instead of passing through it.
     const torso = [['J_Bip_C_UpperChest', [0, 1.32, -0.02], 0.12], ['J_Bip_C_Chest', [0, 1.2, -0.02], 0.12], ['J_Bip_C_Spine', [0, 1.08, -0.01], 0.115], ['J_Bip_C_Hips', [0, 0.96, 0], 0.145]];
@@ -307,14 +264,24 @@ export function createHeroArt(T, root, sword) {
       return [[`J_Bip_${side}_UpperLeg`, [x, 0.8, 0.01], 0.085], [`J_Bip_${side}_UpperLeg`, [x, 0.62, 0.01], 0.075], [`J_Bip_${side}_LowerLeg`, [x, 0.42, 0.01], 0.065], [`J_Bip_${side}_LowerLeg`, [x, 0.24, 0.01], 0.06],
         [`J_Bip_${side}_UpperArm`, [side === 'L' ? 0.22 : -0.22, 1.38, -0.02], 0.055]];
     });
-    function clothKit(name, pin, shape, { outerFacesBody, lining, hem, cols, rows, colliders = [...torso, ...limbs] }) {
-      // A fresh material per kit: clone() would drop the atlas shader and show the whole swatch sheet.
-      // The patterned face draws on both sides; the lining covers the inner side with a small depth bias,
-      // so the inner view is the lining and the outer view is the pattern without depth fighting.
-      const outer = textured(new T.MeshStandardMaterial({ color: p.cloth, roughness: 0.93, vertexColors: true, side: T.DoubleSide }), row, id === 'violet' ? 1 : 0, 2, 0.75);
-      embroidery(outer, name === 'cape');
-      const inner = new T.MeshStandardMaterial({ color: lining, roughness: 0.9, side: outerFacesBody ? T.FrontSide : T.BackSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
-      groups.set(name, createClothKit(T, root, { name: `${id}_${name}`, pin, shape, cols, rows, colliders, bind, rear: outerFacesBody, materials: [outer, inner], hem }));
+    function clothKit(name, pin, shape, { outerFacesBody, lining, cols, rows }) {
+      const colliders = [...torso, ...limbs];
+      // Cover the belt and the flared rear plates on each moving thigh.
+      // The front tabards keep the shorter leg profile so they can swing in.
+      if (outerFacesBody) {
+        const length = { violet: 0.40, azure: 0.275, jade: 0.244, amber: 0.177 }[id];
+        colliders.push(['J_Bip_C_Hips', [0, 0.988, -0.062], 0.118]);
+        for (const side of [-1, 1]) {
+          const thigh = side < 0 ? 'J_Bip_R_UpperLeg' : 'J_Bip_L_UpperLeg';
+          colliders.push([thigh, [side * 0.107, 0.949, -0.067], 0.112],
+            [thigh, [side * 0.135, 0.984 - length * 0.76, -0.099], 0.139]);
+        }
+      }
+      // Both faces use the same atlas coordinates. Shade the turned lining in
+      // the same draw to avoid a second surface cutting through the pleats.
+      const panel = textured(new T.MeshStandardMaterial({ color: p.cloth, roughness: 0.74, side: T.DoubleSide }), row, id === 'violet' ? 1 : 0, 2, 0.62);
+      embroider(T, panel, id, name === 'cape', p, lining, outerFacesBody);
+      groups.set(name, createClothKit(T, root, { name: `${id}_${name}`, pin, shape, cols, rows, colliders, bind, rear: outerFacesBody, materials: [panel] }));
     }
     function sleeve(side, short = false) {
       const upper = `J_Bip_${side < 0 ? 'R' : 'L'}_UpperArm`, lower = `J_Bip_${side < 0 ? 'R' : 'L'}_LowerArm`;
@@ -331,31 +298,24 @@ export function createHeroArt(T, root, sword) {
         const angle = (i / (count - 1) - 0.5) * Math.PI * 0.86;
         const radius = size * (1.08 - .22 * Math.abs(angle));
         const center = [x - Math.sin(angle)*radius, y + Math.cos(angle)*radius, z];
-        plume(head, center, [0,0,angle],radius,size*.36,trim);
-        plume(head, [center[0],center[1],z-.005], [0,0,angle],radius*.72,size*.20,steel);
+        // Curved gold ribs and a suspended stone leave daylight through the comb.
+        const point = (h, w, depth = 0) => [
+          x + size*w*Math.cos(angle)-h*radius*Math.sin(angle),
+          y + size*w*Math.sin(angle)+h*radius*Math.cos(angle),
+          z+size*(.14*h*h-.11*h)+depth,
+        ];
+        for (const side of [-1,1]) {
+          line(head, [point(.24,0),point(.88,side*.20),point(1.36,side*.16),point(1.76,0)], trim,.00225,11);
+          line(head, [point(.32,0),point(.89,side*.115),point(1.27,0)], steel,.00125,8);
+        }
+        add(head, new T.OctahedronGeometry(size*.115).scale(.93,2.1,.77), glow, point(1.13,0), [0,0,angle]);
+        add(head, new T.SphereGeometry(.0034,8,6), trim, point(1.76,0));
+        plume(head,center,[0,0,angle],radius*.64,size*.073,trim);
       }
-      add(head, new T.OctahedronGeometry(size * 0.48), glow, [x, y, z - 0.008]);
+      add(head,new T.TorusGeometry(size*.41,.003,6,18),trim,[x,y,z-.012]);
+      add(head, new T.IcosahedronGeometry(size * .39,1), glow, [x, y, z - .012]);
       line(head, [[x, y, z], [x + 0.041, y - 0.03, z], [x + 0.055, y - 0.109, z]], trim, 0.0023);
       add(head, new T.OctahedronGeometry(0.012).scale(0.76, 1.6, 0.76), glow, [x + 0.055, y - 0.117, z]);
-    }
-    // Rolled bands tuck under the shoulders and follow the arms rather than the cape.
-    function pauldron(side) {
-      const arm = `J_Bip_${side < 0 ? 'R' : 'L'}_UpperArm`;
-      for (let i = 0; i < 2; i++) {
-        const pos = [side * (0.175 + 0.043 * i), 1.39 - 0.023 * i, -0.026];
-        const shell = new T.SphereGeometry(0.073 - 0.008 * i, 12, 4, 0, Math.PI * 2, 0, Math.PI * 0.57);
-        add(arm, shell.scale(0.9, 0.76, 1), cloth, pos);
-        const rim = new T.TorusGeometry(0.071 - 0.008 * i, 0.004, 4, 12).scale(0.9, 1, 1);
-        // Gold ribs curve over the shell so both shoulder angles catch light.
-        for (const side of [-1, 1]) {
-          const radius = 0.073 - 0.008 * i;
-          line(arm, Array.from({ length: 7 }, (_, k) => {
-            const a = (k / 6 - 0.5) * 3.1;
-            return [pos[0] + side*radius*0.3, pos[1] + Math.cos(a)*radius*0.735, pos[2] + Math.sin(a)*radius*0.95];
-          }), trim, 0.003);
-        }
-        add(arm, rim, trim, [pos[0], pos[1] - 0.01, pos[2]], [Math.PI / 2, 0, 0]);
-      }
     }
     // Tapered plumes with a raised central fold, shared by the combs and mantle.
     function plume(bone, pos, rot, length, width, mat, roll = 0) {
@@ -381,8 +341,8 @@ export function createHeroArt(T, root, sword) {
     }
     // A curved yoke folds over the shoulders and rises into a fitted collar.
     // Use the same surface for the borders and the embroidered darts.
-    const mantle = id === 'azure' || id === 'amber' ? dark : cloth;
-    mantle.side = T.DoubleSide;
+    const mantle = dark;
+    finishDress(T, p, { cloth, dark, steel, trim, glow });
     function yoke(angle, fall, relief = 0) {
       const x = Math.sin(angle), z = Math.cos(angle), front = Math.max(0,z);
       const edge = .058 + .054*front**4 + .008*Math.cos(angle*10);
@@ -402,14 +362,8 @@ export function createHeroArt(T, root, sword) {
       const seam = Array.from({ length: 49 }, (_, i) => yoke((i/24-1)*Math.PI,fall,.002));
       line(chest, seam, trim, fall === .89 ? .0011 : .003, 64);
     }
+    dressHero(T, id, { add, line, yoke, cloth, dark, trim, steel, glow });
     for (const side of [-1,1]) {
-      // Petal inlays are raised enough to catch a separate specular highlight.
-      const count = id === 'azure' ? 3 : id === 'violet' ? 4 : 5;
-      for (let i = 0; i < count; i++) {
-        const a = (.8 + i)*1.22/count;
-        line(chest, [[a,.8],[a-.10,.52],[a,.16],[a+.10,.52],[a,.8]].map(([theta,v]) => yoke(side*theta,v,.002)), trim, .0018);
-        add(chest,new T.OctahedronGeometry(.007).scale(.8,1.1,.8),trim,yoke(side*a,.56,.004));
-      }
       // Rounded caps close the space between the moving sleeves and yoke.
       const arm = 'J_Bip_' + (side < 0 ? 'R' : 'L') + '_UpperArm';
       add(arm,new T.SphereGeometry(.059,16,10).scale(1.18,.89,1.1),cloth,[side*.154,1.378,-.019]);
@@ -417,11 +371,11 @@ export function createHeroArt(T, root, sword) {
     function jewel(bone, x, y, z, radius, petals) {
       for (let i = 0; i < petals; i++) {
         const a = 2*Math.PI*i/petals;
-        const leaf = new T.SphereGeometry(radius,8,4).scale(.225,.54,.13);
+        const leaf = new T.SphereGeometry(radius,10,6).scale(.22,.54,.15);
         add(bone, leaf, trim, [x-Math.sin(a)*radius*.68, y+Math.cos(a)*radius*.68,z],[0,0,a]);
       }
       add(bone,new T.TorusGeometry(radius*.5,radius*.09,5,16),trim,[x,y,z+radius*.18]);
-      add(bone,new T.IcosahedronGeometry(radius*.43).scale(1,1,.72),glow,[x,y,z+radius*.24]);
+      add(bone,new T.IcosahedronGeometry(radius*.435,1).scale(1,1,.70),glow,[x,y,z+radius*.24]);
     }
     const petals = { violet: 8, jade: 5, amber: 6, azure: 4 }[id];
     jewel(chest,0,1.349,.132,.033,petals);
@@ -430,13 +384,13 @@ export function createHeroArt(T, root, sword) {
     for (const s of [-1,1]) {
       const x = s*.096, y = id === 'amber' ? 1.623 : 1.606;
       if (id === 'violet' || id === 'azure' || (id === 'jade' ? s>0 : s<0)) {
-        line(head,[[x*.89,y+.025,.027],[x*.98,y+.014,.057],[x,y,.067]],trim,.003);
-        jewel(head,x,y,.067,id === 'azure' ? .018 : .024,petals);
+        line(head,[[x*.89,y+.025,.027],[x*.98,y+.014,.057],[x,y,.077]],trim,.003);
+        jewel(head,x,y,.077,id === 'azure' ? .018 : .024,petals);
         for (let i=0; i<2; i++) {
           const dx = x + s*(i*.012+.004), bottom = y - .098 + .036*i;
-          line(head, [[x,y-.01,.067],[dx,(y+bottom)*.5,.067],[dx,bottom,.064]],trim,.0012);
-          for (let j=0; j<3; j++) add(head,new T.SphereGeometry(.0037,6,4),trim,[dx,bottom+.012*j,.064]);
-          add(head,new T.OctahedronGeometry(.007).scale(.91,1.76,.88),glow,[dx,bottom-.012,.064]);
+          line(head, [[x,y-.01,.077],[dx,(y+bottom)*.5,.077],[dx,bottom,.074]],trim,.0012);
+          for (let j=0; j<3; j++) add(head,new T.SphereGeometry(.0037,6,4),trim,[dx,bottom+.012*j,.074]);
+          add(head,new T.OctahedronGeometry(.007).scale(.91,1.76,.88),glow,[dx,bottom-.012,.074]);
         }
       }
     }
@@ -454,17 +408,17 @@ export function createHeroArt(T, root, sword) {
       // Full cape from the shoulders to mid-calf, 40 cm across the shoulders and 62 cm at the hem, and a front tabard to the knee.
       clothKit('cape', 'J_Bip_C_UpperChest', (u, v) => {
         // Five soft pleats deepen toward the hem, so the cape folds instead of hanging as a flat sheet.
-        const top = -0.04 - 0.08 * Math.sin(Math.PI * u), hang = -0.15 - 0.03 * v - 0.028 * v * Math.cos(u * Math.PI * 10), k = Math.min(1, v * 8);
-        return [(u - 0.5) * (0.4 + 0.22 * v), 1.44 - v * (0.99 - 0.22 * Math.abs(u - 0.5)), top * (1 - k) + hang * k];
-      }, { outerFacesBody: true, lining: 0x14212c, hem: [1.9, 2.0, 2.2], cols: 13, rows: 16 });
+        const top = -0.04 - 0.08 * Math.sin(Math.PI * u), hang = -0.158 - 0.083 * v - 0.028 * v * Math.cos(u * Math.PI * 10), k = Math.min(1, v * 8);
+        return [(u - 0.5) * (0.4 + 0.22 * v), 1.44 - v * (1.03 - 0.36 * Math.abs(u - 0.5)), top * (1 - k) + hang * k];
+      }, { outerFacesBody: true, lining: 0x14212c, cols: 13, rows: 16 });
       line(chest,[[-.199,1.422,-.049],[-.121,1.426,-.089],[0,1.434,-.118],[.121,1.426,-.089],[.199,1.422,-.049]],steel,.022);
       // Silver clasps sit at either end of the feathered band.
       for (const s of [-1, 1]) {
         add(chest, new T.CylinderGeometry(0.026, 0.026, 0.01, 18), trim, [s * 0.2, 1.43, -0.025], [Math.PI / 2, 0, 0]);
         jewel(chest,s*.2,1.43,-.016,.022,6);
       }
-      clothKit('tabard', 'J_Bip_C_Hips', (u, v) => [(u - 0.5) * (0.17 + 0.07 * v), 1.02 - v * 0.48, 0.155 + 0.02 * v],
-        { outerFacesBody: false, lining: 0x14212c, hem: [1.9, 2.0, 2.2], cols: 5, rows: 9 });
+      clothKit('tabard', 'J_Bip_C_Hips', (u, v) => [(u - 0.5) * (0.17 + 0.08 * v), 1.02 - v * (0.54 - 0.17 * Math.abs(u - 0.5)), 0.155 + 0.02 * v],
+        { outerFacesBody: false, lining: 0x14212c, cols: 5, rows: 9 });
       // Nest the silver fan directly in the coils of the bun.
       pin(0, 1.692, -0.181, 5, 0.052);
       plate(chest, [[-0.112, 0.1], [-0.055, 0.125], [0, 0.09], [0.055, 0.125], [0.112, 0.1], [0.105, -0.025], [0, -0.105], [-0.105, -0.025]], [0, 1.275, 0.117]);
@@ -486,29 +440,28 @@ export function createHeroArt(T, root, sword) {
       }
       jewel(head,0,1.605,.123,.018,4);
     } else if (id === 'violet') {
-      sleeve(1); pauldron(-1);
+      sleeve(1);
       const shoulder = u => [0.058 + (u - 0.5) * 0.264, 1.417 - 0.032 * u, -0.032 - 0.056 * Math.sin(Math.PI * u)];
       line(chest, Array.from({ length: 9 }, (_, i) => shoulder(i / 8)), trim, 0.012);
       clothKit('cape', chest, (u, v) => {
         const edge = Math.abs(u - 0.5) * 2;
         const [x, y, z] = shoulder(u), drape = Math.min(1, v * 5);
-        const depth = -0.153 - 0.035 * v - 0.018 * v * Math.cos(6 * Math.PI * u);
-        return [x + (u - 0.32) * 0.21 * v, y - v * (0.73 - 0.22 * edge - 0.05 * u), z + (depth - z) * drape];
-      }, { outerFacesBody: true, lining: 0x341646, hem: [1.8, 1.6, 2], cols: 9, rows: 11 });
+        const depth = -0.166 - 0.061 * v - 0.014 * v * Math.cos(6 * Math.PI * u);
+        // A bias cut widens over the skirt and falls to a long central point.
+        const width = 0.36 * v * (1.3 - 0.3 * v);
+        return [x + (u - 0.63) * width, y - v * (0.87 - 0.16 * edge - 0.058 * u), z + (depth - z) * drape];
+      }, { outerFacesBody: true, lining: 0x2b123e, cols: 13, rows: 15 });
       epaulette(1, steel);
-      for (const s of [-1, 1]) {
-        line(hips, [[s * 0.12, 1.045, 0.13], [s * 0.18, 0.86, 0.165], [s * 0.2, 0.73, 0.17]], trim, 0.003);
-      }
       pin(0.051, 1.726, -0.217, 7, 0.049);
     } else if (id === 'jade') {
-      sleeve(-1, true); sleeve(1, true); pauldron(-1);
-      clothKit('tabard', 'J_Bip_C_Hips', (u, v) => [-0.11 + (u - 0.5) * (0.17 + 0.05 * v), 1.02 - v * 0.3, 0.145 + 0.015 * v],
-        { outerFacesBody: false, lining: 0x16271f, hem: [1.6, 1.7, 1.4], cols: 5, rows: 7 });
+      sleeve(-1, true); sleeve(1, true);
+      clothKit('tabard', 'J_Bip_C_Hips', (u, v) => [-0.11 + (u - 0.5) * (0.17 + 0.05 * v), 1.02 - v * (0.36 - 0.087 * u), 0.145 + 0.015 * v],
+        { outerFacesBody: false, lining: 0x16271f, cols: 5, rows: 7 });
       // Short asymmetric half-cape over the bow shoulder.
       clothKit('cape', 'J_Bip_C_UpperChest', (u, v) => {
         const top = -0.04 - 0.05 * Math.sin(Math.PI * u), k = Math.min(1, v * 3);
-        return [-0.055 + (u - 0.5) * (0.235 + 0.18 * v), 1.385 - v * (0.48 + 0.23 * u), top * (1 - k) + (-0.15 - 0.03 * v) * k];
-      }, { outerFacesBody: true, lining: 0x16271f, hem: [1.6, 1.7, 1.4], cols: 8, rows: 9 });
+        return [-0.055 + (u - 0.5) * (0.235 + 0.23 * v), 1.385 - v * (0.49 + 0.32 * u - 0.10 * Math.abs(u - 0.7)), top * (1 - k) + (-0.15 - 0.03 * v) * k];
+      }, { outerFacesBody: true, lining: 0x0b2728, cols: 10, rows: 12 });
       epaulette(1, steel);
       plate('J_Bip_L_LowerArm', [[-.03,.09],[.035,.08],[.03,-.09],[-.03,-.10]], [.40,1.38,.015], dark);
       line(chest, [[-.10,1.39,.13],[.01,1.29,.15],[.13,1.14,.11]], dark,.014);
@@ -529,20 +482,32 @@ export function createHeroArt(T, root, sword) {
       add(chest, new T.OctahedronGeometry(0.025).scale(1, 1.95, 0.45), trim, [-0.09, 1.29, -0.254], [0, 0, -0.30]);
       add(chest, new T.OctahedronGeometry(0.013), glow, [-0.09, 1.29, -0.263]);
     } else {
-      sleeve(-1, true); sleeve(1, true); pauldron(-1);
+      sleeve(-1, true); sleeve(1, true);
       // Amber silk bow and two flared ties.
       for (const side of [-1, 1]) {
-        const loop = [[side*.018,1.709,-.213],[side*.104,1.761,-.22],[side*.125,1.71,-.201],[side*.04,1.697,-.195],[side*.018,1.709,-.213]];
-        line(head,loop,cloth,.018);
-        line(head,loop.map(([x,y,z]) => [x,y,z-.017]),trim,.002);
+        const fold = (u, v) => {
+          const flare = Math.sin(Math.PI*u);
+          const width = v*(.009+.016*flare);
+          return [side*(.015+.106*flare+width*Math.sin(2*Math.PI*u)),
+            1.701+.04*flare+.026*Math.sin(2*Math.PI*u)+width*Math.cos(2*Math.PI*u),
+            -.205+.026*Math.sin(2*Math.PI*u)-.009*v*v];
+        };
+        const ribbon = new T.PlaneGeometry(1,1,28,6);
+        const { position, uv } = ribbon.attributes;
+        for (let k=0;k<uv.count;k++) position.setXYZ(k,...fold(uv.getX(k),2*uv.getY(k)-1));
+        ribbon.computeVertexNormals(); add(head,ribbon,cloth);
+        for (const v of [-1,1]) line(head,Array.from({length:20},(_,i)=>fold(i/19,v)),trim,.0018,30);
         plume(head,[side*.094,1.64,-.222],[0,Math.PI,side*.43],.09,.026,cloth);
       }
       add(head, new T.IcosahedronGeometry(.03,1), trim, [0, 1.706, -.225]);
       // Two sash tails tied at the back of the belt.
       line(hips, [[-0.155, 1.027, 0.025], [-0.14, 1.02, -0.072], [0, 1.025, -0.14], [0.14, 1.02, -0.072], [0.155, 1.027, 0.025]], cloth, 0.025);
       add(hips, new T.OctahedronGeometry(0.04), trim, [0, 1.02, -0.164]);
-      for (const x of [-0.04, 0.06]) clothKit(`sash${x}`, hips, (u, v) => [x * (1 + 1.4 * v) + (u - 0.5) * (0.11+0.05*v), 1.02 - v * ((x < 0 ? 0.59 : 0.42) + 0.11 * u), -0.14 - 0.025 * v],
-        { outerFacesBody: true, lining: 0xa34813, hem: [1.7, 1.5, 1.1], cols: 4, rows: 9 });
+      for (const x of [-0.04, 0.06]) clothKit(`sash${x}`, hips, (u, v) => {
+        const split = Math.abs(u - 0.5) * 0.13;
+        const fall = (x < 0 ? 0.6 : 0.45) + 0.075 * u + split;
+        return [x * (1 + 1.81 * v) + (u - 0.5) * (0.104 + 0.068 * v), 1.02 - v * fall, -0.159 - 0.081 * v];
+      }, { outerFacesBody: true, lining: 0x622017, cols: 5, rows: 10 });
       // Scarf crosses the back of the short jacket and knots above the two silk tails.
       line(chest, [[-0.15, 1.41, -0.028], [-0.09, 1.35, -0.077], [0.02, 1.25, -0.079], [0.09, 1.17, -0.015]], cloth, 0.028);
       line(chest, [[-0.15, 1.429, -0.033], [-0.09, 1.369, -0.1], [0.02, 1.269, -0.1], [0.09, 1.189, -0.026]], trim, 0.006);
@@ -628,9 +593,9 @@ export function createHeroArt(T, root, sword) {
       }
       for (const mesh of baseMeshes) {
         if (costume.has(mesh.geometry) && mesh.material.side === T.BackSide) continue;
-        if (mesh.userData.fullCostumeGeometry) mesh.geometry = ['amber','jade'].includes(profile.id) ? shortened.get(mesh.userData.fullCostumeGeometry) : mesh.userData.fullCostumeGeometry;
+        if (mesh.userData.fullCostumeGeometry) mesh.geometry = shortened.get(mesh.userData.fullCostumeGeometry);
         const materials = [].concat(mesh.material);
-        if (longPanels.has(mesh.geometry)) mesh.visible = profile.id === 'violet';
+        if (longPanels.has(mesh.geometry)) mesh.visible = false;
         if (/^(Hair|Braid)/.test(mesh.name) || oldHairGeometries.has(mesh.geometry)) mesh.visible = false;
         if (mesh.userData.hairFoundation) { mesh.visible = true; mesh.material.color.setHex({ violet: 0x281731, azure: 0x172932, amber: 0x362218, jade:0x1c3027 }[profile.id]); }
         if (mesh.userData.fullHairGeometry) mesh.geometry = styledHair.get(profile.id) || mesh.userData.fullHairGeometry;

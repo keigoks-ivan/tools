@@ -2,40 +2,68 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Rounded, tapered locks follow the head; a small shader sway moves loose tips.
 export function createHairKit(T, source, id, strandTexture = null) {
-  const colors = { violet: [0x251333, 0x48225e, 0x65307a], azure: [0x1d2442, 0x374875, 0x586795], amber: [0x411e1b, 0x66301b, 0x8b4123], jade: [0x102421, 0x183e35, 0x2d5346] }[id];
-  const sheen = new T.Color({ violet: 0xc47fff, azure: 0x9ed8ff, amber: 0xffa740, jade: 0x81edbc }[id]);
+  const colors = {
+    violet: [0x21162f, 0x311f45, 0x43235c], azure: [0x19233b, 0x263853, 0x3a506b],
+    amber: [0x40201a, 0x592b1c, 0x73341a], jade: [0x102324, 0x163834, 0x21453e],
+  }[id];
+  const sheen = new T.Color({ violet: 0xd3aaff, azure: 0xb0d4ff, amber: 0xffb36a, jade: 0x94dec9 }[id]);
   const clock = { value: 0 }, speed = { value: 0 };
   const materials = colors.map(color => {
-    const m = new T.MeshPhysicalMaterial({ color, map: strandTexture, alphaTest: strandTexture ? 0.28 : 0, side: T.DoubleSide, roughness: 0.65, metalness: 0, specularIntensity: 0.42, sheen: 0.13, sheenColor: sheen, sheenRoughness: 0.5, anisotropy: 0.25, envMapIntensity: 0.28 });
+    const m = new T.MeshPhysicalMaterial({
+      color, map: strandTexture,
+      side: T.DoubleSide, roughness: .63, specularIntensity: .28, sheen: .08,
+      sheenColor: sheen, sheenRoughness: .58, anisotropy: .62, envMapIntensity: .23,
+    });
     m.onBeforeCompile = shader => {
       shader.uniforms.uHairTime = clock;
       shader.uniforms.uHairSpeed = speed;
       shader.uniforms.uHairLight = { value: sheen };
-      shader.vertexShader = 'uniform float uHairTime, uHairSpeed;\nvarying vec2 hairUv;\n' + shader.vertexShader;
+      shader.vertexShader = 'uniform float uHairTime, uHairSpeed; attribute vec2 lockData; varying vec4 hair;\n' + shader.vertexShader;
       shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-        hairUv = uv;
-        float fall = smoothstep(0.0,0.58,1.61-position.y) * smoothstep(0.16,0.22,-position.z);
-        float phase = uHairTime * 2.1 - fall*3.5 + position.x*7.0;
-        float sway = 0.044*sin(phase) + 0.011*sin(phase*2.2 + position.z*25.0);
-        float loose = smoothstep(0.092,0.108,abs(position.x)) * smoothstep(0.04,0.15,1.59-position.y);
-        transformed.x += sway*fall*(1.0 + 0.6*uHairSpeed);
-        transformed.x += loose*(0.004*sin(phase) + 0.012*uHairSpeed*sign(position.x));
-        transformed.z += (cos(uHairTime*1.7 - fall*2.0)*0.018 - uHairSpeed*0.255)*fall;
+        hair = vec4(uv,lockData);
+        float fall = smoothstep(0.0,0.55,1.63-position.y) * smoothstep(0.15,0.22,-position.z);
+        float phase = uHairTime*2.1 - fall*3.6 + position.x*6.0;
+        float loose = smoothstep(0.076,0.105,abs(position.x)) * smoothstep(0.0,0.18,1.59-position.y);
+        float flutter = sin(phase*1.78 + lockData.x*6.28) * (1.0-uv.y);
+        transformed.x += (0.044*sin(phase) + 0.009*flutter)*fall*(1.0 + 0.6*uHairSpeed);
+        transformed.x += loose*(0.005*sin(phase) + 0.012*uHairSpeed*sign(position.x) + 0.002*flutter);
+        transformed.z += (cos(uHairTime*1.7 - fall*2.0)*0.018 - uHairSpeed*0.255 + .008*flutter)*fall;
         transformed.y += uHairSpeed*(0.125+0.018*sin(phase))*fall*fall;
       `);
-      shader.fragmentShader = 'uniform vec3 uHairLight; varying vec2 hairUv;\n' + shader.fragmentShader;
-      shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', '#ifdef USE_MAP\nvec4 hairSample = texture2D(map,vMapUv);\nfloat hairValue = dot(hairSample.rgb,vec3(0.299,0.587,0.114));\ndiffuseColor *= vec4(vec3(0.36+0.64*sqrt(hairValue)),max(hairSample.a, smoothstep(.0,.09,hairUv.y)*smoothstep(.0,.12,min(hairUv.x,1.-hairUv.x))));\n#endif');
-      shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\nfloat strand = 0.89 + 0.083 * sin(hairUv.x * 67.0 + sin(hairUv.y * 9.0)) + 0.065 * sin(hairUv.x * 142.0 + hairUv.y * 5.0);\ndiffuseColor.rgb *= strand * (0.86 + 0.14 * sin(hairUv.y * 3.14159));');
+      shader.fragmentShader = 'uniform vec3 uHairLight; varying vec4 hair;\n' + shader.fragmentShader;
+      // Resolve a different narrow crop of the fibre atlas on each ribbon.
+      shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `
+        float edge = min(hair.x,1.-hair.x);
+        float thread = hair.x * (18.0 + 43.0*hair.w) + .24*sin(hair.y*10. + hair.z*9.);
+        float band = sin(thread) + .45*cos(thread*2.35);
+        float fibre = 1. + .145*band*(1.-smoothstep(1.3,4.,fwidth(thread)));
+        #ifdef USE_MAP
+          vec2 crop = vec2(.22 + .56*hair.z + (hair.x-.5)*(.06+.28*hair.w), .012+.964*hair.y);
+          vec4 texel = texture2D(map,crop);
+          float value = dot(texel.rgb, vec3(.299,.587,.114));
+          fibre *= clamp(.36 + 2.7*sqrt(value), .53, 1.42);
+          fibre *= .67 + .33*texel.a;
+        #endif
+        diffuseColor.rgb *= fibre * (.65 + .35*smoothstep(.0,.36,edge)) * (.86 + .24*hair.z);
+      `);
+      // Two shifted lobes along the skinned fibre axis form a soft sheen and
+      // a narrower secondary reflection that follows the locks as the head turns.
       shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        float rim = 1.0-abs(dot(normal, normalize(vViewPosition)));
-        float shine = hairUv.y - 0.64 + sin(hairUv.x * 3.14159) * 0.032 + 0.18 * normal.y;
-        float echo = shine + 0.103;
-        float gloss = exp(-shine*shine*126.0) + 0.36*exp(-echo*echo*820.0);
-        totalEmissiveRadiance += uHairLight * (0.12*rim*rim*rim + 0.068*gloss*strand);
-        diffuseColor.rgb *= 0.68 + 0.45*smoothstep(0.0,0.57,hairUv.y);
+        vec3 eye = normalize(vViewPosition);
+        float rim = 1.0-abs(dot(normal,eye));
+        #ifdef USE_TANGENT
+          vec3 key = normalize(vec3(-.43,.72,.65));
+          vec3 sweep = normalize(eye+key);
+          float shift = dot(normalize(vTangent),sweep) + .05*(hair.z-.5) + .18*(fibre-1.);
+          float echo = shift+.167;
+          float gloss = exp(-shift*shift*76.) + .33*exp(-echo*echo*272.);
+          float gather = (.31+.69*smoothstep(.0,.32,edge))*smoothstep(-.12,.57,dot(normal,key));
+          totalEmissiveRadiance += uHairLight * (gloss * gather * fibre * .119);
+        #endif
+        totalEmissiveRadiance += uHairLight * (.105*rim*rim*rim*fibre);
       `);
     };
-    m.customProgramCacheKey = () => 'atelier-hair-strands-v3';
+    m.customProgramCacheKey = () => 'atelier-hair-strands-v4';
     return m;
   });
   const geometries = [[], [], []], center = new T.Vector3(0, 1.595, -0.025);
@@ -49,92 +77,178 @@ export function createHairKit(T, source, id, strandTexture = null) {
     g.setAttribute('skinIndex', new T.Uint16BufferAttribute(indices, 4)); g.setAttribute('skinWeight', new T.Float32BufferAttribute(weights, 4));
     return g;
   }
-  function lock(points, width, shade, rows = 16) {
-    const curve = new T.CatmullRomCurve3(points.map(p => new T.Vector3(...p))), sides = width < 0.005 ? 2 : 4;
-    const positions = [], uvs = [], indices = [];
+  // Carry a frame along each spline. A projected radial normal on its own
+  // can flip abruptly when a lock curls back toward the centre of the head.
+  let sequence = 0;
+  function lock(points, width, shade, rows = 18, axis = null) {
+    const seed = (++sequence * .618033989) % 1;
+    const curve = new T.CatmullRomCurve3(points.map(p => new T.Vector3(...p)));
+    const sides = width < .003 ? 1 : width < .012 ? 3 : 5;
+    const positions = [], tangents = [], uvs = [], data = [], indices = [];
+    const normal = new T.Vector3(), across = new T.Vector3(), guide = new T.Vector3();
     for (let r = 0; r <= rows; r++) {
-      const t = r / rows, p = curve.getPoint(t), tangent = curve.getTangent(t).normalize();
-      const normal = p.clone().sub(center).normalize(); normal.addScaledVector(tangent, -normal.dot(tangent)).normalize();
-      if (normal.lengthSq() < 0.1) normal.set(0, 0, 1);
-      const side = new T.Vector3().crossVectors(tangent, normal).normalize();
-      const radius = width * (0.84 + 0.16 * Math.sin(t * Math.PI)) * Math.max(0.025, Math.pow(1-t,0.52));
+      const t = r / rows, p = curve.getPoint(t), tangent = curve.getTangent(t);
+      if (axis) guide.set(...axis);
+      else guide.subVectors(p,center);
+      guide.addScaledVector(tangent,-guide.dot(tangent)).normalize();
+      if (!r) normal.copy(guide);
+      else {
+        normal.addScaledVector(tangent,-normal.dot(tangent)).normalize();
+        if (guide.dot(normal)<0) guide.negate();
+        normal.lerp(guide,.28).normalize();
+      }
+      across.crossVectors(tangent,normal).normalize();
+      const root = .01 + .99*T.MathUtils.smoothstep(t,0,.20);
+      const tip = 1.002 - T.MathUtils.smoothstep(t,.52+.13*seed,1);
+      const radius = width * root * tip * (.68+.38*Math.sin(t*Math.PI));
       for (let s = 0; s <= sides; s++) {
-        const angle = s / sides * Math.PI;
-        const v = p.clone().addScaledVector(side, Math.cos(angle) * radius).addScaledVector(normal, Math.sin(angle) * radius * 0.33);
-        positions.push(...v.toArray()); uvs.push(s / sides, 1 - t);
-        if (r < rows && s < sides) { const n = r * (sides + 1) + s; indices.push(n, n + sides + 1, n + 1, n + 1, n + sides + 1, n + sides + 2); }
+        const u = s/sides, x = 1-2*u;
+        const arch = (1-x*x)*(.22+.07*seed);
+        const v = p.clone().addScaledVector(across,radius*x).addScaledVector(normal,radius*arch);
+        positions.push(v.x,v.y,v.z);
+        tangents.push(tangent.x,tangent.y,tangent.z,1);
+        uvs.push(u,1-t); data.push(seed,Math.min(1,width/.032));
+        if (r < rows && s < sides) {
+          const n = r*(sides+1) + s;
+          indices.push(n,n+sides+1,n+1,n+1,n+sides+1,n+sides+2);
+        }
       }
     }
-    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(positions, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2)); g.setIndex(indices); g.computeVertexNormals(); geometries[shade].push(skin(g));
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+    g.setAttribute('tangent', new T.Float32BufferAttribute(tangents, 4));
+    g.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2));
+    g.setAttribute('lockData', new T.Float32BufferAttribute(data, 2));
+    g.setIndex(indices); g.computeVertexNormals(); geometries[shade].push(skin(g));
   }
-  const scalp = new T.SphereGeometry(1, 40, 28); scalp.scale(0.108, 0.133, 0.092); scalp.translate(0, 1.591, -0.025);
-  const scalpIds = [], scalpPos = scalp.attributes.position;
-  for (let i = 0; i < scalp.index.count; i += 3) {
-    const ids = [scalp.index.getX(i), scalp.index.getX(i + 1), scalp.index.getX(i + 2)];
-    const y = ids.reduce((v, index) => v + scalpPos.getY(index), 0) / 3;
-    const z = ids.reduce((v, index) => v + scalpPos.getZ(index), 0) / 3;
-    if (y > (z > 0.005 ? 1.645 : 1.485)) scalpIds.push(...ids);
+  // A continuous hairline under the locks avoids a staircase of cut
+  // triangles when the portrait camera passes the ears.
+  const scalp = new T.SphereGeometry(1, 48, 22, 0, 2 * Math.PI, 0, 2.36);
+  const { position, uv } = scalp.attributes;
+  for (let i = 0; i < position.count; i++) {
+    const azimuth = uv.getX(i) * Math.PI * 2;
+    const rise = T.MathUtils.smoothstep(Math.sin(azimuth), -.15, .79);
+    const theta = (1 - uv.getY(i)) * (2.32 - 1.22 * rise);
+    const radius = Math.sin(theta);
+    position.setXYZ(i, -.107 * radius * Math.cos(azimuth), 1.591 + .133 * Math.cos(theta), -.025 + .091 * radius * Math.sin(azimuth));
   }
-  scalp.setIndex(scalpIds);
+  scalp.computeVertexNormals();
   const foundation = skin(scalp);
-  // Make the roots meet at a part, sweep over the skull and tuck the ends
-  // into the nape. The front sections curve around the temples in depth.
-  const part = { violet: -.048, amber: .033, jade: -.006, azure: .046 }[id];
-  for (let i = 0; i < 46; i++) {
-    const a = .81 + 4.66*i/45, x = Math.sin(a), z = Math.cos(a);
-    const height = Math.sin(i * 1.93)*.004, back = Math.min(0,z);
-    lock([[part*.34 + x*.022,1.719+height,-.031+z*.02],
-      [x*.084,1.699+height,-.025+z*.075],
-      [x*.112,1.625,-.021+z*.116],
-      [x*.112,1.552,-.022+z*.114],
-      [x*.071,1.485+height,-.05+back*.061]], .016+height*.6, i%3);
-  }
+  // Sweep the temples upward and gather the nape at the tie. The part and
+  // direction of the fringe follow each character's headpiece.
+  const part = { violet: -.048, amber: .038, jade: -.011, azure: .046 }[id];
+  const bias = id === 'jade' ? .118 : 0;
   for (const side of [-1,1]) {
-    const count = Math.round(14 - side*part*96);
-    for (let i = 0; i < count; i++) {
-      const t = i/(count-1), split = Math.sin(i*2.1), curl = Math.sin(i*1.65);
-      const x = part*(1-t) + side*.101*t;
-      const fringe = id === 'amber' ? 1.582+.013*split : id === 'azure' ? 1.615-.018*t : id === 'jade' ? 1.607-.035*t : 1.562+.035*t;
-      const end = fringe + curl*.007 - .040*t**8;
-      const sweep = id === 'amber' ? .007 : id === 'jade' ? .024 : .014;
-      const tip = x + side*sweep*(1-t);
-      lock([[part*.52 + .23*x,1.707,-.042],
-        [part*.62 + .48*x,1.731-.022*t*t+.003*split,.011],
-        [part*.35 + .75*x,1.699-.018*t,.071-.038*t*t+.004*curl],
-        [x,1.651-.021*t,.091-.039*t*t+.004*split],
-        [tip,end,.089-.045*t*t+.006*curl]], .016+.003*split, i%3, 24);
+    // The nape and temple locks share one fan. Keep the roots slightly
+    // inside the hairline and comb them diagonally into the tie.
+    for (let i=0; i<21; i++) {
+      const a = (i+.23)/21*2.73-Math.PI*.5;
+      const x = Math.cos(a), z = Math.sin(a), top = Math.max(0,z);
+      const points = [[side*.078*x,1.486+.144*top+.013*Math.sin(i*2.03),-.051+.052*z],
+        [side*.102*x,1.523+.121*top+.007*Math.sin(i*2.1),-.032+.085*z],
+        [side*.113*x,1.578+.111*top,-.029+.106*z],
+        [side*.109*x,1.631+.086*top,-.045+.092*z],
+        [side*.086*x,1.666+.052*top,-.083+.054*z],
+        [side*.042*x+bias*.18,1.672+.029*z,-.125+.025*z],
+        [bias*.31,1.678,-.151]];
+      lock(points,.017+.003*Math.cos(i*2.3),i%3,18);
+      if (i%3===0) lock(points.map(([x,y,z],k) => [x+side*.007*Math.sin(k*.75),y+.003,z-.004]),.0011,2);
     }
-    for (let i = 0; i < 6; i++) {
-      const layer = i/5;
-      const length = { violet: .135, azure: .066, jade: .156, amber: .079 }[id];
-      lock([[side*.066,1.696,.024], [side*(.095+layer*.013),1.627,.063-.025*layer],
-        [side*(.097+layer*.016),1.549,.051-.036*layer],
-        [side*(.093+layer*.022),1.544-length*.65,.056-.041*layer],
-        [side*(.103+layer*.015),1.544-length+.025*Math.cos(i*1.12),.044-.045*layer]], .009, i%3);
+    for (let i=0; i<6; i++) {
+      const t = i / 5;
+      lock([[side*.065,1.646,-.093], [side*.107,1.582,-.018-.029*t],
+        [side*.098,1.53,-.006-.048*t], [side*.077,1.469+.022*t,-.028-.055*t]],
+        .009-.003*t, i%3, 16);
     }
-    // Fine flyaways break up the side locks' silhouette.
-    for (let i = 0; i < 4; i++) {
-      const h = .011*i;
-      lock([[side*.072,1.69,.025], [side*(.105+h*.25),1.638,.048],
-        [side*(.104+h*.38),1.546,.031-h], [side*.094,1.471-h,.056-h]], .0022, 2);
+    // Wisps along the ear and nape soften the pulled-back hairline.
+    for (let i=0; i<8; i++) {
+      const a = i/7*Math.PI*.48, x = Math.cos(a), z = -Math.sin(a);
+      lock([[side*.029,1.669,-.112],[side*.096*x,1.639,-.052+z*.088],
+        [side*.117*x,1.582,-.033+z*.109],[side*.107*x,1.522,-.031+z*.102],
+        [side*(.071*x+.009),1.452+.024*Math.sin(i*2.41),-.04+z*.064]],.00165+.0008*Math.sin(i),1+i%2,15);
+    }
+    // A continuous swept layer closes the crown between fringe and knot.
+    for (let i=0; i<7; i++) {
+      const t=i/6, x=side*t;
+      lock([[part*.55,1.701,.033], [x*.068,1.73-.028*t*t,.007],
+        [x*.087,1.718-.043*t*t,-.049], [x*.074,1.689-.038*t*t,-.091],
+        [x*.027+bias*.2,1.678,-.138]],.019,i%3,20);
+    }
+    // A narrow travelling curl follows the outer sweep over each temple.
+    for (let i=0; i<4; i++) {
+      const h = i*.004;
+      lock([[side*.031,1.711,-.03],[side*.062,1.718-h,.021],
+        [side*.079,1.688-h,.057],[side*.101,1.651-h,.048],
+        [side*.115,1.626-h,.005],[side*.111,1.627-h,-.048],
+        [side*.082,1.646-h,-.105]], i===0 ? .0065 : .0017,1+i%2,23);
+    }
+    // Long curtain sections curve in toward the cheek, then trail outward.
+    const length = { violet: .141, azure: .107, jade: .152, amber: .092 }[id];
+    for (let i=0; i<5; i++) {
+      const t = i/4, fall = length*(1-.31*t)+.012*Math.sin(i*2.9+side);
+      const strand = [[side*.063,1.693,.008],
+        [side*(.089+.015*t),1.647,.05-.031*t],
+        [side*(.098+.019*t),1.585,.047-.042*t],
+        [side*(.091+.025*t),1.551-fall*.38,.065-.047*t],
+        [side*(.087+.024*t),1.55-fall*.82,.058-.043*t],
+        [side*(.113+.016*t),1.54-fall,.036-.056*t]];
+      lock(strand,.007+.003*(1-t),i%3,22,[side*.67,0,.74]);
+      lock(strand.map(([x,y,z],k) => [x+side*.012*Math.sin(k*1.6+i),y-.01*t,z+.011]),.0019+.0006*t,2,20);
+    }
+  }
+
+  // A finer ribbon follows each primary lock and tapers to a subpixel tip.
+  for (const side of [-1,1]) {
+    const count = Math.round(8 - side*part*75);
+    for (let i=0; i<count; i++) {
+      const t = i/(count-1), wave = Math.sin(i*1.92 + side);
+      const x = part*(1-t) + side*.092*t;
+      const split = id === 'jade' ? .05 : id === 'azure' ? .036 : id === 'amber' ? .018 : .014;
+      const endX = x + side*(1-t)*split + wave*.003 + (id === 'amber' ? -.017 : id === 'violet' ? .013 : 0)*(1-t);
+      const sweep = id === 'violet' ? .022 : id === 'jade' ? .021 : .016;
+      const endY = { violet: 1.569, azure: 1.615, amber: 1.586, jade: 1.593 }[id] + .014*wave - .065*t**5;
+      const rootX = .25*part + .66*x;
+      const z = (id === 'azure' ? .091 : .099)-.045*t*t;
+      const arc = [[rootX*.51,1.703,-.051],
+        [rootX,1.73-.025*t*t+.002*wave,.003],
+        [rootX*.7+x*.3,1.712-.031*t,.056-.012*t*t],
+        [x-side*sweep*(1-t)*.38,1.673+.004*wave-.016*t,z-.012],
+        [x+side*.001*(1-t),1.634+.003*wave-.026*t*t,z+.003*wave],
+        [endX,endY,z-.012+.004*wave]];
+      lock(arc,.019+.003*wave,i%3,26);
+      const wisp = arc.map(([x,y,z],k) => [x+side*.008*Math.cos(i+1.2*k),y+(k===5 ? .001 : .004),z+.008]);
+      if (i%3!==1) lock(wisp,.0015+.0006*wave,1+i%2,20);
+      if (i%3===1) lock(wisp.map(([x,y,z],k)=>[x-.009*side,y+.007*Math.cos(k),z+.003]),.0011,1,18);
     }
   }
   if (id === 'azure') {
-    // Coiled bun is made from winding locks with a visible part, not a sphere.
-    for (let i = 0; i < 15; i++) {
-      const a = i / 15 * Math.PI * 2;
-      lock([[0, 1.68, -0.095], [Math.cos(a) * 0.05, 1.702 + Math.sin(a) * 0.025, -0.132], [Math.cos(a + 1.5) * 0.053, 1.687 + Math.sin(a + 1.5) * 0.034, -0.174], [Math.cos(a + 3) * 0.026, 1.659, -0.12]], 0.024, i % 3);
+    for (let i=0; i<14; i++) {
+      const a = i/14*Math.PI*2;
+      const points = Array.from({length: 9},(_,k)=>{
+        const turn = k*Math.PI/4, radius = .036+.017*Math.sin(turn), coil = a+turn*.27;
+        return [radius*Math.cos(coil),1.681+radius*.71*Math.sin(coil),-.136+.034*Math.cos(turn)];
+      });
+      lock(points,.016,i%3,28);
     }
   } else {
-    const length = id === 'violet' ? 0.67 : id === 'jade' ? 0.5 : 0.35;
-    for (let i = 0; i < 36; i++) {
-      const a = i / 36 * Math.PI * 2, x = Math.cos(a) * 0.055, z = Math.sin(a) * 0.035;
-      const bias = id === 'jade' ? .118 : 0;
-      const bend = Math.sin(i * 1.35), spread = 0.01 + bend * 0.061;
-      const curl = Math.cos(i*0.83);
-      lock([[x * 0.5, 1.654, -0.075 + z], [x+bias*.4, 1.715 + 0.012 * bend, -0.19 + z],
-        [x * 1.2 + bias + curl*0.009, 1.55, -0.259 + z], [x * 1.25 + bias + spread * 0.5, 1.673 - length * 0.63, -0.3 + z + curl*0.02],
-        [x * 0.83 + bias + spread, 1.69 - length - bend * 0.07, -0.262 + z - curl*0.044]], 0.022, i % 3, 20);
+    const length = id === 'violet' ? .67 : id === 'jade' ? .50 : .35;
+    // Let broad locks cross and twist around one another. Loose fibres
+    // describe the outer silhouette without needing transparent draw calls.
+    for (let i=0; i<28; i++) {
+      const a = i/28*Math.PI*2, x = Math.cos(a), z = Math.sin(a);
+      const curl = Math.sin(i*2.17), fan = Math.sin(i*1.71);
+      const drop = length*(.97+.085*fan+.091*curl);
+      const path = [[x*.018,1.664+z*.011,-.105],
+        [x*.021+bias*.23,1.697+z*.022,-.153],
+        [x*.034+bias*.43,1.704+z*.024,-.196],
+        [x*.052+bias*.72,1.657+z*.026,-.245-z*.022],
+        [x*.065+bias+.002*curl,1.687-drop*.33,-.27-.041*z],
+        [x*.058+bias+.003*fan-.018,1.687-drop*.57,-.286-.04*z+.002*curl],
+        [x*.072+bias+.012*curl,1.692-drop*.81,-.269-.043*z],
+        [x*.082+bias+.052*curl+.03,1.694-drop,-.28+.069*fan]];
+      lock(path,.019+.003*curl,i%3,29,[x,z*.7,-z]);
+      const flyaway = path.map(([px,py,pz],k)=>[px+.013*Math.sin(k*.93+a)+x*.014,py+.015*curl,pz-.018*Math.sin(k+a)-z*.012]);
+      lock(flyaway,i%3===0 ? .0038 : .0011,1+i%2,23);
     }
   }
   const group = new T.Group(); group.name = `${id}_atelier_hair`;
