@@ -277,8 +277,25 @@ export class Solid {
       }
       if (tx < tz) { t0 = tx; tx += tdx; gx += sx; } else { t0 = tz; tz += tdz; gz += sz; }
     }
-    // 地面
-    if (d.y < -1e-6) { const tg = -o.y / d.y; if (tg < best) { best = tg; bn = 1; bs = 1; bb = null; } }
+    // 街道只在地表生效。地下室的頂板與梯口由上面的實際碰撞盒判定，
+    // 包含沒有另外鋪碰撞板的車站在內，各層的地坪都只能命中射線前方。
+    if (d.y < -1e-6) {
+      const street = -o.y / d.y;
+      if (street >= 0 && street < best) {
+        const x = o.x + street*d.x, z = o.z + street*d.z;
+        if (!this.lowerLevels?.some(l => x > l.x0 && x < l.x1 && z > l.z0 && z < l.z1)) {
+          best = street; bn = 1; bs = 1; bb = null;
+        }
+      }
+      if (this.lowerLevels) for (const l of this.lowerLevels) {
+        const t = (l.y-o.y) / d.y;
+        if (t < 0 || t >= best) continue;
+        const x = o.x + t*d.x, z = o.z + t*d.z;
+        if (x > l.x0 && x < l.x1 && z > l.z0 && z < l.z1) {
+          best = t; bn = 1; bs = 1; bb = null;
+        }
+      }
+    }
     if (bn < 0 && best >= maxT) return null;
     const n = new THREE.Vector3(); n.setComponent(bn, bs);
     return { t: best, n, b: bb, mat: bb ? bb.mat : 'floor' };
