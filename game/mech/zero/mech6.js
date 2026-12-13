@@ -183,12 +183,13 @@ export async function startMech(X) {
     let hit = world.raycast(chasePivot, chaseLift, chaseN);
     chaseLiftK = hit >= 0 && hit <= 1 ? Math.max(0, hit - 0.08) : 1;
     chaseLift.lerpVectors(chasePivot, chaseLift, chaseLiftK);
-    chaseOff.set(0, 0, chaseD * k).applyQuaternion(camera.quaternion).add(chaseLift);
+    const distance = chaseD + Math.min(7, 40 - chaseD) * (hero.chasePull || 0);
+    chaseOff.set(0, 0, distance * k).applyQuaternion(camera.quaternion).add(chaseLift);
     hit = world.raycast(chaseLift, chaseOff, chaseN);
     const want = hit >= 0 && hit <= 1 ? Math.max(0.03, hit - 0.04) : 1;
     chaseK = want < chaseK ? want : Math.min(want, chaseK + dt * 1.5);
     camera.position.lerpVectors(chaseLift, chaseOff, chaseK);
-    chaseBack = chaseD * k * chaseK;
+    chaseBack = distance * k * chaseK;
     const gy = world.height(camera.position.x, camera.position.z) + 2;
     if (camera.position.y < gy) camera.position.y = gy;
     // 機庫裡：鏡頭不穿出屋頂

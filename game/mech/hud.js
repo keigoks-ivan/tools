@@ -568,12 +568,28 @@ export class HUD {
     X.strokeStyle = rgba('cy', 0.2); X.beginPath(); X.arc(x, y, rr, Math.PI - 0.7, Math.PI + 0.7); X.stroke();
     X.strokeStyle = rgba(C.msl.cd >= 1 ? 'gr' : 'dim', 0.9); X.beginPath(); X.arc(x, y, rr, Math.PI + 0.7 - 1.4 * C.msl.cd, Math.PI + 0.7); X.stroke();
     X.lineCap = 'round';
+    // 蓄能時四瓣一起向準星靠攏。釋放時沿原方向退出，中心留給目標。
+    const cn = C.cannon;
+    if (cn?.phase === 'charge' || (cn?.phase === 'fire' && cn.t < .24)) {
+      const charge = cn.phase === 'charge';
+      const u = charge ? clamp(cn.t / C.weapons.cannon.charge, 0, 1) : cn.t / .24;
+      const radius = (37 + (charge ? 33*(1-u)**2 : 36*u)) * s;
+      const length = charge ? .10 + .39*u : .49 - .28*u;
+      X.beginPath();
+      for (let i=0; i<4; i++) {
+        const a = (i+.5)*Math.PI/2 + (charge ? -.62*(1-u) : .19*u);
+        X.moveTo(x + radius*Math.cos(a-length), y + radius*Math.sin(a-length));
+        X.arc(x,y,radius,a-length,a+length);
+      }
+      this.sk(charge ? 'cy' : 'ink2', charge ? .55 + .43*u : 1-u, (charge ? 1.5+1.5*u : 3)*s);
+    }
     // 命中記號
     if (C.hitMark > 0) {
-      const k = C.hitMark, a = 10 * s + (1 - k) * 6 * s, b = a + 9 * s;
+      const k = C.hitMark, finish = C.killMark > .5;
+      const a = (9 + (1 - k) * (finish ? 17 : 6)) * s, b = a + (finish ? 14 : 9) * s;
       X.beginPath();
       for (const [dx, dy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { X.moveTo(x + dx * a, y + dy * a); X.lineTo(x + dx * b, y + dy * b); }
-      this.sk(C.killMark > 0.5 ? 'rd' : '255,255,255', k, 2.2 * s);
+      this.sk(finish ? 'rd' : '255,255,255', k, (finish ? 3.5 : 2.2) * s);
     }
     if (C.critMark > 0) this.text('CRITICAL', x, y - 46 * s, 16, 'am', C.critMark, 'center', 700);
     if (C.killMark > 0) this.text('DESTROYED', x, y + 52 * s, 15, 'rd', C.killMark, 'center', 700);

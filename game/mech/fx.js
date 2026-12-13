@@ -20,7 +20,7 @@ const VS = 16, SS = 12; // 每個 instance 的 float 數
 const F_GROUND = 1, F_FIREBALL = 2, F_FLAME = 4, F_AMB = 8, F_TURB = 16;
 // 線狀粒子旗標
 const S_BOUNCE = 1, S_TRAIL = 2, S_EMBER = 4, S_FIXED = 8, S_HOT = 16, S_REST = 32, S_FIRETRAIL = 64, S_FLICK = 128;
-const K_SPARK = 0, K_GLOW = 1, K_DEBRIS = 2, K_BEAM = 3;
+const K_SPARK = 0, K_GLOW = 1, K_DEBRIS = 2, K_BEAM = 3, K_WAVE = 4;
 
 const rr = (a, b) => a + (b - a) * Math.random();
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -348,6 +348,8 @@ const STK_VS = /* glsl */`
     float eh = max(wh, 0.9), et = max(wt, 0.9);
     float energy = (wh + wt) / (eh + et);         // 細於一像素時變暗，不閃
     energy /= 1.0 + max(0.0, max(eh, et) / hr.y - 0.3) * 2.5;
+    // 只讓短促的壓力波在遠景展開，爆點貼近座艙時隱去外圈。
+    if (iT.w > 3.5) energy *= 1.0 - smoothstep(0.24, 0.68, eh / hr.y);
     bool isH = position.x > 0.5;
     vec4 cp = isH ? ch : ct;
     float e = isH ? eh : et;
@@ -362,6 +364,8 @@ const STK_VS = /* glsl */`
     float k = iT.w;
     vCol = (k > 1.5 && k < 2.5) ? vec4(iC.rgb, iC.a * min(1.0, energy)) : vec4(iC.rgb * energy, iC.a);
     vK = vec4(fc, k + f * 0.5 * 0.999 + 0.0);  // 整數部＝種類，小數×2＝霧
+    // 發光波紋不使用霧色，改傳破口相位和一像素的最小寬度。
+    if (k > 3.5) vK.xy = vec2(dot(iH.xyz, vec3(0.45, 0.29, 0.12)), min(0.16, 1.15 / eh));
   }`;
 
 const STK_FS = /* glsl */`
@@ -385,6 +389,16 @@ const STK_FS = /* glsl */`
       float a = smoothstep(1.0, 0.6, d) * vCol.a;
       gl_FragColor = vec4(mix(vCol.rgb, vK.rgb, f) * a, a);
       return;
+    } else if (k > 3.5) {     // 衝擊前緣和較慢的回波。中心透明，破碎的弧段隨外擴變薄。
+      if (d < 0.44) discard;
+      float x = u < 0.0 ? -dx : dx;
+      float age = vCol.a;
+      float arc = sin(11.0*x + 5.0*v + age*2.0 + vK.x) * cos(7.0*v - 4.0*x);
+      float r = d + arc * (0.016 + 0.045*age);
+      float width = max(0.06 - 0.038*age, vK.y);
+      float rim = 1.0 - smoothstep(0.0, width, abs(r - 0.87));
+      float echo = 1.0 - smoothstep(0.0, width * 1.4, abs(r - 0.72 + age*0.13));
+      col = vCol.rgb * (rim + 0.36*echo) * smoothstep(-0.65, 0.65, arc + x*v);
     } else {                  // 光束：白熱核心＋外暈
       float prof = exp(-d * d * 5.0) * 0.75 + smoothstep(0.3, 0.0, d) * 0.9 - 0.005;
       col = vCol.rgb * max(prof, 0.0);
@@ -467,6 +481,8 @@ export class FX {
     this._d = [0, 0, 0];
     this._cr = 0; this._cg = 0; this._cb = 0;
     this._res = new THREE.Vector2();
+    this._flareAt = new THREE.Vector3();
+    this._flarePending = false;
     const t0 = performance.now();
     this.atlas = buildAtlas();
     this.buildMs = performance.now() - t0;
@@ -715,9 +731,14 @@ export class FX {
 
   beam(from, to, kind) {
     const en = kind === 'enemy' ? 1 : 0;
-    const j = this._pa(from, to, en, 1200, 20);
+    const j = this._pa(from, to, en, 1200, 0);
     const P = this.P;
-    if (j >= 0) this._beamFlare(from.x, from.y, from.z, P.dx[j], P.dy[j], P.dz[j], en);
+    // 有些呼叫端只送 beam，主戰鬥則緊接著再送一次相同的 muzzle。
+    this._flarePending = j >= 0;
+    if (j >= 0) {
+      this._flareAt.copy(from);
+      this._beamFlare(from.x, from.y, from.z, P.dx[j], P.dy[j], P.dz[j], en);
+    }
   }
 
   // Three short-lived segments share the existing projectile pool.
@@ -739,6 +760,7 @@ export class FX {
   }
 
   precisionImpact(pos) {
+    this._wave(pos.x, pos.y, pos.z, 13, 1, .62, .14, .34);
     this._glow(pos.x,pos.y,pos.z,6.5,1,.48,.10,9,.23,1.4);
     this._glow(pos.x,pos.y,pos.z,2.2,1,.93,.74,18,.14,1);
   }
@@ -767,7 +789,8 @@ export class FX {
     const L = Math.hypot(dx, dy, dz) || 1; dx /= L; dy /= L; dz /= L;
     const qn = this.qn;
     if (kind === 'beam') {
-      this._beamFlare(x, y, z, dx, dy, dz, 0);
+      if (!this._flarePending || !this._flareAt.equals(pos)) this._beamFlare(x, y, z, dx, dy, dz, 0);
+      this._flarePending = false;
     } else if (kind === 'mg') {
       this._glow(x, y, z, 1.1, 1, 0.62, 0.26, 9, 0.05, 1.5);
       this._glow(x, y, z, 0.4, 1, 0.9, 0.7, 18, 0.035, 1);
@@ -831,6 +854,7 @@ export class FX {
     const qn = this.qn, V = this.V, d = this._d;
     const gy = this.world.height(x, z);
     if (kind === 'armor') {
+      if (this.q && this.sCount < SMAX * .65) this._wave(x + nx, y + ny, z + nz, 5, 1, .57, .15, .19);
       this._glow(x, y, z, 3.2, 1, 0.72, 0.4, 16, 0.07, 1.5);
       this._glow(x, y, z, 0.9, 1, 0.95, 0.85, 40, 0.04, 1);
       const n = Math.round(34 * qn) + 8;
@@ -888,6 +912,7 @@ export class FX {
         this._spark(x, y, z, d[0] * sp, d[1] * sp, d[2] * sp, rr(0.3, 0.7), 0.03, rr(0.9, 1.2), 2.2);
       }
     } else { // beam
+      this._wave(x + nx * 2, y + ny * 2, z + nz * 2, 8.5, .47, .85, 1, .25);
       this._glow(x, y, z, 4.5, 1, 0.58, 0.28, 20, 0.11, 1.5);
       this._glow(x, y, z, 1.3, 1, 0.94, 0.85, 36, 0.06, 1);
       this._glow(x + nx * 0.2, y + ny * 0.2, z + nz * 0.2, 1.8, 1, 0.42, 0.1, 7, 0.9, 1.4);
@@ -898,8 +923,17 @@ export class FX {
         const i = this._spark(x, y, z, d[0] * sp, d[1] * sp + rr(0, 3), d[2] * sp, rr(0.7, 1.8), rr(0.06, 0.13), rr(0.9, 1.2), rr(0.7, 1.3));
         if (i >= 0) this.S.st[i] = 0.03;
       }
+      // 把部分短火星換成沿裝甲表面濺散的熔屑，正對命中點也看得出方向。
+      this._perp(nx, ny, nz);
       const m = Math.round(14 * qn) + 4;
       for (let k = 0; k < m; k++) {
+        if (k % 3 === 0) {
+          const a = k * 2.4 + this.time, u = Math.cos(a) * 46, v = Math.sin(a) * 46;
+          const U = this._u, R = this._v;
+          const i = this._spark(x + nx, y + ny, z + nz, nx * 14 + U[0]*u + R[0]*v, ny * 14 + U[1]*u + R[1]*v, nz * 14 + U[2]*u + R[2]*v, .38, .096, 1.18, 2.2);
+          if (i >= 0) { this.S.st[i] = .084; this.S.drag[i] = 3.2; }
+          continue;
+        }
         this._cone(nx, ny, nz, 0.8);
         const sp = rr(30, 75);
         this._spark(x, y, z, d[0] * sp, d[1] * sp, d[2] * sp, rr(0.25, 0.55), 0.03, 1.35, 2.6);
@@ -934,7 +968,7 @@ export class FX {
   }
 
   missile(kind) {
-    const h = { pos: new THREE.Vector3(), dir: new THREE.Vector3(0, 0, 1), alive: true, _en: kind === 'enemy' ? 1 : 0, _last: new THREE.Vector3(), _init: false, _age: 0, _ph: Math.random() * 10 };
+    const h = { pos: new THREE.Vector3(), dir: new THREE.Vector3(0, 0, 1), alive: true, _en: kind === 'enemy' ? 1 : 0, _last: new THREE.Vector3(), _trail: new THREE.Vector3(), _init: false, _age: 0, _ph: Math.random() * 10 };
     if (this.mN >= MMAX) { h.alive = false; return h; }
     this.mList[this.mN++] = h;
     return h;
@@ -1229,7 +1263,8 @@ export class FX {
     this.mN = 0;
     for (const R of this.rib) { R.n = 0; R.last = -99; }
     for (const L of this.lights) { L.age = 99; L.cur = 0; L.l.intensity = 0; }
-    this.cn.fresh = false;
+    this._flarePending = this.cn.fresh = false;
+    this.cn.lt = 0;
     this.ss.act.fill(0); this.fs.act.fill(0); this.sSelN = 0; this.fSelN = 0; this.siteT = 0;
     this.vMesh.visible = this.sMesh.visible = this.rMesh.visible = this.mMesh.visible = false;
   }
@@ -1251,6 +1286,7 @@ export class FX {
       if (this.siteT <= 0) { this.siteT = 0.5; this._selectSites(); }
       this._ambient(dt);
     }
+    this._flarePending = false;
     this.sN = 0;
     this._emitters(dt);
     this._queue(dt);
@@ -1356,6 +1392,13 @@ export class FX {
     return i;
   }
 
+  // 與光暈共用固定粒子和深度測試；只在送入線段批次時放大半徑。
+  _wave(x, y, z, radius, r, g, b, duration) {
+    if (this.sCount > SMAX * .85 || this.camera.position.distanceToSquared(this._v0.set(x, y, z)) < radius * radius) return;
+    const i = this._glow(x, y, z, radius, r, g, b, 3.2, duration, 1.55);
+    if (i >= 0) this.S.kind[i] = K_WAVE;
+  }
+
   // 固定的放射狀火舌（槍口焰芒）：從 (x,y,z) 往 (dx,dy,dz) 伸出
   _spike(x, y, z, dx, dy, dz, w, r, g, b, I, life) {
     const i = this._sa();
@@ -1450,6 +1493,8 @@ export class FX {
     const gy = this.world.height(x, z);
     const hA = y - gy;
     const nearG = hA < D * 0.9;
+    // 前緣跑在火球之前，二次爆炸與小火點不再疊加。
+    if (!secondary && s >= .65) this._wave(x, y + (nearG ? .42 * R : 0), z, R * 3.9, 1, .48, .11, .31 + .07 * s);
     // 閃光
     this._glow(x, y, z, R * 0.8, 1, 0.84, 0.6, secondary ? 6 : 8, 0.1, 2);
     this._glow(x, y + R * 0.3, z, D * 1.5, 1, 0.52, 0.22, secondary ? 0.4 : 0.7, 0.3, 1.5);
@@ -1469,7 +1514,8 @@ export class FX {
       V.life[i] = (1.5 + 1.8 * s) * rr(0.8, 1.2);
       V.s0[i] = R * rr(0.26, 0.40); V.s1[i] = R * rr(0.48, 0.74); V.sk[i] = rr(5, 8); V.grow[i] = R * rr(0.025, 0.05);
       const inner = 1 - off / (R * 0.3);
-      V.temp[i] = rr(0.85, 1.0) + 0.1 * inner; V.hold[i] = rr(0.03, 0.1) * Math.sqrt(s);
+      // 大火球外層先冷卻成橘紅火舌，避免所有粒子疊成一團純白。
+      V.temp[i] = rr(0.72, 0.87) + .23 * inner - .075 * sstep(1, 3, s); V.hold[i] = rr(0.03, 0.1) * Math.sqrt(s);
       V.cool[i] = rr(1.4, 2.0) / (0.3 + 0.3 * s) * (1.2 - 0.4 * inner);
       V.drag[i] = rr(0.5, 0.9); V.dragB[i] = 9; V.rise[i] = rr(1, 2.5) + 0.8 * s; V.buoy[i] = 1.5 * s; V.wf[i] = 0.6;
       V.a0[i] = rr(0.7, 0.85); V.fin[i] = 0; V.fout[i] = 0.32; V.erode[i] = 0.7;
@@ -1506,8 +1552,12 @@ export class FX {
     const nS = Math.round((25 + 60 * s) * qn) + 10;
     for (let k = 0; k < nS; k++) {
       this._cone(0, nearG ? 0.6 : 0, 0, 1);
-      const sp = rr(14, 55) * Math.pow(s, 0.4);
-      this._spark(x + d[0] * R * 0.2, y + d[1] * R * 0.2, z + d[2] * R * 0.2, d[0] * sp, d[1] * sp, d[2] * sp, rr(0.8, 2.2), rr(0.04, 0.09) * Math.pow(s, 0.3), rr(0.95, 1.35), rr(0.6, 1.3));
+      const spray = !secondary && k % 8 === 0;
+      const sp = (spray ? rr(58, 84) : rr(14, 55)) * Math.pow(s, 0.4);
+      const i = this._spark(x + d[0] * R * 0.2, y + d[1] * R * 0.2, z + d[2] * R * 0.2, d[0] * sp, d[1] * sp, d[2] * sp, rr(0.8, 2.2), rr(0.04, 0.09) * Math.pow(s, 0.3), rr(0.95, 1.35), rr(0.6, 1.3));
+      if (i >= 0 && spray) {
+        S.w[i] *= 1.8; S.st[i] = .095; S.drag[i] = 1.9; S.grav[i] = 16;
+      }
     }
     const nE = Math.round(10 * s * qn);
     for (let k = 0; k < nE; k++) {
@@ -1747,7 +1797,8 @@ export class FX {
       const L = Math.hypot(dx, dy, dz);
       if (L < 1e-6) { dx = 0; dy = 0; dz = 1; } else { dx /= L; dy /= L; dz /= L; }
       h._age += dt;
-      if (!h._init || h._last.distanceToSquared(p) > 3600) { h._last.copy(p); h._init = true; }
+      const jump = !h._init || h._last.distanceToSquared(p) > 3600;
+      if (jump) { h._last.copy(p); h._init = true; }
       // 彈體
       this._v0.set(dx, dy, dz);
       this._q.setFromUnitVectors(this._zAxis, this._v0);
@@ -1756,14 +1807,28 @@ export class FX {
       // 尾焰
       const tx = p.x - dx * 1.2, ty = p.y - dy * 1.2, tz = p.z - dz * 1.2;
       const fl = 0.8 + 0.2 * Math.sin(this.time * 60 + h._ph) * Math.sin(this.time * 37 + h._ph * 2);
-      const eg = h._en ? 0.5 : 0.72, eb = h._en ? 0.2 : 0.42;
-      this._imm(tx, ty, tz, tx, ty, tz, 1.4, K_GLOW, 14 * fl, 14 * eg * fl, 14 * eb * fl, 0);
-      this._imm(tx, ty, tz, tx, ty, tz, 4.5, K_GLOW, 1.4 * fl, 1.4 * eg * 0.8, 1.4 * eb * 0.6, 0);
-      const fL = rr(2.5, 3.8);
-      this._imm(tx, ty, tz, tx - dx * fL, ty - dy * fL, tz - dz * fL, 0.42, K_SPARK, 10 * fl, 10 * eg * 0.8 * fl, 10 * eb * 0.6 * fl, 0.05);
+      const er = h._en ? 1 : .14, eg = h._en ? .24 : .73, eb = h._en ? .04 : 1;
+      this._imm(tx, ty, tz, tx, ty, tz, 1.22, K_GLOW, 11 * fl, 9 * fl, 8.5 * fl, 0);
+      this._imm(tx, ty, tz, tx, ty, tz, 4.5, K_GLOW, 2.4 * er, 2.4 * eg, 2.4 * eb, 0);
+      const fL = 2.2 + fl * 2.5;
+      this._imm(tx, ty, tz, tx - dx * fL, ty - dy * fL, tz - dz * fL, .48, K_SPARK, 12 * er * fl, 12 * eg * fl, 12 * eb * fl, .05);
+      // 短暫的彩色尾流沿真實轉彎路徑取樣，與體積煙分開；彈幕密集時保留彈體與尾焰。
+      const trail = h._trail;
+      if (jump || !this.q || this.sCount > SMAX * .7) trail.set(tx, ty, tz);
+      else {
+        const vx = trail.x - tx, vy = trail.y - ty, vz = trail.z - tz;
+        const dist2 = vx * vx + vy * vy + vz * vz;
+        if (dist2 >= (this.q === 2 ? 16 : 49)) {
+          const i = this._spike(tx, ty, tz, vx, vy, vz, .24, er, eg, eb, 4.2, this.q === 2 ? .29 : .22);
+          if (i >= 0) this.S.kind[i] = K_BEAM;
+          trail.set(tx, ty, tz);
+        } else if (dist2 > 1) {
+          this._imm(tx, ty, tz, trail.x, trail.y, trail.z, .24, K_BEAM, 4.2 * er, 4.2 * eg, 4.2 * eb, 0);
+        }
+      }
       // 煙跡：每隔一段距離放一團（遠處、粒子多時放寬間距）
       const cd = Math.hypot(p.x - this.camPos.x, p.y - this.camPos.y, p.z - this.camPos.z);
-      let spacing = 1.55 * Math.max(1, cd / 150) / (0.5 + 0.5 * this.qn);
+      let spacing = 1.95 * Math.max(1, cd / 150) / (0.5 + 0.5 * this.qn);
       if (this.vCount > VMAX * 0.6) spacing *= 2;
       if (this.vCount > VMAX * 0.85) spacing *= 3;
       let lx = h._last.x, ly = h._last.y, lz = h._last.z;
@@ -1775,7 +1840,7 @@ export class FX {
         while (seg >= spacing && guard++ < 40) {
           lx += sx * spacing; ly += sy * spacing; lz += sz * spacing; seg -= spacing;
           const br = rr(0.9, 1.05);
-          const i = this._smoke(lx, ly, lz, -dx * rr(2, 5) + rr(-1, 1), -dy * rr(2, 5) + rr(-0.6, 1), -dz * rr(2, 5) + rr(-1, 1), rr(1.3, 2.1), 0.8, rr(2.2, 3.2), 0.28, 0.6 * br, 0.6 * br, 0.58 * br);
+          const i = this._smoke(lx, ly, lz, -dx * rr(2, 5) + rr(-1, 1), -dy * rr(2, 5) + rr(-0.6, 1), -dz * rr(2, 5) + rr(-1, 1), rr(1.15, 1.68), 0.8, rr(2.2, 3.2), 0.22, 0.6 * br, 0.6 * br, 0.58 * br);
           if (i >= 0) { V.drag[i] = 1.2; V.rise[i] = 0.6; V.wf[i] = 0.6; V.sk[i] = 1.3; V.grow[i] = 0.3; V.glow[i] = 2.5; V.glowK[i] = 8; V.erode[i] = 0.4; V.fin[i] = 0.02; V.fout[i] = 0.45; V.cell[i] = Math.random() < 0.3 ? 7 : (Math.random() * 4) | 0; }
         }
         h._last.set(lx, ly, lz);
@@ -1908,14 +1973,33 @@ export class FX {
         this._imm(fx,fy,fz,fx+dx*len,fy+dy*len,fz+dz*len,.65*intensity,K_BEAM,3*intensity,12*intensity,14*intensity,0);
         continue;
       }
-      const flight = len / P.speed[j];
-      const boltOn = trav - bl < len;
-      if (!boltOn && (kind === 2 || P.age[j] > flight + 0.32)) { P.alive[j] = 0; continue; }
+      if (kind < 2) {
+        // 命中由戰鬥系統當幀判定。先接通整段光路，再讓亮脈沿路掃過，避免低幀率直接越過近敵。
+        const age = P.age[j], endX = fx + dx*len, endY = fy + dy*len, endZ = fz + dz*len;
+        if (age >= .31) { P.alive[j] = 0; continue; }
+        const g = kind ? .24 : .09, b = kind ? .025 : .58;
+        const decay = 1 - sstep(.025, .31, age);
+        const light = decay * decay * (2.2 + 3.8 * (1 - sstep(.035, .095, age)));
+        const width = .14 + .13 * (1 - sstep(.035, .15, age));
+        this._imm(endX, endY, endZ, fx, fy, fz, width, K_BEAM, light, g * light, b * light, 0);
+        if (this.q) this._imm(endX, endY, endZ, fx, fy, fz, width * 3.7, K_BEAM, light * .125, g * light * .125, b * light * .125, 0);
+        const pulse = age / clamp(len / P.speed[j], .076, .138);
+        if (pulse < 1.36) {
+          const head = Math.min(1, pulse) * len, tail = Math.max(0, pulse - .36) * len;
+          const hx = fx + dx * head, hy = fy + dy * head, hz = fz + dz * head;
+          const tx = fx + dx * tail, ty = fy + dy * tail, tz = fz + dz * tail;
+          const f = 1 - sstep(1, 1.36, pulse);
+          this._imm(hx, hy, hz, tx, ty, tz, .98, K_BEAM, 7 * f, 7 * g * f, 7 * b * f, 0);
+          this._imm(hx, hy, hz, tx, ty, tz, .19, K_BEAM, 24 * f, 20 * f, 19 * f, 0);
+          this._imm(hx, hy, hz, hx, hy, hz, 2.9, K_GLOW, 4 * f, 4 * g * f, 4 * b * f, 0);
+        }
+        continue;
+      }
+      if (trav - bl >= len) { P.alive[j] = 0; continue; }
       const hd = Math.min(trav, len), td = Math.max(0, Math.min(trav - bl, len));
       const hx = fx + dx * hd, hy = fy + dy * hd, hz = fz + dz * hd;
       const tx = fx + dx * td, ty = fy + dy * td, tz = fz + dz * td;
       if (kind === 4) { // 戰車砲彈曳光（較粗、較亮、較慢）
-        if (!boltOn) { P.alive[j] = 0; continue; }
         this._imm(hx, hy, hz, tx, ty, tz, 0.34, K_SPARK, 16, 8, 2.4, 0.25);
         this._imm(hx, hy, hz, hx, hy, hz, 1.9, K_GLOW, 3, 1.5, 0.45, 0);
         continue;
@@ -1924,20 +2008,6 @@ export class FX {
         this._imm(hx, hy, hz, tx, ty, tz, 0.16, K_SPARK, 12, 7, 2.2, 0.25);
         this._imm(hx, hy, hz, hx, hy, hz, 0.7, K_GLOW, 2, 1.1, 0.35, 0);
         continue;
-      }
-      const en = kind === 1;
-      const gr = 1, gg = en ? 0.3 : 0.16, gb = en ? 0.06 : 0.58;
-      if (boltOn) {
-        this._imm(hx, hy, hz, tx, ty, tz, 1.1, K_BEAM, gr * 9, gg * 9, gb * 9, 0);
-        this._imm(hx, hy, hz, tx, ty, tz, 0.26, K_BEAM, 30, en ? 24 : 22, en ? 16 : 27, 0);
-        this._imm(hx, hy, hz, hx, hy, hz, 3.2, K_GLOW, gr * 3.5, gg * 3.5, gb * 3.5, 0);
-      }
-      // 殘留的電離軌跡
-      const f = 1 - sstep(0, flight + 0.3, P.age[j]);
-      if (f > 0.01 && td > 0.5) {
-        const I = 2.6 * f * f;
-        this._imm(tx, ty, tz, fx, fy, fz, 0.12, K_BEAM, gr * I, gg * I, gb * I, 0);
-        this._imm(tx, ty, tz, fx, fy, fz, 0.6, K_BEAM, gr * I * 0.18, gg * I * 0.18, gb * I * 0.18, 0);
       }
     }
   }
@@ -1984,13 +2054,17 @@ export class FX {
     // 兩條螺旋
     this._perp(dx, dy, dz);
     const U = this._u, Vv = this._v, HL = Math.min(L, 260);
-    if (HL > 30) for (let h = 0; h < 2; h++) {
+    const steps = this.q ? 20 : 10;
+    if (HL > 30) for (let h = 0; h < (this.q ? 2 : 1); h++) {
       let qx = 0, qy = 0, qz = 0;
-      for (let i = 0; i <= 20; i++) {
-        const s = 20 + (HL - 20) * Math.pow(i / 20, 1.5), a = s * 0.09 - t * 16 + h * Math.PI, R = Math.min(1, s / 70) * (2.6 + 0.8 * Math.sin(t * 9 + s * 0.05));
+      for (let i = 0; i <= steps; i++) {
+        const s = 20 + (HL - 20) * Math.pow(i / steps, 1.5), a = s * .09 - t * 16 + h * Math.PI;
+        const surge = Math.max(0, Math.cos(s * .052 - t * 17));
+        const R = Math.min(1, s / 60) * (4.3 + 2.6 * surge * surge) * I;
         const ca = Math.cos(a) * R, sa = Math.sin(a) * R;
         const hx = x + dx * s + U[0] * ca + Vv[0] * sa, hy = y + dy * s + U[1] * ca + Vv[1] * sa, hz = z + dz * s + U[2] * ca + Vv[2] * sa;
-        if (i > 0) this._imm(hx, hy, hz, qx, qy, qz, 0.2 * I, K_BEAM, 1.4 * I, 3.4 * I, 7 * I, 0);
+        if (i > 0) this._imm(hx, hy, hz, qx, qy, qz, (.14 + .2 * surge) * I, K_BEAM,
+          .35 * I, (2.2 + 3.2 * surge) * I, 10 * I, 0);
         qx = hx; qy = hy; qz = hz;
       }
     }
@@ -2009,7 +2083,11 @@ export class FX {
         this._spark(tx, ty, tz, d[0] * sp, d[1] * sp, d[2] * sp, rr(0.4, 0.9), rr(0.05, 0.1), 1.3, 1.6);
       }
       c.lt -= dt;
-      if (c.lt <= 0) { c.lt = 0.14; this._flash(tx - dx * 3, ty - dy * 3 + 2, tz - dz * 3, 0.9); }
+      if (c.lt <= 0) {
+        c.lt = .17;
+        if (this.q) this._wave(tx - dx * 2, ty - dy * 2, tz - dz * 2, 14 * I, .16, .64, 1, .29);
+        this._flash(tx - dx * 3, ty - dy * 3 + 2, tz - dz * 3, .9);
+      }
     }
   }
 
@@ -2163,7 +2241,9 @@ export class FX {
       const hx = S.x[i], hy = S.y[i], hz = S.z[i];
       let tx = hx - S.vx[i] * st, ty = hy - S.vy[i] * st, tz = hz - S.vz[i] * st;
       if (fl & S_REST) { tx = hx; ty = hy; tz = hz; }
-      this._imm(hx, hy, hz, tx, ty, tz, S.w[i], kind, r, g, b, a);
+      const wave = kind === K_WAVE;
+      const w = wave ? S.w[i] * (1 - .78 * (1 - lt) * (1 - lt)) : S.w[i];
+      this._imm(hx, hy, hz, tx, ty, tz, w, kind, r, g, b, wave ? lt : a);
     }
     const n = this.sN;
     this.sGeo.instanceCount = n;

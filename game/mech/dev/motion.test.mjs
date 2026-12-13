@@ -534,3 +534,60 @@ test('opposite flight banks swap the tucked knee and reverse torso roll',()=>{
     assert(left*right<-.02 && rollL*rollR<0,pilot+' '+[left,right,rollL,rollR]);
   }
 });
+
+test('ground boosts keep both feet clear during launch and move the feet forward on deceleration',()=>{
+  for(const dt of [1/30,1/60])for(const kind of ['hero','ally','ace','heavy']){
+    const m=rig(kind),s=state(),b=m.bones;
+    if(kind==='hero')m.motion.setPilot('蒼焰');
+    const center=()=>((b.ankleL.getWorldPosition(V()).z+b.ankleR.getWorldPosition(V()).z)/2-m.root.position.z)/m.scale;
+    function checkSoles(){
+      for(const n of ['L','R'])for(const tip of [m.motion.toe,-m.motion.heel]){
+        const contact=b['ankle'+n].localToWorld(V(0,-m.motion.ankleY,tip));
+        assert(contact.y/m.scale>-.05,kind+' launch '+contact.y/m.scale);
+      }
+    }
+    for(let i=0;i<1/dt;i++)tick(m,s,dt);
+    s.vel.z=46;s.boost=1;
+    for(let i=0;i<1/dt;i++) {
+      tick(m,s,dt);checkSoles();
+    }
+    const held=center(),lean=b.torso.rotation.x,arm=b.shoulderL.rotation.x;
+    s.boost=0;
+    for(let i=0;i<.4/dt;i++){s.vel.z-=42*dt;tick(m,s,dt);}
+    assert(m.pose.boost>.95 && center()>held+1,kind);
+    assert(b.torso.rotation.x<lean-.18 && b.shoulderL.rotation.x<arm-.2,kind);
+    s.vel.set(0,0,0);
+    for(let i=0;i<2/dt;i++)tick(m,s,dt);
+    s.boost=1;
+    for(let i=0;i<1/dt;i++){
+      s.vel.x=i*dt<.2?-62:-46;tick(m,s,dt);checkSoles();
+    }
+  }
+});
+
+test('flight changes posture for thrust direction, climb and dive at steady airspeed',()=>{
+  for(const kind of ['hero','ally','ace','heavy']){
+    const m=rig(kind),s=state(),b=m.bones;
+    if(kind==='hero')m.motion.setPilot('白隼');
+    s.grounded=false;s.clearance=70;s.flight=1;
+    const fly=(z,y)=>{
+      s.vel.set(0,y,z);
+      for(let i=0;i<100;i++)tick(m,s);
+      return [b.torso.rotation.x,b.hipR.rotation.x,b.kneeR.rotation.x];
+    };
+    const ahead=fly(58,0),back=fly(-58,0),rise=fly(30,22),dive=fly(30,-22);
+    assert(ahead[0]>back[0]+.45 && ahead[1]>back[1]+.72,kind);
+    assert(dive[0]>rise[0]+.12 && dive[1]>rise[1]+.30 && dive[2]<rise[2]-.08,kind);
+  }
+});
+
+test('turning to aim without changing velocity does not fake a new impulse or brake',()=>{
+  const m=rig('ally'),s=state(V(0,0,42));s.boost=1;
+  for(let i=0;i<90;i++)tick(m,s);
+  s.aim=V(100,16,45);
+  for(let i=0;i<50;i++){
+    s.torsoYaw+=.024;tick(m,s);
+    assert(Math.abs(m.motion.corner)<.001 && Math.abs(m.motion.surge)<.001);
+    assert(m.motion.airBrake<.001);
+  }
+});

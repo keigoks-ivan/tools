@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { stencilAtlas, stencilUV, detailMaps } from './textures.js';
+import { updateWake } from './vector-thrust.mjs?v=1';
 import { fitAirframe } from './chassis-art.mjs';
 import { buildGripTarget } from './hand-motion.mjs';
 import { MechMotion, wrap, lerpAngle, damp } from './anim.js';
@@ -1782,9 +1783,12 @@ export class Mech {
   // 推進器火焰：內焰（白藍、短）＋外焰（藍、長）
   buildFlames() {
     this.flames = [];
+    const friendly = this.schemeKey === 'ally' || this.style === 'hero';
     const inner = prep(new THREE.CylinderGeometry(0.55, 0.05, 1, 14, 1, true).translate(0, -0.5, 0).scale(1, 0.45, 1));
     const outer = prep(new THREE.CylinderGeometry(1.0, 0.1, 1, 14, 1, true).translate(0, -0.5, 0));
-    for (const [geo, rgb] of [[inner, [0.7, 1.7, 4.0]], [outer, [0.06, 0.22, 1.15]]]) {
+    const core = friendly ? [1.25, 2.8, 5.5] : [5.4, 1.9, .60];
+    const plume = friendly ? [.07, .48, 1.73] : [1.89, .24, .065];
+    for (const [geo, rgb] of [[inner, core], [outer, plume]]) {
       const c = new Float32Array(geo.attributes.position.count * 3);
       for (let i = 0; i < c.length; i += 3) c.set(rgb, i);
       geo.setAttribute('color', new THREE.BufferAttribute(c, 3));
@@ -1797,15 +1801,16 @@ export class Mech {
         void main() {
           vec4 p = modelViewMatrix * vec4(position,1.);
           viewDir = -p.xyz; facing = normalMatrix * normal;
-          heat = color; trail = -position.y / (color.r > .5 ? .45 : 1.);
+          heat = color; trail = -position.y / (color.g > 1. ? .45 : 1.);
           gl_Position = projectionMatrix * p;
         }`,
       fragmentShader: `varying vec3 heat; varying float trail; varying vec3 viewDir, facing;
         void main() {
           float edge = abs(dot(normalize(viewDir), normalize(facing)));
-          float cells = .83 + .17*cos(trail*26.);
+          float cell = cos(29.*trail + 6.*trail*trail);
+          float cells = .72 + .23*cell + .65*pow(max(0.,cell),6.);
           float fade = (1.-smoothstep(.03,1.,trail)) * (.19 + .81*smoothstep(.0,.65,edge));
-          gl_FragColor = vec4(heat*vec3(.91,1.35,1.) * cells, .8*fade);
+          gl_FragColor = vec4(heat * cells + vec3(1.8)*exp(-24.*trail), .92*fade);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
@@ -1827,6 +1832,11 @@ export class Mech {
 
   // 第一人稱：只看得到手臂與武器，其他部位只投影子
   setFirstPerson(on) {
+    this.firstPerson = on;
+    if (on) {
+      if (this.wake) this.wake.mesh.visible = false;
+      for (const f of this.flames) f.g.visible = false;
+    }
     const keep = new Set(['shoulderR', 'elbowR', 'handR', 'shoulderL', 'elbowL', 'handL'].map((n) => this.bones[n]));
     const kept = (o) => keep.has(o.parent) || keep.has(o.parent.parent) || keep.has(o.parent.parent?.parent);
     for (const m of this.meshes) {
@@ -1840,6 +1850,7 @@ export class Mech {
   // 動作全部在 anim.js（MechMotion）；st = { vel, grounded, boost, torsoYaw, pitch, thrust, aim(Vector3|null), lean }
   animate(dt, st) {
     this.motion.update(dt, st);
+    updateWake(this, st, dt);
     if (this.schemeKey !== 'ally' && this.style !== 'hero') {
       if (!st.grounded || st.contactRange > 155) {
         if (this.footContacts) this.footContacts.mesh.visible = false;

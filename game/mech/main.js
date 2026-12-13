@@ -185,7 +185,8 @@ async function game() {
     let hit = world.raycast(chasePivot, chaseLift, chaseN);
     chaseLiftK = hit >= 0 && hit <= 1 ? Math.max(0, hit - 0.08) : 1;
     chaseLift.lerpVectors(chasePivot, chaseLift, chaseLiftK);
-    chaseOff.set(0, 0, chaseD * k).applyQuaternion(camera.quaternion).add(chaseLift);
+    const distance = chaseD + Math.min(7, 40 - chaseD) * (hero.chasePull || 0);
+    chaseOff.set(0, 0, distance * k).applyQuaternion(camera.quaternion).add(chaseLift);
     hit = world.raycast(chaseLift, chaseOff, chaseN);
     const want = hit >= 0 && hit <= 1 ? Math.max(0.03, hit - 0.04) : 1;
     chaseK = want < chaseK ? want : Math.min(want, chaseK + dt * 1.5);
@@ -196,7 +197,7 @@ async function game() {
     }
     camera.position.y += clamp(cb.y, -0.2, 0.2) * WEIGHT.chase.drop * k;
     camera.quaternion.multiply(chaseQ.setFromAxisAngle(chaseZ, clamp(cb.r, -0.05, 0.05) * WEIGHT.chase.roll));
-    chaseBack = chaseD * k * chaseK;
+    chaseBack = distance * k * chaseK;
     const gy = world.height(camera.position.x, camera.position.z) + 2;
     if (camera.position.y < gy) camera.position.y = gy;
     // 瞄準線從機體這裡才開始算（鏡頭和機體之間的東西打不到，不能拿來當準心目標）
