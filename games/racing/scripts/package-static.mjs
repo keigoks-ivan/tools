@@ -57,6 +57,7 @@ const entries = [
   'physics.mjs',
   'race.mjs',
   'world-circuit.js',
+  'world-trackside.js',
   'road-pose.mjs',
   'touch-controls.mjs',
   'tilt-steering.mjs',

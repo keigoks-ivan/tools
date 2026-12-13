@@ -1,14 +1,15 @@
 import * as THREE from 'three';
 import { ImprovedNoise } from 'three/addons/math/ImprovedNoise.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { TRACK } from './track.mjs?v=city-drive-17';
-import { createWorldMaterials } from './world-materials.js?v=apex-18';
-import { addVegetation } from './world-vegetation.js?v=city-drive-17';
-import { addLandmarks } from './world-landmarks.js?v=apex-19';
+import { TRACK } from './track.mjs?v=apex-21';
+import { createWorldMaterials } from './world-materials.js?v=apex-21';
+import { addVegetation } from './world-vegetation.js?v=apex-21';
+import { addLandmarks } from './world-landmarks.js?v=apex-21';
 import { addRoadDetails } from './world-road.js?v=city-drive-17';
-import { addCircuit } from './world-circuit.js?v=apex-19';
+import { addCircuit } from './world-circuit.js?v=apex-21';
+import { addTrackside } from './world-trackside.js?v=apex-21';
 import { addCityRoofs } from './world-city-roofs.js?v=apex-19';
-import { CITY_THEMES, cityGroundLevel, addCityScenery } from './world-cities.js?v=apex-19';
+import { CITY_THEMES, cityGroundLevel, addCityScenery } from './world-cities.js?v=apex-21';
 import { defaultSeason } from './seasons.mjs?v=city-drive-17';
 import { createSeasonWeather } from './weather.js?v=city-drive-17';
 import { shadowFrame, sunlightProfile } from './lighting.mjs?v=city-drive-17';
@@ -297,7 +298,9 @@ export async function createWorld(renderer, { mobile = false, track = TRACK, sea
     tile.rotation.x = -Math.PI / 2; tile.position.set(-half + (i + .5) * track.width / 16, .01, row * .65); tile.receiveShadow = true; finish.add(tile);
   }
   scene.add(finish);
-  const setStartLights = addCircuit({ scene, track, mobile });
+  const trackside = addTrackside({ scene, track, mobile, season, materials: surfaceMaterials,
+    groundHeight: groundSurfaceHeight, groundMaterial: groundMat, buildings: landmarks.group?.userData.buildings });
+  const setStartLights = addCircuit({ scene, track, mobile, crowd: surfaceMaterials.crowd, crossings: trackside.sites });
   const signs = new THREE.Group();
   const sponsorMap = signTexture(title, subtitle);
   for (let s = 70; !city && s < track.length; s += 160) {
@@ -337,7 +340,7 @@ export async function createWorld(renderer, { mobile = false, track = TRACK, sea
   return { scene, groundHeight, setStartLights, reflections: streetReflections?.texture, update(state, elapsed, camera, vehicle) {
     weather.update(state, Math.max(0, elapsed - weatherTime), camera); weatherTime = elapsed;
     if (waterMat) { waterMat.uniforms.time.value = elapsed; waterMat.uniforms.cameraPos.value.copy(camera.position); foamMat.uniforms.time.value = elapsed; }
-    vegetation.update?.(state, elapsed); landmarks.update?.(state, elapsed);
+    vegetation.update?.(state, elapsed); landmarks.update?.(state, elapsed); trackside.update?.(elapsed);
     tyreMarks.update(state, vehicle);
     if (shadowDirty || (state.elapsed !== lastShadowState && elapsed - lastShadowTime >= (shadowQuality === 'high' ? 1 / 60 : 1 / 30))) {
       const frame = shadowFrame(state, sunOffset, { extent: shadowExtent, resolution: sun.shadow.mapSize.x });
@@ -350,7 +353,7 @@ export async function createWorld(renderer, { mobile = false, track = TRACK, sea
     if (sun.shadow.mapSize.x !== size && sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
     sun.shadow.mapSize.set(size, size);
     Object.assign(sun.shadow.camera, { left: -shadowExtent, right: shadowExtent, top: shadowExtent, bottom: -shadowExtent }); sun.shadow.camera.updateProjectionMatrix(); shadowDirty = true;
-    vegetation.setQuality?.(level); landmarks.setQuality?.(level); weather.setQuality(level);
+    vegetation.setQuality?.(level); landmarks.setQuality?.(level); trackside.setQuality(level); weather.setQuality(level);
   }, dispose() {
     if (disposed) return; disposed = true;
     weather.dispose(); tyreMarks.dispose(); backdrop?.dispose(); streetReflections?.dispose();

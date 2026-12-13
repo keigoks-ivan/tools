@@ -1,5 +1,5 @@
 import { VEHICLES } from './vehicles.mjs?v=city-drive-17';
-import { resetDriving } from './physics.mjs?v=city-drive-17';
+import { resetDriving } from './physics.mjs?v=apex-21';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const wrapGap = (d, length) => d - length * Math.round(d / length);

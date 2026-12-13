@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { gridSlot } from './race.mjs?v=apex-19';
+import { gridSlot } from './race.mjs?v=apex-21';
 import { CITY_ROAD_PROFILES } from './world-city-roadmarkings.js?v=city-drive-17';
 import { urbanJunctionAt } from './world-city-urban-details.js?v=city-drive-17';
 import { taipeiJunctionAt } from './world-city-taipei-streets.js?v=city-drive-17';
@@ -20,6 +20,17 @@ export function cornerZones(track) {
   return corners.sort((a,b) => a.s - b.s);
 }
 
+// Local event colours are confined to the sponsor panels. Brake boards and
+// marshal signals keep the same meanings in every country.
+const liveries = {
+  costa: ['#135e75','#cb6435'], alpine: ['#1c443e','#bc3524'], canyon: ['#803822','#ba751e'], grandprix: ['#101c30','#ba1738'],
+  taipei: ['#104d54','#ae342c'], kualalumpur: ['#0e5957','#9d7222'], kobe: ['#19324f','#be2b25'], london: ['#153e34','#76223b'],
+  sydney: ['#154365','#b57c21'], goldcoast: ['#006b80','#be652b'], melbourne: ['#183c2c','#8b3536'], paris: ['#20375c','#913c43'],
+  prague: ['#603035','#8d6738'], newcastle: ['#202e34','#3f6960'], bangkok: ['#4d2c56','#995625'], sanfrancisco: ['#26394d','#ba4023'],
+  newyork: ['#142949','#bb6216'], vancouver: ['#0d4146','#377366'], hanoi: ['#94372c','#866529'], lisbon: ['#1b5175','#ae7424'],
+  marseille: ['#275471','#267e88'], nice: ['#165077','#a4444a'], warwick: ['#403739','#6e3140'],
+};
+
 function raceArtwork(track) {
   const canvas = document.createElement('canvas'); canvas.width = 2048; canvas.height = 512;
   const ctx = canvas.getContext('2d'), ink = '#0c1d2a', amber = '#ffbc39', paper = '#f9f8ee';
@@ -34,7 +45,7 @@ function raceArtwork(track) {
     ctx.fillStyle = paper;
     for (const x of [22,1804]) ctx.fillRect(x+i*37,12+j*37,37,37);
   }
-  const label = track.name.toUpperCase();
+  const label = track.id === 'grandprix' ? 'INTERNATIONAL CIRCUIT' : track.name.toUpperCase();
   text('APEX',476,126,116,amber,360);
   text(label,1210,125,104,paper,1000);
   for (const [i, distance] of ['100','50'].entries()) {
@@ -54,11 +65,53 @@ function raceArtwork(track) {
   }
   for (let i=0;i<4;i++) {
     const x=i*512;
-    ctx.fillStyle = i%2 ? '#e3492a' : '#14283a'; ctx.fillRect(x,408,512,104);
+    ctx.fillStyle = liveries[track.id][i%2]; ctx.fillRect(x,408,512,104);
+    ctx.fillStyle = '#e5dcc5'; ctx.fillRect(x,408,512,3); ctx.fillRect(x,506,512,3);
     text(i%2 ? 'APEX' : label, x+256,487,i%2 ? 86 : 72,paper,450);
   }
   const map = new THREE.CanvasTexture(canvas); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
   return map;
+}
+
+function fanSections(group, track, mobile, crowd, corners) {
+  const positions = [], uv = [], colors = [], indices = [];
+  const gp = track.id === 'grandprix', slots = [];
+  for (const side of [-1,1]) {
+    for (const s of [-25,-14,-5,8,19,30,46,58,77,96]) slots.push([s,side]);
+  }
+  for (const {s, turn} of corners) {
+    if (s < 175 || s > track.length - 120) continue;
+    for (const offset of (mobile ? [-32,35] : [-39,-28,29,41])) slots.push([s + offset, -Math.sign(turn)]);
+  }
+  for (const [i,[s,side]] of slots.entries()) {
+    if (track.id === 'taipei' ? taipeiJunctionAt(track,s,5) : urbanJunctionAt(track,s,5)) continue;
+    const center = track.sample(s);
+    if (Math.abs(center.curvature) > .022) continue;
+    const row = (i + (side > 0 ? 1 : 0)) % 2, flip = i % 3 === 0;
+    const h = 1.92 + .09 * Math.cos(i * 31), shade = .75 + .16 * Math.sin(i * 49);
+    // Contiguous sections turn with the barrier, including on graded streets.
+    const breaks = [0,.25,.5,.75,1];
+    for (let j = 0; j < breaks.length - 1; j++) {
+      const k = positions.length / 3;
+      for (const edge of [j,j+1]) {
+        const u = breaks[edge], p = track.sample(s + (u - .5) * h * 3.25);
+        const x = side * (track.wallOffset + 1.12 + .53 * (i%2) - .54 * u + .14 * Math.sin(u * Math.PI));
+        for (const v of [0,1]) {
+          positions.push(p.x+p.nx*x, p.y+(gp ? -.35 : .07)+v*h, p.z+p.nz*x);
+          uv.push(.003 + .994 * (flip ? 1-u : u), (1-row+.006+.988*v)/2);
+          const light = shade * (v ? 1 : .38);
+          colors.push(light,light,light);
+        }
+      }
+      indices.push(k,k+2,k+1,k+1,k+2,k+3);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  for (const [name,values,size] of [['position',positions,3],['uv',uv,2],['color',colors,3]]) geo.setAttribute(name,new THREE.Float32BufferAttribute(values,size));
+  geo.setIndex(indices); geo.computeVertexNormals();
+  const mat = new THREE.MeshLambertMaterial({ map:crowd, emissiveMap:crowd, emissive:'#ffffff', emissiveIntensity:.19, alphaTest:.49, vertexColors:true, side:THREE.DoubleSide });
+  const mesh = new THREE.Mesh(geo,mat); mesh.name = 'Trackside spectators';
+  mesh.receiveShadow = true; mesh.castShadow = !mobile; group.add(mesh);
 }
 
 function spectators(group, track, mobile) {
@@ -118,9 +171,11 @@ function spectators(group, track, mobile) {
   mesh.castShadow = !mobile; mesh.receiveShadow = true; mesh.name = 'Start straight spectators'; group.add(mesh);
 }
 
-export function addCircuit({ scene, track, mobile }) {
+export function addCircuit({ scene, track, mobile, crowd, crossings = [] }) {
   const group = new THREE.Group(); group.name = 'Race control'; scene.add(group);
-  if (Object.hasOwn(CITY_ROAD_PROFILES,track.id)) spectators(group, track, mobile);
+  const corners = cornerZones(track);
+  if (crowd) fanSections(group, track, mobile, crowd, corners);
+  else if (Object.hasOwn(CITY_ROAD_PROFILES,track.id)) spectators(group, track, mobile);
   const boxes = [], pos = [], uv = [], indices = [];
   const steel = '#46535a', dark = '#15202a', amber = '#ffb22e';
   function point(p, x, y, z = 0) {
@@ -152,6 +207,13 @@ export function addCircuit({ scene, track, mobile }) {
     bar(point(start,-span,6.52),point(start,span,6.52),1.08,1.66,dark);
     bar(point(start,-span-.18,7.40),point(start,span+.18,7.40),1.24,.10,steel);
   }
+  for (const {kind,p} of crossings) {
+    if (kind !== 'timing') continue;
+    for (const side of [-1,1]) {
+      face(point(p,-side*12,7,side*2.03),point(p,side*12,7,side*2.03),2.34,0,0,2048,180);
+    }
+    for (let i=-2;i<=2;i++) bar(point(p,i*1.1,5.19,-1.64),point(p,i*1.1,5.78,-1.64),.8,.32,dark);
+  }
   const lampY = gp ? 6.46 : 5.26;
   const lights = new THREE.InstancedMesh(new THREE.CylinderGeometry(.19,.19,.09,18).rotateX(Math.PI/2),
     new THREE.MeshBasicMaterial({ toneMapped: false }),5);
@@ -180,7 +242,7 @@ export function addCircuit({ scene, track, mobile }) {
       bar(point(b,x,.066),point(track.sample(distance-2),x,.066),.1,.008,'#efede2');
     }
   }
-  for (const {s,turn} of cornerZones(track)) {
+  for (const {s,turn} of corners) {
     const side = -Math.sign(turn);
     for (const d of [-100,-50,-14,0,14]) {
       const p = track.sample(s+d), arrow = d > -50;

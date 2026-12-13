@@ -93,7 +93,7 @@ function pinePrototype(seed, mobile) {
       }
     }
   }
-  for (let i = 0; i < 5; i++) card(leaves, new THREE.Vector3(lean, .932, .015), .04, .12, i * Math.PI / 2.5, .15, 0);
+  for (let i = 0; i < 5; i++) card(leaves, new THREE.Vector3(lean, .888, .015), .095, .22, i * Math.PI / 2.5, .06, 0);
   return { bark: merged(stems), foliage: merged(leaves) };
 }
 function broadleafPrototype(seed, type) {
@@ -214,11 +214,16 @@ export function addVegetation({ scene, track, mobile = false, groundHeight, mate
   const matrix = new THREE.Matrix4(), quaternion = new THREE.Quaternion(), position = new THREE.Vector3(), scale = new THREE.Vector3();
   for (const type of species) {
     if (!data[type].some(trees => trees.length)) continue;
-    const map = leafTexture(type === 'scrub' ? 'olive' : type);
+    const fir = type === 'pine' && materials.trees;
+    const map = fir || leafTexture(type === 'scrub' ? 'olive' : type);
     const foliage = new THREE.MeshStandardMaterial({ map, alphaTest: .22, side: THREE.DoubleSide, roughness: 1, color: canyon ? '#c8be8d' : alpine ? '#ccd5cc' : type === 'olive' ? '#d2d9ce' : '#d4d3b8' });
     for (let variant = 0; variant < 3; variant++) {
       const trees = data[type][variant]; if (!trees.length) continue;
       const prototype = type === 'pine' ? pinePrototype(270 + variant * 43, mobile) : broadleafPrototype(560 + variant * 31, type);
+      if (fir) {
+        const uv = prototype.foliage.attributes.uv;
+        for (let i = 0; i < uv.count; i++) uv.setXY(i, (.04+.92*uv.getX(i))/3, (.19+.79*uv.getY(i))/2);
+      }
       const stems = new THREE.InstancedMesh(prototype.bark, bark, trees.length), crown = new THREE.InstancedMesh(prototype.foliage, foliage, trees.length);
       stems.name = `${type} trunks`; crown.name = `${type} branches and foliage`;
       for (let i = 0; i < trees.length; i++) {

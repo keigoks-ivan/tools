@@ -119,22 +119,35 @@ test('city wetness keeps coarse aggregate while the scenic response and both dry
   map.dispose();
 });
 
-test('the world material factory loads only its existing five selected surfaces and disposes them once', async () => {
+test('five scanned surfaces and only the selected trackside atlases load and dispose once', async () => {
   const original = THREE.TextureLoader.prototype.load, requests = [];
   THREE.TextureLoader.prototype.load = function(url, onLoad) {
     const texture = new THREE.Texture({ width: 1024, height: 1024 }); requests.push(url);
     queueMicrotask(() => onLoad(texture)); return texture;
   };
   try {
-    for (const [theme, mobile] of [['taipei', false], ['newcastle', true], ['costa', false]]) {
+    const cityMaps = ['trees', 'shops', 'crowd'];
+    for (const [theme, mobile, atlases] of [
+      ['taipei', false, cityMaps], ['newcastle', true, cityMaps], ['costa', false, ['trees']],
+      ['alpine', true, ['trees']], ['grandprix', false, ['trees', 'crowd']], ['canyon', true, []],
+    ]) {
+      const city = atlases.includes('shops');
       const before = requests.length, track = TRACKS[theme], lanesPerDirection = theme === 'taipei' ? 3 : 1;
       const materials = await createWorldMaterials({ capabilities: { getMaxAnisotropy: () => 16 } }, { theme, mobile, roadWidth: track.width, trackLength: track.length, lanesPerDirection });
-      assert.equal(requests.length - before, 15); assert.equal(materials.textures.length, 15); assert.equal(materials.materials.length, 5);
-      assert.ok(requests.slice(before).every(url => /\/surfaces\/[a-z0-9_]+_(diff|nor_gl|rough)_1k\.jpg$/.test(url)));
+      const urls = requests.slice(before);
+      assert.equal(urls.length, 15 + atlases.length);
+      assert.equal(materials.textures.length, urls.length); assert.equal(materials.materials.length, 5);
+      const scans = urls.filter(url => /\/surfaces\/[a-z0-9_]+_(diff|nor_gl|rough)_1k\.jpg$/.test(url));
+      assert.equal(new Set(scans).size, 15);
+      for (const id of cityMaps) {
+        assert.equal(urls.filter(url => url.endsWith('/trackside-' + id + '.webp')).length, Number(atlases.includes(id)));
+        assert.equal(Boolean(materials[id]), atlases.includes(id));
+        if (materials[id]) assert.equal(materials[id].colorSpace, THREE.SRGBColorSpace);
+      }
       assert.ok(materials.textures.every(texture => texture.repeat.x > 0 && texture.repeat.x <= 1 && texture.anisotropy <= (mobile ? 4 : 8)));
       assert.equal(compile(materials.road).uniforms.apexAsphaltScale.value[0], track.width);
-      assert.equal(compile(materials.road).uniforms.apexAsphaltCompaction.value, theme === 'costa' ? 0 : 1);
-      assert.equal(materials.concrete.color.getHexString(), theme === 'costa' ? 'ffffff' : 'b1b6b3', 'the scenic palette stays unchanged');
+      assert.equal(compile(materials.road).uniforms.apexAsphaltCompaction.value, city ? 1 : 0);
+      assert.equal(materials.concrete.color.getHexString(), city ? 'b1b6b3' : 'ffffff', 'the scenic palette stays unchanged');
       const resources = [...materials.materials, ...materials.textures], disposals = new Map(resources.map(value => [value, 0]));
       resources.forEach(resource => resource.addEventListener('dispose', () => disposals.set(resource, disposals.get(resource) + 1)));
       materials.dispose(); materials.dispose(); assert.ok([...disposals.values()].every(count => count === 1));

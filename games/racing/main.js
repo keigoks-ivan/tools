@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { createRenderPipeline } from './render-pipeline.js?v=apex-18';
-import { TRACK, TRACKS } from './track.mjs?v=city-drive-17';
+import { TRACK, TRACKS } from './track.mjs?v=apex-21';
 import { VEHICLES } from './vehicles.mjs?v=city-drive-17';
 import { readLapRecord, writeLapRecord, lapRecordTrackId } from './records.mjs?v=city-drive-17';
-import { createDrivingState, resetDriving, stepDriving } from './physics.mjs?v=city-drive-17';
+import { createDrivingState, resetDriving, stepDriving } from './physics.mjs?v=apex-21';
 import { createCar } from './car.js?v=apex-20';
-import { createWorld } from './world.js?v=apex-19';
-import { createRace, stepRace, standings } from './race.mjs?v=apex-19';
+import { createWorld } from './world.js?v=apex-21';
+import { createRace, stepRace, standings } from './race.mjs?v=apex-21';
 import { createProductionCar } from './cars-production.js?v=apex-20';
 import { installTouchControls } from './touch-controls.mjs?v=city-drive-17';
 import { createTiltSteering } from './tilt-steering.mjs?v=city-drive-17';

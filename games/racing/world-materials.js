@@ -15,7 +15,7 @@ const surfaces = {
 export async function createWorldMaterials(renderer, { mobile = false, theme = 'costa', wet = 0, roadWidth = 16, lanesPerDirection = 1, trackLength = 1800 } = {}) {
   const loader = new THREE.TextureLoader(), textures = new Set(), materials = new Set();
   const anisotropy = Math.min(mobile ? 4 : 8, renderer.capabilities.getMaxAnisotropy());
-  function loadMap(id, channel) {
+  function loadMap(id, channel = 'diff') {
     return new Promise(resolve => {
       let texture, timer, finished = false;
       const finish = loaded => {
@@ -23,12 +23,15 @@ export async function createWorldMaterials(renderer, { mobile = false, theme = '
         finished = true; clearTimeout(timer);
         if (!loaded) { texture?.dispose(); resolve(null); return; }
         loaded.colorSpace = channel === 'diff' ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-        loaded.wrapS = loaded.wrapT = THREE.RepeatWrapping;
-        loaded.repeat.setScalar(1 / surfaces[id].tileSize);
+        if (surfaces[id]) {
+          loaded.wrapS = loaded.wrapT = THREE.RepeatWrapping;
+          loaded.repeat.setScalar(1 / surfaces[id].tileSize);
+        }
         loaded.anisotropy = anisotropy;
         textures.add(loaded); resolve(loaded);
       };
-      const url = new URL(`./assets/surfaces/${id}_${channel}_1k.jpg`, import.meta.url).href;
+      const path = surfaces[id] ? `surfaces/${id}_${channel}_1k.jpg` : `trackside-${id}.webp`;
+      const url = new URL(`./assets/${path}`, import.meta.url).href;
       texture = loader.load(url, finish, undefined, () => finish(null));
       timer = setTimeout(() => finish(null), 12000);
     });
@@ -49,23 +52,26 @@ export async function createWorldMaterials(renderer, { mobile = false, theme = '
     return result;
   }
   const terrainId = theme === 'canyon' ? 'red_sand' : 'sparse_grass';
-  const [road, terrain, shoulder, rock, concrete] = await Promise.all([
+  const city = Object.hasOwn(CITY_ROAD_PROFILES, theme);
+  const [road, terrain, shoulder, rock, concrete, trees, shops, crowd] = await Promise.all([
     material('asphalt_track', { side: THREE.DoubleSide, envMapIntensity: .35 }),
     material(terrainId, { vertexColors: true }),
     material('gravelly_sand', { side: THREE.DoubleSide }),
     material('rock_boulder_dry'),
     material('concrete_wall_004'),
+    theme === 'canyon' ? null : loadMap('trees'),
+    city ? loadMap('shops') : null,
+    city || theme === 'grandprix' ? loadMap('crowd') : null,
   ]);
   // Normalize the dark source scan to dry asphalt's low, neutral reflectance.
   if (road.map) road.color.setRGB(1.7, 2, 2.15);
-  const city = Object.hasOwn(CITY_ROAD_PROFILES, theme);
   installAsphaltWear(road, { roadWidth, lanesPerDirection, trackLength, city, wet });
   if (city) concrete.color.set('#b1b6b3');
   if (theme === 'canyon') rock.color.set('#d1a27b');
   if (theme === 'alpine' || theme === 'grandprix') terrain.color.set('#c2d3c0');
   let disposed = false;
   return {
-    road, terrain, shoulder, rock, concrete, dryGrass: terrain,
+    road, terrain, shoulder, rock, concrete, dryGrass: terrain, trees, shops, crowd,
     textures: [...textures], materials: [...materials],
     dispose() {
       if (disposed) return; disposed = true;

@@ -1,4 +1,4 @@
-import { TRACK } from './track.mjs?v=city-drive-17';
+import { TRACK } from './track.mjs?v=apex-21';
 import { VEHICLES } from './vehicles.mjs?v=city-drive-17';
 
 const G = 9.80665, TAU = Math.PI * 2;

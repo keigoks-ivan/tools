@@ -192,7 +192,8 @@ export function addCityScenery({ scene, track, mobile = false, groundHeight, gro
   const paving = surface(materials.concrete, '#c6c5b8', { roughness: .96 });
   paving.userData.seasonGround = true;
   if (city === 'taipei') { paving.color.set('#c4c6bb'); paving.map = canvasMap(mobile ? 128 : 256, mobile ? 128 : 256, paintTaipeiPaving); }
-  else if (CITY_STREETFRONT_CITIES.includes(city)) { paving.color.set('#ffffff'); paving.map = canvasMap(mobile ? 128 : 256, mobile ? 128 : 256, (c, w, h) => paintCityPaving(c, w, h, city)); }
+  else if (CITY_STREETFRONT_CITIES.includes(city)) { paving.color.set('#bab8af'); paving.map = canvasMap(mobile ? 128 : 256, mobile ? 128 : 256, (c, w, h) => paintCityPaving(c, w, h, city)); }
+  paving.vertexColors = true;
   const charcoal = material('#404b4c', { metalness: .35, roughness: .5 });
   const steel = material('#bec7c5', { metalness: .78, roughness: .35 });
   const glass = material(city === 'taipei' ? '#4c8987' : city === 'kualalumpur' ? '#728087' : '#678a96', { metalness: 0, roughness: .18 });
@@ -204,7 +205,7 @@ export function addCityScenery({ scene, track, mobile = false, groundHeight, gro
   const roof = material('#535d60', { roughness: .7 });
   const bark = material('#625646', { roughness: 1 });
   if (street.trees === 'gum') bark.color.set('#a39b86');
-  const foliageMap = canvasMap(256, 256, (c, size) => {
+  const foliageMap = materials.trees || canvasMap(256, 256, (c, size) => {
     const paint = random(7409);
     for (let i = 0; i < 1700; i++) {
       const x = paint() * 2 - 1, y = paint() * 2 - 1;
@@ -215,6 +216,12 @@ export function addCityScenery({ scene, track, mobile = false, groundHeight, gro
   });
   const leaf = material('#c0cead', { map: foliageMap, alphaTest: .28, side: THREE.DoubleSide, roughness: .96, vertexColors: true });
   leaf.emissive.set('#375523'); leaf.emissiveIntensity = .18;
+  if (materials.trees) {
+    leaf.emissiveMap = foliageMap;
+    leaf.emissive.set('#f6ffd8');
+    leaf.emissiveIntensity = .14;
+    leaf.alphaTest = .63;
+  }
   leaf.name = ['cedar', 'cypress'].includes(street.trees) ? 'city-evergreen-foliage' : 'city-foliage';
   const signalGreen = material('#4b9d70', { emissive: '#287349', emissiveIntensity: .5 });
   const palmLeaf = material('#657a42', { roughness: .93, side: THREE.DoubleSide });
@@ -240,13 +247,32 @@ export function addCityScenery({ scene, track, mobile = false, groundHeight, gro
   }
   const windowMaterials = Array.from({ length: 6 }, (_, i) => material('#ffffff', { map: facadeMap(city, i, mobile), metalness: 0, roughness: city === 'taipei' ? i < 4 ? .91 : .30 : historic ? .86 : .5 }));
   windowMaterials.forEach((mat, index) => {
+    mat.vertexColors = true;
     if (['kualalumpur', 'vancouver', 'goldcoast'].includes(city) || index >= 4 && city === 'taipei' || index >= 3 && ['sydney', 'melbourne', 'bangkok', 'newyork'].includes(city)) configureCurtainWall(mat, index);
   });
   const depthWall = material('#ffffff', { map: canvasMap(mobile ? 384 : 768, mobile ? 256 : 512, (c, w, h) => paintCityDepthWall(c, w, h, city, street.palette)), metalness: 0, roughness: .94 });
   depthWall.name = 'city-facade-masonry'; depthWall.map.anisotropy = mobile ? 2 : 4;
   let upperFacade;
-  const taipeiStorefront = city === 'taipei' ? material('#ffffff', { map: canvasMap(mobile ? 256 : 512, mobile ? 128 : 256, paintTaipeiStorefront), roughness: .32, metalness: 0 }) : null;
-  const heritageStorefront = HERITAGE_SHOP_CITIES.includes(city) ? material('#ffffff', { map: canvasMap(mobile ? 512 : 1024, mobile ? 256 : 512, (c, w, h) => paintHeritageShopfront(c, w, h, city)), roughness: .63 }) : null;
+  const taipeiStorefront = city === 'taipei' ? material('#ffffff', { map: materials.shops || canvasMap(mobile ? 256 : 512, mobile ? 128 : 256, paintTaipeiStorefront), roughness: .32, metalness: 0 }) : null;
+  const heritageStorefront = HERITAGE_SHOP_CITIES.includes(city) ? material('#ffffff', { map: materials.shops || canvasMap(mobile ? 512 : 1024, mobile ? 256 : 512, (c, w, h) => paintHeritageShopfront(c, w, h, city)), roughness: .63 }) : null;
+  const display = materials.shops && (taipeiStorefront || heritageStorefront || material('#ffffff', { map: materials.shops, roughness: .37 }));
+  const localShops = {
+    taipei: [0,1,3,2], kobe: [3,0,2,1], bangkok: [1,0,3,6], hanoi: [0,3,1,6], kualalumpur: [2,0,1,7],
+    london: [5,4,7,2], warwick: [5,6,4,5], prague: [4,5,6,3], paris: [4,7,6,4], lisbon: [6,4,3,7],
+    newyork: [2,7,0,4], vancouver: [2,4,7,2], melbourne: [4,5,7,6], newcastle: [5,4,2,5],
+  }[city] || [7,4,6,2];
+  if (display) {
+    display.emissiveMap = materials.shops;
+    display.emissive.set('#ffdda8'); display.emissiveIntensity = .21;
+  }
+  function shopWindow(width, height, x, y, z, index, yaw = Math.PI) {
+    const tile = localShops[index % localShops.length];
+    const geometry = new THREE.PlaneGeometry(width, height), uv = geometry.attributes.uv;
+    for (let i = 0; i < uv.count; i++) {
+      uv.setXY(i, (tile % 4 + .015 + uv.getX(i) * .97) / 4, (1 - Math.floor(tile / 4) + .041 + uv.getY(i) * .93) / 2);
+    }
+    bake(geometry, display, x, y, z, 0, yaw);
+  }
   const taipeiWhitePaint = city === 'taipei' ? material('#e9e8df', { roughness: .97, side: THREE.DoubleSide }) : null;
   if (taipeiWhitePaint) taipeiWhitePaint.userData.cityRoadPaint = true;
   const taipeiAsphalt = city === 'taipei' ? surface(materials.road || materials.concrete, '#555a56', { roughness: .96, vertexColors: true }) : null;
@@ -309,6 +335,15 @@ export function addCityScenery({ scene, track, mobile = false, groundHeight, gro
   function facade(w, h, d, mat, x = 0, y = h / 2, z = 0, physical = null) {
     const geo = new THREE.BoxGeometry(w, h, d), uv = geo.attributes.uv;
     const values = [d, d, w, w, w, w];
+    if (mat.vertexColors) {
+      const colors = [], levels = geo.attributes.position;
+      for (let i = 0; i < levels.count; i++) {
+        const daylight = THREE.MathUtils.smoothstep(y + levels.getY(i), 0, 27);
+        const light = .54 + .46 * daylight;
+        colors.push(light * .97, light, light + .038 * (1 - daylight));
+      }
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    }
     for (let face = 0; face < 6; face++) for (let vertex = 0; vertex < 4; vertex++) {
       const id = face * 4 + vertex, frontage = city === 'hanoi' ? 6.5 : city === 'warwick' ? 12 : city === 'sanfrancisco' ? 11 : city === 'bangkok' ? 8 : 16;
       uv.setXY(id, uv.getX(id) * values[face] / frontage, uv.getY(id) * (face === 2 || face === 3 ? d / 22 : h / (mat.userData.taipeiCorner ? 33 : city === 'taipei' ? 21 : city === 'warwick' ? 10 : city === 'hanoi' || city === 'bangkok' ? 15 : 25)));
@@ -354,6 +389,14 @@ export function addCityScenery({ scene, track, mobile = false, groundHeight, gro
     const geometry = new THREE.ExtrudeGeometry(shape, { depth: w + 1, bevelEnabled: false, curveSegments: 1 });
     geometry.rotateY(Math.PI / 2); geometry.translate(-(w + 1) / 2, y, 0); bake(geometry, roof, 0, 0, 0, 0, 0, 0, true);
   }
+  // Sample individual sprays from the atlas on the actual branching skeleton.
+  function spray(width, height, tile, bottom = .23) {
+    const geometry = new THREE.PlaneGeometry(width, height), uv = geometry.attributes.uv;
+    if (materials.trees) for (let i = 0; i < uv.count; i++) {
+      uv.setXY(i, (tile % 3 + .012 + uv.getX(i) * .976) / 3, (1 - Math.floor(tile / 3) + bottom + uv.getY(i) * (.992 - bottom)) / 2);
+    }
+    return geometry;
+  }
   function tree(x, z, height = 9, palm = false, inGround = false) {
     // Street trees are pruned to their available crown space. Bends need this
     // even when the trunk itself has cleared the driving corridor.
@@ -386,25 +429,25 @@ export function addCityScenery({ scene, track, mobile = false, groundHeight, gro
         for (let branch = 0; branch < (mobile ? 4 : 6); branch++) {
           const angle = branch / (mobile ? 4 : 6) * TAU + tier * .71, x = Math.cos(angle) * radius * .57, z = Math.sin(angle) * radius * .57;
           beam([0, level + .3, 0], [x * 1.6, level - .18, z * 1.6], .07, bark);
-          for (let card = 0; card < 2; card++) bake(new THREE.PlaneGeometry(radius * 1.75, radius * 1.2), leaf, x, level, z, -.38 + card * .65, angle + card * Math.PI / 2, -.13);
+          for (let card = 0; card < 2; card++) bake(spray(radius * 2, radius * 1.44, 3, .10), leaf, x, level, z, -.38 + card * .65, angle + card * Math.PI / 2, -.13);
         }
       }
-      bake(new THREE.PlaneGeometry(height * .18, height * .22), leaf, 0, height * .96, 0);
+      bake(spray(height * .18, height * .22, 3, .10), leaf, 0, height * .96, 0);
     } else {
       // Preserve the surrounding plot/ground random sequence: the old canopy
       // consumed 15 samples per branch, including its three large paper faces.
       for (let sample = 0; sample < (mobile ? 7 : 10) * 15; sample++) rand();
       const canopy = random(Math.imul(Math.round(x * 10), 73856093) ^ Math.imul(Math.round(z * 10), 19349663) ^ Math.round(height * 100));
-      const crownScale = city === 'taipei' ? Math.max(.72, Math.min(1.3, height / 12)) : Math.max(.45, Math.min(inGround ? 1.3 : 1.0, height / 12, crownRoom / 5.8));
+      const crownScale = Math.min(inGround ? 1.3 : 1, height / 11, crownRoom / 6.4);
       const broad = ['banyan', 'oak', 'plane'].includes(street.trees), gum = street.trees === 'gum';
       for (let branch = 0; branch < (mobile ? 5 : 7); branch++) {
         const angle = branch / (mobile ? 5 : 7) * TAU + canopy() * .75, radius = (.9 + canopy() * 1.6) * crownScale * (broad ? 1.18 : .94);
         const xx = Math.cos(angle) * radius, zz = Math.sin(angle) * radius, y = height * (.63 + canopy() * .24);
         beam([0, height * .43, 0], [xx, y - .25, zz], .15, bark);
-        for (let card = 0; card < (mobile ? 6 : 8); card++) {
-          const width = (1.45 + canopy() * .8) * crownScale * (gum ? .8 : 1), h = (1.3 + canopy() * .85) * crownScale * (gum ? 1.18 : 1);
-          const geometry = new THREE.PlaneGeometry(width, h), p = geometry.attributes.position, normals = geometry.attributes.normal, colors = [];
-          const tone = .66 + canopy() * .58;
+        for (let card = 0; card < (mobile ? 4 : 7); card++) {
+          const width = (1.96 + canopy() * .54) * crownScale * (gum ? .8 : 1), h = Math.min(3.15, (1.72 + canopy() * .75) * crownScale * (gum ? 1.18 : 1));
+          const geometry = spray(width, h, broad || canopy() > .52 ? 1 : 0), p = geometry.attributes.position, normals = geometry.attributes.normal, colors = [];
+          const tone = .79 + canopy() * .47;
           for (let vertex = 0; vertex < p.count; vertex++) {
             // Small non-coplanar leaf clusters have depth; curved normals avoid
             // lighting an entire spherical paper segment as one bright panel.
@@ -813,7 +856,8 @@ export function addCityScenery({ scene, track, mobile = false, groundHeight, gro
           if ((index + bay) % 4 === 0) {
             box(bayWidth - .45, 2.8, .08, steel, xx, 1.7, -d / 2 + 2.89);
             for (let rib = .35; rib < 3.02; rib += .18) box(bayWidth - .48, .022, .08, charcoal, xx, rib, -d / 2 + 2.83);
-          } else panel(bayWidth - .45, 2.8, taipeiStorefront, xx, 1.7, -d / 2 + 2.93, Math.PI);
+          } else if (display) shopWindow(bayWidth - .45, 2.8, xx, 1.7, -d / 2 + 2.93, index + bay);
+          else panel(bayWidth - .45, 2.8, taipeiStorefront, xx, 1.7, -d / 2 + 2.93, Math.PI);
           for (const edge of [-1, 1]) box(.12, 2.9, .18, steel, xx + edge * (bayWidth - .45) / 2, 1.72, -d / 2 + 2.81);
           box(.07, 2.75, .15, steel, xx + bayWidth * .13, 1.73, -d / 2 + 2.8);
           box(.08, .6, .12, steel, xx + bayWidth * .13 - .17, 1.35, -d / 2 + 2.65);
@@ -829,7 +873,8 @@ export function addCityScenery({ scene, track, mobile = false, groundHeight, gro
           const sideBays = Math.max(2, Math.round((d - 3) / 5));
           for (let bay = 0; bay < sideBays; bay++) {
             const zz = -d / 2 + 3.7 + (bay + .5) * (d - 3.4) / sideBays;
-            panel((d - 3.4) / sideBays - .32, 2.8, taipeiStorefront, wrapSide * (w / 2 - 2.91), 1.7, zz, wrapSide * Math.PI / 2);
+            if (display) shopWindow((d - 3.4) / sideBays - .32, 2.8, wrapSide * (w / 2 - 2.91), 1.7, zz, index + bay, wrapSide * Math.PI / 2);
+            else panel((d - 3.4) / sideBays - .32, 2.8, taipeiStorefront, wrapSide * (w / 2 - 2.91), 1.7, zz, wrapSide * Math.PI / 2);
             panel((d - 3.4) / sideBays - .28, .65, shopSigns[(index + bay + 2) % shopSigns.length], wrapSide * (w / 2 + 2.63), 3.64, zz, wrapSide * Math.PI / 2);
             box(.46, 4.0, .47, stone, wrapSide * (w / 2 + 2.42), 2.0, zz + (d - 3.4) / sideBays / 2);
           }
@@ -864,9 +909,13 @@ export function addCityScenery({ scene, track, mobile = false, groundHeight, gro
       } else if (heritageStorefront) {
         const bays = Math.max(city === 'warwick' ? 1 : 2, Math.round(w / (city === 'london' ? 6.2 : city === 'warwick' ? 5.3 : 5.1))), bayWidth = w / bays;
         for (let bay = 0; bay < bays; bay++) {
-          const xx = -w / 2 + (bay + .5) * bayWidth, variant = (index + bay) % 4, geo = new THREE.PlaneGeometry(bayWidth - .35, 2.8), uv = geo.attributes.uv;
-          for (let v = 0; v < uv.count; v++) uv.setX(v, (variant + uv.getX(v)) / 4);
-          bake(geo, heritageStorefront, xx, 1.72, -d / 2 + 1.04, 0, Math.PI);
+          const xx = -w / 2 + (bay + .5) * bayWidth, variant = (index + bay) % 4;
+          if (display) shopWindow(bayWidth - .35, 2.8, xx, 1.72, -d / 2 + 1.04, variant);
+          else {
+            const geo = new THREE.PlaneGeometry(bayWidth - .35, 2.8), uv = geo.attributes.uv;
+            for (let v = 0; v < uv.count; v++) uv.setX(v, (variant + uv.getX(v)) / 4);
+            bake(geo, heritageStorefront, xx, 1.72, -d / 2 + 1.04, 0, Math.PI);
+          }
           panel(bayWidth - .35, .52, shopSigns[variant], xx, 3.34, -d / 2 + .89, Math.PI);
           for (const edge of [-1, 1]) box(.16, 3.75, 1.18, stone, xx + edge * bayWidth / 2, 1.87, -d / 2 + .52);
           box(bayWidth + .14, .24, 1.34, stone, xx, 3.77, -d / 2 + .46);
@@ -897,7 +946,8 @@ export function addCityScenery({ scene, track, mobile = false, groundHeight, gro
       }
       for (let i = -Math.floor(w / 9) / 2; i <= Math.floor(w / 9) / 2; i++) {
         const xx = i * 7.7, inset = ['london', 'sydney', 'kualalumpur', 'goldcoast', 'melbourne', 'newyork', 'vancouver'].includes(city) && !roundedKL ? 1.02 : -.06;
-        box(Math.min(5.8, w - 1), 2.7, .09, darkGlass, xx, 1.6, -d / 2 + inset);
+        if (display) shopWindow(Math.min(5.8, w - 1), 2.7, xx, 1.6, -d / 2 + inset - .05, index + Math.round(i + w / 9));
+        else box(Math.min(5.8, w - 1), 2.7, .09, darkGlass, xx, 1.6, -d / 2 + inset);
         for (const edge of [-1, 1]) box(.10, 2.8, .16, city === 'london' ? charcoal : steel, xx + edge * Math.min(5.8, w - 1) / 2, 1.6, -d / 2 + inset - .06);
         box(.09, 2.8, .16, steel, xx + .63, 1.6, -d / 2 + inset - .06);
         box(.08, .45, .12, steel, xx + .79, 1.3, -d / 2 + inset - .14);
@@ -1139,7 +1189,15 @@ export function addCityScenery({ scene, track, mobile = false, groundHeight, gro
     const p = track.sample(s), q = track.sample(s + 8), from = new THREE.Vector3(p.x + p.nx * side * (track.wallOffset + 3.2), p.y - .05, p.z + p.nz * side * (track.wallOffset + 3.2));
     const to = new THREE.Vector3(q.x + q.nx * side * (track.wallOffset + 3.2), q.y - .05, q.z + q.nz * side * (track.wallOffset + 3.2));
     const dir = to.clone().sub(from), middle = to.add(from).multiplyScalar(.5);
-    frame.identity(); box(5.2, .3, dir.length() + .12, paving, middle.x, middle.y, middle.z, 0, Math.atan2(dir.x, dir.z));
+    const slab = new THREE.BoxGeometry(5.2, .3, dir.length() + .12, mobile ? 1 : 4, 1, 1), colors = [];
+    for (let i = 0; i < slab.attributes.position.count; i++) {
+      const t = .5 + side * slab.attributes.position.getX(i) / 5.2;
+      const ambient = .82 - .23 * t + .24 * Math.sin(Math.PI * t);
+      colors.push(ambient, ambient, ambient);
+    }
+    slab.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    slab.rotateX(-Math.atan2(dir.y, Math.hypot(dir.x, dir.z)));
+    frame.identity(); bake(slab, paving, middle.x, middle.y, middle.z, 0, Math.atan2(dir.x, dir.z), 0, true);
   }
   for (let s = 18, index = 0; s < track.length; s += city === 'hanoi' ? 37 : city === 'warwick' ? 53 : 45, index++) for (const side of [-1, 1]) {
     if (city === 'taipei' && taipeiJunctionAt(track, s, 4)) continue;

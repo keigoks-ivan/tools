@@ -190,6 +190,34 @@ export function addLandmarks({ scene, track, mobile = false, groundHeight, mater
     const boardMaterial = new THREE.MeshBasicMaterial({ map: signMap('CAPO AZZURRO', 'COASTAL MOTOR CLUB · PADDOCK') });
     bake(new THREE.PlaneGeometry(8, 1.3), boardMaterial, -6.19, 3.4, 11, 0, -Math.PI / 2);
     retainingWall(track.length * .16, 108, -1, track.wallOffset + 3.6, 1.45);
+    // The headland and beacon are visible beyond the first bend. A low
+    // footing continues down below the sea surface at the edge of the cliff.
+    setFrame(366, -28);
+    cylinder(6.8, 12, stone, 0, -6, 0, 0, 0, 0, 16);
+    bake(new THREE.CylinderGeometry(2.2, 4, 19, 24), plaster, 0, 9.35, 0, 0, 0, 0, true);
+    cylinder(2.98, .55, concrete, 0, 19, 0, 0, 0, 0, 24);
+    cylinder(1.86, 2.68, glass, 0, 20.6, 0, 0, 0, 0, 16);
+    bake(new THREE.ConeGeometry(2.37, 1.82, 16), tile[1], 0, 22.83, 0);
+    for (let i=0;i<16;i++) {
+      const a = i*Math.PI/8, x = Math.sin(a), z = Math.cos(a);
+      cylinder(.049, 1.16, steel, x*2.8, 19.83, z*2.8);
+      cylinder(.073, 2.75, dark, x*1.84, 20.6, z*1.84);
+      beam([x*2.8,20.36,z*2.8],[Math.sin(a+Math.PI/8)*2.8,20.36,Math.cos(a+Math.PI/8)*2.8],.095);
+    }
+    const sails = new THREE.MeshStandardMaterial({ color:'#f9f3df', side:THREE.DoubleSide, roughness:.84 });
+    for (let i=0;i<10;i++) {
+      frame.makeRotationY(.22+rand()*1.26).setPosition(-256-rand()*175, -.7, -154+i*53+Math.sin(i*4)*24);
+      const w = 1.05+rand()*1.25, h = w*(i%2 ? 9.7 : 8.1);
+      const hull = new THREE.SphereGeometry(1,12,6);
+      hull.scale(w,.96,w*3.8); bake(hull, i%3 ? trim : glass, 0, .32, 0);
+      box(w*1.36,.91,w*2.9,plaster,0,1.32,-.45);
+      cylinder(.089,h,trim,0,h*.5,0); beam([0,2.5,0],[0,2.5,-w*2.9],.12);
+      for (const side of [-1,1]) {
+        const sail = new THREE.BufferGeometry(), reach = w*(side<0 ? 3 : 2.25);
+        sail.setAttribute('position',new THREE.Float32BufferAttribute([0,2.6,0, 0,side<0 ? h-.2 : h*.79,0, 0,2.6,side*reach, .44,h*.32,side*reach*.35],3));
+        sail.setIndex([0,1,3,1,2,3,2,0,3]); sail.computeVertexNormals(); bake(sail,sails,0,0,0);
+      }
+    }
     for (let position = -250; position < 250; position += 47) {
       const z = position + (rand() - .5) * 15, x = -223 + Math.sin(z * .017) * 7, nearest = track.nearest(x, z);
       if (nearest.distance < track.wallOffset + 12) continue;
@@ -229,6 +257,39 @@ export function addLandmarks({ scene, track, mobile = false, groundHeight, mater
     bake(new THREE.PlaneGeometry(8.4, 1.2), boardMaterial, -10.02, 4.8, 9, 0, -Math.PI / 2);
     for (const z of [4, 11]) { box(.95, 1.7, .65, trim, -7.8, .85, z); box(.04, .4, .46, dark, -8.29, 1.22, z); cylinder(.2, 1.3, steel, -5.8, .65, z + 3); }
     cylinder(1.25, 4.4, steel, 12, 2.4, 19); box(3.3, .2, 3.2, steel, 12, 4.7, 19);
+    // Follow the road with jointed sandstone faces and eroded ledges. Each
+    // buried base uses local terrain height, keeping the skyline uneven.
+    const strata = surface(materials.rock, '#ffffff', { vertexColors:true, side:THREE.DoubleSide });
+    const beds = [[0,8],[.18,4],[.25,6],[.29,4],[.44,7],[.56,8],[.585,6],[.66,8],[.8,10],[.85,9],[.96,12],[1,14],[.73,22],[.24,32],[0,40]];
+    frame.identity();
+    for (const [fraction,side,length,peak] of [[.014,-1,178,36],[.068,1,116,27],[.238,-1,167,49],[.365,1,102,30],[.555,-1,184,50],[.68,1,125,34],[.84,-1,180,43]]) {
+      const count = Math.ceil(length/(mobile ? 5 : 3)), positions = [], uv = [], colors = [], faces = [];
+      for (let j=0;j<=count;j++) {
+        const t = j/count, p = track.sample(track.length*fraction+t*length);
+        const shelf = Math.floor(t*8);
+        const ridge = peak*(.69+.16*Math.sin(shelf*2.3)+rand()*.05)*Math.pow(Math.sin(t*Math.PI),.24);
+        const crack = 1.8*Math.sin(j*1.43)+rand()*2.1;
+        const foot = side*(track.wallOffset+9);
+        const base = groundHeight(p.x+p.nx*foot,p.z+p.nz*foot)-4;
+        for (let k=0;k<beds.length;k++) {
+          const [level,setback] = beds[k], distance = side*(track.wallOffset+setback+crack+1.3+rand()*1.2);
+          const x = p.x+p.nx*distance, z = p.z+p.nz*distance;
+          const y = level ? base+level*(ridge+5)+rand()*.47 : groundHeight(x,z)-4;
+          positions.push(x,y,z); uv.push(t*length/2.4,y/2.6);
+          const shade = (k===2 || k===6 || k===9 ? .5 : .79)+rand()*.21;
+          colors.push(.84*shade,.33*shade,.14*shade);
+          if (j && k) {
+            const a = positions.length/3-1, b = a-beds.length;
+            faces.push(a,b,b-1,b-1,a-1,a);
+          }
+        }
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+      geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+      geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+      geo.setIndex(faces); geo.computeVertexNormals(); bake(geo,strata,0,0,0);
+    }
     for (const [fraction, side] of [[.24, 1], [.42, -1], [.56, 1], [.7, -1], [.89, 1]]) {
       const count = mobile ? 4 : 6;
       for (let j = 0; j < count; j++) {
