@@ -32,14 +32,24 @@ export function buildNightTrain(scene,M,solid,mats){
   const group=new THREE.Group(),cab=new THREE.Group(),passengers=new THREE.Group();
   group.name='零・夜間救援線';cab.name='救援保線車';
   group.visible=false;scene.add(group);group.add(cab,passengers);
-  let made=false,open=0,gate,slab,indicator,door,controls,throttleHandle;
+  let made=false,open=0,gate,slab,indicator,door,controls,throttleHandle,feeders;
   const crew=[];
   let lastUpdate=0,boarding=0;
   function light(x,z,c,d=10,i=34) {
     const l={p:V(x,y+3.36,z),c,i,d};
     M.lights.push(l);return l;
   }
-  for(const [x,z] of [[-57,-69],[-80,-74],[-103,-76],[-108,-87],[-105,-96],[-18,-96],[74,-96],[75,-82],[58,-84],[34,-84],[7,-87],[-11,-89],[-23,-89],[-45,-83]])light(x,z,0x99d9ea,16,42);
+  const west=[];
+  for(const [x,z] of [[-57,-69],[-80,-74],[-103,-76],[-108,-87],[-105,-96],[-18,-96],[74,-96],[75,-82],[58,-84],[34,-84],[7,-87],[-11,-89],[-23,-89],[-45,-83]]){
+    const l=light(x,z,0x99d9ea,16,42);if(x<=-103)west.push(l);
+  }
+  // 西站分區供電。未送電時保留橘色緊急照明，直達二章的舊存檔也會復電。
+  const live=s=>!!(s.reliefLight||s.railSupply||s.train||s.railExit);
+  function supply(state){
+    const on=live(state);
+    if(feeders)feeders.visible=on;
+    for(const l of west){l.c=on?0x99d9ea:0xffaa64;l.i=on?54:32;}
+  }
   const mobile=light(start,track,0xffd4a3,10,29);
   for(const [x,a,b] of stairs) {
     solid.add({x0:x-1.15,x1:x+1.15,y0:y,y1:0,z0:a,z1:b,ramp:{axis:'z',dir:1},mat:'concrete'});
@@ -49,6 +59,7 @@ export function buildNightTrain(scene,M,solid,mats){
     }
   }
   function position(state){
+    supply(state);
     const loc=state.train?.x??start;
     cab.position.set(loc,y,track);mobile.p.x=loc+1;
     if(throttleHandle)throttleHandle.rotation.z=.42-(state.train?.speed||0)*.067;
@@ -68,7 +79,7 @@ export function buildNightTrain(scene,M,solid,mats){
   }
   function prepare(G){
     if(!made){
-      ({gate,slab,indicator,door,controls,throttleHandle}=stationModel(group,cab,mats,solid,panels));
+      ({gate,slab,indicator,door,controls,throttleHandle,feeders}=stationModel(group,cab,mats,solid,panels));
       setGate(open);
       made=true;
       position(G.journeyState);
@@ -160,6 +171,7 @@ export function buildNightTrain(scene,M,solid,mats){
       p.y<4&&p.z< -49&&p.z> -89&&p.x> -71&&p.x< -33;
     if(!group.visible)return;
     prepare(G);
+    if(feeders.visible!==live(s))supply(s);
     if(s.railExit&&open<1)setGate(Math.min(1,open+dt*1.3));
     passengers.visible=!!boarding||(!s.trainRescue&&Math.abs(p.x-stop)<48);
     if(passengers.visible&&(lastUpdate+=dt)>=1/24){
@@ -387,6 +399,31 @@ function stationModel(group,cab,mats,solid,panels){
   });
   b.block('metal',-26.24,-25.64,y+3.5,-.32,-92,-86,base);
   const slab=solid.add({x0:-26,x1:-25.8,y0:y,y1:y+3.45,z0:-92,z1:-86,mat:'metal'});
+  // 車站配電列。三組母線各自連到控制箱，開通後，地面的導引線延伸至駕駛門。
+  for(let i=0;i<3;i++){
+    const z=-88.04-i*.66;
+    b.block('metal',-110.71,-109.91,y,y+2.1,z-.319,z+.319,base);
+    paint(-109.88,y+1.32,z,.053,1.18,.54,ink);
+    paint(-109.84,y+1.69,z,.052,.23,.39,ivory);
+    paint(-109.8,y+1.69,z-.055,.059,.14,.025,ink);
+    for(let j=0;j<5;j++)paint(-109.87,y+.23+j*.062,z,.085,.036,.43,ink);
+    for(let j=0;j<3;j++)paint(-109.84,y+.89+j*.11,z,.064,.056,.38,blue);
+    paint(-110.3,y+2.95,z,.1,1.72,.09,ivory);
+    paint(-110.17,y+3.82-.13*i,z,.35,.087,.09,gold);
+    paint(-109.8,y+3.1,z,.099,1.43,.12,ink);
+  }
+  paint(-110.3,y+3.95,-89,.49,.34,5.47,ink);
+  const feeders=part(group,0,y,0,(_,l)=>{
+    for(let i=0;i<3;i++){
+      const z=-88.04-i*.66;
+      l(-109.8,1.425,z,.059,.089,.39,green);
+      l(-109.8,1.01,z,.059,.047,.34,amber);
+      l(-109.73,3.1,z,.048,1.31,.077,[.34,.71,.83]);
+    }
+    for(let i=0;i<13;i++)l(-106.34,.018,-87-i*.8,.107,.008,.53,green);
+    for(let i=0;i<6;i++)l(-106.34+i*.8,.018,-97.4,.53,.008,.107,green);
+    for(let i=0;i<3;i++)l(-102,.018,-97.97-i*.42,.094,.008,.32,green);
+  });
   const controls={};
   for(const [key,x,z] of [['railSupply',-110.3,-87],['railExit',-23,-90.3]]){
     const t=key==='railSupply'?Math.PI/2:0;
@@ -445,7 +482,7 @@ function stationModel(group,cab,mats,solid,panels){
   const R=Math.PI/2;
   const stations=[
     ['← 西改札口　　のりば',-60,-76.12,2.88,0],['券売機　　きっぷ',-91,-75.52,3.06,0],
-    ['保線区　　関係者以外立入禁止',-110.8,-87,2.83,R,'#f39a4b'],
+    ['保線区　　関係者以外立入禁止',-109.61,-87,2.83,R,'#f39a4b'],
     ['１　救援列車　　東口方面',-102,-98.27,3.27,0],
     ['停止位置　　救援ホーム',-18,-96.94,2.52,Math.PI,'#ffac24'],
     ['避難所　　東口へ →',74,-77.35,2.87,Math.PI],
@@ -461,5 +498,5 @@ function stationModel(group,cab,mats,solid,panels){
   }
   signs(group,stations);
   bake(b,group);
-  return {gate,slab,indicator,door,controls,throttleHandle};
+  return {gate,slab,indicator,door,controls,throttleHandle,feeders};
 }

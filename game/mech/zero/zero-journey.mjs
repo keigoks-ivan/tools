@@ -307,7 +307,60 @@ function bridge(root,mats,solid) {
   return {set,span};
 }
 
+// 接合前折在導軌外側，平台抵達橋面時連桿展開。兩側共用幾何，離開升降井後停止更新。
+function dockingArms(root,mats,solid){
+  const base=new THREE.Group();base.name='zero-維修橋雙臂';root.add(base);
+  const steel=[.8,.89,1.06],oil=[.11,.16,.18],orange=[1.39,.46,.075];
+  const cast=(b,x,y,z,r,l,axis,color,segments=12)=>{
+    const geo=new THREE.CylinderGeometry(r,r,l,segments,1,false);
+    if(axis==='x')geo.rotateZ(Math.PI/2);
+    else if(axis==='z')geo.rotateX(Math.PI/2);
+    b.mesh('painted',geo,x,y,z,0,{tint:color,shade:1.3});geo.dispose();
+  };
+  const link=(parent,len,r,outer)=>assembly(parent,mats,solid,outer?'檢修腕':'液壓肩',b=>{
+    cast(b,0,0,0,r,.42,'z',oil,16);
+    for(const s of [-1,1]){
+      cast(b,0,0,.217*s,r*.81,.043,'z',steel);
+      cast(b,0,0,.25*s,r*.48,.036,'z',orange,8);
+      cast(b,len*.52,0,s*.098,.061,len*.87,'x',steel,8);
+      cast(b,len*.35,0,s*.098,.083,len*.47,'x',oil,8);
+    }
+    b.deco('painted',len*.14,len*.57,-.14,.14,-.171,.171,{tint:outer?steel:orange});
+    for(let j=0;j<4;j++){
+      const x=len*(.18+.069*j);
+      b.deco('painted',x,x+.03,-.096,.096,-.178,.178,{tint:oil,skip:'nx px ny py'});
+    }
+    if(outer){
+      cast(b,len,0,0,.145,.31,'z',steel);
+      b.deco('lamp',len-.074,len+.074,-.048,.048,-.16,.16,{tint:cyan});
+    }
+  });
+  const m=assembly(base,mats,solid,'接合支座',b=>{
+    b.deco('painted',-.37,.37,-1.42,-.91,-.45,.45,{tint:oil});
+    cast(b,0,-.54,0,.27,.94,'y',steel);
+    for(let i=0;i<3;i++)cast(b,0,-.87+i*.21,0,.288,.055,'y',oil);
+    b.deco('lamp',-.39,.39,-1.13,-1.07,-.46,.46,{tint:amber});
+  });
+  m.position.set(18.73,topY+1.14,86.61);
+  const shoulder=link(m,1.45,.27,false),elbow=link(shoulder,1.21,.211,true);
+  elbow.position.x=1.45;
+  const other=m.clone();other.position.z=83.39;base.add(other);
+  const twin=other.getObjectByName(shoulder.name),joint=other.getObjectByName(elbow.name);
+  const update=t=>{
+    const a=ease(clamp((t-.51)/.49));
+    shoulder.rotation.z=twin.rotation.z=1.14+1.48*a;
+    elbow.rotation.z=joint.rotation.z=2.78-1.59*a;
+  };
+  return {update,base};
+}
+
 function elevator(root,mats,solid) {
+  let arms,level=0;
+  function nearby(p){
+    const visible=Math.abs(p.x-18)<25&&Math.abs(p.z-85)<18&&p.y>1;
+    if(visible&&!arms){arms=dockingArms(root,mats,solid);arms.update(level);}
+    if(arms)arms.base.visible=visible;
+  }
   const deck=assembly(root,mats,solid,'升降台',b=>{
     b.deco('metal',-1.3,1.3,-.2,0,-1.31,1.31);
     for(const s of [-1,1]) {
@@ -323,8 +376,9 @@ function elevator(root,mats,solid) {
   const set=t=>{
     floor.y1=7+ease(t)*(topY-7);floor.y0=floor.y1-.2;
     deck.position.set(16.5,floor.y1,85);
+    level=t;arms?.update(t);
   };
-  return {set,deck};
+  return {set,deck,nearby};
 }
 
 function kitanoWatch(G) {
@@ -361,12 +415,12 @@ export function buildZeroJourney(scene,M,b,P,solid,mats) {
   const northMotor=roller(root,mats,solid,'牽引機隔門',35.22,92,4,5.66,true,-6);
   const diversion=createDiversion(root,mats,solid);
   const pursuit=createPursuit(root,diversion);
-  const rescueLine=createRescueLine(root,mats,solid);
   const road=bridge(root,mats,solid);
   const lift=elevator(root,mats,solid);
   const rescue=responseVehicle(root,mats,solid);
   const clinic=triageDesk(root,mats,solid);
   const convoy=rescue.clone();root.add(convoy);
+  const rescueLine=createRescueLine(root,mats,solid,[rescue,convoy]);
   const marketRoof=assembly(root,mats,solid,'崩塌雨篷',g=>{
     g.deco('painted',-4,4,0,.27,-2.3,0,{tint:[.34,.42,.48]});
     for(let i=0;i<13;i++)g.deco('metal',-4,4,-.06,.05,-2.25+i*.17,-2.2+i*.17);
@@ -576,7 +630,7 @@ export function buildZeroJourney(scene,M,b,P,solid,mats) {
   function update(dt,G,n,done) {
     if(chapter!==n)enter(n,done,G);
     const s=G.journeyState,p=G.player;
-    lower.tick(p.pos,s,dt); workshop.tick(p.pos);train.tick(G,dt);
+    lower.tick(p.pos,s,dt); workshop.tick(p.pos,s,dt);train.tick(G,dt);
     elapsed+=dt;
     for(const door of doors)door.tick(dt);
     for(const l of levers){
@@ -590,8 +644,8 @@ export function buildZeroJourney(scene,M,b,P,solid,mats) {
       if(landing&&!done.has('A')&&p.pos.distanceToSquared(workshopFire)<22*22&&Math.floor(elapsed*7)!==Math.floor((elapsed-dt)*7)) {
         G.fx.flash?.(workshopFire,0xff7428,58+26*Math.sin(elapsed*41),10,.28);
         G.fx.flare?.(workshopFire,new THREE.Color(3,.51,.04),.59,.28,.6);
-        G.fx.spray?.(workshopFire,V(0,1,0),3);
-        G.fx.puff?.(workshopFire,[.32,.26,.22],.49);
+        G.fx.spray?.(workshopFire,V(0,1,0),s.reliefVented?1:3);
+        G.fx.puff?.(workshopFire,[.32,.26,.22],s.reliefVented?.12:.49);
       }
       if(done.has('B2')&&marketT<3) {
         if(!marketT)mech(G,'market');
@@ -643,6 +697,7 @@ export function buildZeroJourney(scene,M,b,P,solid,mats) {
       if(done.has('J1')&&!done.has('E')&&!p.dead&&!pursuit.active)pursuit.start(G,done.has('J4'));
       pursuit.update(G,dt,done);diversion.tick(G,dt);
     } else if(n===5) {
+      lift.nearby(p.pos);
       rescueLine.update(dt,G,done);
       if(done.has('G3')&&!away) {
         away=true;if(s.engineer||s.coupler||done.has('G4'))M.items.panel2.h.install();

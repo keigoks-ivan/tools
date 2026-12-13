@@ -12,9 +12,15 @@ export function createFootOperation(E, G, input) {
   let index = 0, hold = 0, route, selected, preview;
   const resume = state.trail;
   if (resume?.id === E.id && Number.isInteger(resume.next) && resume.next>0 && resume.next<steps.length && steps[resume.next-1].checkpoint) index=resume.next;
+  const target=G.equipment?.workIndex(state,E.id,steps)??-1;
+  if(target>=0)index=target;
   const task = { time: 0, get index() { return index; }, get point() { return steps[index]?.at; } };
   const touch = input.touch?.on;
   function advance(step) {
+    if(G.equipment?.begin(E,step,selected,choice=>{selected=choice;commit(step);}))return;
+    commit(step);
+  }
+  function commit(step) {
     if (step.event==='radio'||step.event==='record') G.audio.radio('in');
     else if (step.use) G.audio.door(v(step.at));
     if (step.event) journey.act(step.event, G);
@@ -32,12 +38,17 @@ export function createFootOperation(E, G, input) {
     get status() {
       const step=steps[index];
       if(!step||step.fork&&G.ground.occupied)return '';
+      if(step.rescue&&state.ambulance)return '救護車已出發，穿過地下停車場前往西梯';
       return step.spur&&state[step.spur.id]?step.spur.after:step.label;
     },
     update(dt) {
       task.time += dt;
       const p = G.player.pos, step = steps[index];
       if (!step || G.player.dead) return;
+      if(state.work?.encounter===E.id&&index===target){
+        advance(step);
+        return;
+      }
       if (step.fork) {
         const side = p.z > -40 ? 'arcade' : p.z < -43.4 ? 'factory' : 'vehicle';
         if (preview !== side || !G.hud.obj) {
@@ -83,7 +94,7 @@ export function createFootOperation(E, G, input) {
       }
       if (G.scout?.active) return;
       if(step.event==='diversion'&&state.diverted){advance(step);return;}
-      if (step.rescue) {
+      if (step.rescue&&!state.ambulance) {
         const van=[-17,39.8,-4.2];
         G.hud.pins.push({p:v(van,1.3),h:.4});
         if (inside(p,van,1.55)) {

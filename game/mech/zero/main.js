@@ -259,6 +259,18 @@ window.__G = G; window.__S = S;   // 測試用
 const bootPanel = campaign ? null : await import('./first-ignition.mjs');
 const footOps = campaign ? await import('../lastline/foot-ops.js') : await import('./zero-ops.mjs');
 const journey = demo ? null : map.journey;
+let watch,timing;
+if(!campaign){
+  const [{createConsole},early,hill,hangar,log]=await Promise.all([
+    import('./field-console.mjs'),import('./relief-ops.mjs'),import('./trace-ops.mjs'),import('./hangar-ops.mjs'),import('./watch-log.mjs')
+  ]);
+  watch=log.watchLog(()=>readSave('playtime'),data=>writeSave('playtime',data));
+  timing=log.logPanel;
+  for(const e of ['keydown','pointerdown','pointermove','wheel'])addEventListener(e,watch.action,{passive:true,capture:true});
+  addEventListener('pagehide',watch.suspend);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)watch.suspend();});
+  G.equipment=createConsole(G,input,[...early.stations,...hill.stations,...hangar.stations],{pause,playing:()=>state==='play'});
+}
 const weather = demo ? null : footWeather({ world, scene, fx, solid, campaign });
 const rescuedCrew=[];
 // 測試用：看目前章節、已清的段落
@@ -1013,7 +1025,7 @@ function respawn() {
   if (alarmOn) { alarmOn = false; audio.alarm(false); }
   G.playing = true; stage = 'play';
   // 從標題讀取由 begin 取得滑鼠，避免同一按鍵連續請求兩次。
-  if (state === 'play' && !input.touch.on) input.lock();
+  if (state === 'play' && !input.touch.on && !G.journeyState.work) input.lock();
 }
 
 // ---------------------------------------------------------------- 最後一幕：登上蒼焰
@@ -1070,7 +1082,7 @@ function updateFinale(dt,controls) {
     if(step==='launch'&&!F.go) {
       F.go=true;
       store.set('ch',S.CHAPTERS.length);
-      writeSave('checkpoint',{chapter:S.CHAPTERS.length});
+      writeSave('checkpoint',{chapter:S.CHAPTERS.length,sortieAid:G.journeyState.sortieAid});
       touchUI.classList.remove('boarding');
       input.reset();
       hero.root.visible=true;
@@ -1262,7 +1274,10 @@ $('resume').addEventListener('click', resume);
 $('quit').addEventListener('click', toTitle);
 $('menu').addEventListener('click', toTitle);
 $('cont').addEventListener('click', respawn);
-input.onLockChange = (locked) => { if (!locked && state === 'play' && (stage === 'play' || M6) && !input.touch.on && !finale && !M6?.holdsInput) pause(); };
+input.onLockChange = (locked) => {
+  if (G.equipment?.active) { if (locked) input.unlock(); return; }
+  if (!locked && state === 'play' && (stage === 'play' || M6) && !input.touch.on && !finale && !M6?.holdsInput) pause();
+};
 const touchUI = $('touch');
 $('touchPause').onpointerdown = (e) => {
   e.preventDefault();
@@ -1298,6 +1313,7 @@ function intro(then) {
   tm = setTimeout(next, 500);
 }
 function begin(n, replayBreakout = false) {
+  watch?.start(resumeSave,performance.now());
   frameTitle(camera, false);
   n = clamp(Math.floor(n) || 1, 1, S.CHAPTERS.length);
   chapter = n;
@@ -1347,20 +1363,26 @@ function begin(n, replayBreakout = false) {
   }
   state = 'play'; stage = 'play'; G.playing = true;
   input.enabled = true;
-  if (!input.touch.on) input.lock();
+  if (!input.touch.on && !G.journeyState.work) input.lock();
   touchUI.style.display = input.touch.on ? 'block' : 'none';
   $('fade').style.opacity = 0;
 }
 function pause() {
   if (state !== 'play') return;
+  if(watch?.rows){
+    watch.suspend();$('watchLog').textContent=timing(watch,chapter);
+    if(G.equipment.active){G.equipment.suspend();$('fieldOpen').hidden=true;}
+  }
   state = 'paused'; M6?.setPaused?.(true); $('pause').style.display = 'flex'; audio.setPaused(true); input.reset();
 }
 function resume() {
   $('pause').style.display = 'none'; M6?.setPaused?.(false); audio.setPaused(false);
-  if (!input.touch.on && !M6?.holdsInput) input.lock();
+  if(G.equipment?.active)$('fieldOpen').hidden=false;
+  else if (!input.touch.on && !M6?.holdsInput) input.lock();
   state = 'play'; clock.getDelta();
 }
 function toTitle() {
+  G.equipment?.hide();watch?.flush();
   touchUI.classList.remove('boarding','rail');
   $('tLock').textContent='互動';G.railInput=null;
   journey?.hide(); weather?.hide();
@@ -1391,6 +1413,16 @@ function frame(now = performance.now()) {
   if (!frameGate.ready(now, state === 'title' ? 30 : FPS)) return;
   const dt = Math.min(0.05, clock.getDelta());
   if (state === 'paused') { input.endFrame(); return; }
+  if(watch&&state==='play'){
+    const active=G.equipment.active;
+    const rescue=stage==='mech'?M6?.rescue?.active:active?.ch===4||G.railInput;
+    const combat=stage==='mech'?M6?.combat?.phase==='fight':hud.inCombat;
+    const kind=stage==='dead'||(stage==='mech'&&!M6)?null:rescue?'rescue':active||finale?'operation':combat?'combat':'travel';
+    watch.tick(now,chapter,kind,input.keys.size>0);
+    if(active){
+      G.equipment.tick(dt);input.endFrame();return;
+    }
+  }
   G.t += dt;
   titleLighting.set(state === 'title');
   if (titlePilot) titlePilot.root.visible = state === 'title';
@@ -1494,7 +1526,7 @@ function frame(now = performance.now()) {
   if (stage === 'play' && !finale) {
     if(!G.ground.occupied){updateEncounters();updateHatch(dt);updateMissions(dt);updatePickup();updateLoot();G.field.update(input);journey?.assist?.(dt,G,input,done);}
     else hud.prompt=null;
-    if (!demo&&!finale) G.ground.update(dt,chapter,done);
+    if (!demo&&!finale&&!G.equipment?.active) G.ground.update(dt,chapter,done);
     if(inCab)G.ground.shortcuts.hidden=true;
     if (input.touch.on && hud.prompt) hud.prompt = hud.prompt.replace('按住 E','按住互動').replace('按 E','點互動');
   }   // updateHatch 每幀先清提示，任務的「按 E」要排在它後面

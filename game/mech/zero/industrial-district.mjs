@@ -21,7 +21,7 @@ function lamp(parent,x,y,z,w,h,d) {
   return (on,failed=false)=>m.material.color.setHex(on?0x35ffb0:failed?0xff3c21:0xffb42b);
 }
 function stripes(b,x,z,w,d,tint) {
-  b.deco('painted',x-w/2,x+w/2,.012,.02,z-d/2,z+d/2,{tint});
+  b.deco('painted',x-w/2,x+w/2,.012,.02,z-d/2,z+d/2,{tint,skip:'ny nx px nz pz'});
 }
 function foundry(root,mats) {
   const b=new Builder(mats), rig=group(root,'鋼捲吊架'), moving=new Builder(mats);
@@ -133,6 +133,74 @@ function grocery(root,mats) {
   return (s,lift)=>{door.position.y=lift;open(s.cashier);};
 }
 
+// 工班把最後一盤備品送回崗亭旁。貨叉、棧板與貨箱共用一個垂直座標。
+const forkX=3.68,forkZ=-45.87;
+function loadingBay(root,mats,b,signs) {
+  const lift=group(root,'荷役車・昇降台'),pallet=new Builder(mats);
+  const ink=[.039,.055,.064],steel=[.58,.66,.7],wood=[.73,.49,.29],ocher=[1.13,.38,.028];
+  const box=(B,x,y,z,w,h,d,tint)=>B.deco('painted',forkX+x-w/2,forkX+x+w/2,y-h/2,y+h/2,forkZ+z-d/2,forkZ+z+d/2,{tint});
+  const face=(...a)=>box(b,...a),pack=(...a)=>box(pallet,...a);
+  b.deco('void',forkX-1.95,forkX+1.08,.017,.022,forkZ-.58,forkZ+.58,{skip:'ny px nx pz nz'});
+  face(.04,.43,0,2.09,.37,1.03,ink);
+  face(.18,.74,0,1.85,.27,1.19,ocher);
+  face(.87,.95,0,.56,.32,1.15,gold);
+  for(let i=0;i<3;i++)face(1.162,.81+.087*i,0,.04,.044,.89,ink);
+  for(const side of [-1,1]){
+    for(const x of [-.63,.71]){
+      const tire=new THREE.CylinderGeometry(.325,.325,.24,10).rotateX(Math.PI/2);
+      b.mesh('painted',tire,forkX+x,.33,forkZ+.544*side,0,{tint:ink,shade:1});tire.dispose();
+      for(const [r,d,tint]of [[.181,.671,gold],[.097,.678,steel]]){
+        const g=new THREE.CircleGeometry(r,8).rotateY(side===1?0:Math.PI);
+        b.mesh('painted',g,forkX+x,.33,forkZ+d*side,0,{tint,shade:1});g.dispose();
+      }
+      face(x,1.5,.52*side,.07,1.47,.07,ink);
+    }
+    face(0,2.16,.54*side,1.5,.14,.08,ocher);
+    face(-1.02,1.21,.36*side,.14,2.28,.13,ink);
+    face(-1.12,1.21,.36*side,.06,2.28,.056,steel);
+    pack(-1.19,.44,.36*side,.09,.81,.096,steel);
+    pack(-1.69,.046,.36*side,1.1,.075,.096,steel);
+    pack(-1.73,.15,.418*side,1.07,.112,.085,wood);
+    pack(-1.73,.65,.34*side,.06,.96,.066,steel);
+  }
+  for(const z of [-.43,-.22,0,.22,.43])face(.03,2.18,z,1.43,.067,.11,ink);
+  face(-1.02,2.25,0,.18,.17,.85,ink);
+  b.deco('hazard',forkX-1.12,forkX-1.1,2.21,2.31,forkZ-.425,forkZ+.425);
+  face(.59,2.3,0,.19,.18,.21,ink);
+  const beacon=lamp(root,forkX+.59,2.44,forkZ,.14,.17,.15);
+  face(.23,1.11,0,.58,.49,.74,ink);
+  face(-.225,1.17,0,.2,.19,.27,steel);
+  for(let j=0;j<5;j++)pack(-2.15+j*.21,.235,0,.18,.058,1,wood);
+  for(let j=0;j<2;j++){
+    pack(-1.73,.47+j*.414,0,.921,.4,.917,j?green:[.21,.35,.46]);
+    pack(-2.198,.493+j*.414,0,.045,.25,.36,white);
+    for(const z of [-.3,.3])pack(-1.73,.47+j*.414,z,.95,.42,.057,ink);
+  }
+  // 主道與通往東庫的支線分別回報狀態，指向貨櫃背面的轉角。
+  b.deco('metal',10.08,10.51,2.8,3.85,-46.65,-43.39);
+  b.deco('void',10.03,10.1,3.01,3.51,-46.47,-43.57);
+  signs.push(['北区　貨物連絡線',10.042,3.66,-45.02,-Math.PI/2,3.03]);
+  const route=lamp(root,10.01,3.21,-45.02,.06,.19,1.86);
+  const runners=group(root,'東側車庫・誘導灯'),lamps=new Builder(mats);
+  const arrow=new THREE.PlaneGeometry(.1,.356).rotateX(-Math.PI/2);
+  for(const [a,d,z,h]of [[10.4,15.67,-41.42,-41.42],[15.91,15.91,-41.41,-46.26],[16.2,27,-46.44,-46.44],[27.54,27.54,-46.32,-41.12]]){
+    const dx=d-a,dz=h-z,length=Math.hypot(dx,dz),heading=Math.atan2(dx,dz);
+    for(let i=.35;i<length;i+=1.37){
+      for(const side of [-1,1]){
+        const x=a+(dx*i+side*dz*.11)/length,q=z+(dz*i-side*dx*.11)/length;
+        lamps.mesh('lamp',arrow,x,.041,q,heading-side*.67,{tint:[.04,.81,.51],shade:1});
+      }
+    }
+  }
+  arrow.dispose();
+  bake(lift,pallet);bake(runners,lamps);
+  return (s,level)=>{
+    lift.position.y=level;
+    beacon(s.reliefTow);route(s.reliefRail);
+    runners.visible=!!s.reliefRail;
+  };
+}
+
 function roadway(root,mats) {
   const b=new Builder(mats),lights=[],signs=[];
   // Two gaps stay open for north/south pedestrian traffic. The steel
@@ -170,8 +238,10 @@ function roadway(root,mats) {
     columns.deco('hazard',-1.79,-1.21,.68,.99,z-.32,z+.32);
     columns.deco('lamp',-1.8,-1.2,1.04,1.1,z-.32,z+.32,{tint:gold});
   }
+  const bay=loadingBay(root,mats,b,signs);
   signAtlas(root,signs);bake(root,b);bake(bollards,columns);
-  return (s,height)=>{
+  return (s,height,level)=>{
+    bay(s,level);
     bollards.position.y=height-1.14;
     lights[0](s.reader,s.missedLoop);lights[1](s.transit,s.missedLoop);
   };
@@ -182,9 +252,9 @@ export function createIndustrialDistrict(root,solid,mats) {
   function zone(name,build) {
     const g=group(root,name);zones.push(g);g.visible=false;
     let draw;
-    return (near,s,y)=>{
+    return (near,s,y,level)=>{
       g.visible=near;if(!near)return;
-      draw??=build(g,mats);draw(s,y);
+      draw??=build(g,mats);draw(s,y,level);
     };
   }
   const factory=zone('鋼捲工場',foundry),mall=zone('生鮮市場',grocery),street=zone('検問所',roadway);
@@ -198,13 +268,17 @@ export function createIndustrialDistrict(root,solid,mats) {
     obstacle(-31.98,-31.17,-10.7,-10.29),obstacle(-34,-31.16,-8.65,-8.33)];
   const rails=screens.map(([x0,x1,z])=>obstacle(x0,x1,z-.1,z+.1));
   const posts=obstacle(-1.79,-1.21,axis-2.32,axis+2.32);
-  let keeper,waypoint,lift,door,barrier,previous;
+  const truck=obstacle(forkX-1.12,forkX+1.16,forkZ-.66,forkZ+.66);
+  const freight=obstacle(forkX-2.26,forkX-1.12,forkZ-.51,forkZ+.51);
+  let keeper,waypoint,lift,door,barrier,previous,level;
   const raised=s=>s.cashier||s.reader&&!s.missedLoop;
   const escape=[[-32.6,-13.25],[-16.8,-13.25],[-16.6,-28]];
   function reset(G,done) {
     const s=G.journeyState;
     // Late saves from before the new side rooms may start east of the hoist.
     lift=s.hoist||done.has('D')?1.98:0;door=s.cashier?2:0;barrier=raised(s)?2.14:0;
+    level=s.reliefTow ? .09 : .82;
+    truck(0,2.23);
     previous=null;waypoint=s.cashier?escape.length:0;
     for(const side of sides)side(0,2.82);
     for(const rail of rails)rail(0,2.24);
@@ -280,10 +354,12 @@ export function createIndustrialDistrict(root,solid,mats) {
     // evacuee. Failed clearance lowers it again, freeing the old booth route.
     barrier=raised(s)?Math.min(2.14,barrier+dt*2.7):Math.max(0,barrier-dt*2.7);
     coil(.72+lift,2.07+lift);shutter(door,2.46);posts(0,barrier);
+    level=s.reliefTow?Math.max(.09,level-dt*.58):.82;
+    freight(0,level+1.09);
     const nearMarket=p.x>-44&&p.x<-10&&p.z>-39&&p.z<-5;
     factory(p.z<-43&&p.x>-42&&p.x<0,s,lift);
     mall(nearMarket,s,door);
-    street(p.z>-52&&p.z<-28&&p.x>-65&&p.x<26,s,barrier);
+    street(p.z>-52&&p.z<-28&&p.x>-65&&p.x<47,s,barrier,level);
     if(nearMarket&&waypoint<escape.length)updateKeeper(dt,G);
     else if(keeper)keeper.root.visible=false;
   }

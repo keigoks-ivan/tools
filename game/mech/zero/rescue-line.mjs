@@ -4,7 +4,7 @@ import { Builder } from './kit.js';
 import { Soldier } from './human.js';
 import { dressEvacuee } from './evacuee.mjs';
 import { signAtlas } from '../front-scenery.mjs';
-const cold=[.22,.75,1],gold=[1,.54,.048],ink=[.13,.2,.23];
+const cold=[.22,.75,1],gold=[1,.54,.048],ink=[.13,.2,.23],amberLight=[1.86,.82,.09];
 const V=(x,y,z)=>new THREE.Vector3(x,y,z);
 const smooth=t=>t*t*(3-2*t);
 const next=(k,dt)=>Math.min(1,k+dt*1.34);
@@ -24,9 +24,144 @@ function makeGroup(root,name){
   const g=new THREE.Group();g.name=name;root.add(g);return g;
 }
 function bake(g,b){for(const m of b.build(g))m.castShadow=false;}
-function prepare(parent,mats,solid,chapter) {
+// 沿用實際出發的兩輛救護車，燈條和接地陰影也隨車移動。
+function escortCars(mats,vehicles,anim,box,labels,root,attachments){
+  const ambulance=[1.65,.06,.026],ready=[.14,1.73,.75],medic=[.016,.36,.25];
+  for(const [i,v] of vehicles.entries()){
+    const marks=makeGroup(v,'接應車側窗'),lights=makeGroup(v,'接應車轉向燈');
+    const p=new Builder(mats),q=new Builder(mats);
+    for(const side of [-1,1]){
+      const x=side*1.205;
+      for(const z of [-2.49,-1.14]){
+        p.deco('painted',x-.02,x+.02,1.41,2.08,z,z+1.19,{tint:[.032,.076,.116]});
+        p.deco('painted',x-.018,x+.018,2.08,2.14,z,z+1.19,{tint:ink});
+      }
+      p.deco('painted',x-.022,x+.022,1.49,2.05,.53,.68,{tint:medic});
+      p.deco('painted',x-.022,x+.022,1.7,1.85,.33,.88,{tint:medic});
+      p.deco('painted',x-.018,x+.018,1.02,1.2,-2.67,1.12,{tint:ambulance});
+      p.deco('painted',x-.018,x+.018,.86,.96,-2.67,1.12,{tint:[.98,.91,.55]});
+      for(let j=0;j<5;j++){
+        const z=-2.6+.78*j;
+        q.deco('lamp',x-.025,x+.025,1.04,1.15,z,z+.3,{tint:i?cold:amberLight});
+      }
+      q.deco('lamp',x*.86-.12,x*.86+.12,.92,1.53,-3.033,-2.99,{tint:ambulance});
+      q.deco('lamp',x*.65-.1,x*.65+.1,2.64,2.81,.89,1.1,{tint:i?cold:ambulance});
+    }
+    p.deco('painted',-1.16,1.16,.016,.027,-2.68,2.61,{tint:[.031,.036,.041]});
+    bake(marks,p);bake(lights,q);attachments.push(marks,lights);
+    let t=0;
+    anim.push((s,dt,reset)=>{
+      t=reset?0:t+dt;
+      marks.visible=true;lights.visible=!!s.traceLanes&&((t+i*.21)%1.1<.41);
+    });
+  }
+  const lanes=makeGroup(root,'救護通道導向燈'),r=new Builder(mats);
+  for(let x=-34;x<4;x+=2.7){
+    for(const side of [-1,1]){
+      const bar=new THREE.BoxGeometry(.66,.012,.102).rotateY(side*.57);
+      r.mesh('lamp',bar,x,6.035,52.13+side*.17,0,{shade:1,tint:ready});bar.dispose();
+    }
+  }
+  bake(lanes,r);
+  // 分流閘旁的四個乘員標誌按實際接回人數點亮，指示燈共用一個繪製批次。
+  const seats=makeGroup(root,'救護員乘車記錄'),status=new Builder(mats);
+  for(const x of [-22.21,-20.14])box('metal',x-.042,x+.042,6.91,8.1,40.13,40.21);
+  box('painted',-22.36,-19.99,7.19,8.06,40.03,40.32,ink);
+  labels.push(['救急隊員　乗車確認',-21.18,7.91,40.33,0,2.26]);
+  for(let i=0;i<4;i++){
+    const x=-21.99+i*.54;
+    box('void',x-.225,x+.225,7.26,7.72,40.32,40.34);
+    const head=new THREE.CylinderGeometry(.076,.076,.028,10).rotateX(Math.PI/2);
+    status.mesh('lamp',head,x,7.587,40.36,0,{tint:ready,shade:1});head.dispose();
+    status.deco('lamp',x-.122,x+.122,7.3,7.472,40.34,40.37,{tint:ready});
+  }
+  bake(seats,status);
+  const geometry=seats.children[0].geometry,perSeat=geometry.attributes.position.count/4;
+  anim.push((s,dt,reset,done)=>{
+    lanes.visible=!!s.traceLanes&&!done.has('J4');
+    seats.visible=!!s.traceRiders;
+    geometry.setDrawRange(0,perSeat*Math.min(4,s.traceRiders||0));
+  });
+}
+
+function movingHoist(root,mats,box,anim){
+  const harness=makeGroup(root,'卸貨棚救援吊籃'),cables=makeGroup(root,'吊籃鋼纜'),rig=makeGroup(root,'吊車捲揚頭');
+  const bed=new Builder(mats),c=new Builder(mats),p=new Builder(mats);
+  for(const z of [23.09,24.15]){
+    box('metal',-1.86,5.92,2.93,3.24,z-.046,z+.046);
+    box('painted',-1.86,5.92,2.89,2.97,z-.105,z+.105,gold);
+  }
+  for(const side of [-1,1]){
+    const z=side*.53;
+    p.deco('painted',-.83,.83,2.647,2.89,z-.097,z+.097,{tint:ink});
+    p.deco('hazard',-.77,.77,2.68,2.81,z-.107,z+.107);
+    const axle=new THREE.CylinderGeometry(.14,.14,1.22,10).rotateX(Math.PI/2);
+    p.mesh('painted',axle,side*.57,2.714,0,0,{tint:gold,shade:1});axle.dispose();
+    for(const x of [-.57,.57]){
+      c.deco('metal',x-.013,x+.013,0,1,z-.013,z+.013);
+      bed.deco('painted',x-.036,x+.036,0,1.02,z-.036,z+.036,{tint:gold});
+    }
+    for(const y of [.41,.86,.99])bed.deco('painted',-.64,.64,y,y+.043,z-.029,z+.029,{tint:y===.99?gold:ink});
+    for(const y of [.86,.99])bed.deco('painted',side*.57-.032,side*.57+.032,y,y+.043,-.53,.53,{tint:gold});
+    for(let j=0;j<9;j++){
+      const x=-.53+.129*j;
+      bed.deco('painted',x,x+.012,.18,.85,z-.014,z+.014,{tint:ink});
+    }
+    bed.deco('painted',-.66,.66,.04,.2,z-.093,z+.093,{tint:gold});
+    bed.deco('lamp',-.27,.27,.098,.16,z-.104,z+.104,{tint:cold});
+  }
+  bed.deco('painted',-.65,.65,.02,.13,-.62,.62,{tint:ink});
+  bake(harness,bed);bake(cables,c);bake(rig,p);
+  let t=0;
+  anim.push((s,dt,reset)=>{
+    t=s.traceLift?(reset?1:Math.min(1,t+dt*.34)):0;
+    const x=3.0-3.57*smooth(Math.min(1,t*1.85)),y=1.544-1.54*smooth(Math.max(0,2*t-1));
+    rig.position.set(x,0,23.62);harness.position.set(x,y,23.62);
+    cables.position.set(x,y+1,23.62);cables.scale.y=1.712-y;
+  });
+}
+
+// 配重隨橋板向相反方向移動。兩側鋼纜端點取自橋板轉角，不另跑物理模擬。
+function balanceBridge(root,mats,box,leaf){
+  const weights=makeGroup(root,'跨線橋配重'),leads=makeGroup(root,'跨線橋牽引索'),returns=makeGroup(root,'跨線橋回索');
+  const w=new Builder(mats),a=new Builder(mats),b=new Builder(mats);
+  const run=2.44;
+  for(const side of [-1,1]){
+    const z=side*1.81;
+    box('painted',57.31,57.47,.1,7.91,16.1+z-.107,16.1+z+.107,ink);
+    for(let i=0;i<4;i++){
+      box('painted',57.29,57.49,4.82+i*.48,4.93+i*.48,16.1+z-.117,16.1+z+.117,gold);
+    }
+    box('painted',57.24,58.16,7.86,8.01,16.1+z-.12,16.1+z+.12,gold);
+    box('lamp',57.8,57.99,8,8.12,16.1+z-.109,16.1+z+.11,amberLight);
+    for(let i=0;i<4;i++){
+      w.deco('painted',-.331,.331,i*.19,i*.19+.178,z-.2,z+.2,{tint:i%2?gold:ink});
+    }
+    a.deco('metal',0,1,-.038,.038,z-.033,z+.033);
+    b.deco('metal',-.027,.027,0,1,z-.03,z+.03);
+    leaf.deco('painted',-run-.12,-run+.12,-.06,.097,z,side*1.43,{tint:gold});
+    for(let i=0;i<6;i++){
+      const brace=new THREE.BoxGeometry(1.16,.068,.076).rotateZ((i%2?1:-1)*.52);
+      leaf.mesh('painted',brace,-6.97+i*1.24,-.48,side*1.29,0,{tint:ink,shade:1});
+      brace.dispose();
+    }
+    leaf.deco('painted',-7.58,0,-.79,-.71,side*1.29-.063,side*1.29+.063,{tint:ink});
+    for(let i=0;i<10;i++)leaf.deco('lamp',-7.52+i*.76,-7.18+i*.76,.121,.136,side*1.43-.054,side*1.43+.054,{tint:cold});
+  }
+  bake(weights,w);bake(leads,a);bake(returns,b);
+  leads.position.set(57.8,7.87,16.1);
+  return angle=>{
+    const dx=-run*Math.cos(angle),dy=-3.27-run*Math.sin(angle);
+    leads.rotation.z=Math.atan2(dy,dx);leads.scale.x=Math.hypot(dx,dy);
+    weights.position.set(57.91,.84+leads.scale.x,16.1);
+    returns.position.set(57.91,weights.position.y+.75,16.1);
+    returns.scale.y=7.87-returns.position.y;
+  };
+}
+
+function prepare(parent,mats,solid,chapter,vehicles) {
   const root=makeGroup(parent,chapter===4?'救援通路・岸壁':'第七機庫・整備班');
-  const boxes=[],anim=[],labels=[],b=new Builder(mats);
+  const boxes=[],anim=[],labels=[],attachments=[],b=new Builder(mats);
   const collider=(x0,x1,y0,y1,z0,z1,extra)=>{
     const box=solid.add({x0,x1,y0,y1,z0,z1,mat:'metal',...extra});boxes.push(box);return box;
   };
@@ -93,6 +228,8 @@ function prepare(parent,mats,solid,chapter) {
   }
   if(chapter===4){
     for(const id of ['stretcher','beacon','storeGate','relayOff','span'])station(id);
+    escortCars(mats,vehicles,anim,box,labels,root,attachments);
+    movingHoist(root,mats,box,anim);
     shutter('搬入口',5.92,0,16.5,2.22,true,(s,done)=>s.storeGate||done.has('J2'));
     shutter('救護通路',-33.21,6,47.4,2.0,false,(s,done)=>s.stretcher||done.has('J1'));
     // 車燈沿橋側依序亮起，與獵犬轉向時的視線一致。
@@ -172,6 +309,7 @@ function prepare(parent,mats,solid,chapter) {
       leaf.deco('painted',-7.6,0,1.05,1.11,z-.05,z+.05,{tint:gold});
       for(let x=-7.48;x<0;x+=1.45)leaf.deco('metal',x-.04,x+.04,0,1.08,z-.04,z+.04);
     }
+    const balance=balanceBridge(root,mats,box,leaf);
     bake(bridge,leaf);
     const pad=collider(50.2,57.8,4.37,4.6,14.6,17.6),guard=collider(57.71,57.88,4.6,7.4,14.6,17.6);
     const edges=[14.67,17.53].map(z=>collider(50.2,57.8,4.6,5.73,z-.051,z+.051,{noRay:true}));
@@ -179,6 +317,7 @@ function prepare(parent,mats,solid,chapter) {
     anim.push((s,dt,reset,done)=>{
       k=s.span||done.has('E0')?(reset?1:next(k,dt)):0;
       bridge.rotation.z=-(1-smooth(k))*1.49;
+      balance(bridge.rotation.z);
       guard.dead=k>=1;pad.dead=k<1;for(const e of edges)e.dead=pad.dead;
     });
   }else{
@@ -222,15 +361,16 @@ function prepare(parent,mats,solid,chapter) {
     });
   }
   bake(root,b);signAtlas(root,labels);
-  return {root,boxes,anim};
+  return {root,boxes,anim,attachments};
 }
 
-export function createRescueLine(root,mats,solid){
+export function createRescueLine(root,mats,solid,vehicles=[]){
   const sets=new Map();
   let zone,n,actor,evac,worker;
   function hide(){
     if(zone){
       zone.root.visible=false;
+      for(const part of zone.attachments)part.visible=false;
       for(const box of zone.boxes)box.dead=true;
     }
     if(actor)actor.root.visible=false;
@@ -238,7 +378,7 @@ export function createRescueLine(root,mats,solid){
   }
   function reset(chapter,G,done) {
     hide();n=chapter;if(n!==4&&n!==5)return;
-    if(!sets.has(n))sets.set(n,prepare(root,mats,solid,n));
+    if(!sets.has(n))sets.set(n,prepare(root,mats,solid,n,vehicles));
     zone=sets.get(n);zone.root.visible=true;
     for(const b of zone.boxes)b.dead=false;
     for(const draw of zone.anim)draw(G.journeyState,0,true,done);

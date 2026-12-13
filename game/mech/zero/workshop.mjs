@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Builder } from './kit.js';
 import { serviceRail } from './service-levels.mjs';
 import { car } from './props.js';
+import { signAtlas } from '../front-scenery.mjs';
 
 export function buildWorkshop(scene,M,b,P,solid,mats) {
   const amber=[2.3,1.18,.52],day=[.54,1.3,1.63],teal=[.19,.48,.53],wood=[.76,.45,.28];
@@ -65,6 +66,9 @@ export function buildWorkshop(scene,M,b,P,solid,mats) {
   light(-111,6.9,-89,0xff9956);light(-110,8.9,-75,0xff9941);
   light(-97,9.34,-78,0x5ecaff);light(-111,4.1,-68,0xb7e7ff);
   const details=new THREE.Group();details.name='零・西工場與食堂';scene.add(details);
+  const alarm={p:new THREE.Vector3(-111.8,6,-78.68),c:0xff682d,i:0,d:5};
+  M.lights.push(alarm);
+  let ventilate;
   function dress() {
     const mesh=new Builder(mats,solid),v=car(1,false,false);
     for(const [key,g]of [['carPaint',v.body],['carDark',v.dark],['carMetal',v.metal],['carGlass',v.glass],['carLights',v.lights]]) {
@@ -233,11 +237,88 @@ export function buildWorkshop(scene,M,b,P,solid,mats) {
       mesh.deco('metal',u-.09,u+.09,13.6,13.7,z-.56,z+.56);
       mesh.deco('lamp',u-.085,u+.085,14.29,14.44,z-.085,z+.085,{tint:[1.62,.04,.013]});
     }
+    ventilate=smokeControl(details,mesh,mats,alarm);
     for(const m of mesh.build(details))m.castShadow=m.name==='lvl-carPaint';
   }
   details.visible=false;
-  return {tick(p){
-    details.visible=p.x< -84&&p.z< -52;
+  return {tick(p,s={},dt=0){
+    details.visible=p.y>-.85&&p.x< -84&&p.z< -52;
     if(details.visible&&!details.children.length)dress();
-  },hide(){details.visible=false;}};
+    if(details.visible)ventilate(p,!!s.reliefVented,dt);
+    else alarm.i=0;
+  },hide(){details.visible=false;alarm.i=0;}};
+}
+
+// 共用工場的材質桶。只有兩個轉子、控制燈列和電弧光獨立，地下與遠景不更新。
+function smokeControl(root,b,mats,alarm) {
+  const blue=[.11,.23,.28],orange=[1.08,.34,.057],silver=[.67,.72,.69];
+  const rotors=[],lights=new THREE.Group(),ember=new THREE.Group();
+  root.add(lights,ember);
+  const indicators=new Builder(mats),heat=new Builder(mats);
+  const face=(x,h,w,d,tint=blue,z=-77.89)=>b.deco('painted',x-w/2,x+w/2,h-d/2,h+d/2,z-.04,z+.04,{tint});
+  const bake=(B,g)=>{for(const m of B.build(g))m.castShadow=false;};
+  const x0=-111.84;
+  // 兩組皮帶式抽風機，固定護網與風葉分開以免轉動時產生閃爍。
+  b.deco('corr',-113.57,-110.11,4.87,7.79,-77.82,-77.6);
+  for(const side of [-1,1]){
+    const x=x0+side*.82,y=6.5,rotor=new THREE.Group();
+    rotor.position.set(x,y,-78.038);rotors.push(rotor);root.add(rotor);
+    const blades=new Builder(mats);
+    face(x,y,1.57,1.58);
+    const drum=new THREE.CylinderGeometry(.715,.715,.11,24).rotateX(Math.PI/2);
+    b.mesh('void',drum,x,y,-77.962);drum.dispose();
+    const rim=new THREE.TorusGeometry(.702,.04,5,26);
+    b.mesh('metal',rim,x,y,-78.062);rim.dispose();
+    for(let i=0;i<7;i++){
+      const blade=new THREE.BoxGeometry(.16,.48,.042).rotateY(.27).translate(.08,.39,0).rotateZ(i*2*Math.PI/7);
+      blades.mesh('painted',blade,0,0,0,0,{tint:silver,shade:1});blade.dispose();
+    }
+    bake(blades,rotor);
+    const axle=new THREE.CylinderGeometry(.141,.141,.13,12).rotateX(Math.PI/2);
+    b.mesh('metal',axle,x,y,-78.103);axle.dispose();
+    for(let j=-3;j<=3;j++){
+      const d=Math.sqrt(.482-j*j*.0289);
+      b.deco('metal',x-d,x+d,y+j*.17-.013,y+j*.17+.013,-78.13,-78.106);
+    }
+    for(const i of [-1,1])for(const j of [-1,1])face(x+i*.718,y+j*.71,.052,.052,silver,-77.948);
+    b.deco('metal',x-.03,x+.03,4.27,5.8,-77.97,-77.86);
+  }
+  face(x0,5.21,2.85,.82);
+  for(let j=-2;j<=2;j++){
+    const x=x0+j*.53;
+    face(x,5.24,.456,.61,[.041,.065,.077],-77.98);
+    face(x,5.27,.12,.22,silver,-78.046);
+    face(x,5.2,.21,.086,orange,-78.099);
+    indicators.deco('lamp',x-.15,x+.15,5.39,5.475,-78.055,-78.028);
+  }
+  bake(indicators,lights);
+  const status=lights.children[0].material.clone();
+  lights.children[0].material=status;
+  signAtlas(root,[['西工場　排煙制御盤',x0,7.53,-77.961,Math.PI,2.62]]);
+  // 兩層破裂的配線箱在原本工場爆點背後。火光來自同一個聲光事件。
+  b.deco('metal',-95.74,-95.3,.19,2.32,-85.14,-83.65);
+  b.deco('void',-95.81,-95.72,.38,2.19,-85.04,-83.75);
+  for(let j=0;j<5;j++){
+    const z=-84.94+j*.27;
+    b.deco('metal',-95.86,-95.77,.52,1.97,z,z+.057);
+    b.deco('rust',-95.92,-95.81,.9,1.21,z-.02,z+.12);
+    heat.deco('lamp',-95.936,-95.912,.91,1.22+j%3*.15,z,z+.062,{tint:[2.3,.217,.037]});
+    const wire=new THREE.QuadraticBezierCurve3(new THREE.Vector3(-95.88,1.45,z),
+      new THREE.Vector3(-96.37,1.1,z-.13),new THREE.Vector3(-96.53-j*.11,.039,z+.04));
+    const g=new THREE.TubeGeometry(wire,6,.021,4);
+    b.mesh('void',g,0,0,0);g.dispose();
+  }
+  bake(heat,ember);
+  let time=0;
+  return (p,on,dt)=>{
+    ember.visible=!on&&p.y<4;
+    const near=p.x<-106&&p.z>-89&&p.z<-74&&p.y>.15&&p.y<8;
+    alarm.i=near?(on?7:8+4*Math.sin(time*6)):0;
+    lights.visible=near;
+    rotors[0].visible=rotors[1].visible=near;
+    if(!near)return;
+    time+=dt;alarm.c=on?0x59fdd2:0xff682d;
+    status.color.setHex(alarm.c);status.emissive?.setHex(alarm.c);
+    if(on)for(const r of rotors)r.rotation.z-=dt*4.7;
+  };
 }

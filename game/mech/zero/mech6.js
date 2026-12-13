@@ -6,6 +6,7 @@
 //   本篇的模組一行都沒改：Combat 的 def／tier／spawnGroup／say／damageEnemy 在這裡換掉；目標點（HUD、光柱、雷達）也畫在這裡
 //   波次、對白都在 script.js 的 MECH6；main.js 的 frame() 在這章把每一幀交給這裡的 tick()
 import * as THREE from 'three';
+import { aidLevels } from './sortie-operations.mjs';
 import { mechCue } from './campaign-cues.mjs';
 import { Audio as BaseAudio } from '../audio.js';
 import { Player } from '../player.js';
@@ -43,20 +44,25 @@ const BEAM_FS = `uniform float t, a, k; varying vec2 vUv; varying vec3 vN, vV;
 const cpOf = (W) => (W.cp ? { x: W.cp[0], z: W.cp[1], yaw: W.cp[2] } : { x: W.go[0], z: W.go[1], yaw: 0 });
 
 // 前傳的續玩沿用大破重來的落點。趕路時保留下一個目標，但不把玩家直接送進下一場戰鬥。
-export function sortieSave({ S, resumeSave, readSave, writeSave }) {
+export function sortieSave({ S, G, resumeSave, readSave, writeSave }) {
   const { waves, restart, mission, demo } = S.MECH6;
   if ((S.SAVE_KEY || 'zero') !== 'zero' || mission || demo) return null;
   const saved = resumeSave && readSave('checkpoint');
+  const aid=aidLevels(saved?.chapter===6&&saved.sortieAid?saved.sortieAid:G?.journeyState?.sortieAid);
   let resume = null;
   if (saved?.chapter === 6 && Number.isInteger(saved.wave) && waves[saved.wave]) {
     const wave = saved.wave, gate = saved.gate === true && !!waves[wave].go;
-    let last = wave - Number(gate);
+    let last = wave - Number(gate && saved.job?.wave !== wave);
     while (last >= 0 && !waves[last].go) last--;
     resume = { wave, cp: last < 0 ? restart : cpOf(waves[last]), fled: saved.fled === true && !!waves[wave].boss?.flee };
   }
   return {
-    resume,
-    save(wave, gate, fled) { writeSave('checkpoint', { chapter: 6, wave, gate, fled }); },
+    resume, aid,
+    completed:resume?resume.wave-Number(saved.gate===true):-1,
+    savedJob:resume&&saved.gate===true&&saved.job?.wave===resume.wave?saved.job:null,
+    save(wave, gate, fled, job) {
+      writeSave('checkpoint',{chapter:6,wave,gate,fled,sortieAid:aid,...(job?{job:{...job,wave}}:{})});
+    },
     win() { writeSave('clear', 1); writeSave('checkpoint', null); }
   };
 }
@@ -65,7 +71,7 @@ export async function startMech(X) {
   const { renderer, scene, camera, vScene, vCam, post, world, hero, audio, input, zhud, solid, D, fxl, G, S, $, pause, exit } = X;
   const M6 = { ...S.MECH6 };
   const sortie = sortieSave(X);
-  let mission = null;
+  let mission = null, rescue = null;
   const sequel = S.SAVE_KEY === 'lastline';
   let scoredChoice;
   function scoreWave(k, engaged) {
@@ -267,7 +273,16 @@ export async function startMech(X) {
     const W = M6.waves[this.group]; if (!W) return;   // 已經沒有下一波（Combat 下一幀就判過關）
     const k = this.group;
     // 市區的波次：先出現目標點，走到了才開打（Combat 每一幀都會叫這裡，沒到就先不動）
-    if (W.go && !(mission ? mission.ready(k, W) : reached(W))) { if (!M6.demo || !mission?.blocked) arm(k); return; }
+    if (W.go && rescue?.needed(k)) {
+      arm(k);
+      if (!C.dead && !rescue.active && (reached(W) || sortie.savedJob?.wave===k)) {
+        flushTalk();C.stopShield();
+        rescue.begin(k);
+      }
+      return;
+    }
+    // 起重機、吊運等作業結束的位置就是交戰起點，不要求飛回原本的集合點。
+    if (W.go && !rescue?.finished(k) && !(mission ? mission.ready(k, W) : reached(W))) { if (!M6.demo || !mission?.blocked) arm(k); return; }
     this.group++;
     wave = k; gate = null;
     if (W.go) cp = cpOf(W);
@@ -301,7 +316,10 @@ export async function startMech(X) {
     const W = M6.waves[k];
     gate = { k, W, x: W.go[0], z: W.go[1], t: 0 };
     wave = k;
-    if (!C.dead) { scoreWave(k, false); sortie?.save(wave, true, fled); }
+    if (!C.dead) {
+      scoreWave(k,false);
+      sortie?.save(wave,true,fled,sortie.savedJob?.wave===k?sortie.savedJob:null);
+    }
     if (told.has(k) || C.dead) return;   // 大破畫面中：重來之後才講
     told.add(k);
     flushTalk();
@@ -341,6 +359,11 @@ export async function startMech(X) {
     boss = null; bossTold = false; gate = null;
   }
   newCombat();
+  if (sortie) {
+    const { createRescue }=await import('./sortie-rescue.mjs');
+    rescue=createRescue({scene,world,camera,player,hero,zhud,audio,input,$,sortie,
+      save:job=>sortie.save(wave,true,fled,job)});
+  }
   if (M6.mission) {
     const { createMission } = await import(M6.mission);
     mission = createMission({ scene, world, camera, player, fx, readSave: X.readSave, writeSave: X.writeSave, config: M6, combat: () => C, zhud, input, G, fail: onEnd, resumeSave: X.resumeSave, saveChapter: X.saveChapter });
@@ -350,6 +373,7 @@ export async function startMech(X) {
   function fight(from) { C.start(); C.group = from; started = true; }
   // 大破：從這一波重來（基地裡擺在機庫大門外；市區擺在最後一個走到的目標點）
   function restart() {
+    rescue?.clear();
     if (mission) wave = mission.restart();
     if (M6.demo) cp = cpOf(M6.waves[wave]);
     newCombat(); place(cp); fight(wave); boot = 0.7;
@@ -461,7 +485,7 @@ export async function startMech(X) {
     return { root, mat, gem, a: 0, t: 0 };
   })();
   function beaconFx(dt) {
-    const B = beacon, on = gate && !ending ? 1 : 0;
+    const B = beacon, on = gate && !ending && !rescue?.active ? 1 : 0;
     B.t += dt;
     B.a += (on - B.a) * (1 - Math.exp(-dt * 3));
     if (gate) B.root.position.set(gate.x, world.height(gate.x, gate.z), gate.z);
@@ -509,7 +533,7 @@ export async function startMech(X) {
     ({ wave, cp, fled } = sortie.resume);
     place(cp); fight(wave); boot = 0.7;
   } else {
-    if (sortie) X.writeSave('checkpoint', { chapter: 6 });
+    if (sortie) X.writeSave('checkpoint', { chapter: 6, sortieAid:sortie.aid });
     for (const [w, t] of M6.start.lines) zhud.say(w, t, 3.6);
   }
   scoreWave(wave, false);
@@ -527,12 +551,20 @@ export async function startMech(X) {
     if (M6.demo && (input.pressed('Tfire') || input.pressed('M0'))) inp.fire = true;
     if (window.__m6.fake) Object.assign(inp, window.__m6.fake);
     if (inp.pause && !ending) { input.unlock(); pause(); return; }
-    if (inp.view && !ending) { tpView = !tpView; applyView(); }
+    if (inp.view && !ending && !rescue?.board) { tpView = !tpView; applyView(); }
     if (!(boot > 0.85 && !C.dead && !ending && !mission?.blocked)) inp = Object.assign({}, inp, IDLE);
     if (C.cannon.phase) inp = Object.assign({}, inp, { lookX: inp.lookX * 0.45, lookY: inp.lookY * 0.45, mx: inp.mx * 0.35, my: inp.my * 0.35, boost: false });
 
+    // 作業時把原本的按鍵交給救援系統。放下吊艙或完成接線那幀不會連帶開火。
+    const working=rescue?.active;
+    if(working) {
+      if(input.pressed('Tfire')||input.pressed('M0'))inp.fire=true;
+      rescue.tick(dt,inp);
+      inp={...inp,fire:false,cannon:false,shield:false,lockPress:false,lockHold:false,
+        lockRelease:false,hardLock:false,od:false,reload:false};
+    }
     // ---- 自機
-    player.update(dt, inp);
+    if (!rescue?.board) player.update(dt, inp);
     if (inHangar(player.pos) && player.pos.y > HANGAR.h - 19) { player.pos.y = HANGAR.h - 19; player.vel.y = Math.min(0, player.vel.y); }   // 機庫屋頂
     hero.animate(dt, player.animState(C.aimPoint, C.shield.active, !!C.cannon.phase));
     if (hero.footfall) {
@@ -561,6 +593,7 @@ export async function startMech(X) {
       route: gate ? [player.pos.x, player.pos.z, gate.x, gate.z] : null, wp: gate ? { x: gate.x, z: gate.z } : null,
     });
     if (tpView) chaseCam(rdt);
+    rescue?.view(tpView);
     C.aimSkip = tpView ? chaseSkip : 0;
 
     // ---- 流程：走出機庫大門（或開場 30 秒）才開打
@@ -623,11 +656,14 @@ export async function startMech(X) {
     post.u.danger.value = dangerV;
     post.u.flash.value = flashV;
     baseLayers();
-    if (!tpView) cockpit.targetView(renderer, scene, C.lockTarget);
+    if (!tpView&&!rescue?.board) cockpit.targetView(renderer, scene, C.lockTarget);
+    if(rescue?.board){hero.root.visible=false;cockpit.root.visible=false;}
+    else if(rescue)cockpit.root.visible=!tpView;
     seeThrough();
     post.render(T);
-    mhud.draw(rdt, { boot, combat: C, player, stages: 1, groundY: world.height(player.pos.x, player.pos.z), tp: tpView, label: M6.label });
-    drawGoal();
+    if(!rescue?.active)mhud.draw(rdt, { boot, combat: C, player, stages: 1, groundY: world.height(player.pos.x, player.pos.z), tp: tpView, label: M6.label });
+    if(rescue?.active)rescue.draw(mhud);else drawGoal();
+    if(rescue)keys.hidden=rescue.active;
     mission?.draw(mhud);
     zhud.draw(rdt, G);
 
@@ -652,6 +688,6 @@ export async function startMech(X) {
 
   applyView();
   window.__m6 = { fake: null, get combat() { return C; }, player, hero, get wave() { return wave; }, get ending() { return ending; }, fight, tick,
-    get gate() { return gate; }, get boss() { return boss; }, get fled() { return fled; }, get cp() { return cp; }, mission, restart, flyers, pods };
-  return { tick, get holdsInput() { return !!mission?.blocked; }, setPaused: (on) => { if (mission) mission.panel.style.visibility = on ? 'hidden' : ''; }, setQuality: (q) => fx.setQuality(q) };
+    get gate() { return gate; }, get boss() { return boss; }, get fled() { return fled; }, get cp() { return cp; }, mission, rescue, restart, flyers, pods };
+  return { tick, rescue, get combat() { return C; }, get holdsInput() { return !!mission?.blocked; }, setPaused: (on) => { if (mission) mission.panel.style.visibility = on ? 'hidden' : ''; }, setQuality: (q) => fx.setQuality(q) };
 }
