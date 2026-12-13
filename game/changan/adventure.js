@@ -6,10 +6,10 @@ import { groundStride } from './stride.js';
 import { clamp, dist, pathClear, roofBelow, slide, traveller, climbTarget } from './traversal.js';
 
 export const clues=[
-  {x:-7.32,z:24.5,y:0,title:'絹行帳簿',area:'東大街',view:'silk',text:'昨日的帳簿，末行只有四個字。\n「沈硯，取鏡。」\n硯字底下多了一點。小時候你總這麼寫，爸笑你，再多點一下，硯臺就要漏了。',record:'西市有絹行的文獻記錄。店面、布樣和這本帳簿是想像復原。',guards:[[-3,16],[3,32]]},
+  {x:-7.32,z:24.5,y:0,title:'絹行帳簿',area:'東大街',view:'silk',text:'昨日的帳簿，末行只有四個字。\n「沈硯，取鏡。」\n硯字底下多了一點。小時候你總這麼寫，爸笑你，再多點一下，硯臺就要漏了。',record:'上圖是絹行帳卷，下圖是修復紀錄。留意兩個「硯」字底下的墨點。「壹疋」即一匹，用字參考交河文書。唐人會用毛筆在紙上書寫。這兩份筆跡都為故事設計。',guards:[[-3,16],[3,32]]},
   {x:21,z:-27.4,y:0,title:'井底殘鏡',area:'東北曲巷',view:'well',text:'井水裡是一排博物館的玻璃展櫃。你沒動，倒影卻伸手按住了玻璃。那隻手的小指，和你一樣彎不直。\n展櫃下的標籤多了一行字。\n「以一市，易一人。」',record:'西市發現多口水井，部分在後坊。井口殘缺，木架、提水方式與井的位置均為推演。',guards:[[20,-38],[20,-20]]},
-  {x:-24.5,z:-13.8,y:5.56,title:'脊上的銅鈴',area:'北大街屋脊',view:'tiles',text:'鈴舌上繫著一根紅繩。你順著繩子往下看，兩個赤衣人正死死拽住另一頭。瓦背上，又是你的字。\n「赤衣人是在攔我。天黑以前，千萬別照鏡。」\n字旁留著半枚小小的掌印。',record:'西市發現有車轍的土路。屋脊的曲線借鑑同時代圖像，銅鈴和攀簷路線為故事設計。',guards:[[-28,-5],[-18,-4]]},
-  {x:0,z:-49,y:0,title:'重照古鏡',area:'北門',view:'gate',text:'一張收據飄到腳邊。「留抵」下面，是你親筆寫的「西市」。你想起來了。昨天，為了回家，你把滿街的人押給了這面鏡子。\n「要是我明天就回來呢？」\n鏡裡亮起你的手機。爸留的七秒語音，隨著你靠近鏡面，一秒一秒地變短。',record:'這座門樓是遊戲的故事場景。西市門址仍待考證。'}
+  {x:-24.5,z:-13.8,y:5.56,title:'脊上的銅鈴',area:'北大街屋脊',view:'tiles',text:'鈴舌上繫著一根紅繩。你順著繩子往下看，兩個赤衣人正死死拽住另一頭。瓦背上，又是你的字。\n「赤衣人是在攔我。天黑以前，千萬別照鏡。」\n字旁留著半枚小小的掌印。',record:'西市出土過板瓦、筒瓦和瓦當。瓦片能說明屋面的做法，屋脊的高度、銅鈴與紅繩則為故事設計。',guards:[[-28,-5],[-18,-4]]},
+  {x:0,z:-49,y:0,title:'重照古鏡',area:'北門',view:'gate',text:'一張收據飄到腳邊。「留抵」下面，是你親筆寫的「西市」。你想起來了。昨天，為了回家，你把滿街的人押給了這面鏡子。\n「要是我明天就回來呢？」\n鏡裡亮起你的手機。爸留的七秒語音，隨著你靠近鏡面，一秒一秒地變短。',record:'門樓的朱色木構與斗栱參考唐墓壁畫中的闕樓。這座門的位置與外形、抵押西市的收據都是故事設計。'}
 ];
 export const spawn={x:-4.1,y:.03,z:29.5};
 const raised=(p,h=1)=>new T.Vector3(p.x,p.y+h,p.z);
@@ -133,7 +133,7 @@ export function adventure(scene,mats,world,sound,notify,read){
     }
     if(motion)return;
     if(key==='Space'&&feet.grounded){
-      clearForm();feet.jump(Math.sin(angle),Math.cos(angle),Math.hypot(body.vx,body.vz));
+      clearForm();feet.jump(Math.sin(yaw),-Math.cos(yaw),Math.hypot(body.vx,body.vz));
     }
     if(key==='KeyK'&&cool<=0&&feet.grounded){begin('dodge',.36,angle);inv=.48;cool=.84;sound('dodge');}
     if(key==='KeyR'){
@@ -343,9 +343,8 @@ export function adventure(scene,mats,world,sound,notify,read){
     }
     if(!state.dead)for(const e of echoes)guard(e,dt);
     else if(progress>=1)read(4);
-    state.near=state.ended||state.study?-1:clues.findIndex((q,j)=>!state.found.has(j)&&activeRange(p,q));
-    const aim=dx||dz?Math.atan2(dx,dz):Math.PI-yaw;
-    state.climb=!motion&&feet.grounded&&climbTarget(world,p,Math.sin(aim),Math.cos(aim));
+    state.near=state.ended||state.study||feet.climbing?-1:clues.findIndex((q,j)=>!state.found.has(j)&&activeRange(p,q));
+    state.climb=!motion&&feet.grounded&&climbTarget(world,p,Math.sin(yaw),-Math.cos(yaw));
     state.action=move;
     state.target=state.mode==='bow'?targets(34,Math.PI-yaw)[0]:null;
   }

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from '../lib/three.module.js';
 import { createActor } from './actor.js';
-import { climbTarget, edge, pathClear, roofBelow, slide, traveller } from './traversal.js';
+import { climbTarget, edge, eyeCeiling, pathClear, roofBelow, slide, traveller } from './traversal.js';
 
 const shop={kind:'shop',x:0,z:0,hx:4.52,hz:3.9,eaveX:4.98,eaveZ:4.95,
   roof:(_,z)=>3.52+2.02*(1-Math.abs(z)/4.95)**1.38};
@@ -228,4 +228,24 @@ test('a running takeoff and overhead reach do not teleport a shoe or wrist',()=>
     }
     assert.ok(peak<.29,'peak joint displacement was '+peak);
   }
+});
+
+test('the camera clears the valance only at the covered front bay',()=>{
+  const cover=[{...shop,variant:0,frontX:0,frontZ:1}];
+  const limit=(x,z)=>eyeCeiling({cover},{x,z});
+  assert.equal(limit(0,5.43),2.1);
+  assert.ok(limit(0,5.8)>2.1&&limit(0,5.8)<2.5);
+  assert.equal(limit(0,6.1),Infinity);
+  assert.equal(limit(3,5.43),Infinity);
+  assert.equal(limit(0,-5.43),Infinity);
+});
+
+test('first person keeps the sleeves and hands, then restores the full costume for a replay',()=>{
+  const hero=createActor(T,{});
+  const parts=hero.root.children.filter(m=>m.isSkinnedMesh);
+  hero.firstPerson(true);
+  assert.deepEqual(parts.filter(m=>m.visible).map(m=>m.material.name).sort(),['Changan silk','Changan skin']);
+  assert.ok(!hero.hipMount.visible&&!hero.backMount.visible);
+  hero.firstPerson(false);
+  assert.ok(parts.every(m=>m.visible)&&hero.hipMount.visible&&hero.backMount.visible);
 });

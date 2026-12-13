@@ -8,6 +8,7 @@
 <title>西市考記 · 長安逆旅</title>
 <link rel="icon" href="data:,">
 <style>
+@font-face{font-family:Clerk;src:url('./assets/ledger.ttf');font-display:swap}
 @font-face{font-family:MarketBrush;src:url('./assets/brush.ttf');font-display:swap}
 *{box-sizing:border-box}
 :root{--ink:#222d2a;--ochre:#77531e;--red:#992f21;--rule:#bca77b;--sans:system-ui,"PingFang TC","Microsoft JhengHei",sans-serif}
@@ -24,7 +25,7 @@ a:hover,a:focus-visible{color:var(--red);text-decoration-color:currentColor}
 section,footer{border-bottom:1px solid var(--rule);padding:clamp(34px,4vw,60px) 0;position:relative}
 section:after{content:"";position:absolute;width:7px;height:7px;bottom:-4px;left:0;background:var(--rule);transform:rotate(45deg)}
 .intro,.duo,.plate{display:grid;grid-template-columns:1fr 1.13fr;align-items:center;gap:6%}
-.brand{display:flex;align-items:center;gap:.42em;font:clamp(39px,4.1vw,56px)/1 MarketBrush,serif;margin-bottom:.75em}
+.brand{display:flex;align-items:center;gap:.42em;font:clamp(39px,4.1vw,56px)/1 MarketBrush,Clerk,serif;margin-bottom:.75em}
 .seal{font:700 17px/1.16 "Kaiti TC",KaiTi,serif;letter-spacing:.1em;color:#ffeed0;background:var(--red);box-shadow:inset 0 0 0 2px var(--red),inset 0 0 0 3px #f2d4af;border-radius:3px;padding:5px;transform:rotate(-4deg)}
 .eyebrow{color:var(--ochre);font:600 14px/1.6 var(--sans);letter-spacing:.21em;margin-bottom:10px}
 p{margin-top:.95em}
@@ -47,7 +48,7 @@ figcaption b{white-space:nowrap;font-weight:600;letter-spacing:.14em;color:var(-
 .swatches span{height:56px;flex:1;color:#fff9eb;display:grid;place-items:center;font:14px var(--sans);letter-spacing:.17em;background:repeating-linear-gradient(74deg,#ffffff0b 0 .8px,transparent .8px 2px),repeating-linear-gradient(154deg,#00000012 0 1px,transparent 1px 3px)}
 .end{background:linear-gradient(90deg,#972a190a,transparent);padding-left:clamp(18px,3.1vw,42px);border-left:3px solid var(--red)}
 footer{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:22px 0;border-bottom:4px double var(--rule)}
-footer strong{font:31px MarketBrush,serif;color:var(--ink)}
+footer strong{font:31px MarketBrush,Clerk,serif;color:var(--ink)}
 @media(max-width:860px){
   body{font-size:17px}.intro,.duo,.plate{grid-template-columns:1fr;gap:28px}
   .intro figure,.plate figure{max-width:540px;justify-self:center}
@@ -185,6 +186,7 @@ footer strong{font:31px MarketBrush,serif;color:var(--ink)}
     <article>
       <h3>木板怎麼留在溝裡？</h3>
       <p><span class="tag evidence">考古實證</span>面向北沿東大街走，橫過眼前的就是北大街。兩條街在這裡交會，各寬約 16 公尺。考古人員找到朽木和柱洞，推知隋至盛唐時，工匠用木板護住溝壁，再用立柱固定。晚唐的磚溝有些疊在舊溝上，有些挪了位置。</p>
+      <p><span class="tag story">遊戲比例</span>遊戲中兩側攤案前緣相隔約 16 公尺，兩道木溝中心相隔 15 公尺。木板過道的間距配合攤位調整。遺址發現的晚期石板橋，沒有照搬到天寶元年。</p>
       <p><span class="tag analogy">時代類比</span>考古記錄中，車轍清晰可見的是晚期主街路面。天寶年間的車輪走哪一側、留下多深的痕跡？遊戲只能推想。</p>
       <div class="cite"><a href="https://www.sxhm.com/info/industry/detail/13160.html">陝西歷史博物館，西市道路與排水溝</a>，2016 年。<br><a href="https://www.archaeologysr.net/2024-09/30/content_10849806.html">何歲利〈唐長安城西市考古新發現與相關研究〉</a>，絲綢之路考古合作研究中心，2024 年 9 月 30 日刊載。</div>
     </article>
@@ -248,7 +250,7 @@ footer strong{font:31px MarketBrush,serif;color:var(--ink)}
       <h3>圓領窄袖，軟腳幞頭</h3>
       <p><span class="tag analogy">時代類比</span>中國國家博物館所藏唐代陶男俑，頭裹幞頭，身著圓領窄袖袍，腳穿高靴。幞頭後面的兩段繫帶叫作「腳」，初唐到中唐多用軟腳，能自然垂下。</p>
       <p><span class="tag evidence">文獻記載</span>唐朝用服色區分官階。但若在街上遇見穿綠袍的人，就能斷定他是官員嗎？開元四年的詔書特地要求查察，因為朝廷聽說有人無官卻冒穿綠衣。</p>
-      <p><span class="tag story">遊戲設計</span>沈硯的灰藍袍、墨青緣邊、金色織紋與斜帶，方便你從背影認出他。這套配色不能用來辨認唐代行商。</p>
+      <p><span class="tag story">遊戲設計</span>沈硯的灰藍袍、墨青緣邊、金色織紋與斜帶，用來辨認過場中的人物。這套配色不能用來辨認唐代行商。</p>
       <div class="cite"><a href="https://www.chnmuseum.cn/zp/zpml/kgfjp/202111/t20211116_252268.shtml">中國國家博物館〈陶男俑〉</a>，唐代藏品。<br><a href="https://www.cnacs.net.cn/19/202406/6091.html">中國工藝美術學會〈瑰麗繽紛的隋唐服飾〉</a>，2024 年 6 月 11 日。<br><a href="https://zh.wikisource.org/wiki/唐會要/卷031">《唐會要》卷三十一〈內外官章服〉</a>，開元四年二月二十三日詔。</div>
     </article>
     <article>
@@ -279,6 +281,27 @@ footer strong{font:31px MarketBrush,serif;color:var(--ink)}
       <p><span class="tag evidence">文獻記載</span>故事發生在玄宗天寶元年，歲次壬午（742）。開元通寶早在高祖武德四年（621）就已發行，比玄宗的開元年號還早。乾元重寶則要等到肅宗乾元元年（758）才奉詔鑄造，晚了十六年。</p>
       <p>錢幣的發行年代，能告訴你最早何時可能用到它。至於這一枚錢是哪年鑄的，又是哪年掉進土裡的，還得另找證據。</p>
       <div class="cite"><a href="https://www.sxhm.com/info/industry/detail/13160.html">陝西歷史博物館，西市出土錢幣</a>。<br><a href="https://zh.wikisource.org/wiki/資治通鑑/卷215">《資治通鑑》卷二一五</a>，天寶元年條。<br><a href="https://zh.wikisource.org/wiki/舊唐書/卷48">《舊唐書》卷四十八〈食貨志〉</a>，武德四年及乾元元年七月。</div>
+    </article>
+  </div>
+</section>
+<section id="script">
+  <div class="eyebrow">伍　紙上的線索</div>
+  <h2>天寶元年，能用毛筆在紙上記帳嗎？</h2>
+  <p><span class="tag evidence">紙本實物</span>能。故宮博物院收藏的國詮《善見律》卷，寫於唐太宗貞觀二十二年（648），用紙、楷書，比沈硯到達西市早了九十四年。紙也用於日常事務。吐魯番出土的紙質文書裡，就有記載買賣、租佃和借貸的契約。</p>
+  <p><span class="tag analogy">筆與書體</span>唐人用毛筆蘸墨，同一時代能看到多種筆跡。敦煌寫本中，官寫典籍和供養經常用楷書，公文常見行楷，民間契約、書信也見行草。隸書和篆書仍有人寫。遊戲讓掌櫃寫得比較工整，便於核對數量。</p>
+  <div class="cite"><a href="https://www.dpm.org.cn/collection/handwriting/231479.html">故宮博物院〈國詮楷書善見律卷〉</a>、<a href="https://www.tlf.gov.cn/tlfs/c106301/202306/0cd5fc8e4f34458f815b4663fc59582c.shtml">吐魯番市政府〈吐魯番文書〉</a>、<a href="https://museum.sinica.edu.tw/knowledge-base/category/10/item/68/">中央研究院〈居延出土的漢代毛筆〉所述正倉院藏唐筆</a>、<a href="https://shosoin-ten.jp/info/treasures/000035/">正倉院展〈筆〉</a>。遊戲中的素竹筆桿和筆鋒均為推想。</div>
+  <div class="duo">
+    <article>
+      <h3>一匹絹，怎麼寫成「壹疋」？</h3>
+      <p><span class="tag evidence">文書釋讀</span>帳卷由右往左讀。「生絹壹疋」是生絹一匹，「大練壹疋」也是一匹。這兩筆用字可在大谷文書的帛練行條目裡找到。原文還分列幾等估價，屬於官府估價資料。</p>
+      <p><span class="tag analogy">異地類比</span>交河的官估和長安店家的成交帳是兩回事。遊戲只借用品名、量詞和數字的寫法。卷上「小練貳疋」的數量、七月的日期和各筆排列都是為故事設計的。</p>
+      <div class="cite"><a href="https://opac.ryukoku.ac.jp/iwjs0005opc/bdyview.do?bodyid=TD32084218&amp;elmid=Body&amp;fname=sekaibk_057_004.pdf&amp;loginflg=on&amp;once=true#page=5">中田裕子〈唐代の同業者組合「行」とソグド商人〉頁 53，大谷文書 3097、3045</a>，見第 4、5、8 行。</div>
+    </article>
+    <article>
+      <h3>認筆跡，從「硯」字下手</h3>
+      <p><span class="tag story">劇情設計</span>店家記帳，字距緊，墨色有濃有淡。看到左邊最後一行，筆勢忽然鬆了。把它和修復室的紀錄卡放在一起，看看哪個字的下方多了一點墨。</p>
+      <p>唐代寫本可見不同書體與書手。這裡的店幌和帳字用現代楷體重新設計，沈硯的字另用現代手寫體。幌子的配色、紙張與行款皆為推想，沒有直接摹寫長安西市的帳卷原件。</p>
+      <div class="cite"><a href="https://www.nopss.gov.cn/BIG5/n1/2019/1230/c219470-31527773.html">〈唐代寫本書手及其書寫價值〉</a>，以敦煌唐代寫本為例。<br>字型取自<a href="https://github.com/lxgw/LxgwWenkaiTC">霞鶩文楷 TC</a>、<a href="https://github.com/Chenyu-otf/chenyuluoyan_thin">辰宇落雁體</a>，均為遊戲用字的子集。</div>
     </article>
   </div>
 </section>

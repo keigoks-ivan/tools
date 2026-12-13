@@ -1,3 +1,5 @@
+import { autograph } from './handwriting.js';
+
 // One studio unit is a centimetre. The back of the fictional mirror faces
 // the camera. Carve a matching pair of birds and cloud scrolls into a radial
 // casting using a height field. Every raised contour is part of the mesh.
@@ -178,7 +180,53 @@ export function createStudio(T,mats) {
   add(arch,knob,0,.808,0).rotateY(.286);
   for(const r of [.732,.835])add(new T.TorusGeometry(r,.045,8,64),knob,0,.833,0).rotateX(PI/2);
   // Dark work mat with a separate pad.
-  board(linen,0,-1.267,0,115,1.85,78);
+  // The first view catches the edge of an open tray, conservation jars
+  // and a paper delivery tag tied to the inspection pad.
+  const wall=mats.wood.clone();wall.color.setHex(0x44342d);
+  board(wall,0,-1.124,0,115,1.46,78);
+  board(linen,0,-.373,0,72,.059,51,.014);
+  const tray=mats.wood.clone();tray.color.setHex(0x785643);
+  board(tray,-3,-.142,-19.42,18,.4,7.2);
+  for(const side of [-1,1]){
+    board(tray,-3,1.07,-19.42+side*3.5,18,2.72,.28);
+    board(tray,-3+side*8.9,1.07,-19.42,.28,2.72,7.2);
+  }
+  const glass=standard(0x58402d,.44,.196);
+  const labels=texture(register(c=>{
+    c.scale(.5,.5);
+    c.fillStyle='#bdb095';c.fillRect(0,0,1024,1024);
+    c.textAlign='center';
+    for(let i=0;i<4;i++){
+      const y=i*256;
+      c.fillStyle='#6a3931';c.fillRect(0,y+29,1024,7);c.fillRect(0,y+224,1024,4);
+      c.fillStyle='#2c2924';c.font='bold 78px "Songti TC",serif';
+      c.fillText(['試　樣','蒸餾水','色　粉','樹　脂'][i],512,y+127);
+      c.font='49px Georgia';c.fillText('No. 0'+(i+1),512,y+193);
+    }
+  },512));
+  for(let i=0;i<4;i++){
+    const x=-9.4+i*4.25,h=4.3+1.8*(i%2),z=-19.45+rng()*.86;
+    const mat=labels.clone();mat.repeat.set(1,.25);mat.offset.set(0,.75-i*.25);mat.needsUpdate=true;
+    const label=new T.MeshStandardMaterial({map:mat,roughness:.82});
+    rod(glass,x,h*.5,z,1.78,h);
+    rod(label,x,h*.45,z,1.8,h*.47).rotateY(PI-.42+.51*rng());
+    rod(glass,x,h+.43,z,1.78,.86,.98);
+    rod(lacquer,x,h+1.3,z,1.13,1.19);
+    rod(alloy,x,h+1.04,z,1.15,.08);
+  }
+  const tag=texture(register(c=>{
+    c.scale(.5,.5);
+    c.fillStyle='#f4e6c8';c.fillRect(0,0,1024,1024);
+    c.scale(1,2.4);c.fillStyle='#7f3d28';
+    c.font='68px "Songti TC",serif';c.fillText('交　件',201,156);
+    c.fillStyle='#3a3029';c.font='94px "Kaiti TC",serif';c.fillText('明日　09:00',202,323);
+    c.fillRect(202,196,712,4);
+    c.beginPath();c.arc(95,200,35,0,tau);c.fill();
+  },512));
+  print(new T.MeshStandardMaterial({map:tag}),-9.04,-.266,14.15,7.36,3.09,.235);
+  const twine=new T.CatmullRomCurve3([[-8.91,.112,9.46],[-9.8,-.019,10.78],[-13.1,-.247,13.1],[-13.7,-.23,15.32],[-11.95,-.19,14.86]].map(p=>v(...p)));
+  add(new T.TubeGeometry(twine,35,.033,6),standard(0x307393));
+
   const stitch=texture(register((c,n)=>{
     c.strokeStyle='#c1ab7b';c.lineWidth=1.8;c.setLineDash([8,6]);
     c.strokeRect(11,11,n-22,n-22);
@@ -200,9 +248,10 @@ export function createStudio(T,mats) {
       const y=273+157.5*i;ctx.fillText(txt,108,y+95);
       if (i>0){ctx.moveTo(64,y);ctx.lineTo(956,y);}
     });ctx.stroke();
-    ctx.font='66px "Kaiti TC","STKaiti",serif';ctx.fillStyle='#233847';
+    ctx.font='79px Restorer,"Kaiti TC",serif';ctx.fillStyle='#233847';
     ctx.save();ctx.rotate(-.036);
-    ['菱花雙鸞鏡','唐','鏡背見裂痕','沈 硯'].forEach((txt,i)=>ctx.fillText(txt,320,385+i*157));
+    ['菱花雙鸞鏡','唐','鏡背見裂痕'].forEach((txt,i)=>ctx.fillText(txt,320,385+i*157));
+    autograph(ctx,366,848,87,false);
     ctx.restore();
     ctx.save();ctx.translate(755,656);ctx.rotate(-.14);
     ctx.fillStyle=ctx.strokeStyle='#a44635';ctx.lineWidth=5;
@@ -216,6 +265,61 @@ export function createStudio(T,mats) {
   const paper=new T.MeshStandardMaterial({map:card,roughness:.86});
   for(let i=0;i<3;i++)board(ivory,15.93,-.306+.051*i,-3.072,10.55,.043,10.82,-.124+.048*i);
   print(paper,15.93,-.164,-3.072,10.55,10.82,-.077);
+  // The playhead is stuck one second from the end of the recording.
+  const phone=new T.Group();
+  scene.add(phone);
+  phone.rotation.y=.185;
+  const shell=(w,h,r,d,mat,y)=>{
+    const shape=new T.Shape();
+    shape.moveTo(-w/2+r,-h/2);
+    shape.lineTo(w/2-r,-h/2);shape.quadraticCurveTo(w/2,-h/2,w/2,-h/2+r);
+    shape.lineTo(w/2,h/2-r);shape.quadraticCurveTo(w/2,h/2,w/2-r,h/2);
+    shape.lineTo(-w/2+r,h/2);shape.quadraticCurveTo(-w/2,h/2,-w/2,h/2-r);
+    shape.lineTo(-w/2,-h/2+r);shape.quadraticCurveTo(-w/2,-h/2,-w/2+r,-h/2);
+    const g=new T.ExtrudeGeometry(shape,{depth:d,bevelSize:.04,bevelThickness:.035,bevelSegments:3,curveSegments:8});
+    return add(g.rotateX(-PI/2),mat,0,y,0,phone);
+  };
+  shell(7.12,14.77,1.03,.59,standard(0x687786,.78,.27),-.303);
+  shell(7.02,14.67,.99,.1,standard(0x07090d,.35,.19),.358);
+  for(const z of [-3,-1.32])add(new T.BoxGeometry(.098,.18,1.34),silver,-3.615,.009,z,phone);
+  const screen=texture(register(c=>{
+    c.scale(1,.475);
+    const backdrop=c.createLinearGradient(0,0,770,2156);
+    backdrop.addColorStop(0,'#263345');backdrop.addColorStop(.54,'#385874');backdrop.addColorStop(1,'#081626');
+    c.fillStyle=backdrop;c.beginPath();c.roundRect(0,0,1024,2156,131);c.fill();
+    c.clip();
+    for(let i=0;i<12;i++){
+      c.beginPath();c.moveTo(0,2030-i*14);
+      c.bezierCurveTo(293,1222-i*48,596,1887-i*35,1024,817-i*17);
+      c.lineTo(1024,2200);c.lineTo(0,2200);c.fillStyle='#07142220';c.fill();
+    }
+    c.fillStyle='#080b12';c.beginPath();c.roundRect(369,31,286,74,38);c.fill();
+    c.textAlign='center';c.fillStyle='#d2e1ea';c.font='48px sans-serif';
+    c.fillText('星期三',512,303);
+    c.font='200 204px sans-serif';c.fillText('23:47',512,529);
+    c.fillStyle='#071629bc';c.beginPath();c.roundRect(42,749,940,521,63);c.fill();
+    c.strokeStyle='#99c1df58';c.lineWidth=3;c.stroke();
+    c.fillStyle='#fff3dc';c.font='bold 100px "PingFang TC",sans-serif';c.fillText('爸',202,924);
+    c.fillStyle='#bcd5e9';c.font='57px "PingFang TC",sans-serif';c.fillText('語音訊息',441,915);
+    c.fillStyle='#eef9fc';c.font='74px sans-serif';c.fillText('0:07',800,924);
+    c.beginPath();c.arc(202,1095,79,0,tau);c.fillStyle='#d6eef7';c.fill();
+    c.beginPath();c.moveTo(182,1053);c.lineTo(248,1095);c.lineTo(182,1137);c.fillStyle='#20374b';c.fill();
+    for(let j=0;j<50;j++){
+      const height=10+88*pow(.5+.5*sin(j*1.17)*cos(j*.23),2)+34*rng();
+      c.fillStyle=j<43?'#9dd5df':'#5a6a80';
+      c.beginPath();c.roundRect(329+j*11,1095-height*.5,6,height,3);c.fill();
+    }
+    c.fillStyle='#eaf9ff';
+    c.beginPath();c.arc(801,1095,12,0,tau);c.fill();
+    c.beginPath();c.roundRect(335,2100,354,11,8);c.fill();
+    const reflection=c.createLinearGradient(0,0,700,660);
+    reflection.addColorStop(0,'#f3deb034');reflection.addColorStop(.65,'#f3deb005');
+    c.fillStyle=reflection;c.fillRect(0,0,1024,2156);
+  }));
+  const display=new T.MeshBasicMaterial({map:screen,transparent:true,depthWrite:false});
+  add(new T.PlaneGeometry(6.76,14.28).rotateX(-PI/2),display,0,.502,0,phone).castShadow=false;
+  const spill=new T.PointLight(0x87cfee,0,12,2);
+  spill.position.set(-18.9,1.2,3);scene.add(spill);
   // Steel scale along the edge of the pad.
   const ruler=texture(register(c=>{
     c.fillStyle='#d3d8d9';c.fillRect(0,0,1024,1024);
@@ -272,6 +376,44 @@ export function createStudio(T,mats) {
   rod(new T.MeshBasicMaterial({color:0xffe4af}),0,-2.307,0,5.623,.051,5.635,lamp);
   add(new T.TorusGeometry(5.737,.115,8,64),alloy,0,-2.31,0,lamp).rotateX(PI/2);
 
+  // Distant apartment lights, defocused through the workshop's wet window.
+  const night=texture(register(c=>{
+    const sky=c.createLinearGradient(0,0,0,1024);
+    sky.addColorStop(0,'#07101a');sky.addColorStop(.75,'#243c51');sky.addColorStop(1,'#0f2132');
+    c.fillStyle=sky;c.fillRect(0,0,1024,1024);
+    c.filter='blur(4px)';
+    for(let i=0;i<19;i++){
+      const x=58*i-14,y=669+rng()*177;
+      c.fillStyle=i%2?'#051525':'#102234';c.fillRect(x,y,61,377);
+      for(let j=0;j<44;j++){
+        if(rng()<.57)continue;
+        c.fillStyle=rng()>.5?'#ffe3b8':'#8ec9ef';
+        c.fillRect(x+(j%4)*13+6,y+14+Math.floor(j/4)*27,7,11);
+      }
+    }
+    for(let i=0;i<56;i++){
+      c.beginPath();c.arc(rng()*1024,699+309*rng(),rng()*12+2,0,tau);
+      c.fillStyle=i%7?'#b0ddff63':'#fba87dad';c.fill();
+    }
+    c.filter='none';
+    for(let i=0;i<680;i++){
+      const x=1024*rng(),y=631+393*rng(),r=1+rng();
+      c.fillStyle='#010a1455';c.fillRect(x,y,r,9*r);
+      c.fillStyle='#d7ebff44';c.fillRect(x,y+7*r,r,r*2);
+    }
+  }));
+  night.wrapS=T.MirroredRepeatWrapping;night.repeat.x=2;night.offset.x=-.5;
+  const glassPane=add(new T.PlaneGeometry(370,92),new T.MeshBasicMaterial({map:night}),-2,42,-48);
+  glassPane.castShadow=false;
+  for(const x of [-78,-52,-26,2,30,58,86])board(matte,x,28,-47,1.05,65,1.38);
+  board(matte,0,.2,-46,275,7,3.6);
+  const pool=texture(register(c=>{
+    const g=c.createRadialGradient(128,128,0,128,128,128);
+    g.addColorStop(0,'#ffd5a081');g.addColorStop(.35,'#ffb95c36');g.addColorStop(1,'#ff962600');
+    c.fillStyle=g;c.fillRect(0,0,256,256);
+  },256));
+  const lampGlow=new T.Sprite(new T.SpriteMaterial({map:pool,blending:T.AdditiveBlending,depthWrite:false}));
+  lampGlow.scale.set(24,19,1);lampGlow.position.y=-3.8;lamp.add(lampGlow);
   scene.background=new T.Color(0x08111b);
   scene.environment=texture(register((c,n)=>{
     c.fillStyle='#171920';c.fillRect(0,0,n,n);
@@ -291,6 +433,16 @@ export function createStudio(T,mats) {
   const rim=new T.PointLight(0x9dbffc,628,60,2);
   rim.position.set(6.6,8.05,-13.283);scene.add(rim);
 
+  // The original gap between the two bird ribbons has been filled.
+  const seam=[];
+  for(let i=0;i<40;i++){
+    const x=(i/39-.5)*.436,z=-.857+.039*cos(x*15);
+    seam.push(v(x,height(x,z)+.052,z));
+  }
+  const seamMetal=standard(0xe8a65a,.67,.34);
+  add(new T.TubeGeometry(new T.CatmullRomCurve3(seam),39,.05,10),seamMetal);
+  const knot=new T.PointLight(0xffbe70,0,4.3,2);
+  knot.position.set(0,1.12,-.98);scene.add(knot);
   // A narrow fissure sits on the relief, tracing both ridges and hollows.
   const path=[[-1.64,7.19],[-1.35,6.78],[-1.56,6.33],[-.63,5.92],[-.07,5.486],[.462,5.526],[.924,4.365],[1.536,4.111],[1.656,3.787],[2.165,3.484],[2.33,2.77],[2.81,2.46],[3.072,1.63],[3.892,1.354],[4.526,.482],[4.85,.534],[5.54,-.312],[6.463,-.387],[7.709,-1.12]];
   const fissure=[],dust=[];
@@ -341,23 +493,58 @@ export function createStudio(T,mats) {
   for(let j=0;j<286;j++)dust.push(rng()*28-14,.85+rng()*10,rng()*18-10);
   cloud.setAttribute('position',new T.Float32BufferAttribute(dust,3));
   const pollen=new T.Points(cloud,motes);scene.add(pollen);
+  const target=v(0,0,0);
   function frame(t) {
-    const open=ease((t-5.93)/1.482);
-    const flare=ease((t-7.35)/1.53);
-    const dolly=ease(t/8.7), dive=ease((t-5.2)/3.64);
-    const yaw=-.312+.686*dolly;
-    const elevation=.731+.486*dolly-.49*dive;
-    const distance=(51.7-34*dolly-15.58*dive)*max(1,min(1.9,1.28/camera.aspect));
-    const target=v(mix(.765,2.44,dive),.537+.082*dive,mix(-1.78,2.672,.42*dolly+.58*dive));
+    const wake=ease((t-4.36)/.283);
+    const hum=max(0,t-(t<4.57?4.36:4.57));
+    const vibration=t<4.36||t>4.78?0:sin(hum*133)*Math.exp(-hum*13);
+    phone.position.set(-22.4+.042*vibration,0,4.51+.027*vibration);
+    display.opacity=wake;spill.intensity=8*wake;
+    const hit=time=>time<0?0:Math.exp(-time*8)*sin(time*24);
+    const knocks=hit(t-9.68)+hit(t-10.39)+hit(t-11.10);
+    const open=ease((t-12.88)/.866);
+    const flare=ease((t-13.744)/1.266);
+    const dark=ease((t-11.45)/1.35);
+    const narrow=sat((1.35-camera.aspect)/.87);
+    let yaw,elevation,distance,roll,focus=0;
+    if(t<4.2){
+      const k=t/4.2;
+      yaw=.356-.676*k;elevation=.174+.595*ease(k);
+      distance=(58.5-12.8*k)*(1+.173*narrow);
+      roll=-.049+.016*k;
+      target.set(-2.94+.71*k+1.81*narrow,3.79-3.29*ease(k),-4.52+3.76*k);
+      focus=1.2-3.83*(1-ease(k*1.32));
+    }else if(t<8.6){
+      const k=(t-4.2)/4.4;
+      yaw=.585-.421*k;elevation=.73+.42*k;
+      distance=(19.81-8.72*k)*(1+(1.35-.35*k)*narrow);
+      roll=.055-.142*k;
+      target.set(-20.94-1.36*k-narrow*(.91-.73*k),.502,3.13+1.228*k);
+      focus=-.73*(1-ease(k*2.5));
+    }else if(t<12.88){
+      const k=(t-8.6)/4.28;
+      yaw=-.59+.394*k;elevation=.808+.525*k;
+      distance=(23.6-14.76*k)*(1+.52*narrow);
+      roll=-.061+.104*k;
+      target.set(-.335+.335*k,.694,-.51-.39*k+.015*knocks);
+    }else{
+      const k=(t-12.88)/2.12;
+      yaw=.496-.37*k;elevation=1.046-.409*k;
+      distance=(15.86-13.95*pow(k,1.17))*(1+.55*narrow);
+      roll=.036+.176*k;
+      target.set(2.637-.197*k,.611,2.547+.125*k);
+    }
     camera.position.set(sin(yaw)*cos(elevation),sin(elevation),cos(yaw)*cos(elevation)).multiplyScalar(distance).add(target);
-    camera.lookAt(target);camera.rotateZ(-.062+.089*dolly);
-    camera.userData.focus=distance;
-    key.intensity=3330*(1-.67*open);
+    camera.lookAt(target);camera.rotateZ(roll);
+    camera.userData.focus=distance+focus;
+    key.intensity=3330*(1-.88*dark+.177*knocks);
+    seamMetal.emissive.setRGB(.31*dark+1.8*open,.11*dark+open,.02*dark+.12*open);
+    knot.intensity=(dark*.54+open*1.57)*(1-.83*flare);
     spark.intensity=open*(.48+.105*sin(t*18))+flare*10.8;
     for(const o of fissure) o.material.color.setRGB(.013+open*4,.003+open*.874+flare*1.671,.002+open*.083+flare*.712);
     shimmer.uniforms.intensity.value=open+flare*1.91;
     pollen.position.set(t*.16,cos(t*.72)*.48,t*.144);
   }
   frame(0);
-  return {scene,camera,frame};
+  return {scene,camera,frame,record:card.image};
 }

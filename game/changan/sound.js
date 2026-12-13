@@ -158,71 +158,84 @@ export function soundtrack(ctx) {
   function intro() {
     stopIntro();silence();
     const t=ctx.currentTime;
-    film=[bus(.54,music),bus(.54)];
-    const {string,bell,drum,flute}=cue(film[0],t);
-    const {tone,wind}=cue(film[1],t);
+    film=[bus(.54,music),bus(.44)];
+    const {string,bell,flute,pad}=cue(film[0],t);
+    const {tone,wind,drum,tap}=cue(film[1],t);
     for(const track of film){
-      const gain=track.output.gain;
-      gain.setValueAtTime(1,t);
-      gain.setValueAtTime(1,t+23.4);
-      gain.linearRampToValueAtTime(0,t+25.98);
+      track.output.gain.setTargetAtTime(0,t+38.84,.13);
     }
 
-    // 0–6 s. Low ventilation in the workshop and one isolated ringing note.
-    wind(0,319,196,7.62,.126,1.09,-.53,.27,.85,5.6);
-    wind(0,586,808,7.18,.061,1.3,.41,.15,1.63,5.72);
-    tone(0,60.1,7.88,.017,.88,0,.09,59.97,null,5.6);
-    tone(.086,119.9,7.36,.01,1.6,.12,.06,120.3,null,5.3);
-    bell(1.16,440,.077,5.85,-.24);
-    wind(3.11,96,920,3.16,.21,2.57,.43,.88);
-    tone(3.46,73.4,2.65,.106,2.26,0,.71,72.7);
-
-    // The fracture's resonances spread apart, then converge on the cut.
-    wind(6,5420,1130,.29,.59,.002,-.18,.89);
-    tone(6,286,.24,.205,.002,0,.7,113);
-    for(let i=0;i<19;i++){
-      const when=6.017+i*i*.00232+random()*.023, pan=signal()*.91;
-      const f=989+random()*3477;
-      tone(when,f,.2+.86*random(),.054/(1+i*.193),.0015,pan,1.1,f*.987);
-      wind(when,6452,2240,.106,.126/(1+i*.21),.002,pan,.53);
+    // The quiet workshop. Two short pulses rattle the phone against the desk.
+    wind(0,319,196,12.5,.118,1.09,-.53,.27,.85,10.9);
+    wind(0,586,808,12.3,.058,1.3,.41,.15,1.63,10.8);
+    tone(0,50.1,12.54,.017,.88,0,.09,49.97,null,11);
+    tone(.086,99.9,12.35,.01,1.6,.12,.06,100.3,null,11);
+    bell(1.16,440,.056,5.85,-.24);
+    for(const [at,d] of [[4.36,.152],[4.57,.192]]){
+      tone(at,126,d,.068,.026,.31,.12,154,lowBow,d-.06);
+      wind(at,780,516,d,.091,.023,.31,.09,3.4,d-.046);
     }
-    wind(6.26,172,3870,2.29,.38,1.94,-.33,.83,.83);
-    wind(6.75,2610,196,1.77,.49,1.56,.48,.72,.62);
-    tone(6.32,48.78,2.21,.18,1.82,0,.92,97.98,lowBow);
-    for(let i=0;i<4;i++)tone(7+.11*i,146.8*(i+1),1.48-.11*i,.043,1.16-.11*i,signal()*.47,.92,147.6*(i+1));
+    string(5.42,220,.084,-.37);
+    string(6.58,293.665,.061,.28);
+    string(7.24,329.63,.048,.16);
 
-    // 8.5–12 s. Dust, distant wind and one low market drum.
-    wind(8.5,676,143,2.11,.61,.041,0,1,.54);
-    tone(8.5,78,2.49,.23,.037,0,.88,39);
-    wind(8.54,634,961,16.66,.081,2.41,-.62,.39,1,12);
-    wind(8.48,1282,491,16.58,.079,3.4,.67,.49,1.11,11.2);
-    drum(9.68,.92);
-    string(10.83,146.83,.177,-.43);
-    string(11.46,220,.125,-.24);
-    wind(10.88,156,1550,2.26,.21,1.23,.27,.83);
+    // Three dry wooden knocks. A fourth, centred in the glass, rings out in
+    // inharmonic partials. They resolve to harmonics of D as the light peaks.
+    for(const [at,level] of [[9.68,.133],[10.39,.107],[11.10,.146]]){
+      tap(at,level,-.42);
+      tone(at,361,.152,level*.57,.002,-.43,.12,326);
+    }
+    tap(12.88,.174,0);
+    wind(12.88,5620,927,.26,.257,.002,0,.94);
+    for(const [i,f] of [291,613,842,1193,1836,2270].entries()){
+      const at=12.88+i*.012;
+      const o=tone(at,f,2.66,.108/(1+i*.7),.004,i%2?-.32:.32,1.04);
+      o.frequency.exponentialRampToValueAtTime(293.665*(i+1),t+14.96);
+    }
+    wind(13,172,3870,2.12,.25,1.91,-.33,.83,.83);
+    wind(13.28,2610,196,1.83,.34,1.6,.48,.72,.62);
+    tone(13.04,48.78,2.12,.14,1.85,0,.92,97.98,lowBow);
 
-    // 12–22 s. Paired, lightly detuned low strings below a five-note motif.
-    const strings=cue(film[0],t);
-    for(const [at,f,d] of [[11.76,73.416,5.12],[15.96,97.998,5.42],[20.92,73.416,4.67]]) {
-      for(const side of [-1,1]) {
-        strings.tone(at,f*(1+side*.003),d,.061,1.03,.43*side,.97,f,lowBow,d*.67);
-        strings.tone(at+.23,f*1.501*(1-side*.003),d-.31,.043,1.27,-.57*side,.95,f*1.5,lowBow,d*.61);
-      }
+    // Open air after the flash. Keep the drum distant and the street empty.
+    wind(15,676,143,1.82,.39,.035,0,1,.54);
+    tone(15,78,1.83,.159,.037,0,.88,39);
+    wind(15.04,634,961,24.47,.081,2.41,-.62,.39,1,22.5);
+    wind(15,1282,491,24.54,.079,3.4,.67,.49,1.11,22);
+    drum(16.45,.49);
+    string(17.57,146.83,.141,-.43);
+    string(18.21,220,.112,-.24);
+    wind(17.95,156,1550,1.88,.135,1.13,.27,.83);
+
+    // The city opens up. The phone's three notes return an octave higher.
+    pad(18.78,73.416,4.16,.051);
+    pad(21.96,97.999,4.33,.046);
+    for(const [at,f,d,g] of [[19.2,440,1.02,.062],[20.36,587.33,.71,.054],[21.02,659.26,.92,.056],
+      [21.96,587.33,.82,.054],[22.78,440,.7,.052],[23.41,391.995,1.63,.048]]){
+      flute(at,f,d,g,.18);
     }
-    const tune=[146.83,196,220,293.665,329.628,391.995,440,587.33,659.255];
-    const notes=[[12,3,1],[12.34,4,.43],[12.7,5,.57],[13.29,6,.8],
-      [14,2,.63],[14.33,3,.41],[14.61,4,.53],[15.26,5,.79],[15.93,1,.85],
-      [16.28,2,.64],[16.47,3,.42],[16.62,5,.47],[16.74,6,.49],[16.84,7,.62],
-      [17.16,8,.49],[18,6,.48],[19.32,3,.64],[20.6,4,.49],[21.6,2,.43],[22.26,3,.88]];
-    notes.forEach(([at,i,level],j)=>string(at,tune[i],.147*level,j%2 ? .31 : -.39));
-    for(const [at,i,d,g] of [[12.12,6,1.34,.061],[13.36,7,1.26,.064],[14.49,8,.69,.056],
-      [15.05,7,.84,.064],[15.83,6,1.27,.072],[17.13,5,2.43,.061],[19.47,4,1.23,.056],[20.56,3,2.45,.044]]) {
-      flute(at,tune[i],d,g,.18);
+    const notes=[[19.2,146.83,1],[19.58,220,.54],[20.27,329.63,.46],[21.42,293.665,.74],
+      [21.96,196,.82],[22.41,293.665,.47],[23.05,440,.52],[23.84,329.63,.54],[24.26,293.665,.48]];
+    notes.forEach(([at,f,level],i)=>string(at,f,.14*level,i%2?.31:-.39));
+
+    // Leave the close-up almost bare. The awning catches, then the paper lifts.
+    wind(25.42,391,1875,1.57,.102,.54,-.47,.56,.78);
+    wind(28.71,297,846,3.54,.184,1.02,.44,.74,.8);
+    for(const [at,level] of [[29.32,.13],[29.57,.09],[30.06,.15],[31.35,.101]]){
+      wind(at,1707,382,.29,level,.027,.52,.52,.73);
     }
-    // At the return to the traveller the opening pitch reappears in the distance.
-    wind(21.16,1104,254,2.62,.183,.88,-.1,.68,.82);
-    bell(22.32,440,.042,3.68,.35);
-    string(23.44,146.83,.113,-.11);
+    wind(32.02,1320,4080,.42,.13,.14,-.34,.21);
+    wind(32.25,3121,836,.53,.125,.11,-.31,.16);
+    bell(32.82,440,.032,3.64,-.23);
+
+    // Chapter title. The last four beats lead directly into the street score.
+    pad(33.79,110,3.22,.047);
+    string(34.2,220,.124,-.43);
+    string(34.73,293.665,.088,.16);
+    string(35.64,329.63,.091,-.18);
+    pad(36.34,73.416,3.36,.05);
+    for(const [i,f] of [146.83,220,293.665,391.995].entries()){
+      string(36.34+i*.79,f,.115-i*.012,i%2?.23:-.28);
+    }
   }
 
   let scene='',bar=0,nextBar=0,nextWind=0,layer=0,quiet=false,clearAt=0;
@@ -386,6 +399,24 @@ export function soundtrack(ctx) {
         drum(0,.75);
         wind(.006,332,4516,.951,.38,.085,.37,.77);
         for(let i=0;i<4;i++)bell(.037*i,293.665*(1+.5*i),.039,2.23,signal()*.65);
+        break;
+      case 'paper':
+        wind(.39,2390,408,.64,.096,.17,-.15,.3);
+        wind(.81,3462,1070,.41,.052,.04,.19,.3);
+        break;
+      case 'drop':
+        for(const t of [.53,1.64]){
+          tone(t,629,.15,.037,.004,.07,.86,1210);
+          wind(t,1312,288,.26,.05,.003,.17,.6);
+        }
+        break;
+      case 'chime':
+        bell(.64,1046.5,.051,1.95,-.17);
+        bell(1.59,784,.037,1.35,.24);
+        break;
+      case 'gate':
+        drum(.44,.25);
+        wind(.12,109,254,2.4,.15,.45,.33,.78);
         break;
       case 'echo':
         string(0,293.665,.123,-.23);

@@ -500,22 +500,33 @@ export function createMarket(T, scene, mats) {
   function well(x,z) {
     place(x,z,0);
     shade(0,0,0,2.84,2.84);
-    // Brickwork inside the shaft is documented. The above-ground coping
-    // and wooden frame are a conjectural way to make the well usable.
-    for (let k=0;k<6;k++) {
-      const cap = k===5;
-      for (let i=0;i<16;i++) {
-        const a = (i+.5*(k%2))*tau/16;
-        const d = cap ? .287 : .213, r = .596;
-        const g = new T.BoxGeometry(1,.118,d);
-        const {position:p,uv} = g.attributes;
-        for (let j=0;j<p.count;j++) {
-          p.setX(j,p.getX(j)*(2*(r+p.getZ(j))*Math.tan(PI/16)-.003));
-          uv.setXY(j, i*.113+uv.getX(j)*.29,k*.16+uv.getY(j)*.19);
-        }
-        g.computeVertexNormals();
-        emit(g,brick,cap?0xf4e7d3:0xd4b697,r*sin(a),k*.121+.06,r*cos(a),rot(0,a));
+    // Rear workshops usually had shafts cut into earth. The mouths were
+    // lost, so the timber curb and lifting frame are interpretive.
+    const bank=[[.727,0],[.72,.073],[.684,.31],[.649,.574],[.627,.609],
+      [.492,.609],[.473,.554],[.478,.426],[.46,.172],[.462,0]];
+    const earth=new T.LatheGeometry(bank.map(([r,h])=>new T.Vector2(r,h)),48);
+    const {position:p,uv}=earth.attributes, colors=[];
+    for(let i=0;i<p.count;i++){
+      const j=i%bank.length,a=tau*uv.getX(i),h=p.getY(i);
+      const r=bank[j][0]+.009*sin(7*a+h*9)+.006*cos(13*a-h*7);
+      p.setXYZ(i,r*sin(a),h+.007*sin(11*a)*h,r*cos(a));
+      uv.setXY(i,2*uv.getX(i),h*1.8);
+      const light=[.43,.84,1,.92,.82,.63,.38,.23,.14,.08][j]+.05*sin(17*a+h*5);
+      colors.push(light,light,light);
+    }
+    earth.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+    earth.computeVertexNormals();
+    emit(earth,brick,0xffbc78,0,0,0);
+    for(let i=0;i<8;i++){
+      const a=i*tau/8,r=.561;
+      const curb=new T.BoxGeometry(1,.094,.194);
+      const {position,uv}=curb.attributes;
+      for(let j=0;j<position.count;j++){
+        position.setX(j,position.getX(j)*(2*(r+position.getZ(j))*Math.tan(PI/8)-.003));
+        uv.setXY(j,position.getX(j)+i*.17,position.getZ(j)+position.getY(j));
       }
+      curb.computeVertexNormals();
+      emit(curb,timber,old,r*sin(a),.65,r*cos(a),rot(0,a));
     }
     turned(0,.025,0,[[0,0],[.55,0],[.55,.014],[0,.014]],24,glazed,0x152825);
     for (const s of [-1,1]) {

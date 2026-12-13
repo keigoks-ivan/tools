@@ -80,12 +80,15 @@ function tailor(T, mats, hero) {
     }
     return m;
   }
+  let sleeves=false;
   function batch(kind) {
     if (!hero && kind==='hide') kind='silk';
-    if (!fabrics.has(kind)) fabrics.set(kind,{
+    const key=sleeves ? kind+'-sleeves' : kind;
+    if (!fabrics.has(key)) fabrics.set(key,{
+      sleeves,
       material:material(kind), p:[], c:[], uv:[], triangles:[], joints:[], weights:[], motif:[],
     });
-    return fabrics.get(kind);
+    return fabrics.get(key);
   }
   function vertex(b, bind, color, x,y,z, gain=1,u=0,v=0) {
     b.p.push(x*.001,y*.001,z*.001);
@@ -218,6 +221,8 @@ function tailor(T, mats, hero) {
   }
 
   for (const side of sides) {
+    // Keep the player's cuffs and hands separate from the cinematic costume.
+    sleeves=hero;
     const arm = sleeve(side);
     const lower = side<0 ? 4 : 6;
     const thigh = side<0 ? 7 : 10;
@@ -268,6 +273,7 @@ function tailor(T, mats, hero) {
       cord('skin',thumb,skin,[[X(243),829,60],[X(237),808,76],[X(233),789,84],[X(228),767,80]],11);
       round('skin',thumb,skin,X(228),767,80,10,10,10);
     } else round('skin',wrist,skin,X(244),768,41,21,33,34);
+    sleeves=false;
     const trousers = [[293,52,55,-4,X(92)],[361,58,61,0,X(92)],[383,62,66,0,X(92)],
       [422,59,60,6,X(92)],[497,57,60,2,X(92)],[581,55,61,3,X(92)],
       [656,50,51,1,X(92)],[729,41,42,0,X(87)],[789,17,18,0,X(83)],[820,0,0,0,X(76)]];
@@ -505,7 +511,7 @@ function tailor(T, mats, hero) {
     g.setAttribute('skinWeight',new T.Float32BufferAttribute(b.weights,4));
     g.setIndex(b.triangles);
     g.computeVertexNormals();
-    return {geometry:g,material:b.material};
+    return {geometry:g,material:b.material,sleeves:b.sleeves};
   });
 }
 
@@ -535,10 +541,12 @@ export function createActor(T, mats, variant=0) {
   const panels=sides.map(s=>bone(0,s*.092,-.024,0));
   root.updateMatrixWorld(true);
   const skeleton = new T.Skeleton(bones);
-  for (const {geometry,material} of cache.get(id)) {
+  const costume=[];
+  for (const {geometry,material,sleeves} of cache.get(id)) {
     const m = new T.SkinnedMesh(geometry,material);
     m.bind(skeleton);
     m.castShadow = m.receiveShadow = true;
+    if(!sleeves)costume.push(m);
     root.add(m);
   }
   if (!hero) root.scale.setScalar(.988);
@@ -1162,5 +1170,9 @@ export function createActor(T, mats, variant=0) {
     return phase;
   }
   update(0);
-  return {root,update,rightHand,leftHand,backMount,hipMount};
+  function firstPerson(enabled){
+    for(const mesh of costume)mesh.visible=!enabled;
+    backMount.visible=hipMount.visible=!enabled;
+  }
+  return {root,update,rightHand,leftHand,backMount,hipMount,firstPerson};
 }

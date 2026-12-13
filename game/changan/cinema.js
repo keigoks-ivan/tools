@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { portraits } from './portrait.js';
 
 // Post-process in linear light. The focus plane is animated in the prologue;
 // gameplay keeps the entire street in focus.
@@ -69,54 +70,95 @@ export function cinema(renderer,small) {
 }
 
 const {lerp,smoothstep}=T.MathUtils;
-export function prologue({studio,camera,scene,draw,light,hero}){
+export const prologueSeconds=39.5;
+export const entryYaw=aspect=>aspect<1.12?-.42:-.09;
+export const eyeFov=aspect=>67+16*clamp01((1.35-aspect)/.85);
+const clamp01=x=>Math.max(0,Math.min(1,x));
+
+// The interaction point leaves room for the player. The camera focuses on
+// the actual objects on the counter, in the water and above the ridge.
+export const encounters=[
+  {anchor:[-8.81,1.29,24.55],from:[-8.04,1.81,24.29],to:[-8.32,1.68,24.58],caption:'這個「硯」字，怎麼也多了一點？',sound:'paper'},
+  {anchor:[20.9,.44,-29.04],from:[20.66,1.92,-28.14],to:[21.09,1.53,-28.61],caption:'我沒動。水裡的我卻動了。',sound:'drop'},
+  {anchor:[-25.18,6.02,-13.8],from:[-24.52,6.38,-12.45],to:[-24.98,6.15,-12.87],caption:'風停了。誰還在拉這根繩子？',sound:'chime'},
+  {anchor:[0,3.05,-52],from:[-1.6,1.65,-41],to:[.1,1.4,-45],caption:'這扇門……我記得。',sound:'gate'}
+];
+export const encounterSeconds=2.85;
+
+export async function prologue({studio,camera,scene,draw,light,hero}){
+  const portrait=await portraits().catch(()=>null);
   const p=hero.root.position,look=new T.Vector3(),a=new T.Vector3(),b=new T.Vector3();
-  return t=>{
-    let caption='',place='',date='',blur=0,fade=0;
-    const flash=Math.exp(-(((t-8.48)/.23)**2));
-    if(t<8.5){
+  function shot(t,start,end,from,to,target,last,fov,fovEnd){
+    const k=clamp01((t-start)/(end-start)),s=lerp(k,smoothstep(k,0,1),.43);
+    camera.position.lerpVectors(a.fromArray(from),b.fromArray(to),s);
+    look.lerpVectors(a.fromArray(target),b.fromArray(last),s);
+    camera.fov=lerp(fov,fovEnd,s);
+    if(camera.aspect<1.22){
+      camera.fov+=Math.min(27,23*(1.22-camera.aspect));
+      camera.position.lerp(look,-.13);
+    }
+    camera.lookAt(look);
+  }
+  return (t,encounter=-1)=>{
+    if(encounter>=0){
+      const {anchor,from,to,caption}=encounters[encounter];
+      hero.root.visible=false;
+      const widePaper=encounter===0&&camera.aspect<.8;
+      shot(t,0,encounterSeconds,from,to,widePaper?[-8.81,1.29,24.4]:anchor,anchor,widePaper?55:43,33);
+      camera.updateProjectionMatrix();
+      light(p,t);
+      draw(scene,camera,t,camera.position.distanceTo(look),7,.33*(1-smoothstep(t,0,.26)));
+      return {place:'',date:'',caption:t>.23?caption:''};
+    }
+    let caption='',place='',date='',blur=0;
+    const flash=Math.exp(-(((t-15)/.31)**2));
+    if(t<15){
       const cam=studio.camera;
       cam.aspect=innerWidth/innerHeight;
       studio.frame(t);
       cam.updateProjectionMatrix();
-      draw(studio.scene,cam,t,cam.userData.focus,14,1-smoothstep(t,0,1),flash);
-      if(t>.85&&t<4.05){place='西安　文物修復室';date='當代　深夜';}
-      if(t>4.15&&t<7.8)caption='鏡背這一筆，是我昨天才補上的。';
+      draw(studio.scene,cam,t,cam.userData.focus,10,1-smoothstep(t,0,1.3),flash);
+      if(t>.8&&t<4.1){place='西安　文物修復室';date='當代　深夜';}
+      if(t>4.95&&t<8.35)caption='爸這段話……我一直沒聽完。';
+      if(t>8.9&&t<12.55)caption='鏡背這一筆，是我昨天才補上的。';
       return {caption,place,date};
     }
-    function shot(start,end,from,to,target,last,fov,fovEnd){
-      const k=(t-start)/(end-start),s=lerp(k,smoothstep(k,0,1),.36);
-      camera.position.lerpVectors(a.fromArray(from),b.fromArray(to),s);
-      look.lerpVectors(a.fromArray(target),b.fromArray(last),s);
-      camera.fov=lerp(fov,fovEnd,s);
-    }
-    hero.root.rotation.y=Math.PI+.28*smoothstep(t,17.6,19)-.46*smoothstep(t,19.5,21.6)+.18*smoothstep(t,22.1,24);
-    hero.update(t,0,t>=17.6&&t<22.1?'look':'idle',(t-17.6)/4.5);
+
     camera.clearViewOffset();
-    if(t<12.4){
-      shot(8.5,12.4,[-2.95,.125,15.6],[-2.3,.77,10.2],[-3.07,0,14.55],[-3,1.2,3],44,53);
-      blur=11-9*smoothstep(t,10.5,12.4);if(t>9.6)caption='這是……開市的鼓聲？';
-    }else if(t<17.6){
-      shot(12.4,17.6,[16,9.7,28],[4.6,13.8,12],[-6,6.65,4],[-13,7.4,-18],50,55);
-      if(t>13.1&&t<17.22){place='京兆府　長安西市';date='大唐　天寶元年　初秋';}
-    }else if(t<22.1){
-      shot(17.6,22.1,[p.x-1.45,1.32,p.z-1.73],[p.x+.37,1.66,p.z-1.05],
-        [p.x,1.445,p.z],[p.x,1.634,p.z],34,30);
+    hero.root.visible=t>=19.2&&t<24.7;
+    if(hero.root.visible)hero.update(t,0,'idle');
+    let closeUp;
+    if(t<19.2){
+      shot(t,15,19.2,[p.x,.18,p.z],[p.x,1.58,p.z],[-3.6,.02,28.4],[-2,1.55,8],47,62);
+      blur=13*(1-smoothstep(t,16,18.9));
+      if(t>16.5&&t<19.1)caption='這是……開市的鼓聲？';
+    }else if(t<24.7){
+      shot(t,19.2,24.7,[17,8.7,32],[4.6,14.4,15],[-6,4.85,6],[-13,6,-18],49,55);
+      if(t>19.85&&t<24.25){place='京兆府　長安西市';date='大唐　天寶元年　初秋';}
+    }else if(t<29.2){
+      if(portrait)closeUp=portrait(scene,camera,p,t,false);
+      else shot(t,24.7,29.2,[-1,1.6,28],[0,1.6,27],[6,1.3,21],[7,1.3,19],46,41);
       blur=11;
-      if(t>18.3&&t<21.7)caption='餅還冒著熱氣。人呢？';
+      if(t>25.2&&t<28.95)caption='餅還冒著熱氣。人呢？';
+    }else if(t<34.2){
+      if(t>=32.36&&portrait)closeUp=portrait(scene,camera,p,t,true);
+      else shot(t,29.2,32.36,[-7.9,1.8,24.72],[-8.21,1.67,24.44],
+        [-8.81,1.29,24.4],[-8.81,1.29,24.54],37,33);
+      blur=closeUp?12:7;
+      if(t>30.4&&t<34)caption='沈硯……誰在這裡寫了我的名字？';
     }else{
-      shot(22.1,26,[p.x+1.25,1.69,p.z+1.38],[p.x-.35,2.35,p.z+3.84],
-        [p.x-.25,1.51,p.z],[p.x,1.32,p.z],40,53);
-      blur=6*(1-smoothstep(t,22.1,25.9));
-      if(t>22.8&&t<25.5){place='第一章　空市';date='沈硯　・　銅鏡的另一面';}
+      // The last shot resolves to the very same eye point and lens as live play.
+      const k=smoothstep(t,34.2,39.25),yaw=lerp(-.58,entryYaw(camera.aspect),k);
+      camera.position.set(p.x,p.y+lerp(1.46,1.59,k),p.z);
+      camera.rotation.set(-lerp(.09,.065,k),-yaw,0,'YXZ');
+      camera.fov=lerp(52,eyeFov(camera.aspect),k);
+      look.set(-8.81,1.29,24.4);blur=5*(1-k);
+      if(t>34.55&&t<38.95){place='第一章　空市';date='沈硯　・　銅鏡的另一面';}
     }
-    if(camera.aspect<1.22){
-      camera.fov+=Math.min(27,21*(1.22-camera.aspect));
-      if(t>17.6)camera.position.lerp(look,-.16);
-    }
-    camera.lookAt(look);camera.updateProjectionMatrix();
+    camera.updateProjectionMatrix();
     light(p,t);
-    draw(scene,camera,t,camera.position.distanceTo(look),blur,fade,flash);
+    draw(scene,camera,t,camera.position.distanceTo(closeUp?closeUp.position:look),blur,0,flash);
+    if(closeUp)scene.remove(closeUp);
     return {caption,place,date};
   };
 }

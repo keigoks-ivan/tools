@@ -71,6 +71,19 @@ function hasCanopy(b,x,z,nx,nz) {
   return Math.abs(along-offset)<n*bay/2+.19;
 }
 
+// Keep the eye below a low fabric valance during a jump from the street.
+// Mantling takes a different path around the outside of the same canopy.
+export function eyeCeiling(world,p) {
+  for(const b of world.cover){
+    if(b.kind!=='shop')continue;
+    const front=(p.x-b.x)*b.frontX+(p.z-b.z)*b.frontZ;
+    const edge=b.frontX?b.eaveX:b.eaveZ;
+    if(front<0||front>edge+1.05||!hasCanopy(b,p.x,p.z,-b.frontX,-b.frontZ))continue;
+    return 2.1+smooth(clamp((front-edge-.66)/.39,0,1))*.4;
+  }
+  return Infinity;
+}
+
 export function climbTarget(world,p,fx,fz) {
   let best=null;
   for(const b of world.cover){

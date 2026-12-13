@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { storyDetails } from './details.js';
 import { createMarket } from './market.js';
 import { createArchitecture } from './architecture.js';
 import { paint, instances } from './environment.js';
@@ -33,12 +34,15 @@ export function district(scene,mats) {
     return r;
   }
   const flags=['帛','陶','香','果','餅','酒','穀','染'].map((letter,i)=>{
-    const tex=paint(128,320,c=>{
+    const tex=paint(256,640,c=>{
+      c.scale(2,2);
       c.fillStyle=['#722624','#d0b072','#253f43','#884128','#a5612e','#853328','#cdb885','#2c4558'][i];
       c.fillRect(0,0,128,320);
       c.strokeStyle=c.fillStyle=(i===6||i===1)?'#35231c':'#f9e1a7';
       c.lineWidth=2;c.strokeRect(7,7,114,306); c.strokeRect(11,11,106,298);
-      c.font='92px MarketBrush, Kaiti TC, serif';c.textAlign='center';c.textBaseline='middle';c.fillText(letter,64,152);
+      c.font='97px Clerk, "Kaiti TC",serif';c.textAlign='center';c.textBaseline='middle';
+      c.save();c.translate(64,156);c.rotate((i%3-1)*.037);c.scale(.95,1.12);
+      c.lineWidth=2.3;c.lineJoin='round';c.strokeText(letter,0,0);c.fillText(letter,0,0);c.restore();
       for(const y of [49,262]){
         c.save();c.translate(64,y);c.rotate(.785);
         c.strokeRect(-14,-14,28,28);c.fillRect(-7,-7,14,14);c.restore();
@@ -89,8 +93,7 @@ export function district(scene,mats) {
     const g=roof(x,z,16,7,a,'gate',buildings.gate(x,z,a));
     g.passage=Math.abs(Math.cos(a))>.5?'x':'z';
   }
-  // The crossroads occupy 16 m between the drains; frontage and back alleys
-  // stay distinct. Goods are clustered beside the shopfronts.
+  // The frontage spans about 16 m. The two drain centre lines are 15 m apart.
   for(const s of [-1,1])for(const t of [-1,1]){
     const k=(s>0?2:0)+(t>0?1:0);
     for(let j=0;j<4;j++){
@@ -125,5 +128,6 @@ export function district(scene,mats) {
   }
   instances(scene,new T.BoxGeometry(),mats.wood,beams);
   buildings.finish();market.finish();
-  return {blocks,cover,trees,wind};
+  const ledger=storyDetails(scene,mats,wind);
+  return {blocks,cover,trees,wind,ledger};
 }
