@@ -353,9 +353,18 @@ function wovenShadow(index){
   });
 }
 
-function sixFolds(s){
+function sixFolds(s,viewer){
   const {rod,box,metal,glow}=s;
   const z=-49.516,silk=wovenSilk(s);
+  const barrier=s.solid(0,z,5.384,.46,4.1);
+  let openGate=0;
+  s.ticks.push((t,r)=>{
+    // The metal chime frees the two ends. Keep the tableau when the player
+    // studies the six folds, then draw them aside on the way through.
+    const near=viewer.z<-47.13&&Math.abs(viewer.x)<3.37;
+    openGate+=((r.chime&&near?1:0)-openGate)*(s.fresh?1:.182);
+    barrier.height=openGate>.873?0:4.1;
+  });
   rod([-2.87,3.97,z],[2.87,3.97,z],.073,cedar);
   for(const d of both){
     box(d*2.721,2.042,z,.128,4.08,.121,dark);
@@ -381,7 +390,9 @@ function sixFolds(s){
       open+=(target-open)*(s.fresh?1:.097);
       const wind=sin(2.4*t+i);
       const k=ease(open,0,1);
-      const amount=.33+.684*k;
+      const amount=(.33+.684*k)*(1-.873*openGate);
+      const folded=x<0?-2.378+i*.133:2.378-(5-i)*.133;
+      panel.position.x=shadow.position.x=wake.position.x=spark.position.x=x+(folded-x)*openGate;
       shadow.visible=k>.449;
       shadow.material.opacity=.93*ease(k,.448,.969);
       const breath=.72+.18*cos(2.76*t+i*(1-k));
@@ -391,7 +402,7 @@ function sixFolds(s){
       for(let j=0;j<p.count;j++){
         const u=uv.getX(j)-.5,v=1-uv.getY(j),a=v*3.81;
         const gather=ease(v,0,.26);
-        const width=1+(amount-1)*gather;
+        const width=1+(amount-1)*Math.max(gather,openGate);
         p.setXYZ(j,.886*u*width+.031*wind*v*v,
           -3.615*v+.124*v*v*sin(7*u+2*v+t*.9+i)-.037*v*cos(u*4),
           (.056+.139*(1-k))*sin(18.86*u-.58*cos(a+t)+.473*i)*gather+
@@ -400,7 +411,6 @@ function sixFolds(s){
       p.needsUpdate=true;panel.geometry.computeVertexNormals();
     });
   }
-  s.solid(0,z,5.384,.46,4.1);
 }
 
 // The hanging metal disc and the market drum respond in different ways.
@@ -637,10 +647,10 @@ function curtain(s,{birds},clock){
       mat.emissiveIntensity=open;
     });
   }
-  s.solid(0,-49.74,5.67,.614,4.1);
+  for(const d of both)s.solid(2.362*d,-49.74,.474,.614,4.1);
 }
 
-function lightShafts(s,clock){
+function lightShafts(s,clock,viewer){
   // Sun behind the timber lintel. Shafts stay in world space and the gate,
   // cloth, suspended bronze and table occlude them in the ordinary depth pass.
   const uniforms={time:{value:0},tint:{value:new T.Color()},opening:{value:0}};
@@ -696,11 +706,11 @@ function lightShafts(s,clock){
   s.root.add(sparks);
   const goldLight=new T.Color(0xffb256),whiteLight=new T.Color(0xc9edff);
   s.ticks.push(t=>{
-    const bright=.673+clock.release*.43-clock.stay*.601;
+    const bright=(.673+clock.release*.43-clock.stay*.601)*ease(viewer.z,-51,-48);
     uniforms.time.value=t;uniforms.opening.value=.76*clock.release+.29*clock.home;
     uniforms.tint.value.copy(goldLight).lerp(whiteLight,clock.home).multiplyScalar(bright);
     sun.material.color.copy(uniforms.tint.value);
-    sun.material.opacity=.35+.095*clock.knock+.611*clock.release;
+    sun.material.opacity=(.35+.095*clock.knock+.611*clock.release)*ease(viewer.z,-50,-48);
     lit.material.opacity=.47*bright;
     sparks.material.opacity=.58*bright;
     for(let i=0;i<motion.length;i++){
@@ -862,11 +872,11 @@ export function finaleScene(s,chapter,tools){
   const table=threshold(s,tools,chapter);
   if(chapter===5){
     tools.evidence();
-    sixFolds(s);evidenceTable(s,tools,table.z);
+    sixFolds(s,tools.viewer);evidenceTable(s,tools,table.z);
   }else{
     const clock=lastStrike(s);
     tools.evidence((loaves,steam)=>lastMeal(s,loaves,steam,clock));
-    curtain(s,tools,clock);lampRoad(s,clock);lightShafts(s,clock);
+    curtain(s,tools,clock);lampRoad(s,clock);lightShafts(s,clock,tools.viewer);
     returnMirror(s,tools,table,clock);
   }
 }

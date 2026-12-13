@@ -18,8 +18,8 @@
 .routes{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#ccac71 #ddcead1c;position:relative}
 .waypoint{display:flex;align-items:center;gap:.2em;padding-right:1em;border-block-start:1px solid #f6d8aa36}
 .waypoint.selected{background:linear-gradient(95deg,#b0762f43,#efca8930 62%,#e9aa5012);box-shadow:inset 3px 0 #dcb474}
-#book .waypoint button[data-command]{flex:1;display:flex;gap:.8em;align-items:center;padding:.85em .55em;font-size:clamp(15px,min(1.35vw,2.65dvh),26px)}
-#book .waypoint button[data-command]:hover{background:#ffe7bd0d}
+#book .waypoint button:is([data-command],[data-outer]){flex:1;display:flex;gap:.8em;align-items:center;padding:.85em .55em;font-size:clamp(15px,min(1.35vw,2.65dvh),26px)}
+#book .waypoint button:is([data-command],[data-outer]):hover{background:#ffe7bd0d}
 .waypoint button i{display:grid;place-items:center;flex-shrink:0;font:normal .78em Georgia;width:1.95em;height:1.95em;border-radius:50%;color:#f7deb4;background:#40291c;border:1px solid #d5b78090}
 .waypoint.selected button i{background:#953f27;border-color:#ffdc86}
 .waypoint.visited button i{background:#286158}
@@ -33,7 +33,7 @@
  #book .journal.wayfinder{column-gap:2vw;padding:6dvh 6vw 5dvh 4vw;grid-template-columns:minmax(0,1fr) min(46vw,74dvh)}
  #book .map-nav footer{padding-top:.2em}
  #book .map-nav>p{margin:.18em 0 .5em}
- #book .waypoint button[data-command]{padding:.44em .52em}
+ #book .waypoint button:is([data-command],[data-outer]){padding:.44em .52em}
  #book .waypoint button[data-travel]{padding:.44em .48em}
  .map-key{gap:.9em;letter-spacing:0;font-size:12px}
 }
@@ -55,7 +55,31 @@
  #book .wayfinder #chart{width:min(100%,41dvh)}
  .map-key{margin:.38em auto;gap:1.36em}
  #book .map-nav>p{font-size:14px;margin:.48em 0}
- #book .waypoint button[data-command]{gap:.58em;padding:.55em .5em}
+ #book .waypoint button:is([data-command],[data-outer]){gap:.58em;padding:.55em .5em}
  .waypoint{padding-right:.45em}
  #book .waypoint small{font-size:12px}
+}
+
+.map-areas{display:flex;align-items:center;gap:.4em;white-space:nowrap;font-size:clamp(14px,1.17vw,22px);margin-block:.6em .34em}
+#book .wayfinder .map-areas button{border-bottom:1px solid #c392515e;padding:.48em .78em;letter-spacing:.08em}
+#book .wayfinder .map-areas button[aria-pressed=true]{background:linear-gradient(0deg,#af74272e,transparent);color:#ffe1a0;border-color:#efd39c}
+#book .wayfinder .map-areas button[data-north]{border:1px solid #cbad7373;color:#ffda97;margin-left:auto;background:#9b641722}
+#book .wayfinder .map-areas button[data-north]:hover{background:#d5aa68;color:#342719}
+#book .wayfinder .map-areas small{font:normal .92em Georgia;letter-spacing:.03em;color:#a3d2bf}
+@media(max-width:980px),(max-height:570px){
+ .map-areas{gap:.34em;margin-block:.1em}
+ #book .wayfinder .map-areas button{padding:.31em .53em;letter-spacing:.03em}
+}
+@media(max-height:425px) and (orientation:landscape){
+ #book .map-nav:has(.map-areas)>p{font-size:12px;line-height:1.22}
+ #book .wayfinder .map-areas button{min-height:32px}
+}
+@media(max-aspect-ratio:1/1){
+ #book .wayfinder .map-title{padding-right:43px}
+ #book .wayfinder .map-title h2{white-space:nowrap}
+ #book .wayfinder .map-title .loc{line-height:1.45}
+ #book .wayfinder .waypoint button[data-outer]{padding-block:.21em;font-size:15px;min-height:45px}
+}
+@media(max-width:360px){
+ #book .wayfinder .map-title .loc{display:none}
 }

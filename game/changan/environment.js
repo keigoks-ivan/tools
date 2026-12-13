@@ -165,11 +165,15 @@ function skyline(scene,mats) {
   const plain=new T.Mesh(new T.PlaneGeometry(520,520).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:0xa39173}));
   plain.position.y=-.32;scene.add(plain);
   // Place the single sun on the western arc. Fold only the cloud bank.
-  const ring=new T.CylinderGeometry(193,193,252,144,1,true);
+  const ring=new T.CylinderGeometry(193,193,252,144,8,true);
   const uv=ring.attributes.uv;
   for(let i=0;i<uv.count;i++){
     const a=Math.abs(uv.getX(i)*2-1);
-    uv.setX(i,.5*(.057+.943*a));
+    // Close the top above the tower without moving the horizon or sun.
+    if(uv.getY(i)===1){
+      ring.attributes.position.setXYZ(i,0,171,0);
+      uv.setX(i,.25);
+    }else uv.setX(i,.5*(.057+.943*a));
   }
   const sky=new T.Mesh(ring,new T.MeshBasicMaterial({map:mats.sky,side:T.BackSide,fog:false}));
   sky.position.y=85;sky.rotation.y=2.025;scene.add(sky);

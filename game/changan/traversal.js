@@ -56,7 +56,7 @@ export function pathClear(world,a,b,pad=.03) {
 }
 export function slide(world,p,dx,dz,pad=.32) {
   const ox=p.x,oz=p.z;
-  const x=clamp(p.x+dx,-edge,edge),z=clamp(p.z+dz,-edge,edge);
+  const x=clamp(p.x+dx,-edge,edge),z=clamp(p.z+dz,world.north??-edge,edge);
   if(dx&&!world.blocks.some(r=>obstacle(r,x,p.z,p.y,pad)))p.x=x;
   if(dz&&!world.blocks.some(r=>obstacle(r,p.x,z,p.y,pad)))p.z=z;
   return Math.hypot(p.x-ox,p.z-oz);

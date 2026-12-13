@@ -5,6 +5,7 @@ import { adventure, clues } from './adventure.js';
 import { clamp, dist, eyeCeiling, pathClear } from './traversal.js';
 import { cinema, prologue, prologueSeconds, encounters, encounterSeconds, entryYaw, eyeFov } from './cinema.js';
 import { createStudio } from './studio.js';
+import { roomView } from './workroom-view.js';
 import { soundtrack } from './sound.js';
 import { stickPace } from './stride.js';
 import { fightCamera } from './fight-camera.js';
@@ -17,6 +18,7 @@ import { showMap } from './map.js';
 import { available, campaign, chapters, chapterName, newChapter, opening } from './campaign.js';
 import { investigate, riverPanel } from './river.js';
 import { riverScene } from './river-scene.js';
+import { outerJourney, outerStops, openRoad, roadside } from './outer.js';
 
 const $=id=>document.getElementById(id);
 const canvas=$('view'),book=$('book'),pages=$('pages');
@@ -34,6 +36,8 @@ const stick={x:0,y:0},tmp=new T.Vector3();
 let viewGuide,rightHeld=false;
 let yaw=0,pitch=0,zoom=0,filmStart,last=0,active='cover',audio,ctx,muted=false,noticeTime=0;
 const notes=fieldbook();
+const road=outerJourney(sound);
+let outerTrack=-1;
 let track=-1,revisit=false,selection=0,encounter=-1;
 let lastForward=-1,doubleRun=false,followY,focusBlend=0;
 let holdSource=null;
@@ -123,7 +127,7 @@ function display(html,locked=false){
   book.scrollTop=0;
 }
 function trackStop(i){
-  track=i;book.close();
+  outerTrack=-1;track=i;book.close();
   const q=stops[i];
   notify(q.route||q.place+'　·　'+q.title);
   if(q.route)noticeTime=worldTime()+5;
@@ -215,7 +219,7 @@ function storyPanel(view,action=''){
   storyShot=panel.shot;
   const curtain=r.chapter===6&&r.done;
   if(!curtain&&panel.sound)sound(panel.sound);
-  if(view!=='log')track=-1;
+  if(view!=='log'){track=-1;outerTrack=-1;}
   remember(r);
   if(panel.close){book.close();return;}
   const next=r.chapter+1;
@@ -224,6 +228,10 @@ function storyPanel(view,action=''){
   if(r.done){
     actions=(chapters[next]?button('進入'+chapterName(next)+' · '+chapters[next].title,'nextChapter'):'')+actions+
       button('從本章重選','retryChapter')+button('返回封面','cover');
+  }
+  if(r.chapter>=4&&(view==='log'||view==='arrival')&&canVisitPool())actions+=button('走進修復室','room');
+  if(openRoad(world,s)&&(view==='log'||view==='arrival'||r.done)){
+    actions+=button('走出北門','north');
   }
   if(r.chapter===3&&(view===3&&r.bread>=2||view==='log'||r.done)){
     actions+='<a href="./history.html#bread" target="_blank" rel="noopener">西市考記 · 唐人吃的餅 ↗</a>';
@@ -239,7 +247,7 @@ function storyPanel(view,action=''){
 function routeTo(i){
   const r=s.river;
   if(!available(r,i))return;
-  track=-1;revisit=r.done;r.selected=i;remember(r);book.close();
+  outerTrack=-1;track=-1;revisit=r.done;r.selected=i;remember(r);book.close();
   notify(chapters[r.chapter].points[i].hint);noticeTime=worldTime()+5;
 }
 function chapterList(){
@@ -307,6 +315,24 @@ function canVisitPool(){
   return active==='play'&&!s.battle.active&&!s.trial&&!s.dead&&!s.holding&&!s.window&&!s.threat&&!s.danger&&
     !(s.lead&&dist(s.lead.p,p)<9)&&s.action!=='climb'&&s.action!=='jump';
 }
+let room,street;
+function visitRoom(){
+  if(!canVisitPool())return;
+  room??=roomView(T,mats,draw,sound,leaveRoom);
+  if(book.open)book.close();
+  street={yaw,pitch,place:p.z< -54?'北門外':'西市'};
+  $('roomPlay').querySelector('.leave').firstChild.textContent='回到'+street.place+' ';
+  mode('room');audio?.silence();
+  ({yaw,pitch}=room.reset());
+  canvas.setAttribute('aria-label','西安修復室，靠近工作桌後查看物品');
+  sound('hushPaper');
+}
+function leaveRoom(){
+  mode('play');audio?.silence();
+  ({yaw,pitch}=street);
+  canvas.setAttribute('aria-label','長安西市，可拖曳旋轉鏡頭');
+  sound('hushBell');notify('回到'+street.place+'　·　行旅繼續');
+}
 function visitPool(){
   if(!canVisitPool())return;
   if(book.open)book.close();
@@ -325,6 +351,8 @@ function finishPool(prize){
   for(const e of pausedEchoes)e.actor.root.visible=true;
   pausedEchoes=[];
   if(s.river)scenery.visible(true);
+  else if(s.study)scenery.tour(true);
+  scenery.roadside(road.seen,road.snapshot().delivered);
   mode('play');
   noticeTime=0;
 }
@@ -345,6 +373,8 @@ function overlay(section){
       '<p><b>街戰</b>　赤影近身時鏡頭自動退到身後，遠離或登高就回到第一人稱。金紋圈住目前的對手，按 Tab 或點「換人」切換。紙影是分身，身帶金符的赤影多一層鏡印。</p>'+
       '<p><b>反擊與照影</b>　對手腳下泛紅時按 K 或點「閃」。閃過後按 J 回身破影，或按 R 照出記憶。連段和閃避都能積攢鏡光，收尾特寫可以略過。</p>'+
       '<p><b>細看</b>　按住右鍵、V 或畫面上的「細看」，轉向物件看清紋理。東大街北段陶鋪有碗聲，靠近按 B 或點提示回應。</p>'+
+      (canVisitPool()?button('走進修復室','room'):'')+
+      (openRoad(world,s)?button('北門外落腳','north'):'')+
       (canVisitPool()?button('入鏡遊玩 · 小海池擲瓦','fair'):'')+
       '<p><b>擲瓦贏餅</b>　到餅鋪旁按 B，或在遊玩時由這裡入鏡。按住亮幡或空白鍵，金圈合攏時放開。三幡皆中，回滿體力與鏡光。</p>'+
       '<p><b>西市輿圖</b>　按 M 或點「輿圖」查看方向與線索。點地名可以追蹤，選「就近落腳」直接走到附近。牆頭與屋脊需要自行攀上去。赤衣人逼近時，先離開追逐。</p>'+
@@ -357,7 +387,7 @@ function overlay(section){
       (active==='play'&&s.trial?button('返回封面','cover'):active==='play'?button(s.river?'回到落腳處':'回到街口','rescue')+button(s.river?'重看本章片頭':'重看序章','restart')+
         button('返回封面','cover'):'')+(journal.latest?button('選擇章回','chapterList'):'')+archive);
   }
-  if(section==='map')showMap(pages,display,{world,s,yaw,track,notes,clues},travel);
+  if(section==='map')showMap(pages,display,{world,s,yaw,track,notes,clues,outerTrack,outerSeen:road.seen},travel);
   if(section==='log'){
     if(s.river){storyPanel('log');return;}
     display(heading('沈硯行記','初秋　未時　／　'+s.found.size+' 道回聲')+
@@ -366,7 +396,18 @@ function overlay(section){
       viewGuide.journal()+(bestToss()?'<h3>小海池　·　最佳 '+bestToss()+' 擲</h3><p>孩子贏了餅。那個收瓦片的人，贏下了整塊地。</p><a href="./history.html#pool" target="_blank" rel="noopener">重讀小海池逸聞 ↗</a>':'')+(s.ended?'<h3>北門　·　'+(s.ending==='stay'?'留唐':'歸途')+'</h3><p>'+s.ended+'</p>'+button('進入第二章 · 水上來書','river')+button('西市見聞','journal'):button('追蹤線索','map'))+archive);
   }
 }
+function goNorth(){
+  if(openRoad(world,s))travel(0,outerStops[0],{x:0,y:.03,z:-59,yaw:0},'outer');
+}
 function travel(i,q,point,guide){
+  outerTrack=-1;road.clear();
+  if(guide==='outer'){
+    if(!openRoad(world,s))return;
+    if(point){game.relocate(point);resetCamera();yaw=point.yaw;}
+    track=-1;outerTrack=i;
+    book.close();sound('page');notify(q.hint);noticeTime=worldTime()+4;
+    return;
+  }
   if(guide)track=i;
   else if(s.river){revisit=s.river.done;s.river.selected=i;remember(s.river);}
   else if(!s.found.has(i)&&!s.ended)s.selected=i;
@@ -406,6 +447,8 @@ pages.onclick=e=>{
   if(id==='trial'){book.close();trial();return;}
   if(id==='cover'){book.close();titleScreen();return;}
   if(id==='fair'){visitPool();return;}
+  if(id==='north'){goNorth();return;}
+  if(id==='room'){visitRoom();return;}
   if(id==='chapterList'){chapterList();return;}
   if(id.startsWith('load')){
     const r=journal.saves.get(Number(id.slice(4)));
@@ -451,7 +494,7 @@ pages.onclick=e=>{
   }
   book.close();
   if(id==='revive'&&s.trial){trial();return;}
-  if(id==='revive'||id==='rescue'){game.recover();resetCamera();notify(s.river?'已回到落腳處':'已回到街口');}
+  if(id==='revive'||id==='rescue'){outerTrack=-1;road.clear();game.recover();resetCamera();notify(s.river?'已回到落腳處':'已回到街口');}
   if(id==='restart')start(true,false,s.river);
   if(id==='reset')start(true);
 };
@@ -465,13 +508,16 @@ function resetCamera(){
   yaw=s.river?chapters[s.river.chapter].spawn(s.river).yaw:entryYaw(camera.aspect);pitch=.065;zoom=focusBlend=0;followY=p.y;
 }
 function start(withMovie,study=false,r=null){
+  outerTrack=-1;road.clear();
   paper(null,0,worldTime());rig.reset();
   enableAudio();preview=false;audio?.silence();
   scenery??=riverScene(scene,world,mats);
   scenery.visible(false);
+  if(study)scenery.tour(true);
   if(r){
     scenery.visible(true);scenery.update(worldTime(),r);
   }
+  scenery.roadside(road.seen,road.snapshot().delivered);
   s.hero.firstPerson(false);s.hero.root.visible=!r;game.reset(r);s.study=study;revisit=false;track=study?Math.max(0,notes.next()):-1;
   $('time').textContent=r?chapterName(r.chapter)+'　'+chapters[r.chapter].title:'天寶元年　未時';
   if(withMovie){beginFilm(-1);openMovie();}
@@ -574,9 +620,17 @@ function endHold(source,cancel=false){
 function command(code,source=null){
   if(book.open)return;
   if(active==='film'){if(code==='Escape'||code==='Space'||code==='Enter'||code==='KeyE')endFilm();return;}
+  if(active==='room'){room.command(code);return;}
   if(active!=='play'){if(code==='Enter'&&!$('start').disabled)start(true);return;}
   if(s.battle.finish){
     game.command(code==='KeyE'||code==='Enter'?'Space':code,yaw);return;
+  }
+  if((code==='KeyE'||code==='KeyF')&&openRoad(world,s)){
+    const i=roadside(p);
+    if(i>=0){
+      track=-1;noticeTime=0;
+      outerTrack=road.touch(i,t=>scenery.roadside(road.seen,road.snapshot().delivered,t));return;
+    }
   }
   const guidedAction=viewGuide.action(code);
   if(guidedAction){if(guidedAction==='observe')observe();return;}
@@ -644,7 +698,8 @@ joy.onlostpointercapture=()=>{stick.x=stick.y=0;joy.firstElementChild.style.tran
 function panView(e){
   const a=drag.get(e.pointerId);if(!a)return;
   const x=e.clientX-a.x,y=e.clientY-a.y;a.moved+=Math.abs(x)+Math.abs(y);
-  const scale=viewGuide.sensitivity();
+  if(active==='room'&&room.looking())return;
+  const scale=active==='room'?1:viewGuide.sensitivity();
   yaw+=x*.005*scale;pitch=clamp(pitch+y*.004*scale,-1.25,1.34);a.x=e.clientX;a.y=e.clientY;
 }
 function cancelPointer(e){
@@ -652,6 +707,10 @@ function cancelPointer(e){
   endHold(e.pointerId,true);drag.delete(e.pointerId);
 }
 canvas.onpointerdown=e=>{
+  if(active==='room'){
+    if(e.button===0){canvas.setPointerCapture(e.pointerId);drag.set(e.pointerId,{x:e.clientX,y:e.clientY,moved:0,tap:true});}
+    return;
+  }
   if(active!=='play'||book.open)return;
   if(s.battle.finish){command('Space');return;}
   canvas.setPointerCapture(e.pointerId);
@@ -666,7 +725,7 @@ canvas.onpointerup=e=>{
   const a=drag.get(e.pointerId);
   endHold(e.pointerId);
   if(a?.lens)rightHeld=false;
-  if(a?.tap&&a.moved<7&&!s.study)command('KeyJ');
+  if(a?.tap&&a.moved<7&&(active==='room'||!s.study))command('KeyJ');
   drag.delete(e.pointerId);
 };
 canvas.onlostpointercapture=canvas.onpointercancel=cancelPointer;
@@ -680,21 +739,23 @@ function screen(node,x,y,z){
   node.style.left=(tmp.x*.5+.5)*100+'%';node.style.top=(.5-tmp.y*.5)*100+'%';
 }
 function hud(){
+  const outside=p.z<-54,near=outside?roadside(p):-1;
   const station=s.trial?-1:viewGuide.near(),guided=s.study||track>=0;
   viewGuide.update(yaw,command,station);
   const r=s.river,points=r?chapters[r.chapter].points:clues;
   const selected=r?r.selected:s.selected;
-  const q=track>=0?stops[track]:points[selected], d=dist(p,q), angle=Math.atan2(q.x-p.x,p.z-q.z)-yaw;
+  const q=outerTrack>=0?outerStops[outerTrack]:track>=0?stops[track]:points[selected], d=dist(p,q), angle=Math.atan2(q.x-p.x,p.z-q.z)-yaw;
   $('hud').classList.toggle('study',s.study);
   $('hud').classList.toggle('tracking',guided);
   if(revisit&&s.near===selected)revisit=false;
-  $('target').hidden=track<0&&(s.study||!!s.ended||r?.done&&!revisit);
-  const arrived=guided?track===station&&station>=0:s.near===selected;
+  $('target').hidden=outerTrack<0&&track<0&&(s.study||!!s.ended||r?.done&&!revisit);
+  const arrived=outerTrack>=0?outerTrack===near:guided?track===station&&station>=0:s.near===selected;
   $('bearing').textContent=arrived?'◇':'↑';$('bearing').style.transform='rotate('+(arrived?0:angle)+'rad)';
   $('objective').textContent=q.title+(q.y>p.y+1.1?' ↑':q.y<p.y-1.1?' ↓':'');
   $('metres').textContent=arrived?'已抵達':Math.ceil(d)+' m';
   $('hud').classList.toggle('running',s.running);
-  $('area').textContent=r?.chapter===2&&p.x>35&&p.x<49&&Math.abs(p.z)<6.5?'無影倉':p.y>1.8?(p.y<2.6?'院牆':'屋脊'):Math.abs(p.x)<9?(Math.abs(p.z)<9?'十字街':'東大街'):Math.abs(p.z)<9?'北大街':'後坊曲巷';
+  $('place').firstElementChild.textContent=outside?'長安':'西市';
+  $('area').textContent=outside?(p.x>8?p.z<-92?'井巷':'東坊門':p.x< -8?'西坊門':p.z< -97?'塔下':'北門外'):r?.chapter===2&&p.x>35&&p.x<49&&Math.abs(p.z)<6.5?'無影倉':p.y>1.8?(p.y<2.6?'院牆':'屋脊'):Math.abs(p.x)<9?(Math.abs(p.z)<9?'十字街':'東大街'):Math.abs(p.z)<9?'北大街':'後坊曲巷';
   $('hp').firstElementChild.style.width=s.hp+'%';$('qi').firstElementChild.style.width=s.qi+'%';
   $('mode').textContent=s.study?'西市導覽':s.mode==='bow'?'金烏弓':'月魄刃';
   const bow=s.mode==='bow',ready=s.charge>=1;
@@ -710,13 +771,13 @@ function hud(){
   $('focusCue').hidden=!s.holding;
   $('focusCue').textContent=ready?'蓄滿　·　放開射箭':'蓄力中　·　放開射箭';
   $('glow').style.strokeDashoffset=100*(1-s.charge);
-  $('counter').textContent=s.study?'踏查　'+notes.seen.size+' / '+stops.length:r?r.chapter===2?'查驗　'+r.found.length+' / 3':chapters[r.chapter].title:'回聲　'+s.found.size+' / 3';
+  $('counter').textContent=outside?'門外聞聲　'+road.seen.size+' / '+outerStops.length:s.study?'踏查　'+notes.seen.size+' / '+stops.length:r?r.chapter===2?'查驗　'+r.found.length+' / 3':chapters[r.chapter].title:'回聲　'+s.found.size+' / 3';
   $('notice').style.opacity=worldTime()<noticeTime?1:0;
   $('hud').style.setProperty('--danger',s.danger);
   const prompt=$('interact');
-  prompt.hidden=s.near<0&&!s.climb;
-  prompt.dataset.key=s.near>=0?'KeyE':'Space';
-  const hint=s.near>=0?'<kbd>E</kbd> '+points[s.near].title:'<kbd>空白</kbd> '+(s.climb?.wall?'翻上院牆':'攀上屋簷');
+  prompt.hidden=near<0&&s.near<0&&!s.climb;
+  prompt.dataset.key=near>=0||s.near>=0?'KeyE':'Space';
+  const hint=near>=0?'<kbd>E</kbd> '+road.label(near):s.near>=0?'<kbd>E</kbd> '+points[s.near].title:'<kbd>空白</kbd> '+(s.climb?.wall?'翻上院牆':'攀上屋簷');
   if(prompt.innerHTML!==hint)prompt.innerHTML=hint;
   const note=$('observe');
   note.hidden=station<0||s.dead||s.action==='climb'||s.action==='jump';
@@ -724,7 +785,7 @@ function hud(){
     const label='<kbd>F</kbd> 考察 · '+stops[station].title;
     if(note.innerHTML!==label)note.innerHTML=label;
   }
-  if(!$('target').hidden&&(guided?station!==track:s.near!==selected)){
+  if(!$('target').hidden&&!arrived){
     if(guided||r)screen($('marker'),q.x,q.y+1.6,q.z);
     else{
       const [x,y,z]=encounters[s.selected].anchor;
@@ -744,10 +805,13 @@ function hud(){
     e.bar.firstElementChild.style.width=e.hp/e.max*100+'%';
   }
 }
-function cameraRig(dt){
-  if(camera.view?.enabled)camera.clearViewOffset();
+function turn(dt){
   yaw+=dt*2.3*(Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft')));
   pitch=clamp(pitch+dt*1.5*(Number(keys.has('ArrowDown'))-Number(keys.has('ArrowUp'))),-1.25,1.34);
+}
+function cameraRig(dt){
+  if(camera.view?.enabled)camera.clearViewOffset();
+  turn(dt);
   // Follow the traveller's feet, never the animated neck or the direction of a dodge.
   followY=clamp(followY+(p.y-followY)*(1-Math.exp(-dt*18)),p.y-.11,p.y+.11);
   const ceiling=s.action==='jump'&&p.y<1?eyeCeiling(world,p):Infinity;
@@ -850,6 +914,11 @@ function tick(ms){
     const lens=activity.draw(now,dt,camera.aspect);
     light(lens.position,now);draw(scene,lens,now);return;
   }
+  if(active==='room'){
+    if(!room.looking())turn(dt);
+    audio?.workroom();
+    room.update(now,dt,camera.aspect,yaw,pitch,...vector());return;
+  }
   if(s.river&&!movie)scenery.update(now,s.river);
   if(book.open){
     if(!theme)audio?.update(s,true);
@@ -890,6 +959,7 @@ function tick(ms){
   const [dx,dz]=vector();
   const run=doubleRun||keys.has('ShiftLeft')||keys.has('ShiftRight')||Math.hypot(stick.x,stick.y)>.65;
   game.update(dt,dx,dz,run,yaw);
+  road.update(dt,p);
   if(!s.holding)holdSource=null;
   audio?.update(s,book.open);
   cameraRig(dt);light(p,now);
@@ -909,13 +979,21 @@ function tick(ms){
 showContinue();$('continue').onclick=continueStory;
 $('trial').disabled=false;$('trial').onclick=trial;
 const practiceLink=new URLSearchParams(location.search).has('battle');
-$('start').textContent=practiceLink?'開始街戰':'進入序章';
+const walkLink=new URLSearchParams(location.search).get('walk');
+$('start').textContent=practiceLink?'開始街戰':walkLink==='north'?'走出北門':walkLink==='room'?'走進修復室':'進入序章';
 if(practiceLink){
   document.querySelector('#cover p').innerHTML='西市試戰　·　赤影圍街<br>'+(small?'連點「斬」，紅光亮起時點「閃」，再點「斬」反擊或點「照」聽記憶。':'連按 J 出招，紅光亮起按 K 閃避，再按 J 反擊或 R 照影。');
   $('trial').textContent='進入序章';$('trial').onclick=()=>start(true);
 }
 $('tour').disabled=$('direct').disabled=$('start').disabled=false;
 $('tour').onclick=()=>start(false,true);
-$('start').onclick=practiceLink?trial:()=>start(true);$('direct').onclick=()=>start(false);
+$('start').onclick=()=>{
+  if(practiceLink)trial();
+  else if(walkLink==='north'||walkLink==='room'){
+    start(false,true);
+    if(walkLink==='north')goNorth();else visitRoom();
+  }else start(true);
+};
+$('direct').onclick=()=>start(false);
 $('skip').onclick=endFilm;
 requestAnimationFrame(tick);

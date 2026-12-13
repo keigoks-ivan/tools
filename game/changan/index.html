@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="./game.css">
 <link rel="stylesheet" href="./chapters.css">
 <link rel="stylesheet" href="./finale.css">
+<link rel="stylesheet" href="./walk.css">
 <script type="importmap">{"imports":{"three":"../lib/three.module.js","three/addons/":"../lib/addons/"}}</script>
 </head>
 <body data-state="cover">
@@ -48,6 +49,19 @@
   <div id="mob"><div id="stick"><b></b></div>
     <button data-key="KeyQ" id="swapTouch" aria-label="切換金烏弓">弓</button><button data-key="KeyR">絕</button><button data-key="KeyK">閃</button><button data-key="Space">攀</button><button data-key="KeyJ" id="go"><span>斬</span><small></small></button>
   </div>
+  <div id="roomPlay">
+    <header><b>西安　／　修復室</b><small>入鏡前夜　　23:47</small></header>
+    <button class="leave">回到西市 <kbd>Esc</kbd></button>
+    <div class="roomHint">走近桌燈，查看鏡背與留言</div>
+    <div class="roomLine" role="status" hidden><b></b><span></span></div>
+    <nav aria-label="查看桌上物品">
+      <button hidden data-look="0"><kbd>1</kbd> 銅鏡</button>
+      <button hidden data-look="1"><kbd>2</kbd> 記錄</button>
+      <button hidden data-look="2"><kbd>3</kbd> 手機</button>
+      <button hidden class="stand">起身 <kbd>E</kbd></button>
+    </nav>
+  </div>
+  <div id="laneEcho" role="status" hidden><b></b><span></span></div>
   <div id="notice" role="status"></div><button id="interact" data-key="KeyE"></button><button id="observe" data-key="KeyF" hidden></button>
   <div id="enemy"></div>
 </div>

@@ -1,0 +1,37 @@
+#laneEcho{position:absolute;top:17%;left:50%;transform:translateX(-50%);text-align:center;width:min(89%,42em);padding:.7em 2.2em 1em;background:linear-gradient(90deg,transparent,#051014c9 18% 82%,transparent);text-wrap:balance}
+#laneEcho b{display:block;margin-bottom:.5em;font-size:.86em;color:var(--gold);letter-spacing:.19em}
+#laneEcho span{line-height:1.7;letter-spacing:.08em;color:var(--paper)}
+@media(max-width:680px){#laneEcho{font-size:14px;top:21%;padding:.6em 1.1em;width:96%}}
+@media(max-height:480px){#laneEcho{font-size:13px;top:19%;width:78%}}
+@media(prefers-reduced-motion:no-preference){#laneEcho{animation:reveal .45s ease-out}}
+
+#roomPlay,body[data-state=room] #hud>:not(#roomPlay,#mob),body[data-state=room] #mob>:not(#stick){display:none}
+body[data-state=room] #hud,body[data-state=room] #roomPlay{display:block}
+#roomPlay{position:absolute;inset:0;letter-spacing:.1em;background:linear-gradient(#040d1c7a,transparent 18%,transparent 65%,#040910b3)}
+#roomPlay header,#roomPlay .leave{position:absolute;top:max(5%,env(safe-area-inset-top))}
+#roomPlay header{left:5%;font-weight:bold}
+#roomPlay header b{font-size:clamp(16px,1.6vw,25px)}
+#roomPlay header small{display:block;margin-top:.65em;letter-spacing:.19em;color:#d9b985}
+#roomPlay .leave{right:5%;padding:.65em .9em;background:#02101a73;border:1px solid #d3b98487}
+#roomPlay nav,.roomHint,.roomLine{position:absolute;left:50%;transform:translateX(-50%);text-align:center}
+#roomPlay nav{bottom:6%;display:flex;gap:.45em;white-space:nowrap}
+#roomPlay nav button{border:1px solid #ffe1a763;padding:.76em .96em;min-height:44px;font-weight:bold;background:#071622c7}
+#roomPlay nav button[aria-pressed=true]{color:#ffd08a;border-color:#ffd08a;background:#483122cf}
+#roomPlay .roomHint{bottom:10%;width:76%}
+#roomPlay .roomLine{bottom:calc(6% + 64px);width:min(86%,40em);padding:.7em 1.1em;line-height:1.7;text-wrap:balance;background:linear-gradient(90deg,transparent,#04101cd9 15% 85%,transparent)}
+.roomLine b{display:block;color:var(--gold);margin-bottom:.17em}
+#hud:has(#roomPlay.detail) #stick{visibility:hidden}
+@media(pointer:coarse),(max-width:720px){
+ #roomPlay kbd{display:none}
+ #roomPlay{font-size:14px}
+ #roomPlay nav button{padding:.62em .85em}
+ #roomPlay:not(.detail) nav{bottom:calc(8% + 130px)}
+ #roomPlay .roomHint{bottom:calc(9% + 130px)}
+}
+@media(max-height:520px){
+ #roomPlay nav{bottom:4%}
+ #roomPlay:not(.detail) nav{bottom:5%}
+ #roomPlay .roomHint{bottom:9%}
+ #roomPlay .roomLine{bottom:calc(4% + 49px);width:98%;font-size:13px;padding:.22em 1.1em}
+ #roomPlay .roomLine b{display:inline;margin-right:1em}
+}

@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { instances, paint, random } from './environment.js';
+import { beyondGate } from './beyond-gate.js';
 import { finaleScene } from './finale-scene.js';
 import { autograph } from './handwriting.js';
 import { edges, piece, traces, stampPath } from './bread-art.js';
@@ -1387,7 +1388,25 @@ export function riverScene(scene,world,mats){
   const sets=new Map(),market=setBuilder(mats);
   marketDetails(market,world);market.finish();
   market.root.name='market-fieldbook';scene.add(market.root);
-  let active=false,chapter=0,set,original;
+  let active=false,touring=false,chapter=0,set,original,outer;
+  let progress;
+  function roadside(seen,delivered,elapsed){
+    progress={seen,delivered};
+    outer?.roadside(seen,delivered,elapsed);
+  }
+  function road(){
+    if(!outer){
+      outer=beyondGate(setBuilder(mats),scene,world,flatbread,vapour);
+      if(progress)outer.roadside(progress.seen,progress.delivered);
+    }
+    return outer;
+  }
+  function tour(enabled){
+    if(enabled===touring||active)return;
+    touring=enabled;
+    if(enabled)road().enter();
+    else outer.leave();
+  }
   function light(data){
     const sun=scene.children.find(m=>m.isDirectionalLight),ambient=scene.children.find(m=>m.isHemisphereLight);
     const sky=scene.children.find(m=>m.material?.map===mats.sky);
@@ -1400,6 +1419,7 @@ export function riverScene(scene,world,mats){
   }
   function leave(){
     if(!set)return;
+    if(chapter>=5)outer.leave();
     scene.remove(set.root);
     for(const b of set.blocks){
       const index=world.blocks.indexOf(b);
@@ -1408,6 +1428,7 @@ export function riverScene(scene,world,mats){
     light(original);chapter=0;set=null;market.root.visible=true;
   }
   function visible(on){
+    if(touring)tour(false);
     if(active===on)return;
     active=on;
     if(on)original=light();
@@ -1433,18 +1454,21 @@ export function riverScene(scene,world,mats){
             bakery(s,world,after);
             leads(s,birds('#123750','#edcc80'));
           };
-          finaleScene(s,chapter,{birds,waterDesk,point,slip,oilFlame,evidence});
+          const viewer=scene.children.find(m=>m.isDirectionalLight).target.position;
+          finaleScene(s,chapter,{birds,waterDesk,point,slip,oilFlame,evidence,viewer});
           localLights(s,scene);
         }
         s.finish();sets.set(chapter,s);
       }
+      if(chapter>=5)road().enter();
       set=sets.get(chapter);scene.add(set.root);world.blocks.push(...set.blocks);
       set.fresh=true;
       market.root.visible=chapter<3;
       light(weather[chapter]);
     }
+    if(chapter>=5)outer.update(t,weather[chapter]);
     for(const tick of set.ticks)tick(t,r);
     set.fresh=false;
   }
-  return {visible,update};
+  return {visible,update,tour,roadside};
 }

@@ -252,6 +252,22 @@ export function soundtrack(ctx) {
     release(score,.42);release(ambience,.38);
     scene='';score=ambience=null;clearAt=0;
   }
+  function workroom(){
+    update(null,true);
+    const now=ctx.currentTime;
+    if(!ambience){ambience=bus(.18);nextWind=now;}
+    if(now+.18<nextWind)return;
+    const v=cue(ambience,Math.max(now,nextWind));
+    // Rain on the window and the hum of the lamp, on the effects bus.
+    v.wind(0,870,1065,5.9,.17,.91,-.19,.24,.47,3.21);
+    v.wind(0,5700,4900,5.7,.069,1.14,.24,.14,.56,3.26);
+    v.tone(0,100,5.8,.022,.82,-.35,.2,100,null,3.43);
+    for(let i=0;i<16;i++){
+      const f=920+random()*2600;
+      v.wind(random()*3.65,f,f*.68,.066+random()*.064,.038,.003,signal()*.7,.14,3);
+    }
+    nextWind=Math.max(now,nextWind)+3.65;
+  }
   function streetAir(v,roof) {
     const pan=signal()*.74;
     v.wind(0,336,148,7,.09,1.68,pan,.73,.72,4.55);
@@ -706,5 +722,5 @@ export function soundtrack(ctx) {
     master.gain.cancelScheduledValues(t);
     master.gain.setTargetAtTime(value?0:1,t,.012);
   }
-  return {intro,stopIntro,play,mute,levels,update,silence};
+  return {intro,stopIntro,play,mute,levels,update,workroom,silence};
 }
