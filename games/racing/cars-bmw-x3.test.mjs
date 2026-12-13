@@ -25,6 +25,22 @@ for(const mobile of[false,true]) {
     car.update({speed:NaN,steeringAngle:NaN,longitudinalAccel:NaN,lateralAccel:NaN},NaN);car.group.updateMatrixWorld(true);car.group.traverse(node=>assert.ok(node.matrixWorld.elements.every(Number.isFinite)));
     const count=new Map([...geometries,...materials,...textures].map(resource=>[resource,0]));for(const resource of count.keys())resource.addEventListener('dispose',()=>count.set(resource,count.get(resource)+1));car.dispose();car.dispose();assert.ok([...count.values()].every(value=>value===1),'each live owned resource disposes once');
   });
+  test(`G45 ${mobile?'phone':'desktop'}: wheel openings stay centred and the inner rims hide the road`,()=>{
+    const car=createBMWX3({mobile,inspectParts:true});car.group.updateMatrixWorld(true);
+    const arches=surfaces(car,['rounded-square-arch-bevel']),dishes=surfaces(car,['inner-wheel-dish']);
+    assert.equal(arches.length,4);assert.equal(dishes.length,4);
+    for(const pivot of car.group.children.filter(node=>node.name.endsWith('-steer'))){
+      const {x,y,z}=pivot.position,side=Math.sign(x);
+      const arch=arches.find(node=>{
+        const centre=new THREE.Box3().setFromObject(node).getCenter(new THREE.Vector3());
+        return Math.sign(centre.x)===side&&Math.abs(centre.z-z)<.01;
+      });
+      assert.ok(arch,'the bumper curvature leaves each wheel opening within 10 mm of its axle');
+      const hit=rayPoint(dishes,[side*2,y-.17,z+.17],[-side,0,0]);
+      assert.ok(hit.x*side>.60&&hit.x*side<Math.abs(x),'the gap outside the brake disc is closed inside this wheel');
+    }
+    car.dispose();
+  });
   test(`G45 ${mobile?'phone':'desktop'}: sculpted shoulders and real recessed hatch`,()=>{
     const car=createBMWX3({mobile,inspectParts:true});car.group.updateMatrixWorld(true);
     const body=surfaces(car,['sculpted-body']),hatch=surfaces(car,['sculpted-hatch-and-bumper']);
@@ -42,6 +58,11 @@ for(const mobile of[false,true]) {
     const headBounds=new THREE.Box3().setFromObject(heads[0]),tailBounds=new THREE.Box3().setFromObject(tails[0]);assert.ok(headBounds.getSize(new THREE.Vector3()).y>.145,'front enclosure has the official tall outer corner');assert.ok(headBounds.getSize(new THREE.Vector3()).z>.12,'headlamp wraps around the front shoulder');
     assert.ok(tailBounds.getSize(new THREE.Vector3()).y>.19,'outer tail block is taller than the inner blade');assert.ok(tailBounds.getSize(new THREE.Vector3()).z>.10,'rear lens wraps around the quarter');
     assert.equal(surfaces(car,['three-thick-horizontal-grille-bars']).length,6);assert.equal(surfaces(car,['black-quad-exhaust-tip']).length,4);
+    const tips=surfaces(car,['rolled-tailpipe']);assert.equal(tips.length,4);
+    for(const tip of tips){
+      const bounds=new THREE.Box3().setFromObject(tip);
+      assert.ok(bounds.min.z>-BMW_X3_DIMENSIONS.length/2,'exhaust lips stay inside the rear overhang');
+    }
     assert.equal(surfaces(car,['double-L-front-light-guide']).length,4);assert.equal(surfaces(car,['opposed-L-thick-light-guide']).length,6);
     const paint=surfaces(car,['sculpted-front-fascia']);assert.equal(new THREE.Raycaster(new THREE.Vector3(.27,.87,4),new THREE.Vector3(0,0,-1)).intersectObjects(paint).length,0,'front grille is cut out of the painted fascia rather than a black sticker');
     for(const side of[-1,1]){
@@ -52,6 +73,8 @@ for(const mobile of[false,true]) {
   });
   test(`G45 ${mobile?'phone':'desktop'}: readable recessed plate and four grounded tyre contacts`,()=>{
     const car=createBMWX3({mobile,inspectParts:true});car.group.updateMatrixWorld(true);
+    const front=new THREE.Raycaster(new THREE.Vector3(0,.624,4),new THREE.Vector3(0,0,-1)).intersectObject(car.group,true)[0];
+    assert.equal(front.object.name,'g45-front-plate');assert.ok(front.uv);
     const hit=new THREE.Raycaster(new THREE.Vector3(0,.704,-4),new THREE.Vector3(0,0,1)).intersectObject(car.group,true)[0];
     assert.equal(hit.object.material.name,'rear-number-plate-artwork','original lettering is the outermost plate surface');assert.ok(hit.object.geometry.getAttribute('uv'));assert.equal(hit.object.material.map.image.width,256);assert.equal(hit.object.material.map.image.height,64);
     const shadow=car.group.getObjectByName('contact-shadow'),{width,height,data}=shadow.material.map.image;assert.equal(width,64);assert.equal(height,128);

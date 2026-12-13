@@ -3,7 +3,7 @@ import { mergeGeometries, mergeVertices } from './vendor/addons/utils/BufferGeom
 import { VEHICLES, PRODUCTION_CAR_DIMENSIONS } from './vehicles.mjs?v=city-drive-17';
 import { addVehicleTailLights } from './vehicle-taillights.js?v=city-drive-17';
 import { addVehicleRearDetails, REAR_DETAIL_PROFILES } from './vehicle-rear-details.js?v=apex-18';
-import { createBMWX3 } from './cars-bmw-x3.js?v=apex-18';
+import { createBMWX3 } from './cars-bmw-x3.js?v=apex-20';
 import { loftGeometry, projectedNormals, surfaceNormal, weldSurfaceNormals } from './vehicle-body-surfaces.js?v=apex-18';
 
 const clamp = THREE.MathUtils.clamp;

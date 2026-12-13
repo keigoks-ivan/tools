@@ -2,7 +2,7 @@ import * as THREE from './vendor/three.module.js';
 import { GLTFLoader } from './vendor/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from './vendor/addons/loaders/DRACOLoader.js';
 import { createExtraCar } from './cars-extra.js?v=city-drive-17';
-import { createProductionCar } from './cars-production.js?v=apex-18';
+import { createProductionCar } from './cars-production.js?v=apex-20';
 import { finishVehicle } from './vehicle-finishes.js?v=apex-18';
 
 const asset = name => new URL(`./assets/${name}`, import.meta.url).href;
