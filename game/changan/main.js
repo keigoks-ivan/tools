@@ -148,7 +148,7 @@ function chapter(view,where,title,copy,detail,actions,locked=false){
     copy.split('\n').map(line=>line.startsWith('「')?'<blockquote>'+line+'</blockquote>':'<p>'+line+'</p>').join('')+
     detail+'<footer>'+actions+'</footer></div></article>',locked);
 }
-let scenery,storyView,puzzleStep='',viewStart=0,canSave=true;
+let scenery,storyView,storyShot,puzzleStep='',viewStart=0,canSave=true;
 const journal=campaign((()=>{try{return localStorage;}catch{return null;}})());
 function remember(r){
   canSave=journal.save(r);
@@ -198,6 +198,7 @@ function storyPanel(view,action=''){
     }
     panel=riverPanel(r,i,puzzleStep,wrong);
   }else panel=part.panel(r,view,action);
+  storyShot=panel.shot;
   if(panel.sound)sound(panel.sound);
   if(view!=='log')track=-1;
   remember(r);
@@ -395,7 +396,9 @@ pages.onclick=e=>{
   }
   if(id==='river'){book.close();continueStory();return;}
   if(id==='nextChapter'||id==='retryChapter'){
-    book.close();launchChapter(s.river.chapter+(id==='nextChapter'?1:0),s.river);return;
+    const n=s.river.chapter+(id==='nextChapter'?1:0);
+    const previous=id==='retryChapter'&&n>=4?journal.saves.get(n-1):null;
+    book.close();launchChapter(n,previous?.done?previous:s.river);return;
   }
   if(id==='river-log'){storyPanel('log');return;}
   if(id.startsWith('river-pin')){routeTo(Number(id.slice(9)));return;}
@@ -759,7 +762,7 @@ const renderFilm=await prologue({studio,camera,scene,draw,light,hero:s.hero});
 function chapterOpening(t){
   const r=s.river,n=r.chapter;
   const returned=n===2&&r.origin==='return';
-  const first=returned||(n===3&&r.ending==='studio');
+  const first=returned||(n===3&&r.ending==='studio')||n===4;
   const cut=3.8,length=8.2;
   const k=t<cut?t/cut:(t-cut)/(length-cut);
   const fade=1-T.MathUtils.smoothstep(k,0,.19)*T.MathUtils.smoothstep(1-k,0,.18);
@@ -777,7 +780,7 @@ function chapterOpening(t){
     light(p,t);draw(scene,camera,t,d,3,fade);
   }
   const lines=['','',returned?'那根線，從鏡背一直通到井底。':'織機響了。有人把半張貨單塞到了機下。',
-    '爐邊兩個油印，一大一小。'];
+    '爐邊兩個油印，一大一小。','雙鸞銜著的帶子，本來就沒有相連。','一匹紅布，牽住六個人。','還差最後一聲。'];
   return {place:t>cut+.3?chapterName(n)+'　'+chapters[n].title:'',date:'',caption:t>.55&&t<cut-.2?lines[n]:''};
 }
 
@@ -799,13 +802,13 @@ const breadShots=[
 function evidenceView(now){
   const r=s.river;
   const i=storyView,age=now-viewStart;
-  let shot=r.chapter===2?evidenceShots[i]:breadShots[i];
+  let shot=r.chapter===2?evidenceShots[i]:r.chapter===3?breadShots[i]:storyShot||chapters[r.chapter].shots[i==='arrival'?r.selected:i];
   if(r.chapter===2){
     if(i===1&&puzzleStep==='water')shot=[28.1,3.93,0,31.85,0,0,52];
     if(i===1&&r.found.includes(1))shot=[30,4.65,-6.1,34.67,2.23,-4.29,43];
     if(i===4&&(r.ending==='studio'||(!r.ending&&r.lights===3&&age>2.8)))shot=[45.37,1.77,.97,46.05,.82,1.19,54];
     if(i==='arrival')shot=r.origin==='stay'?[-19,1.62,23.5,-20.75,1.2,20.8,46]:[21,1.93,-27.8,21,.72,-29,47];
-  }else if(i===3&&r.bread>=1)shot=[6.76,.91,24.55,8.19,.46,24.52,42];
+  }else if(r.chapter===3&&i===3&&r.bread>=1)shot=[6.76,.91,24.55,8.19,.46,24.52,42];
   if(shot){
     const [x,y,z,u,v,w,fov]=shot;
     camera.position.set(x,y+.04*Math.sin(age*.53),z);camera.lookAt(u,v,w);

@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { instances, paint, random } from './environment.js';
+import { finaleScene } from './finale-scene.js';
 import { autograph } from './handwriting.js';
 import { edges, piece, traces, stampPath } from './bread-art.js';
 
@@ -587,7 +588,7 @@ function scales(s){
 }
 
 // Through the basin, a distorted overhead view of the repair desk appears.
-function waterDesk(s,x,y,z,radius,visible){
+function waterDesk(s,x,y,z,radius,visible,overlay){
   const face=paint(512,512,c=>{
     c.fillStyle='#312e2b';c.fillRect(0,0,512,512);
     c.save();c.translate(210,240);c.rotate(-.18);
@@ -613,6 +614,7 @@ function waterDesk(s,x,y,z,radius,visible){
     c.fillStyle='#b69a62';c.rotate(.63);c.fillRect(493,-47,7,252);
     c.fillStyle='#ded4ad';c.fillRect(504,-78,5,276);
     c.fillStyle='#e8a546';c.fillRect(513,-68,5,249);
+    if(overlay){c.resetTransform();overlay(c);}
   });
   const clock={value:0},level={value:0};
   const mat=new T.ShaderMaterial({
@@ -1374,7 +1376,8 @@ function silkWindow(s){
 // when entering and restore them on leaving, including the original fog.
 const weather={
   2:[0x839aa4,.011,0xb8defc,2.04,0x9acce9,0x7b7770,1.56,0x94b8d4],
-  3:[0x475e74,.015,0x94b4ed,.94,0x83a7e6,0x776069,1.28,0x486899]
+  3:[0x475e74,.015,0x94b4ed,.94,0x83a7e6,0x776069,1.28,0x486899],
+  4:[0x657085,.013,0xaccafa,1.65,0x81b1cf,0x907468,1.47,0x6a86a6]
 };
 
 export function riverScene(scene,world,mats){
@@ -1419,14 +1422,18 @@ export function riverScene(scene,world,mats){
           const emblem=birds('#123750','#edcc80');
           loom(s);warehouse(s,emblem);scales(s);floorCloth(s,emblem);
           missingRoof(s);leads(s,emblem);
-        }else{
+        }else if(chapter===3){
           evening(s,world);wellPaper(s);bakery(s,world);silkWindow(s);localLights(s,scene);
+        }else{
+          s.sources=[];
+          finaleScene(s,chapter,{birds,waterDesk,point,slip});
+          localLights(s,scene);
         }
         s.finish();sets.set(chapter,s);
       }
       set=sets.get(chapter);scene.add(set.root);world.blocks.push(...set.blocks);
       set.fresh=true;
-      market.root.visible=chapter!==3;
+      market.root.visible=chapter<3;
       light(weather[chapter]);
     }
     for(const tick of set.ticks)tick(t,r);

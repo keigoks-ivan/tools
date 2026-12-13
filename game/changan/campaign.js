@@ -1,12 +1,14 @@
 import { riverPlaces, riverSpawn, makeRiver, decodeRiver } from './river.js';
+import { finale, restoreFinale } from './finale.js';
 import { laterChapters, restoreLater } from './chapters.js';
 
 export const chapters={
   2:{title:'水上來書',points:riverPlaces,spawn:riverSpawn},
-  ...laterChapters
+  ...laterChapters,...finale
 };
-export const chapterName=n=>'第'+['','一','二','三'][n]+'章';
-export const opening=r=>!r?'./assets/empty-market.mp4':r.chapter===3?'./assets/bread.mp4':
+export const chapterName=n=>'第'+['','一','二','三','四','五','六'][n]+'章';
+const movies={3:'./assets/bread.mp4',4:'./assets/stroke.mp4'};
+export const opening=r=>!r?'./assets/empty-market.mp4':movies[r.chapter]?movies[r.chapter]:
   r.origin==='stay'?'./assets/river-stay.mp4':'./assets/river-return.mp4';
 export function newChapter(number,previous){
   if(number===2)return makeRiver(previous.origin);
@@ -37,7 +39,7 @@ export function campaignNear(r,p){
   chapters[r.chapter].points.forEach((q,i)=>{
     if(!available(r,i)||Math.abs(p.y-q.y)>=1.35)return;
     const d=Math.hypot(p.x-q.x,p.z-q.z);
-    if(d<best&&d<(q===riverPlaces[0]?3:2.55)){
+    if((d<best||d===best&&i===r.selected)&&d<(q===riverPlaces[0]?3:2.55)){
       nearest=i;best=d;
     }
   });
@@ -52,7 +54,7 @@ export function campaign(storage){
   let latest=null;
   try{
     const data=JSON.parse(storage.getItem(key));
-    for(const n of [2,3]){
+    for(const n of Object.keys(chapters).map(Number)){
       const record=data?.saves?.[n];
       if(record?.chapter!==n)continue;
       const r=decodeRiver(JSON.stringify({...record,started:true}));
@@ -60,7 +62,12 @@ export function campaign(storage){
       if(n>2){
         if(!r.ending)continue;
         r.chapter=n;
-        restoreLater(r,record);
+        if(n===3)restoreLater(r,record);
+        else{
+          restoreLater(r,{...record,done:true});
+          if(!r.done)continue;
+          restoreFinale(r,record);
+        }
       }
       r.started=record.started===true;
       nextPoint(r);
