@@ -2,16 +2,18 @@ import * as THREE from 'three';
 import { ImprovedNoise } from 'three/addons/math/ImprovedNoise.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { TRACK } from './track.mjs?v=city-drive-17';
-import { createWorldMaterials } from './world-materials.js?v=city-drive-17';
+import { createWorldMaterials } from './world-materials.js?v=apex-18';
 import { addVegetation } from './world-vegetation.js?v=city-drive-17';
-import { addLandmarks } from './world-landmarks.js?v=city-drive-17';
+import { addLandmarks } from './world-landmarks.js?v=apex-19';
 import { addRoadDetails } from './world-road.js?v=city-drive-17';
-import { CITY_THEMES, cityGroundLevel, addCityScenery } from './world-cities.js?v=city-drive-17';
+import { addCircuit } from './world-circuit.js?v=apex-19';
+import { addCityRoofs } from './world-city-roofs.js?v=apex-19';
+import { CITY_THEMES, cityGroundLevel, addCityScenery } from './world-cities.js?v=apex-19';
 import { defaultSeason } from './seasons.mjs?v=city-drive-17';
 import { createSeasonWeather } from './weather.js?v=city-drive-17';
 import { shadowFrame, sunlightProfile } from './lighting.mjs?v=city-drive-17';
 import { createTyreMarks } from './tyre-marks.js?v=city-drive-17';
-import { createCityBackdrop } from './world-city-backdrop.js?v=city-drive-17';
+import { createCityBackdrop } from './world-city-backdrop.js?v=apex-19';
 import { createCityReflections } from './city-reflections.js?v=city-drive-17';
 import { createTerrainHeightSampler } from './world-terrain.mjs?v=city-drive-17';
 import { CITY_ROAD_PROFILES } from './world-city-roadmarkings.js?v=city-drive-17';
@@ -86,7 +88,7 @@ export async function createWorld(renderer, { mobile = false, track = TRACK, sea
   const daylight = sunlightProfile({ city, alpine, canyon, cloudy: season.sky === 'cloudy' });
   const skyFile = daylight.skyFile;
   const loaded = await Promise.allSettled([
-    createWorldMaterials(renderer, { mobile, theme, roadWidth: track.width, lanesPerDirection: CITY_ROAD_PROFILES[track.id]?.lanes ?? 1, trackLength: track.length }),
+    createWorldMaterials(renderer, { mobile, theme, wet: season.wet * (1 - season.snow), roadWidth: track.width, lanesPerDirection: CITY_ROAD_PROFILES[track.id]?.lanes ?? 1, trackLength: track.length }),
     new RGBELoader().loadAsync(new URL(`./assets/${skyFile}`, import.meta.url).href),
   ]);
   if (loaded.some(result => result.status === 'rejected')) {
@@ -101,8 +103,8 @@ export async function createWorld(renderer, { mobile = false, track = TRACK, sea
   scene.backgroundIntensity = city ? .98 : canyon ? .9 : alpine ? 1.04 : .86;
   scene.environmentIntensity = skyFile === 'environment.hdr' ? 1.04 : city ? 1.18 : canyon ? .78 : .76;
   const sunOffset = new THREE.Vector3(daylight.sunOffset.x, daylight.sunOffset.y, daylight.sunOffset.z);
-  const hemisphere = new THREE.HemisphereLight(palette.hemisphere, city ? '#a49b8c' : palette.ground, city ? .82 : .20); hemisphere.userData.cityDaylight = city; scene.add(hemisphere);
-  const sun = new THREE.DirectionalLight(canyon ? '#fff0dc' : '#fff5e6', canyon ? 2.5 : city ? 1.65 : 2.3); sun.castShadow = true;
+  const hemisphere = new THREE.HemisphereLight(palette.hemisphere, city ? '#a49b8c' : palette.ground, city ? .35 : .20); hemisphere.userData.cityDaylight = city; scene.add(hemisphere);
+  const sun = new THREE.DirectionalLight(canyon ? '#fff0dc' : '#fff5e6', canyon ? 2.5 : city ? 2.9 : 2.3); sun.castShadow = true;
   sun.shadow.mapSize.set(mobile ? 1024 : 2048, mobile ? 1024 : 2048);
   Object.assign(sun.shadow.camera, { left: -56, right: 56, top: 56, bottom: -56, near: 1, far: 1800 });
   sun.shadow.bias = -.00012; sun.shadow.normalBias = .025;
@@ -161,6 +163,7 @@ export async function createWorld(renderer, { mobile = false, track = TRACK, sea
   const vegetation = city ? {} : addVegetation({ scene, track, mobile, groundHeight, materials: surfaceMaterials });
   const landmarks = city ? addCityScenery({ scene, track, mobile, groundHeight, groundSurfaceHeight, materials: surfaceMaterials })
     : addLandmarks({ scene, track, mobile, groundHeight, materials: surfaceMaterials });
+  if (city) addCityRoofs(scene, track, landmarks.group.userData, cityGroundLevel, groundHeight, mobile);
   const rand = random(744), bounds = track.bounds;
 
   if (alpine || canyon) {
@@ -294,6 +297,7 @@ export async function createWorld(renderer, { mobile = false, track = TRACK, sea
     tile.rotation.x = -Math.PI / 2; tile.position.set(-half + (i + .5) * track.width / 16, .01, row * .65); tile.receiveShadow = true; finish.add(tile);
   }
   scene.add(finish);
+  const setStartLights = addCircuit({ scene, track, mobile });
   const signs = new THREE.Group();
   const sponsorMap = signTexture(title, subtitle);
   for (let s = 70; !city && s < track.length; s += 160) {
@@ -313,6 +317,10 @@ export async function createWorld(renderer, { mobile = false, track = TRACK, sea
   sun.target.position.set(initialShadow.target.x, initialShadow.target.y, initialShadow.target.z);
   sun.shadow.needsUpdate = true;
   const streetReflections = city ? createCityReflections(renderer, scene, track, { mobile }) : null;
+  if (streetReflections && season.wet) {
+    roadMat.envMap = streetReflections.texture;
+    roadMat.envMapIntensity += .35;
+  }
   let shadowQuality = mobile ? 'medium' : 'high', shadowExtent = 56, lastShadowTime = -Infinity, lastShadowState = -1, shadowDirty = true;
   // Capture world-owned resources before the caller adds cars or ghosts.
   const geometries = new Set(), materials = new Set(surfaceMaterials.materials), textures = new Set([environment, ...surfaceMaterials.textures]), instances = new Set();
@@ -326,7 +334,7 @@ export async function createWorld(renderer, { mobile = false, track = TRACK, sea
     }
   });
   let disposed = false;
-  return { scene, groundHeight, reflections: streetReflections?.texture, update(state, elapsed, camera, vehicle) {
+  return { scene, groundHeight, setStartLights, reflections: streetReflections?.texture, update(state, elapsed, camera, vehicle) {
     weather.update(state, Math.max(0, elapsed - weatherTime), camera); weatherTime = elapsed;
     if (waterMat) { waterMat.uniforms.time.value = elapsed; waterMat.uniforms.cameraPos.value.copy(camera.position); foamMat.uniforms.time.value = elapsed; }
     vegetation.update?.(state, elapsed); landmarks.update?.(state, elapsed);

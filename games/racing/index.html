@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#141614">
   <title>APEX · 世界競速</title>
   <meta name="description" content="駕駛市售跑車，探索台北、吉隆坡、神戶、倫敦與全球城市賽道。手機方向盤、原創熱血配樂、引擎音效與個人圈速挑戰。">
-  <link rel="stylesheet" href="./style.css?v=city-drive-17">
+  <link rel="stylesheet" href="./style.css?v=apex-19">
   <script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}</script>
 </head>
 <body>
@@ -31,36 +31,54 @@
     </header>
 
     <section id="menu" class="menu" aria-labelledby="menu-title">
-      <div class="menu-intro">
-        <div class="eyebrow"><span class="live-dot"></span> DRIVING EXPERIENCE</div>
-        <h1 id="menu-title">APEX<span>世界競速</span></h1>
-        <p class="intro-copy">選一條賽道，找出你的下一個煞車點。</p>
+      <div class="garage-heading">
+        <span class="eyebrow"><span class="live-dot"></span> 車庫 <span id="car-index"></span></span>
+        <span class="orbit-tip">拖曳旋轉車身</span>
       </div>
-      <div class="track-card">
-        <div class="track-heading"><span class="eyebrow">CHOOSE YOUR DRIVE</span><span class="track-number">TIME ATTACK</span></div>
-        <h2><b id="track-name">COSTA</b> <span id="track-label">海岸環線</span></h2>
-        <div class="race-selectors">
-          <label for="track-select"><span>選擇賽道</span><select id="track-select" aria-describedby="track-description" disabled><option value="costa">海岸環線</option></select></label>
-          <label for="car-select"><span>選擇車款</span><select id="car-select" aria-describedby="car-description" disabled><option value="ferrari458">Ferrari 458</option></select></label>
-          <label for="season-select" class="season-setting"><span>季節與天候</span><select id="season-select" aria-describedby="season-description" disabled><option value="summer">夏季</option></select></label>
+      <h1 id="menu-title" aria-live="polite"><span id="car-name"></span></h1>
+      <p id="car-description" class="selection-description car-description"></p>
+      <div class="car-picker">
+        <button type="button" id="previous-car" aria-label="上一輛車" disabled>‹</button>
+        <select id="car-select" aria-label="選擇車款" aria-describedby="car-description" disabled></select>
+        <button type="button" id="next-car" aria-label="下一輛車" disabled>›</button>
+      </div>
+      <fieldset class="paint-picker">
+        <legend>車身塗裝</legend>
+        <div class="paint-options">
+          <button type="button" data-paint="signature" aria-pressed="true">代表色</button>
+          <button type="button" data-paint="ivory" aria-label="珍珠白" title="珍珠白" aria-pressed="false"><i></i></button>
+          <button type="button" data-paint="graphite" aria-label="石墨灰" title="石墨灰" aria-pressed="false"><i></i></button>
+          <button type="button" data-paint="red" aria-label="競速紅" title="競速紅" aria-pressed="false"><i></i></button>
+          <button type="button" data-paint="blue" aria-label="寶石藍" title="寶石藍" aria-pressed="false"><i></i></button>
+          <button type="button" data-paint="yellow" aria-label="琥珀黃" title="琥珀黃" aria-pressed="false"><i></i></button>
+          <button type="button" data-paint="green" aria-label="賽車綠" title="賽車綠" aria-pressed="false"><i></i></button>
         </div>
-        <p id="season-description" class="selection-description season-description"></p>
-        <p id="track-description" class="selection-description">海岸彎道與高速直線，熟悉入彎節奏。</p>
-        <div class="track-meta"><span id="car-name">Ferrari 458</span><i aria-hidden="true"></i><span>計時練習</span></div>
-        <p id="car-description" class="selection-description car-description">中置引擎跑車，敏捷轉向。</p>
-        <p class="selection-note">賽道、車款與季節分開記錄最佳圈速。</p>
+      </fieldset>
+      <div class="race-selectors race-mode">
+        <select id="race-mode" aria-label="比賽模式與難度" disabled>
+          <option value="solo">單人計時</option>
+          <option value="easy">電腦競賽 · 入門</option>
+          <option value="normal">電腦競賽 · 標準</option>
+          <option value="hard">電腦競賽 · 挑戰</option>
+        </select>
+        <select id="race-laps" aria-label="比賽圈數" disabled>
+          <option value="1">1 圈</option><option value="2">2 圈</option><option value="3">3 圈</option>
+        </select>
+        <button id="race-quick" type="button">挑戰電腦 ↗</button>
       </div>
+      <div class="race-selectors">
+        <label for="track-select"><span>賽道</span><select id="track-select" aria-describedby="track-description" disabled></select></label>
+        <label for="season-select"><span>季節與天候</span><select id="season-select" aria-describedby="season-description" disabled></select></label>
+      </div>
+      <details class="track-info">
+        <summary><span id="track-name"></span> · <span id="track-label"></span></summary>
+        <p id="track-description" class="selection-description"></p>
+        <p id="season-description" class="selection-description"></p>
+        <p class="selection-description">單人計時按賽道、車款和季節分開記錄最佳圈速。電腦競賽採五車同場，以通過終點的順序排名。</p>
+      </details>
       <div class="tilt-setup touch-copy"><button id="tilt-enable" class="tilt-button" type="button" aria-pressed="false">啟用手機方向盤</button><span id="tilt-setup-status" role="status">橫握手機，左右傾斜轉向</span></div>
       <button id="start-button" class="primary-button start-button" type="button" disabled><span id="start-label">正在準備…</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 5l7 7-7 7"/></svg></button>
       <div class="menu-settings">
-        <fieldset class="paint-picker">
-          <legend>車身塗裝</legend>
-          <div class="paint-options">
-            <button type="button" data-paint="ivory" style="--paint-color:#ddd9c9" aria-label="珍珠白塗裝" aria-pressed="true"><i></i><span>珍珠白</span></button>
-            <button type="button" data-paint="graphite" style="--paint-color:#4b5358" aria-label="石墨灰塗裝" aria-pressed="false"><i></i><span>石墨灰</span></button>
-            <button type="button" data-paint="red" style="--paint-color:#9a302d" aria-label="競速紅塗裝" aria-pressed="false"><i></i><span>競速紅</span></button>
-          </div>
-        </fieldset>
         <div class="settings-row">
           <label class="quality-setting" for="quality"><span>畫質</span><select id="quality" aria-label="畫質"><option value="auto" selected>依 GPU 自動</option><option value="high">高</option><option value="medium">標準</option><option value="low">效能優先</option></select></label>
           <label class="assist-setting" for="assist"><span>駕駛輔助</span><input type="checkbox" id="assist" aria-label="駕駛輔助" checked><i aria-hidden="true"></i></label>
@@ -77,10 +95,11 @@
 
     <section id="hud" class="hud" aria-label="駕駛儀表" hidden>
       <div class="timing-panel">
-        <div class="lap-row"><span>圈次 <b id="lap-value">01</b></span><span class="timing-label">CURRENT LAP</span></div>
+        <div class="lap-row"><span>圈次 <b id="lap-value">01</b></span><span id="timing-label" class="timing-label">CURRENT LAP</span></div>
         <div id="lap-time" class="lap-time">00:00.000</div>
-        <div class="best-row"><span>最佳 <b id="best-time">—</b></span><span id="delta-value" class="delta-value">—</span></div>
+        <div class="best-row"><span><span id="best-label">最佳</span> <b id="best-time">—</b></span><span id="delta-value" class="delta-value">—</span></div>
       </div>
+      <div id="race-signal" class="race-signal" role="status" hidden></div>
       <div class="map-panel"><canvas id="track-map" width="240" height="200" aria-label="海岸環線地圖與車輛位置"></canvas><span id="map-label">COSTA / 海岸環線</span></div>
       <div class="speedometer">
         <div class="rpm-track" aria-label="引擎轉速"><i id="rpm-bar"></i></div>
@@ -91,7 +110,7 @@
     </section>
 
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-    <div id="pause-overlay" class="pause-overlay" hidden><div><span class="eyebrow">TAKE A BREATH</span><h2>已暫停</h2><button id="resume-button" class="primary-button" type="button">繼續駕駛 <span aria-hidden="true">→</span></button><p>按 <kbd>P</kbd> 也能繼續</p></div></div>
+    <div id="pause-overlay" class="pause-overlay" hidden><div><span class="eyebrow">TAKE A BREATH</span><h2>已暫停</h2><button id="resume-button" class="primary-button" type="button">繼續駕駛 <span aria-hidden="true">→</span></button><button id="race-restart" type="button" hidden>重新比賽</button><p>按 <kbd>P</kbd> 也能繼續</p></div></div>
 
     <div id="touch-controls" class="touch-controls" aria-label="觸控駕駛控制" hidden>
       <div class="steering-control">
@@ -119,12 +138,15 @@
       <div class="dialog-heading"><div><span class="eyebrow">DRIVER'S GUIDE</span><h2 id="help-title">駕駛指南</h2></div><button id="close-help" class="close-button" type="button" aria-label="關閉操作說明">×</button></div>
       <dl class="help-controls"><div><dt><kbd>W</kbd> <kbd>↑</kbd></dt><dd>加速</dd></div><div><dt><kbd>S</kbd> <kbd>↓</kbd></dt><dd>煞車；停下後持續按住可倒車</dd></div><div><dt><kbd>A D</kbd> <kbd>← →</kbd></dt><dd>轉向</dd></div><div><dt><kbd>Space</kbd></dt><dd>手煞車甩尾</dd></div><div><dt><kbd>R</kbd></dt><dd>回到賽道</dd></div><div><dt><kbd>C</kbd></dt><dd>切換鏡頭</dd></div><div><dt><kbd>P</kbd> / <kbd>M</kbd></dt><dd>暫停 / 聲音</dd></div></dl>
       <p class="help-touch">手機：按「啟用手機方向盤」並允許感測器，橫握手機、保持平穩，再左右傾斜轉向；拇指可同時按住油門或煞車。直行時按「回正校準」，重新設定手持角度。「手煞車」可讓後輪滑移；放開後反打方向回正。停下後持續按煞車可倒車，油門切回前進。若瀏覽器不支援感測器，可切回左／右按鈕。</p>
-      <div class="driver-tip"><span class="eyebrow">第一圈，先熟悉賽道。</span><p>直線上煞車，入彎時鬆開油門；看見出彎方向後，再逐漸加速。</p></div>
+      <div class="driver-tip"><span class="eyebrow">電腦競賽</span><p>在車庫選擇難度與圈數，倒數時可先按住油門。小地圖的彩色圓點是對手。彎前參考距離牌煞車，依箭頭轉向。比賽按 R 會在原地回正，計時繼續。</p></div>
     </dialog>
 
     <dialog id="result-dialog" class="result-dialog" aria-labelledby="result-title">
-      <div class="dialog-heading"><div><span class="eyebrow">LAP COMPLETE</span><h2 id="result-title">完成一圈</h2></div><button id="result-close" class="close-button" type="button" aria-label="關閉圈速成績">×</button></div>
-      <p id="result-status" class="result-status">海岸環線 · 計時練習</p><div id="result-time" class="result-time">—</div><p class="result-best-label">個人最佳 <b id="result-best">—</b></p><button id="restart-button" class="primary-button" type="button">再跑一圈 <span aria-hidden="true">→</span></button>
+      <div class="dialog-heading"><div><span class="eyebrow" id="result-heading">LAP COMPLETE</span><h2 id="result-title">完成一圈</h2></div><button id="result-close" class="close-button" type="button" aria-label="關閉成績">×</button></div>
+      <p id="result-status" class="result-status">海岸環線 · 計時練習</p><div id="result-time" class="result-time">—</div><p id="result-record" class="result-best-label">個人最佳 <b id="result-best">—</b></p>
+      <ol id="standings" hidden></ol>
+      <button id="restart-button" class="primary-button" type="button"><span id="restart-label">再跑一圈</span><span aria-hidden="true">→</span></button>
+      <button id="race-back" type="button" hidden>返回車庫</button>
     </dialog>
     <dialog id="credits-dialog" class="credits-dialog" aria-labelledby="credits-title">
       <div class="dialog-heading"><div><span class="eyebrow">BEHIND THE DRIVE</span><h2 id="credits-title">製作資訊</h2></div><button id="close-credits" class="close-button" type="button" aria-label="關閉製作資訊">×</button></div>
@@ -136,6 +158,6 @@
     </dialog>
     <noscript><p class="no-script">請開啟 JavaScript，以載入 3D 賽車遊戲。</p></noscript>
   </main>
-  <script type="module" src="./main.js?v=city-drive-17"></script>
+  <script type="module" src="./main.js?v=apex-19"></script>
 </body>
 </html>

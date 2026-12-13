@@ -19,6 +19,20 @@ test('phones skip the occlusion pass and low quality preserves direct rendering'
   r.calls.length=0;pipeline.setQuality('low');pipeline.render(world,camera);assert.deepEqual(r.calls,[{scene:world,camera,target:null}]);
   pipeline.dispose();pipeline.render(world,camera);assert.equal(r.calls.length,1,'a disposed pipeline cannot render again');
 });
+test('the garage lens uses the offset projection and resets when driving',()=>{
+  const r=renderer(),pipeline=createRenderPipeline(r),world=new THREE.Scene(),camera=new THREE.PerspectiveCamera();
+  camera.setViewOffset(1280,720,-160,0,1280,720);
+  pipeline.setQuality('high');pipeline.render(world,camera,0,8);
+  const uniforms=r.calls.at(-1).scene.children[0].material.uniforms;
+  assert.equal(uniforms.focus.value,8);assert.equal(uniforms.speed.value,0);
+  assert.ok(uniforms.sceneInverse.value.equals(camera.projectionMatrixInverse));
+  camera.clearViewOffset();pipeline.render(world,camera,0,0,25);
+  assert.equal(uniforms.focus.value,0);assert.equal(uniforms.speed.value,25);
+  assert.ok(uniforms.sceneProjection.value.equals(camera.projectionMatrix));
+  pipeline.render(world,camera);assert.equal(uniforms.speed.value,0);
+  pipeline.dispose();
+});
+
 test('render target and shared quad resources dispose once',()=>{
   const r=renderer(),pipeline=createRenderPipeline(r),world=new THREE.Scene(),camera=new THREE.PerspectiveCamera();pipeline.render(world,camera);
   const resources=new Set(r.calls.filter(c=>c.target).flatMap(c=>[c.target,c.target.depthTexture].filter(Boolean)));

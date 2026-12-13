@@ -1,7 +1,7 @@
 const finite = (value, fallback) => Number.isFinite(value) ? value : fallback;
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 
-function extendMaterial(material, suffix, vertex, fragment, uniforms, map, roughness) {
+function extendMaterial(material, suffix, vertex, fragment, uniforms, map, roughness, output = '') {
   const previous = material.onBeforeCompile, key = material.customProgramCacheKey.call(material);
   material.onBeforeCompile = function(shader, renderer) {
     previous.call(this, shader, renderer);
@@ -10,7 +10,8 @@ function extendMaterial(material, suffix, vertex, fragment, uniforms, map, rough
       .replace('#include <uv_vertex>', `#include <uv_vertex>\n${suffix}Meters = uv;`);
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\n${fragment}`)
       .replace('#include <map_fragment>', `#include <map_fragment>\n${map}`)
-      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${roughness}`);
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${roughness}`)
+      .replace('#include <opaque_fragment>', `#include <opaque_fragment>\n${output}`);
   };
   material.customProgramCacheKey = () => `${key}-${suffix}-metres-v1`;
   material.needsUpdate = true;
@@ -18,7 +19,7 @@ function extendMaterial(material, suffix, vertex, fragment, uniforms, map, rough
 
 // Original metre-scale repair and compaction fields supplement the licensed
 // aggregate scan. They allocate no textures and retain the scan's normal map.
-export function installAsphaltWear(material, { roadWidth = 16, lanesPerDirection = 1, trackLength = 1800, city = false } = {}) {
+export function installAsphaltWear(material, { roadWidth = 16, lanesPerDirection = 1, trackLength = 1800, city = false, wet = 0 } = {}) {
   const width = clamp(finite(roadWidth, 16), 6, 50), lanes = clamp(Math.round(finite(lanesPerDirection, 1)), 1, 3) * 2;
   const length = Math.max(100, finite(trackLength, 1800)), patchCount = Math.max(3, Math.round(length / 32));
   material.userData.asphaltWear = { width, lanes, laneWidth: width / lanes, length, patchCount, cityCompaction: city };
@@ -26,11 +27,13 @@ export function installAsphaltWear(material, { roadWidth = 16, lanesPerDirection
     varying vec2 apexAsphaltMeters;
     uniform vec4 apexAsphaltScale;
     uniform float apexAsphaltCompaction;
+    uniform float apexWet;
     float apexAsphaltHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
     float apexAsphaltBox(vec2 p,vec2 halfSize){return max(abs(p.x)-halfSize.x,abs(p.y)-halfSize.y);}
   `, {
     apexAsphaltScale: { value: [width, width / lanes, length, patchCount] },
     apexAsphaltCompaction: { value: city ? 1 : 0 },
+    apexWet: { value: clamp(finite(wet, 0), 0, 1) },
   }, `
     vec2 apexRoad = apexAsphaltMeters;
     float apexLane = floor((apexRoad.x + apexAsphaltScale.x * .5) / apexAsphaltScale.y);
@@ -55,11 +58,25 @@ export function installAsphaltWear(material, { roadWidth = 16, lanesPerDirection
     float apexTyres = (1.-smoothstep(.12,.28,abs(abs(apexLaneX)-.78)))*apexCompacted;
     float apexPacked = (1.-smoothstep(.90,1.27,abs(apexLaneX)))*apexCompacted;
     float apexRepairTint = mix(-.075,.035,apexAsphaltHash(apexCell+59.));
-    diffuseColor.rgb *= 1.+apexRepair*apexRepairTint-apexTar*.035-apexTyres*.024-apexPacked*.011;
+    diffuseColor.rgb *= 1.+apexRepair*apexRepairTint-apexTar*.035-apexTyres*.09-apexPacked*.045;
+    // The same metre-space film drives the environment and screen reflections.
+    float film = 0.;
+    if(apexWet > 0.){
+      float flow = apexWave*floor(apexAsphaltScale.z/9.);
+      float pool = .45 + .16*sin(apexRoad.x*3.4+sin(flow)) + .16*cos(flow+apexRoad.x*.7)
+        + .08*sin(3.*flow-apexRoad.x*6.3);
+      #ifdef USE_ROUGHNESSMAP
+        pool += (texture2D(roughnessMap,vRoughnessMapUv*.23).g-.65)*.72;
+      #endif
+      float water = smoothstep(.36,.72,pool+apexWet*.28-apexTyres*.15);
+      film = smoothstep(.02,.48,apexWet)*(.29+.71*water);
+      diffuseColor.rgb *= 1.-.26*film;
+    }
   `, `
     roughnessFactor = clamp(roughnessFactor*(1.-apexTyres*.025-apexPacked*.009)
       +apexRepair*.055-apexTar*.025,.06,1.);
-  `);
+    roughnessFactor = mix(roughnessFactor, .23, film*.86);
+  `, 'gl_FragColor.a = 1. - film;');
   return material;
 }
 

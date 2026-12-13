@@ -13,6 +13,20 @@ test('reflection normals on a rounded fender remain independent of tessellation 
   }
 });
 
+test('mirrored bumper trim faces out on both sides after projection', () => {
+  for(const side of [-1,1]){
+    const g=new THREE.BufferGeometry(),project=(u,v)=>[side*u,v,0],uv=[[0,0],[1,0],[0,1]];
+    g.setAttribute('position',new THREE.Float32BufferAttribute(uv.flatMap(p=>project(...p)),3));
+    g.setIndex([0,1,2]);
+    const direction=new THREE.Vector3(0,0,-1);
+    projectedNormals(g,uv,project,direction);
+    const points=Array.from(g.index.array,i=>new THREE.Vector3().fromBufferAttribute(g.attributes.position,i));
+    assert.ok(THREE.Triangle.getNormal(...points,new THREE.Vector3()).dot(direction)>.999);
+    assert.equal(g.attributes.normal.getZ(0),-1);
+    g.dispose();
+  }
+});
+
 test('coincident panel boundaries share one shadow normal without smoothing an unrelated crease', () => {
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([0,0,0,0,0,0,1,0,0],3));g.setAttribute('normal',new THREE.Float32BufferAttribute([0,1,0,1,0,0,0,0,1],3));weldSurfaceNormals(g);
   const n=g.attributes.normal;assert.ok(new THREE.Vector3().fromBufferAttribute(n,0).distanceTo(new THREE.Vector3().fromBufferAttribute(n,1))<1e-8);assert.equal(n.getZ(2),1,'a separate panel retains its geometric normal');g.dispose();

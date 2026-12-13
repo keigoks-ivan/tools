@@ -13,14 +13,14 @@ const occlusionShader = `
     vec3 p=positionAt(vUv);
     // Large road planes use their authored contact shadows. Depth precision
     // over kilometres is insufficient for stable floor occlusion at .05m near.
-    if((viewToWorld*vec4(p,1.)).y<roadLevel+1.2){gl_FragColor=vec4(1.,1.,1.,clamp(-p.z/2500.,0.,1.));return;}
+    if(-p.z>25. && (viewToWorld*vec4(p,1.)).y<roadLevel+1.2){gl_FragColor=vec4(1.,1.,1.,clamp(-p.z/2500.,0.,1.));return;}
     vec2 px=1./resolution;
     vec3 dxA=positionAt(vUv+vec2(px.x,0.))-p,dxB=p-positionAt(vUv-vec2(px.x,0.));
     vec3 dyA=positionAt(vUv+vec2(0.,px.y))-p,dyB=p-positionAt(vUv-vec2(0.,px.y));
     vec3 n=cross(abs(dxA.z)<abs(dxB.z)?dxA:dxB,abs(dyA.z)<abs(dyB.z)?dyA:dyB); n/=max(length(n),.00000001);
     if(dot(n,-p)<0.)n=-n;
-    if(abs(dot(n,viewUp))>.65){gl_FragColor=vec4(1.,1.,1.,clamp(-p.z/2500.,0.,1.));return;}
-    float radius=2.4, total=0., angle=6.2831853*fract(dot(floor(vUv*resolution),vec2(.06711,.005837)));
+    if(-p.z>25. && abs(dot(n,viewUp))>.65){gl_FragColor=vec4(1.,1.,1.,clamp(-p.z/2500.,0.,1.));return;}
+    float radius=mix(.52,2.4,smoothstep(9.,30.,-p.z)), total=0., angle=6.2831853*fract(dot(floor(vUv*resolution),vec2(.06711,.005837)));
     vec2 screenRadius=vec2(projectionScale/resolution.x,projectionScale/resolution.y)*radius/max(2.,-p.z);
     screenRadius=min(screenRadius,vec2(.055));
     for(int i=0;i<12;i++){
@@ -37,9 +37,51 @@ const occlusionShader = `
 const compositeShader = `
   varying vec2 vUv; uniform sampler2D colorMap; uniform sampler2D depthMap; uniform sampler2D aoMap;
   uniform vec2 texel; uniform vec2 aoTexel; uniform float useAO; uniform vec2 cameraRange;
+  uniform mat4 sceneProjection, sceneInverse;
+  uniform vec3 viewUp;
+  uniform float focus, speed;
   float luma(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
+  float metres(float d){return cameraRange.x*cameraRange.y/(cameraRange.y-d*(cameraRange.y-cameraRange.x));}
+  // The opaque asphalt pass stores the water coverage in the unused alpha
+  // channel. Ray march only those pixels. Misses retain the environment probe.
+  vec3 wetReflection(vec3 base, float film, float depth, vec3 point, vec3 plane){
+    vec3 incident=normalize(point);
+    vec3 normal=dot(plane,viewUp)>.98 ? normalize(mix(viewUp,plane,.65)) : viewUp;
+    vec3 ray=reflect(incident,normal);
+    if(ray.z>-.12)return base;
+    vec4 endPoint=sceneProjection*vec4(point+ray*65.,1.);
+    vec2 delta=.5*endPoint.xy/endPoint.w+.5-vUv;
+    float lo=0.,hi=0.;
+    for(int i=1;i<=14;i++){
+      float t=float(i)/14.;
+      t=t*(.33+.67*t);
+      vec2 uv=vUv+delta*t;
+      if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.))))return base;
+      float d=metres(texture2D(depthMap,uv).r);
+      if(d+.04<1./mix(1./depth,1./endPoint.w,t)){hi=t;break;}
+      lo=t;
+    }
+    if(hi==0.)return base;
+    for(int i=0;i<4;i++){
+      float t=(lo+hi)*.5;
+      float d=metres(texture2D(depthMap,vUv+delta*t).r);
+      if(d<1./mix(1./depth,1./endPoint.w,t))hi=t;else lo=t;
+    }
+    vec2 uv=vUv+delta*hi;
+    float hit=metres(texture2D(depthMap,uv).r);
+    float gap=1./mix(1./depth,1./endPoint.w,hi)-hit;
+    float confidence=(1.-smoothstep(.22,1.15,gap/max(1.,hit*.07)))*smoothstep(.01,.09,hi);
+    float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))))-.5;
+    vec2 blur=vec2(.0015,.011)*(1.2-film*.78);
+    uv+=blur*grain;
+    vec3 light=texture2D(colorMap,uv).rgb*.5+
+      .25*(texture2D(colorMap,uv+blur).rgb+texture2D(colorMap,uv-blur).rgb);
+    float fresnel=pow(1.-clamp(dot(-incident,normal),0.,1.),4.);
+    return mix(base,min(light,vec3(2.)),film*confidence*(.32+.39*fresnel));
+  }
   void main(){
-    vec3 center=texture2D(colorMap,vUv).rgb;
+    vec4 surface=texture2D(colorMap,vUv);
+    vec3 center=surface.rgb;
     vec3 n=texture2D(colorMap,vUv+vec2(0.,texel.y)).rgb,s=texture2D(colorMap,vUv-vec2(0.,texel.y)).rgb;
     vec3 e=texture2D(colorMap,vUv+vec2(texel.x,0.)).rgb,w=texture2D(colorMap,vUv-vec2(texel.x,0.)).rgb;
     float low=min(luma(center),min(min(luma(n),luma(s)),min(luma(e),luma(w))));
@@ -47,7 +89,13 @@ const compositeShader = `
     float edge=smoothstep(.04,.18,(high-low)/max(.15,high));
     vec3 color=mix(center,(center*4.+n+s+e+w)/8.,edge*.42);
     float depth=texture2D(depthMap,vUv).r,ao=1.;
-    float linearDepth=cameraRange.x*cameraRange.y/(cameraRange.y-depth*(cameraRange.y-cameraRange.x))/2500.;
+    float distanceM=metres(depth),linearDepth=distanceM/2500.;
+    vec4 viewPoint=sceneInverse*vec4(vUv*2.-1.,depth*2.-1.,1.);
+    vec3 point=viewPoint.xyz/viewPoint.w;
+    vec3 plane=normalize(cross(dFdx(point),dFdy(point)));
+    if(useAO>.5 && surface.a<.985 && distanceM<48.){
+      color=wetReflection(color,(1.-surface.a)*(1.-smoothstep(28.,48.,distanceM)),distanceM,point,plane);
+    }
     if(useAO>.5 && depth<.99999){
       float weight=0.,sum=0.;
       for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++){
@@ -58,11 +106,35 @@ const compositeShader = `
       ao=weight>1e-5?sum/weight:1.;
     }
     color*=mix(1.,ao,.88);
+    // Focus on the car in the garage. Prevent its outline bleeding into the
+    // background by rejecting nearer depth samples. Driving has no defocus.
+    if(focus>0. && distanceM>focus+2.4){
+      float radius=smoothstep(focus+2.4,focus+18.,distanceM)*.0048;
+      vec2 span=vec2(texel.x/texel.y,1.)*radius;
+      vec3 sum=color;float weight=1.;
+      for(int i=0;i<12;i++){
+        float a=float(i)*2.39996;
+        vec2 uv=vUv+span*vec2(cos(a),sin(a))*sqrt((float(i)+.5)/12.);
+        float w=smoothstep(focus+1.5,focus+3.,metres(texture2D(depthMap,uv).r));
+        sum+=min(texture2D(colorMap,uv).rgb,vec3(4.))*w;weight+=w;
+      }
+      color=sum/weight;
+    }else if(speed>13.){
+      vec2 r=vUv-vec2(.5,.56);
+      float motion=smoothstep(13.,66.,speed)*smoothstep(.24,.62,length(r))*smoothstep(1.8,4.,distanceM);
+      if(motion>.01){
+        vec3 streak=vec3(0.);
+        for(int i=1;i<=5;i++)streak+=texture2D(colorMap,vUv-r*motion*float(i)*.006).rgb;
+        color=mix(color,streak*.2,motion*.75);
+      }
+    }
     float luminance=luma(color);
-    color=mix(vec3(luminance),color,1.04);
+    color=mix(vec3(luminance),color,1.085);
+    color=mix(color,vec3(.52,.65,.78),.18*smoothstep(32.,280.,distanceM)*(1.-step(.99999,depth)));
     // Gentle warm highlights, cooler shadow fill and optical edge falloff.
-    color*=mix(vec3(.97,1.002,1.025),vec3(1.025,1.01,.985),smoothstep(.12,.8,luminance));
-    vec2 lens=(vUv-.5)*vec2(1.,.8);color*=1.-dot(lens,lens)*.11;
+    color*=mix(vec3(.92,1.01,1.08),vec3(1.065,1.015,.955),smoothstep(.09,.8,luminance));
+    vec2 lens=(vUv-.5)*vec2(1.,.8);color*=1.-dot(lens,lens)*.44;
+    color=max(vec3(0.),color);
     gl_FragColor=vec4(color,1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -76,7 +148,12 @@ export function createRenderPipeline(renderer, { mobile = false } = {}) {
   const aoTarget=new THREE.WebGLRenderTarget(1,1,{depthBuffer:false,type:THREE.HalfFloatType});
   const scene=new THREE.Scene(),camera=new THREE.OrthographicCamera(-1,1,1,-1,0,1),geometry=new THREE.PlaneGeometry(2,2);
   const aoMaterial=new THREE.ShaderMaterial({uniforms:{depthMap:{value:target.depthTexture},inverseProjection:{value:new THREE.Matrix4()},resolution:{value:new THREE.Vector2(1,1)},projectionScale:{value:1},viewUp:{value:new THREE.Vector3(0,1,0)},viewToWorld:{value:new THREE.Matrix4()},roadLevel:{value:0}},vertexShader,fragmentShader:occlusionShader,depthTest:false,depthWrite:false,toneMapped:false});
-  const finalMaterial=new THREE.ShaderMaterial({uniforms:{colorMap:{value:target.texture},depthMap:{value:target.depthTexture},aoMap:{value:aoTarget.texture},texel:{value:new THREE.Vector2(1,1)},aoTexel:{value:new THREE.Vector2(1,1)},useAO:{value:0},cameraRange:{value:new THREE.Vector2(.05,4200)}},vertexShader,fragmentShader:compositeShader,depthTest:false,depthWrite:false});
+  const finalMaterial=new THREE.ShaderMaterial({uniforms:{
+    colorMap:{value:target.texture},depthMap:{value:target.depthTexture},aoMap:{value:aoTarget.texture},
+    texel:{value:new THREE.Vector2(1,1)},aoTexel:{value:new THREE.Vector2(1,1)},useAO:{value:0},cameraRange:{value:new THREE.Vector2(.05,4200)},
+    sceneProjection:{value:new THREE.Matrix4()},sceneInverse:aoMaterial.uniforms.inverseProjection,viewUp:aoMaterial.uniforms.viewUp,
+    focus:{value:0},speed:{value:0},
+  },vertexShader,fragmentShader:compositeShader,depthTest:false,depthWrite:false});
   const quad=new THREE.Mesh(geometry,finalMaterial);quad.frustumCulled=false;scene.add(quad);
   let quality=mobile?'medium':'high',width=1,height=1,disposed=false;
   function resize(w,h){
@@ -87,16 +164,19 @@ export function createRenderPipeline(renderer, { mobile = false } = {}) {
   return {
     resize,
     setQuality(level){quality=level;finalMaterial.uniforms.useAO.value=level==='high'&&!mobile?1:0;},
-    render(world,camera3d,roadLevel=0){
+    render(world,camera3d,roadLevel=0,focus=0,speed=0){
       if(disposed)return;
       if(quality==='low'){renderer.render(world,camera3d);return;}
       finalMaterial.uniforms.cameraRange.value.set(camera3d.near,camera3d.far);
+      finalMaterial.uniforms.focus.value=focus;
+      finalMaterial.uniforms.speed.value=speed;
+      finalMaterial.uniforms.sceneProjection.value.copy(camera3d.projectionMatrix);
+      finalMaterial.uniforms.sceneInverse.value.copy(camera3d.projectionMatrixInverse);
       const previous=renderer.getRenderTarget();renderer.setRenderTarget(target);renderer.render(world,camera3d);
       if(finalMaterial.uniforms.useAO.value){
         aoMaterial.uniforms.viewToWorld.value.copy(camera3d.matrixWorld);
         aoMaterial.uniforms.roadLevel.value=roadLevel;
         aoMaterial.uniforms.viewUp.value.set(0,1,0).transformDirection(camera3d.matrixWorldInverse);
-        aoMaterial.uniforms.inverseProjection.value.copy(camera3d.projectionMatrixInverse);
         aoMaterial.uniforms.projectionScale.value=camera3d.projectionMatrix.elements[5]*height*.5;
         quad.material=aoMaterial;renderer.setRenderTarget(aoTarget);renderer.render(scene,camera);
       }

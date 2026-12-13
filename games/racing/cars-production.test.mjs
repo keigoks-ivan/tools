@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import * as THREE from './vendor/three.module.js';
 import { VEHICLES, PRODUCTION_CAR_DIMENSIONS } from './vehicles.mjs';
 import { REAR_DETAIL_PROFILES } from './vehicle-rear-details.js';
+import { finishVehicle } from './vehicle-finishes.js';
 
 // The browser import map resolves this same vendored Three module in production.
 register('data:text/javascript,' + encodeURIComponent(`
@@ -73,6 +74,23 @@ for (const mobile of [false, true]) {
     });
   }
 }
+
+test('model paint survives a custom respray and rainfall follows the selected car', () => {
+  for(const id of ['porsche911gt3rs','ferrari296Speciale','bmwX3']){
+    const car=finishVehicle(createProductionCar({vehicle:id,mobile:true})),materials=new Map();
+    car.group.traverse(n=>{if(n.isMesh)materials.set(n.material.name,n.material);});
+    const paint=materials.get('body-paint'),original=paint.color.getHexString();
+    car.setPaint('#123456');car.setPaint(car.signaturePaint);
+    assert.equal(paint.color.getHexString(),original);
+    const shader={uniforms:{},vertexShader:THREE.ShaderLib.physical.vertexShader,fragmentShader:THREE.ShaderLib.physical.fragmentShader};
+    paint.onBeforeCompile(shader);
+    car.setWetness(.5);assert.equal(shader.uniforms.rain.value,.8);
+    car.setWetness(0);assert.equal(shader.uniforms.rain.value,0);
+    assert.match(shader.vertexShader,/partPosition=position/);
+    assert.match(shader.fragmentShader,/rain > 0\./);
+    car.dispose();
+  }
+});
 
 test('all current models have distinct body and greenhouse geometry rather than a relabelled shell', () => {
   const hashes = new Set();

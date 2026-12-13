@@ -311,10 +311,8 @@ export function addLandmarks({ scene, track, mobile = false, groundHeight, mater
     }
     for (const y of [7.4, 8.6]) for (const z of [-.7, .7]) box(span, .16, .16, steel, 0, y, z);
     for (let x = -pillarX; x < pillarX; x += 2) for (const z of [-.7, .7]) beam([x, 7.4, z], [Math.min(pillarX, x + 2), 8.6, z], .09);
-    const gantryMap = signMap('APEX INTERNATIONAL', 'TIME ATTACK · START / FINISH', '#262c29', (span - 1) / 1.45), gantryMat = new THREE.MeshBasicMaterial({ map: gantryMap });
+    const gantryMap = signMap('APEX INTERNATIONAL', 'GRAND PRIX · START / FINISH', '#262c29', (span - 1) / 1.45), gantryMat = new THREE.MeshBasicMaterial({ map: gantryMap });
     bake(new THREE.PlaneGeometry(span - 1, 1.45), gantryMat, 0, 7.92, -.82, 0, Math.PI); bake(new THREE.PlaneGeometry(span - 1, 1.45), gantryMat, 0, 7.92, .82);
-    const signal = new THREE.MeshStandardMaterial({ color: '#771b15', roughness: .42, emissive: '#230600', emissiveIntensity: .6 });
-    for (let x = -2; x <= 2; x += 1) { box(.55, 1.05, .38, dark, x, 6.67, -.1); for (const y of [6.46, 6.9]) cylinder(.15, .045, signal, x, y, -.33, Math.PI / 2, 0, 0, 12); }
     fence(0, track.wallOffset + 3, 148, 3.2); fence(0, -track.wallOffset - 4, 148, 3.2);
     fence(track.length * .31, -track.wallOffset - 4, 84); fence(track.length * .67, track.wallOffset + 4, 115);
   }

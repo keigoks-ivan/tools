@@ -3,14 +3,14 @@ import * as THREE from './vendor/three.module.js';
 // Photo-guided positions, in metres above the road. The plates are original
 // closed-course artwork; manufacturer photographs are not game textures.
 export const REAR_DETAIL_PROFILES = {
-  porsche911gt3rs: { plate: [.515,.46,.112], badge: [.646,.40,.026,'PORSCHE'] },
-  porsche911turboS: { plate: [.515,.46,.112], badge: [.651,.40,.026,'PORSCHE'] },
+  porsche911gt3rs: { plate: [.515,.46,.112], badge: [.668,.55,.047,'PORSCHE'] },
+  porsche911turboS: { plate: [.515,.46,.112], badge: [.673,.55,.047,'PORSCHE'] },
   lamborghiniRevuelto: { plate: [.405,.46,.112] },
   ferrari296Speciale: { plate: [.405,.43,.104] },
   mclaren750s: { plate: [.405,.46,.112] },
   astonVantage: { plate: [.478,.46,.112], badge: [.650,.40,.022,'ASTON MARTIN'] },
-  corvetteZ06: { plate: [.445,.305,.152], badge: [.684,.37,.021,'CORVETTE'] },
-  bmwM4: { plate: [.563,.46,.112], badge: [.806,.072,.072,'bmw'] },
+  corvetteZ06: { plate: [.558,.305,.152], badge: [.684,.37,.021,'CORVETTE'] },
+  bmwM4: { plate: [.668,.46,.112], badge: [.806,.072,.072,'bmw'] },
   nissanZ: { plate: [.449,.305,.152], badge: [.720,.073,.073,'nissan'] },
   amgGT63: { plate: [.521,.46,.112], badge: [.738,.077,.077,'mercedes'] },
   mustangDarkHorse: { plate: [.522,.305,.152] },
@@ -21,7 +21,7 @@ export const REAR_DETAIL_PROFILES = {
   hondaPrelude: { plate: [.563,.305,.152], badge: [.716,.34,.024,'HONDA'] },
   toyotaGR86: { plate: [.499,.305,.152], badge: [.699,.068,.048,'toyota'] },
   mazdaMX5: { plate: [.489,.305,.152], badge: [.670,.070,.048,'mazda'] },
-  bmwM2: { plate: [.559,.46,.112], badge: [.791,.072,.072,'bmw'] },
+  bmwM2: { plate: [.685,.46,.112], badge: [.791,.072,.072,'bmw'] },
 };
 
 function drawBadge(ctx, word) {
@@ -47,6 +47,8 @@ function drawBadge(ctx, word) {
   }else if(word==='mazda'){
     ctx.beginPath();ctx.ellipse(cx,cy,49,32,0,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.moveTo(cx-40,cy-15);ctx.quadraticCurveTo(cx-20,cy-16,cx,cy+17);ctx.quadraticCurveTo(cx+20,cy-16,cx+40,cy-15);ctx.stroke();
   }else{
+    ctx.shadowColor='#030609';ctx.shadowBlur=3;ctx.shadowOffsetY=2;
+    if(word==='PORSCHE')ctx.fillStyle='#30363c';
     ctx.font=`600 ${word.length>9?17:24}px sans-serif`;ctx.textAlign='center';
     for(let i=0;i<word.length;i++)ctx.fillText(word[i],cx-94+i/(word.length-1)*188,cy);
   }

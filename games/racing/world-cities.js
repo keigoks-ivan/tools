@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { configureCityGlazing, configureCurtainWall } from './world-city-surfaces.js?v=city-drive-17';
+import { configureCityGlazing, configureCurtainWall } from './world-city-surfaces.js?v=apex-19';
 import { addCityUrbanDetails, urbanJunctionAt } from './world-city-urban-details.js?v=city-drive-17';
 import { streetMassing } from './world-city-massing.mjs?v=city-drive-17';
 import { CITY_DESIGN_PROFILES } from './world-city-design.mjs?v=city-drive-17';
@@ -214,7 +214,7 @@ export function addCityScenery({ scene, track, mobile = false, groundHeight, gro
     }
   });
   const leaf = material('#c0cead', { map: foliageMap, alphaTest: .28, side: THREE.DoubleSide, roughness: .96, vertexColors: true });
-  if (['taipei', 'kualalumpur'].includes(city)) { leaf.emissive.set('#31531f'); leaf.emissiveIntensity = .1; }
+  leaf.emissive.set('#375523'); leaf.emissiveIntensity = .18;
   leaf.name = ['cedar', 'cypress'].includes(street.trees) ? 'city-evergreen-foliage' : 'city-foliage';
   const signalGreen = material('#4b9d70', { emissive: '#287349', emissiveIntensity: .5 });
   const palmLeaf = material('#657a42', { roughness: .93, side: THREE.DoubleSide });
@@ -404,7 +404,7 @@ export function addCityScenery({ scene, track, mobile = false, groundHeight, gro
         for (let card = 0; card < (mobile ? 6 : 8); card++) {
           const width = (1.45 + canopy() * .8) * crownScale * (gum ? .8 : 1), h = (1.3 + canopy() * .85) * crownScale * (gum ? 1.18 : 1);
           const geometry = new THREE.PlaneGeometry(width, h), p = geometry.attributes.position, normals = geometry.attributes.normal, colors = [];
-          const tone = .71 + canopy() * .20;
+          const tone = .66 + canopy() * .58;
           for (let vertex = 0; vertex < p.count; vertex++) {
             // Small non-coplanar leaf clusters have depth; curved normals avoid
             // lighting an entire spherical paper segment as one bright panel.
@@ -1241,6 +1241,28 @@ export function addCityScenery({ scene, track, mobile = false, groundHeight, gro
     const geo = new THREE.PlaneGeometry(2400, 550, 80, 10); geo.rotateX(-Math.PI / 2); const p = geo.attributes.position;
     for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), edge = Math.max(0, 1 - Math.abs(z) / 275); p.setY(i, Math.max(0, (75 + 80 * Math.sin(x / 290) ** 2 + 47 * Math.sin(x / 108) ** 2) * edge)); }
     geo.computeVertexNormals(); bake(geo, ridgeMat, 1100, -10, 150, 0, Math.PI / 2);
+  }
+  // Add small planted plazas only where the pavement opens up. Keep the
+  // authored cross streets and landmark sight lines clear of tree trunks.
+  const gardens = random(4329 + city.length);
+  for (let s = 7; s < (mobile ? 48 : track.length); s += 29) {
+    for (const side of [-1,1]) {
+      if (mobile && (s === 7 ? side > 0 : side < 0)) continue;
+      const p = track.sample(s + (side > 0 ? 7 : 0));
+      const junction = city === 'taipei' ? taipeiJunctionAt(track,p.s,5) : urbanJunctionAt(track,p.s,5);
+      if (junction || (s > 130 && gardens() > .59)) continue;
+      const r = side*(track.wallOffset + 4.15), x = p.x + p.nx*r, z = p.z + p.nz*r;
+      if (cityGroundLevel(city,x,z) < 4 || track.nearest(x,z).distance < track.wallOffset + 3.9) continue;
+      if (reserved.some(b => Math.hypot(x-b.x,z-b.z) < b.radius + 4)) continue;
+      if (footprints.some(b => {
+        const dx = x-b.x, dz = z-b.z, c = Math.cos(b.yaw), sn = Math.sin(b.yaw);
+        return Math.abs(dx*c-dz*sn) < b.w/2 + 2.4 && Math.abs(dx*sn+dz*c) < b.d/2 + 2.4;
+      })) continue;
+      setFrame(x,z,p.heading,p.y);
+      box(2.6,.6,5.7,stone,0,.25,0);
+      box(2.35,.12,5.4,bark,0,.55,0);
+      tree(x,z,8.8+gardens()*3.9,street.trees === 'palm',true);
+    }
   }
   for (const [mat, pieces] of batches) {
     const geometry = mergeGeometries(pieces); pieces.forEach(piece => piece.dispose());

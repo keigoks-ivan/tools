@@ -2,9 +2,9 @@ import * as THREE from './vendor/three.module.js';
 import { mergeGeometries, mergeVertices } from './vendor/addons/utils/BufferGeometryUtils.js';
 import { VEHICLES, PRODUCTION_CAR_DIMENSIONS } from './vehicles.mjs?v=city-drive-17';
 import { addVehicleTailLights } from './vehicle-taillights.js?v=city-drive-17';
-import { addVehicleRearDetails, REAR_DETAIL_PROFILES } from './vehicle-rear-details.js?v=city-drive-17';
-import { createBMWX3 } from './cars-bmw-x3.js?v=city-drive-17';
-import { loftGeometry, projectedNormals, surfaceNormal, weldSurfaceNormals } from './vehicle-body-surfaces.js?v=city-drive-17';
+import { addVehicleRearDetails, REAR_DETAIL_PROFILES } from './vehicle-rear-details.js?v=apex-18';
+import { createBMWX3 } from './cars-bmw-x3.js?v=apex-18';
+import { loftGeometry, projectedNormals, surfaceNormal, weldSurfaceNormals } from './vehicle-body-surfaces.js?v=apex-18';
 
 const clamp = THREE.MathUtils.clamp;
 const mix = THREE.MathUtils.lerp;
@@ -12,44 +12,44 @@ const mix = THREE.MathUtils.lerp;
 // Sections are [fraction of half-length, fraction of half-width, shoulder height, hood height].
 const profiles = {
   porsche911gt3rs: {
-    body: [[-1,.86,.83,.80],[-.86,.96,.90,.83],[-.55,1,.935,.85],[-.30,.92,.87,.80],[0,.89,.845,.78],[.32,.93,.90,.73],[.55,1,.965,.705],[.81,.97,.92,.65],[1,.85,.71,.61]],
-    cabin: [[-.69,.33,.86],[-.59,.42,.955],[-.46,.52,1.115],[-.34,.59,1.238],[-.20,.635,1.306],[-.03,.65,1.322],[.12,.64,1.288],[.26,.615,1.171],[.43,.590,.895]],
-    roof: [-.31,.18], frontOverhang: 1.03, radius: .35025, radii: [.35025,.3672], rimRadii: [.254,.2667], track: [1.630,1.582], wheelWidth: [.275,.335], spokes: 10, rounded: true, doorSculpt: .072, rearPillar: .50, color: '#d9dadd',
+    body: [[-1,.86,.85,.80],[-.94,.92,.875,.823],[-.86,.96,.90,.83],[-.55,1,.935,.85],[-.30,.94,.875,.80],[0,.92,.845,.78],[.32,.94,.88,.73],[.55,1,.965,.705],[.81,.97,.935,.65],[1,.85,.69,.61]],
+    cabin: [[-.69,.38,.86],[-.59,.47,.955],[-.46,.55,1.115],[-.34,.59,1.238],[-.20,.635,1.306],[-.03,.65,1.322],[.12,.64,1.288],[.26,.615,1.171],[.43,.590,.895]],
+    roof: [-.31,.18], frontOverhang: 1.03, radius: .35025, radii: [.35025,.3672], rimRadii: [.254,.2667], track: [1.630,1.582], wheelWidth: [.275,.335], spokes: 10, rounded: true, doorSculpt: .072, rearPillar: .50, color: '#e6e6e1',
   },
   lamborghiniRevuelto: {
     body: [[-1,.82,.84,.85],[-.82,.98,.85,.86],[-.59,1,.91,.88],[-.30,.88,.79,.78],[0,.83,.73,.74],[.32,.95,.83,.68],[.59,.99,.87,.57],[.84,.95,.66,.52],[1,.85,.51,.45]],
     cabin: [[-.51,.43,.875],[-.38,.53,1.01],[-.22,.59,1.135],[-.05,.625,1.158],[.14,.635,1.16],[.32,.615,1.085],[.57,.60,.72]],
-    roof: [-.22,.23], frontOverhang: 1.105, radius: .34675, radii: [.34675,.3702], rimRadii: [.254,.2667], wheelWidth: [.265,.345], spokes: 5, splitAngle: .23, wheelColor: '#293239', angular: true, doorSculpt: .13, rearPillar: .68, color: '#e87722',
+    roof: [-.22,.23], frontOverhang: 1.105, radius: .34675, radii: [.34675,.3702], rimRadii: [.254,.2667], wheelWidth: [.265,.345], spokes: 5, splitAngle: .23, wheelColor: '#293239', angular: true, doorSculpt: .13, rearPillar: .68, color: '#fb630a',
   },
   ferrari296Speciale: {
     body: [[-1,.86,.89,.84],[-.83,.98,.97,.95],[-.58,1,.98,.90],[-.32,.94,.88,.78],[0,.90,.81,.74],[.31,.94,.89,.65],[.59,.99,.94,.58],[.84,.97,.81,.57],[1,.86,.69,.58]],
     cabin: [[-.42,.38,.88],[-.31,.50,1.00],[-.22,.59,1.10],[-.12,.62,1.162],[.02,.64,1.181],[.15,.635,1.162],[.26,.62,1.12],[.43,.60,.95],[.55,.60,.81]],
-    roof: [-.21,.24], frontOverhang: 1.01, radius: .33975, radii: [.33975,.36075], rimRadii: [.254,.254], track: [1.665,1.632], wheelWidth: [.245,.305], spokes: 5, splitAngle: .16, rounded: true, doorSculpt: .125, rearPillar: .56, color: '#c72d26',
+    roof: [-.21,.24], frontOverhang: 1.01, radius: .33975, radii: [.33975,.36075], rimRadii: [.254,.254], track: [1.665,1.632], wheelWidth: [.245,.305], spokes: 5, splitAngle: .16, rounded: true, doorSculpt: .125, rearPillar: .56, color: '#009a78',
   },
   mclaren750s: {
     body: [[-1,.73,.85,.86],[-.82,.94,.88,.88],[-.60,1,.87,.86],[-.32,.90,.77,.78],[0,.83,.75,.72],[.31,.94,.82,.66],[.59,.98,.89,.55],[.83,.95,.74,.51],[1,.81,.56,.46]],
     cabin: [[-.48,.35,.86],[-.30,.51,1.04],[-.14,.61,1.18],[.07,.63,1.196],[.25,.61,1.12],[.41,.59,.94],[.56,.59,.78]],
-    roof: [-.18,.22], frontOverhang: .99, radius: .32705, radii: [.32705,.3455], rimRadii: [.2413,.254], wheelWidth: [.245,.305], spokes: 10, wheelColor: '#46515a', rounded: true, doorSculpt: .12, rearPillar: .59, color: '#ed8b28',
+    roof: [-.18,.22], frontOverhang: .99, radius: .32705, radii: [.32705,.3455], rimRadii: [.2413,.254], wheelWidth: [.245,.305], spokes: 10, wheelColor: '#46515a', rounded: true, doorSculpt: .12, rearPillar: .59, color: '#e02217',
   },
   astonVantage: {
     body: [[-1,.87,.80,.82],[-.80,.98,.87,.90],[-.59,1,.93,.91],[-.32,.91,.85,.84],[0,.87,.84,.83],[.32,.95,.88,.77],[.58,1,.91,.72],[.84,.97,.76,.66],[1,.88,.66,.59]],
     cabin: [[-.59,.41,.91],[-.39,.57,1.20],[-.12,.63,1.275],[.06,.62,1.23],[.35,.65,.90]],
-    roof: [-.31,.03], frontOverhang: .925, radius: .36295, radii: [.36295,.3642], rimRadii: [.2667,.2667], wheelWidth: [.275,.325], spokes: 5, splitAngle: .12, rounded: true, doorSculpt: .085, rearPillar: .51, color: '#285944',
+    roof: [-.31,.03], frontOverhang: .925, radius: .36295, radii: [.36295,.3642], rimRadii: [.2667,.2667], wheelWidth: [.275,.325], spokes: 5, splitAngle: .12, rounded: true, doorSculpt: .085, rearPillar: .51, color: '#e0e12b',
   },
   corvetteZ06: {
     body: [[-1,.89,.80,.83],[-.82,.99,.88,.91],[-.60,1,.94,.93],[-.31,.93,.80,.84],[0,.91,.78,.77],[.31,.97,.85,.67],[.58,1,.92,.59],[.84,.97,.73,.61],[1,.87,.56,.50]],
     cabin: [[-.41,.43,.91],[-.29,.54,1.10],[-.14,.62,1.225],[.08,.64,1.235],[.22,.63,1.19],[.49,.61,.78]],
-    roof: [-.19,.21], frontOverhang: 1.01, radius: .3365, radii: [.3365,.35295], rimRadii: [.254,.2667], wheelWidth: [.275,.345], spokes: 5, singleSpokes: true, wheelColor: '#3b444d', angular: true, doorSculpt: .13, rearPillar: .66, color: '#c1c3ca',
+    roof: [-.19,.21], frontOverhang: 1.01, radius: .3365, radii: [.3365,.35295], rimRadii: [.254,.2667], wheelWidth: [.275,.345], spokes: 5, singleSpokes: true, wheelColor: '#3b444d', angular: true, doorSculpt: .13, rearPillar: .66, color: '#ffc711',
   },
   bmwM4: {
     body: [[-1,.93,.93,.92],[-.81,.985,1.01,.99],[-.61,1,1.045,1.00],[-.30,.96,.995,.94],[0,.94,.995,.94],[.31,.97,1.00,.92],[.59,1,.985,.91],[.84,.98,.965,.88],[1,.955,.915,.845]],
     cabin: [[-.59,.51,.985],[-.42,.62,1.265],[-.33,.66,1.315],[-.18,.685,1.385],[-.03,.69,1.397],[.13,.685,1.375],[.26,.675,1.30],[.45,.67,1.02]],
-    roof: [-.33,.20], frontOverhang: .867, radius: .33755, radii: [.33755,.3395], rimRadii: [.2413,.254], wheelWidth: [.275,.285], spokes: 10, wheelColor: '#293239', doorSculpt: .058, rearPillar: .57, color: '#879785',
+    roof: [-.33,.20], frontOverhang: .867, radius: .33755, radii: [.33755,.3395], rimRadii: [.2413,.254], wheelWidth: [.275,.285], spokes: 10, wheelColor: '#293239', doorSculpt: .058, rearPillar: .57, color: '#b5b9bc',
   },
   nissanZ: {
     body: [[-1,.88,.81,.85],[-.81,.98,.88,.92],[-.59,1,.93,.92],[-.31,.93,.86,.85],[0,.92,.84,.82],[.32,.98,.88,.83],[.60,1,.91,.81],[.84,.96,.79,.76],[1,.86,.70,.67]],
     cabin: [[-.74,.34,.93],[-.51,.53,1.21],[-.21,.61,1.316],[.01,.62,1.27],[.29,.61,.97]],
-    roof: [-.40,0], frontOverhang: .945, radius: .3433, radii: [.3433,.33755], rimRadii: [.2413,.2413], track: [1.55448,1.56464], wheelWidth: [.255,.275], spokes: 5, splitAngle: .14, rounded: true, doorSculpt: .06, rearPillar: .54, color: '#d9b83c',
+    roof: [-.40,0], frontOverhang: .945, radius: .3433, radii: [.3433,.33755], rimRadii: [.2413,.2413], track: [1.55448,1.56464], wheelWidth: [.255,.275], spokes: 5, splitAngle: .14, rounded: true, doorSculpt: .06, rearPillar: .54, color: '#1359c3',
   },
   bmwX3: {
     body: [[-1,.93,1.13,1.19],[-.86,.98,1.19,1.23],[-.60,1,1.20,1.22],[-.30,.945,1.17,1.19],[0,.955,1.16,1.17],[.31,.97,1.18,1.17],[.61,1,1.19,1.155],[.84,.975,1.18,1.145],[1,.94,1.13,1.12]],
@@ -59,58 +59,82 @@ const profiles = {
   amgGT63: {
     body: [[-1,.87,.86,.90],[-.82,.98,.95,.96],[-.60,1,1.00,.96],[-.30,.93,.90,.89],[0,.91,.88,.89],[.31,.95,.93,.87],[.60,.99,.99,.81],[.84,.97,.85,.77],[1,.88,.68,.64]],
     cabin: [[-.63,.40,.97],[-.40,.57,1.26],[-.12,.65,1.354],[.13,.64,1.31],[.39,.66,.98]],
-    roof: [-.31,.13], frontOverhang: .99, radius: .3425, radii: [.3425,.3455], rimRadii: [.254,.254], track: [1.68402,1.68656], wheelWidth: [.295,.305], spokes: 10, wheelColor: '#354049', rounded: true, doorSculpt: .075, rearPillar: .58, color: '#446354',
+    roof: [-.31,.13], frontOverhang: .99, radius: .3425, radii: [.3425,.3455], rimRadii: [.254,.254], track: [1.68402,1.68656], wheelWidth: [.295,.305], spokes: 10, wheelColor: '#354049', rounded: true, doorSculpt: .075, rearPillar: .58, color: '#acb3b8',
   },
   mustangDarkHorse: {
     body: [[-1,.92,.88,.93],[-.81,1,.96,1.00],[-.60,1,.99,1.03],[-.30,.95,.94,.95],[0,.92,.93,.92],[.32,.97,.96,.91],[.61,1,.97,.88],[.84,.99,.90,.86],[1,.93,.83,.82]],
     cabin: [[-.70,.47,.99],[-.44,.62,1.32],[-.12,.67,1.402],[.12,.66,1.35],[.38,.66,1.02]],
-    roof: [-.39,.12], frontOverhang: 1.01, radius: .3328, radii: [.3328,.3358], rimRadii: [.2413,.2413], wheelWidth: [.305,.315], spokes: 10, splitSpokes: true, splitAngle: .16, wheelColor: '#20292e', caliperColor: '#232c31', doorSculpt: .045, rearPillar: .54, color: '#414f65',
+    roof: [-.39,.12], frontOverhang: 1.01, radius: .3328, radii: [.3328,.3358], rimRadii: [.2413,.2413], wheelWidth: [.305,.315], spokes: 10, splitSpokes: true, splitAngle: .16, wheelColor: '#20292e', caliperColor: '#232c31', doorSculpt: .045, rearPillar: .54, color: '#254672',
   },
   lotusEmira: {
     body: [[-1,.85,.80,.84],[-.83,.98,.86,.87],[-.60,1,.89,.87],[-.32,.89,.78,.80],[0,.85,.75,.74],[.32,.94,.84,.69],[.60,1,.92,.63],[.84,.96,.78,.55],[1,.83,.58,.50]],
     cabin: [[-.43,.33,.83],[-.24,.54,1.16],[.03,.59,1.226],[.22,.58,1.16],[.49,.59,.79]],
-    roof: [-.19,.20], frontOverhang: .97, radius: .33975, radii: [.33975,.3425], rimRadii: [.254,.254], track: [1.626,1.608], wheelWidth: [.245,.295], spokes: 10, rounded: true, doorSculpt: .11, rearPillar: .56, color: '#487264',
+    roof: [-.19,.20], frontOverhang: .97, radius: .33975, radii: [.33975,.3425], rimRadii: [.254,.254], track: [1.626,1.608], wheelWidth: [.245,.295], spokes: 10, rounded: true, doorSculpt: .11, rearPillar: .56, color: '#0869c8',
   },
   ferrari12cilindri: {
     body: [[-1,.89,.85,.89],[-.82,.98,.92,.97],[-.60,1,.95,.97],[-.31,.92,.87,.88],[0,.90,.86,.87],[.31,.96,.88,.87],[.61,1,.94,.85],[.84,.97,.83,.78],[1,.91,.72,.66]],
     cabin: [[-.71,.44,.89],[-.47,.60,1.22],[-.16,.65,1.292],[.06,.64,1.25],[.35,.66,.92]],
-    roof: [-.40,.06], frontOverhang: 1.05, radius: .36295, radii: [.36295,.37695], rimRadii: [.2667,.2667], track: [1.686,1.645], wheelWidth: [.275,.315], spokes: 5, splitAngle: .15, bodyWidth: 1.980, rounded: true, doorSculpt: .065, rearPillar: .55, color: '#d4d6d6',
+    roof: [-.40,.06], frontOverhang: 1.05, radius: .36295, radii: [.36295,.37695], rimRadii: [.2667,.2667], track: [1.686,1.645], wheelWidth: [.275,.315], spokes: 5, splitAngle: .15, bodyWidth: 1.980, rounded: true, doorSculpt: .065, rearPillar: .55, color: '#bf1427',
   },
   lamborghiniTemerario: {
     body: [[-1,.86,.80,.83],[-.82,.98,.87,.90],[-.60,1,.91,.90],[-.31,.91,.79,.81],[0,.89,.80,.78],[.32,.97,.86,.77],[.60,1,.90,.73],[.84,.98,.76,.67],[1,.91,.61,.58]],
     cabin: [[-.51,.43,.895],[-.39,.51,1.03],[-.24,.575,1.16],[-.08,.61,1.201],[.11,.625,1.201],[.28,.61,1.153],[.54,.61,.78]],
-    roof: [-.23,.22], frontOverhang: 1.06, radius: .34325, radii: [.34325,.3642], rimRadii: [.254,.2667], track: [1.722,1.670], wheelWidth: [.255,.325], spokes: 5, splitAngle: .22, wheelColor: '#27313a', angular: true, doorSculpt: .095, rearPillar: .72, color: '#537ea4',
+    roof: [-.23,.22], frontOverhang: 1.06, radius: .34325, radii: [.34325,.3642], rimRadii: [.254,.2667], track: [1.722,1.670], wheelWidth: [.255,.325], spokes: 5, splitAngle: .22, wheelColor: '#27313a', angular: true, doorSculpt: .095, rearPillar: .72, color: '#176ba5',
   },
   porsche911turboS: {
     body: [[-1,.84,.76,.80],[-.86,.96,.85,.90],[-.55,1,.93,.94],[-.34,.93,.90,.87],[0,.86,.85,.80],[.32,.94,.88,.77],[.56,1,.96,.72],[.83,.97,.90,.65],[1,.86,.68,.61]],
     cabin: [[-.70,.44,.92],[-.50,.57,1.09],[-.30,.65,1.25],[-.08,.67,1.305],[.20,.65,1.29],[.34,.62,1.14],[.50,.60,.91]],
-    roof: [-.34,.23], frontOverhang: 1.016, radius: .34325, radii: [.34325,.3642], rimRadii: [.254,.2667], wheelWidth: [.255,.325], spokes: 5, splitAngle: .14, wheelColor: '#535951', rounded: true, doorSculpt: .072, rearPillar: .50, color: '#78806e',
+    roof: [-.34,.23], frontOverhang: 1.016, radius: .34325, radii: [.34325,.3642], rimRadii: [.254,.2667], wheelWidth: [.255,.325], spokes: 5, splitAngle: .14, wheelColor: '#535951', rounded: true, doorSculpt: .072, rearPillar: .50, color: '#848990',
   },
   amgSL63: {
     body: [[-1,.86,.84,.90],[-.82,.98,.92,.95],[-.60,1,.95,.95],[-.30,.92,.87,.89],[0,.88,.87,.87],[.31,.94,.92,.83],[.60,.99,.96,.77],[.84,.98,.82,.73],[1,.88,.66,.60]],
     cabin: [[.12,.57,1.359],[.25,.60,1.28],[.45,.65,.95]],
-    roof: [.12,.25], open: true, opening: [-.60,.20], frontOverhang: 1.02, radius: .36, radii: [.36,.35725], rimRadii: [.254,.254], wheelWidth: [.265,.295], spokes: 10, rounded: true, doorSculpt: .075, color: '#d2c5b0',
+    roof: [.12,.25], open: true, opening: [-.60,.20], frontOverhang: 1.02, radius: .36, radii: [.36,.35725], rimRadii: [.254,.254], wheelWidth: [.265,.295], spokes: 10, rounded: true, doorSculpt: .075, color: '#b31224',
   },
   hondaPrelude: {
     body: [[-1,.87,.84,.89],[-.83,.97,.89,.92],[-.59,1,.94,.96],[-.32,.95,.90,.90],[0,.93,.89,.86],[.31,.95,.90,.81],[.59,.99,.91,.75],[.84,.96,.76,.70],[1,.85,.64,.61]],
     cabin: [[-.76,.35,.93],[-.52,.55,1.19],[-.20,.65,1.356],[.11,.66,1.33],[.43,.66,.96]],
-    roof: [-.37,.13], frontOverhang: .965, radius: .3353, radii: [.3353,.3353], rimRadii: [.2413,.2413], track: [1.6268,1.6149], wheelWidth: [.235,.235], spokes: 10, wheelColor: '#313b42', rounded: true, doorSculpt: .055, rearPillar: .52, color: '#4587b4',
+    roof: [-.37,.13], frontOverhang: .965, radius: .3353, radii: [.3353,.3353], rimRadii: [.2413,.2413], track: [1.6268,1.6149], wheelWidth: [.235,.235], spokes: 10, wheelColor: '#313b42', rounded: true, doorSculpt: .055, rearPillar: .52, color: '#e6eaed',
   },
   toyotaGR86: {
     body: [[-1,.87,.80,.87],[-.82,.97,.87,.92],[-.60,1,.93,.93],[-.30,.94,.88,.86],[0,.92,.86,.84],[.31,.96,.91,.81],[.60,1,.95,.77],[.84,.97,.80,.71],[1,.85,.65,.57]],
     cabin: [[-.67,.37,.92],[-.43,.56,1.22],[-.15,.61,1.310],[.10,.62,1.27],[.37,.62,.94]],
-    roof: [-.38,.09], frontOverhang: .82, radius: .3146, radii: [.3146,.3146], rimRadii: [.2286,.2286], wheelWidth: [.215,.215], spokes: 10, wheelColor: '#313a41', rounded: true, doorSculpt: .065, rearPillar: .53, color: '#bd2f29',
+    roof: [-.38,.09], frontOverhang: .82, radius: .3146, radii: [.3146,.3146], rimRadii: [.2286,.2286], wheelWidth: [.215,.215], spokes: 10, wheelColor: '#313a41', rounded: true, doorSculpt: .065, rearPillar: .53, color: '#eb2017',
   },
   mazdaMX5: {
     body: [[-1,.84,.75,.82],[-.82,.97,.83,.86],[-.60,1,.88,.88],[-.31,.90,.81,.80],[0,.86,.79,.78],[.32,.94,.87,.77],[.60,1,.91,.74],[.84,.94,.76,.65],[1,.76,.59,.53]],
     cabin: [[.07,.50,1.240],[.19,.53,1.19],[.40,.58,.92]],
-    roof: [.07,.19], open: true, opening: [-.54,.16], frontOverhang: .84, radius: .30815, radii: [.30815,.30815], rimRadii: [.2159,.2159], track: [1.49606,1.50368], wheelWidth: [.205,.205], spokes: 8, wheelColor: '#35414a', rounded: true, doorSculpt: .075, color: '#b72a2e',
+    roof: [.07,.19], open: true, opening: [-.54,.16], frontOverhang: .84, radius: .30815, radii: [.30815,.30815], rimRadii: [.2159,.2159], track: [1.49606,1.50368], wheelWidth: [.205,.205], spokes: 8, wheelColor: '#35414a', rounded: true, doorSculpt: .075, color: '#b81522',
   },
   bmwM2: {
     body: [[-1,.93,.89,.94],[-.82,.99,.94,.98],[-.60,1,.98,.99],[-.31,.95,.93,.92],[0,.92,.92,.90],[.31,.97,.95,.86],[.60,1,.98,.82],[.84,.99,.88,.81],[1,.92,.76,.73]],
     cabin: [[-.59,.48,.99],[-.41,.62,1.29],[-.12,.68,1.403],[.16,.68,1.37],[.42,.65,1.01]],
-    roof: [-.32,.18], frontOverhang: .852, radius: .33755, radii: [.33755,.3395], rimRadii: [.2413,.254], wheelWidth: [.275,.285], spokes: 10, wheelColor: '#253038', doorSculpt: .052, rearPillar: .57, color: '#5791ab',
+    roof: [-.32,.18], frontOverhang: .852, radius: .33755, radii: [.33755,.3395], rimRadii: [.2413,.254], wheelWidth: [.275,.285], spokes: 10, wheelColor: '#253038', doorSculpt: .052, rearPillar: .57, color: '#e63f33',
   },
+};
+
+// Artistic fit of the glasshouse, door crease, rocker kick-up and spoke sweep.
+// The X3 has its own panel and wheel construction.
+const contours = {
+  porsche911gt3rs:      [1.19, .22, .095, .035],
+  lamborghiniRevuelto: [1.24, .34, .185, .165],
+  ferrari296Speciale:   [1.19, .29, .158, .105],
+  mclaren750s:          [1.17, .35, .205, .11],
+  astonVantage:         [1.24, .21, .096, .075],
+  corvetteZ06:          [1.26, .31, .188, .13],
+  bmwM4:                [1.18, .19, .061, .032],
+  nissanZ:              [1.22, .26, .083, .09],
+  amgGT63:              [1.23, .24, .086, .047],
+  mustangDarkHorse:     [1.22, .20, .071, .015],
+  lotusEmira:           [1.25, .32, .179, .10],
+  ferrari12cilindri:    [1.21, .26, .099, .12],
+  lamborghiniTemerario:[1.23, .33, .176, .145],
+  porsche911turboS:     [1.16, .23, .079, .035],
+  amgSL63:              [1.23, .21, .064, .06],
+  hondaPrelude:         [1.19, .24, .062, .086],
+  toyotaGR86:           [1.22, .21, .072, .024],
+  mazdaMX5:             [1.26, .31, .057, .032],
+  bmwM2:                [1.19, .18, .051, .022],
 };
 
 function sectionAt(sections, q) {
@@ -167,6 +191,7 @@ export function createProductionCar({ mobile = false, vehicle = 'porsche911gt3rs
   const shape = profiles[vehicle], spec = PRODUCTION_CAR_DIMENSIONS[vehicle], preset = VEHICLES[vehicle];
   if (!shape || !spec) throw new RangeError(`Unknown production car: ${vehicle}`);
   const { length, width, height, wheelbase } = spec;
+  const [glassWidth, crease, sillRise, spokeSweep] = contours[vehicle];
   const halfLength = length / 2, halfWidth = (shape.bodyWidth||width) / 2, baseY = .46;
   const frontZ = halfLength - shape.frontOverhang, rearZ = frontZ - wheelbase;
   const quarterWindow=['porsche911gt3rs','porsche911turboS','astonVantage','bmwM4','nissanZ','amgGT63','mustangDarkHorse','ferrari12cilindri','hondaPrelude','toyotaGR86','bmwM2'].includes(vehicle);
@@ -177,14 +202,15 @@ export function createProductionCar({ mobile = false, vehicle = 'porsche911gt3rs
   const paint = material('body-paint', THREE.MeshPhysicalMaterial, { color: shape.color, roughness: .27, metalness: .16, clearcoat: 1, clearcoatRoughness: .065, ior: 1.5, envMapIntensity: 1.16, side: THREE.DoubleSide });
   const carbon = material('carbon-aero', THREE.MeshStandardMaterial, { color: '#151d20', metalness: .28, roughness: .38, side: THREE.DoubleSide });
   const black = material('intake-mesh', THREE.MeshStandardMaterial, { color: '#080b0d', roughness: .8, metalness: .12, side: THREE.DoubleSide });
+  const grille = material('cooling-mesh', THREE.MeshStandardMaterial, { color: '#252a2e', roughness: .56, metalness: .48, side: THREE.DoubleSide });
   const rubber = material('tyre-rubber', THREE.MeshStandardMaterial, { color: '#111416', roughness: .86 });
   const alloy = material('forged-alloy', THREE.MeshStandardMaterial, { color: shape.wheelColor||(vehicle==='bmwX3'?'#1d252d':'#59636b'), metalness: 1, roughness: vehicle==='bmwX3'?.23:.32, envMapIntensity: .92 });
   const polished = material('machined-rim-edge', THREE.MeshStandardMaterial, { color: vehicle==='bmwX3'?'#89959d':'#adb6bd', metalness: 1, roughness: vehicle==='bmwX3'?.21:.13, envMapIntensity: 1.18 });
-  const brake = material('brake-disc', THREE.MeshStandardMaterial, { color: '#596268', metalness: .8, roughness: .48 });
+  const brake = material('brake-disc', THREE.MeshStandardMaterial, { color: '#45494a', metalness: .68, roughness: .52, envMapIntensity: .55 });
   const caliper = material('brake-caliper', THREE.MeshStandardMaterial, { color: shape.caliperColor||(['porsche911gt3rs','bmwX3'].includes(vehicle) ? '#c72a20' : '#ddb729'), metalness: .4, roughness: .32 });
   const glass = material('tinted-glass', THREE.MeshPhysicalMaterial, { color: '#5a7079', metalness: 0, roughness: .055, ior: 1.52, clearcoat: .4, clearcoatRoughness: .025, envMapIntensity: 1.15, transparent: true, opacity: .72, depthWrite: true, side: THREE.DoubleSide });
-  const frontLight = material('led-headlamp', THREE.MeshStandardMaterial, { color: '#e4eef0', emissive: '#d5ebf4', emissiveIntensity: .55, metalness: .22, roughness: .18 });
-  const rearLight = material('led-brakelamp', THREE.MeshPhysicalMaterial, { color: '#a0100b', emissive: '#f52d16', emissiveIntensity: .35, roughness: .21, clearcoat: 1 });
+  const frontLight = material('led-headlamp', THREE.MeshStandardMaterial, { color: '#dfebf0', emissive: '#d5ebff', emissiveIntensity: 2.4, metalness: .22, roughness: .18 });
+  const rearLight = material('led-brakelamp', THREE.MeshPhysicalMaterial, { color: '#aa0604', emissive: '#ff0d03', emissiveIntensity: 1.65, roughness: .21, clearcoat: 1 });
   function mesh(geometry, mat, parent = chassis, name = '') {
     const item = new THREE.Mesh(geometry, mat); item.name = name;
     item.castShadow = !mat.transparent; item.receiveShadow = !mat.transparent;
@@ -214,14 +240,14 @@ export function createProductionCar({ mobile = false, vehicle = 'porsche911gt3rs
   }
   function exhaust(x,y,z,radius = .047, hexagonal = false, aspect = [1,1]) {
     z=shellDepth(x,y,-1,-.020);
-    const outer = mesh(new THREE.CylinderGeometry(radius,radius,.10,hexagonal ? 6 : 16,1,true),alloy);
+    const outer = mesh(new THREE.CylinderGeometry(radius,radius,.10,hexagonal ? 6 : 16,1,true),carbon);
     outer.rotation.x = Math.PI/2; outer.position.set(x,y-baseY,z);
     outer.scale.set(aspect[0],1,aspect[1]);
-    const lip = mesh(new THREE.RingGeometry(radius*.86,radius,hexagonal ? 6 : 16),alloy);
+    const lip = mesh(new THREE.RingGeometry(radius*.88,radius,hexagonal ? 6 : 24),polished);
     lip.rotation.y = Math.PI; lip.position.set(x,y-baseY,z-.057);
     lip.scale.set(aspect[0],aspect[1],1);
-    const inner = mesh(new THREE.CircleGeometry(radius*.86,hexagonal ? 6 : 16),black);
-    inner.rotation.y = Math.PI; inner.position.set(x,y-baseY,z-.055);
+    const inner = mesh(new THREE.CircleGeometry(radius*.93,hexagonal ? 6 : 24),black);
+    inner.rotation.y = Math.PI; inner.position.set(x,y-baseY,z-.048);
     inner.scale.set(aspect[0],aspect[1],1);
   }
   const shoulder = z => sectionAt(shape.body,z/halfLength)[1];
@@ -248,16 +274,19 @@ export function createProductionCar({ mobile = false, vehicle = 'porsche911gt3rs
     // Each upright 911 optic sits in its own fender depression; the surrounding
     // shoulder keeps its curved bank instead of flattening the whole bonnet.
     const bank=clamp(1-(Math.abs(Math.abs(x)-.66)/.21)**4,0,1)*clamp(1-(Math.abs(z-(halfLength-.376))/.25)**4,0,1);
-    const ref=clamp(.66/(w*halfWidth)/rollStart,0,1),pad=mix(center,edge,ref**2.25)-.014;
-    return mix(surface,pad,bank*.84);
+    const ref=clamp(.66/(w*halfWidth)/rollStart,0,1);
+    const pad=mix(center,edge,ref**2.25)-.016-.30*(z-halfLength+.376);
+    return mix(surface,pad,bank*.93);
   };
   const sideSurfaceX = (side,z,y) => {
     const [w]=sectionAt(shape.body,z/halfLength),top=bonnetHeight(w*halfWidth,z),t=clamp((top-y)/(top-floor),0,1),waist=Math.sin(clamp((z-rearZ)/(frontZ-rearZ),0,1)*Math.PI)**2;
-    const shoulder=shape.angular?.012:.025,lower=.037*t*t;
-    const door=shape.doorSculpt*waist*Math.sin(Math.PI*t)**2;
-    const rocker=waist*(shape.angular?.019:.019)*Math.exp(-(((t-.82)/.14)**2));
+    const shoulder=shape.angular?.016:.024,lower=(.037+.063*endWeight(z))*t*t;
+    const fold=crease+.06*Math.sin(Math.PI*z/wheelbase);
+    const belt=waist*.018*Math.exp(-(((t-fold)/(shape.angular?.085:.135))**2));
+    const door=shape.doorSculpt*waist*.82*Math.sin(Math.PI*t)**2;
+    const rocker=waist*.029*Math.exp(-(((t-.84)/.12)**2));
     const intake=vehicle==='ferrari296Speciale'?.052*clamp(1-((z+.62)/.29)**2-((y-.72)/.18)**2,0,1)**2:vehicle==='porsche911gt3rs'?.030*clamp(1-((z-rearZ-.43)/.22)**2-((y-.73)/.19)**2,0,1)**2:0;
-    return side*(w*halfWidth+shoulder*Math.sin(Math.PI*t)**2-lower-door+rocker-intake);
+    return side*(w*halfWidth+shoulder*Math.sin(Math.PI*t)**2-lower-door+belt+rocker-intake);
   };
   function surfaceOptic(x,z,rx,rz,mat,name,offset=.014) {
     const verts=[],face=[],parameters=[],segments=mobile?16:24,rings=3;
@@ -342,13 +371,16 @@ export function createProductionCar({ mobile = false, vehicle = 'porsche911gt3rs
     ellipsoid(0,y,z-.005,rx*.88,ry*.77,.025,black,`${name}-interior`);
   }
   const bumperFloor = direction => vehicle==='bmwX3'?(direction<0?.31:.34):floor + (direction < 0 && shape.rounded ? .085 : 0);
-  const bumperTuck = (direction,u,t) => (shape.rounded ? .13 : .055)*Math.abs(u)**2*Math.sin(Math.PI*t) + (direction < 0 ? .075 : .035)*t*t;
+  const bumperTuck = (direction,u,t) => (shape.rounded ? .068 : .032)*u*u*Math.sin(Math.PI*t) + (direction < 0 ? .128 : .075)*t*t;
   const cabinPoint = (q,u,offset=0) => {
-    const z=q*halfLength,[w,peak]=sectionAt(shape.cabin,q),a=clamp(Math.abs(u),0,1),x=u*w,bottom=bonnetHeight(x,z)+.018;
-    const roofCrown=peak-.015*Math.min(a/roofEdge,1)**2;
-    const sideSlope=clamp((a-roofEdge)/(1-roofEdge),0,1),sideY=mix(peak-.015,bottom,sideSlope)+.006*Math.sin(Math.PI*sideSlope);
+    const z=q*halfLength,[w,peak]=sectionAt(shape.cabin,q),a=clamp(Math.abs(u),0,1);
+    const sideSlope=clamp((a-roofEdge)/(1-roofEdge),0,1);
+    const x=u*w*glassWidth+Math.sign(u)*.018*Math.sin(Math.PI*sideSlope),bottom=bonnetHeight(x,z)+.006;
+    const crown=shape.angular?.025:.042;
+    const roofCrown=peak-crown*Math.min(a/roofEdge,1)**2;
+    const sideY=mix(peak-crown,bottom,sideSlope)+.019*Math.sin(Math.PI*sideSlope);
     const y=a<=roofEdge?roofCrown:sideY;
-    const closure=Math.max(clamp(1-(q-shape.cabin[0][0])/.055,0,1),clamp(1-(shape.cabin.at(-1)[0]-q)/.055,0,1))**2;
+    const closure=Math.max(shape.open?0:clamp(1-(q-shape.cabin[0][0])/.085,0,1),clamp(1-(shape.cabin.at(-1)[0]-q)/.095,0,1))**2;
     return [x,mix(Math.max(y,bottom+.006),bonnetHeight(x,z)+.010,closure)+offset,z];
   };
   // Flowing fenders and hood are lofted independently from the cabin. Real arches
@@ -376,23 +408,59 @@ export function createProductionCar({ mobile = false, vehicle = 'porsche911gt3rs
     projectedNormals(geometry,parameters,(z,y)=>sideProject(side,z,y),new THREE.Vector3(side,0,0));
     if(inspectParts)for(let j=0;j<=sideRows;j++)longitudinalSurfaceRows.push(Array.from({length:stations+1},(_,i)=>geometry.attributes.position.getZ(i*(sideRows+1)+j)));
     mesh(geometry,paint,chassis,'wheel-arch-side');
-    box(.065,.045,wheelbase-2*(shape.radius+.047)-.08,carbon,side*(halfWidth*.94),floor+.008,(frontZ+rearZ)/2,'lower-side-skirt');
-    const mirrorZ=shape.cabin.at(-1)[0]*halfLength-.10;
-    const mirrorHeight=shape.mirrorHeight||1.015;
-    line([[side*halfWidth*.72,mirrorHeight-.025,mirrorZ],[side*halfWidth*.98,mirrorHeight-.005,mirrorZ-.02]],.018,carbon);
+    // Loft the sill back into the door skin between the actual arch openings.
+    const aft=rearZ+axleRadius(rearZ)+.054, fore=frontZ-axleRadius(frontZ)-.054;
+    const sill=(u,v)=>{
+      const z=mix(aft,fore,u),kick=sillRise*((1-u)**4+.25*u**5);
+      const ys=[floor+.078+kick,floor+.033+kick*.42,floor-.012,floor-.038,floor-.035];
+      const xs=[-.007,.009,.046,.043,-.072];
+      const row=clamp(v*4,0,4),i=Math.min(3,Math.floor(row)),y=mix(ys[i],ys[i+1],row-i);
+      return [sideSurfaceX(side,z,Math.max(y,floor+.02))+side*mix(xs[i],xs[i+1],row-i),y,z];
+    };
+    mesh(loftGeometry(16,2,(u,v)=>sill(u,v*.5),new THREE.Vector3(side,0,0),baseY),paint,chassis,'sculpted-rocker');
+    mesh(loftGeometry(16,2,(u,v)=>sill(u,.5+v*.5),new THREE.Vector3(side,-1,0),baseY),carbon,chassis,'lower-side-skirt');
+    // Continue the undertray out to the wheel openings along the curved
+    // returns of both bumpers. Keep the top edge tucked into the paint.
+    for(const end of [-1,1]){
+      const axle=end<0?rearZ:frontZ;
+      const wrap=loftGeometry(14,3,(u,v)=>{
+        const z=mix(axle+end*(axleRadius(axle)+.072),end*halfLength,u);
+        const depth=end<0?(midEngine?.15:porscheOptics?.13:.078):.054;
+        const bottom=sideLower(z),y=bottom+depth*(.22+.78*u*u)*(1-v)-.016*v;
+        const p=sideProject(side,z,y);
+        p[0]+=side*(.006+.011*Math.sin(v*Math.PI));
+        return p;
+      },new THREE.Vector3(side,0,0),baseY);
+      mesh(wrap,carbon,chassis,'bumper-side-return');
+    }
+    const mirrorZ=Math.min(shape.cabin.at(-1)[0]*halfLength-.24,frontZ-.39);
+    const rootX=side*halfWidth*.79,rootY=bonnetHeight(rootX,mirrorZ);
+    const mirrorHeight=rootY+(midEngine?.157:.136);
+    line([[rootX,rootY-.023,mirrorZ],[side*halfWidth*.84,rootY+.042,mirrorZ],[side*halfWidth*.99,mirrorHeight-.014,mirrorZ-.025]],.024,carbon,'mirror-mount');
     if(vehicle!=='bmwX3'){
       const mx=side*(halfWidth+.035),mz=mirrorZ-.035,outline=[[-.065,-.100],[.065,-.100],[.090,-.075],[.095,.055],[.055,.110],[-.065,.105],[-.090,.060],[-.090,-.065]],mirrorVertices=[],mirrorFaces=[];
-      for(const [scale,y]of [[.86,-.026],[1,.012],[.76,.041]])for(const [x,z]of outline)mirrorVertices.push(mx+side*x*scale,mirrorHeight+y-baseY,mz+z*scale);
+      for(const [scale,y]of [[.88,-.046],[1,.012],[.72,.059]])for(const [x,z]of outline)mirrorVertices.push(mx+side*x*scale*1.28,mirrorHeight+y-baseY,mz+z*scale);
       for(let k=1;k<3;k++)for(let i=0;i<8;i++){const a=k*8+i,b=k*8+(i+1)%8,c=a-8,d=b-8;mirrorFaces.push(a,c,b,b,c,d);}
       for(let i=1;i<7;i++)mirrorFaces.push(0,i+1,i,16,16+i,17+i);
       mesh(geometryFrom(mirrorVertices,mirrorFaces),paint,chassis,'sculpted-side-mirror');
-      panel([[mx-side*.061,mirrorHeight-.018,mz-.087],[mx+side*.061,mirrorHeight-.018,mz-.087],[mx+side*.060,mirrorHeight+.008,mz-.102],[mx-side*.060,mirrorHeight+.008,mz-.102]],glass,'rear-view-mirror-lens');
+      panel([[mx-side*.072,mirrorHeight-.032,mz-.096],[mx+side*.072,mirrorHeight-.032,mz-.096],[mx+side*.076,mirrorHeight+.023,mz-.104],[mx-side*.076,mirrorHeight+.023,mz-.104]],glass,'rear-view-mirror-lens');
     }
-    const doorFront=shape.cabin.at(-1)[0]*halfLength-.08, doorRear=vehicle==='bmwX3'?-1.35:vehicle==='bmwM4'?-.93:-.67;
-    const doorTop=shoulder(doorRear)-.085,doorBottom=floor+.14;
-    const shutLine=[[doorRear,doorTop],[doorRear,doorBottom+.03],[(doorRear+doorFront)/2,doorBottom],[doorFront,doorBottom+.05],[doorFront,shoulder(doorFront)-.075]];
-    if(vehicle!=='bmwX3')line(shutLine.map(([z,y])=>[sideSurfaceX(side,z,y),y,z]),.0025,carbon,'door-shut-line');
-    if(vehicle!=='bmwX3')box(.012,.014,.105,carbon,sideSurfaceX(side,doorRear+.18,doorTop),doorTop,doorRear+.18,'flush-door-handle');
+    const doorFront=Math.min(fore-.04,shape.cabin.at(-1)[0]*halfLength-.045),doorRear=Math.max(aft+.035,midEngine?-.53:-.86);
+    const doorTop=shoulder(doorRear)-.095,doorBottom=floor+.114;
+    const path=new THREE.CatmullRomCurve3([[doorRear,doorTop],[doorRear+.04,doorBottom+.17],[doorRear+.14,doorBottom+.025],[doorRear+.32,doorBottom],[doorFront-.1,doorBottom],[doorFront-.03,doorBottom+.08],[doorFront,shoulder(doorFront)-.085]].map(([z,y])=>new THREE.Vector3(z,y,0)));
+    const cut=loftGeometry(42,1,(a,b)=>{
+      const u=clamp(a,0,1),p=path.getPoint(u),t=path.getTangent(u),z=p.x+t.y*(b-.5)*.006,y=p.y-t.x*(b-.5)*.006;
+      return [sideSurfaceX(side,z,y)+side*.005,y,z];
+    },new THREE.Vector3(side,0,0),baseY);
+    mesh(cut,black,chassis,'door-shut-line').castShadow=false;
+    const handleY=doorTop-.063,handleZ=doorRear+.16;
+    ellipsoid(sideSurfaceX(side,handleZ,handleY),handleY,handleZ,.011,.015,.077,black,'flush-door-handle');
+    const hood=(u,v)=>{
+      const z=mix(shape.cabin.at(-1)[0]*halfLength+.012,halfLength-.096,u);
+      const x=side*(mix(halfWidth*.63,halfWidth*.42,u)+.026*Math.sin(u*Math.PI)+.005*v);
+      return [x,bonnetHeight(x,z)+.004,z-cornerRadius*(Math.abs(x)/(sectionAt(shape.body,z/halfLength)[0]*halfWidth))**3*endWeight(z)];
+    };
+    mesh(loftGeometry(28,1,hood,new THREE.Vector3(0,1,0),baseY),black,chassis,'bonnet-panel-gap').castShadow=false;
   }
   // Rounded shoulders wrap into a recessed lower bumper instead of ending in a
   // vertical painted slab. Angular supercars retain their sharper creases.
@@ -472,7 +540,7 @@ export function createProductionCar({ mobile = false, vehicle = 'porsche911gt3rs
     }
   }
   const x3ExteriorGlass=vehicle==='bmwX3'?material('x3-front-exterior-glass',THREE.MeshPhysicalMaterial,{color:'#344650',metalness:0,roughness:.07,clearcoat:1,clearcoatRoughness:.025,ior:1.52,envMapIntensity:1.25,side:THREE.DoubleSide}):null;
-  const exteriorGlass=vehicle==='bmwX3'?x3ExteriorGlass:material('coupe-exterior-glass',THREE.MeshPhysicalMaterial,{color:'#354a55',metalness:0,roughness:.06,ior:1.52,clearcoat:1,clearcoatRoughness:.025,envMapIntensity:1.2,transparent:true,opacity:.89,depthWrite:true,side:THREE.DoubleSide});
+  const exteriorGlass=vehicle==='bmwX3'?x3ExteriorGlass:material('coupe-exterior-glass',THREE.MeshPhysicalMaterial,{color:'#14202a',metalness:0,roughness:.055,ior:1.52,clearcoat:1,clearcoatRoughness:.025,envMapIntensity:1.2,transparent:true,opacity:shape.open?.48:.78,depthWrite:true,side:THREE.DoubleSide});
   mesh(projectedNormals(geometryFrom(cabinVertices,cabinIndices),cabinParameters,cabinPoint,new THREE.Vector3(0,1,0)),exteriorGlass,chassis,'model-specific-greenhouse');
   if(sideFrameIndices.length)mesh(geometryFrom(cabinVertices,sideFrameIndices),paint,chassis,'x3-shaped-window-surround');
   let x3PrivacyGlass;
@@ -492,6 +560,14 @@ export function createProductionCar({ mobile = false, vehicle = 'porsche911gt3rs
   if(!shape.open)mesh(projectedNormals(geometryFrom(roofVerts,roofIndices),roofParameters,cabinPoint,new THREE.Vector3(0,1,0)),['bmwM4','nissanZ','hondaPrelude','mclaren750s'].includes(vehicle)?carbon:paint,chassis,'opaque-coupe-roof');
   if(!shape.open){
     const cabinTrim=material('visible-cabin-trim',THREE.MeshStandardMaterial,{color:'#171c1f',roughness:.91});
+    // The continuous shell runs under the glass. Cover its painted interior
+    // with a dark shelf shaped to the base of the windscreen and side glass.
+    const shelf=loftGeometry(mobile?13:26,mobile?8:16,(u,v)=>{
+      const q=mix(cabinMin+.07,cabinMax-.018,u),z=q*halfLength;
+      const x=(v*2-1)*(sectionAt(shape.cabin,q)[0]*glassWidth-.037);
+      return [x,bonnetHeight(x,z)+.009,z];
+    },new THREE.Vector3(0,1,0),baseY);
+    mesh(shelf,cabinTrim,chassis,'inner-window-shelf').castShadow=false;
     const seatY=vehicle==='bmwX3'?1.30:height-.26,seatZ=mix(shape.roof[0],shape.roof[1],.46)*halfLength;
     for(const side of [-1,1]){
       if(vehicle==='bmwX3'){
@@ -544,14 +620,14 @@ export function createProductionCar({ mobile = false, vehicle = 'porsche911gt3rs
       for(let i=0;i<=8;i++)arc.push(cabinPoint(q,side*sideExtent*(1-i/8),.015));
       line(arc,.024,paint,'window-pillar');
     }
-    if(!shape.open&&vehicle!=='bmwX3'){
-      const pillar=[];for(let i=0;i<=7;i++)pillar.push(cabinPoint(mix(shape.roof[1],cabinMax,i/7),side*mix(roofEdge,1,i/7),.018));
-      line(pillar,shape.angular?.011:.016,paint,'swept-windscreen-a-pillar');
+    if(vehicle!=='bmwX3'){
+      const pillar=[];for(let i=0;i<=10;i++)pillar.push(cabinPoint(mix(shape.open?cabinMin:shape.roof[1],cabinMax,i/10),side*mix(roofEdge,.97,i/10),.012-.025*(i/10)**8));
+      line(pillar,shape.angular?.021:.026,paint,'swept-windscreen-a-pillar');
     }
     if(!shape.open){
       const edge=[];
       for(let i=0;i<=12;i++)edge.push(cabinPoint(mix(...shape.roof,i/12),side*(roofEdge+.015),.008));
-      if(vehicle==='bmwX3')line(edge,.0045,carbon,'roof-window-gasket');
+      if(!mobile)line(edge,.0055,carbon,'roof-window-gasket');
       const dividerQ=vehicle==='bmwX3'?-.18:quarterWindow?shape.roof[0]+.065:mix(...shape.roof,.37);
       if(vehicle!=='bmwX3'&&quarterWindow)line([cabinPoint(dividerQ,side,.018),cabinPoint(dividerQ,side*(roofEdge+1)/2,.018),cabinPoint(dividerQ,side*roofEdge,.018)],.008,carbon,'side-window-divider');
     }
@@ -578,60 +654,131 @@ export function createProductionCar({ mobile = false, vehicle = 'porsche911gt3rs
     box(1.15,.04,.16,paint,0,.92,cabinRear-.04,'folded-soft-top-deck');
   }
   const front=halfLength-.006,rear=-halfLength-.006;
+  // Coordinates on one half of the rear elevation, in metres. The fascia
+  // fitting pass below wraps each outline onto the actual bumper.
+  function rearPair(points,mat=black,offset=.012) {
+    for(const side of [-1,1]){
+      const item=panel(points.map(([x,y])=>[x*side,y,rear]),mat,vehicle+'-rear-inlay');
+      item.userData.fasciaSubdivisions=2;
+      item.userData.fasciaOffset=offset;
+    }
+  }
+  function deckWing(span,chord,lift,sweep) {
+    const level=bonnetHeight(0,rear+.23)+lift;
+    for(const side of [-1,1]){
+      const x=side*span*.29,z=rear+.21;
+      const foot=bonnetHeight(x,z)-.01;
+      const support=box(.029,level-foot,.106,carbon,x,(level+foot)/2,z,'wing-pylon');
+      support.rotation.x=-.22;
+    }
+    const foil=loftGeometry(16,6,(u,v)=>{
+      const t=u*2-1,a=v*Math.PI*2;
+      return [t*span/2,level+.015*Math.sin(a)+.021*Math.cos(a)+.036*t**4,rear+.18-chord*.5*Math.cos(a)+sweep*t*t];
+    },new THREE.Vector3(0,1,0),baseY);
+    foil.computeVertexNormals();
+    mesh(foil,carbon,chassis,'raised-carbon-wing');
+  }
+  let sideInk, racingStripes;
   // Model signatures use genuine layouts: round Porsche optics, Lamborghini Y,
   // Ferrari gamma aero, McLaren sockets, Aston grille, Corvette and BMW quads.
   if(vehicle==='porsche911gt3rs'){
+    const canvas=document.createElement('canvas');canvas.width=512;canvas.height=64;
+    const ctx=canvas.getContext('2d');
+    ctx.fillStyle='#ffffff';ctx.font='italic 900 57px Arial, sans-serif';ctx.textAlign='center';
+    ctx.fillText('GT3 RS',256,54);
+    for(const x of [0,374]){
+      ctx.fillRect(x,16,138,7);ctx.fillRect(x,28,138,26);
+    }
+    const map=new THREE.CanvasTexture(canvas);map.anisotropy=4;textures.add(map);
+    sideInk=material('gt3-door-lettering',THREE.MeshStandardMaterial,{map,alphaTest:.4,roughness:.34,side:THREE.DoubleSide});
+    for(const side of [-1,1]){
+      const stripe=loftGeometry(24,3,(u,v)=>{
+        const z=mix(rearZ+.54,frontZ-.57,u),y=.32+v*.141-.025*Math.sin(u*Math.PI);
+        return [sideSurfaceX(side,z,y)+side*.007,y,z];
+      },new THREE.Vector3(side,0,0),baseY);
+      const uv=[];
+      for(let i=0;i<=24;i++)for(let j=0;j<=3;j++)uv.push(side<0?i/24:1-i/24,j/3);
+      stripe.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+      mesh(stripe,sideInk,chassis,'gt3-sill-graphic').castShadow=false;
+    }
+    rearPair([[.675,.405],[.737,.595],[.789,.62],[.755,.397]],carbon);
     signatures.push('round-headlamps','double-swan-neck-wing','hood-s-ducts','full-width-rear-light');
     for(const side of [-1,1]){
       surfaceOptic(side*.66,front-.37,.165,.225,black,'911-headlamp-housing',.009);
       surfaceOptic(side*.66,front-.37,.145,.202,glass,'911-clear-headlamp-lens',.013);
       const ring=[];for(let i=0;i<=32;i++){const a=i/32*Math.PI*2;ring.push([side*.66+Math.cos(a)*.143,0,front-.37+Math.sin(a)*.195]);}
-      surfaceLine(ring,.008,frontLight,'911-round-headlight');
+      surfaceLine(ring,.0045,frontLight,'911-round-headlight');
       for(const x of [-.047,.047])for(const z of [-.067,.067])surfaceOptic(side*.66+x,front-.37+z,.021,.028,frontLight,'911-four-led-projector',.026);
-      box(.43,.14,.04,black,side*.56,.41,front+.005,'front-cooling-intake');
-      panel([[side*.14,bonnetHeight(side*.14,.71)+.01,.71],[side*.31,bonnetHeight(side*.31,1.40)+.01,1.40],[side*.56,bonnetHeight(side*.56,1.37)+.01,1.37],[side*.45,bonnetHeight(side*.45,.76)+.01,.76]],carbon,'hood-air-exit');
+      frontOutline([[.31,.274],[.37,.49],[.71,.555],[.81,.49],[.79,.26],[.6,.245]].map(([x,y])=>[x*side,y]),black,'front-cooling-intake');
+      for(const y of [.307,.373,.439])box(.359,.013,.02,carbon,side*.575,y,front,'front-cooling-slat').userData.fasciaOffset=.031;
+      box(.29,.014,.02,frontLight,side*.565,.478,front,'front-cooling-marker').userData.fasciaOffset=.035;
+      const duct=loftGeometry(8,3,(u,v)=>{
+        const x=side*mix(.14+.13*u,.47+.078*u,v),z=mix(1.024+.034*v,1.596-.046*v,u);
+        return [x,bonnetHeight(x,z)+.006,z];
+      },new THREE.Vector3(0,1,0),baseY);
+      mesh(duct,carbon,chassis,'hood-air-exit').castShadow=false;
       for(let i=0;i<5;i++){const z=frontZ-.18+i*.067;box(.18,.012,.032,carbon,side*.76,bonnetHeight(side*.76,z)+.012,z,'front-fender-louvre');}
-      panel([[side*.80,.40,frontZ-.37],[side*.84,.78,frontZ-.47],[side*.79,.79,frontZ-.65],[side*.77,.40,frontZ-.54]],black,'gt3-front-wheel-air-exit');
-      line([[side*.77,.39,frontZ-.36],[side*.84,.78,frontZ-.46]],.022,carbon,'gt3-front-wheel-air-blade');
-      line([[side*.62,.91,rearZ-.24],[side*.63,1.40,rearZ-.01],[side*.63,1.48,rearZ-.35]],.027,carbon,'swan-neck-wing-support');
+      sideOutline([[frontZ-.385,.315],[frontZ-.38,.64],[frontZ-.43,.772],[frontZ-.515,.744],[frontZ-.48,.45]],side,black,'gt3-front-wheel-air-exit');
+      line([[side*.77,.32,frontZ-.415],[side*.84,.747,frontZ-.47]],.014,carbon,'gt3-front-wheel-air-blade');
+      const foot=bonnetHeight(.62,rearZ-.24);
+      line([[side*.62,foot-.014,rearZ-.24],[side*.63,1.40,rearZ-.01],[side*.63,1.48,rearZ-.35]],.027,carbon,'swan-neck-wing-support');
       const plate=new THREE.Shape();plate.moveTo(-.25,1.35);plate.lineTo(.14,1.35);plate.quadraticCurveTo(.25,1.37,.25,1.43);plate.lineTo(.20,1.495);plate.quadraticCurveTo(.17,1.52,.10,1.52);plate.lineTo(-.18,1.495);plate.quadraticCurveTo(-.25,1.485,-.25,1.43);plate.closePath();const end=new THREE.ExtrudeGeometry(plate,{depth:.014,bevelEnabled:true,bevelSegments:1,steps:1,bevelSize:.003,bevelThickness:.003,curveSegments:3}),pos=end.attributes.position;for(let i=0;i<pos.count;i++){const z=pos.getX(i)+rearZ-.38,y=pos.getY(i);pos.setXYZ(i,side*(.95+pos.getZ(i)-.007),y-baseY,z);}end.computeVertexNormals();if(!end.index)end.setIndex(Array.from({length:pos.count},(_,i)=>i));mesh(end,carbon,chassis,'wing-endplate');
       exhaust(side*.085,.39,rear-.015,.049);
       panel([[side*.28,.59,rear-.012],[side*.69,.57,rear+.012],[side*.78,.42,rear+.032],[side*.30,.43,rear+.018]],black,'911-recessed-bumper-vent');
       line([[side*.31,.46,rear-.055],[side*.57,.455,rear-.049],[side*.70,.46,rear-.040]],.009,rearLight,'911-lower-reflector');
-      sideOutline([[rearZ+.59,.83],[rearZ+.52,.872],[rearZ+.34,.853],[rearZ+.28,.786],[rearZ+.36,.59],[rearZ+.46,.63]],side,black,'gt3-rear-quarter-air-exit');
+      sideOutline([[rearZ+.565,.83],[rearZ+.52,.855],[rearZ+.35,.837],[rearZ+.32,.796],[rearZ+.39,.645],[rearZ+.445,.682]],side,black,'gt3-rear-quarter-air-exit');
     }
     for(const [span,depth,y,z,name]of [[1.86,.47,1.42,rearZ-.39,'gt3-rs-upper-wing'],[1.78,.29,1.30,rearZ-.33,'gt3-rs-lower-wing']]){const verts=[],faces=[],section=[[-.50,-.009],[-.41,.013],[-.12,.024],[.28,.014],[.50,.006],[.47,-.004],[.08,-.016],[-.35,-.018]];for(let i=0;i<=8;i++)for(const [q,dy]of section){const u=i/8*2-1;verts.push(u*span/2,y+dy+.014*u*u-baseY,z+q*depth);}for(let i=1;i<=8;i++)for(let j=0;j<8;j++){const a=i*8+j,b=i*8+(j+1)%8,c=a-8,d=b-8;faces.push(a,c,b,b,c,d);}for(let i=1;i<7;i++)faces.push(0,i+1,i,64,64+i,65+i);mesh(geometryFrom(verts,faces),carbon,chassis,name);}
+    frontOutline([[-.34,.26],[-.29,.416],[.29,.416],[.34,.26]],black,'911-front-lower-cooling-mouth',false);
     const tail=[[-.79,.785,rear+.235],[-.43,.757,rear-.017],[0,.765,rear-.024],[.43,.757,rear-.017],[.79,.785,rear+.235]];
     line(tail,.036,black,'911-recessed-lamp-housing');
     line(tail.map(([x,y,z])=>[x,y+.007,z-.047]),.010,rearLight,'911-light-bar');
-    panel([[-.76,.29,rear-.022],[.76,.29,rear-.022],[.73,.53,rear-.032],[.65,.585,rear-.038],[-.65,.585,rear-.038],[-.73,.53,rear-.032]],black,'911-wide-recessed-lower-bumper');
+    panel([[-.76,.265,rear],[.76,.265,rear],[.70,.40,rear],[.40,.36,rear],[.26,.46,rear],[-.26,.46,rear],[-.40,.36,rear],[-.70,.40,rear]],carbon,'911-wide-recessed-lower-bumper');
     box(.50,.145,.016,black,0,.515,rear-.044,'911-number-plate-recess');
     box(.43,.095,.012,polished,0,.525,rear-.058,'911-rear-number-plate');
     for(let i=-6;i<=6;i++)box(.025,.012,.23,black,i*.063,bonnetHeight(i*.063,-1.73)+.008,-1.73,'911-engine-deck-louvre');
     for(const side of [-1,1])line([cabinPoint(-.20,side*.69,.022),cabinPoint(.07,side*.72,.022)],.010,carbon,'gt3-roof-air-guide');
   }else if(vehicle==='lamborghiniRevuelto'){
+    rearPair([[.308,.693],[.70,.60],[.812,.50],[.46,.52]],carbon);
     signatures.push('y-shaped-lights','hexagonal-high-exhaust','open-v12-engine-bay','triangular-side-intakes');
     for(const side of [-1,1]){
-      panel([[side*.25,.35,front+.01],[side*.83,.425,front-.01],[side*.78,.255,front+.018],[side*.30,.265,front+.024]],black,'angular-front-intake');
+      panel([[side*.25,.361,front],[side*.659,.491,front],[side*.841,.416,front],[side*.75,.216,front],[side*.36,.25,front]],black,'angular-front-intake');
+      linearLine([[side*.25,.365,front],[side*.668,.485,front],[side*.82,.283,front]],.009,frontLight,'revuelto-front-intake-led');
+      linearLine([[side*.668,.485,front],[side*.75,.555,front]],.009,frontLight,'revuelto-front-intake-led');
       bodyPatch([[side*.29,front-.08],[side*.57,front-.25],[side*.86,front-.65],[side*.89,front-.53],[side*.61,front-.26],[side*.83,front-.43],[side*.84,front-.38],[side*.58,front-.20]],black,'revuelto-y-headlamp-recess',.014);
-      surfaceLine([[side*.35,0,front-.13],[side*.58,0,front-.30],[side*.84,0,front-.57]],.009,frontLight,'y-led-upper');
-      surfaceLine([[side*.58,0,front-.30],[side*.81,0,front-.43]],.009,frontLight,'y-led-lower');
+      surfaceLine([[side*.61,0,front-.28],[side*.79,0,front-.47]],.011,frontLight,'y-led-upper');
       line([[side*.30,.79,rear+.05],[side*.57,.79,rear+.065],[side*.84,.90,rear+.255]],.042,black,'revuelto-rear-y-lamp-socket');
       line([[side*.57,.79,rear+.065],[side*.83,.64,rear+.13]],.040,black,'revuelto-rear-y-lower-socket');
       line([[side*.30,.79,rear-.025],[side*.57,.79,rear-.01],[side*.84,.90,rear+.18]],.017,rearLight,'rear-y-upper');
       line([[side*.57,.79,rear-.01],[side*.83,.64,rear+.055]],.017,rearLight,'rear-y-lower');
-      panel([[side*.96,.30,-.20],[side*.97,.74,-.66],[side*.85,.80,-1.10],[side*.86,.30,-1.05]],black,'revuelto-triangle-side-intake');
-      line([[side*.88,.31,-.14],[side*.96,.72,-.67],[side*.87,.80,-1.16]],.025,carbon,'intake-flying-edge');
+      panel([[side*.96,.285,-.14],[side*.97,.603,-.54],[side*.95,.786,-.94],[side*.96,.402,-.86]],black,'revuelto-triangle-side-intake');
+      linearLine([[side*.88,.285,-.14],[side*.96,.603,-.54],[side*.87,.783,-.94]],.022,carbon,'intake-flying-edge');
       exhaust(side*.17,.798,rear-.025,.096,true,[1.3,.74]);
       bodyPatch([[side*.59,-.70],[side*.74,-.94],[side*.79,-1.54],[side*.63,-1.46]],carbon,'rear-buttress',.024);
     }
     bodyPatch([[-.39,-.77],[.39,-.77],[.50,-1.42],[.37,-1.94],[-.37,-1.94],[-.50,-1.42]],black,'open-engine-deck',.008);
     for(let i=0;i<6;i++){const z=-.98-i*.11;box(.30,.023,.045,alloy,0,bonnetHeight(0,z)+.036,z,'exposed-v12-plenum');}
     bodyPatch([[-.70,rear+.13],[.70,rear+.13],[.73,rear+.33],[-.73,rear+.33]],paint,'active-rear-spoiler',.032);
-    ellipsoid(0,.785,rear+.008,.32,.135,.035,black,'revuelto-high-exhaust-surround');
+    rearPair([[0,.684],[.235,.684],[.326,.777],[.265,.865],[0,.865]],black);
     panel([[-.80,.25,rear-.019],[.80,.25,rear-.019],[.83,.46,rear-.026],[.52,.50,rear-.032],[.32,.56,rear-.028],[-.32,.56,rear-.028],[-.52,.50,rear-.032],[-.83,.46,rear-.026]],carbon,'revuelto-deep-rear-diffuser');
     box(.42,.12,.020,black,0,.405,rear-.056,'revuelto-number-plate-recess');
   }else if(vehicle==='ferrari296Speciale'){
+    racingStripes=material('296-twin-stripes',THREE.MeshStandardMaterial,{color:'#f8f7eb',roughness:.31});
+    for(const side of [-1,1]){
+      const stripe=(project,name)=>{
+        const strip=mesh(loftGeometry(18,1,(u,v)=>project(u,side*(.027+.092*v)),new THREE.Vector3(0,1,0),baseY),racingStripes,chassis,name);
+        strip.castShadow=false;
+      };
+      stripe((u,x)=>{
+        const z=mix(cabinMax*halfLength+.005,front,u);
+        return [x,bonnetHeight(x,z)+.005,z];
+      },'296-bonnet-stripe');
+      stripe((u,x)=>{
+        const q=mix(...shape.roof,u);
+        return cabinPoint(q,x/(sectionAt(shape.cabin,q)[0]*glassWidth),.014);
+      },'296-roof-stripe');
+    }
+    rearPair([[.285,.435],[.54,.457],[.662,.434],[.294,.425]],carbon,.026);
     signatures.push('gamma-rear-wings','suspended-front-splitter','high-central-exhaust','ferrari-bridge-tail-lights');
     panel([[-.80,.64,rear+.10],[.80,.64,rear+.10],[.81,.84,rear+.12],[-.81,.84,rear+.12]],black,'296-rear-recessed-lamp-band');
     panel([[-.77,.29,rear+.09],[.77,.29,rear+.09],[.71,.58,rear+.07],[-.71,.58,rear+.07]],carbon,'296-deep-rear-diffuser');
@@ -644,7 +791,7 @@ export function createProductionCar({ mobile = false, vehicle = 'porsche911gt3rs
       for(const x of [.65,.75])frontOutline([[x-.014,.654],[x+.014,.655],[x+.014,.671],[x-.014,.670]].map(([px,y])=>[side*px,y]),frontLight,'296-front-headlamp-housing-projector',false);
       const splitter=box(.69,.020,.19,carbon,side*.385,.315,front-.082,'suspended-splitter');splitter.rotation.y=side*-.11;
       box(.028,.09,.05,carbon,side*.58,.34,front-.11,'splitter-support');
-      const inlet=[[-.32,.60],[-.46,.76],[-.68,.846],[-.84,.80],[-.79,.65],[-.56,.55]];sideOutline(inlet,side,black,'296-compact-oval-inlet');
+      const inlet=[[-.36,.691],[-.47,.80],[-.69,.853],[-.89,.825],[-.78,.725],[-.56,.663]];sideOutline(inlet,side,black,'296-compact-oval-inlet');
       line(inlet.slice(0,4).map(([z,y])=>[sideSurfaceX(side,z,y)+side*.003,y,z]),.0035,paint,'296-sculpted-inlet-lip');
       for(const x of [.49,.72])ellipsoid(side*x,.798,rear-.025+cornerRadius*(x/.77)**3,.112,.032,.022,rearLight,'296-paired-capsule-tail-light');
       const wingGeometry=loftGeometry(8,4,(a,b)=>{const x=side*mix(.56,.90,a),z=mix(rear+.18,rear+.47,b);return[x,bonnetHeight(x,z)+.014+.027*b,z];},new THREE.Vector3(0,1,0),baseY);mesh(wingGeometry,paint,chassis,'gamma-wing');
@@ -658,13 +805,16 @@ export function createProductionCar({ mobile = false, vehicle = 'porsche911gt3rs
     surfaceOutline(engineWindow,glass,'296-rear-engine-glass',.031);
     box(.39,.10,.017,black,0,.405,rear-.027,'296-rear-number-plate');
   }else if(vehicle==='mclaren750s'){
+    rearPair([[0,.719],[.681,.669],[.823,.79],[0,.839]],grille);
+    rearPair([[.586,.466],[.758,.397],[.795,.54]],black);
+    rearPair([[0,.228],[.535,.228],[.38,.461],[0,.49]],carbon);
     signatures.push('deep-eye-socket-headlamps','teardrop-greenhouse','single-oval-high-exhaust','active-airbrake');
     for(const side of [-1,1]){
       const eye=[[side*.44,front-.18],[side*.57,front-.54],[side*.82,front-.72],[side*.88,front-.49],[side*.80,front-.19]];
       surfaceOutline(eye,black,'750s-eye-socket');surfaceOutline(eye,glass,'750s-headlamp-lens',.026);
       surfaceLine([[side*.48,0,front-.24],[side*.60,0,front-.55],[side*.80,0,front-.65]],.008,frontLight,'750s-orbit-led');
       for(let i=0;i<4;i++)surfaceOptic(side*(.71+i*.027),front-.60-i*.016,.010,.018,frontLight,'750s-matrix-projector',.042);
-      panel([[side*.89,.32,-.39],[side*.91,.35,-.66],[side*.88,.405,-.86],[side*.87,.37,-.67]],black,'750s-low-side-air-channel');
+      sideOutline([[.67,.31],[.36,.38],[-.24,.48],[-.79,.64],[-.74,.40],[-.53,.29]],side,black,'750s-low-side-air-channel');
       panel([[side*.88,.79,-.89],[side*.92,.86,-1.04],[side*.85,.89,-1.34],[side*.83,.83,-1.20]],black,'750s-upper-side-air-channel');
       line([[side*.80,.81,-.36],[side*.89,.84,-.80],[side*.82,.91,-1.35]],.022,paint,'750s-flying-buttress');
       line([[side*.42,.80,rear-.014],[side*.64,.80,rear+.04],[side*.79,.79,rear+.15]],.016,rearLight,'750s-slim-rear-led');
@@ -677,6 +827,7 @@ export function createProductionCar({ mobile = false, vehicle = 'porsche911gt3rs
     for(const x of [-.37,.37])box(.037,.023,.09,carbon,x,airbrakeHeight-.024,rear+.27,'airbrake-strut');
     panel([[-.33,.82,-.72],[.33,.82,-.72],[.38,.85,-1.38],[-.38,.85,-1.38]],glass,'750s-engine-glass');
   }else if(vehicle==='astonVantage'){
+    rearPair([[.691,.483],[.731,.632],[.81,.643],[.769,.532]]);
     signatures.push('wide-vane-grille','long-front-engine-hood','side-strake','continuous-rear-light');
     frontOutline([[-.82,.32],[-.75,.49],[-.57,.60],[0,.585],[.57,.60],[.75,.49],[.82,.32],[.51,.25],[-.51,.25]],black,'vantage-wide-mouth');
     for(let i=0;i<5;i++)box(1.33-i*.036,.013,.018,carbon,0,.29+i*.06,front+.035,'vantage-grille-vane');
@@ -688,8 +839,8 @@ export function createProductionCar({ mobile = false, vehicle = 'porsche911gt3rs
       surfaceOptic(side*.70,front-.20,.030,.035,frontLight,'vantage-projector',.029);
       frontOutline([[.78,.38],[.88,.39],[.90,.59],[.85,.65],[.81,.57]].map(([x,y])=>[side*x,y]),black,'vantage-front-outboard-air',false);
       line([[side*.97,.80,.88],[side*.93,.80,.36]],.010,alloy,'vantage-side-strake');
-      box(.025,.085,.38,black,side*.955,.77,.72,'vantage-side-vent');
-      for(const x of [.51,.64])exhaust(side*x,.38,rear-.03,.047,false,[1.25,.83]);
+      sideOutline([[.90,.812],[.42,.786],[.69,.753],[.825,.677]],side,black,'vantage-side-vent');
+      for(const x of [.53,.66])exhaust(side*x,.408,rear-.03,.048,false,[1.25,.85]);
       bodyPatch([[side*.21,.66],[side*.21,1.07],[side*.40,1.12],[side*.39,.65]],black,'vantage-hood-vent',.009);
     }
     line([[-.85,.79,rear+.095],[-.68,.82,rear-.015],[0,.82,rear-.024],[.68,.82,rear-.015],[.85,.79,rear+.095]],.015,rearLight,'vantage-full-rear-led');
@@ -704,8 +855,8 @@ export function createProductionCar({ mobile = false, vehicle = 'porsche911gt3rs
       for(const x of [.62,.72])surfaceOptic(side*x,front-.33-(x-.62)*1.2,.021,.027,frontLight,'z06-projector',.030);
       panel([[side*.95,.35,-.36],[side*.97,.73,-.60],[side*.93,.83,-.84],[side*.93,.69,-.78],[side*.94,.36,-.60]],black,'z06-side-intake');
       line([[side*.91,.79,-.24],[side*.97,.78,-.60],[side*.89,.83,-.99]],.021,carbon,'z06-side-blade');
-      panel([[side*.53,.24,front],[side*.87,.27,front],[side*.89,.55,front],[side*.53,.48,front]],black,'z06-front-outboard-air');
-      panel([[side*.36,.49,rear],[side*.82,.49,rear],[side*.80,.64,rear],[side*.42,.64,rear]],black,'z06-rear-ventilated-fascia');
+      panel([[side*.426,.244,front],[side*.826,.264,front],[side*.842,.538,front],[side*.582,.457,front]],black,'z06-front-outboard-air');
+      panel([[side*.38,.54,rear],[side*.76,.45,rear],[side*.83,.647,rear],[side*.48,.619,rear]],black,'z06-rear-ventilated-fascia');
       for(const x of [.45,.73]){
         line([[side*(x-.09),.75,rear-.022],[side*(x+.085),.76,rear-.01],[side*(x+.072),.67,rear-.012],[side*(x-.075),.67,rear-.025],[side*(x-.09),.75,rear-.022]],.017,rearLight,'z06-trapezoid-tail-light');
       }
@@ -715,9 +866,10 @@ export function createProductionCar({ mobile = false, vehicle = 'porsche911gt3rs
     const engine=[[-.36,-.77],[.36,-.77],[.46,-1.45],[.35,-1.69],[-.35,-1.69],[-.46,-1.45]];
     bodyPatch(engine,black,'z06-engine-bay-recess',.009);bodyPatch(engine,glass,'z06-engine-glass',.038);
     for(const side of [-1,1])box(.15,.017,.44,paint,side*.18,bonnetHeight(side*.18,-1.13)+.022,-1.13,'z06-engine-cam-cover');
-    bodyPatch([[-.83,rear+.14],[.83,rear+.14],[.86,rear+.35],[-.86,rear+.35]],carbon,'z06-integrated-low-spoiler',.037);
+    deckWing(1.84,.257,.186,.115);
     panel([[-.81,.18,rear],[.81,.18,rear],[.73,.42,rear],[.45,.46,rear],[-.45,.46,rear],[-.73,.42,rear]],carbon,'z06-deep-rear-diffuser');
   }else if(vehicle==='bmwM4'){
+    rearPair([[.724,.393],[.748,.391],[.796,.624],[.771,.625]],carbon,.025);
     signatures.push('vertical-twin-kidney-grille','carbon-four-seat-roof','double-led-optics','quad-outboard-exhausts');
     for(const side of [-1,1]){
       frontOutline([[side*.047,.295],[side*.323,.302],[side*.414,.781],[side*.381,.838],[side*.065,.834]],black,'m4-tall-kidney',false);
@@ -730,10 +882,10 @@ export function createProductionCar({ mobile = false, vehicle = 'porsche911gt3rs
       panel([[side*.43,.28,front],[side*.83,.30,front],[side*.87,.60,front],[side*.59,.56,front]],black,'m4-front-outboard-air');
       line([[side*.42,.84,rear-.014],[side*.73,.86,rear+.03],[side*.85,.82,rear+.12],[side*.73,.76,rear+.015]],.020,rearLight,'m4-laser-tail-light');
       for(const x of [.54,.67])exhaust(side*x,.34,rear-.035,.047);
-      box(.018,.075,.25,black,side*.94,.83,.83,'m4-side-gill');
+      sideOutline([[.935,.85],[.635,.837],[.773,.804],[.888,.712]],side,black,'m4-side-gill');
     }
     bodyPatch([[-.73,rear+.10],[.73,rear+.10],[.72,rear+.23],[-.72,rear+.23]],carbon,'m4-carbon-trunk-lip',.021);
-    panel([[-.82,.22,rear],[.82,.22,rear],[.78,.48,rear],[.50,.55,rear],[-.50,.55,rear],[-.78,.48,rear]],carbon,'m4-lower-bumper-insert');
+    panel([[-.77,.22,rear],[.77,.22,rear],[.73,.436,rear],[.50,.493,rear],[-.50,.493,rear],[-.73,.436,rear]],carbon,'m4-lower-bumper-insert');
   }else if(vehicle==='bmwX3'){
     signatures.push('tall-suv-cabin','g45-kidney-grille','roof-rails','opposed-l-smoked-tail-lights','quad-outboard-exhausts');
     const headlampLens=material('x3-front-smoked-optic',THREE.MeshPhysicalMaterial,{color:'#222c32',roughness:.14,metalness:0,clearcoat:1,clearcoatRoughness:.035,ior:1.49,envMapIntensity:1.3,side:THREE.DoubleSide});
@@ -843,9 +995,7 @@ export function createProductionCar({ mobile = false, vehicle = 'porsche911gt3rs
   }else if(vehicle==='amgGT63'){
     signatures.push('panamericana-vertical-grille','long-hood-fastback','twin-dot-rear-lights','quad-square-exhausts');
     panel([[-.66,.32,front+.019],[.66,.32,front+.019],[.57,.62,front+.020],[-.57,.62,front+.020]],black,'amg-panamericana-mouth');
-    for(let i=-8;i<=8;i++)box(.012,.23,.018,alloy,i*.066,.46,front+.038,'panamericana-vane');
-    const emblem=mesh(new THREE.TorusGeometry(.064,.008,5,28),alloy);emblem.position.set(0,.49-baseY,front+.045);
-    for(let i=0;i<3;i++){const a=i/3*Math.PI*2;line([[0,.49,front+.048],[Math.sin(a)*.060,.49+Math.cos(a)*.060,front+.048]],.007,alloy,'amg-star-spoke');}
+    for(let i=-8;i<=8;i++)box(.012,.23,.018,polished,i*.066,.46,front+.038,'panamericana-vane');
     for(const side of [-1,1]){
       const eye=[[side*.48,front-.11],[side*.64,front-.41],[side*.86,front-.55],[side*.88,front-.28],[side*.74,front-.10]];
       surfaceOutline(eye,black,'amg-swept-optic-recess',.014);surfaceOutline(eye,glass,'amg-swept-optic-lens',.022);
@@ -861,9 +1011,11 @@ export function createProductionCar({ mobile = false, vehicle = 'porsche911gt3rs
       for(let i=0;i<4;i++)box(.015,.10,.034,carbon,side*.92,.82,.91+i*.04,'amg-side-gill');
       bodyPatch([[side*.26,.79],[side*.27,1.22],[side*.41,1.29],[side*.42,.80]],carbon,'amg-hood-vent',.009);
     }
-    bodyPatch([[-.77,rear+.11],[.77,rear+.11],[.75,rear+.32],[-.75,rear+.32]],carbon,'amg-active-rear-spoiler',.026);
+    deckWing(1.62,.198,.148,.075);
+    rearPair([[.744,.462],[.725,.552],[.796,.681],[.785,.548],[.808,.46]]);
     panel([[-.83,.20,rear],[.83,.20,rear],[.78,.43,rear],[.52,.50,rear],[-.52,.50,rear],[-.78,.43,rear]],carbon,'amg-lower-bumper-insert');
   }else if(vehicle==='mustangDarkHorse'){
+    rearPair([[0,.799],[.488,.767],[.508,.917],[0,.911]],carbon);
     signatures.push('triple-vertical-tail-lights','three-module-headlamps','dark-hood-vent','muscle-coupe-shoulders');
     panel([[-.67,.44,front+.027],[.67,.44,front+.027],[.61,.70,front+.022],[-.61,.70,front+.022]],black,'dark-horse-grille');
     for(const side of [-1,1]){
@@ -892,8 +1044,8 @@ export function createProductionCar({ mobile = false, vehicle = 'porsche911gt3rs
       surfaceLine([[side*.64,0,front-.17],[side*.71,0,front-.39],[side*.74,0,front-.59]],.006,frontLight,'emira-lower-led');
       surfaceOptic(side*.65,front-.35,.022,.026,frontLight,'emira-projector',.030);
       panel([[side*.43,.24,front],[side*.82,.28,front],[side*.81,.48,front],[side*.52,.43,front]],black,'emira-front-outboard-air');
-      panel([[side*.82,.41,-.15],[side*.93,.77,-.57],[side*.82,.86,-1.00],[side*.76,.46,-.94]],black,'emira-sculpted-scoop');
-      line([[side*.79,.42,-.12],[side*.91,.79,-.61],[side*.82,.89,-1.03]],.027,paint,'emira-intake-edge');
+      sideOutline([[-.24,.47],[-.44,.706],[-.89,.819],[-.83,.65],[-.62,.43]],side,black,'emira-sculpted-scoop');
+      line([[side*.79,.444,-.24],[side*.91,.706,-.44],[side*.82,.821,-.89]],.017,paint,'emira-intake-edge');
       const circle=mesh(new THREE.TorusGeometry(.082,.015,6,32),rearLight);circle.position.set(side*.60,.73-baseY,rear-.022);circle.rotation.y=Math.PI;
       exhaust(side*.48,.38,rear-.025,.055);
     }
@@ -902,6 +1054,7 @@ export function createProductionCar({ mobile = false, vehicle = 'porsche911gt3rs
     bodyPatch([[-.73,rear+.10],[.73,rear+.10],[.70,rear+.25],[-.70,rear+.25]],paint,'emira-integrated-ducktail',.023);
     panel([[-.74,.19,rear],[.74,.19,rear],[.68,.45,rear],[.49,.49,rear],[-.49,.49,rear],[-.68,.45,rear]],carbon,'emira-deep-rear-diffuser');
   }else if(vehicle==='ferrari12cilindri'){
+    rearPair([[.347,.25],[.821,.263],[.747,.536],[.443,.558],[.35,.436]],carbon);
     signatures.push('front-black-daytona-band','long-v12-hood','separate-rear-aero-flaps','slim-horizontal-tail-lights');
     frontOutline([[-.88,.65],[-.88,.72],[.88,.72],[.88,.65],[.45,.634],[-.45,.634]],black,'12cilindri-front-headlamp-housing-daytona-band',false);
     for(const side of [-1,1]){
@@ -912,7 +1065,7 @@ export function createProductionCar({ mobile = false, vehicle = 'porsche911gt3rs
       bodyPatch([[side*.47,rear+.16],[side*.88,rear+.18],[side*.84,rear+.50],[side*.44,rear+.47]],carbon,'independent-active-rear-flap',.027);
       for(const x of [.51,.64])exhaust(side*x,.40,rear-.03,.047);
     }
-    bodyPatch([[-.47,-.71],[.47,-.71],[.38,-1.46],[-.38,-1.46]],black,'12cilindri-black-rear-deck',.014);
+    bodyPatch([[-.43,-1.04],[.43,-1.04],[.72,rear+.17],[-.72,rear+.17]],carbon,'12cilindri-black-rear-deck',.014);
     box(1.35,.12,.025,black,0,.49,front+.015,'12cilindri-front-cooling');
   }else if(vehicle==='lamborghiniTemerario'){
     signatures.push('hexagonal-daytime-lights','slender-front-lamps','hexagonal-high-exhaust','hexagonal-rear-light-signature');
@@ -930,6 +1083,10 @@ export function createProductionCar({ mobile = false, vehicle = 'porsche911gt3rs
       panel([[side*.91,.42,-.46],[side*.93,.73,-.61],[side*.91,.84,-.99],[side*.91,.72,-1.04],[side*.90,.38,-.92],[side*.90,.33,-.70]],black,'temerario-wide-side-inlet');
       line([[side*.90,.40,-.46],[side*.93,.73,-.61],[side*.91,.84,-.99]],.015,paint,'temerario-intake-edge');
       bodyPatch([[side*.42,-.83],[side*.51,-.88],[side*.58,-1.67],[side*.47,-1.72]],carbon,'temerario-engine-cover-fin',.024);
+      for(let i=0;i<4;i++){
+        const z=-1.12-i*.197;
+        bodyPatch([[side*.56,z],[side*.71,z-.05],[side*.70,z-.126],[side*.56,z-.088]],black,'temerario-deck-louvre',.015);
+      }
     }
     exhaust(0,.74,rear-.05,.104,true,[1.7,.65]);
     bodyPatch([[-.42,-.70],[.42,-.70],[.56,-1.31],[.34,-1.99],[-.34,-1.99],[-.56,-1.31]],black,'temerario-engine-exposure',.010);
@@ -942,14 +1099,16 @@ export function createProductionCar({ mobile = false, vehicle = 'porsche911gt3rs
     panel([[-.79,.24,front],[.79,.24,front],[.75,.52,front],[.35,.55,front],[-.35,.55,front],[-.75,.52,front]],black,'temerario-front-intake');
     for(const x of [-.32,.32])box(.032,.29,.05,paint,x,.386,front,'temerario-front-intake-divider');
   }else if(vehicle==='porsche911turboS'){
+    frontOutline([[-.29,.261],[-.243,.421],[.243,.421],[.29,.261]],black,'turbo-s-front-cooling');
+    rearPair([[.299,.273],[.79,.262],[.751,.492],[.354,.479]],carbon);
     signatures.push('round-matrix-headlamps','turbo-side-inlets','active-rear-wing','992-light-bar');
     for(const side of [-1,1]){
       surfaceOptic(side*.66,front-.37,.165,.225,black,'turbo-s-round-optic');
       surfaceOptic(side*.66,front-.37,.145,.202,glass,'turbo-s-round-lens',.019);
       for(const x of [-.049,.049])for(const z of [-.072,.072])surfaceOptic(side*.66+x,front-.37+z,.023,.030,frontLight,'four-point-porsche-optic',.040);
-      panel([[side*.91,.52,-.38],[side*.96,.80,-.73],[side*.88,.87,-1.15],[side*.80,.59,-1.07]],black,'turbo-s-side-air-inlet');
-      line([[side*.92,.53,-.36],[side*.97,.80,-.71],[side*.89,.89,-1.16]],.019,paint,'turbo-s-intake-rim');
-      box(.43,.14,.03,black,side*.53,.41,front+.023,'turbo-s-front-air-inlet');
+      sideOutline([[rearZ+.58,.56],[rearZ+.56,.758],[rearZ+.315,.837],[rearZ+.34,.77],[rearZ+.43,.64]],side,black,'turbo-s-side-air-inlet');
+      frontOutline([[.297,.279],[.34,.485],[.706,.508],[.779,.451],[.771,.279]].map(([x,y])=>[side*x,y]),black,'turbo-s-front-air-inlet');
+      for(const y of [.316,.373,.43])box(.355,.016,.022,carbon,side*.54,y,front,'turbo-s-front-cooling-slat');
       for(const x of [.45,.58])exhaust(side*x,.37,rear-.03,.048);
       box(.037,.070,.12,black,side*.48,bonnetHeight(side*.48,rear+.32)+.065,rear+.32,'active-wing-support');
     }
@@ -957,9 +1116,10 @@ export function createProductionCar({ mobile = false, vehicle = 'porsche911gt3rs
     line([[-.81,.74,rear+.075],[-.49,.76,rear-.02],[0,.765,rear-.035],[.49,.76,rear-.02],[.81,.74,rear+.075]],.014,rearLight,'992-turbo-s-rear-light-bar');
     for(let i=-7;i<=7;i++)bodyPatch([[i*.071-.011,-1.35],[i*.071+.011,-1.35],[i*.071+.011,-1.58],[i*.071-.011,-1.58]],black,'911-rear-engine-louvre',.014);
   }else if(vehicle==='amgSL63'){
+    rearPair([[.405,.447],[.57,.501],[.78,.497],[.729,.448]],black,.023);
     signatures.push('open-four-seat-roadster','panamericana-grille','triangular-front-led','quad-square-exhausts');
     panel([[-.61,.33,front+.028],[.61,.33,front+.028],[.50,.63,front+.025],[-.50,.63,front+.025]],black,'sl-panamericana-grille');
-    for(let i=-8;i<=8;i++)box(.013,.24,.019,alloy,i*.060,.475,front+.046,'sl-vertical-grille-vane');
+    for(let i=-8;i<=8;i++)box(.013,.24,.019,polished,i*.060,.475,front+.046,'sl-vertical-grille-vane');
     for(const side of [-1,1]){
       const eye=[[side*.42,front-.12],[side*.70,front-.55],[side*.86,front-.58],[side*.84,front-.24],[side*.66,front-.11]];
       surfaceOutline(eye,black,'sl-triangular-optic-recess',.012);surfaceOutline(eye,glass,'sl-triangular-optic-lens',.020);
@@ -977,12 +1137,13 @@ export function createProductionCar({ mobile = false, vehicle = 'porsche911gt3rs
     bodyPatch([[-.72,rear+.10],[.72,rear+.10],[.71,rear+.23],[-.71,rear+.23]],paint,'sl-trunk-lip',.022);
     panel([[-.82,.20,rear],[.82,.20,rear],[.79,.46,rear],[.53,.50,rear],[-.53,.50,rear],[-.79,.46,rear]],carbon,'sl-lower-bumper-insert');
   }else if(vehicle==='hondaPrelude'){
+    rearPair([[.20,.34],[.722,.334],[.637,.545],[.233,.549]],carbon,.021);
     signatures.push('slender-connected-front-led','long-hatchback-glass','full-width-rear-led','two-tone-roof');
     frontOutline([[-.82,.586],[-.82,.665],[.82,.665],[.82,.586]],black,'prelude-front-headlamp-housing-black-band',false);
     frontOutline([[-.80,.653],[.80,.653],[.80,.641],[-.80,.641]],frontLight,'prelude-front-headlamp-housing-light-line',false);
     for(const side of [-1,1]){
       frontOutline([[.54,.614],[.76,.618],[.76,.595],[.54,.591]].map(([x,y])=>[side*x,y]),frontLight,'prelude-front-headlamp-housing-projector',false);
-      panel([[side*.25,.31,front+.018],[side*.73,.32,front-.08],[side*.65,.45,front-.03],[side*.24,.45,front+.022]],black,'prelude-front-aero-intake');
+      panel([[0,.239,front],[side*.746,.255,front],[side*.524,.414,front],[0,.426,front]],black,'prelude-front-aero-intake');
       line([[side*.38,.85,rear-.032],[side*.72,.85,rear+.01],[side*.83,.82,rear+.10]],.016,rearLight,'prelude-rear-corner-lamp');
       exhaust(side*.47,.32,rear-.015,.042);
     }
@@ -991,6 +1152,7 @@ export function createProductionCar({ mobile = false, vehicle = 'porsche911gt3rs
     bodyPatch([[-.70,rear+.10],[.70,rear+.10],[.68,rear+.25],[-.68,rear+.25]],carbon,'prelude-hatch-lip',.020);
     panel([[-.74,.22,rear],[.74,.22,rear],[.69,.43,rear],[.44,.46,rear],[-.44,.46,rear],[-.69,.43,rear]],black,'prelude-lower-bumper-insert');
   }else if(vehicle==='toyotaGR86'){
+    rearPair([[.331,.273],[.689,.292],[.64,.419],[.482,.46]],black,.021);
     signatures.push('gr86-c-shaped-headlamps','fender-air-outlets','duckbill-rear-spoiler','bracket-rear-leds');
     panel([[-.58,.28,front+.029],[.58,.28,front+.029],[.50,.46,front+.024],[-.50,.46,front+.024]],black,'gr86-front-mouth');
     for(const side of [-1,1]){
@@ -998,7 +1160,7 @@ export function createProductionCar({ mobile = false, vehicle = 'porsche911gt3rs
       surfaceOutline(eye,black,'gr86-front-optic-recess',.013);surfaceOutline(eye,glass,'gr86-front-optic-lens',.022);
       surfaceLine([[side*.46,0,front-.17],[side*.66,0,front-.39],[side*.76,0,front-.45],[side*.77,0,front-.28]],.007,frontLight,'gr86-front-led-bracket');
       surfaceOptic(side*.66,front-.28,.026,.030,frontLight,'gr86-projector',.031);
-      box(.029,.16,.30,black,side*.88,.72,.64,'gr86-front-fender-outlet');
+      sideOutline([[frontZ-.412,.357],[frontZ-.39,.683],[frontZ-.56,.687],[frontZ-.495,.625]],side,black,'gr86-front-fender-outlet');
       line([[side*.29,.76,rear-.025],[side*.61,.78,rear-.012],[side*.77,.73,rear+.10],[side*.63,.67,rear-.018]],.016,rearLight,'gr86-tail-light-bracket');
       exhaust(side*.53,.34,rear-.028,.053);
     }
@@ -1006,6 +1168,7 @@ export function createProductionCar({ mobile = false, vehicle = 'porsche911gt3rs
     panel([[-.72,.19,rear],[.72,.19,rear],[.66,.42,rear],[.45,.46,rear],[-.45,.46,rear],[-.66,.42,rear]],carbon,'gr86-lower-bumper-insert');
     box(1.01,.013,.017,black,0,.78,rear-.04,'gr86-dark-lamp-bridge');
   }else if(vehicle==='mazdaMX5'){
+    rearPair([[.588,.34],[.611,.402],[.704,.443],[.663,.375]]);
     signatures.push('open-two-seat-roadster','small-almond-headlamps','round-tail-lights','short-kodo-hood');
     panel([[-.47,.27,front+.018],[.47,.27,front+.018],[.54,.45,front+.020],[0,.51,front+.022],[-.54,.45,front+.020]],black,'mx5-front-smile-grille');
     for(const side of [-1,1]){
@@ -1019,6 +1182,8 @@ export function createProductionCar({ mobile = false, vehicle = 'porsche911gt3rs
     }
     box(.33,.11,.019,black,0,.54,rear-.027,'mx5-rear-number-plate');
   }else if(vehicle==='bmwM2'){
+    panel([[-.452,.248,front],[.452,.248,front],[.395,.463,front],[-.395,.463,front]],black,'m2-front-cooling-intake');
+    for(const x of [-.34,-.245,.245,.34])box(.027,.196,.020,carbon,x,.354,front,'m2-front-cooling-divider');
     signatures.push('horizontal-double-kidney','square-outboard-intakes','box-flared-wheel-arches','quad-rear-exhausts');
     for(const side of [-1,1]){
       box(.36,.145,.040,black,side*.21,.61,front+.015,'m2-horizontal-kidney');
@@ -1032,11 +1197,12 @@ export function createProductionCar({ mobile = false, vehicle = 'porsche911gt3rs
       frontOutline(projector,frontLight,'m2-front-headlamp-housing-projector',false);
       line([[side*.34,.87,rear-.023],[side*.66,.89,rear+.008],[side*.82,.81,rear+.10],[side*.70,.75,rear+.015]],.019,rearLight,'m2-bold-tail-light');
       for(const x of [.54,.68])exhaust(side*x,.36,rear-.03,.048);
-      panel([[side*.74,.43,rear],[side*.87,.42,rear],[side*.87,.66,rear],[side*.77,.70,rear]],black,'m2-rear-outboard-reflector-surround');
+      panel([[side*.728,.398,rear],[side*.784,.38,rear],[side*.794,.654,rear],[side*.737,.666,rear]],black,'m2-rear-outboard-reflector-surround');
     }
     bodyPatch([[-.72,rear+.10],[.72,rear+.10],[.70,rear+.23],[-.70,rear+.23]],carbon,'m2-trunk-spoiler',.025);
     panel([[-.85,.21,rear],[.85,.21,rear],[.80,.42,rear],[.52,.50,rear],[-.52,.50,rear],[-.80,.42,rear]],carbon,'m2-lower-bumper-insert');
   }else if(vehicle==='nissanZ'){
+    rearPair([[0,.702],[.699,.707],[.713,.845],[0,.855]],carbon);
     signatures.push('240z-half-moon-headlamps','300zx-horizontal-tail-lights','rectangular-front-grille','contrasting-fastback-roof');
     box(1.17,.245,.037,black,0,.44,front+.02,'z-rectangular-grille');
     for(let i=0;i<6;i++)box(1.08,.009,.012,carbon,0,.335+i*.04,front+.048,'z-grille-horizontal');
@@ -1054,12 +1220,30 @@ export function createProductionCar({ mobile = false, vehicle = 'porsche911gt3rs
     bodyPatch([[-.68,rear+.10],[.68,rear+.10],[.67,rear+.23],[-.67,rear+.23]],paint,'z-ducktail',.025);
     panel([[-.76,.20,rear],[.76,.20,rear],[.74,.42,rear],[.55,.53,rear],[.31,.52,rear],[-.31,.52,rear],[-.55,.53,rear],[-.74,.42,rear]],black,'z-lower-bumper-insert');
   }
+  if(vehicle==='amgSL63'||vehicle==='amgGT63'){
+    const z=shellDepth(0,.49,1,.047);
+    const emblem=mesh(new THREE.TorusGeometry(.084,.006,5,28),polished);emblem.position.set(0,.49-baseY,z);
+    for(let i=0;i<3;i++){
+      const a=i/3*Math.PI*2;
+      linearLine([[0,.49,z],[Math.sin(a)*.082,.49+Math.cos(a)*.082,z]],.007,polished,'amg-star-spoke');
+    }
+  }
+  if(porscheOptics){
+    for(const side of [-1,1]){
+      const blade=loftGeometry(16,2,(u,v)=>{
+        const x=side*mix(.37,.74,u),y=.459+.014*u+(v-.5)*.014;
+        return [x,y,shellDepth(x,y,-1,.032)];
+      },new THREE.Vector3(0,0,-1),baseY);
+      mesh(blade,rearLight,chassis,'bumper-reflector').castShadow=false;
+    }
+  }
   // Attach fascia details to the curved bumper rather than leaving rectangular
   // grille and vent cards floating in front of the rounded nose.
   for(const item of chassis.children.filter(node=>node.isMesh)){
     const sideDetail=/side-(?:intake|air|scoop|gill|strake|vent|blade)|sculpted-scoop|rear-quarter-air|front-wheel-air|flying-buttress|intake-(?:edge|flying|rim)|wide-side-inlet|fender-outlet|triangle-side/.test(item.name);
     const frontDetail=/front-(?:cooling|intake|air-inlet|mouth|aero|lower-cooling|headlamp-housing|outboard-air)|wide-mouth|panamericana|kidney|grille|square-bumper-intake|mustang-lamp-socket|three-module-front-led|mx5-front-smile|hexagonal-drl/.test(item.name)||(vehicle==='bmwX3'&&item.material===frontLight);
-    const rearDetail=/number-plate|lower-bumper-insert|wide-recessed-lower-bumper|deep-rear-diffuser|recessed-lamp-band|recessed-bumper-vent|rear-outboard-reflector-surround|sculpted-diffuser-base|rear-ventilated-fascia/.test(item.name);
+    const rearDetail=/rear-inlay|number-plate|lower-bumper-insert|wide-recessed-lower-bumper|deep-rear-diffuser|recessed-lamp-band|recessed-bumper-vent|rear-outboard-reflector-surround|sculpted-diffuser-base|rear-ventilated-fascia/.test(item.name);
+    if(item.material===black&&/intake|air-inlet|cooling|bumper-vent|ventilated-fascia|wide-mouth|grille|air-exit|side-scoop|oval-inlet|side-air/.test(item.name))item.material=grille;
     if(!frontDetail&&!rearDetail&&!sideDetail)continue;
     if((item.geometry.type==='BufferGeometry'&&item.geometry.attributes.position.count<40)||item.geometry.type==='ShapeGeometry'){
       let positions=Array.from(item.geometry.attributes.position.array),indices=Array.from(item.geometry.index.array);
@@ -1076,7 +1260,7 @@ export function createProductionCar({ mobile = false, vehicle = 'porsche911gt3rs
     const direction=frontDetail?1:-1;
     item.geometry.computeBoundingBox();
     const attachmentWidth=item.geometry.boundingBox.max.x-item.geometry.boundingBox.min.x;
-    if(!sideDetail&&!(mobile&&vehicle==='bmwX3')&&item.material!==paint&&!/vane|grille-bar|cooling-slat|horizontal-slat|divider/.test(item.name)&&(attachmentWidth>.65||(frontDetail&&item.material===black&&item.geometry.type==='BoxGeometry'&&attachmentWidth>.30)))item.geometry=refineSurfaceGeometry(item.geometry,mobile?.14:.105);
+    if(!sideDetail&&!(mobile&&vehicle==='bmwX3')&&item.material!==paint&&!/vane|grille-bar|cooling-slat|horizontal-slat|divider/.test(item.name)&&(attachmentWidth>.65||(frontDetail&&(item.material===black||item.material===grille)&&item.geometry.type==='BoxGeometry'&&attachmentWidth>.30)))item.geometry=refineSurfaceGeometry(item.geometry,mobile?.14:.105);
     const position=item.geometry.attributes.position;
     if(porscheOptics&&/911-wide-recessed-lower-bumper|911-recessed-bumper-vent/.test(item.name)){
       const [w]=sectionAt(shape.body,-1);
@@ -1084,7 +1268,8 @@ export function createProductionCar({ mobile = false, vehicle = 'porsche911gt3rs
     }
     item.updateMatrix();item.geometry.computeBoundingBox();const bounds=item.geometry.boundingBox.clone().applyMatrix4(item.matrix),transformed=new THREE.Vector3(),center=bounds.getCenter(new THREE.Vector3());
     const grid=[],headlamp=item.name.includes('headlamp-housing')||(vehicle==='bmwX3'&&item.material===frontLight),wide=bounds.max.x-bounds.min.x>.65,nx=wide?15:headlamp?11:7,ny=wide?9:headlamp?7:5;
-    const fittedOffset=item.userData.fasciaOffset??(item.name.includes('kidney')?(item.material===black?.010:.032):/front-lower-cooling-(?:slat|divider)/.test(item.name)?.032:item.material===frontLight?.030:item.material===glass?.024:.017);
+    const vane=/front-(?:lower-)?cooling-(?:slat|divider)|grille-(?:vane|horizontal)|panamericana-vane/.test(item.name);
+    const fittedOffset=item.userData.fasciaOffset??(item.name.includes('kidney')?(item.material===black?.010:.032):vane?.032:item.material===frontLight?.030:item.material===glass?.024:.017);
     if(!sideDetail)for(let y=0;y<ny;y++)for(let x=0;x<nx;x++)grid.push(shellDepth(mix(bounds.min.x,bounds.max.x,x/(nx-1)),mix(bounds.min.y,bounds.max.y,y/(ny-1))+baseY,direction,fittedOffset));
     const depth=(x,y)=>{
       const u=clamp((x-bounds.min.x)/(bounds.max.x-bounds.min.x||1),0,1)*(nx-1),v=clamp((y-bounds.min.y)/(bounds.max.y-bounds.min.y||1),0,1)*(ny-1),i=Math.min(nx-2,Math.floor(u)),j=Math.min(ny-2,Math.floor(v));
@@ -1107,7 +1292,8 @@ export function createProductionCar({ mobile = false, vehicle = 'porsche911gt3rs
   const finCount=midEngine||porscheOptics?7:['bmwX3','amgSL63','hondaPrelude','mazdaMX5','nissanZ','toyotaGR86'].includes(vehicle)?0:4;
   for(let i=0;i<finCount;i++){
     const x=(i-(finCount-1)/2)*.19,z=shellDepth(x,floor+.045,-1,-.072);
-    const fin=box(.018,midEngine||porscheOptics?.065:.035,midEngine||porscheOptics?.15:.09,carbon,x,floor+.025,z,'rear-diffuser-fin');fin.rotation.x=-.08;
+    const finTop=bumperFloor(-1)+.046,finBottom=floor-.022;
+    const fin=box(.016,finTop-finBottom,midEngine||porscheOptics?.218:.18,carbon,x,(finTop+finBottom)/2,z+.026,'rear-diffuser-fin');fin.rotation.x=-.11;
   }
   const oldTailParts=chassis.children.filter(node=>node.isMesh&&((node.material===rearLight&&!node.name.includes('bumper-reflector'))||['911-recessed-lamp-housing','revuelto-rear-y-lamp-socket','revuelto-rear-y-lower-socket','z32-tail-panel','gr86-dark-lamp-bridge'].includes(node.name)));
   const tailKit=addVehicleTailLights({vehicle,mobile,halfLength,halfWidth,baseY,chassis,mesh,material,rearLight,black,glass,paint,fasciaPoint:(x,y,offset=.014)=>[x,y-baseY,shellDepth(x,y,-1,offset)]});
@@ -1142,6 +1328,9 @@ export function createProductionCar({ mobile = false, vehicle = 'porsche911gt3rs
     const tyre=mesh(new THREE.LatheGeometry(cross,mobile?36:52),rubber,spin,'tyre');tyre.rotation.z=Math.PI/2;
     const rimCross=[new THREE.Vector2(rimRadius-.023,-tyreWidth*.43),new THREE.Vector2(rimRadius-.006,-tyreWidth*.44),new THREE.Vector2(rimRadius,-tyreWidth*.40),new THREE.Vector2(rimRadius,tyreWidth*.40),new THREE.Vector2(rimRadius-.006,tyreWidth*.44),new THREE.Vector2(rimRadius-.023,tyreWidth*.43)];
     const rim=mesh(new THREE.LatheGeometry(rimCross,mobile?24:40),alloy,spin,'bevelled-rim-barrel');rim.rotation.z=Math.PI/2;
+    const lining=[new THREE.Vector2(0,-tyreWidth*.36),new THREE.Vector2(rimRadius-.01,-tyreWidth*.36),new THREE.Vector2(rimRadius-.015,tyreWidth*.427)];
+    const well=mesh(new THREE.LatheGeometry(lining,mobile?20:32),carbon,spin,'inner-rim-shadow');
+    well.rotation.z=-side*Math.PI/2;
     for(const ringX of [-tyreWidth*.42,tyreWidth*.42]){
       const ring=mesh(new THREE.TorusGeometry(rimRadius-.007,.0055,5,mobile?28:40),polished,spin,'machined-rim-lip');ring.rotation.y=Math.PI/2;ring.position.x=ringX;
     }
@@ -1149,17 +1338,18 @@ export function createProductionCar({ mobile = false, vehicle = 'porsche911gt3rs
       const angle=i/shape.spokes*Math.PI*2,split=(shape.spokes===5&&!shape.singleSpokes)||shape.splitSpokes;
       for(const offset of split?[-.065,.065]:[0]){
         const a=angle+offset,spokeVerts=[],spokeFaces=[];
-        const sections=vehicle==='bmwX3'?[[.045,.046,.30],[.12,.033,.32],[rimRadius*.75,.027,.37],[rimRadius-.012,.036,.43]]:[[.045,.035,.30],[.10,.027,.31],[rimRadius*.72,.021,.37],[rimRadius-.012,.027,.43]];
+        const sections=[[.045,.046,.345],[.10,.035,.39],[rimRadius*.72,.026,.435],[rimRadius-.009,.032,.466]];
         for(const [r,w,depth] of sections){
           // Chamfered octagonal cross-sections catch a narrow highlight, while
           // the centre sits behind the outer lip like a real dished forging.
           const cross=[[-.010,-w*.32],[-.006,-w*.50],[.006,-w*.50],[.010,-w*.32],[.010,w*.32],[.006,w*.50],[-.006,w*.50],[-.010,w*.32]];
-          const spokeAngle=split?angle+Math.sign(offset)*mix(.005,vehicle==='bmwX3'?.19:shape.splitAngle||.14,clamp((r-.045)/(rimRadius-.057),0,1)):a;
+          const t=clamp((r-.045)/(rimRadius-.054),0,1);
+          const spokeAngle=(split?angle+Math.sign(offset)*mix(.005,shape.splitAngle||.14,t):a)+side*spokeSweep*t*t;
           for(const [x,y] of cross)spokeVerts.push(side*(tyreWidth*depth+x),y*Math.cos(spokeAngle)+r*Math.sin(spokeAngle),r*Math.cos(spokeAngle)-y*Math.sin(spokeAngle));
         }
         for(let k=1;k<sections.length;k++)for(let j=0;j<8;j++){const b=k*8+j,c=k*8+(j+1)%8,d=b-8,e=c-8;spokeFaces.push(b,d,c,c,d,e);}
         for(let j=1;j<7;j++)spokeFaces.push(0,j+1,j,24,24+j,24+j+1);
-        const winding=side>0?spokeFaces:spokeFaces.flatMap((_,i,a)=>i%3===0?[a[i],a[i+2],a[i+1]]:[]);
+        const winding=side<0?spokeFaces:spokeFaces.flatMap((_,i,a)=>i%3===0?[a[i],a[i+2],a[i+1]]:[]);
         mesh(geometryFrom(spokeVerts,winding),alloy,spin,'dished-chamfered-forged-spoke');
         if(vehicle==='bmwX3'){
           const face=[];for(const [r,depth]of [[rimRadius*.59,.35],[rimRadius-.014,.43]])for(const edge of [-1,1]){const theta=angle+Math.sign(offset)*mix(.005,.19,clamp((r-.045)/(rimRadius-.057),0,1));face.push(side*(tyreWidth*depth+.011),r*Math.sin(theta)+edge*.004*Math.cos(theta),r*Math.cos(theta)-edge*.004*Math.sin(theta));}
@@ -1167,24 +1357,18 @@ export function createProductionCar({ mobile = false, vehicle = 'porsche911gt3rs
         }
       }
     }
-    const discRadius=vehicle==='bmwX3'?(frontAxle?.20:.185):rimRadius*.81,discDepth=vehicle==='bmwX3'?.20:.31;
+    const discRadius=rimRadius*(frontAxle?.795:.75),discDepth=.21;
     const disc=mesh(new THREE.CylinderGeometry(discRadius,discRadius,.014,36),brake,pivot,'brake-rotor');disc.rotation.z=Math.PI/2;disc.position.x=side*tyreWidth*discDepth;
-    const pad=mesh(new THREE.BoxGeometry(.075,.128,.07),caliper,pivot,'fixed-brake-caliper');pad.position.set(side*tyreWidth*.33,.075,-rimRadius*.70);
-    const hubX=side*tyreWidth*.31;
+    const pad=mesh(new THREE.TorusGeometry(discRadius-.024,.036,6,10,1.07),caliper,pivot,'fixed-brake-caliper');
+    pad.rotation.y=side*Math.PI/2;pad.rotation.z=side>0?-.12:Math.PI-1.03;pad.position.x=side*tyreWidth*.27;pad.scale.z=.71;
+    const hubX=side*tyreWidth*.36;
     const hub=mesh(new THREE.CylinderGeometry(.047,.052,.027,20),carbon,spin,'recessed-wheel-hub');hub.rotation.z=Math.PI/2;hub.position.x=hubX;
     const hubRing=mesh(new THREE.TorusGeometry(.047,.004,5,24),polished,spin,'wheel-hub-machining');hubRing.rotation.y=Math.PI/2;hubRing.position.x=hubX+side*.015;
     if(vehicle!=='porsche911gt3rs')for(let i=0;i<5;i++){
       const a=i/5*Math.PI*2,bolt=mesh(new THREE.CylinderGeometry(.007,.007,.012,6),polished,spin,'wheel-lug');bolt.rotation.z=Math.PI/2;bolt.position.set(hubX+side*.015,Math.sin(a)*.029,Math.cos(a)*.029);
     }
-    for(let i=0;i<24;i++){
-      const a=i/24*Math.PI*2,hole=mesh(new THREE.CircleGeometry(.006,5),black,pivot,'drilled-disc');hole.rotation.y=side*Math.PI/2;hole.position.set(side*tyreWidth*(discDepth+.009),Math.sin(a)*rimRadius*.68,Math.cos(a)*rimRadius*.68);
-    }
-    for(let i=0;i<(mobile?20:32);i++){
-      const a=i/(mobile?20:32)*Math.PI*2;
-      for(const x of [-tyreWidth*.24,tyreWidth*.24]){
-        const groove=mesh(new THREE.BoxGeometry(.004,.0015,.042),black,spin,'tread-groove');groove.position.set(x,Math.sin(a)*(radius+.0005),Math.cos(a)*(radius+.0005));groove.rotation.x=-a-Math.PI/2;
-      }
-    }
+    const lock=mesh(new THREE.CylinderGeometry(.024,.026,.018,vehicle==='porsche911gt3rs'?6:16),alloy,spin,'hub-cap');
+    lock.rotation.z=Math.PI/2;lock.position.x=hubX+side*.019;
     batchStatic(spin);batchStatic(pivot);
     wheels.push({pivot,spin,front:frontAxle,radius,spinAngle:0});
   }
@@ -1216,6 +1400,11 @@ export function createProductionCar({ mobile = false, vehicle = 'porsche911gt3rs
     setPaint(color){
       paint.color.set(color);
       const luminance=paint.color.r*.2126+paint.color.g*.7152+paint.color.b*.0722;
+      if(sideInk){
+        alloy.color.set(luminance>.5?'#b01627':'#424a54');
+        sideInk.color.set(luminance>.5?'#a30b22':luminance<.13?'#c7cbcd':'#15191d');
+      }
+      if(racingStripes)racingStripes.color.set(luminance>.5?'#262f39':'#f8f7eb');
       paint.metalness=luminance>.5?.08:.16;paint.roughness=luminance>.5?.30:.27;
       paint.clearcoat=1;paint.clearcoatRoughness=.065;
     },
@@ -1227,7 +1416,7 @@ export function createProductionCar({ mobile = false, vehicle = 'porsche911gt3rs
       for(const wheel of wheels){wheel.pivot.rotation.y=wheel.front?steer:0;wheel.spinAngle=(wheel.spinAngle-speed*step/wheel.radius)%(Math.PI*2);wheel.spin.rotation.x=wheel.spinAngle;}
       pitch=THREE.MathUtils.damp(pitch,clamp(-(Number.isFinite(state.longitudinalAccel)?state.longitudinalAccel:0)*.0035,-.045,.045),7,step);
       roll=THREE.MathUtils.damp(roll,clamp((Number.isFinite(state.lateralAccel)?state.lateralAccel:0)*.0045,-.052,.052),7,step);
-      chassis.rotation.x=pitch;chassis.rotation.z=roll;rearLight.emissiveIntensity=.35+clamp(state.brake||0,0,1)*2.4;
+      chassis.rotation.x=pitch;chassis.rotation.z=roll;rearLight.emissiveIntensity=1.65+clamp(state.brake||0,0,1)*4.4;
     },
     dispose(){
       if(disposed)return;disposed=true;const geometries=new Set();

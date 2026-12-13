@@ -37,6 +37,18 @@ test('asphalt uses real road metres and the selected lane count while preserving
   material.dispose(); maps.forEach(map => map.dispose());
 });
 
+test('only wet asphalt signals a water film to the reflection pass', () => {
+  for(const [wet,expected] of [[undefined,0],[-1,0],[.6,.6],[1.2,1]]){
+    const material=new THREE.MeshStandardMaterial();
+    installAsphaltWear(material,{wet});
+    const shader=compile(material);
+    assert.equal(shader.uniforms.apexWet.value,expected);
+    assert.ok(shader.fragmentShader.indexOf('gl_FragColor.a = 1. - film')>shader.fragmentShader.indexOf('#include <opaque_fragment>'));
+    assert.match(shader.fragmentShader,/if\(apexWet > 0\.\)/);
+    material.dispose();
+  }
+});
+
 test('undivided scenic roads retain racing-line wear and disable traffic-lane compaction', () => {
   for (const id of ['costa', 'alpine', 'canyon', 'grandprix']) {
     const track = TRACKS[id], material = new THREE.MeshStandardMaterial();

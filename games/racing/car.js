@@ -2,7 +2,8 @@ import * as THREE from './vendor/three.module.js';
 import { GLTFLoader } from './vendor/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from './vendor/addons/loaders/DRACOLoader.js';
 import { createExtraCar } from './cars-extra.js?v=city-drive-17';
-import { createProductionCar } from './cars-production.js?v=city-drive-17';
+import { createProductionCar } from './cars-production.js?v=apex-18';
+import { finishVehicle } from './vehicle-finishes.js?v=apex-18';
 
 const asset = name => new URL(`./assets/${name}`, import.meta.url).href;
 const clamp = THREE.MathUtils.clamp;
@@ -11,7 +12,7 @@ const clamp = THREE.MathUtils.clamp;
 export async function createCar({ renderer, mobile = false, vehicle = 'ferrari458' } = {}) {
   if (vehicle !== 'ferrari458') {
     if (vehicle === 'conceptGT' || vehicle === 'apexR') return createExtraCar({ renderer, mobile, vehicle });
-    return createProductionCar({ mobile, vehicle });
+    return finishVehicle(createProductionCar({ mobile, vehicle }));
   }
   const decoder = new DRACOLoader();
   decoder.setDecoderPath(new URL('./vendor/draco/', import.meta.url).href);
@@ -82,22 +83,28 @@ export async function createCar({ renderer, mobile = false, vehicle = 'ferrari45
   const grain = grainTexture(64);
   const carbon = grainTexture(64, true);
   const paint = material(THREE.MeshPhysicalMaterial, {
-    color: '#cf382b', metalness: 0.16, roughness: 0.27,
+    name: 'body-paint', color: '#cf382b', metalness: 0.16, roughness: 0.27,
     clearcoat: 1, clearcoatRoughness: 0.065, ior: 1.5,
     envMapIntensity: 1.16, bumpMap: grain, bumpScale: 0.00035,
   });
   const satinMetal = material(THREE.MeshStandardMaterial, {
-    color: '#a8aaa9', metalness: 1, roughness: 0.25, envMapIntensity: 1,
+    color: '#75787c', metalness: .94, roughness: 0.29, envMapIntensity: .66,
+  });
+  const rotor = material(THREE.MeshStandardMaterial, {
+    name: '458-brake-steel', color: '#535556', metalness: .71, roughness: .49, envMapIntensity: .47,
   });
   const brightMetal = material(THREE.MeshStandardMaterial, {
-    color: '#ced3d4', metalness: 1, roughness: 0.16, envMapIntensity: 1.15,
+    color: '#bcc2c6', metalness: 1, roughness: 0.19, envMapIntensity: .82,
   });
   const darkMetal = material(THREE.MeshStandardMaterial, {
     color: '#292e31', metalness: 0.85, roughness: 0.28,
   });
   const rubber = material(THREE.MeshStandardMaterial, {
-    color: '#131515', metalness: 0, roughness: 0.84,
+    name: 'tyre', color: '#131515', metalness: 0, roughness: 0.84,
     bumpMap: grain, bumpScale: 0.013,
+  });
+  const grille = material(THREE.MeshStandardMaterial, {
+    name: 'cooling-mesh', color: '#23282b', metalness: .44, roughness: .58,
   });
   const plastic = material(THREE.MeshStandardMaterial, {
     color: '#1c2021', metalness: 0.05, roughness: 0.55,
@@ -115,8 +122,8 @@ export async function createCar({ renderer, mobile = false, vehicle = 'ferrari45
     clearcoat: 0.5, clearcoatRoughness: 0.28,
   });
   const glass = material(THREE.MeshPhysicalMaterial, {
-    color: '#657a83', metalness: 0, roughness: 0.055,
-    transparent: true, opacity: mobile ? 0.37 : 0.57,
+    name: 'windscreen', color: '#14202a', metalness: 0, roughness: 0.055,
+    transparent: true, opacity: .64,
     transmission: 0, thickness: 0,
     ior: 1.52, clearcoat: 0.4, clearcoatRoughness: 0.025,
     envMapIntensity: 1.15, depthWrite: false,
@@ -124,11 +131,11 @@ export async function createCar({ renderer, mobile = false, vehicle = 'ferrari45
   const rearLights = material(THREE.MeshPhysicalMaterial, {
     color: '#8b0905', metalness: 0.14, roughness: 0.22,
     clearcoat: 1, clearcoatRoughness: 0.1,
-    emissive: '#f42b15', emissiveIntensity: 0.24,
+    emissive: '#ff1005', emissiveIntensity: .74,
   });
   const frontLights = material(THREE.MeshPhysicalMaterial, {
     color: '#d9e4e5', metalness: 0.35, roughness: 0.16,
-    emissive: '#c5dae9', emissiveIntensity: 0.18, clearcoat: 1,
+    emissive: '#c5dae9', emissiveIntensity: 1.2, clearcoat: 1,
   });
   const yellow = material(THREE.MeshStandardMaterial, {
     color: '#e5b629', metalness: 0.35, roughness: 0.32,
@@ -136,7 +143,7 @@ export async function createCar({ renderer, mobile = false, vehicle = 'ferrari45
   const materialByName = {
     Body_Color: paint, Glass_Gray: glass, Taillight_Glass: rearLights,
     Projector_Glass: frontLights, Turn_Signal_LED: frontLights,
-    Tires: rubber, metal_gray: satinMetal, metal_chrome: brightMetal,
+    Tires: plastic, metal_gray: satinMetal, metal_chrome: brightMetal,
     Carbon_Fiber: carbonMaterial, plastic_gray: plastic,
     Leather: leather, Leather_red: seatLeather,
     Interior_dark: plastic, Interior_light: leather, Carpet: leather,
@@ -150,9 +157,10 @@ export async function createCar({ renderer, mobile = false, vehicle = 'ferrari45
     const transparent = (Array.isArray(node.material) ? node.material : [node.material]).some(m => m.transparent);
     node.castShadow = !transparent && (!mobile || /body|tire|wheel|rim/.test(node.name));
     node.receiveShadow = !transparent;
-    if (/^brake(?:_\d+)?$/.test(node.name)) {
-      node.material = satinMetal;
-    }
+    // The source assigns the same rubber material to wipers and grilles.
+    if (/^tire(?:_\d+)?$/.test(node.name)) node.material = rubber;
+    if (node.name === 'grills') node.material = grille;
+    if (/^brake(?:_\d+)?$/.test(node.name)) node.material = rotor;
     triangleCount += (node.geometry.index?.count || node.geometry.attributes.position.count) / 3;
   });
   originalMaterials.forEach(m => m.dispose());
@@ -226,7 +234,7 @@ export async function createCar({ renderer, mobile = false, vehicle = 'ferrari45
     wheelbase: 2.65, wheelRadius: 0.358,
   };
 
-  return {
+  return finishVehicle({
     group,
     dimensions: { length: 4.53, width: 2.25, height: 1.21, wheelbase: 2.65 },
     setPaint(color) {
@@ -255,7 +263,7 @@ export async function createCar({ renderer, mobile = false, vehicle = 'ferrari45
       roll = THREE.MathUtils.damp(roll, clamp(lateral * 0.0045, -0.052, 0.052), 7, step);
       chassis.rotation.x = pitch;
       chassis.rotation.z = roll;
-      rearLights.emissiveIntensity = 0.24 + clamp(state.brake || 0, 0, 1) * 2.3;
+      rearLights.emissiveIntensity = .74 + clamp(state.brake || 0, 0, 1) * 3.2;
     },
     dispose() {
       if (disposed) return;
@@ -266,5 +274,5 @@ export async function createCar({ renderer, mobile = false, vehicle = 'ferrari45
       materials.forEach(m => m.dispose());
       textures.forEach(t => t.dispose());
     },
-  };
+  });
 }

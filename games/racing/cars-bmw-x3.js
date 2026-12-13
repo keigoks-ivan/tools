@@ -211,11 +211,11 @@ export function createBMWX3({ mobile=false, inspectParts=false }={}) {
   const chassis=new THREE.Group();chassis.name='suspension-response';chassis.position.y=baseY;group.add(chassis);
   const resources={geometries:new Set(),materials:new Set(),textures:new Set()}, wheels=[];
   const material=(name,Type,values)=>{const m=new Type(values);m.name=name;resources.materials.add(m);return m;};
-  const paint=material('body-paint',THREE.MeshPhysicalMaterial,{color:'#c7cac8',metalness:.10,roughness:.28,clearcoat:1,clearcoatRoughness:.055});
+  const paint=material('body-paint',THREE.MeshPhysicalMaterial,{color:'#e5dfce',metalness:.10,roughness:.28,clearcoat:1,clearcoatRoughness:.055});
   const black=material('gloss-black-trim',THREE.MeshPhysicalMaterial,{color:'#101317',roughness:.21,metalness:.14,clearcoat:.7,clearcoatRoughness:.10});
   const dark=material('recessed-air-intake',THREE.MeshStandardMaterial,{color:'#090b0d',roughness:.85,metalness:.04});
   const rubber=material('tyre',THREE.MeshStandardMaterial,{color:'#131618',roughness:.96});
-  const alloy=material('forged-alloy',THREE.MeshStandardMaterial,{color:'#242b31',metalness:.83,roughness:.24});
+  const alloy=material('forged-alloy',THREE.MeshStandardMaterial,{color:'#242b31',metalness:.83,roughness:.24,side:THREE.DoubleSide});
   const machined=material('1037m-machined-face',THREE.MeshStandardMaterial,{color:'#9babb4',metalness:.86,roughness:.20});
   const discMetal=material('ventilated-brake-steel',THREE.MeshStandardMaterial,{color:'#474c50',metalness:.72,roughness:.42});
   const lens=material('front-smoked-lens',THREE.MeshPhysicalMaterial,{color:'#121b24',metalness:.04,roughness:.09,clearcoat:1,clearcoatRoughness:.035});
@@ -223,7 +223,7 @@ export function createBMWX3({ mobile=false, inspectParts=false }={}) {
   const rearGlass=material('privacy-glass',THREE.MeshPhysicalMaterial,{color:'#101b24',roughness:.07,metalness:0,clearcoat:1,clearcoatRoughness:.025,side:THREE.DoubleSide,envMapIntensity:1.15});
   const tailLens=material('moulded-red-tail-lens',THREE.MeshPhysicalMaterial,{color:'#401017',roughness:.14,metalness:.02,clearcoat:1,clearcoatRoughness:.035});
   const whiteLED=material('led-headlamp',THREE.MeshStandardMaterial,{color:'#f2f4ee',emissive:'#dcefff',emissiveIntensity:1.3,roughness:.28});
-  const redLED=material('led-brakelamp',THREE.MeshStandardMaterial,{color:'#b60e1b',emissive:'#ea1420',emissiveIntensity:.5,roughness:.26});
+  const redLED=material('led-brakelamp',THREE.MeshStandardMaterial,{color:'#b60e1b',emissive:'#ff0d03',emissiveIntensity:1.45,roughness:.21});
   const caliper=material('m-sport-red-caliper',THREE.MeshStandardMaterial,{color:'#b51421',metalness:.35,roughness:.33});
   const plate=material('apex-plate',THREE.MeshStandardMaterial,{color:'#ebe9dc',roughness:.66});
   const blue=material('roundel-blue',THREE.MeshStandardMaterial,{color:'#258bcd',metalness:.2,roughness:.3});
@@ -295,7 +295,7 @@ export function createBMWX3({ mobile=false, inspectParts=false }={}) {
       const handle=box(.019,.032,.163,paint,x,y,z,'g45-sculpted-door-handle');handle.rotation.x=.016;
       box(.008,.011,.142,dark,x-side*.004,y-.018,z+.007,'g45-handle-recess');
     }
-    const sill=[];for(let j=0;j<=40;j++){const z=mix(-.935,1.045,j/40);sill.push([side*(sideX(z,.332)+.003),.332,z]);}line(sill,.009,paint,'g45-body-colour-rocker');
+    const sill=[];for(let j=0;j<=40;j++){const z=mix(-.935,1.045,j/40);sill.push([side*(sideX(z,.332)+.003),.332,z]);}line(sill,.014,black,'g45-gloss-black-rocker');
     const mirrorPosition=[side*.955,1.262,.780];
     line([[side*.807,1.243,.806],[side*.923,1.250,.795]],.023,black,'g45-mirror-stem');
     const mirror=mesh(new THREE.SphereGeometry(1,mobile?12:24,mobile?8:14),black,chassis,'g45-mirror-cap');mirror.scale.set(.148,.079,.116);mirror.position.copy(V(...mirrorPosition));mirror.rotation.y=side*.17;
@@ -347,7 +347,8 @@ export function createBMWX3({ mobile=false, inspectParts=false }={}) {
     for(const shape of ledShapes)surface(rounded(shape,.003,2).map(([x,y])=>[side*x,y]),redLED,(x,y)=>rearPoint(x,y,.017),'g45-opposed-L-thick-light-guide',[],rearDir,.033);
     surface([[.791,1.113],[.905,1.112],[.905,1.131],[.791,1.131]].map(([x,y])=>[side*x,y]),machined,(x,y)=>rearPoint(x,y,.019),'g45-tail-clear-reverse-chamber',[],rearDir,.040);
     surface(reflector.map(([x,y])=>[side*x,y]),dark,(x,y)=>rearPoint(x,y,-.008),'g45-vertical-reflector-recess',[],rearDir);
-    surface([[.842,.588],[.857,.598],[.870,.873],[.850,.903],[.832,.861]].map(([x,y])=>[side*x,y]),tailLens,(x,y)=>rearPoint(x,y,.004),'g45-bumper-red-reflector',[],rearDir);
+    surface([[.813,.582],[.885,.608],[.883,.864],[.851,.921],[.819,.865]].map(([x,y])=>[side*x,y]),black,(x,y)=>rearPoint(x,y,.002),'g45-vertical-vent',[],rearDir);
+    surface([[.823,.596],[.837,.602],[.850,.876],[.842,.889],[.830,.855]].map(([x,y])=>[side*x,y]),tailLens,(x,y)=>rearPoint(x,y,.006),'g45-bumper-red-reflector',[],rearDir);
     for(const x of[.562,.706]){
       const outlet=mesh(new THREE.CylinderGeometry(.047,.049,.110,mobile?20:28,1,true),alloy,chassis,'g45-black-quad-exhaust-tip');outlet.rotation.x=Math.PI/2;outlet.position.copy(V(side*x,.383,-2.315));
       const interior=mesh(new THREE.CircleGeometry(.042,mobile?20:28),dark,chassis,'g45-exhaust-dark-bore');interior.rotation.y=Math.PI;interior.position.copy(V(side*x,.383,-2.379));
@@ -424,7 +425,8 @@ export function createBMWX3({ mobile=false, inspectParts=false }={}) {
     const outer=side*w*.482;
     const ring=mesh(new THREE.TorusGeometry(gear.rimRadius-.008,.008,6,radial),alloy,spin,'g45-forged-rim-lip');ring.rotation.y=Math.PI/2;ring.position.x=outer;
     const disc=mesh(new THREE.CylinderGeometry(.222,.222,.015,radial,1),discMetal,pivot,'g45-brake-disc');disc.rotation.z=Math.PI/2;disc.position.x=side*w*.23;
-    const brake=mesh(new THREE.BoxGeometry(.055,.119,.068),caliper,pivot,'g45-fixed-red-brake-caliper');brake.position.set(side*w*.28,.137,-.113);
+    const brake=mesh(new THREE.TorusGeometry(.185,.036,6,9,1.02),caliper,pivot,'g45-fixed-red-brake-caliper');
+    brake.rotation.y=side*Math.PI/2;brake.rotation.z=side>0?.22:Math.PI-1.24;brake.position.x=side*w*.28;brake.scale.z=.72;
     for(let i=0;i<5;i++)for(const branch of[-1,1]){
       const a=i/5*Math.PI*2,innerA=a+branch*.021,outerA=a+branch*.17;
       const point=(radius,angle,tangential)=>[Math.sin(angle)*radius+Math.cos(angle)*tangential,Math.cos(angle)*radius-Math.sin(angle)*tangential];
@@ -473,7 +475,7 @@ export function createBMWX3({ mobile=false, inspectParts=false }={}) {
       steer=THREE.MathUtils.damp(steer,target,13,step);const speed=value(state.speed)*(state.reverse?-1:1);
       for(const wheel of wheels){wheel.pivot.rotation.y=wheel.front?steer:0;wheel.angle=(wheel.angle-speed*step/wheel.radius)%(Math.PI*2);wheel.spin.rotation.x=wheel.angle;}
       pitch=THREE.MathUtils.damp(pitch,clamp(-value(state.longitudinalAccel)*.0035,-.045,.045),7,step);roll=THREE.MathUtils.damp(roll,clamp(value(state.lateralAccel)*.0045,-.052,.052),7,step);chassis.rotation.x=pitch;chassis.rotation.z=roll;
-      redLED.emissiveIntensity=.50+clamp(value(state.brake),0,1)*2.4;
+      redLED.emissiveIntensity=1.45+clamp(value(state.brake),0,1)*4.4;
     },
     dispose(){if(disposed)return;disposed=true;for(const geometry of resources.geometries)geometry.dispose();for(const mat of resources.materials)mat.dispose();for(const texture of resources.textures)texture.dispose();},
   };

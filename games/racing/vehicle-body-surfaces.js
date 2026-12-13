@@ -25,7 +25,20 @@ export function loftGeometry(columns, rows, project, direction, baseY=.46, inclu
 export function projectedNormals(geometry, parameters, project, direction) {
   const normals=[];
   for(const [u,v]of parameters){const n=surfaceNormal(project,u,v,direction);normals.push(n.x,n.y,n.z);}
-  geometry.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));return geometry;
+  geometry.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));
+  // Mirroring or projecting a flat outline can reverse its triangles. Three
+  // flips back-face normals even on double-sided materials, reflecting the
+  // sky in downward-facing bumper inserts if the winding is left unchanged.
+  const index=geometry.index,position=geometry.attributes.position;
+  const a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3();
+  if(index)for(let i=0;i<index.count;i+=3){
+    const ia=index.getX(i),ib=index.getX(i+1),ic=index.getX(i+2);
+    a.fromBufferAttribute(position,ia);b.fromBufferAttribute(position,ib);c.fromBufferAttribute(position,ic);
+    if(b.sub(a).cross(c.sub(a)).dot(direction)<0){
+      index.setX(i+1,ic);index.setX(i+2,ib);
+    }
+  }
+  return geometry;
 }
 
 export function weldSurfaceNormals(geometry, tolerance=.00001) {

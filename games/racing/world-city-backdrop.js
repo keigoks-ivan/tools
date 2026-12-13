@@ -70,15 +70,16 @@ export async function createCityBackdrop({ city, scene, mobile = false, season, 
     const width = texture.image?.width, height = texture.image?.height;
     if (!(width > 0 && height > 0 && width <= 2048 && height <= 1600)) throw new RangeError('City photo exceeded its decoded texture budget');
     texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = mobile ? 2 : 4;
-    const photoMaterial = new THREE.MeshBasicMaterial({ map: texture, transparent: true, opacity: season?.sky === 'cloudy' ? .78 : .90, depthWrite: false, fog: true, color: season?.sky === 'cloudy' ? '#d1dbe0' : '#eef0e9' });
+    const photoMaterial = new THREE.MeshBasicMaterial({ map: texture, transparent: true, opacity: season?.sky === 'cloudy' ? .84 : .94, depthWrite: false, fog: true, color: season?.sky === 'cloudy' ? '#e2ebf1' : '#fffdf8' });
     photoMaterial.onBeforeCompile = shader => {
-      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 cityHorizonUv;').replace('#include <uv_vertex>', '#include <uv_vertex>\ncityHorizonUv = uv;');
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 cityHorizonUv;').replace('#include <uv_vertex>', '#include <uv_vertex>\ncityHorizonUv = uv;')
+        .replace('#include <fog_vertex>', '#include <fog_vertex>\n#ifdef USE_FOG\n vFogDepth *= .7;\n#endif');
       shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 cityHorizonUv;').replace('#include <alphamap_fragment>', `#include <alphamap_fragment>
         diffuseColor.a *= smoothstep(0., .085, cityHorizonUv.x) * smoothstep(0., .085, 1. - cityHorizonUv.x);
         diffuseColor.a *= smoothstep(0., .12, cityHorizonUv.y) * (1. - smoothstep(.68, .98, cityHorizonUv.y));
       `);
     };
-    photoMaterial.customProgramCacheKey = () => 'city-photographic-horizon-v1'; materials.add(photoMaterial);
+    photoMaterial.customProgramCacheKey = () => 'city-photographic-horizon-v2'; materials.add(photoMaterial);
     const photo = photoGeometry(profile, width / height, mobile); geometry.add(photo);
     const mesh = new THREE.Mesh(photo, photoMaterial); mesh.name = `${city} licensed real photograph`; mesh.renderOrder = -1; group.add(mesh); mode = 'licensed-photograph';
   } catch (error) {

@@ -1,11 +1,13 @@
 import * as THREE from 'three';
-import { createRenderPipeline } from './render-pipeline.js?v=city-drive-17';
+import { createRenderPipeline } from './render-pipeline.js?v=apex-18';
 import { TRACK, TRACKS } from './track.mjs?v=city-drive-17';
 import { VEHICLES } from './vehicles.mjs?v=city-drive-17';
 import { readLapRecord, writeLapRecord, lapRecordTrackId } from './records.mjs?v=city-drive-17';
 import { createDrivingState, resetDriving, stepDriving } from './physics.mjs?v=city-drive-17';
-import { createCar } from './car.js?v=city-drive-17';
-import { createWorld } from './world.js?v=city-drive-17';
+import { createCar } from './car.js?v=apex-18';
+import { createWorld } from './world.js?v=apex-19';
+import { createRace, stepRace, standings } from './race.mjs?v=apex-19';
+import { createProductionCar } from './cars-production.js?v=apex-18';
 import { installTouchControls } from './touch-controls.mjs?v=city-drive-17';
 import { createTiltSteering } from './tilt-steering.mjs?v=city-drive-17';
 import { createRacingAudio } from './audio.mjs?v=city-drive-17';
@@ -16,15 +18,19 @@ import { roadPose } from './road-pose.mjs?v=city-drive-17';
 const $ = id => document.getElementById(id);
 const clamp = THREE.MathUtils.clamp;
 const mobile = matchMedia('(pointer: coarse), (max-height:540px) and (max-width:1100px)').matches || innerWidth < 760;
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let orbit = -.87, elevation = .18, orbitDrag = null;
 let track = TRACKS.taipei || TRACK, vehicle = VEHICLES.porsche911gt3rs || VEHICLES.ferrari458;
 let seasonId = '', season = defaultSeason(track), drivingVehicle = vehicle;
 const state = createDrivingState(track);
+let race = null, opponentModels = [];
 const held = new Set(), touches = { steer: 0, throttle: 0, brake: 0, handbrake: 0 };
-const paints = { ivory: '#d9d6c6', graphite: '#465051', red: '#c93324' };
+const paints = { ivory: '#ebece9', graphite: '#4c555e', red: '#e32112', blue: '#1456c4', yellow: '#ffb00a', green: '#146155' };
 let renderer, renderPipeline, world, camera, cockpit, car, ghost, touchControls, tilt;
 let active = false, paused = false, ready = false, view = 0, elapsed = 0, last = 0, accumulator = 0, lastHUD = 0;
 let sound = true, musicVolume = .55, effectsVolume = .8, audio, toastTimer, lastPadButtons = [], averageFrame = 16, quality = 'medium';
-let lapSamples = [], bestGhost = [], ghostCursor = 0, lastSample = 0, bestStored = null, paint = 'red';
+let lapSamples = [], bestGhost = [], ghostCursor = 0, lastSample = 0, bestStored = null, paint = 'signature';
+const lastCarPosition = new THREE.Vector3(), cameraShift = new THREE.Vector3();
 const cameraPosition = new THREE.Vector3(), cameraTarget = new THREE.Vector3();
 const forward = new THREE.Vector3(), right = new THREE.Vector3(), desiredPosition = new THREE.Vector3(), desiredTarget = new THREE.Vector3();
 try {
@@ -32,7 +38,9 @@ try {
   if (TRACKS[settings.track]) track = TRACKS[settings.track];
   if (VEHICLES[settings.vehicle]) vehicle = VEHICLES[settings.vehicle];
   if (typeof settings.season === 'string') seasonId = settings.season;
-  if (paints[settings.paint]) paint = settings.paint;
+  if (['easy','normal','hard'].includes(settings.mode)) $('race-mode').value = settings.mode;
+  if ([1,2,3].includes(settings.laps)) $('race-laps').value = settings.laps;
+  if (Object.hasOwn(paints, settings.paint)) paint = settings.paint;
   if (['auto', 'high', 'medium', 'low'].includes(settings.quality)) $('quality').value = settings.quality;
   if (typeof settings.assist === 'boolean') $('assist').checked = settings.assist;
   if (typeof settings.sound === 'boolean') sound = settings.sound;
@@ -63,7 +71,12 @@ function clearInput() {
   $('tilt-wheel').style.transform = 'rotate(0deg)';
 }
 function saveSettings() {
-  try { localStorage.setItem('apex.settings.v1', JSON.stringify({ paint, quality: $('quality').value, assist: $('assist').checked, track: track.id, vehicle: vehicle.id, season: season.id, sound, musicVolume, effectsVolume })); } catch {}
+  try { localStorage.setItem('apex.settings.v1', JSON.stringify({ paint, quality: $('quality').value, assist: $('assist').checked, track: track.id, vehicle: vehicle.id, season: season.id, sound, musicVolume, effectsVolume, mode: $('race-mode').value, laps: Number($('race-laps').value) })); } catch {}
+}
+function racing() { return $('race-mode').value !== 'solo'; }
+function startLabel() {
+  if (racing()) return active ? '繼續比賽' : '開始比賽 · 5 車';
+  return active ? '繼續駕駛' : '開始駕駛';
 }
 function updateSelectionUI() {
   $('track-select').value = track.id; $('car-select').value = vehicle.id;
@@ -74,9 +87,14 @@ function updateSelectionUI() {
   $('season-select').value = season.id; $('season-description').textContent = season.description;
   $('track-name').textContent = track.name; $('track-label').textContent = track.label;
   $('track-description').textContent = `${(track.length / 1000).toFixed(2)} km · ${track.description}`;
-  $('car-name').textContent = vehicle.name; $('car-description').textContent = vehicle.description;
-  $('session-label').textContent = `${track.name} · ${season.label} · TIME ATTACK`;
-  $('scene-track-name').textContent = track.name; $('scene-track-label').textContent = `${track.label} / ${season.label} / 計時練習`;
+  const cars = $('car-select');
+  $('car-index').textContent = String(cars.selectedIndex + 1).padStart(2, '0') + ' / ' + cars.length;
+  $('car-name').textContent = vehicle.shortName;
+  $('car-name').classList.toggle('long-name', vehicle.shortName.length > 12);
+  $('car-description').textContent = vehicle.description;
+  $('race-quick').hidden = racing(); $('race-laps').disabled = !ready || !racing();
+  $('session-label').textContent = `${track.name} · ${season.label} · ${racing() ? 'GRID RACE' : 'TIME ATTACK'}`;
+  $('scene-track-name').textContent = track.name; $('scene-track-label').textContent = `${track.label} / ${season.label} / ${racing() ? '電腦競賽' : '計時練習'}`;
   $('map-label').textContent = `${track.name} / ${track.label}`;
   $('track-map').setAttribute('aria-label', `${track.label}地圖與車輛位置`);
   renderer?.domElement.setAttribute('aria-label', `${track.label}即時 3D 畫面`);
@@ -85,7 +103,7 @@ function prepareSelectionUI() {
   for (const [id, items] of [['track-select', TRACKS], ['car-select', VEHICLES]]) {
     $(id).replaceChildren(...Object.values(items).map(item => {
       const option = document.createElement('option'); option.value = item.id;
-      option.textContent = item.label ? `${item.name} · ${item.label}` : item.name;
+      option.textContent = item.label || item.name;
       return option;
     }));
   }
@@ -103,8 +121,10 @@ function prepareSelectionUI() {
   production.append(heading, text, sources); credits.replaceChildren(production);
 }
 function setSelectionLoading(loading) {
+  $('previous-car').disabled = $('next-car').disabled = loading;
+  $('race-mode').disabled = $('race-quick').disabled = loading; $('race-laps').disabled = loading || !racing();
   ready = !loading; $('track-select').disabled = $('car-select').disabled = $('season-select').disabled = $('start-button').disabled = loading;
-  $('loading').hidden = !loading; $('start-label').textContent = loading ? '正在準備…' : active ? '繼續駕駛' : '開始駕駛';
+  $('loading').hidden = !loading; $('start-label').textContent = loading ? '正在準備…' : startLabel();
 }
 function clearGhost() {
   if (!ghost) return;
@@ -112,12 +132,20 @@ function clearGhost() {
   const materials = new Set(); ghost.traverse(node => { if (node.isMesh) materials.add(node.material); });
   materials.forEach(material => material.dispose()); ghost = null;
 }
+function applyPaint() {
+  const color = paints[paint] || car.signaturePaint;
+  car.setPaint(color); cockpit.setPaint(color);
+  document.querySelectorAll('[data-paint]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.paint === paint)));
+}
 function setCarCityReflections() {
+  car.setWetness(season.wet * (1 - season.snow));
   car.group.traverse(node => {
     for (const mat of Array.isArray(node.material) ? node.material : [node.material]) {
-      if (!mat?.isMeshPhysicalMaterial || !mat.clearcoat) continue;
+      if (!mat?.isMeshPhysicalMaterial || !mat.clearcoat || mat.emissiveIntensity > 1) continue;
       mat.userData.skyEnvMapIntensity ??= mat.envMapIntensity;
-      mat.envMap = world.reflections || null; mat.envMapIntensity = world.reflections ? .85 : mat.userData.skyEnvMapIntensity; mat.needsUpdate = true;
+      mat.envMap = world.reflections || null;
+      mat.envMapIntensity = world.reflections ? (mat.name === 'body-paint' ? 1.38 : .88) : mat.userData.skyEnvMapIntensity;
+      mat.needsUpdate = true;
     }
   });
 }
@@ -139,10 +167,10 @@ async function changeSelection() {
     updateSelectionUI(); setSelectionLoading(false); toast('賽道或車輛載入失敗，請再選一次。'); return;
   }
   const previousWorld = world, previousCar = car;
-  clearGhost(); previousWorld.scene.remove(previousCar.group);
+  clearRace(); clearGhost(); previousWorld.scene.remove(previousCar.group);
   world = results[0].value; car = results[1].value; track = nextTrack; vehicle = nextVehicle;
   season = nextSeason; drivingVehicle = { ...vehicle, grip: vehicle.grip * season.grip };
-  world.scene.add(car.group, camera); car.setPaint(paints[paint]); cockpit?.setPaint(paints[paint]);
+  world.scene.add(car.group, camera); applyPaint();
   setCarCityReflections();
   if (previousWorld !== world) previousWorld.dispose();
   if (previousCar !== car) previousCar.dispose();
@@ -152,7 +180,6 @@ async function changeSelection() {
   $('menu').hidden = false; $('hud').hidden = $('touch-controls').hidden = true; document.body.classList.remove('is-driving');
   updateSelectionUI(); configureQuality(); updateCamera(1, true); world.update(state, elapsed, camera, vehicle); updateHUD();
   setPaused(false); setSelectionLoading(false); saveSettings();
-  toast(`${track.label} · ${season.label} · ${vehicle.name} 已準備好。`);
 }
 function softwareRenderer() {
   try { const gl = renderer.getContext(), extension = gl.getExtension('WEBGL_debug_renderer_info'); return !!extension && /swiftshader|llvmpipe|software/i.test(gl.getParameter(extension.UNMASKED_RENDERER_WEBGL)); } catch { return false; }
@@ -171,6 +198,7 @@ function resize() {
 }
 function setPaused(next) {
   paused = !!next; clearInput(); accumulator = 0;
+  $('race-restart').hidden = !race;
   $('pause-overlay').hidden = !active || !paused || !$('menu').hidden || [...document.querySelectorAll('dialog')].some(d => d.open);
   $('pause-button').setAttribute('aria-pressed', String(paused));
   updateAudio();
@@ -179,28 +207,87 @@ function showMenu() {
   if (!ready) return;
   setPaused(true); $('menu').hidden = false; $('hud').hidden = true; $('touch-controls').hidden = true;
   document.body.classList.remove('is-driving'); $('pause-overlay').hidden = true;
-  $('start-label').textContent = active ? '繼續駕駛' : '開始駕駛';
+  $('start-label').textContent = startLabel();
+  updateCamera(1, true);
+}
+function clearRace() {
+  for (const model of opponentModels) { model.group.removeFromParent(); model.dispose(); }
+  opponentModels = []; race = null;
+  $('race-signal').hidden = true; $('hud').classList.remove('racing');
+}
+function changeMode() {
+  if (!ready) return;
+  active = false; clearRace(); clearInput(); resetDriving(state, track);
+  state.rpm = vehicle.idle; state.bestLap = bestStored;
+  updateSelectionUI(); $('start-label').textContent = startLabel(); saveSettings();
+}
+function startRace() {
+  race = createRace(track, state, vehicle, $('race-mode').value, Number($('race-laps').value), season.grip);
+  if (!opponentModels.length) opponentModels = race.rivals.map(driver => {
+    const model = createProductionCar({ mobile: true, vehicle: driver.id });
+    model.setPaint(driver.color);
+    model.group.traverse(node => {
+      if (!node.isMesh) return;
+      if (node.material.name === 'body-paint' && world.reflections) node.material.envMap = world.reflections;
+      if (mobile) node.castShadow = false;
+    });
+    world.scene.add(model.group); return model;
+  });
+  $('hud').classList.add('racing');
+  $('toast').hidden = true;
+}
+function updateOpponents(dt) {
+  const signal = $('race-signal');
+  signal.hidden = race.time > 1 || paused;
+  if (!signal.hidden) {
+    signal.textContent = race.countdown > 0 ? Math.ceil(race.countdown) : 'GO';
+    signal.classList.toggle('go', race.countdown <= 0);
+  }
+  opponentModels.forEach((model, i) => {
+    const p = race.rivals[i], dx = p.x - state.x, dz = p.z - state.z;
+    const behind = dx * Math.sin(state.heading) + dz * Math.cos(state.heading);
+    const obstruction = view === 0 && behind < -2 && Math.abs(dx * Math.cos(state.heading) - dz * Math.sin(state.heading)) < 1.35;
+    model.group.visible = $('menu').hidden && !obstruction && Math.hypot(dx,dz) < (mobile ? 145 : 245) && p.distance < race.target + 65;
+    if (!model.group.visible) return;
+    const pose = roadPose(p.heading, p.roadHeading, p.roadSlope);
+    model.group.position.set(p.x, p.y + .04, p.z); model.group.rotation.set(pose.pitch, p.heading, pose.roll, 'YXZ');
+    model.update(p, dt);
+  });
 }
 function startDriving(restart = false) {
   if (!ready) return;
   unlockAudio();
   if (!active || restart) {
     resetDriving(state, track); state.rpm = vehicle.idle; state.bestLap = bestStored; lapSamples = [[0, state.x, state.y, state.z, state.heading, state.s]]; lastSample = 0; ghostCursor = 0;
+    if (racing()) startRace();
   }
   active = true; $('menu').hidden = true; $('hud').hidden = false; $('touch-controls').hidden = false;
   document.body.classList.add('is-driving'); setPaused(false);
   [...document.querySelectorAll('dialog')].forEach(d => { if (d.open) d.close(); });
   cameraPosition.copy(desiredPosition); updateCamera(1, true); $('start-button').blur();
+  updateHUD();
+  if (race) return;
   toast(tilt?.enabled ? '傾斜手機轉向；手煞車甩尾，停下後持續按煞車可倒車。' : mobile ? '按手煞車甩尾；停下後持續按煞車可倒車。' : 'Space 手煞車甩尾；停下後持續按 S／↓ 可倒車。');
 }
 function resetOnTrack() {
-  if (!active) return;
+  if (!active || paused) return;
+  if (race) {
+    if (race.countdown > 0) return;
+    const p = track.sample(state.s);
+    const offset = clamp(state.offset, -track.width * .3, track.width * .3);
+    state.x = state._lastX = p.x + p.nx * offset; state.z = state._lastZ = p.z + p.nz * offset;
+    state.heading = state.roadHeading = p.heading; state.offset = offset;
+    state.vx = state.vz = state.speed = state.yawRate = state.steering = state._lastSpeed = 0;
+    state.reverse = false; state.gear = 1; clearInput(); updateCamera(1, true);
+    return;
+  }
   const best = state.bestLap, previousLap = state.lap;
   resetDriving(state, track); state.rpm = vehicle.idle; state.bestLap = best; state.lap = previousLap; state.invalidLap = true;
   lapSamples = [[0, state.x, state.y, state.z, state.heading, state.s]]; lastSample = 0; ghostCursor = 0; clearInput(); updateCamera(1, true);
   toast('已回到起點；這一圈不計入最佳圈速。');
 }
 function cycleCamera() {
+  if (!$('menu').hidden) { orbit += Math.PI / 2; updateCamera(1, true); return; }
   view = (view + 1) % 4;
   $('camera-button').setAttribute('aria-label', ['追車視角', '引擎蓋視角', '高位追車視角', '駕駛艙視角'][view]);
   toast(['追車視角', '引擎蓋視角', '高位追車視角', '駕駛艙視角'][view]); updateCamera(1, true);
@@ -214,15 +301,22 @@ function closeDialog(id) {
 function updateCamera(dt, snap = false) {
   if (!camera || !car) return;
   const grade = roadPose(state.heading, state.roadHeading, state.roadSlope).grade;
-  forward.set(Math.sin(state.heading), (view === 1 || view === 3) ? grade : 0, Math.cos(state.heading)); right.set(forward.z, 0, -forward.x);
   const menuOpen = !$('menu').hidden;
+  forward.set(Math.sin(state.heading), !menuOpen && (view === 1 || view === 3) ? grade : 0, Math.cos(state.heading)); right.set(forward.z, 0, -forward.x);
+  let menuFov;
   if (menuOpen) {
-    const phase = Math.sin(elapsed * .13) * .08;
-    const city = !['costa', 'alpine', 'canyon', 'grandprix'].includes(track.id);
-    const outsideVista = ['sydney', 'goldcoast', 'vancouver', 'nice'].includes(track.id);
-    desiredPosition.set(state.x, state.y + (city ? 2.3 : 1.9), state.z).addScaledVector(right, (city && !outsideVista ? -5.9 : 5.9) + phase).addScaledVector(forward, -6.8);
-    desiredTarget.set(state.x, state.y + .65, state.z).addScaledVector(right, 2.0).addScaledVector(forward, .7);
-    if (innerWidth < 620 && innerHeight > innerWidth) { desiredPosition.set(state.x, state.y + 2.6, state.z).addScaledVector(right, 5.4).addScaledVector(forward, -7.7); desiredTarget.set(state.x, state.y - .5, state.z); }
+    const portrait = innerWidth <= 720 && innerHeight > innerWidth;
+    const angle = orbit + (reducedMotion.matches || orbitDrag ? 0 : Math.sin(elapsed * .16) * .048);
+    const { length, height } = car.dimensions;
+    const distance = Math.min(length * 1.75, track.wallOffset - .85);
+    const panel = portrait ? 0 : clamp(410 / innerWidth, .26, .46);
+    const span = Math.max((length + .65) / ((1 - panel) * .86 * camera.aspect), height * 2.5);
+    menuFov = THREE.MathUtils.radToDeg(2 * Math.atan(span / (2 * distance)));
+    desiredTarget.set(state.x, state.y + height * .52, state.z);
+    const radius = Math.cos(elevation) * distance;
+    desiredPosition.copy(desiredTarget).addScaledVector(right, Math.sin(angle)*radius).addScaledVector(forward, -Math.cos(angle)*radius);
+    desiredPosition.y += Math.sin(elevation) * distance;
+    camera.setViewOffset(innerWidth, innerHeight, -innerWidth * panel * .5, innerHeight * (portrait ? .235 : .018), innerWidth, innerHeight);
   } else if (view === 3) {
     desiredPosition.set(state.x, state.y + car.dimensions.height * .75 + .05, state.z).addScaledVector(forward, .1);
     desiredTarget.copy(desiredPosition).addScaledVector(forward, 60); desiredTarget.y -= .5;
@@ -233,13 +327,32 @@ function updateCamera(dt, snap = false) {
     desiredPosition.set(state.x, state.y + 10, state.z).addScaledVector(forward, -15);
     desiredTarget.set(state.x, state.y + 1, state.z).addScaledVector(forward, 10);
   } else {
-    desiredPosition.set(state.x, state.y + 2.6, state.z).addScaledVector(forward, -8.2 - state.speed * .017);
-    desiredTarget.set(state.x, state.y + .85, state.z).addScaledVector(forward, 13 + state.speed * .09);
+    const distance = car.dimensions.length * .5 + 4.58 + Math.max(0, 1 - camera.aspect)*3.8;
+    desiredPosition.set(state.x, state.y + 2.10 + Math.max(0, car.dimensions.height - 1.35), state.z).addScaledVector(forward, -distance - state.speed * .009);
+    if (race && !reducedMotion.matches) {
+      const launch = 1 - THREE.MathUtils.smoothstep(race.time,0,2.6);
+      desiredPosition.y += launch * .78;
+      desiredPosition.addScaledVector(forward, -launch * 1.05);
+    }
+    desiredTarget.set(state.x, state.y + .94, state.z).addScaledVector(forward, 9 + state.speed * .08);
   }
-  const smoothing = snap ? 1 : 1 - Math.exp(-dt * (view === 1 ? 18 : 8));
+  if (!menuOpen) {
+    // Leave space for the touch controls and speedometer in portrait.
+    if (view === 0 && camera.aspect < 1 && mobile) {
+      const lift = innerHeight < 640 ? .157 : .115;
+      camera.setViewOffset(innerWidth,innerHeight,0,innerHeight*lift,innerWidth,innerHeight);
+    } else if (camera.view?.enabled) camera.clearViewOffset();
+  }
+  // Smooth heading changes without pulling the camera away as speed increases.
+  if (!snap && !menuOpen) {
+    cameraShift.set(state.x, state.y, state.z).sub(lastCarPosition);
+    cameraPosition.add(cameraShift); cameraTarget.add(cameraShift);
+  }
+  lastCarPosition.set(state.x, state.y, state.z);
+  const smoothing = snap || menuOpen || view === 3 ? 1 : 1 - Math.exp(-dt * (view === 1 ? 18 : 8));
   cameraPosition.lerp(desiredPosition, smoothing); cameraTarget.lerp(desiredTarget, smoothing);
   camera.position.copy(cameraPosition); camera.lookAt(cameraTarget);
-  const fov = menuOpen ? (!['costa', 'alpine', 'canyon', 'grandprix'].includes(track.id) ? 53 : 45) : view === 3 ? 72 : (view === 1 ? 67 : 58 + Math.min(7, state.speed * .14));
+  const fov = menuOpen ? menuFov : view === 3 ? 72 : view === 1 ? 67 : (view === 2 ? 58 : 54) + Math.min(8, state.speed * .16);
   camera.fov = THREE.MathUtils.lerp(camera.fov, fov, snap ? 1 : Math.min(1, dt * 4)); camera.updateProjectionMatrix();
 }
 function inputState(dt) {
@@ -264,11 +377,19 @@ function drawMap() {
   const scale = Math.min((w - 30) / (maxX - minX), (h - 22) / (maxZ - minZ));
   const px = x => w / 2 + (x - (maxX + minX) / 2) * scale, py = z => h / 2 - (z - (maxZ + minZ) / 2) * scale;
   ctx.clearRect(0, 0, w, h); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  for (const [width, color] of [[5, 'rgba(14,20,18,.5)'], [2, 'rgba(238,236,218,.66)']]) {
+  for (const [width, color] of [[7, 'rgba(8,15,22,.75)'], [3, 'rgba(248,248,238,.92)']]) {
     ctx.lineWidth = width; ctx.strokeStyle = color; ctx.beginPath(); track.samples.forEach((p, i) => { if (i === 0) ctx.moveTo(px(p.x), py(p.z)); else ctx.lineTo(px(p.x), py(p.z)); }); ctx.closePath(); ctx.stroke();
   }
   const start = track.spawn; ctx.fillStyle = '#e6d7b2'; ctx.fillRect(px(start.x) - 4, py(start.z) - 1, 8, 2);
-  ctx.fillStyle = '#f0bc64'; ctx.beginPath(); ctx.arc(px(state.x), py(state.z), 4, 0, Math.PI * 2); ctx.fill();
+  if (race) for (const driver of race.rivals) {
+    if (driver.finish !== null) continue;
+    ctx.fillStyle = driver.color; ctx.strokeStyle = '#121b23'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(px(driver.x),py(driver.z),5.5,0,Math.PI*2); ctx.fill(); ctx.stroke();
+  }
+  ctx.save(); ctx.translate(px(state.x), py(state.z)); ctx.rotate(state.heading);
+  ctx.fillStyle = '#ffc45c'; ctx.strokeStyle = '#14191c'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(0,-11); ctx.lineTo(8,8); ctx.lineTo(0,5); ctx.lineTo(-8,8); ctx.closePath();
+  ctx.stroke(); ctx.fill(); ctx.restore();
 }
 function ghostAt(time) {
   if (bestGhost.length < 2 || time > bestStored) return null;
@@ -285,6 +406,9 @@ function createGhost() {
   ghost.visible = false; world.scene.add(ghost);
 }
 function lapComplete() {
+  $('result-heading').textContent = 'LAP COMPLETE'; $('result-title').textContent = '完成一圈';
+  $('result-record').hidden = false; $('race-back').hidden = $('standings').hidden = true;
+  $('restart-label').textContent = '再跑一圈';
   if (state.lastLapValid && state.bestLap !== null && (bestStored === null || state.bestLap < bestStored)) {
     bestStored = state.bestLap; bestGhost = lapSamples; createGhost();
     try { writeLapRecord(localStorage, recordTrackId(), vehicle.id, bestStored, bestGhost); } catch {}
@@ -293,12 +417,41 @@ function lapComplete() {
   $('result-status').textContent = state.lastLapValid ? (state.lastLap === bestStored ? '新的個人最佳圈速' : '有效圈速') : '本圈有超出賽道，不列入最佳圈速';
   lapSamples = [[0, state.x, state.y, state.z, state.heading, state.s]]; lastSample = 0; ghostCursor = 0; openDialog('result-dialog');
 }
+function raceComplete() {
+  const order = standings(race), rank = order.indexOf(race.player) + 1;
+  $('result-heading').textContent = 'RACE FINISH'; $('result-title').textContent = `第 ${rank} 名 / ${order.length} 車`;
+  $('result-status').textContent = `${track.label} · ${race.laps} 圈 · 衝線時排名`;
+  $('result-time').textContent = formatTime(race.time); $('result-record').hidden = true;
+  $('restart-label').textContent = '再比一次'; $('race-back').hidden = $('standings').hidden = false;
+  $('standings').replaceChildren(...order.map((driver, i) => {
+    const row = document.createElement('li'), name = document.createElement('span'), time = document.createElement('span');
+    const mine = driver === race.player;
+    name.textContent = `${i + 1}　${mine ? '你 · ' : ''}${VEHICLES[driver.id].shortName}`;
+    time.textContent = driver.finish === null ? `剩 ${Math.ceil(race.target - driver.distance)} m` : formatTime(driver.finish);
+    row.classList.toggle('mine', mine); row.append(name, time); return row;
+  }));
+  updateHUD(); openDialog('result-dialog');
+}
+function exitResults() {
+  if (!race) return closeDialog('result-dialog');
+  $('result-dialog').close(); changeMode(); showMenu();
+}
 function updateHUD() {
   $('speed-value').textContent = Math.round(state.speed * 3.6); $('gear-value').textContent = state.reverse ? 'R' : state.gear;
   $('rpm-bar').style.width = `${clamp(state.rpm / vehicle.redline, 0, 1) * 100}%`;
   $('lap-value').textContent = String(state.lap).padStart(2, '0'); $('lap-time').textContent = formatTime(state.lapTime); $('best-time').textContent = formatTime(bestStored);
   $('grip-value').textContent = state.collision > .1 ? '護欄接觸' : state.reverse ? '倒車 · 油門切回前進' : state.handbrake > .15 && state.speed > 3 ? '手煞車 · 甩尾' : state.offTrack ? '路肩 · 低抓地' : state.slip > .65 ? '側滑 · 反打方向' : season.snow ? '薄雪 · 低抓地' : season.wet >= .2 ? '濕地 · 注意煞車' : '正常';
   $('grip-value').style.color = state.offTrack || state.slip > .65 ? '#f3bd72' : '';
+  if (race) {
+    const order = standings(race), rank = order.indexOf(race.player), next = order[rank ? rank - 1 : 1];
+    $('timing-label').textContent = `P${rank + 1} / ${order.length}`;
+    $('lap-value').textContent = `${Math.min(state.lap, race.laps)} / ${race.laps}`; $('lap-time').textContent = formatTime(race.time);
+    $('best-label').textContent = rank ? '距前車' : '領先';
+    $('best-time').textContent = next.finish === null ? `${Math.round(Math.abs(next.distance - race.player.distance))} m` : '已完賽';
+    $('delta-value').textContent = race.contact > 0 ? '擦撞' : Math.cos(state.heading - state.roadHeading) < -.3 || state.reverse ? '逆向' : `剩 ${Math.max(0, Math.ceil(race.target - race.player.distance))} m`;
+    $('delta-value').style.color = 'var(--amber)'; drawMap(); return;
+  }
+  $('timing-label').textContent = 'CURRENT LAP'; $('best-label').textContent = '最佳';
   const previous = bestGhost.find(p => p[5] >= state.s);
   const delta = previous ? state.lapTime - previous[0] : null;
   $('delta-value').textContent = state.invalidLap ? '本圈無效' : delta !== null ? `${delta >= 0 ? '+' : '−'}${Math.abs(delta).toFixed(2)}` : '首圈練習';
@@ -364,8 +517,30 @@ async function toggleTilt() {
   toast(enabled ? '手機方向盤已啟用；目前握姿為回正位置。' : tiltMessages[tilt.status]);
 }
 function installControls() {
+  const canvas = renderer.domElement;
+  canvas.addEventListener('pointerdown', event => {
+    if ($('menu').hidden || orbitDrag || event.button !== 0) return;
+    orbitDrag = { id: event.pointerId, x: event.clientX, y: event.clientY, angle: orbit, elevation };
+    canvas.setPointerCapture(event.pointerId);
+  });
+  canvas.addEventListener('pointermove', event => {
+    if (event.pointerId !== orbitDrag?.id) return;
+    orbit = orbitDrag.angle + (event.clientX - orbitDrag.x) * Math.PI * 2 / innerWidth;
+    elevation = clamp(orbitDrag.elevation + (event.clientY - orbitDrag.y) * 1.25 / innerHeight, .05, .70);
+  });
+  canvas.addEventListener('lostpointercapture', () => { orbitDrag = null; });
   $('track-select').addEventListener('change', changeSelection); $('car-select').addEventListener('change', changeSelection);
+  for (const [id, step] of [['previous-car', -1], ['next-car', 1]]) {
+    $(id).addEventListener('click', () => {
+      const cars = $('car-select');
+      cars.selectedIndex = (cars.selectedIndex + step + cars.length) % cars.length;
+      changeSelection();
+    });
+  }
   $('season-select').addEventListener('change', changeSelection);
+  $('race-mode').addEventListener('change', changeMode); $('race-laps').addEventListener('change', changeMode);
+  $('race-quick').addEventListener('click', () => { $('race-mode').value = 'normal'; changeMode(); });
+  $('race-restart').addEventListener('click', () => startDriving(true));
   tilt = createTiltSteering({ onStatus: updateTiltUI }); updateTiltUI();
   $('tilt-enable').addEventListener('click', toggleTilt); $('tilt-toggle').addEventListener('click', toggleTilt);
   $('tilt-calibrate').addEventListener('click', () => { clearInput(); toast('已回正；保持這個握姿直行，左右傾斜轉向。'); });
@@ -383,13 +558,18 @@ function installControls() {
   });
   $('help-button').addEventListener('click', () => openDialog('help-dialog')); $('close-help').addEventListener('click', () => closeDialog('help-dialog'));
   $('credits-button').addEventListener('click', () => openDialog('credits-dialog')); $('close-credits')?.addEventListener('click', () => closeDialog('credits-dialog'));
-  $('result-close').addEventListener('click', () => closeDialog('result-dialog')); $('restart-button').addEventListener('click', () => { closeDialog('result-dialog'); startDriving(true); });
+  $('result-close').addEventListener('click', exitResults); $('race-back').addEventListener('click', exitResults);
+  $('result-dialog').addEventListener('cancel', event => { if (race) { event.preventDefault(); exitResults(); } });
+  $('restart-button').addEventListener('click', () => { closeDialog('result-dialog'); startDriving(true); });
   for (const dialog of document.querySelectorAll('dialog')) dialog.addEventListener('cancel', () => { if (active && $('menu').hidden) setPaused(false); });
   $('quality').addEventListener('change', configureQuality); $('assist').addEventListener('change', () => { saveSettings(); toast($('assist').checked ? '循跡與穩定輔助已開啟' : '輔助已關閉；出彎時留意後輪抓地。'); });
-  for (const button of document.querySelectorAll('[data-paint]')) button.addEventListener('click', () => {
-    paint = button.dataset.paint; car?.setPaint(paints[paint]); cockpit?.setPaint(paints[paint]); saveSettings();
-    document.querySelectorAll('[data-paint]').forEach(b => b.setAttribute('aria-pressed', String(b === button)));
-  });
+  for (const button of document.querySelectorAll('[data-paint]')) {
+    const key = button.dataset.paint;
+    if (paints[key]) button.style.setProperty('--paint-color', paints[key]);
+    button.addEventListener('click', () => {
+      paint = key; applyPaint(); saveSettings();
+    });
+  }
   addEventListener('keydown', event => {
     if (event.defaultPrevented || event.target.matches('input, select, textarea') || [...document.querySelectorAll('dialog')].some(d => d.open)) return;
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(event.code)) { event.preventDefault(); if (active && !paused) held.add(event.code); }
@@ -426,6 +606,12 @@ function frame(now) {
   if (active && !paused) {
     accumulator += dt;
     while (accumulator >= 1 / 120) {
+      if (race) {
+        if (race.countdown <= 0) stepDriving(state, input, 1 / 120, track, drivingVehicle);
+        stepRace(race, state, 1 / 120); accumulator -= 1 / 120;
+        if (race.player.finish !== null) { raceComplete(); break; }
+        continue;
+      }
       const lap = state.lap, lapTime = state.lapTime; stepDriving(state, input, 1 / 120, track, drivingVehicle); accumulator -= 1 / 120;
       if (state.lap > lap) {
         lapSamples.push([state.lastLap, state.x, state.y, state.z, state.heading, track.length]);
@@ -444,15 +630,18 @@ function frame(now) {
   car.group.visible = !cockpit.group.visible;
   cockpit.update(state, vehicle, track, paused || !active ? 0 : dt);
   if (ghost) {
-    const p = ghostAt(state.lapTime); ghost.visible = !!p && active && $('menu').hidden && Math.hypot(p.x - state.x, p.z - state.z) > 3;
+    const p = ghostAt(state.lapTime); ghost.visible = !race && !!p && active && $('menu').hidden && Math.hypot(p.x - state.x, p.z - state.z) > 3;
     if (p) {
       const road = track.sample(p.s), slope = (track.sample(p.s + 2).y - track.sample(p.s - 2).y) / 4, pose = roadPose(p.heading, road.heading, slope);
       ghost.position.set(p.x, p.y + .08, p.z); ghost.rotation.set(pose.pitch, p.heading, pose.roll, 'YXZ');
     }
   }
+  if (race) updateOpponents(driving ? dt : 0);
+  world.setStartLights(race && $('menu').hidden ? race : null);
   updateCamera(dt); world.update(state, elapsed, camera, vehicle); updateAudio();
   if (now - lastHUD > 80) { updateHUD(); lastHUD = now; }
-  renderPipeline.render(world.scene, camera, state.y);
+  renderPipeline.render(world.scene, camera, state.y, $('menu').hidden ? 0 : cameraPosition.distanceTo(cameraTarget),
+    driving && view !== 3 && !reducedMotion.matches ? state.speed : 0);
 }
 async function boot() {
   prepareSelectionUI();
@@ -473,11 +662,10 @@ async function boot() {
       drivingVehicle = { ...vehicle, grip: vehicle.grip * season.grip };
       toast('車輛模型未完成載入，已改用 Porsche 911 GT3 RS；也可以重新選車。');
     }
-    car.setPaint(paints[paint]); cockpit.setPaint(paints[paint]); world.scene.add(car.group, camera);
+    applyPaint(); world.scene.add(car.group, camera);
     setCarCityReflections();
     createGhost(); car.group.position.set(state.x, state.y + .04, state.z); car.group.rotation.y = state.heading;
-    updateCamera(1, true); world.update(state, 0, camera, vehicle); renderPipeline.render(world.scene, camera, state.y);
-    document.querySelectorAll('[data-paint]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.paint === paint)));
+    updateCamera(1, true); world.update(state, 0, camera, vehicle); renderPipeline.render(world.scene, camera, state.y, cameraPosition.distanceTo(cameraTarget));
     installControls(); setSelectionLoading(false); state.rpm = vehicle.idle; updateSelectionUI(); updateHUD(); saveSettings();
     renderer.setAnimationLoop(frame);
   } catch (error) {
