@@ -21,7 +21,10 @@
 <div id="shade"></div>
 <a id="lobby" href="/games/"><span aria-hidden="true">‹</span> 遊戲大廳</a>
 <button id="listen" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" fill="none"><path d="M3 10v4M7.5 6v12M12 3v18M16.5 8v8M21 5v14"/></svg><span>播放配樂</span></button>
-<div id="film"><div id="location"></div><div id="caption"></div><button id="skip">略過序章　›</button></div>
+<div id="film">
+  <div id="location"></div><div id="caption"></div><div id="buffering" role="status" hidden>序章載入中…</div>
+  <div id="filmControls"><button id="filmPause" hidden>暫停</button><button id="filmSound" hidden>靜音</button><button id="skip">略過序章　›</button></div>
+</div>
 <section id="cover">
   <div class="subtitle">大唐　天寶元年　<span>京兆府</span></div>
   <h1>長安逆旅<i>西<br>市</i></h1>

@@ -7,7 +7,9 @@ import { cinema, prologue, prologueSeconds, encounters, encounterSeconds, entryY
 import { createStudio } from './studio.js';
 import { soundtrack } from './sound.js';
 import { stickPace } from './stride.js';
-import { fieldbook, stops, nearby } from './fieldbook.js';
+import { sightline } from './sightline.js';
+import { bindInspection } from './inspection.js';
+import { fieldbook, stops } from './fieldbook.js';
 
 const $=id=>document.getElementById(id);
 const canvas=$('view'),book=$('book'),pages=$('pages');
@@ -22,12 +24,14 @@ const worldTime=()=>performance.now()/1000;
 const draw=cinema(renderer,small);
 const keys=new Set(),drag=new Map();
 const stick={x:0,y:0},tmp=new T.Vector3();
+let viewGuide,rightHeld=false;
 let yaw=0,pitch=0,zoom=0,filmStart,last=0,active='cover',audio,ctx,muted=false,noticeTime=0;
 const notes=fieldbook();
 let track=-1,selection=0,encounter=-1;
 let lastForward=-1,doubleRun=false,followY,focusBlend=0;
 let holdSource=null;
 let musicLevel=80,effectLevel=90,preview=false,away=null;
+let movie=null,resumeMovie=false,controlsUntil=0;
 function resize(){
   renderer.setPixelRatio(Math.min(1.7,Math.max(.65,Math.sqrt((small?850000:2200000)/(innerWidth*innerHeight)))));
   renderer.setSize(innerWidth,innerHeight,false);
@@ -66,16 +70,20 @@ window.addEventListener('keydown',resumeAudio);
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){
     away=worldTime();clearKeys();
+    resumeMovie=movie&&!movie.paused;
+    movie?.pause();
     if(ctx?.state==='running')ctx.suspend().catch(()=>{});
   }else{
     if(away!==null&&active==='film')filmStart+=worldTime()-away;
     away=null;resumeAudio();
+    if(movie&&resumeMovie)playMovie();
   }
 });
 function notify(text){
   $('notice').textContent=text;noticeTime=worldTime()+2.7;
 }
 function clearKeys(){
+  rightHeld=false;viewGuide?.release();
   if(holdSource!==null)endHold(holdSource,true);
   keys.clear();drag.clear();stick.x=stick.y=0;
   lastForward=-1;doubleRun=false;
@@ -109,18 +117,22 @@ function selectPlace(i,keyboard=false){
     const old=atlas.querySelector('.vista');
     old.insertAdjacentHTML('afterend',notes.scenery(i));
     old.remove();
-    atlas.querySelector('.prospect').innerHTML=notes.preview(i,nearby(p),track,dist(p,stops[i]));
+    atlas.querySelector('.prospect').innerHTML=notes.preview(i,viewGuide.near(),track,dist(p,stops[i]));
     sound('page');
   }
   if(keyboard)entry.focus({preventScroll:true});
   entry.scrollIntoView({block:'nearest'});
 }
+function inspect(i){
+  display(notes.article(i));
+  bindInspection(pages,i,notes,sound,()=>{if(track===i)track=notes.next(i);});
+}
 function observe(){
-  const i=nearby(p);
+  const i=viewGuide.near();
   if(s.action==='jump'||s.action==='climb')return;
   if(i<0){overlay('journal');return;}
   sound('open');selection=i;notes.visit(i);
-  display(notes.article(i));
+  inspect(i);
 }
 function chapter(view,where,title,copy,detail,actions,locked=false){
   display('<article class="journal reading chapter">'+notes.scenery(view)+'<div class="leaf">'+
@@ -140,7 +152,7 @@ function showClue(i){
   track=-1;
   const next=gate?'':clues[s.selected].title;
   const hint=gate?'':s.found.size===3?'三道回聲已齊。往北門去，看看鏡子裡還剩下什麼。':
-    '赤衣人循鏡光而來。你可以迎戰，或翻上屋簷避開他們。';
+    '赤衣人來了。紅光亮時閃避，再趁金圈還在時照影。也能翻上屋簷甩開他們。';
   chapter(q.view,'第一章　空市　／　'+q.area,q.title,q.text,
     (gate?'':'<p class="trail">回聲 '+s.found.size+' / 3　·　'+hint+'</p>')+
     '<details><summary>'+(i===0?'比對筆跡與釋文':'史實與虛構')+'</summary><p class="boundary">'+q.record+'</p></details>',
@@ -168,7 +180,7 @@ function slider(id,label,value){
 }
 pages.oninput=e=>{
   const input=e.target;
-  if(input.type!=='range')return;
+  if(input.id!=='musicLevel'&&input.id!=='effectLevel')return;
   if(input.id==='musicLevel')musicLevel=input.valueAsNumber;
   else effectLevel=input.valueAsNumber;
   input.nextElementSibling.textContent=input.value+'%';
@@ -180,8 +192,8 @@ pages.onchange=e=>{if(e.target.id==='effectLevel')sound('open');};
 function overlay(section){
   sound('open');
   if(section==='journal'||(s.study&&section==='log')){
-    if(!book.open)selection=track>=0?track:nearby(p)>=0?nearby(p):Math.max(0,notes.next());
-    display(notes.ledger(s.study,track,archive,selection,nearby(p),dist(p,stops[selection])));
+    if(!book.open)selection=track>=0?track:viewGuide.near()>=0?viewGuide.near():Math.max(0,notes.next());
+    display(notes.ledger(s.study,track,archive,selection,viewGuide.near(),dist(p,stops[selection])));
     selectPlace(selection,true);return;
   }
   if(section==='guide'){
@@ -189,6 +201,8 @@ function overlay(section){
       '<div class="mix">'+slider('musicLevel','音樂',musicLevel)+slider('effectLevel','音效',effectLevel)+
       button(muted?'開啟聲音':'關閉聲音','mute')+'</div>'+
       '<p>你是文物修復師沈硯。尋訪絹行、井欄和屋脊，三處不分先後。靠近金色標記按 E，調查後才會驚動赤衣人。</p>'+
+      '<p><b>照影</b>　紅光會指出赤衣人來向。亮起時按 K 或點「閃」，在金圈散去前按 R 或點「照」，可聽見他的記憶。也能直接跑開。</p>'+
+      '<p><b>細看</b>　按住右鍵、V 或畫面上的「細看」，轉向物件看清紋理。東大街北段陶鋪有碗聲，靠近按 B 或點提示回應。</p>'+
       '<p><b>西市見聞</b>　到達地點按 F 考察，按 H 開啟見聞，用上下鍵選地點，按 Enter 考察或追蹤。從封面進入「西市導覽」可以避開追兵。瀏覽器允許時，見聞進度會存在這部裝置。</p>'+
       '<p><b>第一人稱探索</b>　WASD 移動、按住 Shift 或連按兩次 W 並按住即可奔跑，拖曳畫面或用方向鍵環顧四周，滾輪調整視野。空白鍵起跳，助跑可跳得更遠。靠近院牆或店簷，朝向它按空白鍵攀上去。</p>'+
       '<p><b>月魄刃</b>　按 J 或輕點畫面拔刃，連按可接折月三式。停止出招後會自動收回。K 閃避，鏡光滿時按 R 發動破曉。</p>'+
@@ -236,7 +250,7 @@ function overlay(section){
     display(heading('沈硯行記','初秋　未時　／　'+s.found.size+' 道回聲')+
       '<p>翻開銅鏡前，手機裡還停著爸給我的七秒語音。我得弄清楚，這到底是第幾次來長安。</p>'+
       clues.slice(0,3).map((q,i)=>'<h3>'+q.title+'</h3><p>'+(s.found.has(i)?q.text:q.area+'　·　尚待尋訪')+'</p>').join('')+
-      (s.ended?'<h3>北門　·　'+(s.ending==='stay'?'留唐':'歸途')+'</h3><p>'+s.ended+'</p>'+button('西市見聞','journal'):button('追蹤線索','map'))+archive);
+      viewGuide.journal()+(s.ended?'<h3>北門　·　'+(s.ending==='stay'?'留唐':'歸途')+'</h3><p>'+s.ended+'</p>'+button('西市見聞','journal'):button('追蹤線索','map'))+archive);
   }
 }
 function pin(i){
@@ -271,18 +285,8 @@ pages.onclick=e=>{
   if(id.startsWith('track')){trackStop(Number(id.slice(5)));return;}
   if(id.startsWith('note')){
     const i=Number(id.slice(4));
-    if(!notes.seen.has(stops[i].id)&&nearby(p)===i)notes.visit(i);
-    sound('open');display(notes.article(i));return;
-  }
-  if(id.startsWith('reply')){
-    const [i,n]=id.slice(5).split('-').map(Number);
-    const solved=notes.answer(i,n);
-    if(solved){
-      sound('echo');
-      if(track===i)track=notes.next(i);
-    }
-    display(notes.article(i,n));
-    pages.querySelector('.puzzle').scrollIntoView({block:'nearest'});return;
+    if(!notes.seen.has(stops[i].id)&&viewGuide.near()===i)notes.visit(i);
+    sound('open');inspect(i);return;
   }
   if(id.startsWith('pin')){pin(Number(id.at(-1)));return;}
   if(id==='map'){overlay('map');return;}
@@ -306,12 +310,66 @@ pages.onclick=e=>{
 function resetCamera(){
   yaw=entryYaw(camera.aspect);pitch=.065;zoom=focusBlend=0;followY=p.y;
 }
-function start(movie,study=false){
+function start(withMovie,study=false){
   enableAudio();preview=false;audio?.silence();
   s.hero.firstPerson(false);s.hero.root.visible=true;game.reset();s.study=study;track=study?Math.max(0,notes.next()):-1;
-  if(movie){audio?.intro();beginFilm(-1);}
+  if(withMovie){beginFilm(-1);openMovie();}
   else enter();
 }
+function revealControls(){
+  controlsUntil=worldTime()+3;
+  $('filmControls').classList.remove('faded');
+}
+$('film').onpointermove=$('film').onpointerdown=revealControls;
+// The movie has its own score and captions. Only request it on story entry.
+function openMovie(){
+  const video=movie=document.createElement('video');
+  video.playsInline=true;
+  video.setAttribute('aria-label','長安逆旅　序章');
+  video.muted=muted;
+  video.volume=(musicLevel+effectLevel)/200;
+  video.onerror=()=>fallback(video);
+  video.ontimeupdate=()=>{
+    filmStart=worldTime();
+    if(!video.paused&&filmStart>controlsUntil)$('filmControls').classList.add('faded');
+  };
+  video.onwaiting=()=>{revealControls();$('buffering').hidden=false;};
+  video.onplaying=()=>{revealControls();$('buffering').hidden=true;};
+  video.onpause=()=>{revealControls();$('filmPause').textContent='繼續';};
+  $('film').prepend(video);
+  $('filmPause').hidden=$('filmSound').hidden=$('buffering').hidden=false;
+  $('filmSound').textContent=muted?'開啟聲音':'靜音';
+  audio?.mute(true);
+  video.src='./assets/empty-market.mp4';
+  playMovie();
+}
+function playMovie(){
+  const video=movie;
+  $('filmPause').textContent='暫停';
+  video.play().catch(error=>{
+    if(error.name!=='AbortError')fallback(video);
+  });
+}
+function closeMovie(){
+  const video=movie;
+  movie=null;revealControls();
+  video.onpause=video.onwaiting=video.onplaying=video.ontimeupdate=video.onerror=null;
+  video.pause();video.removeAttribute('src');video.load();video.remove();
+  $('filmPause').hidden=$('filmSound').hidden=$('buffering').hidden=true;
+  audio?.mute(muted);
+}
+function fallback(video){
+  if(video!==movie)return;
+  closeMovie();
+  audio?.intro();filmStart=away??worldTime();
+}
+$('filmPause').onclick=()=>{
+  if(movie.paused)playMovie();else movie.pause();
+};
+$('filmSound').onclick=()=>{
+  muted=movie.muted=!muted;
+  $('filmSound').textContent=muted?'開啟聲音':'靜音';
+};
 function beginFilm(i){
   mode('film');encounter=i;
   $('location').textContent=$('caption').textContent='';
@@ -320,6 +378,10 @@ function beginFilm(i){
   filmStart=worldTime();
 }
 function endFilm(){
+  if(movie){
+    closeMovie();
+    $('shade').animate({backgroundColor:['#000','transparent']},580);
+  }
   if(encounter<0){enter();return;}
   const i=encounter;encounter=-1;
   mode('play');showClue(i);
@@ -347,6 +409,8 @@ function command(code,source=null){
   if(book.open)return;
   if(active==='film'){if(code==='Escape'||code==='Space'||code==='Enter'||code==='KeyE')endFilm();return;}
   if(active!=='play'){if(code==='Enter'&&!$('start').disabled)start(true);return;}
+  const guidedAction=viewGuide.action(code);
+  if(guidedAction){if(guidedAction==='observe')observe();return;}
   if(code==='KeyH'){overlay('journal');return;}
   if(code==='KeyF'||(s.study&&code==='KeyE')){if(!s.dead)observe();return;}
   if(code==='KeyM'||code==='KeyN'||code==='Escape'){overlay(code==='KeyM'?'map':code==='KeyN'?'log':'guide');return;}
@@ -359,7 +423,9 @@ function command(code,source=null){
 }
 window.addEventListener('keydown',e=>{
   if(book.open||e.metaKey||e.ctrlKey||e.altKey)return;
-  if((active==='cover'||e.code==='Enter')&&e.target.closest?.('button,a'))return;
+  if(active==='film'){
+    if((e.code==='Space'||e.code==='Enter')&&e.target.closest?.('#filmControls button'))return;
+  }else if((active==='cover'||e.code==='Enter')&&e.target.closest?.('button,a'))return;
   if(e.code==='Escape'||e.code==='Space'||e.code==='Enter'||e.code.startsWith('Arrow'))e.preventDefault();
   if(e.repeat)return;
   if(active==='play'&&e.code==='KeyW'){
@@ -401,23 +467,27 @@ joy.onlostpointercapture=()=>{stick.x=stick.y=0;joy.firstElementChild.style.tran
 function panView(e){
   const a=drag.get(e.pointerId);if(!a)return;
   const x=e.clientX-a.x,y=e.clientY-a.y;a.moved+=Math.abs(x)+Math.abs(y);
-  yaw+=x*.005;pitch=clamp(pitch+y*.004,-1.25,1.34);a.x=e.clientX;a.y=e.clientY;
+  const scale=viewGuide.sensitivity();
+  yaw+=x*.005*scale;pitch=clamp(pitch+y*.004*scale,-1.25,1.34);a.x=e.clientX;a.y=e.clientY;
 }
 function cancelPointer(e){
+  if(drag.get(e.pointerId)?.lens)rightHeld=false;
   endHold(e.pointerId,true);drag.delete(e.pointerId);
 }
 canvas.onpointerdown=e=>{
   if(active!=='play'||book.open)return;
   canvas.setPointerCapture(e.pointerId);
+  if(e.button===2)rightHeld=true;
   const charge=e.button===0&&e.pointerType==='mouse'&&s.mode==='bow';
   // Let an immediate drag rotate the view without starting a cast.
-  drag.set(e.pointerId,{x:e.clientX,y:e.clientY,moved:0,tap:e.button===0,
+  drag.set(e.pointerId,{x:e.clientX,y:e.clientY,moved:0,lens:e.button===2,tap:e.button===0,
     chargeAt:charge?worldTime()+.11:0});
 };
 canvas.onpointermove=panView;
 canvas.onpointerup=e=>{
   const a=drag.get(e.pointerId);
   endHold(e.pointerId);
+  if(a?.lens)rightHeld=false;
   if(a?.tap&&a.moved<7&&!s.study)command('KeyJ');
   drag.delete(e.pointerId);
 };
@@ -432,7 +502,8 @@ function screen(node,x,y,z){
   node.style.left=(tmp.x*.5+.5)*100+'%';node.style.top=(.5-tmp.y*.5)*100+'%';
 }
 function hud(){
-  const station=nearby(p),guided=s.study||track>=0;
+  const station=viewGuide.near(),guided=s.study||track>=0;
+  viewGuide.update(yaw,command,station);
   const q=track>=0?stops[track]:clues[s.selected], d=dist(p,q), angle=Math.atan2(q.x-p.x,p.z-q.z)-yaw;
   $('hud').classList.toggle('study',s.study);
   $('hud').classList.toggle('tracking',guided);
@@ -486,6 +557,7 @@ function hud(){
   for(const e of s.echoes){
     if(!e.alive||dist(e.p,p)>25||!pathClear(world,camera.position,tmp.copy(e.p).setY(1.62))){e.bar.hidden=true;continue;}
     screen(e.bar,e.p.x,2.06,e.p.z);
+    e.bar.classList.toggle('calling',s.threat===e);
     e.bar.firstElementChild.style.width=e.hp/70*100+'%';
   }
 }
@@ -499,7 +571,8 @@ function cameraRig(dt){
   camera.rotation.set(-pitch,-yaw,0,'YXZ');
   const focus=s.holding?T.MathUtils.smoothstep(s.charge,.07,.45):0;
   focusBlend+=(focus-focusBlend)*(1-Math.exp(-dt*8));
-  camera.fov=eyeFov(camera.aspect)-zoom-9*focusBlend;
+  const close=viewGuide.step(dt,yaw,rightHeld||keys.has('KeyV'));
+  camera.fov=(eyeFov(camera.aspect)-zoom-9*focusBlend)*(1-.46*close);
   camera.updateProjectionMatrix();camera.updateMatrixWorld();
   // Only animated sleeves and hand props can enter the player's field of view.
   s.hero.root.visible=s.action==='climb'||s.drawn||s.mode==='bow'||s.action==='draw'||s.action==='burst';
@@ -513,6 +586,7 @@ const lighting=createEnvironment(scene,renderer,mats,world.trees,small);
 function light(player,time){world.wind.value=time;lighting(player,time,s);}
 const game=adventure(scene,mats,world,sound,notify,read);
 const s=game.state,p=s.p,studio=createStudio(T,mats);
+viewGuide=sightline({hud:$('hud'),book,pages,display,sound,state:s});
 const renderFilm=await prologue({studio,camera,scene,draw,light,hero:s.hero});
 function tick(ms){
   requestAnimationFrame(tick);
@@ -523,6 +597,14 @@ function tick(ms){
     return;
   }
   if(book.open){audio?.update(s,true);return;}
+  if(movie){
+    if(movie.ended)endFilm();
+    else{
+      if(movie.paused)filmStart=now;
+      else if(now-filmStart>8)fallback(movie);
+      return;
+    }
+  }
   if(active==='film'){
     const t=now-filmStart;
     const length=encounter<0?prologueSeconds:encounterSeconds;

@@ -343,6 +343,36 @@ export function soundtrack(ctx) {
         wind(.025,1713,570,.278,.129,.048,-.23);
         tone(0,88,.26,.069,.009,0,.12,137);
         break;
+      case 'drum':
+        drum(0,.56);break;
+      case 'gong':
+        bell(0,261.6,.122,3.8);
+        for(const mul of [1.47,2.03,2.97,3.41])tone(.01,261.6*mul,1.72,.053,.011,.04,.55,262.1*mul);
+        break;
+      case 'bowl0':
+      case 'bowl1':
+      case 'bowl2':{
+        const i=Number(name.at(-1)),root=[392,493.88,659.26][i],side=(i-1)*.46;
+        tone(0,root,1.26,.12,.003,side,.34,root*.997);
+        tone(.001,root*2.67,.56,.055,.002,side,.33);
+        wind(0,3833,1033,.084,.16,.001,side,.15);
+        break;
+      }
+      case 'bowlwin':
+        [392,494,659,988].forEach((f,i)=>bell(i*.144,f,.068,2.4));
+        break;
+      case 'cloth':
+        wind(0,531,1528,.29,.26,.032,-.1);
+        tone(.034,161,.32,.15,.006,0,.43,76);
+        break;
+      case 'glimpse':
+        wind(0,1506,390,.54,.33,.033,.04);
+        bell(.034,587.33,.077,1.59);
+        break;
+      case 'witness':
+        wind(0,186,949,.88,.19,.096,0);
+        [392,587,783].forEach((f,i)=>bell(.093*i,f,.061,2.7));
+        break;
       case 'dodge':
         wind(0,491,2276,.24,.22,.073,-.33);
         wind(.084,2128,173,.315,.28,.097,.31);

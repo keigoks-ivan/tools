@@ -19,80 +19,80 @@ const sources={
 
 export const stops=[
   {id:'robe',x:-4.1,z:29.5,y:0,title:'旅人衣冠',place:'東大街南段',kind:'文物類比',
-    see:'圖中沈硯的頭巾有兩條繫帶垂在頸後。再看看袍子的領口和袖口，猜猜這身打扮能追溯到哪件文物。',
-    ask:'哪組細節也能在唐代陶男俑身上找到？',options:['高冠、交領、寬袖','幞頭、圓領、窄袖','方巾、立領、寬袖'],answer:1,
+    see:'從幞頭到領緣，逐處查看沈硯的行裝。',
+    finding:'幞頭與圓領窄袖袍，在唐代陶男俑上也看得到。',
     why:'國博這件唐俑穿圓領窄袖袍，頭上裹的叫「幞頭」，腳上還穿著高靴。這身打扮也見於不同身分的唐人。',
     limit:'沈硯的藍袍、織紋和斜帶由美術設計，不能用來推定他的官階。',refs:['male']},
   {id:'silk',x:-6.9,z:24.5,y:0,title:'絹行付帳',place:'帛旗下',kind:'制度文獻',
-    see:'櫃檯上堆滿布匹。旅人挑好貨物，解開行囊，取出一卷絹，掌櫃卻堅持只收現錢。',
-    ask:'依開元二十年的敕令，旅人有什麼理由？',options:['絹布也可以付帳','只能拿絹抵稅','西市禁止使用錢'],answer:0,
+    see:'帳上那兩字像極了我的字。挪動朱色摹本，對齊墨跡。',
+    finding:'署名旁記著「生絹壹疋」。開元二十年，朝廷曾下令錢帛兼用。',
     why:'開元二十年（732）朝廷要求綾羅絹布等與錢兼用。敕令還抱怨店家索要現錢，恰好讓我們聽見法令和日常交易間的落差。',
     limit:'攤上寫的「生絹壹疋」，就是生絹一匹。這種寫法見於交河文書。長安店址、帳卷和這場爭執均為創作。',refs:['edict','city','silk']},
   {id:'drain',x:-7.38,z:15.1,y:0,title:'溝邊木樁',place:'香鋪前',kind:'考古實證',
-    see:'沿著路邊的水溝走幾步。考古人員在較早的溝壁發現朽木板，旁邊還排列著柱洞。',
-    ask:'若再挖到一段較晚修建的溝，該找哪種材料？',options:['整片青銅','釉面陶管','砌磚'],answer:2,
+    see:'水裡有道黑影。沿溝壁查兩處木構，看看水怎麼留在溝裡。',
+    finding:'木板護壁，立柱支撐。此處路溝到了較晚時期，改用磚砌。',
     why:'西市東北十字街的路溝曾經重修。早期木板外立柱，後來溝底鋪磚，兩側也用磚砌。朽木和柱洞讓研究者能追溯消失的舊溝。',
     limit:'遊戲採用早期木護壁。考古分期能辨別前後，仍難確定這一小段溝渠在 742 年的每處細節。',refs:['site']},
   {id:'ruts',x:3.25,z:17,y:0,title:'車輪過處',place:'木車旁',kind:'考古實證',
-    see:'低頭找土路上成對的淺槽。回看木車，想想車輪在同一段路上走過千百次，會留下什麼。',
-    ask:'從土路上反覆碾壓的凹痕，最能推斷什麼？',options:['車上運的是絲綢','曾有車輛往來','車主來自西域'],answer:1,
+    see:'車輪在土上壓出兩道痕。調整輪距，讓兩輪同時落進轍裡。',
+    finding:'西市曲巷也有車轍。貨車可能一路駛進了店後。',
     why:'發掘的東北十字街路面是車馬長期碾壓的土路，主街寬約 16 公尺。兩條較窄的南北向曲巷裡也發現了車轍，貨運很可能深入店後。',
-    limit:'車轍能指向交通活動。742 年的路面細節、車型和攤位旁的停車位置均為推演。',refs:['site','digs']},
+    limit:'車轍能指向交通活動。車型、輪距和 742 年的路面細節均為推演。',refs:['site','digs']},
   {id:'cash',x:6.8,z:24.5,y:0,title:'餅錢疑案',place:'餅鋪前',kind:'出土物與紀年',
-    see:'西市遺址出土過「開元通寶」與「乾元重寶」。今天是天寶元年，若店家拿錯了時代，修復師能認出來嗎？',
-    ask:'742 年買餅找回的錢，哪一種符合年代？',options:['開元通寶','乾元重寶','兩種都可以'],answer:0,
+    see:'在兩枚方孔錢上輕擦，拓出錢文，比對初鑄年代。',
+    finding:'開元通寶初鑄於 621 年，乾元重寶到 758 年才問世。天寶元年還差十六年。',
     why:'開元通寶在唐高祖武德四年（621）已經發行，比唐玄宗的開元年號還早。唐肅宗到乾元元年（758）才下詔另鑄乾元重寶。',
-    limit:'買餅是虛構情境。同一遺址裡可以留下好幾代人的物品，兩種錢的流通年代得分開核對。',refs:['coin','site']},
+    limit:'買餅是虛構情境，錢文為現代摹寫，非原器拓本。同一遺址裡可以留下好幾代人的物品，兩種錢的流通年代得分開核對。',refs:['coin','site']},
   {id:'price',x:6.8,z:14.5,y:0,title:'市署估價',place:'酒旗下',kind:'制度文獻',
-    see:'商家把同類貨品依品質排開。假設你是兩京市署的屬吏，手邊的簿冊上有上、中、下三等價格。',
-    ask:'依《唐六典》，與官府交易用哪一等價格？',options:['上價','下價','中價'],answer:2,
+    see:'市署把貨價分作三等。把官印移到上、下兩欄之間的中價欄。',
+    finding:'《唐六典》規定，與官府交易用中價。街上的買賣未必照這個價。',
     why:'市署掌管市場交易，區分貨物品質，定出三等估價。與官府交易時取中價，估算贓物價值也用同一基準。',
-    limit:'條文特別指明適用場合。不能推論街上每一筆零售都按中價成交。',refs:['office']},
+    limit:'印記和簿冊格式均為示意。條文特別指明適用場合。不能推論街上每一筆零售都按中價成交。',refs:['office']},
   {id:'grid',x:0,z:0,y:0,title:'井字大街',place:'十字街心',kind:'考古實證',
-    see:'站在路中央轉一圈。這裡有一條南北路和一條東西路。把兩條路各往旁邊再添一條，便能拼出整座西市的骨架。',
-    ask:'兩縱兩橫貫穿市內，把西市分成幾塊？',options:['四塊','九塊','十六塊'],answer:1,
+    see:'市圖折散了。左右移動下半張，讓南北的兩條大街接起來。',
+    finding:'兩縱兩橫分成九區。你站在東北十字街，腳下只是西市的一角。',
     why:'西市南北約 1,031 公尺，東西約 927 公尺。四條大街排成「井」字。按位置取名，東大街沿南北走，北大街反而沿東西走。',
     limit:'眼前只取東北十字街一帶，範圍約 110 公尺見方。市門和樓閣的距離已縮短。',refs:['site']},
   {id:'gems',x:24.5,z:-6.9,y:0,title:'異域來客',place:'北大街香鋪',kind:'文獻與考古',
-    see:'站在香旗下想像遠來的客商。《唐兩京城坊考》引述唐人故事，提到「波斯邸」。西市遺址也出土了藍寶石和紫水晶。',
-    ask:'把兩條線索放在一起，哪一項最穩妥？',options:['寶石出自這間店','能確定運貨路線','仍需另查寶石產地'],answer:2,
+    see:'香鋪的塵土下，有兩點異色。拂去浮土，讓石頭透出光來。',
+    finding:'西市出土過藍寶石與紫水晶。僅憑寶石，還推不出商旅走過的路。',
     why:'故事留下人們對波斯邸的記憶，出土物則證明寶石曾在這裡出現。要追到礦區和商路，還需要材料分析、出土地層或交易記錄。',
-    limit:'香鋪是遊戲的觀察點，沒有把它認定為波斯邸或寶石出土地。',refs:['city','site']},
+    limit:'寶石形狀僅供示意。眼前的香鋪位置並無證據指向波斯邸或寶石出土地。',refs:['city','site']},
   {id:'gate',x:47,z:0,y:0,title:'門樓與闕',place:'東側門道',kind:'文物類比',
-    see:'退幾步，抬頭看門樓的重簷和朱色木構。美術參考過懿德太子墓的壁畫《闕樓圖》。',
-    ask:'畫中三出闕原本表現的是哪一類建築？',options:['宮門前的標誌','市署的倉房','酒家的招牌'],answer:0,
+    see:'從柱腳向上，找出托住簷口的朱柱和橫木。',
+    finding:'門樓借鑑懿德太子墓《闕樓圖》。畫中的闕，原是宮門前的禮制建築。',
     why:'闕樓是宮門前顯示身分與禮制的建築。懿德太子獲得「號墓為陵」的禮遇，壁畫中便出現規格格外高的三出闕。',
     limit:'壁畫能幫助理解唐代建築形象，不能當作西市門的測繪圖。門樓的位置與輪廓由遊戲設計。',refs:['tower']},
   {id:'yard',x:30.8,z:-22.6,y:2.25,title:'牆頭望坊',place:'東北院牆',kind:'考古實證',route:'從香鋪西側的窄巷進入店後，沿矮牆走到標記下，面向牆按空白或「攀」。',
-    see:'從牆頭往下看。街面擺貨，店後留出一片空地。假如出土一支漂亮的骨簪，怎麼分辨這裡只賣成品，還是也有工匠在做？',
-    ask:'哪項發現最支持附近曾加工骨器？',options:['一支完整的骨簪','成堆的製作廢料','幾枚銅錢'],answer:1,
+    see:'移去浮土。骨簪旁邊還埋著一堆碎屑。',
+    finding:'骨器和成堆的加工廢料一同出土，說明西市裡也有工匠做活。',
     why:'西大街中段偏南一帶，考古人員發現精製骨器、加工痕跡和集中堆放的骨料廢屑。這讓我們看見市場裡也有生產活動。',
-    limit:'確切發現地在西大街。眼下是東北街區，借這處院落說明店鋪與作坊的關係。',refs:['site','digs']},
+    limit:'確切發現地在西大街。眼下是東北街區，借這處院落和骨簪示意圖說明店鋪與作坊的關係。',refs:['site','digs']},
   {id:'well',x:21,z:-27.3,y:0,title:'井口殘痕',place:'東北曲巷',kind:'考古實證',route:'沿東北街區兩排鋪子間的小巷往北走，在井邊停下。',
-    see:'井上架著木梁，井邊垂著繩索。若木頭腐朽、井口又殘缺，還能從地底下留下的井壁讀出多少？',
-    ask:'根據兩市發掘報告，哪一點還難以確定？',options:['有些井是土井','路旁發現過磚井','井上是否裝有轆轤'],answer:2,
+    see:'察看井口與木架，看看哪些痕跡可能留到千年以後。',
+    finding:'在兩市發現的土井多在作坊區。井口已殘，難以確定當年如何汲水。',
     why:'兩市發掘見到許多直接挖入生土的井，多在房後作坊區。數量較少的磚井見於道旁。井口已殘，取水設備難以確知。',
     limit:'場景的井欄和木架是想像復原。井裡藏鏡的情節也出自故事。',refs:['digs']},
   {id:'tiles',x:-24.5,z:-13.8,y:5.56,title:'瓦上看街',place:'北大街屋脊',kind:'考古實證',route:'回到十字街，沿北大街向西。對著標記下的屋簷按空白或「攀」，上去後往屋脊走。',
-    see:'沿坡面往下看，屋瓦一行行通向簷口。西市遺址出土過板瓦、筒瓦和瓦當。',
-    ask:'若要找瓦當，目光應該落在哪裡？',options:['簷口筒瓦的前端','木柱下的柱礎','屋脊正中央'],answer:0,
+    see:'沿著屋面下移圓形瓦當，裝到簷口那片筒瓦的前端。',
+    finding:'板瓦承水，筒瓦覆縫。簷口筒瓦前端垂下的瓦件叫瓦當。',
     why:'板瓦凹面朝上，筒瓦蓋住相鄰兩行板瓦間的接縫。簷口筒瓦前端垂下的圓形或半圓形瓦件叫瓦當，從街上抬頭最容易認出。',
     limit:'瓦件能幫忙辨認屋面做法。屋脊高度、坡度和攀簷動作是遊戲設計。',refs:['site','tiling']},
   {id:'wares',x:-6.75,z:-24.5,y:0,title:'陶鋪碎片',place:'東大街陶鋪',kind:'考古實證',
-    see:'看一看鋪前成排的罐子。遺址裡除了精美的裝飾品，還有碗、盆、罐、甕等不太起眼的器物。',
-    ask:'陝西歷史博物館介紹的西市出土物以哪類為主？',options:['裝飾品','日用品','錢幣'],answer:1,
+    see:'碎罐上有兩道弦紋。把右邊的殘片推回去，接上斷紋。',
+    finding:'出土物中最常見的是日用品。碗盆罐甕，藏著西市平常的一天。',
     why:'這批出土物以日用品為主。日常碎片和建築構件、工具、錢幣一起，讓我們得以討論儲物、加工與買賣等不同活動。',
     limit:'容易破碎、容易保存的東西，可能更常留下痕跡。出土件數無法直接換算每家店的銷量。',refs:['site']},
   {id:'date',x:6.7,z:-34.5,y:0,title:'帳上紀年',place:'北段酒鋪',kind:'編年史料',
-    see:'店主想在新帳的第一頁記下今年。唐玄宗剛換了年號，後人寫唐史時，又常用「載」來紀年。',
-    ask:'若照 742 年當時的稱呼，該寫哪一個？',options:['開元三十年','天寶元載','天寶元年'],answer:2,
+    see:'帳首沾了灰。輕拂紙面，辨認「天寶元」後的那個字。',
+    finding:'帳上寫「天寶元年」。到了兩年後，玄宗才下令改「年」為「載」。',
     why:'《資治通鑑》把 742 年繫於天寶元年。《舊唐書》記載到天寶三載正月才宣布改「年」為「載」，兩件事相隔兩年。',
     limit:'能在紙上寫嗎？國詮在貞觀二十二年（648）就用紙抄寫《善見律》，比這一年早九十四年。遊戲裡的七月帳卷是創作。',refs:['year','reign','paper']},
   {id:'bell',x:0,z:-49,y:0,title:'散市之聲',place:'北側門道',kind:'制度文獻',
-    see:'眼前只有空街。現在是午後未時，假使一切照常，聚市的信號已經響過，還得再等一陣才會散市。',
-    ask:'依兩京市署的規矩，哪一種聲音催人散市？',options:['擊鼓三百聲','擊鉦三百聲','敲鐘十二聲'],answer:1,
+    see:'親手擊鼓、鳴鉦。聽一回西市從日午到將暮的兩種信號。',
+    finding:'《唐六典》載，日午擊鼓聚市，日落前七刻擊鉦散市，各三百聲。',
     why:'《唐六典》記下兩組節奏。日午擊鼓三百聲，召集人群。到日落前七刻，改敲金屬樂器「鉦」三百聲，讓眾人散去。',
-    limit:'這是制度規定。實際某一天是否準時執行無從得知，未時空無一人的西市是故事謎團。',refs:['office']}
+    limit:'音色是遊戲擬音，次數與時刻來自制度規定。實際某一天是否準時執行無從得知，未時空無一人的西市是故事謎團。',refs:['office']}
 ];
 
 const leads=[
@@ -140,28 +140,28 @@ export function nearby(p){
 }
 
 export function fieldbook(){
-  const key='changan.west-market.v1',seen=new Set(),correct=new Set();
+  const key='changan.west-market.v1',seen=new Set(),collected=new Set();
   try{
     const data=JSON.parse(localStorage.getItem(key));
     for(const q of stops){
       if(data?.[q.id]===1||data?.[q.id]===2)seen.add(q.id);
-      if(data?.[q.id]===2)correct.add(q.id);
+      if(data?.[q.id]===2)collected.add(q.id);
     }
   }catch{} // Storage is optional, including when opening a local file.
   function save(){
-    try{localStorage.setItem(key,JSON.stringify(Object.fromEntries([...seen].map(id=>[id,correct.has(id)?2:1]))));}catch{}
+    try{localStorage.setItem(key,JSON.stringify(Object.fromEntries([...seen].map(id=>[id,collected.has(id)?2:1]))));}catch{}
   }
   function visit(i){
     const {id}=stops[i];
     if(!seen.has(id)){seen.add(id);save();}
   }
-  function answer(i,n){
+  function collect(i){
     const q=stops[i];
-    if(!seen.has(q.id)||n!==q.answer)return false;
-    correct.add(q.id);save();return true;
+    if(!seen.has(q.id))return false;
+    collected.add(q.id);save();return true;
   }
   function next(i=-1){
-    for(const set of [seen,correct]){
+    for(const set of [seen,collected]){
       for(let d=1;d<=stops.length;d++){
         const j=(i+d)%stops.length;
         if(!set.has(stops[j].id))return j;
@@ -176,7 +176,7 @@ export function fieldbook(){
   }
   function status(i){
     const q=stops[i];
-    return correct.has(q.id)?'已答對':seen.has(q.id)?'已踏查':q.y?'登高':'待訪';
+    return collected.has(q.id)?'已取證':seen.has(q.id)?'已踏查':q.y?'登高':'待訪';
   }
   function preview(i,here,track,distance){
     const q=stops[i],visited=seen.has(q.id);
@@ -188,31 +188,34 @@ export function fieldbook(){
       (visited&&i!==here?'<button data-command="track'+i+'">追蹤地點</button>':'')+'</div>';
   }
   function ledger(tour,track,archive,focus=0,here=-1,distance=0){
-    const finished=correct.size===stops.length;
+    const finished=collected.size===stops.length;
     return '<section class="journal atlas">'+scenery(focus)+
       '<div class="folio"><header><h2>西市見聞</h2><em>長安</em><span class="browse"><kbd>↑</kbd><kbd>↓</kbd> 選擇</span></header>'+
       '<div class="tally"><span>踏查 <b>'+seen.size+'</b> / '+stops.length+'</span>'+
       '<div class="notches">'+stops.map(q=>'<i class="'+(seen.has(q.id)?'filled':'')+'"></i>').join('')+'</div>'+
-      '<span>'+(finished?'西市通':'答對 <b>'+correct.size+'</b> 題')+'</span></div>'+
+      '<span>'+(finished?'西市通':'取證 <b>'+collected.size+'</b> 處')+'</span></div>'+
       '<div class="register" role="group" aria-label="考察地點">'+stops.map((q,i)=>
         '<button data-command="pick'+i+'" aria-pressed="'+(i===focus)+'" tabindex="'+(i===focus?0:-1)+'">'+
         '<span class="engraving">'+seal(i)+'</span><span class="serial">'+number(i)+'</span><b>'+q.title+'</b>'+
-        '<span class="stamp'+(correct.has(q.id)?' complete':'')+'">'+(track===i?'追蹤中':status(i))+'</span></button>').join('')+'</div>'+
+        '<span class="stamp'+(collected.has(q.id)?' complete':'')+'">'+(track===i?'追蹤中':status(i))+'</span></button>').join('')+'</div>'+
       '<footer>'+(tour?'<button data-command="story">開始劇情探索</button>':track>=0?'<button data-command="unpin">取消見聞追蹤</button>':'')+archive+'</footer></div>'+
       '<div class="prospect" aria-live="polite">'+preview(focus,here,track,distance)+'</div></section>';
   }
-  function article(i,result=-1){
-    const q=stops[i],done=result===q.answer,n=next(i);
-    const choices=q.options.map((option,j)=>'<button class="'+(j===result?(done?'right':'wrong'):'')+'" data-command="reply'+i+'-'+j+'"><span>'+('甲乙丙'[j])+'</span>'+option+'</button>').join('');
-    return '<article class="journal reading">'+scenery(i)+'<div class="leaf">'+
+  function actions(i){
+    const n=next(i);
+    return (n>=0&&n!==i?'<button class="affirm" data-command="track'+n+'">下一處 · '+stops[n].title+' ›</button>':'')+
+      '<button data-command="journal">'+(n<0?'全卷完成 · 看見聞':'見聞錄')+'</button><button data-command="resume">回街上</button>';
+  }
+  function article(i){
+    const q=stops[i];
+    return '<article class="journal reading inspection">'+scenery(i)+'<div class="leaf">'+
       '<div class="loc"><span>西市見聞</span>　'+number(i)+'　／　'+q.place+'</div>'+
       '<header><h2>'+q.title+'</h2>'+seal(i)+'</header>'+
-      '<p>'+q.see+'</p><div class="puzzle"><b>'+q.ask+'</b><div class="choices">'+choices+'</div>'+
-      '<div role="status">'+(result<0?'':done?'<strong>答對了　<span>'+correct.size+' / '+stops.length+'</span></strong>':'<strong class="retry">再試一次，或翻閱下方考證。</strong>')+'</div></div>'+
-      '<details'+(result>=0?' open':'')+'><summary>'+q.kind+'　·　考證與出處</summary><p>'+q.why+'</p><p class="boundary"><b>復原界線　</b>'+q.limit+'</p>'+
+      '<p>'+q.see+'</p><section class="study" data-evidence="'+q.id+'" aria-label="'+q.title+'"></section>'+
+      '<div class="finding" role="status"></div>'+
+      '<details><summary>'+q.kind+'　·　考證與出處</summary><p>'+q.why+'</p><p class="boundary"><b>復原界線　</b>'+q.limit+'</p>'+
       q.refs.map(k=>'<a href="'+sources[k][1]+'" target="_blank" rel="noopener">'+sources[k][0]+' ↗</a>').join('')+'</details>'+
-      '<footer>'+(n>=0&&n!==i?'<button class="affirm" data-command="track'+n+'">下一處 · '+stops[n].title+' ›</button>':'')+
-      '<button data-command="journal">'+(n<0?'全卷完成 · 看見聞':'見聞錄')+'</button><button data-command="resume">回街上</button></footer></div></article>';
+      '<footer>'+actions(i)+'</footer></div></article>';
   }
-  return {seen,correct,visit,answer,next,ledger,preview,scenery,article};
+  return {seen,collected,visit,collect,next,ledger,preview,scenery,article,actions};
 }

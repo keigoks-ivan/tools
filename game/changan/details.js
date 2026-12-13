@@ -1,4 +1,4 @@
-import { autograph } from './handwriting.js';
+import { ledgerInk } from './handwriting.js';
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { paint, random } from './environment.js';
@@ -43,7 +43,8 @@ function prop(scene,name,x,y,z,heading=0){
 
 function ledger(){
   const rng=random(723);
-  const texture=paint(1024,640,(c,w,h)=>{
+  const texture=paint(2048,1280,(c,w,h)=>{
+    c.scale(2,2);w/=2;h/=2;
     const sheet=c.createLinearGradient(0,0,w,0);
     for(const [t,color] of [[0,'#93643c'],[.07,'#d6af76'],[.2,'#f8dfa9'],[.53,'#ebcc95'],[.85,'#f8e1b5'],[1,'#aa7d48']])sheet.addColorStop(t,color);
     c.fillStyle=sheet;c.fillRect(0,0,w,h);
@@ -56,30 +57,7 @@ function ledger(){
     for(const x of [323,449,572,691,809,932]){
       c.beginPath();c.moveTo(x,44);c.lineTo(x+4*rng()-2,h-57);c.stroke();
     }
-    c.textAlign='center';c.textBaseline='middle';
-    function line(x,y,size,ink,text,hand='Clerk'){
-      c.font=size+'px '+hand+', "Kaiti TC", serif';
-      for(const letter of text){
-        c.save();c.translate(x+5*rng()-2,y);c.rotate(.099*rng()-.06);
-        c.scale(1,.98+rng()*.09);
-        const inkLoad=c.createLinearGradient(-.31*size,-.38*size,.24*size,.47*size);
-        inkLoad.addColorStop(0,ink);inkLoad.addColorStop(.61,ink+'ef');inkLoad.addColorStop(1,ink+'cf');
-        c.fillStyle=c.strokeStyle=inkLoad;c.lineJoin='round';
-        c.globalAlpha=.91+.09*rng();c.lineWidth=.6+1.13*rng();
-        c.strokeText(letter,0,0);c.fillText(letter,0,0);
-        // The brush runs dry along the trailing edge of a stroke.
-        c.globalAlpha=.14;c.translate(.85,-.44);c.fillText(letter,0,0);c.restore();
-        y+=size*(1.02+rng()*.08);
-      }
-    }
-    line(870,111,67,'#2a1b13','天寶元年七月');
-    line(750,115,70,'#302219','西市絹行');
-    line(633,132,64,'#38271b','大練壹疋');
-    line(513,145,64,'#281b16','小練貳疋');
-    line(386,140,66,'#36231a','生絹壹疋');
-    c.fillStyle='#21160f';
-    autograph(c,217,117,116,true);
-    line(208,385,111,'#221910','取鏡','Restorer');
+    ledgerInk(c);
     c.save();c.translate(w*.5,h*.96);c.scale(1,.08);
     const shadow=c.createRadialGradient(0,0,0,0,0,410);
     shadow.addColorStop(0,'#3f1b0375');shadow.addColorStop(1,'#3f1b0300');

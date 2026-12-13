@@ -1,3 +1,6 @@
+@import url('./bowls.css');
+@import url('./sightline.css');
+@import url('./inspection.css');
 @font-face{font-family:MarketBrush;src:url('assets/brush.ttf')}
 @font-face{font-family:Clerk;src:url('assets/ledger.ttf')}
 @font-face{font-family:Restorer;src:url('assets/signature.ttf')}
@@ -48,7 +51,13 @@ body:not([data-state=cover]) #cover,body:not([data-state=play]) #hud,body:not([d
 #film{text-shadow:0 2px 8px #000;pointer-events:none}
 #film:before,#film:after{content:"";position:absolute;left:0;right:0;background:#050606;height:calc(min(11.7vh,7vw)*var(--matte,1))}
 #film:before{top:0}#film:after{bottom:0}
-#skip{position:absolute;top:3%;right:3%;z-index:2;pointer-events:auto;color:#ebdbbf;font-size:14px;min-height:30px}
+#film video{position:absolute;inset:0;z-index:1;width:100%;height:100%;object-fit:contain;background:#000;pointer-events:auto}
+#buffering{position:absolute;inset:46% 0 auto;z-index:2;text-align:center;font-size:15px;letter-spacing:.2em;animation:waiting .45s .6s both}
+@keyframes waiting{from{opacity:0}to{opacity:1}}
+#filmControls{position:absolute;top:max(1.6%,env(safe-area-inset-top));right:max(2%,env(safe-area-inset-right));z-index:2;display:flex;gap:1vw;pointer-events:auto;transition:opacity .22s}
+#filmControls.faded:not(:hover,:has(:focus-visible)){opacity:0;pointer-events:none}
+#filmControls button{color:#ebdbbf;text-shadow:0 1px 5px #000,0 0 6px #000;font-size:14px;min-height:42px;padding:0 .55em}
+#filmControls button:hover{color:#fff}
 #location{position:absolute;left:7%;bottom:22%;font:600 clamp(19px,2.3vw,42px) var(--s);letter-spacing:.29em}
 #location:not([data-place=""]){animation:inscribe .72s ease-out}
 @keyframes inscribe{from{opacity:0;transform:translateX(-.6em)}}

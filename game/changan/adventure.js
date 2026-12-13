@@ -15,6 +15,14 @@ export const spawn={x:-4.1,y:.03,z:29.5};
 const raised=(p,h=1)=>new T.Vector3(p.x,p.y+h,p.z);
 const towards=(p,q)=>Math.atan2(q.x-p.x,q.z-p.z);
 const steer=(root,a,k)=>{root.rotation.y+=Math.atan2(Math.sin(a-root.rotation.y),Math.cos(a-root.rotation.y))*k;};
+export const voices=[
+  '客人，別把那個名字再寫一遍。',
+  '你昨日答應過，散市前就回來。',
+  '井裡那邊的聲音，怎麼跟你一樣？',
+  '我拉了他一把，怎麼連手也沒了？',
+  '那孩子還沒回家。鈴不能停。',
+  '你走了，誰把西市還給我們？'
+];
 const activeRange=(p,q)=>dist(p,q)<2.45&&Math.abs(p.y-q.y)<1.45;
 
 export function adventure(scene,mats,world,sound,notify,read){
@@ -27,7 +35,7 @@ export function adventure(scene,mats,world,sound,notify,read){
     actor.root.visible=false;scene.add(actor.root);
     const bar=document.createElement('div');
     bar.innerHTML='<i></i>';document.querySelector('#enemy').append(bar);
-    echoes.push({actor,bar,p:actor.root.position,alive:false});
+    echoes.push({actor,bar,index:i,p:actor.root.position,alive:false});
   }
   const state={p,hero,echoes,found:new Set(),clock:0,steps:0};
   const drawTime=.245;
@@ -38,14 +46,20 @@ export function adventure(scene,mats,world,sound,notify,read){
   }
   const body={vx:0,vz:0,yaw:0,spin:0};
   let lastFoot=null,footTravel=0;
+  let turnDelay=0;
+  function clearThreat(){
+    state.threat=state.reflection=state.lead=null;
+    state.window=state.afterglow=state.voiceTime=0;
+    turnDelay=0;
+  }
   function resetFeet(){
-    feet.reset();body.vx=body.vz=body.spin=0;lastFoot=null;footTravel=0;
+    clearThreat();feet.reset();body.vx=body.vz=body.spin=0;lastFoot=null;footTravel=0;
     clearForm();state.pulse=0;state.combo=0;
     state.running=false;state.speed=0;state.action='idle';state.stage=null;
   }
   function reset(){
     Object.assign(state,{hp:100,qi:100,mode:'blade',ending:null,ended:false,danger:0,defeated:0,selected:0,dead:false});
-    state.found.clear();p.copy(spawn);hero.root.rotation.y=Math.PI;
+    state.memories=new Set();state.found.clear();p.copy(spawn);hero.root.rotation.y=Math.PI;
     resetFeet();motion=null;cool=inv=0;bolts.length=0;
     hero.update(state.clock,0,'idle');
     fx.update(2);
@@ -108,10 +122,23 @@ export function adventure(scene,mats,world,sound,notify,read){
     }
     sound('echo');read(i);
   }
+  function reflect(e){
+    const i=e.index;
+    state.memories.add(i);state.voice=voices[i];state.voiceTime=3.35;
+    state.afterglow=1.2;state.window=0;state.reflection=null;
+    // This echo has been heard. The encounter ends without a defeat.
+    e.alive=false;e.actor.root.visible=false;e.bar.hidden=true;
+    fx.burst(e.p);sound('witness');
+    turnDelay=2.75;inv=2.35;state.qi=Math.min(100,state.qi+25);
+    for(const other of echoes)if(other.alive)other.wait=Math.max(other.wait,2.55);
+  }
   function command(key,yaw,dx=0,dz=0,hold=false){
     if(state.dead||(state.study&&key!=='Space'))return;
     const face=Math.PI-yaw, angle=dx||dz?Math.atan2(dx,dz):face;
     if(key==='KeyE'&&!feet.climbing){interact();return;}
+    if(key==='KeyR'&&state.window>0&&state.reflection?.alive){
+      reflect(state.reflection);return;
+    }
     if(key==='KeyQ'){
       if(motion?.action==='cast'&&!motion.applied)releaseCharge(true);
       if(motion&&['draw','slash','sheathe','cast'].includes(motion.action)){
@@ -130,6 +157,16 @@ export function adventure(scene,mats,world,sound,notify,read){
         begin('draw',drawTime,angle);motion.time=(1-progress)*motion.duration;
         return;
       }
+    }
+    // A warning takes priority over a queued movement, even on touch.
+    if(key==='KeyK'&&state.threat&&cool<=0&&feet.grounded){
+      if(motion){motion=null;clearForm();}
+      const e=state.threat;
+      state.reflection=e;state.threat=null;state.window=1.9;
+      e.struck=true;turnDelay=2.2;
+      sound('glimpse');
+      begin('dodge',.36,dx||dz?angle:towards(e.p,p));
+      inv=1.92;cool=.84;return;
     }
     if(motion)return;
     if(key==='Space'&&feet.grounded){
@@ -220,10 +257,17 @@ export function adventure(scene,mats,world,sound,notify,read){
       if(d<26&&sight(e.p,p)){
         const angle=towards(e.p,p);
         steer(root,angle,Math.min(1,dt*10));
-        if(d<1.53&&p.y<1.4&&e.wait<=0){
+        if(d<1.65&&p.y<1.4&&e.wait<=0&&e===state.lead&&turnDelay<=0){
+          turnDelay=1.25;sound('cloth');
           e.action='slash';e.struck=false;e.wait=1.6;e.timer=.92;
-        }else if(d>=1.48){
-          let dx=Math.sin(angle)*2.68,dz=Math.cos(angle)*2.68;
+        }else{
+          // One approaches, the other echoes give ground or circle the pair.
+          const lead=e===state.lead;
+          const offset=lead?1.49:3.38+.35*(e.index%3);
+          const drift=lead||d>5?0:(e.index%2?-.89:.89);
+          const s=Math.sin(angle),c=Math.cos(angle);
+          const step=clamp((d-offset)*3.8,-1.75,lead?2.85:2.38);
+          let dx=s*step+c*drift,dz=c*step-s*drift;
           for(const o of echoes) if(o!==e&&o.alive&&dist(o.p,e.p)<1.23){
             dx+=(e.p.x-o.p.x)*2.1;dz+=(e.p.z-o.p.z)*2.1;
           }
@@ -233,6 +277,29 @@ export function adventure(scene,mats,world,sound,notify,read){
       }
     }
     e.actor.update(state.clock,pace,e.action,phase);
+  }
+  function encounter(dt,yaw){
+    state.window=Math.max(0,state.window-dt);
+    state.afterglow=Math.max(0,state.afterglow-dt);
+    state.voiceTime=Math.max(0,state.voiceTime-dt);
+    if(!state.reflection?.alive||!state.window){state.window=0;state.reflection=null;}
+    turnDelay-=dt;
+    let best=27,lead=null;
+    const current=state.lead;
+    for(const e of echoes){
+      if(!e.alive)continue;
+      const d=dist(e.p,p);
+      if(d>26||!sight(e.p,p))continue;
+      const inView=Math.cos(towards(p,e.p)-(Math.PI-yaw));
+      const rank=d+(e.wait>0?1.2:0)-(e===current ? .8 : 0)-.55*inView;
+      if(rank<best){lead=e;best=rank;}
+    }
+    state.lead=lead;
+    // Slow the echoes while the mirror is open. Player control stays live.
+    const pace=state.window>0 ? .17 : state.afterglow>.74 ? .38 : 1;
+    for(const e of echoes)guard(e,dt*pace);
+    state.threat=echoes.find(e=>e.alive&&e.action==='slash'&&!e.struck&&
+      e.timer>0&&dist(e.p,p)<2.2&&p.y<1.45&&sight(e.p,p))||null;
   }
   function update(dt,dx,dz,run,yaw){
     state.clock+=dt;cool-=dt;inv-=dt;
@@ -341,7 +408,7 @@ export function adventure(scene,mats,world,sound,notify,read){
         bolts.splice(i,1);
       }
     }
-    if(!state.dead)for(const e of echoes)guard(e,dt);
+    if(!state.dead)encounter(dt,yaw);
     else if(progress>=1)read(4);
     state.near=state.ended||state.study||feet.climbing?-1:clues.findIndex((q,j)=>!state.found.has(j)&&activeRange(p,q));
     state.climb=!motion&&feet.grounded&&climbTarget(world,p,Math.sin(yaw),-Math.cos(yaw));
@@ -349,7 +416,7 @@ export function adventure(scene,mats,world,sound,notify,read){
     state.target=state.mode==='bow'?targets(34,Math.PI-yaw)[0]:null;
   }
   function finish(){
-    state.ended=true;motion=null;clearForm();
+    state.ended=true;motion=null;clearForm();clearThreat();
     for(const e of echoes){e.alive=e.actor.root.visible=false;e.bar.hidden=true;}
     state.hp=100;state.qi=100;state.target=null;
   }

@@ -141,3 +141,44 @@ test('a hit during the opening handoff still costs health without dropping the f
   assert.equal(count('draw'),1);
   assert.equal(s.combo,1);
 });
+
+test('a pair takes turns, and the timed mirror gives a memory without a defeat',()=>{
+  for(const fps of [24,60,120]){
+    const {s,game,press,count}=play();
+    s.p.copy(clues[0]);press('KeyE');
+    const [a,b]=s.echoes;
+    for(const [i,e] of [a,b].entries()){
+      e.p.copy(s.p);e.p.z+=i?1.45:-1.45;e.wait=0;
+    }
+    game.update(1/fps,0,0,false,0);
+    assert.equal(s.threat,a);
+    assert.equal(s.echoes.filter(e=>e.action==='slash').length,1);
+    s.qi=0;press('KeyK');
+    assert.equal(s.reflection,a);
+    for(let i=0;i<fps;i++)game.update(1/fps,0,0,false,0);
+    assert.ok(s.window>0);
+    press('KeyR');
+    assert.equal(count('witness'),1);
+    assert.equal(s.hp,100);
+    assert.ok(!a.alive&&b.alive);
+    assert.equal(s.defeated,0);
+    assert.deepEqual([...s.memories],[0]);
+    assert.equal(s.window,0);
+    assert.ok(s.voiceTime>0);
+    game.reset();
+    assert.equal(s.memories.size,0);assert.equal(s.voiceTime,0);
+  }
+});
+
+test('dodge out of time does not read a memory, and missed windows close',()=>{
+  const {s,press,tick}=play();
+  press('KeyK');tick(70);
+  assert.equal(s.window,0);
+  s.p.copy(clues[0]);press('KeyE');
+  const e=s.echoes[0];
+  e.p.copy(s.p);e.p.z-=1.5;e.wait=0;tick();
+  press('KeyK');tick(120);
+  assert.equal(s.window,0);
+  assert.equal(s.memories.size,0);
+  assert.equal(s.reflection,null);
+});
