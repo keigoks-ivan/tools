@@ -10,6 +10,7 @@ import { createHistoryPlaques } from '../kobe-history-plaques.mjs';
 import { Patrols } from './patrol.js';
 
 const V = p => new THREE.Vector3(...p), near = (a,b,r) => a.distanceToSquared(b)<r*r;
+const vehicleName = v => v.type==='apc'?'裝甲車':'巡邏車';
 const hitQ=new THREE.Quaternion(),hitEuler=new THREE.Euler(0,0,0,'YXZ'),hitOrigin=new THREE.Vector3(),hitDirection=new THREE.Vector3();
 const style = `#vehicleMenu[hidden]{display:none}#vehicleMenu{position:fixed;inset:0;z-index:140;background:#0b1722ee;color:#efe9da;font:19px/1.7 var(--type-body);padding:20px;overflow:auto}#vehicleMenu>div{max-width:880px;margin:auto}#vehicleMenu h2{margin:5px 0}#vehicleMenu button{font:inherit;padding:10px 16px;background:#253847;color:#fff;border:1px solid #9bacae;border-radius:5px;cursor:pointer}#vehicleMenu button:disabled{opacity:.55;cursor:default}#vehicleMenu article{border:1px solid #62707b;padding:16px;margin:16px 0;border-radius:5px}#vehicleMenu h3{margin:0}#vehicleMenu small{color:#bfcbd3}.groundShortcuts{position:fixed;top:8px;right:150px;display:flex;gap:5px;z-index:20}.groundShortcuts[hidden]{display:none}.groundShortcuts button{color:#ebeddf;background:#102330c9;border:1px solid #7e929c;border-radius:5px;padding:8px;font:16px var(--type-body);touch-action:none}.groundSeats{position:fixed;right:20px;bottom:205px;display:flex;gap:8px;z-index:26}.groundSeats[hidden],.groundSeats[data-seat="foot"] button+button{display:none}.groundSeats[data-seat="foot"]{bottom:220px;right:130px}.groundSeats[data-seat="foot"] button{width:66px;height:66px;padding:0;border-radius:50%;background:#13404b}.groundSeats button{font:18px var(--type-body);color:#fff;background:#193b48dd;border:1px solid #a7d2db;border-radius:8px;padding:13px;touch-action:none}@media(max-width:700px){.groundShortcuts{right:8px;top:46px}.groundSeats{bottom:188px;right:8px}}`;
 
@@ -91,7 +92,7 @@ export class VehicleOps {
     model.root.visible=true;const extent=this.G.footExtent-2;this.vehicle=new GroundVehicle({type,id,pos:V(pos),yaw,solid:this.G.solid,model,groundAt:(x,z,ref)=>Math.abs(x)<extent&&Math.abs(z)<extent?this.G.solid.floorAt(x,z,ref):NaN});if(saved)this.vehicle.reset(saved);
   }
   events(){for(const e of this.story.drainEvents()){
-    if(e.type==='vehicle_request'){const pack=VEHICLE_ROUTES[e.missionId];this._vehicle(e.kind==='4x4'?'patrol':'apc',e.id,e.spawn,pack.vehicleYaw||0);if(this.story.current?.action==='repair')this.vehicle.hp=this.vehicle.profile.hp*.65;this._prepareGuards(e.missionId);this.G.hud.note('已標示接駁車；K 可查看任務或返回徒步主線','#e3c991');}
+    if(e.type==='vehicle_request'){const pack=VEHICLE_ROUTES[e.missionId];this._vehicle(e.kind==='4x4'?'patrol':'apc',e.id,e.spawn,pack.vehicleYaw||0);if(this.story.current?.action==='repair')this.vehicle.hp=this.vehicle.profile.hp*.65;this._prepareGuards(e.missionId);this.G.hud.note('已標示'+vehicleName(this.vehicle)+'，按 K 查看任務或返回徒步主線','#e3c991');}
     if(e.type==='stage_changed'){this._stage();this.changed?.();}
     if(e.type==='radio'){this.G.hud.say('地面頻道',e.text,5);this.G.audio.radio('in');}
     if(e.type==='encounter_request')this._guards(e.id,e.definition);
@@ -203,7 +204,7 @@ export class VehicleOps {
       if(c.allowBypass&&!this.occupied&&near(this.G.player.pos,V(c.point),2.8)&&this.context().held){this.bypassT+=dt;this.G.hud.prompt=`按住 E 解除支路警報 ${Math.round(this.bypassT/4*100)}%`;if(this.bypassT>=4)this.bypassed.add(c.token);}else this.bypassT=0;
       this.story.update(dt,this.context());this.events();
     }
-    const v=this.vehicle;if(v&&!v.occupied&&v.canEnter(this.G.player.pos)&&!this._workingNear()&&!this.G.scout.active&&!this.G.hud.prompt)this.G.hud.prompt=v.destroyed?'車輛毀損，返回徒步主線':this.input.touch.on?'點「上車」駕駛接駁車':'按 E 駕駛接駁車';
+    const v=this.vehicle;if(v&&!v.occupied&&v.canEnter(this.G.player.pos)&&!this._workingNear()&&!this.G.scout.active&&!this.G.hud.prompt)this.G.hud.prompt=v.destroyed?'車輛毀損，返回徒步主線':(this.input.touch.on?'點「上車」駕駛':'按 E 駕駛')+vehicleName(v);
     if(!this.occupied&&!this.G.scout.active&&!this.G.hud.prompt){const it=this.historyPlaques.items.find(it=>near(this.G.player.pos,it.p,2.8));if(it){this.G.hud.prompt='按 E 閱讀神戶史實牌';if(this.input.pressed('KeyE')||this.input.pressed('Tlock'))this.reader.open(it.id);}}
     for(const m of this.story.available(this.context()))if(!this.known.has(m.id)){this.known.add(m.id);this.G.hud.note(`新增接駁：${m.title} · K`,'#e3c991');this.G.hud.say('地面頻道',m.offer,6);}
     if(this.story.current || this.occupied) {
@@ -215,13 +216,13 @@ export class VehicleOps {
   hitTest(o,d,range){const v=this.vehicle;if(!v||!v.visible)return null;const q=hitQ.setFromEuler(hitEuler.set(v.pitch,v.yaw,v.roll)).invert(),p=hitOrigin.copy(o).sub(v.pos).applyQuaternion(q),r=hitDirection.copy(d).applyQuaternion(q);let lo=0,hi=range;
     for(const [a0,r0,mn,mx] of [[p.x,r.x,-v.profile.width/2,v.profile.width/2],[p.y,r.y,.34,v.profile.height],[p.z,r.z,-v.profile.length/2,v.profile.length/2]]){if(Math.abs(r0)<1e-9){if(a0<mn||a0>mx)return null;continue;}let a=(mn-a0)/r0,b=(mx-a0)/r0;if(a>b)[a,b]=[b,a];lo=Math.max(lo,a);hi=Math.min(hi,b);if(lo>hi)return null;}return lo;
   }
-  damage(n){const v=this.vehicle;if(!v)return false;if(v.destroyed)return true;v.damage(n);if(v.occupied)this.G.player.hurtT=0;if(v.destroyed){this.leave();this.story.abandon('vehicle_destroyed');this.events();this.G.hud.note('接駁車毀損，已返回徒步視角','#ff9175');}return true;}
+  damage(n){const v=this.vehicle;if(!v)return false;if(v.destroyed)return true;v.damage(n);if(v.occupied)this.G.player.hurtT=0;if(v.destroyed){this.leave();this.story.abandon('vehicle_destroyed');this.events();this.G.hud.note(vehicleName(v)+'毀損，已返回徒步視角','#ff9175');}return true;}
   blockFoot(actor){const v=this.vehicle;if(!v||v.occupied&&actor===this.G.player||actor.dead||Math.abs(actor.pos.y-v.pos.y)>v.profile.height)return;const p=actor.pos,c=Math.cos(v.yaw),s=Math.sin(v.yaw),dx=p.x-v.pos.x,dz=p.z-v.pos.z;let x=dx*c-dz*s,z=dx*s+dz*c;const w=v.profile.width/2+.35,l=v.profile.length/2+.35;if(Math.abs(x)>=w||Math.abs(z)>=l)return;if(w-Math.abs(x)<l-Math.abs(z))x=Math.sign(x||1)*w;else z=Math.sign(z||1)*l;p.x=v.pos.x+x*c+z*s;p.z=v.pos.z-x*s+z*c;}
   draw(hud,W,H){
     const x=hud.x,c=this.story.current,v=this.vehicle;x.save();x.font='500 16px "Sortie Round",sans-serif';x.fillStyle='#e3c991';
     if(c){x.fillText(`接駁：${c.title}`,34,128);x.fillText(c.label+(c.kind==='operate'?` ${Math.round(c.fraction*100)}%`:''),34,149);const route=c.walkRoute;
       let p=V(c.point);if(route){while(this.footIndex<route.length-1&&this.G.player.pos.distanceTo(V(route[this.footIndex]))<4)this.footIndex++;p=V(route[this.footIndex]);}hud._pin(W,H,p.clone().add(new THREE.Vector3(0,1.2,0)),this.G.player.pos.distanceTo(p),'#e3c991',9,true,c.label);
-      if(v&&!v.occupied){const q=v.pos.clone().add(new THREE.Vector3(0,2.6,0));hud._pin(W,H,q,this.G.player.pos.distanceTo(v.pos),'#91d7ce',9,true,'接駁車');}
+      if(v&&!v.occupied){const q=v.pos.clone().add(new THREE.Vector3(0,2.6,0));hud._pin(W,H,q,this.G.player.pos.distanceTo(v.pos),'#91d7ce',9,true,vehicleName(v));}
       if(c.requires?.some(id=>!this.done?.has(id)))x.fillText('先完成修船吊架主線，再守住接應帶',34,170);
     }
     if(v?.occupied){

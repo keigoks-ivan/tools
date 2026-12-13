@@ -563,7 +563,7 @@ export function buildMap(scene, mats, solid, PL, A, world) {
     });
     const installed=kind==='fuse'?visual(()=>cartridge(x,1,z-.185,'y')):null;
     installed?.hide();let complete=false;
-    const h={p:V(point[0],point[1]),pin:body.bounds.getCenter(new THREE.Vector3()),kind,body,lamp,installedPart:installed,get installed(){return complete;},
+    const h={p:V(point[0],point[1]),reader:lamp.bounds.getCenter(new THREE.Vector3()),pin:body.bounds.getCenter(new THREE.Vector3()),kind,body,lamp,installedPart:installed,get installed(){return complete;},
       install(){complete=true;body.show();lamp.show();lamp.tint([.18,.65,.32]);installed?.show();},
       reset(){complete=false;body.show();lamp.show();lamp.resetTint();installed?.hide();},
       hide(){body.hide();lamp.hide();installed?.hide();},show(){body.show();lamp.show();if(complete)installed?.show();},
@@ -1003,7 +1003,7 @@ export function buildMap(scene, mats, solid, PL, A, world) {
     for(const dx of [-4.2,4.2])detail(x+dx,.32,-127.,.18,2.27,.26,brass);
   }
   // 同款箱籠各自有碰撞與破壞判定。保持兩門間的主通道及巡邏點暢通。
-  for(const [x,z] of [[-82,-105],[-77,-95],[-67,-112],[-58,-105],[-52,-93],[28,69],[47,79],[20,74],[51,61]]){
+  for(const [x,z] of [[-82,-105],[-77,-95],[-67,-112],[-58,-105],[-52,-93],[28,69],[32,82],[20,74],[55.5,74]]){
     for(const d of [-.65,.65])for(const y of [0,.55])prop('wooden_military_crate',x+d,z,y,0,{scale:1.2,hit:'wood'});
     prop('plastic_crate_02',x+.4,z,1.1,.17);
     prop('barrel_03',x+1.7,z);
@@ -1051,7 +1051,7 @@ export function buildMap(scene, mats, solid, PL, A, world) {
   }
   for(const z of [66,90,108]){
     detail(40,20,z,58.6,.42,.68,girder);
-    for(const x of [29.3,50.7]){
+    for(const x of [29.3,56.7]){
       beam([x,20,z],[x,16.2,z],.061);
       detail(x,16.1,z,1.33,.61,1.77,slate);
       lightPanel(x,16.29,z-.93,1.06,.19,.06,amber);

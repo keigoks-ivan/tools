@@ -956,10 +956,11 @@ async function game() {
       input.endFrame();
       if (route) {
         combat.groundRoute=route;
+        const groundSignal=ground.route.signal;
         // Death in the first mech sector must not replay the entire rescue.
         leaveGround();
         const {x,y,z}=player.pos;
-        combat.cp={sec:0,x,y,z,yaw:player.yaw,stats:{...combat.stats},groundRoute:route,used:0};
+        combat.cp={sec:0,x,y,z,yaw:player.yaw,stats:{...combat.stats},groundRoute:route,groundSignal,used:0};
         startMech(1.8,true);
       }
       return;

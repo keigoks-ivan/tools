@@ -65,7 +65,7 @@ export const ENCOUNTERS = [
   encounter('D0', 2, '搭輸送帶穿越冷庫，或從兩側繞行', [-85, -100], [soldier(-78, -107), soldier(-61, -98, 'officer'), soldier(-51, -108), soldier(-69, -105)], {
     operation:passage(-35.5,-104,'穿過冷庫出貨門',3.3), trigger:p=>p.x>-95 && p.x<-34 && p.z>-129 && p.z<-79,
     stealth: { reinforce: [soldier(-48, -98), soldier(-68, -88)], lines: [[EN, '發現入侵者！關閉冷藏站的出貨門！', true]] },
-    lines: [[OP, '藍燈是運轉中的輸送帶。警報一響，出貨門會降下來，蹲低或走門邊的維修道。']], done: [[OP, '沿東門出去，再往南繞到干擾器後面。']] }),
+    lines: [[OP, '藍燈輸送帶最快。左邊綠燈下有一批血漿，蹲低穿過兩道感應架就能改送醫療隊。']], done: [[OP, '沿東門出去，再往南繞到干擾器後面。']] }),
   encounter('D', 2, '衝過檢查哨，轉入港邊貨櫃巷', [-31, -100], [soldier(-22, -96), soldier(-26, -86, 'heavy'), soldier(-12, -98), drone(-24, -89), soldier(-19, -91)], {
     response:{delay:7,enemies:[soldier(-22,-96), soldier(-12,-98)]},
     operation:passage(-31,-78,'通過貨櫃巷口',5), trigger:p=>p.x>-43 && p.x<0 && p.z>-117 && p.z<-66, lines: [[EN, '冷藏區突破！重裝隊守住出口！', true]], done: [[OP, '回到貨櫃南側。三台干擾器沿岸排開了。']] }),
@@ -99,8 +99,8 @@ export const ENCOUNTERS = [
     done: [[OP, '保險絲拿到了。先解除吊架制動，外側也有敵機巡邏，留意出口。']] }),
   encounter('G1', 3, '阻止拖走蒼焰', [40, 57], [soldier(28, 70), soldier(54, 73, 'officer'), soldier(46, 84), drone(35, 83, 10), soldier(22, 78)], {
     response:{delay:7,enemies:[soldier(28,70), soldier(46,84)]},
-    operation:passage(40,60,'吊架傳動停止',6), route: [[40, 45]], targets: ['tow1', 'tow2'], tgName: '拖吊發電機', alarm: true,
-    lines: [[OP, '蒼焰在圓拱修船棚裡！整台機體都在移動！打掉拖吊架兩側的發電機。', true]], done: [[OP, '拖吊架停了。楠接手西側配電箱，你去東側啟動冷卻泵。']] }),
+    trigger:p=>p.z>52&&p.z<108&&p.x>33&&p.x<64, operation:passage(40,60,'抵達拖吊線',6), route: [[40, 45]], targets: ['tow1', 'tow2'], tgName: '拖吊發電機', alarm: true,
+    lines: [[OP, '蒼焰正往船塢移動！踩上右側黃踏板跟車，或從地面打掉兩座發電機。', true]], done: [[OP, '拖吊電源斷了。楠接手西側配電箱，你去東側啟動冷卻泵。']] }),
   encounter('G3', 3, '重啟東側冷卻管線', [62, 62], [soldier(58, 68, 'sniper', { post: true }), drone(52, 75, 9), soldier(57, 82)], {
     lines:[[OP,'沿著藍色管線走，東側配電箱就在盡頭。']], done:[[OP,'冷卻水流動了。我把隼的備援接上啟動回路。']] }),
   encounter('G4', 3, '沿吊架向西，與楠會合', [40, 65], [], {
@@ -189,7 +189,7 @@ insertAfter('KEY',encounter('KEY2',2,'用隼的備援授權隔離停機命令',[
   lines:[[HQ,'蒼焰一開機就會執行停機令。機體交回來，車隊就能走。'],[OP,'他們只是鎖了聯邦控制線。把隼的備份接進本機驗證台，停機令就進不了駕駛艙的啟動程序。']],done:[[ME,'駕駛艙本機驗證完成。剩下的路，我們自己決定。']]}));
 insertAfter('F2',encounter('F3',3,'讓修船吊架恢復手動控制',[8,43],[soldier(13,44),soldier(3,48,'officer')],{
   operation:consoleOp([node(5,40,'釋放吊架制動',.8),node(8,47,'接管吊架',.8)],'crane'),
-  lines:[['楠','他們不是在維修蒼焰。吊架夾具一收，你的駕駛艙會被直接扯開。']],done:[[ME,'先解除制動，再拿回機體。']]}));
+  lines:[['楠','他們不是在維修蒼焰。一鬆開煞車，拖車就會往船塢走。跟上它，我去接西側電源。']],done:[[ME,'拖車動了！我去追右邊那塊黃踏板，站上去就能接管煞車。']]}));
 const powerMission=ENCOUNTERS.find(e=>e.id==='G3');
 powerMission.operation={...consoleOp([node(18,62,'西側供電',1),node(62,62,'接上東側保險絲',.75),node(63,88,'啟動冷卻泵',1)],'cooling'),crewStarts:true};
 insertAfter('G3',encounter('G3B',3,'清除最後的遠端控制器',[60,83],[soldier(57,91,'officer'),drone(55,84,8)],{

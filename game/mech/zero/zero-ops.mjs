@@ -10,20 +10,30 @@ export function createFootOperation(E, G, input) {
   const spec = E.operation;
   const steps = spec.steps(G);
   let index = 0, hold = 0, route, selected, preview;
+  const resume = state.trail;
+  if (resume?.id === E.id && Number.isInteger(resume.next) && resume.next>0 && resume.next<steps.length && steps[resume.next-1].checkpoint) index=resume.next;
   const task = { time: 0, get index() { return index; }, get point() { return steps[index]?.at; } };
   const touch = input.touch?.on;
   function advance(step) {
     if (step.event==='radio'||step.event==='record') G.audio.radio('in');
     else if (step.use) G.audio.door(v(step.at));
     if (step.event) journey.act(step.event, G);
-    if (step.say) G.hud.say(...step.say, 3.2, true);
+    if (step.say && !(E.id==='A'&&state.householdActive)) G.hud.say(...step.say, 3.2, true);
     index++; hold = 0; route = null;
+    if (step.checkpoint) {
+      state.trail={id:E.id,next:index};
+      G.saveJourney();
+    }
     if (index === steps.length && E.targets) G.hud.obj = null;
   }
   return {
     task, crew: [],
     get done() { return index === steps.length; },
-    get status() { return steps[index]?.label || ''; },
+    get status() {
+      const step=steps[index];
+      if(!step||step.fork&&G.ground.occupied)return '';
+      return step.spur&&state[step.spur.id]?step.spur.after:step.label;
+    },
     update(dt) {
       task.time += dt;
       const p = G.player.pos, step = steps[index];
@@ -48,6 +58,20 @@ export function createFootOperation(E, G, input) {
         if (branch) { state.breach = branch; advance(step); }
         return;
       }
+      // Side actions are available while following the current route. They
+      // never consume its checkpoint or send the guide back to the side room.
+      const spur=step.spur;
+      if(spur&&!state[spur.id]&&!G.scout?.active){
+        G.hud.pins.push({p:v(spur.at,1.05),h:.24});
+        if(inside(p,spur.at,1.65)){
+          G.hud.prompt=(touch?'點互動':'按 E')+'　支線・'+spur.label;
+          if(input.pressed?.('KeyE')||input.pressed?.('Tlock')){
+            journey.act(spur.id,G);
+            route=null;G.hud.prompt=null;G.saveJourney();
+          }
+          return;
+        }
+      }
       if (step.auto) {
         if (step.auto(G)) advance(step);
         return;
@@ -58,11 +82,26 @@ export function createFootOperation(E, G, input) {
         if (target?.alive) G.hud.pins.push({ p: targets[step.alternate].p, h: .5 });
       }
       if (G.scout?.active) return;
+      if(step.event==='diversion'&&state.diverted){advance(step);return;}
+      if (step.rescue) {
+        const van=[-17,39.8,-4.2];
+        G.hud.pins.push({p:v(van,1.3),h:.4});
+        if (inside(p,van,1.55)) {
+          G.hud.prompt=touch?'點互動　打開救護車車燈':'按 E　打開救護車車燈';
+          if(input.pressed?.('KeyE')||input.pressed?.('Tlock')){
+            G.hud.prompt=null;
+            journey.act('ambulance',G);
+            advance(step);
+            return;
+          }
+        }
+      }
       if (step.item) G.hud.pins.push({ p: items[step.item].pin, h: .15 });
-      if (!inside(p, step.at, step.r)) { hold = 0; return; }
+      if (!inside(p, step.at, step.r)) { if(hold) journey.operate(step.event,0); hold = 0; return; }
       if (step.use) {
         hold = interact ? hold + dt : 0;
         const duration = step.use;
+        journey.operate(step.event,Math.min(1,hold/duration));
         G.hud.prompt = (touch ? '按住互動' : '按住 E') + '　' + step.label + ' ' + Math.min(100, Math.floor(hold / duration * 100)) + '%';
         if (hold < duration) return;
         G.hud.prompt = null;
@@ -70,6 +109,7 @@ export function createFootOperation(E, G, input) {
       advance(step);
     },
     complete() {
+      if (state.trail?.id===E.id) delete state.trail;
       if (spec.choice) state[spec.choice] = selected || 'manual';
       if (spec.success) G.hud.note(typeof spec.success === 'function' ? spec.success(G) : spec.success, '#b7edcf');
     },

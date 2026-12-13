@@ -1,6 +1,12 @@
 // 可攀登的建築和升降台都用 Solid；動態部分只移動既有網格與垂直碰撞範圍。
 import * as THREE from 'three';
+import { buildServiceLevels } from './service-levels.mjs';
+import { createDiversion } from './freight-diversion.mjs';
+import { createPursuit } from './hound-chase.mjs';
+import { createRescue } from './workshop-rescue.mjs';
+import { buildWorkshop } from './workshop.mjs';
 import { Builder } from './kit.js';
+import { createIndustrialDistrict } from './industrial-district.mjs';
 import { van } from './props.js';
 import { Patrols } from './patrol.js';
 
@@ -11,17 +17,22 @@ const cyan = [.12,1.2,1.8], amber = [2.4,.52,.04], green = [.14,1.54,.81];
 const lacquer = [.09,.25,.28], chrome = [.68,.76,.75];
 const floorY = 4.3, topY = 12.4;
 
-function wayfinding(scene) {
+function wayfinding(scene,b,solid) {
   // 一張小型圖集，確保看板使用真正的日文文字，不另抓圖片及字體。
-  const cv=document.createElement('canvas'); cv.width=512; cv.height=512;
+  const cv=document.createElement('canvas'); cv.width=512; cv.height=1024;
   const c=cv.getContext('2d'), pos=[],uv=[];
-  const labels=[];
+  const labels=[],panels=[];
   function sign(text,x,y,z,angle=0,w=2.4) {
     const i=labels.length, ca=Math.cos(angle)*w/2,sa=Math.sin(angle)*w/2,h=w*.102;
     labels.push(text);
+    // 店面燈箱可碎，出口與電力指示保留。各面板只占圖集裡的六個頂點。
+    if(['自動車整備工場','港町食堂','港町食堂　お品書き','焼き魚定食','肉うどん','第２整備場'].includes(text)) {
+      const dx=Math.max(.045,Math.abs(ca)),dz=Math.max(.045,Math.abs(sa));
+      panels.push({i,bounds:{x0:x-dx,x1:x+dx,y0:y-h,y1:y+h,z0:z-dz,z1:z+dz,mat:'glass',noMove:true,noFloor:true}});
+    }
     for(const [s,t] of [[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]]) {
       pos.push(x+ca*s,y+h*t,z-sa*s);
-      uv.push((i%2+.5+s*.49)*.5,1-(Math.floor(i/2)+.5-t*.47)/8);
+      uv.push((i%2+.5+s*.49)*.5,1-(Math.floor(i/2)+.5-t*.47)/16);
     }
   }
   sign('手動開閉',-74.55,1.88,-62.47,Math.PI,1.16);
@@ -40,10 +51,26 @@ function wayfinding(scene) {
   sign('第７格納庫',28,3.2,21.26,Math.PI,4.6);
   sign('整備用リフト',16.62,8.68,86.35,Math.PI,1.85);
   sign('搭乗口 ↑',39.98,14.62,94.62,Math.PI,2.26);
+  sign('自動車整備工場',-95.04,3.2,-86,Math.PI/2,4.44);
+  sign('屋上避難口 ↑',-97.7,7.33,-77.85,Math.PI,2.18);
+  sign('非常階段',-110.2,8.65,-61.52,Math.PI,2.63);
+  sign('港町食堂',-94.93,2.84,-76.34,Math.PI/2,2.38);
+  sign('地下駐車場',-10,1.48,38,Math.PI,2.48);
+  sign('救急搬送口',-27,-1.05,47.71,Math.PI,3.1);
+  sign('地下整備場',30,1.48,69,Math.PI,2.42);
+  sign('東系統',50,-4.96,96.53,Math.PI,1.55);
+  sign('西系統',19,-4.96,92.93,Math.PI,1.55);
+  sign('第７格納庫 ↑',17.6,-1.18,69.06,0,2.52);
+  sign('港町食堂　お品書き',-102,3.28,-62.16,Math.PI,3.2);
+  sign('焼き魚定食',-105.91,3.14,-62.18,Math.PI,2.16);
+  sign('肉うどん',-98.6,3.14,-62.18,Math.PI,2.16);
+  sign('第２整備場',-102,2.81,-91.56,0,3.72);
+  sign('立入禁止',-95.47,1.63,-86,-Math.PI/2,2.35);
+  sign('非常口 →',-101.22,2.57,-77.31,0,1.84);
   c.textAlign='center';c.textBaseline='middle';c.font='bold 29px "Noto Sans JP", "Hiragino Sans", sans-serif';
   for(const [i,label] of labels.entries()) {
     const x=(i%2)*256,y=Math.floor(i/2)*64;
-    c.fillStyle=i===11?'#116d49':i===0||i===14?'#853f18':'#123947';
+    c.fillStyle=i>=26&&i<=28?'#54271a':i===11?'#116d49':i===0||i===14?'#853f18':'#123947';
     c.fillRect(x,y,256,64); c.fillStyle='#efeedb';c.fillRect(x+7,y+53,242,2);
     c.fillText(label,x+128,y+30,230);
   }
@@ -53,6 +80,10 @@ function wayfinding(scene) {
   geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
   const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:tex}));
   m.name='zero-wayfinding'; scene.add(m);
+  for(const {i,bounds} of panels) {
+    b.breakables.push({bounds,box:solid.add(bounds),mat:m.material,kind:'glass',
+      hide(){const p=geo.attributes.position;p.array.fill(0,i*18,i*18+18);p.needsUpdate=true;}});
+  }
 }
 
 function passages(b,P,M) {
@@ -143,29 +174,19 @@ function passages(b,P,M) {
   }
   for(const [x,y,z] of [[-52,7.1,10],[-51,7.05,16],[-45,7.12,22]]) light(x,y,z,0xb9e0ff,42,13);
   // 鐵道公司、醫院、工廠等不同現場的控制箱。把手位置朝向操作面。
-  const panel=(x,y,z,ry,handwheel=false)=>{
+  const panel=(x,y,z,ry)=>{
     const s=Math.sin(ry),c=Math.cos(ry);
     const box=(mat,a,h,d,w,r,l,tint)=>b.obox(mat,x+a*c+d*s,y+h,z-a*s+d*c,w/2,r/2,l/2,ry,{solid:false,tint,shade:()=>1});
     box('painted',0,1.23,0,.72,.9,.19,lacquer);
     box('painted',0,1.21,.11,.63,.76,.05,chrome);
     box('void',0,1.41,.141,.48,.21,.02);
     for(let i=0;i<5;i++)box('lamp',i*.082-.17,1.41,.155,.064,.09,.015,i>2?amber:green);
-    if(handwheel) {
-      const g=new THREE.TorusGeometry(.22,.025,6,18);b.mesh('red',g,x+.24*s,y+1.01,z+.24*c,ry,{shade:1});g.dispose();
-      for(let i=0;i<3;i++){
-        const part=new THREE.BoxGeometry(.028,.43,.024).rotateZ(Math.PI*i/3);
-        b.mesh('red',part,x+.24*s,y+1.01,z+.24*c,ry,{shade:1});part.dispose();
-      }
-    } else {
-      box('metal',0,1.1,.19,.36,.06,.14);
-      for(const d of [-.16,.16])box('red',d,1.08,.226,.05,.19,.08);
-    }
     box('metal',0,.4,0,.085,.8,.085);
   };
-  panel(-74.57,0,-62.43,Math.PI,true);
+  panel(-74.57,0,-62.43,Math.PI);
   panel(-15,0,-59.76,0);panel(-14.83,0,-27.6,-Math.PI/2);panel(-11.67,0,-34.16,Math.PI);
   panel(12,0,-46.73,0);panel(-4.42,0,-36.65,Math.PI);
-  panel(-44.36,4.3,9.5,-Math.PI/2);panel(-19.5,6,40.52,0,true);
+  panel(-44.36,4.3,9.5,-Math.PI/2);panel(-19.5,6,40.52,0);
   panel(19.44,0,7.8,-Math.PI/2);
   // 貨場、橋面和機庫的固定承重件。
   for(const x of [-24.1,-17])b.deco('metal',x,x+.2,0,11.84,51.3,51.55);
@@ -197,19 +218,19 @@ function assembly(parent,mats,solid,name,make) {
   return root;
 }
 
-function roller(root,mats,solid,name,x,z,w,h,cross=false) {
+function roller(root,mats,solid,name,x,z,w,h,cross=false,base=0) {
   const a=cross ? .075 : w/2,c=cross ? w/2 : .075;
   const door=assembly(root,mats,solid,name,b=>{
     b.deco('corr',-a,a,0,h,-c,c,{tint:[.43,.62,.7]});
     for(const y of [.08,h*.5,h-.12]) b.deco('painted',-a-.018,a+.018,y,y+.075,-c-.018,c+.018,{tint:chrome});
     b.deco('hazard',-a-.022,a+.022,.18,.35,-c-.022,c+.022);
   });
-  door.position.set(x,0,z);
-  const box=solid.add({x0:x-a,x1:x+a,y0:0,y1:h,z0:z-c,z1:z+c,mat:'metal'});
+  door.position.set(x,base,z);
+  const box=solid.add({x0:x-a,x1:x+a,y0:base,y1:base+h,z0:z-c,z1:z+c,mat:'metal'});
   let position=0,goal=0;
   function draw() {
     const t=ease(position);
-    door.position.y=box.y0=t*h;
+    door.position.y=box.y0=base+t*h;
     door.scale.y=Math.max(.001,1-t);
     door.visible=t<1;
     box.dead=t===1;
@@ -316,13 +337,20 @@ function kitanoWatch(G) {
 
 export function buildZeroJourney(scene,M,b,P,solid,mats) {
   passages(b,P,M);
-  wayfinding(scene);
+  const lower=buildServiceLevels(scene,M,b,P,solid,mats);
+  const workshop=buildWorkshop(scene,M,b,P,solid,mats);
+  wayfinding(scene,b,solid);
   const root=new THREE.Group();root.name='zero-operations';scene.add(root);
+  const household=createRescue(root,M,mats,solid);
+  const district=createIndustrialDistrict(root,solid,mats);
   const garage=roller(root,mats,solid,'工場',-77,-62.12,3.4,2.3);
   const station=roller(root,mats,solid,'地下街',-60,-54.4,1.9,2.3,true);
   const market=roller(root,mats,solid,'商場西門',-33,-33.84,2.6,2.3);
   const north=roller(root,mats,solid,'北區',-10,-33.84,2.4,2.3);
   const gate=roller(root,mats,solid,'第七機庫',28,21.5,6,3.78);
+  const northMotor=roller(root,mats,solid,'牽引機隔門',35.22,92,4,5.66,true,-6);
+  const diversion=createDiversion(root,mats,solid);
+  const pursuit=createPursuit(root,diversion);
   const road=bridge(root,mats,solid);
   const lift=elevator(root,mats,solid);
   const rescue=responseVehicle(root,mats,solid);
@@ -338,9 +366,62 @@ export function buildZeroJourney(scene,M,b,P,solid,mats) {
   const hangar=M.lights.filter(L=>L.p.y>15 && L.p.z>50).map(L=>[L,L.i]);
   let chapter=0, elapsed=0, marketT=0, fall=0, raised=0, ride=false, trucks=0;
   let hill, mechT=0, animation, landing=false, away=false;
-  const doors=[garage,station,market,north,gate];
+  const doors=[garage,station,market,north,gate,northMotor];
+  // 只在操作面附近畫鉸接的把手，遠處仍是合併網格。
+  const levers=[
+    ['garage',-74.57,1.01,-62.67,Math.PI,true],['factory',-15,1.1,-59.49,0],
+    ['arcade',-15.09,1.1,-27.6,-Math.PI/2],['bypass',-11.67,1.1,-34.43,Math.PI],
+    ['booth',12,1.1,-46.46,0],['jam',-4.42,1.1,-36.92,Math.PI],
+    ['record',-44.63,5.4,9.5,-Math.PI/2],['split',-19.5,7.01,40.76,0,true],
+    ['gate',19.17,1.1,7.8,-Math.PI/2],['east',50,-5.3,96.5,Math.PI,true],
+    ['west',19,-5.3,92.9,Math.PI],['lift',16.5,7.93,85.8,Math.PI],
+  ].map(([id,x,y,z,angle,wheel])=>{
+    const mount=new THREE.Group();mount.position.set(x,y,z);mount.rotation.y=angle;root.add(mount);
+    const arm=assembly(mount,mats,solid,'操作桿-'+id,g=>{
+      if(wheel){
+        const rim=new THREE.TorusGeometry(.22,.027,6,16);g.mesh('red',rim,0,0,0,0,{shade:1});rim.dispose();
+        for(let j=0;j<3;j++){
+          const spoke=new THREE.BoxGeometry(.031,.42,.027).rotateZ(Math.PI*j/3);
+          g.mesh('red',spoke,0,0,0,0,{shade:1});spoke.dispose();
+        }
+        g.deco('paint2',-.036,.036,.15,.215,0,.125);
+      }else{
+        g.deco('metal',-.03,.03,-.14,.14,0,.04);
+        g.deco('red',-.16,.16,.1,.17,.01,.1);
+      }
+    });
+    return {mount,arm,wheel,id,k:0};
+  });
+  function operate(id,k) {
+    const lever=levers.find(l=>l.id===id);
+    if(lever)lever.k=k;
+  }
+  const alarmLamp=assembly(root,mats,solid,'救護車應答燈',g=>{
+    for(const x of [-.91,.91])g.deco('lamp',x-.14,x+.14,.81,1.03,-.05,.03,{tint:[1.8,2.1,2.5]});
+  });
+  alarmLamp.position.set(-17,-4.2,40.94);alarmLamp.visible=false;
+  const emergency=assembly(root,mats,solid,'封鎖線',g=>{
+    for(let i=0;i<4;i++){
+      const x=i*1.22;
+      g.deco('concrete',x,x+1.18,0,1.12,-.35,.35);
+      g.deco('hazard',x,x+1.18,.56,.82,-.36,.36);
+      g.deco('lamp',x+.48,x+.67,1.12,1.21,-.09,.09,{tint:[2,.18,.04]});
+    }
+  });
+  emergency.position.set(-21,0,32.4);emergency.visible=false;
+  const barricade=solid.add({x0:-21,x1:-16.12,y0:0,y1:1.13,z0:32.05,z1:32.75,mat:'concrete',dead:true});
+  const shutters=M.lights.filter(L=>L.p.y<0&&L.p.z>50&&L.p.x<35).map(L=>[L,L.i]);
+  const workshopFire=V(-96.5,1.4,-84.4);
+  function lights(on){for(const [L,i]of shutters){L.c=on?0x9ff8eb:0xeda864;L.i=i*(on?1:.65);}}
+  function lockdown(t){
+    emergency.visible=t>0;
+    emergency.position.y=(1-ease(t))*2.4;
+    barricade.dead=t<.95;
+  }
   let owner;
   function silence(G) {
+    district.hide();
+    pursuit.stop(G);diversion.hide();
     if(animation&&G?.hound) G.hound.root.visible=false;
     animation=null;
     if(ride&&G)G.player.frozen=false;
@@ -350,9 +431,20 @@ export function buildZeroJourney(scene,M,b,P,solid,mats) {
   }
   function enter(n,done,G) {
     silence(G);owner=G;chapter=n;elapsed=0;root.visible=true;
-    if(n===2)G.ground.ensureTransport('apc','zero-breach',[-37,0,-41.4],Math.PI/2);
+    for(const l of levers)l.k=G.journeyState.controls?.[l.id]?1:0;
+    diversion.reset(n,G.journeyState,done);
+    household.reset(G,n,done);
+    if(n===4)G.mechDone=true;
+    northMotor.set(+!!G.journeyState.east);
+    lights(G.journeyState.west||done.has('G3'));
+    lockdown(+(n===3&&!!G.journeyState.lockdown));
+    alarmLamp.visible=false;
+    if(n===2){
+      G.ground.ensureTransport('apc','zero-breach',[-37,0,-41.4],Math.PI/2);
+      district.reset(G,done);
+    }
     if(done.has('C2'))M.items.radio.h.install();
-    garage.set(+done.has('B2')); station.set(+done.has('C2'));
+    garage.set(+(done.has('B2')||!!G.journeyState.rescuedHousehold)); station.set(+done.has('C2'));
     market.set(+(G.journeyState.breach!=='arcade'||!done.has('D')));
     north.set(+done.has('D2'));gate.set(+done.has('E'));
     fall=+done.has('J3');road.set(fall);
@@ -390,17 +482,17 @@ export function buildZeroJourney(scene,M,b,P,solid,mats) {
   }
   function moveMech(G,dt) {
     if(!animation)return;
-    const h=G.hound, ferry=animation==='bridge';
+    const h=G.hound, roof=animation==='roof';
     mechT+=dt;
-    const k=clamp(mechT/(ferry?6.2:5.8));
+    const k=clamp(mechT/(roof?6.2:5.8));
     const pos=h.root.position;
-    if(ferry)pos.set(-39+k*38,0,60.9);
+    if(roof)pos.set(-91,12+Math.sin(k*4),-94+k*46);
     else pos.set(-93+k*29,Math.max(0,14-k*35),-37);
     const liftOff=clamp((k-.75)*4);
     pos.y+=24*liftOff*liftOff;
-    const vel=V(ferry?6.13:5,0,0);
-    h.animate(dt,{vel,grounded:(ferry||k>=.4)&&liftOff===0,boost:liftOff,torsoYaw:1.8,pitch:-.21,thrust:k<.4&&!ferry ? .7 : Math.min(1,liftOff*3),aim:null,lookAt:G.playerEye,lean:0});
-    if(h.footfall&&k>.4&&!liftOff) {
+    const vel=roof?V(0,0,7.42):V(5,0,0);
+    h.animate(dt,{vel,grounded:(!roof&&k>=.4)&&liftOff===0,boost:liftOff,torsoYaw:1.8,pitch:-.21,thrust:roof||k<.4 ? .7 : Math.min(1,liftOff*3),aim:null,lookAt:G.playerEye,lean:0});
+    if(!roof&&h.footfall&&k>.4&&!liftOff) {
       G.audio.enemyStep(pos,1.05);G.shake(.24);G.fx.puff(pos,[.52,.48,.44],1.65);
     }
     if(k===1){h.root.visible=false;animation=null;}
@@ -420,15 +512,34 @@ export function buildZeroJourney(scene,M,b,P,solid,mats) {
   function act(event,G) {
     const s=G.journeyState;
 
+    if(levers.some(l=>l.id===event)){(s.controls??={})[event]=true;operate(event,1);}
     switch(event) {
+      case 'roof':mech(G,'roof');G.hud.say('白鷺','趴低！獵犬機正沿著巷子飛過去。',3,true);break;
+      case 'lockdown': {
+        const at=V(-18,1,32.4);
+        s.lockdown=true;
+        // 封路聲只引來原有的外圍守軍，低畫質下尚未載入的巡邏兵也會接到消息。
+        for(const r of G.patrols.records||[])if(r.def.perimeter&&!r.dead) {
+          if(r.actor)r.actor.alert(at,1,true);
+          else Object.assign(r.data,{state:'combat',aware:1,lastSeen:at.toArray(),lostTime:0,searchT:9});
+        }
+        blast(G,at,.66);
+        G.hud.say('醫療站','橋下封死了！穿過地下車庫，西側出口還能用。',3,true);break;
+      }
+      case 'ambulance':s.ambulance=true;G.fx.flash?.(V(-17,-3.1,40.86),0xefffff,80,8,.36);
+        G.hud.say('救護隊','回收到最後一輛車了。上高架時，我會打開警示燈。',3,true);break;
+      case 'east':s.east=true;northMotor.drive(1);G.shake(.21);break;
+      case 'west':s.west=true;lights(true);G.audio.mechBoot(V(19,-4,93));break;
       case 'garage': garage.drive(1);break;
       case 'radio': station.drive(1);M.items.radio.h.install();break;
       case 'arcade': market.drive(0); break;
+      case 'hoist':case 'rewire':case 'cashier':district.act(event,G);break;
       case 'factory': G.hud.note('工廠備援電力接通・可繞過崗亭','#7edbe4'); break;
       case 'depart':transfer(G,true);break;
       case 'clinic':s.clinic=true;s.hillGuards=hill?.snapshot();G.saveJourney();break;
       case 'return':transfer(G,false);break;
-      case 'convoy':mech(G,'bridge');break;
+      case 'diversion':diversion.release(G,false);break;
+      case 'convoy':pursuit.start(G,false);break;
       case 'split':blast(G,V(-16.7,6,49),1.1);break;
       case 'gate':gate.drive(1);break;
       case 'lift':
@@ -439,10 +550,23 @@ export function buildZeroJourney(scene,M,b,P,solid,mats) {
   function update(dt,G,n,done) {
     if(chapter!==n)enter(n,done,G);
     const s=G.journeyState,p=G.player;
+    lower.tick(p.pos,s,dt); workshop.tick(p.pos);
     elapsed+=dt;
     for(const door of doors)door.tick(dt);
+    for(const l of levers){
+      if(l.id==='lift')l.mount.position.y=lift.deck.position.y+.93;
+      l.mount.visible=l.mount.position.distanceToSquared(p.pos)<18*18;
+      if(l.mount.visible)l.arm.rotation[l.wheel?'z':'x']=l.wheel?-5.45*l.k:.48+2.18*l.k;
+    }
     if(n===1) {
-      if(!landing&&elapsed>.65&&!done.has('B')){landing=true;blast(G,V(-91,3,-61),.85);}
+      if(s.rescuedHousehold)garage.drive(1);
+      if(!landing&&elapsed>.65&&!done.has('A')){landing=true;blast(G,workshopFire,.86);}
+      if(landing&&!done.has('A')&&p.pos.distanceToSquared(workshopFire)<22*22&&Math.floor(elapsed*7)!==Math.floor((elapsed-dt)*7)) {
+        G.fx.flash?.(workshopFire,0xff7428,58+26*Math.sin(elapsed*41),10,.28);
+        G.fx.flare?.(workshopFire,new THREE.Color(3,.51,.04),.59,.28,.6);
+        G.fx.spray?.(workshopFire,V(0,1,0),3);
+        G.fx.puff?.(workshopFire,[.32,.26,.22],.49);
+      }
       if(done.has('B2')&&marketT<3) {
         if(!marketT)mech(G,'market');
         if(marketT<1.15&&marketT+dt>=1.15)blast(G,V(-79,5,-31),1.24);
@@ -450,14 +574,18 @@ export function buildZeroJourney(scene,M,b,P,solid,mats) {
       }
       if(landing)for(const [L,i]of blackout)L.i=i*(elapsed<1.44?.35+.32*Math.sin(elapsed*44):.5);
     } else if(n===2) {
+      district.update(dt,G,done);
       if(G.ground.occupied&&G.ground.vehicle.id==='zero-breach') {
         s.transport=true;
-        if(p.pos.x>-12)s.crossed=true;
-        G.objText=s.crossed?'抵達路障・停穩後下車':'沿白線開車越過檢查線';
+        if(p.pos.x>-12||s.transit)s.crossed=true;
+        G.objText=s.crossed?(s.transit?'雙綠燈・停穩下車，直接進北門':'抵達路障・停穩後下車'):
+          s.missedLoop?'越過檢查線後下車，前往崗亭':s.reader?'第二道感應門・保持時速 16 以下':'沿白線直行・時速 16 以下可免驗通行';
         G.hud.obj=null;
       }
       north.drive(+done.has('D2'));
     } else if(n===3) {
+      if(s.lockdown){s.blockTime=clamp((s.blockTime||0)+dt*1.8);lockdown(s.blockTime);}
+      alarmLamp.visible=!!s.ambulance;
       rescue.visible=!done.has('H1');
       if(s.kitano&&!s.returned) {
         const [kx,ky,kz]=M.kitano.routes.walk[5];
@@ -484,7 +612,8 @@ export function buildZeroJourney(scene,M,b,P,solid,mats) {
           m.rotation.set(0,Math.PI/2,0);m.visible=x<8;
         }
       } else rescue.visible=convoy.visible=false;
-      if(done.has('J2')&&animation) {G.hound.root.visible=false;animation=null;}
+      if(done.has('J1')&&!done.has('E')&&!p.dead&&!pursuit.active)pursuit.start(G,done.has('J4'));
+      pursuit.update(G,dt,done);diversion.tick(G,dt);
     } else if(n===5) {
       if(done.has('G3')&&!away) {
         away=true;M.items.panel2.h.install();
@@ -508,7 +637,7 @@ export function buildZeroJourney(scene,M,b,P,solid,mats) {
     moveMech(G,dt);
   }
   return {
-    update,act,reset:enter,get docked(){return raised===1;},
-    hide(){silence(owner);setClinic(false);root.visible=false;chapter=0;for(const [L,i]of [...blackout,...hangar])L.i=i;},
+    update,act,operate,assist:household.update,reset:enter,get docked(){return raised===1;},
+    hide(){household.hide();lower.hide();workshop.hide();silence(owner);setClinic(false);root.visible=false;chapter=0;for(const [L,i]of [...blackout,...hangar])L.i=i;},
   };
 }

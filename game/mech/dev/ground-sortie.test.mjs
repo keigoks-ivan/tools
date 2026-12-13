@@ -27,6 +27,18 @@ for(const landing of [false,true])for(const wing of [0,1]){
     assert(r.advance(at(first),!landing,landing?first:null));
     assert(!r.advance(at(choice.exit),true));
     assert(r.advance(at(map.breach)));
+    if(!landing){
+      assert(!r.advance(at(choice.panel),true));
+      if(wing){
+        assert(r.advance(at(map.siren),true));
+        assert.equal(r.signal,'decoy');
+      }else{
+        r.designate(.45,true);r.designate(.1,false);
+        assert(!r.advance(at(map.breach)));
+        r.designate(.75,true);assert(r.advance(at(map.breach)));
+        assert.equal(r.signal,'marked');
+      }
+    }
     const [x,z]=choice.panel;
     const pos=at([x-2,z]);
     assert(!r.advance(pos,choice.shoot,choice.shoot?null:choice.panel));
@@ -40,6 +52,22 @@ for(const landing of [false,true])for(const wing of [0,1]){
     assert(blocked(choice));
     site.update(1.6);
     assert(!blocked(choice));assert(blocked(map.forks[1-wing]));
+    if(landing){
+      assert(!r.advance(at(choice.exit),true,null,true));
+      assert(r.advance(at(choice.cross)));
+      assert(r.advance(at(choice.approach)));
+      assert(!r.advance(at(choice.console),true,null,false,wing?3:0));
+      assert(r.advance(at(choice.console),true,null,false,choice.level));
+      assert(site.solid.pushOut(at([43,0]),.34));
+      site.update(2,false);assert(!site.passageOpen);
+      site.update(2,true);assert(site.passageOpen);
+      assert(!site.solid.pushOut(at([43,0]),.34));
+      assert.equal(site.solid.floorAt(23,-18,3.1),3.07);
+      assert.equal(site.solid.floorAt(14,-18,2),1.57);
+      assert(site.solid.pushOut(at([15,18]),.34,0,1.74));
+      assert(!site.solid.pushOut(at([15,18]),.34,0,1.2));
+    }
+    assert(!r.advance(at(choice.exit),true,null,false));
     for(const s of [-1,1]){
       let prev=at(landing?[-370,s*2]:[-293,-3+s*.6]);
       for(const wp of [...crewPath(landing,s),...crewPath(landing,s,choice)]){
@@ -53,6 +81,7 @@ for(const landing of [false,true])for(const wing of [0,1]){
       }
     }
     assert(r.advance(at(choice.exit),false,null,true));
+    assert(r.done);assert.equal(r.goals.length,0);
     assert(!r.advance(at(choice.exit),false,null,true));
     site.dispose();assert.equal(scene.children.length,0);
   });
@@ -97,5 +126,58 @@ test('a landing route blocks only the selected heavy reinforcement after a check
     f.prepare();f.begin();
     assert.equal(f.wallGuards.left.length,id==='left'?1:2);
     assert.equal(f.wallGuards.right.length,id==='right'?1:2);
+  }
+});
+
+test('only the machine diverted by the alarm returns on the hillside on a retry',()=>{
+  for(const groundSignal of ['marked','decoy']){
+    const C=fixture();C.cp={sec:1,groundRoute:'ridge',groundSignal};
+    C.world.hillsideSite={reset:silent,signal:silent};
+    const f=new HillsideFront(C,{sec:1});
+    f.unit=()=>({goal:new Vector3()});
+    f.begin();f.deploy(f.posts[0]);
+    const entries=f.reinforcements.pending.filter(({def})=>def.x===-106);
+    assert.equal(entries.length,groundSignal==='marked'?0:1);
+  }
+});
+
+test('both inland routes replace the entire shore fight and restore in the chosen lane',()=>{
+  for(const groundRoute of ['left','right']){
+    const C=fixture(),s=groundRoute==='left'?-1:1;
+    C.world.landingSite={doors:{reset:silent},setPose:silent};
+    C.cp={sec:0,x:47,z:s*4.16,groundRoute};
+    C.player.pos.set(C.cp.x,0,C.cp.z);
+    const create=()=>{
+      const f=new LandingFront(C,{sec:C.cp.sec});
+      f.unit=(kind,x,z,friendly,post)=>({entity:{},kind,post,goal:new Vector3(),pos:at([x,z]),mech:{motion:{signalAdvance:silent}}});
+      f.ikaru=f.unit('ally',45,-17);f.hayabusa=f.unit('ally',45,17);
+      f.stepBattle=silent;f.relayFire=silent;
+      f.prepare();f.begin();
+      return f;
+    };
+    let f=create();
+    const clear=()=>{
+      f.defenders.forEach(a=>{a.entity.dead=true;});
+      f.reinforcements.pending.length=0;
+      C.player.pos.copy(f.marker);
+      f.update(.1);
+    };
+    assert.equal(f.phase,'quay');assert(f.ashore);assert.equal(C.player.pos.x,47);
+    assert(f.defenders.every(a=>a.pos.x>47));
+    assert.equal(f.defenders.length,3);clear();
+    assert.equal(f.phase,'flank');assert.equal(f.defenders.length+f.reinforcements.pending.length,9);
+    clear();
+    assert.equal(f.phase,'junction');assert.equal(C.cp.lane,groundRoute);
+    assert(C.cp.x>47);assert.equal(C.cp.sec,1);assert.equal(C.cp.z*s,70);
+    f=create();
+    assert.equal(f.phase,'junction');assert.equal(f.defenders[2].kind,s<0?'tank':'brawler');
+    clear();
+    assert.equal(f.phase,'inland');assert.equal(f.defenders.length+f.reinforcements.pending.length,5);
+    clear();
+    assert.equal(f.phase,'yard');assert.equal(C.cp.sec,2);assert.equal(C.cp.x,135);
+    f=create();
+    assert.equal(f.phase,'yard');assert(f.defenders.every(a=>a.pos.x>C.cp.x));
+    clear();
+    assert.equal(f.phase,'boss');
   }
 });

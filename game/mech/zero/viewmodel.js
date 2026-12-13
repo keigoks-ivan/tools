@@ -81,6 +81,11 @@ export class ViewModel {
   update(dt, c, p, look) {
     const handling=this.handlingProfile||HANDLING_PROFILES.classic;
     this.t += dt;
+    // 輕點拾取也走完一次伸手動作。瞄準、射擊與換彈時立即把控制權讓回去。
+    if(c.interact)this.reachT=.29;
+    const free=!c.ads&&!c.fire&&!this.busy;
+    this.reachT=free?Math.max(0,(this.reachT||0)-dt):0;
+    this.reach=clamp((this.reach||0)+(this.reachT?dt*6.2:-dt*5),0,1);
     let shot = null;
     // ---- 換槍
     if (c.swapTo) this.swap(c.swapTo); else if (c.swap) this.swap();
@@ -249,6 +254,10 @@ export class ViewModel {
     }
     // 若在陰影中，視角場景的太陽變暗
     const H = this.holder;
+    if(this.reach&&!this.busy&&this.ads<.1) {
+      const k=ease(this.reach);
+      pos.y-=.19*k;pos.x+=.085*k;rot.x-=.21*k;
+    }
     H.position.lerp(pos, 1); H.rotation.copy(rot);
     for (const k in this.g) { this.g[k].position.set(0, 0, 0); this.g[k].rotation.set(0, 0, 0); }
     ud.mag.position.copy(ud.magHome); ud.mag.visible = true;
@@ -292,6 +301,13 @@ export class ViewModel {
     }
     M.localToWorld(G.L.copy(lp));
     G.LD.copy(LD).normalize(); G.LS.copy(LS).normalize(); G.curlL = curlL;
+    if(this.reach&&lh===null&&!this.busy&&this.ads<.1){
+      const u=ease(this.reach);
+      G.L.lerp(_v.set(-.097,-.119+.018*Math.sin(10*this.t),-.552),u);
+      G.LD.lerp(_v.set(.15,.22,-.96),u).normalize();
+      G.LS.lerp(_v.set(-.37,-.91,-.13),u).normalize();
+      G.curlL=lerp(curlL,.19+.11*Math.cos(10*this.t),u);
+    }
     this.arms.update();
   }
 

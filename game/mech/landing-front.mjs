@@ -29,12 +29,15 @@ export class LandingFront extends BattleLine {
     this.boss=null;
     this.barrageTime=0;this.nextBurst=0;this.bursts=[];
     this.escortGun={friendly:true,hits:0};
-    this.escortRounds=6;this.escortNext=0;
+    this.escortRounds=6;this.escortNext=0;this.relayShot=null;
   }
 
   prepare() {
     this.site=this.C.world.landingSite;
     this.groundRoute=this.C.cp?.groundRoute??this.C.groundRoute;
+    // The ship has already landed in the playable infantry chapter. The
+    // original approach still serves Ikaruga, the demo and the loader fallback.
+    if(this.groundRoute)this.ashore=true;
     this.site.doors.reset(this.secured);
     this.site.fleetReleased=this.ashore;
     this.site.fleetRun=this.ashore?1:0;
@@ -45,11 +48,8 @@ export class LandingFront extends BattleLine {
       this.travel=LANDING.travel; this.lower=1;
       this.site.setPose(1,1);
     } else {
-      this.phase=this.groundRoute?'ready':'inbound';
-      // The landing party has already brought this very same ship ashore.
-      if(this.groundRoute){
-        this.travel=LANDING.travel;this.lower=1;this.site.setPose(1,1);
-      }else this.site.setPose(0,0);
+      this.phase='inbound';
+      this.site.setPose(0,0);
       this.carryPilot();
       this.deployAllies(0);
     }
@@ -130,9 +130,11 @@ export class LandingFront extends BattleLine {
   deployAllies(checkpoint) {
     const restored=this.C.cp;
     const pair=checkpoint>=3?[[restored.x-12,restored.z-12],[restored.x+12,restored.z-12]]
+      :checkpoint===2&&this.groundRoute&&this.lane?[[121,-18],[126,19]]
       :checkpoint===2?[[54,-45],[52,48]]
+      :this.groundRoute&&this.lane?[[75,-29],[78,28]]
       :checkpoint===1?[[-159,-46],[-175,51]]
-      :this.groundRoute?[[-308,-14],[-310,13]]
+      :this.groundRoute?[[43,-17],[43,17]]
         :[[this.site.ship.position.x-21,this.leftWingPilot?0:-12],[this.site.ship.position.x-21,12]];
     this.ikaru=this.unit('ally',...pair[0],true,'blue',{name:this.leftWingPilot?'蒼焰':'斑鳩',tanks:true});
     this.hayabusa=this.unit('ally',...pair[1],true,'blue',{name:'白隼',aggressors:true});
@@ -156,7 +158,12 @@ export class LandingFront extends BattleLine {
       this.nextBase();return;
     }
     if(checkpoint===2) { this.enterYard(false);return; }
-    if(checkpoint===1) { this.enterSeawall(false);return; }
+    if(checkpoint===1) {
+      if(this.groundRoute&&this.lane)this.holdJunction(false);
+      else this.enterSeawall(false);
+      return;
+    }
+    if(this.groundRoute){this.takeQuay();return;}
     this.phase='inbound';
     const guard=this.unit('grunt',-224,21,false,'beach');
     // The flank gun must be visible over the low port rail while the bow gate is raised.
@@ -169,10 +176,7 @@ export class LandingFront extends BattleLine {
     this.shoreCannon=cannon;
     this.order(guard,[-250,20],[-246,38]);
     this.order(tank,[-219,61],[-226,60]);
-    if(this.groundRoute){
-      this.ashore=true;
-      this.enterBeach();
-    }else C.say('神戶外港・登陸','斑鳩、白隼，與蒼焰同艇進場',3,'cy');
+    C.say('神戶外港・登陸','斑鳩、白隼，與蒼焰同艇進場',3,'cy');
   }
 
   waypoint(x,z) {
@@ -184,11 +188,98 @@ export class LandingFront extends BattleLine {
     this.phase='beach';
     this.waypoint(-203,-1);
     this.ikaru.mech.motion.signalAdvance();
-    // When the squad has seen the flyover, the two mechs are already on the sand.
-    this.order(this.ikaru,...(this.groundRoute?[]:[[-324,-14]]),[-274,-21],[-230,-16]);
-    this.order(this.hayabusa,...(this.groundRoute?[]:[[-324,13]]),[-268,24],[-230,18]);
-    this.C.say(this.groundRoute?'第一波・接應先遣隊':'第一波・跳板放下','穿過濕灘，擊破岸防火力',2.6,'cy');
+    this.order(this.ikaru,[-324,-14],[-274,-21],[-230,-16]);
+    this.order(this.hayabusa,[-324,13],[-268,24],[-230,18]);
+    this.C.say('第一波・跳板放下','穿過濕灘，擊破岸防火力',2.6,'cy');
     this.C.lines([['三號艇','我看得到你們的跳板。岸砲還在，我這一列靠不進去。'],['斑鳩','蒼焰，左前方那台重裝機。讓後面的艇也能上岸。']],true,2.7);
+  }
+
+  // Replace the original four beach waves, keeping the same reinforcement
+  // pool and checkpoint budget. Advance along the quay, turn down the chosen
+  // service road, then break back through the centre into the container yard.
+  takeQuay() {
+    this.lane=this.groundRoute;
+    this.phase='quay';
+    this.waypoint(75,0);
+    this.ikaru.mech.motion.signalAdvance();
+    this.order(this.ikaru,[72,-26]);this.order(this.hayabusa,[74,29]);
+    const leader=this.unit('heavy',184,0,false,this.phase);
+    const screen=this.unit('grunt',124,17,false,this.phase);
+    const tank=this.unit('tank',139,-27,false,this.phase);
+    leader.entity.label='外港守備隊長';leader.entity.ap=leader.entity.apMax=5600;
+    this.defenders=[leader,screen,tank];
+    this.order(screen,[96,8]);this.order(tank,[109,-22]);this.order(leader,[151,0]);
+    const north=this.lane==='left';
+    this.C.say('第一波・外港聯絡道',north?'艦隊已接通，北側攔截機遭壓制':'車庫已封鎖，南側戰車無法出動',3,'cy');
+    this.C.lines([['先遣隊','聯絡道打開了。機甲部隊可以直達港區。'],['白隼',north?'三號艇到了，艦隊會幫忙掩護。':'車庫門關了，我們從南側繞過去！']],true,2.6);
+  }
+  flankQuay() {
+    this.phase='flank';
+    const s=this.lane==='left'?-1:1;
+    this.waypoint(79,s*69);
+    this.order(this.ikaru,[75,-41],[79,-74]);this.order(this.hayabusa,[70,38],[82,68]);
+    const escort=this.unit('grunt',146,s*96,false,this.phase);
+    const fast=this.unit('brawler',173,-s*85,false,this.phase);
+    const gun=this.unit('heavy',224,s*27,false,this.phase);
+    this.order(escort,[112,s*93]);this.order(fast,[110,-s*90],[71,-s*57]);
+    this.order(gun,[171,s*22]);
+    this.defenders=[escort,fast,gun];
+    this.platoon('grunt tank grunt',[211,s*95],this.phase,[112,s*95]);
+    this.platoon('brawler grunt tank',[186,-s*91],this.phase,[109,-s*87]);
+    this.C.say('第二波・貨櫃夾擊',s<0?'沿北側車道繞過掩體，白隼掩護南路':'沿南側車道前進，斑鳩接應北路',3,'am');
+  }
+  holdJunction(save=true) {
+    this.phase='junction';this.enc.sec=1;
+    const s=this.lane==='left'?-1:1;
+    this.waypoint(128,s*89);
+    if(save)this.checkpoint(1,79,s*70);
+    this.regroup();
+    this.order(this.ikaru,[78,-87],[127,-89]);this.order(this.hayabusa,[77,87],[129,88]);
+    const a=this.unit('grunt',221,s*95,false,this.phase);
+    const b=this.unit('tank',232,s*85,false,this.phase);
+    const reserve=this.unit(s<0?'tank':'brawler',196,-s*22,false,this.phase);
+    this.order(a,[166,s*90]);this.order(b,[194,s*91]);
+    this.order(reserve,[139,2],[132,s*41]);
+    this.defenders=[a,b,reserve];
+    this.C.say('第三波・突破港區岔路',s<0?'北路少了攔截機，當心中路的戰車':'南側戰車被攔住了，注意中路的突擊機',3,'am');
+  }
+  turnInland() {
+    this.phase='inland';
+    this.waypoint(134,1);
+    this.order(this.ikaru,[132,-53],[136,-20]);this.order(this.hayabusa,[134,49],[137,23]);
+    const guard=this.unit('grunt',217,12,false,this.phase);
+    const other=this.unit(this.lane==='left'?'brawler':'tank',236,-3,false,this.phase);
+    this.order(guard,[170,7]);this.order(other,[194,-22]);
+    this.defenders=[guard,other];
+    this.platoon('grunt tank brawler',[253,1],this.phase,[180,3]);
+    this.C.say('第四波・往內港轉進','從貨櫃間切回中央車道，與雙翼會合',3,'cy');
+  }
+
+  // The north relay lets the fleet cover the inner harbour. Split the visual
+  // trajectory at the crest so the raised seawall still blocks direct fire.
+  relayFire(dt) {
+    if(this.relayShot){
+      const shot=this.relayShot;
+      shot.delay-=dt;
+      if(shot.delay>0)return;
+      this.relayShot=null;
+      if(this.shots.length>=14||!this.canFight(shot.target))return;
+      const end=shot.target.pos.clone();end.y+=shot.target.vehicle?2.3:11;
+      const from=shot.crest;
+      if(this.C.world.raycast(from,end,null)>=0)return;
+      this.C.fx.shellTracer(from,end,255);
+      this.shots.push({from,end,target:shot.target,shell:true,t:from.distanceTo(end)/255,damage:820,actor:this.escortGun});
+      this.actualShots.ally++;
+      return;
+    }
+    if(this.clock<this.escortNext||!this.escortRounds)return;
+    const target=this.foes.find(a=>this.canFight(a));
+    if(!target)return;
+    const from=this.site.flotilla.position.clone();from.x-=29;from.z-=82;from.y+=7.2;
+    const crest=this.point(-62,-36);crest.y+=76;
+    this.C.fx.shellTracer(from,crest,255);this.C.audio.cannon(from);
+    this.relayShot={target,crest,delay:from.distanceTo(crest)/255};
+    this.escortRounds--;this.escortNext=this.clock+3.2;
   }
 
   escortFire() {
@@ -317,21 +408,28 @@ export class LandingFront extends BattleLine {
     this.phase='yard';
     this.enc.sec=2;
     this.waypoint(LANDING.yard,4);
+    const inland=this.groundRoute&&this.lane;
+    const shift=inland?60:0;
     this.regroup();
     if(save) {
-      this.checkpoint(2,52,6);
+      this.checkpoint(2,inland?135:52,6);
       this.retire((e,z)=>[[Math.max(e.pos.x+22,35),z],[191,z],[345,z]]);
     }
-    this.order(this.ikaru,[41,-61],[95,-48],[161,-22]);
-    this.order(this.hayabusa,[43,65],[96,56],[166,35]);
-    const guard=this.unit('heavy',175,-8,false,'yard');
-    const screen=this.unit('grunt',151,22,false,'yard');
-    const tank=this.unit('tank',195,46,false,'yard');
+    if(inland){
+      this.order(this.ikaru,[160,-16],[184,-28]);
+      this.order(this.hayabusa,[158,22],[191,29]);
+    }else{
+      this.order(this.ikaru,[41,-61],[95,-48],[161,-22]);
+      this.order(this.hayabusa,[43,65],[96,56],[166,35]);
+    }
+    const guard=this.unit('heavy',175+shift,-8,false,'yard');
+    const screen=this.unit('grunt',151+shift,22,false,'yard');
+    const tank=this.unit('tank',195+shift,46,false,'yard');
     this.order(guard,[152,-5]);this.order(screen,[118,18],[136,41]);
     this.order(tank,[160,39]);
     this.defenders=[guard,screen,tank];
-    this.platoon('tank grunt heavy',[197,-58],this.phase,[142,-37]);
-    this.platoon('brawler grunt',[208,61],this.phase,[156,35]);
+    this.platoon('tank grunt heavy',[197+shift,-58],this.phase,[142+shift,-37]);
+    this.platoon('brawler grunt',[208+shift,61],this.phase,[156+shift,35]);
     this.C.say('第五波・裝卸區防線','穿過貨櫃通道，打掉鐵獒的前衛',3,'am');
   }
 
@@ -531,13 +629,19 @@ export class LandingFront extends BattleLine {
       this.focusTarget=this.boss;
       this.C.lines([['白隼','推進器停了！蒼焰跟我一起，集中射擊。']],true,2.5);
     }
-    if(this.phase==='beach'&&p.x>-261&&Math.abs(p.z)<115&&cleared(this.defenders))this.beachCounter();
+    if(this.relayShot||this.lane==='left'&&(this.phase==='quay'||this.phase==='flank'))this.relayFire(dt);
+    const side=this.lane==='left'?-1:1;
+    if(this.phase==='quay'&&p.x>54&&this.shoreCleared())this.flankQuay();
+    else if(this.phase==='flank'&&p.x>48&&p.z*side>36&&this.shoreCleared())this.holdJunction();
+    else if(this.phase==='junction'&&p.x>110&&p.z*side>53&&this.shoreCleared())this.turnInland();
+    else if(this.phase==='inland'&&p.x>102&&Math.abs(p.z)<36&&this.shoreCleared())this.enterYard();
+    else if(this.phase==='beach'&&p.x>-261&&Math.abs(p.z)<115&&cleared(this.defenders))this.beachCounter();
     else if(this.phase==='beachCounter'&&p.x>-212&&this.shoreCleared())this.enterSeawall();
     else if(this.phase==='seawall'&&p.x>-78){
       const lane=p.z<0?'left':'right';
       if((!this.leftWingPilot||lane==='left')&&Math.abs(p.z-lanes[lane])<29&&cleared(this.wallGuards[lane]))this.crossWall(lane);
     } else if(this.phase==='crossing'&&p.x>20&&Math.abs(p.z)<116&&this.shoreCleared())this.enterYard();
-    else if(this.phase==='yard'&&p.x>91&&Math.abs(p.z)<116&&this.shoreCleared())this.beginBoss();
+    else if(this.phase==='yard'&&p.x>(this.groundRoute?178:91)&&Math.abs(p.z)<116&&this.shoreCleared())this.beginBoss();
     if(this.phase==='boss'&&!this.boss.shifted&&this.boss.entity.ap<this.boss.maxAP*.55)this.bossReserve();
     if(this.phase==='boss'&&this.boss.entity.dead&&this.shoreCleared())this.enterLink();
     if(this.phase==='link'||this.phase==='overflight')this.advanceLink(p);
@@ -551,6 +655,10 @@ export class LandingFront extends BattleLine {
   get objective() {
     if(this.phase==='inbound')return {title:'近岸登陸',hint:this.leftWingPilot?'開鏡射擊岸防重裝肩砲，可提前放行第二列':'可瞄準與開火，準備跨過跳板'};
     if(this.phase==='ramp')return {title:'接岸',hint:'艏部跳板正在下降'};
+    if(this.phase==='quay')return {title:'接應先遣隊',hint:'突破聯絡道口的外港守備隊'};
+    if(this.phase==='flank')return {title:'貨櫃夾擊',hint:this.lane==='left'?'擊退反擊部隊，轉進北側車道':'擊退反擊部隊，轉進南側車道'};
+    if(this.phase==='junction')return {title:'突破港區岔路',hint:'沿側道向前，打穿第一排貨櫃後方的防線'};
+    if(this.phase==='inland')return {title:'往內港轉進',hint:'穿過貨櫃間的缺口，回到中央車道'};
     if(this.phase==='beach')return {title:'為第二列登陸艇開路',hint:this.site.fleetReleased?'艇隊正在靠岸，清除灘頭守軍':(this.leftWingPilot?'擊破肩砲或重裝機，讓艇隊駛入':'擊破左前方的岸防重裝機，讓艇隊駛入')};
     if(this.phase==='beachCounter')return {title:'灘岸反擊',hint:'擊退第二線的預備隊，往海堤靠近'};
     if(this.phase==='seawall'&&this.leftWingPilot)return {title:'打開左翼通道',hint:'擊破左側攔截機，與蒼焰穿過缺口'};
@@ -572,7 +680,7 @@ export class LandingFront extends BattleLine {
     if(this.phase==='overflight')return [this.ingress[2]];
     if(this.phase==='wings')return this.baseMarkers;
     if(this.phase==='base'&&this.wave>=this.op.waves.length-(this.op.id==='hq'?1:0))return this.lastDefenders();
-    return ['beachCounter','crossing','yard','boss'].includes(this.phase)?this.lastDefenders():[];
+    return ['quay','flank','junction','inland','beachCounter','crossing','yard','boss'].includes(this.phase)?this.lastDefenders():[];
   }
   get scorePart() {
     if(this.phase==='idle'&&this.C.cp?.commandDuel)return 4;

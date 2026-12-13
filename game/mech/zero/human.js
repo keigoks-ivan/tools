@@ -2,6 +2,7 @@
 //   同一個模型換塗裝：敵軍步兵（橄欖綠＋紅眼）、狙擊兵、指揮官（紅）、重裝兵（鐵灰）、自己的駕駛員（白＋深藍，只留手臂）
 //   座標：root 的 +Z＝面向，+Y＝上，右手在 −X（和機體同一套）
 import * as THREE from 'three';
+import { crossingFrame, crossingPath } from './player.js';
 import { createContactMesh } from '../foot-contact.mjs?v=2';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
@@ -401,7 +402,9 @@ export class Soldier {
     }]));
     this.gait = { angle:0, travel:0, active:[], aim:0, settling:0, moving:false, mix:0, stride:1, support:.575 };
     this.turn = null; this.supportBias = 0;
-    this.glanceK = this.restK = this.signalK = 0;
+    this.glanceK = this.restK = this.signalK = this.nodK = this.listenK = 0;
+    this.grade = this.brakeK = this.injuryT = this.injuryK = this.vaultK = 0;
+    this.traverse = null;
     this.hipOffset = new THREE.Vector3();
     this.hipDrop = 0; this.footBlend = 0; this.captureGait = 0;
     this.lastFootOrigin = new THREE.Vector3();
@@ -410,6 +413,9 @@ export class Soldier {
     this.savedLegs = false;
     this.sway = 0; this.bounce = 0; this.bank = 0;
     this.upperPose = ['Spine','Spine1','Spine2','Head'].map(name => [this.B[name],this.B[name].quaternion.clone()]);
+    if(!o.weapon && this.world)for(const bone of [this.B.LeftArm,this.B.LeftForeArm]){
+      this.upperPose.push([bone,bone.quaternion.clone()]);
+    }
     this.lastVX = 0; this.lastVZ = 0; this.inertiaX = 0; this.inertiaZ = 0;
     this.phase = Math.random(); this.idleT = Math.random() * 2;
     // 狀態
@@ -438,7 +444,9 @@ export class Soldier {
   chestPos(out = new THREE.Vector3()) { return this.B.Spine2.getWorldPosition(out); }
 
   // 中彈晃動：dir＝子彈方向（世界），k＝力道
-  impact(dir, k = 1, head = false) {
+  impact(dir, k = 1, head = false, leg = false) {
+    this.injuryT = leg ? 2.15 : .58;
+    this.injurySide = Math.cos(this.bodyYaw)*dir.x-Math.sin(this.bodyYaw)*dir.z<0 ? 1 : -1;
     this.hitV.addScaledVector(dir, (head ? 5 : 3.2) * k);
     this.headSnap = head ? 1 : 0.35;
     for (const name of ['HitChest', 'HitHead']) this.hitAct[name].stop();
@@ -451,6 +459,45 @@ export class Soldier {
     const m = this.kit.flashMat(this.look, armor), V = this.kit.material(this.look).visor;
     for (const x of this.meshes) if (x.material !== V) x.material = m;
     this.flashT = 0.08;
+  }
+
+  tryTraverse(dir,goal) {
+    if(this.dead || this.traverse || this.reloadT>=0 || !this.world?.ceilAt || this.crouch>.45)return false;
+    const d=_a.copy(dir).setY(0).normalize();
+    if(d.x*Math.sin(this.bodyYaw)+d.z*Math.cos(this.bodyYaw)<.72)return false;
+    // 平坦路段只做一次近鄰查詢；避免每次導航都掃描一整段步行軌跡。
+    const p=this.pos,x=p.x+d.x*.66,z=p.z+d.z*.66;
+    if(!this.world.near(x,z,.95,[]).some(b=>!b.noMove&&!b.noFloor&&!b.ramp &&
+      b.y1>p.y+.48 && b.y1<=p.y+1.26 && b.y0<p.y+.45 &&
+      b.x0<x+.67 && b.x1>x-.67 && b.z0<z+.67 && b.z1>z-.67))return false;
+    const v=crossingPath(this.world,p,d,this.root.scale.x);
+    if(!v || goal && Math.hypot(goal.x-p.x,goal.z-p.z)<Math.hypot(v.end.x-p.x,v.end.z-p.z)-.16)return false;
+    if(v.climb && goal && this.world.floorAt(goal.x,goal.z,v.end.y+.36)<v.end.y-.4)return false;
+    this.traverse=v;
+    v.yaw=Math.atan2(d.x,d.z);v.duration*=1.24;
+    this.vel.set(0,0,0);
+    this.captureGait=0;
+    return true;
+  }
+  stepTraverse(dt) {
+    const v=this.traverse;
+    if(!v)return false;
+    const next=crossingFrame(v,dt),sc=this.root.scale.x;
+    if(this.world.pushOut(next,.34*sc,next.y+.006,next.y+1.76*sc,0)){
+      this.pos.copy(v.t<.5?v.start:v.end);
+      this.world.pushOut(this.pos,.34*sc,this.pos.y,this.pos.y+1.76*sc,.45);
+      v.t=1;
+    }else this.pos.copy(next);
+    this.mode='patrol';this.yaw=this.aimYaw=v.yaw;
+    this.aimPitch=-.16*Math.sin(v.t*Math.PI);
+    this.vaultK=Math.sin(v.t*Math.PI);
+    this.crouchT=this.vaultK*.91;
+    this.update(dt);
+    if(v.t===1){
+      this.traverse=null;this.crouchT=this.vaultK=0;this.brakeK=.75;
+      this.feet.Left.ready=this.feet.Right.ready=false;
+    }
+    return true;
   }
 
   update(dt, far = false) {
@@ -481,9 +528,18 @@ export class Soldier {
     }
     const cal = this.cal, sc = this.root.scale.x;
     const sp = Math.hypot(this.vel.x,this.vel.z)/sc;
+    const dy=this.pos.y-this.lastFootOrigin.y;
+    const slope=!far && sp>.16 && !this.traverse && Math.abs(dy)<.42*sc?clamp(dy/Math.max(.01,dt*sp*sc),-.59,.59):0;
+    this.grade=damp(this.grade,slope,11,dt);
+    const decel=Math.hypot(this.lastVX,this.lastVZ)-sp;
+    this.brakeK=Math.max(this.brakeK*Math.exp(-dt*8),clamp((decel-4*dt)/Math.max(.01,18*dt),0,1));
+    this.injuryT=Math.max(0,this.injuryT-dt);
+    this.injuryK=damp(this.injuryK,Math.min(1,this.injuryT*.95),10,dt);
     const wRun = this._locomotion(dt,sp);
-    const resting = !far && sp<.3 && !this.turn && this.mode==='patrol' && this.reloadT<0;
+    const resting = !far && sp<.3 && !this.traverse && !this.turn && this.mode==='patrol' && this.reloadT<0;
     this.restK = damp(this.restK,resting ? this.rest||0 : 0,6,dt);
+    this.nodK=damp(this.nodK,resting?this.nod||0:0,13,dt);
+    this.listenK=damp(this.listenK,resting?this.listen||0:0,12,dt);
     this.glanceK = damp(this.glanceK,resting ? this.glance||0 : 0,9,dt);
     this.signalK = damp(this.signalK,resting ? this.signal||0 : 0,resting?12:20,dt);
     if (this.reloadT >= 0) { this.reloadT += dt; if (this.reloadT > 1.6) this.reloadT = -1; }
@@ -518,7 +574,7 @@ export class Soldier {
       this.feet.Left.ready = this.feet.Right.ready = false; this.hipDrop = 0;
       this.supportBias = 0;
     }
-    this.contacts.visible = !far && this.footBlend>0;
+    this.contacts.visible = !far && !this.traverse && this.footBlend>0;
     if (this.contacts.visible) this._bootShadows();
     // Filter the change in world velocity. Turning the head alone carries no momentum.
     const vx = this.vel.x / sc, vz = this.vel.z / sc, decay = Math.exp(-7 * dt);
@@ -541,8 +597,10 @@ export class Soldier {
     const tw = clamp(wrap(this.aimYaw - this.bodyYaw), -1.10, 1.10) * (0.35 + 0.65 * (1 - this.runW));
     const pitch = clamp(this.aimPitch, -0.9, 0.9) * (0.4 + 0.6 * this.aimW);
     const brace = this.weapon ? .064 + .066*this.aimW + .12*this.runW : 0;
-    const lean = brace + .017*this.bounce + this.recoil*.048;
-    const roll = this.bank + this.restK*.024 + this.sway*(.035-.025*this.aimW);
+    const climb=this.grade*moving;
+    const lean = brace + .017*this.bounce + this.recoil*.048 + .28*climb + .42*this.vaultK + .115*this.injuryK;
+    const braceLeg=(this.injurySide||0)*this.injuryK*(.04+.05*Math.sin(phase));
+    const roll = this.bank + braceLeg + this.restK*.042 + this.sway*(.035-.025*this.aimW);
     const bodyRight = _b.set(-Math.cos(this.bodyYaw), 0, Math.sin(this.bodyYaw));
     const forward = _c.set(Math.sin(this.bodyYaw),0,Math.cos(this.bodyYaw));
     _q.setFromAxisAngle(bodyRight,-lean).multiply(_q2.setFromAxisAngle(forward,-roll));
@@ -574,10 +632,12 @@ export class Soldier {
     }
     // 遠處保留雙手握槍，省略腳掌接地與手指細節。
     if (this.weapon) this._placeWeapon(dt, far);
+    else if(!far && this.traverse)this._braceHand();
     if (far) return;
     // ---- 頭看向瞄準方向
     const gaze = this.bodyYaw + clamp(wrap(this.aimYaw-this.bodyYaw)+this.glanceK,-1.65,1.65);
-    const ad = _d.set(Math.sin(gaze) * Math.cos(this.aimPitch), Math.sin(this.aimPitch), Math.cos(gaze) * Math.cos(this.aimPitch));
+    const eyes=this.aimPitch-this.nodK*.39-Math.abs(climb)*.32;
+    const ad = _d.set(Math.sin(gaze)*Math.cos(eyes),Math.sin(eyes),Math.cos(gaze)*Math.cos(eyes));
     const hf = _e.copy(cal.headFwd).applyQuaternion(B.Head.getWorldQuaternion(_q3)).normalize();
     _q.setFromUnitVectors(hf, ad); _q.slerp(_q2.identity(), 0.3);
     rotW(B.Head, _q);
@@ -708,6 +768,9 @@ export class Soldier {
     const sideStride = (.642 + .14*wRun) / Math.max(.20,Math.abs(lateral));
     let stride = Math.min(lerp(strideZ,retreat,across),sideStride);
     stride = lerp(stride, Math.min(stride,1.08),this.crouch);
+    // 上下樓縮短步距，讓後腳在膝蓋被拉直前離開支撐面。
+    const stairs=THREE.MathUtils.smoothstep(Math.abs(this.grade),.09,.33);
+    stride=lerp(stride,Math.min(stride,.79+.16*speed),stairs);
     if (moving && (!g.moving || reversing)) {
       const {Left:left,Right:right} = this.feet;
       const leadLeft = Math.abs(lateral) > .43 ? lateral > 0 :
@@ -733,7 +796,7 @@ export class Soldier {
     if (moving) this.phase = (this.phase + dt*speed/stride) % 1;
     g.settling = moving || this.turn ? 0 : g.moving ? .42 : Math.max(0,g.settling-dt);
     g.moving = moving;
-    g.support = lerp(.575,.32,wRun*(1-this.crouch));
+    g.support = lerp(.575-.067*stairs,.32,wRun*(1-this.crouch));
     g.mix = damp(g.mix, moving ? clamp(speed/.78,0,1) : 0, moving ? 21 : 14,dt);
     if (g.mix > .999) g.mix = 1;
     if (g.mix < .001) g.mix = 0;
@@ -872,7 +935,7 @@ export class Soldier {
           const foot = B[side+'Foot'];
           const rawHeight = (foot.getWorldPosition(footGoal).y-this.pos.y)/sc - this.cal.footY;
           const cap = .185+.28*run;
-          lift = lerp(.078+.13*run-.022*this.crouch,clamp(rawHeight,.055,cap),.80)*recover;
+          lift = (lerp(.078+.13*run-.022*this.crouch,clamp(rawHeight,.055,cap),.80)+.22*Math.abs(this.grade))*recover;
           pitch = forward*(1-.65*this.crouch)*(.29*Math.sin(2*Math.PI*t))*arc;
         } else {
           lift = (pivot ? .087 : .053)*arc*arc;
@@ -892,6 +955,8 @@ export class Soldier {
       if (f.sampleIn<=0) {
         const ref = this.pos.y+.48*sc, world = this.world;
         f.ground = world ? world.floorAt(f.lock.x,f.lock.z,ref) : this.pos.y;
+        // 懸空平台邊緣不把支撐腳拉向遠低於膝蓋的下一層。
+        if(Math.abs(f.ground-this.pos.y)>.67*sc)f.ground=this.pos.y;
         if (world) {
           const d=.10*sc;
           const dx=(world.floorAt(f.lock.x+d,f.lock.z,ref)-f.ground)/d;
@@ -923,8 +988,18 @@ export class Soldier {
         const forwardCorrection = clamp(dz,-.21*sc,.21*sc)*rawWeight;
         f.ankle.x+=cos*lateralCorrection+sin*forwardCorrection;
         f.ankle.z+=cos*forwardCorrection-sin*lateralCorrection;
-        f.ankle.y=lerp(f.ankle.y,Math.max(raw.y,f.ground+this.cal.footY*sc),rawWeight);
+        const height=Math.max(raw.y,f.ground+(this.cal.footY+Math.abs(this.grade)*.19*recover)*sc);
+        f.ankle.y=lerp(f.ankle.y,height,rawWeight);
         f.rotation.slerp(foot.getWorldQuaternion(capturedRotation),recover);
+      }
+      if(this.traverse){
+        // 一腳先上、一腳後收，支撐腳在落地前打開，不讓腳踝被地面 IK 拉回牆後。
+        const t=this.traverse.t,w=this.vaultK,lead=left?1:-1;
+        const lift=.31*Math.sin(Math.PI*clamp((t-(left?.03:.18))/.78,0,1))**2;
+        const forward=lead*.24*w+.05;
+        f.ankle.set(this.pos.x+(sign*cos*.143+sin*forward)*sc,this.pos.y+(this.cal.footY+lift)*sc,
+          this.pos.z+(-sign*sin*.143+cos*forward)*sc);
+        f.rotation.setFromAxisAngle(UP,yaw).multiply(_q.setFromAxisAngle(RIGHT,(left?-.12:.35)*w)).multiply(this.cal.sole[side]);
       }
     }
 
@@ -979,7 +1054,7 @@ export class Soldier {
     lower = Math.max(lower,absorb*(hipsY-height));
     this.hipDrop = Math.max(lower, damp(this.hipDrop,lower,12,dt));
     const pivotDrop = this.turn ? .035*sc*Math.sin(this.turn.t*Math.PI) : 0;
-    footGoal.y -= Math.min(.34*sc, this.hipDrop)+pivotDrop;
+    footGoal.y -= Math.min(.34*sc, this.hipDrop)+pivotDrop+sc*(.052*this.brakeK+.027*this.injuryK);
     footGoal.x += shiftX; footGoal.z += shiftZ;
     hips.position.copy(hips.parent.worldToLocal(footGoal)); hips.updateWorldMatrix(false, true);
     for (const side of SIDES) {
@@ -1017,6 +1092,16 @@ export class Soldier {
       const touch = footState.planted ? 1 : 1-Math.sin(Math.PI*footState.progress);
       B[side+'ToeBase'].quaternion.slerp(this.cal.toes[side],touch);
     }
+  }
+
+  _braceHand(){
+    const v=this.traverse,B=this.B,sc=this.root.scale.x;
+    const w=THREE.MathUtils.smoothstep(v.t,0,.18)*(1-THREE.MathUtils.smoothstep(v.t,.38,.62));
+    const dx=Math.sin(v.yaw),dz=Math.cos(v.yaw);
+    gripLeft.set(v.start.x+dx*(v.first+.18)+dz*.22*sc,v.top-.055,v.start.z+dz*(v.first+.18)-dx*.22*sc);
+    leftPole.copy(gripLeft);leftPole.x+=dz*.5-dx*.3;leftPole.z-=dx*.5+dz*.3;
+    gripLeft.lerp(B.LeftHand.getWorldPosition(_a),1-w);
+    ik2(B.LeftArm,B.LeftForeArm,B.LeftHand,gripLeft,leftPole);
   }
 
   _placeWeapon(dt, far = false) {
@@ -1063,14 +1148,27 @@ export class Soldier {
       leftPole.addScaledVector(gunRight,-.21*sc*k);
       leftCurl*=1-.87*k;
     }
+    if(this.listenK>.002){
+      const k=this.listenK;
+      B.Head.getWorldPosition(_a).addScaledVector(gunRight,-.182*sc);
+      _a.y+=.076*sc;
+      gripLeft.lerp(_a,k);leftPole.addScaledVector(gunRight,-.27*sc*k);
+      leftCurl*=1-.78*k;
+    }
     ik2(B.LeftArm, B.LeftForeArm, B.LeftHand, gripLeft, leftPole);
+    if(this.traverse){this._braceHand();leftCurl*=1-this.vaultK;}
     // 手型：握把（右）／托護木（左）
     gunForward.set(0, 0, 1).applyQuaternion(this._wq); gunUp.set(0, 1, 0).applyQuaternion(this._wq);
     const triggerCurl = clamp(.12+.25*this.aimW+.55*this.recoil,0,1);
     const tension = this.aimW*.06+this.recoil*.08;
     leftCurl += tension - .045*this.runW*(1+this.sway);
     this._hand('Right', rightPole.copy(gunForward).addScaledVector(gunUp,-.45), leftPole.copy(gunUp).negate().addScaledVector(gunForward,.35), .74+tension, !far, triggerCurl);
-    this._hand('Left', rightPole.copy(gunRight).addScaledVector(gunForward,.45).addScaledVector(gunUp,.2), leftPole.copy(gunForward).negate(), leftCurl, !far);
+    rightPole.copy(gunRight).addScaledVector(gunForward,.45).addScaledVector(gunUp,.2);
+    leftPole.copy(gunForward).negate();
+    if(this.listenK>.002){
+      rightPole.lerp(UP,this.listenK);leftPole.lerp(gunRight,this.listenK);
+    }
+    this._hand('Left',rightPole,leftPole,leftCurl,!far);
   }
 
   // 手的世界朝向：D＝手指方向、S＝食指→小指方向；curl＝握拳程度

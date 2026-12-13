@@ -8,7 +8,7 @@ import { ENCOUNTERS, MECH6 } from '../zero/script.js';
 import { ENCOUNTERS as LAST, MECH_CONFIGS } from '../lastline/script.js';
 
 test('opening guards leave room to observe before larger resident groups', () => {
-  for (const [encounters, start] of [[ENCOUNTERS, [-91.6, -91.6]], [LAST, [-180, -232]]]) {
+  for (const [encounters, start] of [[ENCOUNTERS, [-107.6, -89.7]], [LAST, [-180, -232]]]) {
     const first = encounters[0]; assert.equal(first.enemies.length, 1);
     const d = first.enemies[0]; assert(d.patrol?.length >= 2); assert(!d.alert);
     assert(Math.hypot(d.x - start[0], d.z - start[1]) >= 20);
@@ -82,6 +82,9 @@ test('all three campaigns have finite authored reinforcements and leave infiltra
   assert.equal(ENCOUNTERS.flatMap(e => e.response?.enemies || []).length, 0);
   assert.equal(ENCOUNTERS.flatMap(e => e.stealth?.reinforce || []).length, 6);
   assert.deepEqual(ENCOUNTERS.filter(e=>e.after).map(e=>[e.id,e.enemies.length]), [['D3',6],['I2',5],['J4',2],['G4',3],['G2',6]]);
+  const perimeter=ENCOUNTERS.find(e=>e.id==='I1');
+  assert(!perimeter.after && perimeter.operation.bypass);
+  assert.equal(perimeter.enemies.filter(e=>e.perimeter).length,4);
   assert.equal(LAST.flatMap(e => e.response?.enemies || []).length, 19);
   assert.equal(MECH6.waves.flatMap(w => w.reinforce || []).length, 8);
   assert.equal(Object.values(MECH_CONFIGS).flatMap(c => c.waves).flatMap(w => w.reinforce).length, 22);

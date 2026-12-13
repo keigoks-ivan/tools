@@ -15,6 +15,7 @@ export class HillsideFront extends BattleLine {
     const {sec}=this.enc, start=this.C.cp;
     const x=start?.x??-550,z=start?.z??10;
     this.route=start?.groundRoute??this.C.groundRoute;
+    this.signal=start?.groundSignal;
     this.capacity=this.route==='ridge'?4:3;
     this.integrity=start?.integrity??this.capacity;
     this.wing=this.unit('ally',x-10,z-16,true);
@@ -60,6 +61,11 @@ export class HillsideFront extends BattleLine {
     const lead=wave===2 ? Number(this.posts[0].waypoint.position.distanceToSquared(this.C.player.pos)<
       this.posts[1].waypoint.position.distanceToSquared(this.C.player.pos)) : (wave+this.leadPost)%2;
     const streetWing=this.enc.sec===1&&wave===1?0:this.enc.sec===1&&wave===2?1:-1;
+    if(this.signal==='decoy'&&this.enc.sec===1&&wave===0){
+      // The machine drawn away by the siren survived and rejoins the climb.
+      this.platoon('grunt',[-96,-5],1,this.line.posts[1],[HILL_ALLEY[2],HILL_ALLEY[1]]);
+      this.C.lines([['斑鳩','剛才被警笛引開的那台回來了！它從商店街往診所走。']],true,3);
+    }
     for(const lane of [lead,1-lead]){
       const p=this.posts[lane],depth=[204,184,154,211][wave];
       if(lane===streetWing)this.platoon(kinds[lane],[-80,0],lane,[p.x,p.z],[HILL_ALLEY[2],HILL_ALLEY[1]]);
@@ -175,7 +181,7 @@ export class HillsideFront extends BattleLine {
       this.C.say('敵軍撤退','最後一段已安全，去隧道口接應救護車',3,'gr');
     }else{
       const [x,z]=this.line.posts[0];
-      this.setCheckpoint(sec,x-16,z,Math.PI/2,{integrity:this.integrity,...(this.route?{groundRoute:this.route}:{})});
+      this.setCheckpoint(sec,x-16,z,Math.PI/2,{integrity:this.integrity,...(this.route?{groundRoute:this.route,groundSignal:this.signal}:{})});
       this.C.lines([[TANKS,'這一段守住了。讓救護車先走，我們到下一翼接防。']],true,2.3);
       this.startLine(sec);
     }

@@ -1,6 +1,6 @@
 const footRewards = [
   'alarm', 'permit', 'engineer', 'evidence', 'medics', 'medicine', 'manifest', 'power',
-  'relay', 'frequency', 'auth', 'crane', 'cooling', 'boot', 'crew', 'decoy',
+  'relay', 'frequency', 'auth', 'crane', 'cooling', 'boot', 'crew', 'decoy', 'roster', 'plasma', 'winch',
 ];
 const vehicleRewards = [
   'oxygen-reserve', 'safe-cargo', 'channel-warning', 'quiet-channel', 'ground-crew', 'shuttle-tools',
@@ -59,7 +59,18 @@ export function applyEscortSupport(config, support) {
     addRadio(waves, 1, '米拉', '裝甲車引走的那隊還沒跟上，貨櫃場少了一組追兵。');
   }
 
+  if(config.chapter===4&&support.winch){
+    const dock=waves[2];
+    waves[2]={...dock,repair:Math.min(.4,dock.repair+.08)};
+    addRadio(waves,2,'楠','你保住的絞盤已經裝在維修車上。到筒倉時，我們能替蒼焰換上整片外甲。');
+  }
+
   if (config.chapter === 5) {
+    if(support.roster){
+      const W=waves[0];
+      waves[0]={...W,reinforce:W.reinforce.slice(0,-1)};
+      addRadio(waves,0,'米拉','夜班名冊裡有位港務醫師。他讓我們提前進站，第二批攔截機還沒趕來。');
+    }
     const record = support.evidence ? '清除命令原始簽章' : '海關現場紀錄';
     const payload = support.manifest ? `${record}和轉運名單` : record;
     plan.start.lines[2] = ['白鷺', `到兩座現場控制站，把${payload}送到城外。`];
@@ -99,16 +110,21 @@ export function applyEscortSupport(config, support) {
       adjustPoint(waves, 0, 1, 2, '東側・用隼的備援離線驗證');
       addRadio(waves, 0, '白鷺', '東側站認得隼的備援授權，可以在本地完成驗證。');
     }
-    const secondsSaved = (support.medics ? 4 : 0) + (support.manifest ? 4 : 0)
+    const secondsSaved = (support.plasma ? 5 : 0) + (support.medics ? 4 : 0) + (support.manifest ? 4 : 0)
       + (sideMissions.includes('oxygen-reserve') ? 3 : 0) + (sideMissions.includes('safe-cargo') ? 2 : 0);
     if (secondsSaved) {
       const transfer = waves[1].operation.points[0];
       adjustPoint(waves, 1, 0, Math.max(17, transfer.seconds - secondsSaved));
+      if(support.plasma)addRadio(waves,1,'米拉','你從冷庫送來的血漿已經到了。重傷員可以直接送上接駁車。');
       if (support.medics) addRadio(waves, 1, '米拉', '你救出的醫療隊在隔離區接手。我們兩輛車一起卸傷員。');
       if (support.manifest) addRadio(waves, 1, '米拉', '按海關名單的分組下車，接應隊已經點過名了。');
       if (sideMissions.includes('oxygen-reserve') || sideMissions.includes('safe-cargo')) {
         addRadio(waves, 1, '米拉', '裝甲車先送到的氧氣和物資就在隔離區，傷員可以直接交接。');
       }
+    }
+    if(support.roster){
+      const W=waves[0];
+      waves[0]={...W,intercept:{...W.intercept,list:W.intercept.list.slice(0,-1),call:'夜班醫護替二號車留了快速通道！堤頂只剩一台攔截機。'}};
     }
     if (support.broadcast) {
       const W = waves[2];

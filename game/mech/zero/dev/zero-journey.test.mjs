@@ -85,6 +85,10 @@ function play(ids,chapter,start,opts={}) {
   return done;
 }
 
+test('west workshop opens into the flats, fire stairs and diner before the alley',()=>{
+  play(['A','B'],1,map.marks.start.toArray().filter((_,i)=>i!==1));
+  assert(player.pos.x> -88 && player.grounded);
+});
 test('chapter one reaches the store via physical shutters and ticket gates',()=>{
   play(['B','B2','C','C2','C3'],1,[-91.6,-91.6]);
   walk([[-48.4,-42],[-52,-42]],'store');
@@ -220,4 +224,39 @@ test('蒼焰折返市場和封鎖線時，重試落點在目標區內，周圍�
     assert(Math.hypot(x-ax,z-az)<go[2]);
     for(const b of buildings)assert(Math.hypot(Math.max(0,b.x0-x,x-b.x1),Math.max(0,b.z0-z,z-b.z1))>4.6);
   }
+});
+
+test('the alternate convoy choice leaves a walkable manual gate route',()=>{
+  play(['E'],4,[35.5,3.1],{convoyRoute:'alternate',diverted:'shock'});
+  walk([[28,23]],'gate');
+  assert(CHAPTERS[3].end.at(player.pos));
+});
+test('the east winch checkpoint resumes underground and leads through the opened door',()=>{
+  const done=new Set(ENCOUNTERS.filter(e=>e.ch<5).map(e=>e.id).concat(['F','F2','G1']));
+  G.journeyState={east:true,trail:{id:'G3',next:2}};
+  map.journey.reset(5,done,G);
+  player.reset(at([50,95.4,-6]),0);
+  const op=createFootOperation(E('G3'),G,input);
+  assert.equal(op.task.index,2);
+  tick=()=>map.journey.update(dt,G,5,done);
+  for (const step of E('G3').operation.steps(G).slice(2)) {
+    walk([...(step.via||[]),step.at],step.label);
+    const i=op.task.index;
+    for(let t=0;t<120&&i===op.task.index;t++){tick();op.update(dt);}
+    assert.equal(op.task.index,i+1);
+  }
+  assert(G.journeyState.west&&op.done);
+  op.complete();
+  assert(!G.journeyState.trail);
+});
+
+test('breaking an illuminated shop sign removes just its own two triangles',()=>{
+  const board=scene.getObjectByName('zero-wayfinding');
+  const pos=board.geometry.attributes.position;
+  const before=pos.array.slice();
+  const panel=map.b.breakables.find(b=>b.mat===board.material&&b.bounds.x0< -100);
+  assert.equal(panel.kind,'glass');
+  panel.hide();
+  const changed=pos.array.reduce((n,value,i)=>n+(value!==before[i]),0);
+  assert.equal(changed,18);
 });

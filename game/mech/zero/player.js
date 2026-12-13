@@ -9,6 +9,44 @@ export const P = {
   hp: 100, shield: 60, regen: 4.2, shieldRate: 30,
 };
 
+// 玩家、同伴與駐軍共用相同的落腳、淨空與動態碰撞判斷。
+export function crossingPath(S,p,dir,scale=1) {
+  const q=p.clone(),r=P.r*Math.max(1,scale);
+  let top=p.y,first=0,edge=0;
+  for(let i=1;i<=24;i++){
+    const d=i*.1;
+    q.copy(p).addScaledVector(dir,d);
+    const h=S.floorAt(q.x,q.z,p.y+1.26,r*.6);
+    if(h>p.y+P.step){top=Math.max(top,h);edge=d;first||=d;}
+    if(!edge && d>1.05)return null;
+    const climb=i===24 && edge===d && h===top && d-first>1.15;
+    if(!climb && !(edge && d>edge+r && Math.abs(h-p.y)<.32))continue;
+    if(S.pushOut(q.clone(),r,h+.005,h+(P.stand+P.head)*scale,0))return null;
+    if(climb){
+      // 寬平台要能容納整隻腳，狹長欄杆或懸空的一端均不算落點。
+      for(const side of [-1,1]){
+        const x=q.x+dir.z*side*r,z=q.z-dir.x*side*r;
+        if(Math.abs(S.floorAt(x,z,h+.03)-h)>.05)return null;
+      }
+    }
+    for(let j=0;j<=i;j++){
+      const x=p.x+dir.x*j*.1,z=p.z+dir.z*j*.1;
+      if(S.ceilAt(x,z,p.y+.4,r)<top+1.91*scale)return null;
+      if(S.pushOut(q.set(x,top,z),r,top+.005,top+1.91*scale,0))return null;
+    }
+    return {start:p.clone(),end:q.set(p.x+dir.x*d,h,p.z+dir.z*d),top:top+.12,first,climb,t:0,duration:.39+d*.117+(climb?.21:0)};
+  }
+  return null;
+}
+export function crossingFrame(v,dt) {
+  v.t=Math.min(1,v.t+dt/v.duration);
+  const t=v.t,k=THREE.MathUtils.smoothstep(t,.29,.78);
+  const rise=THREE.MathUtils.smoothstep(t,0,.29),land=THREE.MathUtils.smoothstep(t,.78,1);
+  const q=v.start.clone().lerpVectors(v.start,v.end,k);
+  q.y=v.start.y+(v.top-v.start.y)*rise+(v.end.y-v.top)*land;
+  return q;
+}
+
 export class Pilot {
   constructor(solid, recovery = {}) {
     this.solid = solid;
@@ -41,36 +79,11 @@ export class Pilot {
   get eye() { return new THREE.Vector3(this.pos.x, this.pos.y + this.eyeH, this.pos.z); }
   fwd(out = new THREE.Vector3()) { return out.set(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch)); }
 
-  // 前進跳躍遇到矮牆時，先驗證頂面淨空、越過整段以及另一側的雙腳落點。
-  vaultPath(dir) {
-    const S=this.solid, p=this.pos, q=p.clone();
-    let top=p.y, edge=0;
-    for(let i=1;i<=24;i++){
-      const d=i*.1;
-      q.copy(p).addScaledVector(dir,d);
-      const h=S.floorAt(q.x,q.z,p.y+1.26,P.r*.6);
-      if(h>p.y+P.step){top=Math.max(top,h);edge=d;}
-      if(!edge && d>1.05)return null;
-      if(edge && d>edge+.32 && Math.abs(h-p.y)<.32){
-        if(S.pushOut(q.clone(),P.r,h,h+P.stand+P.head,0))return null;
-        // 不是平移穿牆，身體先上撐再往前。欄杆上方有橫樑或前方有第二道牆時照常跳躍。
-        for(let j=0;j<=i;j++){
-          const x=p.x+dir.x*j*.1,z=p.z+dir.z*j*.1;
-          if(S.ceilAt(x,z,p.y+.4,P.r)<top+1.91)return null;
-          if(S.pushOut(q.set(x,top,z),P.r,top+.005,top+1.91,0))return null;
-        }
-        return {start:p.clone(),end:q.set(p.x+dir.x*d,h,p.z+dir.z*d),top:top+.12,t:0,duration:.39+d*.117};
-      }
-    }
-    return null;
-  }
+  vaultPath(dir) { return crossingPath(this.solid,this.pos,dir); }
   moveVault(dt) {
     const v=this.vault;
-    v.t=Math.min(1,v.t+dt/v.duration);
-    const t=v.t, k=THREE.MathUtils.smoothstep(t,.29,.78);
-    const rise=THREE.MathUtils.smoothstep(t,0,.29), land=THREE.MathUtils.smoothstep(t,.78,1);
-    const q=this.pos.clone().lerpVectors(v.start,v.end,k);
-    q.y=v.start.y+(v.top-v.start.y)*rise+(v.end.y-v.top)*land;
+    const q=crossingFrame(v,dt);
+    const t=v.t;
     if(this.solid.pushOut(q,P.r,q.y+.006,q.y+P.stand+P.head,0)){
       this.vault=null;this.vaultLean=0;this.eyeH=P.stand;
       return;

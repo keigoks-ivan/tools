@@ -4,6 +4,7 @@
 //         → E 貨櫃場 → F 基地走廊 → G 第七機庫（鋼彈）
 //   座標：公尺；x 東、z 北；地面 y＝0
 import * as THREE from 'three';
+import { streetFloor, serviceRail } from './service-levels.mjs';
 import { buildZeroJourney } from './zero-journey.mjs';
 import { Builder, grimeShader } from './kit.js';
 import * as PR from './props.js';
@@ -506,7 +507,7 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
     else { b.deco('rust', fixed - 0.2, fixed + 0.2, 0, h + 0.1, c - w / 2 - 0.1, c - w / 2); b.deco('rust', fixed - 0.2, fixed + 0.2, 0, h + 0.1, c + w / 2, c + w / 2 + 0.1); b.deco('rust', fixed - 0.2, fixed + 0.2, h, h + 0.1, c - w / 2 - 0.1, c + w / 2 + 0.1); }
   };
   // 整片底圖是 floor（頂面 y 0.02）；換別的材質的地面要高 1 cm，不然兩層貼在同一平面上會閃（z-fighting）
-  const ground = (mat, x0, x1, z0, z1) => b.deco(mat, x0, x1, 0, mat === 'floor' ? 0.02 : 0.03, z0, z1, { skip: 'ny nx px nz pz' });
+  const ground = (mat, x0, x1, z0, z1) => streetFloor(b,mat,x0,x1,z0,z1);
 
   // ============================================================ 道具
   const P = {
@@ -785,7 +786,7 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
   if (!PL) { b.obox('olive', -106, 0.4, -108, 0.8, 0.4, 0.45, 0.3); b.obox('rust', -110.5, 1, -100, 0.3, 1, 1.2, 0); }
   P.crate(-85, -109.5, 1.0, 0.4); P.crate(-84.5, -108.3, 0.7, 0.9);   // 原本 y＝1：掃描木箱比較扁，疊不到上面，浮在半空
   // 塌陷的洞灑下來的光（加法光錐）＋一盞暖色點光當反光
-  M.marks.start = new THREE.Vector3(-91.6, 0, -91.6);   // 剛從公寓後門出來，站在巷口
+  M.marks.start = new THREE.Vector3(-107.6, 0, -89.7);
   M.marks.startYaw = Math.PI / 2 * 0 + 0.9;
 
   // ---- 打開原本的建築（第 1、2 章的修車行、據點、工廠）：一棟量體拆成房間＋剩下的量體。
@@ -803,7 +804,7 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
   const keepRnd = (fn, was) => { const s0 = seed, h0 = hk; fn(); seed = s0; hk = h0; if (was) burnMass(...was); };
 
   // ============================================================ B 窄巷（x -95～-88，z -92～-58）
-  mass(-114, -95, -92, -40, 14, 'brick', 'e', { trim: 'wall', kit: 'apt' });
+  keepRnd(()=>mass(-114,-95,-61,-40,14,'brick','e',{trim:'wall'}),[-114,-95,-92,-40,14,'e',{kit:'apt'}]);
   // 巷子東側那棟：北段一樓打通成修車行（第 1 章 B2：巷口鐵門鎖死，從修車行西門進、北邊鐵捲門出去到廣場）
   keepRnd(() => {
     mass(-88, -66, -92, -76.3, 11, 'wall', 'w', { kit: 'apt' });
@@ -854,10 +855,10 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
     b.mesh('metal',brace,-94.03,.643,z); brace.dispose();
   }
   // 工場引道：跨巷線束、牆腳金屬護板與配線架均併入原材質，不加入碰撞。
-  for (const [x,side,end] of [[-95,1,-61],[-88,-1,-76.3]]) {
-    b.deco('paint',x,x+side*.06,.02,.77,-92,end,{skip:'ny'});
-    for (const y of [.22,.69]) b.deco('metal',x,x+side*.10,y,y+.045,-92,end,{skip:'ny'});
-    for (let z=-91;z<end;z+=2) b.deco('metal',x,x+side*.12,.05,.78,z,z+.045);
+  for (const [x,side,start,end] of [[-95,1,-92,-77.65],[-95,1,-75,-61],[-88,-1,-92,-76.3]]) {
+    b.deco('paint',x,x+side*.06,.02,.77,start,end,{skip:'ny'});
+    for (const y of [.22,.69]) b.deco('metal',x,x+side*.10,y,y+.045,start,end,{skip:'ny'});
+    for (let z=start+1;z<end;z+=2) b.deco('metal',x,x+side*.12,.05,.78,z,z+.045);
   }
   for (const [z,height] of [[-81.5,5.3],[-69,4.65]]) {
     for (const x of [-94.91,-88.09]) b.deco('metal',x-.1,x+.1,height-.25,height+.45,z-.11,z+.15);
@@ -1236,9 +1237,9 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
   for (const x of [HX0 + 0.6, HX1 - 0.6]) for (let z = HZ0 + 6; z < HZ1; z += 12) b.block('metal', x - 0.35, x + 0.35, 0, HH, z - 0.35, z + 0.35);
   // 周邊走道（y 7）＋樓梯
   const CW = 7;
-  P.deck(HX0, HX0 + 3, HZ0, HZ1, CW); P.rail('z', HX0 + 3, HZ0 + 4, 83.65, CW); P.rail('z', HX0 + 3, 86.35, 95, CW);
+  P.deck(HX0, HX0 + 3, HZ0, HZ1, CW); serviceRail(b,'z', HX0 + 3, HZ0 + 4, 83.65, CW); serviceRail(b,'z', HX0 + 3, 86.35, 95, CW);
   P.deck(HX1 - 3, HX1, HZ0, 58, CW); P.deck(HX1 - 3, HX1, 90, HZ1, CW);
-  P.deck(HX0, HX1, HZ1 - 3, HZ1, CW); P.rail('x', HZ1 - 3, HX0 + 3, 29, CW); P.rail('x', HZ1 - 3, 51, HX1 - 3, CW);
+  P.deck(HX0, HX1, HZ1 - 3, HZ1, CW); serviceRail(b,'x', HZ1 - 3, HX0 + 3, 29, CW); serviceRail(b,'x', HZ1 - 3, 51, HX1 - 3, CW);
   P.stairs(HX0 + 3.2, HX0 + 5, HZ0 + 2, HZ0 + 14, 0, CW, 'z', -1);
   P.stairs(HX1 - 5, HX1 - 3.2, 96, 108, 0, CW, 'z', 1);
   // 鋼彈維修架：機體站在 (40, 104) 面南；胸口平台 y 12.4
@@ -1246,12 +1247,12 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
   M.marks.mech = new THREE.Vector3(MX, 0, MZ);
   const GY = 12.4;
   P.deck(MX - 7, MX + 7, MZ - 6.5, MZ - 3.2, GY);     // 胸前平台
-  P.rail('x', MZ - 6.5, MX - 7, MX - 1.2, GY); P.rail('x', MZ - 6.5, MX + 1.2, MX + 7, GY);
+  serviceRail(b,'x', MZ - 6.5, MX - 7, MX - 1.2, GY); serviceRail(b,'x', MZ - 6.5, MX + 1.2, MX + 7, GY);
   P.deck(MX - 1.2, MX + 1.2, MZ - 9.5, MZ - 6.5, GY);   // 延伸橋
-  P.rail('z', MX - 1.2, MZ - 9.5, MZ - 6.5, GY); P.rail('z', MX + 1.2, MZ - 9.5, MZ - 6.5, GY);
+  serviceRail(b,'z', MX - 1.2, MZ - 9.5, MZ - 6.5, GY); serviceRail(b,'z', MX + 1.2, MZ - 9.5, MZ - 6.5, GY);
   P.deck(MX - 10, MX - 7, MZ - 6.5, HZ1, GY); P.deck(MX + 7, MX + 10, MZ - 6.5, HZ1, GY);   // 兩側高架
   P.deck(MX - 10, MX + 10, HZ1 - 3, HZ1, GY);
-  P.rail('z', MX - 7, MZ - 3.2, HZ1 - 3, GY); P.rail('z', MX + 7, MZ - 3.2, HZ1 - 3, GY);
+  serviceRail(b,'z', MX - 7, MZ - 3.2, HZ1 - 3, GY); serviceRail(b,'z', MX + 7, MZ - 3.2, HZ1 - 3, GY);
   // 從 7 m 走道上 12.4 m：北牆邊兩段樓梯
   P.stairs(HX0 + 3.2, HX0 + 5, HZ1 - 16, HZ1 - 4, CW, GY, 'z', 1);
   P.deck(HX0 + 3, MX - 10, HZ1 - 3, HZ1, GY);
@@ -1261,7 +1262,7 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
   for (const y of [3.5, GY - 0.2, GY + 5.8]) { b.deco('metal', MX - 10.2, MX + 10.2, y - 0.2, y, MZ - 6.5, MZ - 6.1); }
   // 地面：警示線、吊車軌、油料桶、工具車、零件箱
   P.stripe(MX - 11, MX + 11, MZ - 12, MZ - 11.6); P.stripe(MX - 11, MX - 10.6, MZ - 12, HZ1); P.stripe(MX + 10.6, MX + 11, MZ - 12, HZ1);
-  for (const [x, z] of [[18, 64], [19.5, 64.3], [18.6, 65.5], [60, 66], [61.2, 66.4]]) { b.obox('olive', x, 0.45, z, 0.3, 0.45, 0.3, 0); }
+  for (const [x, z] of [[19.7, 64], [21, 64.3], [20.3, 65.5], [60, 66], [61.2, 66.4]]) { b.obox('olive', x, 0.45, z, 0.3, 0.45, 0.3, 0); }
   P.crate(24, 72, 1.4); P.crate(25.5, 72.3, 1.1, 0.3); P.crate(24.6, 72.2, 1.0, 0.2, 1.4); P.crate(55, 74, 1.4, 0.2); P.crate(56.5, 75.6, 1.2, 0.8);
   P.container(20, 84, Math.PI / 2, 0, 'olive'); P.container(60, 86, Math.PI / 2, 0, 'rust');
   P.sandbags(40, 70, 6, 0); P.sandbags(30, 80, 4, 0.4); P.sandbags(50, 80, 4, -0.4);
@@ -1695,6 +1696,10 @@ function dress(PL, P, rnd) {
   A('old_military_crate', 9, 0, -40, 0.3, { solid: true }); A('old_military_crate', 9.1, 0.3, -40, 0.25, { solid: true });
   A('portable_generator', 14.6, 0, -48, 0.2, { solid: true });
   for (const [x, z] of [[-18, -35], [-17.4, -35.4], [3, -47]]) A('old_tyre', x, 0.28, z, rnd() * 6, { tilt: 1.5 });
+  // 工場沿用本關的掃描素材，不另載入模型。
+  for(const [name,x,z,a] of [['tool_cart',-105.9,-85.58,.1],['tool_cart',-100,-80.2,1.5],['hand_truck',-106,-78.7,1.7],['metal_office_desk',-103.8,-91.1,Math.PI],['utility_box_02',-108,-91.42,0],['metal_trash_can',-96.2,-71.77,.6],['plastic_crate_02',-99.7,-62.94,.3]])A(name,x,0,z,a,{solid:true});
+  for(let i=0;i<4;i++)A('old_tyre',-106.12,.28+i*.32,-87.6,i*.24,{tilt:1.57,solid:true});
+  for(const [x,y,z]of [[-110,3.36,-89],[-110,3.36,-81],[-104,3.36,-85],[-101,3.36,-81],[-110,6.81,-89],[-100,7.3,-87]])A('mounted_fluorescent_lights',x,y,z,Math.PI/2,{cast:false});
   // 貨櫃場：油桶、木箱、推車
   for (const [x, z] of [[17, -24], [34, 13], [44, -2]]) { A('wooden_military_crate', x, 0, z, rnd() * 3, { solid: true }); A('wooden_military_crate', x + 0.1, 0.46, z, rnd() * 3, { solid: true }); }
   A('hand_truck', 25, 0, -20, 0.5);

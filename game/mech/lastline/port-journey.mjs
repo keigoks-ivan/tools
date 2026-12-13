@@ -1,4 +1,5 @@
 import { customsArt, coldArt, drydockArt } from './port-scenery.mjs';
+import { BRAKE, BERTH_Z, restoreTow, towStep, recordSupport } from './port-side.mjs';
 
 const approach=(x,target,delta)=>x+Math.max(-delta,Math.min(delta,target-x));
 const ease=x=>x*x*(3-2*x);
@@ -8,40 +9,36 @@ const route=[[79,-12],[96,-12],[106,-8],[109,1],[105,10],[96,14],[65,14],[22,14]
 function dispatch(G){
   if(!G.ground.vehicle&&!G.ground.story.active)G.ground.ensureTransport('apc',transport,[36,0,-12],Math.PI/2);
 }
-function recordDetour(){
-  try{
-    const ledger=JSON.parse(localStorage.getItem('lastline.operations'))||{};
-    localStorage.setItem('lastline.operations',JSON.stringify({...ledger,decoy:true}));
-  }catch{}
-}
-
 // 逐章載入，重生時重用幾何；可動面的高度與所在進度同時還原。
 export function portJourney(scene,solid,mats){
-  let chapter=0,art,guide='',shutter,freight,door,lift,bridge,travel=0,trolley;
+  let chapter=0,art,guide='',shutter,freight,door,lift,bridge,travel=0,dispatchK=0,lod=0;
   const cache=[];
   function reset(n,done,G){
     if(chapter!==n)art?.visible(false);
     chapter=n;
     art=cache[n]??=factories[n](scene,solid,mats);
-    art.visible(true);guide='';travel=0;
+    art.visible(true);guide='';travel=0;lod=0;
+    art.feedback();
+    G.hero.root.position.set(40,0,BERTH_Z);
     const state=G.journeyState;
     if(n===1){
       door=done.has('B4')&&state.customs!=='archive'?1:0;
-      art.gate(door);
+      art.gate(door,state.roster);
       if(state.customs==='archive')for(const id of ['B3','B4'])for(const h of G.operationProps[id])h.reset();
     }
     if(n===2){
       freight=done.has('D2')?1:0;
-      shutter=state.coldAlarm&&!done.has('D0')?1.35:4.58;
-      art.step(0,shutter,freight);
+      shutter=state.coldAlarm&&!state.plasma&&!done.has('D0')?1.35:4.58;
+      dispatchK=state.plasma?1:0;
+      art.step(0,shutter,freight,dispatchK);
       if(done.has('D3'))dispatch(G);
     }
     if(n===3){
       lift=Number.isFinite(state.liftProgress)?Math.max(0,Math.min(1,state.liftProgress)):state.liftUp?1:0;
       bridge=done.has('G2')||state.liftUp?1:Math.max(0,(lift-.17)/.83);
-      trolley=done.has('G1')?0:1;
-      G.hero.root.position.x=40+12*trolley;
-      art.move(G.hero.root.position.x,.08+12.32*lift,bridge);
+      restoreTow(state,done);
+      G.hero.root.position.set(state.towX,.37,state.towZ);
+      art.move(state.towX,state.towZ,.08+12.32*ease(lift),ease(bridge),state.unlocked);
     }
   }
   function show(G,key,text,points){
@@ -64,7 +61,7 @@ export function portJourney(scene,solid,mats){
       i++;
       if(i===route.length){
         state.detour=true;
-        recordDetour();
+        recordSupport('decoy');
         G.hud.say('米拉','他們全去追你了！兩輛車都已經進入安全區。',4,true);
         G.hud.note('車隊已脫離追兵．後續貨櫃區敵援減少','#96f3ce');
         G.saveJourney();
@@ -86,21 +83,20 @@ export function portJourney(scene,solid,mats){
       G.audio.door(p);
     }
     const blocked=Math.abs(p.x+40.5)<.72&&Math.abs(p.z+103.2)<5.48;
-    if(!blocked)shutter=approach(shutter,state.coldAlarm&&!done.has('D0')?1.35:4.58,dt*1.8);
+    if(!blocked)shutter=approach(shutter,state.coldAlarm&&!state.plasma&&!done.has('D0')?1.35:4.58,dt*1.8);
     freight=approach(freight,done.has('D2')?1:0,dt*.85);
     const speed=done.has('D2')?0:2.36;
     travel+=dt*speed;
-    art.step(travel,shutter,freight);
+    dispatchK=approach(dispatchK,state.plasma?1:0,dt*.68);
+    art.step(travel,shutter,freight,ease(dispatchK));
     if(G.player.grounded&&!G.ground.occupied&&Math.abs(p.z+101)<1.54&&p.x>-91.5&&p.x<-43.5&&Math.abs(p.y-.28)<.12){
       p.x+=speed*dt;G.solid.pushOut(p,.34,p.y,p.y+G.player.eyeH+.14,.48);
     }
     if(done.has('D3')){dispatch(G);pursuit(G);}
   }
-  function drydock(dt,G,done){
+  function drydock(dt,G,done,op){
     const p=G.player.pos,state=G.journeyState;
-    if(done.has('F3'))trolley=approach(trolley,0,dt/(done.has('G1')?2.1:39));
-    const x=40+12*ease(trolley);
-    G.hero.root.position.x=x;
+    towStep(dt,G,done);
     if(done.has('G4B')||done.has('G2')){
       const center=Math.abs(p.x-16)<1.78&&Math.abs(p.z-75)<1.67;
       const aboard=Math.abs(p.x-16)<2.42&&Math.abs(p.z-75)<2.38;
@@ -130,7 +126,7 @@ export function portJourney(scene,solid,mats){
         else if(guide==='return'&&p.y>11.8)show(G,'cross','沿空橋前往胸艙',[[16,104,12.4],[32,104,12.4],[32,99.8,12.4],[40,99.8,12.4]]);
       }
     }
-    art.move(x,.08+12.32*ease(lift),ease(bridge));
+    art.move(state.towX,state.towZ,.08+12.32*ease(lift),ease(bridge),state.unlocked,op?.task?.point===BRAKE?op.scan:0);
   }
   const abovePlatform=p=>Math.abs(p.x-16)<2.55&&Math.abs(p.z-75)<2.58;
   return {
@@ -138,13 +134,19 @@ export function portJourney(scene,solid,mats){
     update(dt,G,n,done,input,active){
       if(chapter!==n)reset(n,done,G);
       if(G.player.dead)return;
+      if((lod-=dt)<=0){
+        art.detailAt(G.scout.active&&G.camera?G.camera.position:G.player.pos);
+        lod=.18;
+      }
+      const op=active[0]?.operation;
+      art.feedback(op?.scan,op?.reader);
       if(n===1){
         const opened=done.has('B4')&&G.journeyState.customs!=='archive';
         if(opened&&!door)G.audio.door(G.player.pos);
         door=approach(door,opened?1:0,dt*.92);
-        art.gate(door);
+        art.gate(door,G.journeyState.roster,op?.copyingRoster?op.scan:0);
       }else if(n===2)cold(dt,G,done,active);
-      else if(n===3)drydock(dt,G,done);
+      else if(n===3)drydock(dt,G,done,op);
     },
     hide(){art?.visible(false);chapter=0;},
   };

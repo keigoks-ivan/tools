@@ -174,7 +174,7 @@ class Bucket {
 }
 const ONE = [1, 1, 1];
 // 牆腳 0.6 m 內變暗（髒污＋接地陰影），室內（o.dim）整體暗一點
-function shadeY(y, o) { const base = o.dim ?? 1; const g = y - (o.ground ?? 0); return base * (g < 0.8 ? 0.62 + 0.38 * (g / 0.8) : 1); }
+function shadeY(y, o) { const base = o.dim ?? 1; const g = Math.max(0,y - (o.ground ?? 0)); return base * (g < 0.8 ? 0.62 + 0.38 * (g / 0.8) : 1); }
 
 // ---------------------------------------------------------------- 碰撞盒
 // 每個盒子 {x0,x1,y0,y1,z0,z1, mat}；可選 ramp:{axis:'x'|'z', dir:±1}（樓梯：頂面沿軸線從 y0 升到 y1）
@@ -208,6 +208,9 @@ export class Solid {
   // 腳下最高的可站立面（不高於 yRef）
   floorAt(x, z, yRef, r = 0) {
     let h = 0;
+    if (this.lowerLevels) for (const l of this.lowerLevels) {
+      if (x > l.x0 && x < l.x1 && z > l.z0 && z < l.z1) { h = l.y; break; }
+    }
     for (const b of this.near(x, z, r + 0.1, this._n1 || (this._n1 = []))) {
       if (b.noFloor || b.noMove || x < b.x0 - r || x > b.x1 + r || z < b.z0 - r || z > b.z1 + r) continue;
       const t = this.top(b, clamp(x, b.x0, b.x1), clamp(z, b.z0, b.z1));

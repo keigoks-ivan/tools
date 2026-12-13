@@ -73,6 +73,7 @@ export class Trooper {
     this.mag = MAG[this.type] || 20; this.ammo = this.mag; this.stagger = 0;
     this.lastSeen = def.lastSeen ? new THREE.Vector3().copy(def.lastSeen) : def.alert ? G.player.pos.clone() : this.pos.clone(); this.seeT = 0; this.sees = false; this.losT = rr(0, 0.2);
     this.stuckT = 0; this.last = this.pos.clone();
+    this.entry = def.entry || null; this.entryT = 0;
     this.post = !!def.post;          // 守點：不離開
     this.id = G.nextId++;
     this.stepPh = 0;
@@ -114,7 +115,7 @@ export class Trooper {
     const T = this.T, armored = !!(T.armor && part !== 'head');
     if (armored) dmg *= T.armor;
     this.hp -= dmg;
-    this.s.impact(dir, clamp(dmg / 80, 0.3, 1.4), part === 'head');
+    this.s.impact(dir, clamp(dmg / 80, 0.3, 1.4), part === 'head', part === 'limb' && this.legHit);
     // 中彈：整個人亮一下（重裝兵裝甲擋下時是冷白色），頭上的血條亮 2.6 秒（hud.js）
     if (this.s.flash) this.s.flash(armored);
     this.hp0 = this.hp0 || T.hp; this.barT = 2.6;
@@ -153,17 +154,22 @@ export class Trooper {
     const G = this.G, s = this.s, T = this.T, P = G.player;
     this.hitFlash -= dt;
     if (this.dead) { s.update(dt); return; }
+    if (s.traverse) { s.stepTraverse(dt); return; }
     const eye = G.playerEye;
     const dist = this.pos.distanceTo(P.pos);
+    const viewDist = G.scout?.active ? Math.min(dist,this.pos.distanceTo(G.scout.pos)) : dist;
     this.reportT -= dt; this.pushCd -= dt; this.pushT = Math.max(0, (this.pushT || 0) - dt); this.navT -= dt;
     // ---- 看得到玩家嗎（每 0.2 秒測一次視線）
     this.losT -= dt;
     if (this.losT <= 0) {
       this.losT = 0.2;
       const head = s.headPos(new THREE.Vector3());
-      const fwd = new THREE.Vector3(Math.sin(s.aimYaw), 0, Math.cos(s.aimYaw));
+      const watching=s.aimYaw+(s.glanceK||0)*.7;
+      const fwd = new THREE.Vector3(Math.sin(watching), 0, Math.cos(watching));
       const to = _v.subVectors(eye, head); const L = to.length(); to.divideScalar(Math.max(L, 1e-6));
-      const cone = this.state === 'combat' ? -1 : 0.05;
+      // 換班交談與歇腳時注意力收窄。一旦看見動靜，日常行為中止並恢復平常視野。
+      const cone = this.state === 'combat' ? -1 : this.duty?.kind==='talk' ? .55 :
+        this.duty?.kind==='rest'||this.duty?.kind==='listen' ? .34 : .05;
       const range = this.state === 'combat' ? 110 : 60;
       this.sees = L < range && to.dot(fwd) > cone && G.solid.sees(head, eye) && (G.ground?.occupied || G.ground?.hitTest?.(head, to, L) == null) && !P.dead;
       if (this.sees) { this.lastSeen.copy(P.pos); this.contactAt = G.t; this.seeT += 0.2; } else this.seeT = 0;
@@ -182,10 +188,24 @@ export class Trooper {
       if (this.aware >= 1) this.alert(P.pos, 1);
     }
     if (this.state !== 'combat') this.inspectBodies(dt);
+    const duty=watchGesture(this,dt,viewDist);
+    if(this.riding?.stepActor(dt))return;
+    if(this.entry && (targetSeen || this.state!=='combat' || this.stagger>0 || this.pos.distanceToSquared(this.entry)<1.7 || (this.entryT+=dt)>6.8)){
+      this.entry=null;this.path={};this.navT=0;
+    }
     const mv = new THREE.Vector3();
     let speed = 0, face = s.yaw, mode = 'patrol', moveGoal = null;
     if (this.state === 'patrol' || this.state === 'idle') {
-      if (this.patrol) {
+      if(duty?.kind==='talk'){
+        const to=this.partner.pos;
+        mv.set(to.x-this.pos.x,0,to.z-this.pos.z);
+        face=Math.atan2(mv.x,mv.z);
+        if(duty.walker===this && duty.met===null && Math.abs(wrap(face-s.bodyYaw))<1.05){
+          speed=T.walk*clamp((mv.length()-2)*.87,.44,1);mv.normalize();moveGoal=to;
+        }
+      } else if(duty){
+        face=this.def.yaw??s.yaw;
+      } else if (this.patrol) {
         const tp = this.patrol[this.pi];
         _v.set(tp[0] - this.pos.x, 0, tp[1] - this.pos.z);
         if (_v.length() < 0.6) {
@@ -203,14 +223,16 @@ export class Trooper {
           speed = T.walk * (.35 + .65 * THREE.MathUtils.smoothstep(distance,.58,1.6));
           speed *= 1 - THREE.MathUtils.smoothstep(turn, .86, 1.8);
           mv.copy(_v).normalize();
+          moveGoal={x:tp[0],z:tp[1]};
         }
       } else {
         // 站崗：偶爾左右看
+        const home=this.def.entry||this.def;
         face = (this.def.yaw ?? 0) + Math.sin(G.t * 0.3 + this.id) * 0.54;
-        const dx=this.def.x-this.pos.x, dz=this.def.z-this.pos.z;
+        const dx=home.x-this.pos.x, dz=home.z-this.pos.z;
         if (!this.post && Math.hypot(dx,dz)>1.1) {
           face=Math.atan2(dx,dz);mv.set(dx,0,dz).normalize();speed=T.walk;
-          moveGoal=this.def;
+          moveGoal=home;
         }
       }
       if (this.searchT > 0) {
@@ -223,6 +245,14 @@ export class Trooper {
       s.aimYaw = lerpAngle(s.aimYaw, face, 1 - Math.exp(-dt * 3));
       s.aimPitch = damp(s.aimPitch, 0, 3, dt);
       mode = 'patrol';
+    } else if(this.entry) {
+      // 先由街口進入現場，一旦看見玩家立即交還現有反應與搜尋流程。
+      moveGoal=this.entry;
+      mv.set(moveGoal.x-this.pos.x,0,moveGoal.z-this.pos.z).normalize();
+      face=Math.atan2(mv.x,mv.z);
+      speed=T.run; mode='run';
+      s.aimYaw=lerpAngle(s.aimYaw,face,1-Math.exp(-dt*7));
+      s.aimPitch=damp(s.aimPitch,0,5,dt);
     } else {
       // ---- 戰鬥
       const target = targetSeen ? attack.pos : this.lastSeen, dist = this.pos.distanceTo(target);
@@ -345,7 +375,7 @@ export class Trooper {
       } else { this.burst = 0; this.aimT = Math.max(0, this.aimT - dt * 2); }
       if (sniper) this._laser(mode === 'aim' && targetSeen && this.burst <= 0, aimTgt);
     }
-    if (mode !== 'aim' && this.phase !== 'hide') s.crouchT = 0;
+    if (mode !== 'aim' && this.phase !== 'hide') s.crouchT = duty?.crouch||0;
     // ---- 移動＋碰撞＋同伴分開
     for (const e of G.enemies) {
       if (e === this || e.dead || !e.pos) continue;
@@ -355,6 +385,10 @@ export class Trooper {
     if (speed > 0 && !this.post && this.stagger <= 0) {
       if (this.navT <= 0) {
         this.navT = 0.2;
+        if(moveGoal && !duty && viewDist<36 && (mode==='run'||mode==='patrol') &&
+           this.type!=='heavy' && s.tryTraverse?.(mv,moveGoal)){
+          s.stepTraverse(dt);this.path={};return;
+        }
         const foot = this.pos.clone().add(new THREE.Vector3(0, 0.6, 0)), probe = new THREE.Vector3();
         const boxes = [], clear = (ax, az, bx, bz) => {
           const mx = (ax + bx) / 2, mz = (az + bz) / 2;
@@ -400,8 +434,7 @@ export class Trooper {
     const sp = Math.hypot(s.vel.x, s.vel.z);
     if (sp > 0.6) { this.stepPh += dt * sp / 1.5; if (this.stepPh > 1) { this.stepPh -= 1; if (dist < 25) G.audio.trooperStep(this.pos); } }
     // 遠的少做程序層
-    watchGesture(this,dt,dist);
-    s.update(dt, dist > 45);
+    s.update(dt, viewDist > 45);
   }
 
   inspectBodies(dt) {

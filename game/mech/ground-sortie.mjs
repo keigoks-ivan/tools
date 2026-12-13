@@ -56,7 +56,8 @@ class Sortie {
       canShoot:e=>e.burst>0||G.enemies.filter(a=>a.burst>0&&!a.dead).length<3,
     };
     this.crew=new GroundTeam(G,this.route);
-    this.action=groundSpectacle(game,this.route);
+    this.mechStart=game.hero.root.position.clone();
+    this.action=groundSpectacle(game,this.route,G);
     this.unmount=mountGroundControls(game.touchUI,input.touch.on);
     this.hit=0;this.dead=0;this.end=0;this.aboard=this.route.landing;
     this.revive();
@@ -80,7 +81,7 @@ class Sortie {
     const [x,z]=route.respawn;
     player.reset(V(x,G.solid.ground(x,z),z),Math.PI/2);
     this.vm.refill();this.vm.ads=0;this.vm.resetHandling();this.vm.scoped=false;
-    this.crouch=false;this.dead=0;this.grace=2.8;
+    this.crouch=false;this.dead=0;this.grace=2.8;route.lock=0;
     G.fx.bolts.length=0;
     this.eye=player.eye.y;
   }
@@ -90,19 +91,31 @@ class Sortie {
   }
   step(use,panel){
     const {route,player,game}=this;
-    if(!route.advance(player.pos,use,panel,this.crew.arrived))return;
+    const level=player.pos.y-this.G.solid.ground(player.pos.x,player.pos.z);
+    if(!route.advance(player.pos,use,panel,this.crew.arrived,level))return;
     game.audio.ui('confirm');
-    if(panel){
+    if(panel&&route.goals.length&&(panel===route.map.relay||panel===route.fork?.panel)){
       const [x,z]=panel;
       this.G.fx.explode(V(x,this.G.solid.ground(x,z)+1.3,z),.55);
     }
-    this.say([
+    const lines=route.landing?[
       '',
-      route.landing?'白隼　訊號恢復了。先遣隊，穿過灘岸，前面就是海堤。':'居民　裡面還有一個人！一起走，穿過底下那條路。',
-      route.landing?'先遣隊　北閘打掉橘色控制箱，南閘得靠近操作。':'救援隊　山道有醫療組，公路有裝甲連。選一條路開通！',
+      '白隼　干擾消失！斑鳩，跟我去把岸防機引開。',
+      '先遣隊　北閘接通艦隊，南閘能截住敵軍戰車。你選。',
       route.fork?.benefit,
-      route.landing?'先遣隊　全員進入港區！零號，換你了。':'救援隊　兩名居民都上車了。蒼焰，接下來交給你。',
-    ][route.step]);
+      '先遣隊　我們去接閘門的電纜。你往堤內的聯絡道走。',
+      route.fork?.level?'斑鳩　從樓梯上去，通訊台在二樓。':'白隼　管架塌了。蹲下，沿著管線走到底。',
+      '先遣隊　收到！打開聯絡道，去路口引導蒼焰。',
+      '零號　看到你們了。這裡交給我們，快去接應第三裝甲連。',
+    ]:[
+      '',
+      '居民　裡面還有一個人！一起走，穿過底下那條路。',
+      '零號　你們看得到敵機嗎？給我座標，或者用防災警笛引開它。',
+      route.signal==='marked'?'零號　收到座標。趁現在，快帶他們過街！':'零號　敵機往山道去了。救援隊，盡快上車！',
+      route.fork?.benefit,
+      '救援隊　兩名居民都上車了。蒼焰，接下來交給你。',
+    ];
+    this.say(lines[route.step]);
   }
   fire(shot){
     const {G,vm,player,game}=this;
@@ -162,17 +175,17 @@ class Sortie {
     G.t+=dt;this.hit=Math.max(0,this.hit-dt);this.grace=Math.max(0,this.grace-dt);
     const aboard=this.action.update(dt,p);
     if(aboard!==this.aboard)this.say('先遣隊　跳板已放下！開火擊毀橘色干擾器。');
-    this.aboard=aboard;site.update(dt);
+    this.aboard=aboard;site.update(dt,this.crew.engineers);
     if(input.pressed('KeyC')||input.pressed('Tod'))this.crouch=!this.crouch;
     if(c.boost)this.crouch=false;
-    if(!p.dead&&route.step<4){
+    if(!p.dead&&!route.done){
       const factor=vm.scoped?.3:1-.3*vm.ads;
       p.update(dt,{...c,lookX:c.lookX*factor,lookY:c.lookY*factor,sprint:c.boost&&!c.fire,
         crouch:this.crouch||input.held('ControlLeft'),ads:c.lockHold});
     }
     if(route.landing){
       const bow=world.landingSite.ship.position.x;
-      p.pos.x=clamp(p.pos.x,bow-46,aboard?bow-1.1:-7);
+      p.pos.x=clamp(p.pos.x,bow-46,aboard?bow-1.1:79);
       const side=p.pos.x< -318?14:clamp(34+(p.pos.x+173)*2,34,83);
       p.pos.z=clamp(p.pos.z,-side,side);
     }else{
@@ -181,27 +194,29 @@ class Sortie {
     const bob=shake?.022*p.moveK*Math.sin(p.stepPh*Math.PI*2):0;
     this.eye=THREE.MathUtils.lerp(this.eye,p.pos.y+p.eyeH,1-Math.exp(-dt*28));
     camera.position.set(p.pos.x,this.eye+bob,p.pos.z);
-    const roll=shake&&aboard?.018*Math.sin(G.t*1.47):0;
-    camera.rotation.set(p.pitch,p.yaw+Math.PI,roll,'YXZ');
+    const swell=shake&&aboard?1-world.landingSite.progress:0;
+    const roll=swell*(.053*Math.sin(G.t*1.47)+.019*Math.cos(G.t*3.15));
+    camera.rotation.set(p.pitch+swell*.023*Math.sin(G.t*2.04),p.yaw+Math.PI,roll,'YXZ');
     camera.fov=THREE.MathUtils.lerp(72,vm.W.fov,vm.cur==='rifle'?Number(vm.scoped):vm.ads)+p.sprintK*3;
     camera.updateProjectionMatrix();camera.updateMatrixWorld();
     if(vm.viewCamera.aspect!==camera.aspect){vm.viewCamera.aspect=camera.aspect;vm.viewCamera.updateProjectionMatrix();}
     G.playerEye.copy(camera.position);camera.getWorldDirection(G.aimDir);
     G.ads=vm.ads;G.fx.quality=quality;
     audio.setListener(camera.position,G.aimDir);
-    if(!p.dead&&route.step<4){
+    if(!p.dead&&!route.done){
       const shot=vm.update(dt,{fire:c.fire,ads:c.lockHold,reload:c.reload||c.shield,swap:input.pressed('KeyQ')||input.pressed('Tcannon'),
         swapTo:input.pressed('Digit1')?'rifle':input.pressed('Digit2')?'pistol':input.pressed('Digit3')?'smg':null,
         hold:c.boost},p,{x:c.lookX,y:c.lookY});
       const panel=shot?this.fire(shot):null;
+      if(route.rescue)route.designate(dt,this.action.tracking(G.playerEye,G.aimDir,c.lockHold));
       if(!aboard)this.step(input.pressed('KeyE')||c.hardLock,panel);
-      if(route.step<4)this.enemies(dt);
+      if(!route.done)this.enemies(dt);
     }
-    this.crew.update(dt,aboard);
+    this.crew.update(dt,aboard,site.passageOpen);
     if(p.dead&&(this.dead+=dt)>1.75){
-      this.revive();this.say('救援隊　重新集結，已開通的路線維持不變。');
+      this.revive();this.say('重新集結，已開通的路線維持不變。');
     }
-    if(route.step===4)this.end+=dt;
+    if(route.done)this.end+=dt;
     vm.holder.visible=vm.arms.root.visible=!p.dead&&!vm.scoped;
     vm.light(camera,world.lightDir,null,!!G.solid.ray(G.playerEye,world.lightDir,32),dt);
     G.fx.update(dt);fx.update(dt);world.update(dt);world.followShadow(camera.position);
@@ -210,7 +225,20 @@ class Sortie {
     post.u.danger.value=p.hp<35?.48:0;
     post.u.boot.value=p.dead?Math.max(0,1-this.dead):Math.max(0,2.8-this.end)*.15;
     post.render(t);drawGround(this);
-    return this.end>=2.8?route.fork.id:null;
+    if(this.end<2.8)return null;
+    if(route.landing){
+      // Place the pilot where the party has just seen Cangyan touch down.
+      const m=game.combat.player,z=route.fork.exit[1]*.52;
+      m.pos.set(47,world.height(47,z),z);
+      m.yaw=game.hero.legYaw=Math.PI/2;
+    }else{
+      // Player.pos aliases hero.root.position. Only restore this on success.
+      // On cancellation resetPlayer() has already chosen the next stage.
+      const delta=this.mechStart.clone().sub(game.hero.root.position);
+      game.hero.motion.carry(delta.x,delta.y,delta.z);
+      game.hero.root.position.copy(this.mechStart);game.hero.legYaw=game.combat.player.yaw;
+    }
+    return route.fork.id;
   }
   dispose(){
     const {camera,post,hud}=this.game;

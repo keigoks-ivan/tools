@@ -1,12 +1,19 @@
 // 駐守部隊獨立於任務時鐘；遠處只有狀態，接近後才建立骨架與武器。
 import * as THREE from 'three';
 import { loseContact } from './guard-duty.mjs';
+import { startRide } from './patrol-transport.mjs';
 export const MAX_ACTORS = 24;
-const fields = ['hp', 'state', 'aware', 'pi', 'wait', 'ammo', 'nades', 'id', 'role', 'side', 'notSeen', 'searchT', 'lostTime'];
+const fields = ['hp', 'state', 'aware', 'pi', 'wait', 'ammo', 'nades', 'id', 'role', 'side', 'notSeen', 'searchT', 'lostTime', 'tookRide'];
 const point = a => Array.isArray(a) && a.length === 3 && a.every(Number.isFinite);
 export class Patrols {
   constructor(G, encounters, spawn) { this.G = G; this.encounters = encounters; this.spawn = spawn; this.records = []; this.clock = 0; }
+  clearRide() {
+    this.ride?.dispose();
+    this.ride=null;
+    if(this.G.patrols===this)this.G.nextExchange=0;
+  }
   reset(done, saved = []) {
+    this.clearRide();
     this.records = []; this.clock = 0;
     const states = new Map((Array.isArray(saved) ? saved : []).map(s => [s.key, s]));
     for (const E of this.encounters) {
@@ -17,7 +24,8 @@ export class Patrols {
         const pos = new THREE.Vector3(def.x, def.y || (def.type === 'drone' ? 4 : 0), def.z);
         if (def.type !== 'drone') pos.y = this.G.solid.floorAt(pos.x, pos.z, pos.y + .5);
         const data = { state: def.patrol || def.type === 'drone' ? 'patrol' : 'idle', pi: 0, wait: 1 + i * .3, yaw: def.yaw || 0, dead: done.has(E.id) && !E.operation?.bypass && !E.operation?.breakthrough };
-        if (old && point(old.p) && Math.max(Math.abs(old.p[0]), Math.abs(old.p[2])) < (this.G.footExtent || 320) + 32 && old.p[1] >= 0 && old.p[1] < 40) {
+        if (old && point(old.p) && Math.max(Math.abs(old.p[0]), Math.abs(old.p[2])) < (this.G.footExtent || 320) + 32 && old.p[1] < 40 &&
+          (old.p[1]>=0 || old.p[1]>=-6.01 && this.G.solid.lowerLevels?.some(l=>old.p[0]>=l.x0&&old.p[0]<=l.x1&&old.p[2]>=l.z0&&old.p[2]<=l.z1&&old.p[1]>=l.y-.01))) {
           pos.fromArray(old.p); data.dead = !!old.dead;
           for (const k of fields) if (typeof old[k] === 'number' && Number.isFinite(old[k]) || k === 'state' && ['idle', 'patrol', 'combat'].includes(old[k]) || k === 'role' && ['line', 'support', 'flank'].includes(old[k])) data[k] = old[k];
           if (Number.isFinite(old.yaw)) data.yaw = old.yaw;
@@ -45,6 +53,10 @@ export class Patrols {
   remember(r) {
     const e = r.actor; if (!e) return;
     r.p.copy(e.pos); r.data.dead = e.dead;
+    // 存檔只記車下的安全落腳點，重試後不會站在空中的車斗或多搭一班。
+    if(e.riding)r.p.set(e.riding.car.root.position.x-2.78,0,e.riding.car.root.position.z);
+    const crossing=e.s?.traverse;
+    if(crossing)r.p.copy(crossing.t<.5?crossing.start:crossing.end);
     for (const k of fields) if (e[k] !== undefined) r.data[k] = e[k];
     r.data.yaw = e.s?.yaw ?? e.yaw; r.data.lastSeen = e.lastSeen.toArray(); if (e.seenBodies) r.data.seenBodies = [...e.seenBodies];
   }
@@ -96,7 +108,7 @@ export class Patrols {
       if (r.actor) {
         this.remember(r);
         if (!this.G.enemies.includes(r.actor)) r.actor = null;
-        else if (Math.min(r.pos.distanceTo(this.G.player.pos), r.pos.distanceTo(center)) > warmRange + 10 && !visible(r) && (r.state !== 'combat' || r.pos.distanceTo(this.G.player.pos) > 110)) this.release(r);
+        else if (!r.actor.riding && Math.min(r.pos.distanceTo(this.G.player.pos), r.pos.distanceTo(center)) > warmRange + 10 && !visible(r) && (r.state !== 'combat' || r.pos.distanceTo(this.G.player.pos) > 110)) this.release(r);
       } else this.distant(r, elapsed);
     }
     const near = this.records.filter(r => !r.dead && !r.actor && (r.pos.distanceTo(this.G.player.pos) < warmRange || r.pos.distanceTo(center) < 95 && visible(r))).sort((a, b) => Math.min(a.pos.distanceToSquared(this.G.player.pos), a.pos.distanceToSquared(center)) - Math.min(b.pos.distanceToSquared(this.G.player.pos), b.pos.distanceToSquared(center)));
@@ -105,30 +117,52 @@ export class Patrols {
       if (slots <= 0 || this.G.enemies.filter(e => !e.dead).length >= MAX_ACTORS) break;
       this.create(r); slots--;
     }
+    if(this.ride){
+      const r=this.ride;
+      if(r.rider.dead || !this.G.enemies.includes(r.rider))r.stop();
+      if(r.done && Math.min(r.car.root.position.distanceTo(center),r.car.root.position.distanceTo(this.G.player.pos))>42){
+        r.dispose();this.ride=null;
+      }
+    }
+    if(!this.ride)this.ride=startRide(this);
   }
 }
+const entrances={
+  zero:[[-91,-52],[-72,-36],[-57,-65],[-40,-42],[-17,-42],[6,-42],[-32,-19],[-32,-2],[-53,8],[-55,25],[-26,29],
+    [-30,42,6],[-10,42,6],[0,26],[19,19],[40,25],[31,38],[32,54],[14,68],[14,55,7],[11,72,7],[28,96,12.4]],
+  lastline:[[-181,-210],[-180,-192],[-180,-138],[-189,-119],[-150,-117],[-146,-100],[-108,-100],
+    [-77,-100],[-38,-100],[-12,-100],[-74,-65],[-29,-65],[21,-57],[23,-13],[0,20],[30,33],[39,47],[16,67],[40,67]],
+};
 // 增援從入口後方／側道出現，鏡頭看得到的位置不生人，也不貼著玩家。
 export function arrivalPoint(G, def) {
   const base = new THREE.Vector3(def.x, def.y || (def.type === 'drone' ? 4 : 0), def.z);
-  for (const radius of [0, 8, 16, 24, 32, 48, 64]) for (const [dx, dz] of radius ? [[0, 1], [1, 0], [0, -1], [-1, 0], [.707, .707], [.707, -.707], [-.707, .707], [-.707, -.707]] : [[0, 0]]) {
-    const p = base.clone(); p.x += dx * radius; p.z += dz * radius;
+  // 優先走最近的街道入口，只有附近沒有符合樓層和視線的入口才改用側巷。
+  const walk=def.type!=='drone' && !def.post;
+  const roads=walk ? (entrances[G.ground?.campaign]||[]).filter(a=>
+    Math.abs((a[2]||0)-base.y)<.5 && Math.hypot(a[0]-base.x,a[1]-base.z)<31)
+    .sort((a,b)=>Math.hypot(a[0]-base.x,a[1]-base.z)-Math.hypot(b[0]-base.x,b[1]-base.z)) : [];
+  for (const radius of [...(roads.length?[-1]:[]),...(walk?[8,16,24,0]:[0,8,16,24]),32,48,64]) for (const [dx, dz] of radius===-1 ? roads : radius ? [[0, 1], [1, 0], [0, -1], [-1, 0], [.707, .707], [.707, -.707], [-.707, .707], [-.707, -.707]] : [[0, 0]]) {
+    const p = base.clone();
+    if(radius===-1){p.x=dx;p.z=dz;}else{p.x+=dx*radius;p.z+=dz*radius;}
     if (Math.hypot(p.x, p.z) > (G.arrivalExtent || G.footExtent || 160) * 1.42 || p.distanceTo(G.player.pos) < 18) continue;
     if (def.type !== 'drone') { p.y = G.solid.floorAt(p.x, p.z, base.y + .5); if (Math.abs(p.y - base.y) > .6) continue; }
     if (G.solid.pushOut(p.clone(), .6, p.y, p.y + 1.7, .45)) continue;
+    if(G.enemies.some(e=>!e.dead&&e.pos.distanceToSquared(p)<1.8))continue;
     const head = p.clone().add(new THREE.Vector3(0, def.type === 'drone' ? 0 : 1.5, 0));
     const eye = G.scout?.active ? G.scout.pos : G.playerEye;
     const inView = !G.aimDir || head.clone().sub(eye).normalize().dot(G.aimDir) > .45;
     if (inView && G.solid.sees(eye, head)) continue;
-    return { ...def, x: p.x, y: p.y, z: p.z };
+    const entry=walk && p.distanceToSquared(base)>2 ? base : null;
+    return { ...def, x: p.x, y: p.y, z: p.z, entry, yaw:entry?Math.atan2(base.x-p.x,base.z-p.z):def.yaw };
   }
   return null;
 }
 export function updateInfantry(G, dt) {
   for (const e of G.enemies) {
-    const dist = e.pos.distanceTo(G.player.pos);
+    const dist = G.scout?.active ? Math.min(e.pos.distanceTo(G.player.pos),e.pos.distanceTo(G.scout.pos)) : e.pos.distanceTo(G.player.pos);
     // 近處與交火維持原更新；中距離安靜巡邏降到 10 Hz，遠處降到 4 Hz。
     const facing = G.aimDir && new THREE.Vector3().subVectors(e.pos, G.playerEye).normalize().dot(G.aimDir) > .55;
-    const interval = e.dead || e.state === 'combat' || dist < 35 || facing ? 0 : dist < 70 ? .1 : .25;
+    const interval = e.dead || e.riding || e.state === 'combat' || dist < 35 || facing ? 0 : dist < 70 ? .1 : .25;
     e.patrolDt = (e.patrolDt || 0) + dt;
     if (e.patrolDt + 1e-6 < interval) continue;
     const step = e.patrolDt; e.patrolDt = 0; e.update(step);
