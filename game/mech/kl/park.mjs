@@ -32,14 +32,47 @@ export function buildPark(p){
     beam([x+2.1,5.25,z+1.4],[u+2.1,5.25,v+1.4],5,.34,steel);
     box(mid[0]+2.8,2.55,mid[1]+1.8,.24,5,.24,steel);
   }
-  roof(80,80,98,109,16.19);
-  for(let i=0;i<3;i++){
-    const x=77+i*10;
-    box(x,17.05,111,7.8,1.7,27,0x7f999e);
-    for(const z of [99,105,111,117,123])box(x,17.94,z,8,.16,.22,steel);
+  // Span the curved gallery to the western and northern street fronts, leaving
+  // an open, stepped viewing terrace between the mall and the fountain basin.
+  const rim=[[28,23],[28,138],[84,138]];
+  for(let j=13;j>=0;j--){
+    const a=.12+j*.102;
+    rim.push([79+63*Math.cos(a),75+68*Math.sin(a)]);
   }
-  cityWall(80,80,104.2,113.2,5.7,2,0xe4e5d8);
-  cityWall(80,80,104.2,113.2,8.3,1,0xc8d2d1,5.7);
+  rim.push([137,23]);
+  for(let j=0;j<rim.length;j++){
+    const [x,z]=rim[j],[u,v]=rim[(j+1)%rim.length];
+    const a=[x,16.16,z],b=[u,16.16,v],c=[78,16.16,79];
+    p.panel([a,b,c,c],3,0xd7d3c5,p.towerFaces);
+    beam(a,b,.68,.93,steel);
+    if(j>1&&j<rim.length-2)continue;
+    const length=Math.hypot(x-u,z-v),n=Math.ceil(length/16);
+    for(let k=0;k<n;k++){
+      const pt=(i,y)=>[x+(u-x)*i/n,y,z+(v-z)*i/n];
+      p.panel([pt(k,0),pt(k+1,0),pt(k+1,16),pt(k,16)],1,0xc9d3c8,p.towerFaces);
+      beam(pt(k,0),pt(k,16),.55,.61,stone);
+    }
+  }
+  for(let j=0;j<6;j++){
+    const x=54+j*8;
+    box(x,16.74,117,6.91,1.15,17,0x7e9aa1);
+    for(let i=0;i<4;i++)box(x,17.37,111+i*4,6.89,.2,.21,steel);
+  }
+  for(let i=0;i<3;i++){
+    const x=104+i*7;
+    box(x,17.05,100,5.91,1.7,20,0x7f999e);
+    for(const z of [92,96,100,104,108])box(x,17.94,z,5.95,.16,.22,steel);
+  }
+  for(let j=0;j<10;j++){
+    const a=.08+j*.112,b=a+.112;
+    const arc=(t,r,y)=>[79+(66+r)*Math.cos(t),y,75+(71+r)*Math.sin(t)];
+    for(let k=0;k<3;k++)beam(arc(a,k*1.2,.7-k*.12),arc(b,k*1.2,.7-k*.12),1.3,.46,stone);
+    if(j%2===0){const [x,,z]=arc(a,3.3,0);tree(x,z,.66,true);p.shrub(x,z,.51);}
+  }
+  for(let j=0;j<10;j++){
+    const x=142+j*4;
+    box(x,.64,202,3.86,.59,2.3,stone);p.shrub(x,202,.61);
+  }
   sign('SURIA KLCC',97,10,143,0,21);
   // The pedestrian bridge crosses a narrow finger of the lake. The shallow arch
   // and closely spaced balusters remain readable from the pilot's eye level.
@@ -86,8 +119,22 @@ export function buildPark(p){
     for(let i=0;i<15;i++){
       const a=i*2.4,r=Math.sqrt((i+.5)/15),xx=x+r*rx*Math.cos(a),zz=z+r*rz*Math.sin(a);
       tree(xx,zz,.58+(i%6)*.19,i%7===0);
-      if(i%3===0)tree(xx+1.1,zz-.9,.29,false);
+      if(i%3===0)p.shrub(xx+1.1,zz-.9,.84);
     }
+  }
+  for(let i=0;i<9;i++){
+    const x=43+i*22.6;
+    box(x,.64,218,18.7,.65,3.21,stone);
+    for(const k of [-1,0,1])p.shrub(x+5.3*k,218,1.08);
+    put('pole',x+10,3.8,218,.115,7.58,.115,steel);
+    box(x+10,7.6,218,.68,.32,1.6,stone);
+  }
+  for(let i=0;i<8;i++){
+    const x=28+i*9;
+    box(x,.50,148,6.9,.39,4.2,stone);
+    put('spire',x,4.24,148,3.37,1.35,3.38,i%2?0x8fa29e:0xe1ceb1);
+    put('pole',x,2.23,148,.115,3.66,.115,timber);
+    for(const offset of [-2,2])box(x+offset,.94,148,1,.56,1,timber);
   }
   // Children's splash terrace, sun shelters and compact play structures on the east lawn.
   ribbon('pavement',oval(267,101,11,6),2.3,.35,0xe2d0ad,2);

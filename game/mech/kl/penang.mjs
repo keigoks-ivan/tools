@@ -64,7 +64,45 @@ export function buildPenang(p,world,root){
   // A separate ferry apron and covered footbridge carry passengers on and off the island.
   deck(365,160,52,10);deck(394,160,12,40);
   for(let x=343;x<=386;x+=8)for(const side of [-1,1])box(x,3.85,160+side*4.4,.22,3.5,.22,iron);
-  box(365,5.75,160,51,.44,11,0x849a97);
+  // The sea wall doubles as a covered approach to the ferry. A steep roof,
+  // shaded benches and open braces keep the island terminal legible from the water.
+  for(const side of [-1,1]){
+    box(365,6.44,160+side*3.24,53,.32,7.17,0x8b5844,0,side*.39);
+    for(let x=342;x<=390;x+=4){
+      beam([x,7.86,160],[x,5.13,160+side*6.61],.13,.17,0xe9dfc8);
+      box(x,7.76,160,3.86,.19,.53,0xd4b69a);
+    }
+    for(let x=343;x<390;x+=8){
+      beam([x,4.34,160+side*4.4],[x+2,5.6,160+side*4.4],.13,.16,cream);
+      box(x,5.68,160+side*4.4,8.3,.25,.35,cream);
+      box(x,2.81,160+side*3.35,3.89,.43,.89,teak);
+    }
+  }
+  sea.footprint(365,160,53,13,7.8,0x8b5844);
+  for(let j=-4;j<=4;j++)box(334+j*.56,1.27+j*.22,160,.71,2.02+j*.44,9.4,0xaaa391);
+  sign('FERI',338.3,5.3,160,-Math.PI/2,9);
+  for(let z=-302;z<320;z+=7){
+    if(Math.abs(z-160)<10||Math.abs(z-56)<5||Math.abs(z+87)<5||Math.abs(z+282)<5||Math.abs(z-236)<5)continue;
+    box(338,1.47,z,.14,1.76,.14,iron);
+    for(const h of [1.39,2.24])box(338,h,z,.145,.13,6.97,iron);
+    if((z+302)%28===0){
+      box(330,.64,z,4.24,.74,6.5,cream);p.shrub(330,z,.79);
+      tree(330,z,1.04,true);
+      box(332.39,.92,z,.55,.45,5.71,teak);
+      put('pole',335,3.85,z,.13,7.7,.13,iron);
+      box(335,7.74,z,.93,.33,.52,0xf1debd);
+    }
+  }
+  for(const z of [-203,-118,-37,91,199]){
+    for(let j=0;j<3;j++){
+      const zz=z+j*6.77;
+      box(330,1.19,zz,2.12,1.54,5,0x77776b);
+      for(const side of [-1,1]){
+        box(330,3.92,zz+side*1.57,5.9,.21,3.49,(j===1?0x48847f:0xab5938),0,side*.37);
+        for(const k of [-1,1])box(330+k*2.54,1.85,zz+side*2.44,.12,3.46,.12,cream);
+      }
+    }
+  }
   // Each pair of rows faces a road. Continuous footways and stepped parapets
   // keep the shopfronts legible between the main combat intersections.
   let state=73513;
@@ -110,6 +148,7 @@ export function buildPenang(p,world,root){
       // Awnings stop at the junction. Parking and trees gather in small groups,
       // leaving the centre lane and the bus's inside turning radius clear.
       const edge=cz+side*11.4;
+      p.shade(cx,cz+side*23.6,121,22,.225,2.5);
       for(let j=0;j<3;j++){
         const x=cx-40+j*34+random()*8;
         if(near && j===1 && (block+street+(side>0?1:0))%3===0)put('car',x,.19,edge,1,1,1,[0x798887,0xa55b4f,0xaeb6b1,0x4b6773][Math.floor(random()*4)],side<0?Math.PI:0);
@@ -128,6 +167,11 @@ export function buildPenang(p,world,root){
       }
     }
     const court=cz+79;
+    ground('road',cx,court,95,76,.228,0xc1c1b9,5);
+    if(block!==1)for(const off of [-1,1]){
+      tree(cx+off*34,court-23,1.17,true);p.shrub(cx+off*29,court-22,.83);
+      put('car',cx+off*27,.23,court+26,1,1,1,0x526a77,0);
+    }
     for(let j=0;j<3;j++){
       const xx=cx-25+j*25,zz=court+8*Math.sin(block+j*2),height=6+(j+street+6)%4;
       facade(xx,zz,23,30,height,2,0xbdb2a0);wall(xx,zz,23,30,height);

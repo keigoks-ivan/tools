@@ -1,3 +1,5 @@
+import * as THREE from 'three';
+
 // The mission runs south through compressed shopping blocks toward the tower. The northern
 // blocks keep the broad podiums and covered connections characteristic of the Xinyi malls.
 export function buildXinyi({B,skin,quad,tile,uv,paint,piece,building,tree,front,world}) {
@@ -31,6 +33,16 @@ export function buildXinyi({B,skin,quad,tile,uv,paint,piece,building,tree,front,
         }
       }
       for(const end of [-1,1])piece(x,h+.5,z+end*(depth/2-.25),width,.95,.38,trim);
+      // Recessed storefront dividers, brass headers and projecting white fins.
+      for(let i=0;i<runs;i++){
+        const zz=z-depth/2+(i+.5)*depth/runs;
+        piece(door+side*.22,.15,zz,.59,5.93,.38,bronze);
+        piece(door+side*.38,5.26,zz,.54,.18,depth/runs-.15,silver);
+        if(style===5){
+          piece(door+side*.39,6.2,zz,.81,h-5.8,.36,trim);
+          piece(door+side*.49,6.25,zz+.84,.62,h-6.5,.28,bronze);
+        }
+      }
       const canopy=Math.min(42,depth*.74);
       piece(door+side*1.8,5.75,z,3.8,.34,canopy,bronze);
       for(let t=-canopy/2+1;t<canopy/2;t+=6)piece(door+side*3.4,.14,z+t,.22,5.62,.22,bronze);
@@ -108,4 +120,37 @@ export function buildXinyi({B,skin,quad,tile,uv,paint,piece,building,tree,front,
   piece(ex,5.28,ez,8.5,.25,15.4,silver);
   piece(ex+5,.1,ez-5,.72,5.05,1.2,red);
   front(B.signs,ex+5.44,ez-5,4.8,4.1,5.25,1,2,4);
+}
+
+// Seven successful calls. The same strip is repeated at each street station,
+// so the pilot can read it even after leaving an earlier block behind.
+export function installReplyLights(group,{piece,course,trim,paint}){
+  const signals=[2,5,7,9,10,12,14];
+  const sites=[[-101,-174],[106,-229],[229,-84],[149,199],[-18,295],[-102,263],[147,420]];
+  const steel=paint(0x495658),stone=paint(0xb7b1a6),brass=paint(0xa47a4e);
+  const mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(2.05,.63,2.05),new THREE.MeshBasicMaterial(),sites.length*signals.length);
+  const matrix=new THREE.Matrix4();
+  sites.forEach(([x,z],i)=>{
+    piece(x,0,z,3.1,.56,3.1,stone);
+    piece(x,.56,z,2.38,4,2.38,steel);
+    for(let j=0;j<6;j++)piece(x,1.2+j*.36,z,2.48,.11,2.48,brass);
+    course(trim,x,z,4.56,1.23,5,.69,stone,8);
+    piece(x,9.56,z,1.9,6.72,1.9,steel);
+    for(let k=0;k<signals.length;k++)mesh.setMatrixAt(7*i+k,matrix.makeTranslation(x,10.24+.87*k,z));
+    piece(x,16.28,z,2.21,.31,2.21,brass);
+    course(trim,x,z,16.59,.19,4.1,.08,stone,8);
+  });
+  mesh.name='信義・七路回話燈';
+  mesh.userData.fieldGeometry=mesh.userData.fieldMaterial=true;
+  group.add(mesh);
+  const online=new THREE.Color(.25,3.1,2.6),lost=new THREE.Color(2.5,.59,.10);
+  let count=-1;
+  return {set(completed){
+    const n=signals.filter(at=>at<=completed).length;
+    if(n===count)return 0;
+    count=n;
+    for(let i=0;i<mesh.count;i++)mesh.setColorAt(i,i%7<n?online:lost);
+    mesh.instanceColor.needsUpdate=true;
+    return n;
+  }};
 }

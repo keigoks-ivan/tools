@@ -4,6 +4,7 @@ import {carGeometry} from '../env.js';
 import {instancedCarMaterial} from '../car-material.js';
 import {fieldMaterial,signAtlas} from '../front-scenery.mjs';
 import {Faces,facadeMaps,facadeNames,tileWidths} from '../city-facades.mjs';
+import {streetPlots} from './tokyo-blocks.mjs';
 import {waterfront} from './tokyo-waterfront.mjs';
 import {tokyoTraffic} from './tokyo-traffic.mjs';
 import {aerialGround,distantCity} from './tokyo-distance.mjs';
@@ -35,7 +36,8 @@ export function buildTokyo(world,group){
   batch('stone',cube,fieldMaterial(world,0xffffff,.88,.03,'precast'));
   batch('glass',cube,new THREE.MeshStandardMaterial({roughness:.19,metalness:.50,envMapIntensity:1.25}));
   batch('pole',round,fieldMaterial(world,0xffffff,.65,.21,'paint'),true);
-  batch('mark',cube,new THREE.MeshStandardMaterial({roughness:.89,metalness:0}));
+  // Lane markings only need their upper surface. No hidden box sides or shadow casters.
+  batch('mark',new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2).translate(0,.5,0),new THREE.MeshStandardMaterial({roughness:.89,metalness:0}),true);
   // Stamped corrugations, locking bars and corner fittings are shaded per container.
   // A stack stays a single cube per box, even on long quays with several hundred boxes.
   const cargo=new THREE.MeshStandardMaterial({roughness:.70,metalness:.25});
@@ -61,6 +63,22 @@ export function buildTokyo(world,group){
         }`);
   };
   batch('cargo',cube,cargo);
+  // Moving structures have their own small instance buffer. The street's static
+  // steel and shadow batches never need to be uploaded again when the gate lifts.
+  const moving=[], signals=[];
+  function mechanism(name,pivot,build,pose){
+    const b=batches.get('solid'),i=b.matrices.length;
+    build();
+    const matrices=b.matrices.splice(i),colors=b.colors.splice(i);
+    const mesh=new THREE.InstancedMesh(cube,b.material,matrices.length),tint=new THREE.Color();
+    mesh.name=name;
+    for(const [n,m] of matrices.entries()){
+      m.elements[12]-=pivot[0];m.elements[13]-=pivot[1];m.elements[14]-=pivot[2];
+      mesh.setMatrixAt(n,m);mesh.setColorAt(n,tint.setHex(colors[n]));
+    }
+    mesh.position.set(...pivot);mesh.receiveShadow=mesh.castShadow=true;group.add(mesh);
+    moving.push((time,sec,dt)=>pose(mesh,time,sec,dt));
+  }
   const signs=[];
   const mat=new THREE.Matrix4(),scale=new THREE.Vector3(),origin=new THREE.Vector3(),rotation=new THREE.Quaternion();
   const direction=new THREE.Vector3(),tilt=new THREE.Euler();
@@ -109,7 +127,6 @@ export function buildTokyo(world,group){
     }
     return true;
   }
-  const roofPalette=[0x838782,0x798887,0x818081,0xa29c8f];
   function wallFaces(x,z,w,d,h,style,base=0){
     const a=x-w/2,b=x+w/2,c=z-d/2,e=z+d/2;
     const bucket=facades[style],T=tileWidths[style];
@@ -122,13 +139,22 @@ export function buildTokyo(world,group){
   function building(x,z,w,d,h,style,roof=0){
     wallFaces(x,z,w,d,h,style);
     const a=x-w/2,e=z+d/2;
-    box(x,h+.18,z,w+.24,.36,d+.24,roofPalette[roof]);
+    plots.crown(x,z,w,d,h,roof);
     box(x,.42,z,w+.18,.68,d+.18,0x92938a);
-    const yy=h+1.1;
-    box(x-w*.21,yy,z+d*.16,w*.17,1.78,d*.20,concrete);
-    if(h>20){box(x-w*.21,h+2.1,z+d*.16,w*.18,.23,d*.212,metal);pole(x+w*.24,h+1.4,z+d*.18,1.1,2.7,0x829396);}
     if(h>42){
-      box(x,h+2.1,z,w*.53,3.8,d*.50,0x849397,'stone');
+      // Expose the structural core and shaded corners of the residential towers.
+      for(const side of [-1,1]){
+        for(const k of [-1,1])box(x+side*(w*.5-.46),h*.5,z+k*d*.46,1.06,h+.6,d*.10,0xb7b9ad,'stone');
+        if(style===0)box(x+side*w*.31,h*.5,z+d*.5,.65,h,.86,0x879491);
+      }
+      if(district==='tsukuda' && z<60 && z>-420 && Math.abs(x)<500){
+        const channel=Math.min(3,Math.floor((480-x)/240));
+        // Each boat brings its own row of inhabited windows back online.
+        for(let floor=1;floor*6.7<h-6;floor++)for(let j=-2;j<=2;j++){
+          if((j*7+floor*5+channel+8)%4>1)continue;
+          signals.push([x+j*w*.177,6.7*floor+3.45,e+.06,w*.112,1.8,.14,channel]);
+        }
+      }
       for(const k of [-1,1])box(x+k*(w*.5-.36),h+.65,z,.45,.91,d,curb);
       for(const k of [-1,1])box(x,h+.65,z+k*(d*.5-.35),w,.91,.45,curb);
       if(style!==0)for(let y=5.6;y<h-2;y+=6.7){
@@ -151,7 +177,7 @@ export function buildTokyo(world,group){
         // Ground-floor shop fronts interrupt the apartment window grid.
         box(x,1.46,e+.14,w*.65,2.65,.22,0x556467,'glass');
         for(const k of [-1,0,1])box(x+k*w*.23,1.46,e+.28,.10,2.66,.13,curb);
-        if(signs.length<24 && Math.abs(z)<428 && Math.abs(x)<540 && rand()>.52){
+        if(signs.length<18 && Math.abs(z)<428 && Math.abs(x)<540 && rand()>.52){
           sign(['青果店','文具店','自転車店','精肉店'][roof],x,3.65,e+.25,0,Math.min(8.3,w*.68));
         }
       }
@@ -183,14 +209,15 @@ export function buildTokyo(world,group){
   }
   const treeSets=[[],[]];
   const tree=(x,z,size=1,k=0)=>treeSets[Math.abs(k)%2].push([x,z,size,rand()*6.28]);
+  const plots=streetPlots(world,district,{box,pole,beam,deck,tree,ground,solid,sign,clearLot,wallFaces,walk,container});
   function streetBlock(x,z,i){
     const aomi=district==='aomi',wood=district==='rail',park=district==='wakasu';
     if(park){
-      ground(walk,x,z,116,108,.09,0x8d9879,9);
-      for(let j=0;j<19;j++){const px=x+(rand()-.5)*92,pz=z+(rand()-.5)*90;tree(px,pz,.8+rand()*.83,j);}
-      if(i%4===1&&clearLot(x,z,13,8))shed(x,z,13,8,3.5);
+      plots.park(x,z,i);
+      if(i%4===1&&clearLot(x-28,z,13,8)){shed(x-28,z,13,8,3.5);plots.contact(x-28,z,13,8,.2);}
       return;
     }
+    if(aomi||wood||(district==='toyosu'&&i%4===1))plots.logistics(x,z,i,wood);
     if(aomi&&i%5!==1){
       for(let line=-1;line<=1;line++)for(let bay=-2;bay<=2;bay++){
         const xx=x+bay*14,zz=z+line*12;
@@ -202,7 +229,7 @@ export function buildTokyo(world,group){
     }
     if(wood||aomi||(district==='toyosu'&&i%4===1)){
       const w=45+rand()*28,d=30+rand()*19;
-      if(clearLot(x,z-15,w,d))shed(x,z-15,w,d,8+rand()*4);
+      if(clearLot(x,z-9,w,d)){shed(x,z-9,w,d,8+rand()*4);plots.contact(x,z-9,w,d);}
       if(wood)for(let j=0;j<3;j++){
         const xx=x-31+28*j,zz=z+31;
         if(!clearLot(xx,zz,21,6))continue;
@@ -213,10 +240,11 @@ export function buildTokyo(world,group){
       return;
     }
     const tall=district==='tsukuda' ? i%3===1 : district==='toyosu'&&i%3===0;
+    plots.residential(x,z,i,tall);
     if(tall){
       const w=34+rand()*12,d=28+rand()*16,h=58+rand()*65;
       if(clearLot(x,z,w,d))building(x,z,w,d,h,i%2?0:1,i%4);
-      for(let k=-2;k<=2;k++)tree(x+k*14,z+43,.86+rand()*.3,k);
+      for(const side of [-1,1])box(x,5.8,z+side*d*.5,w*.80,.89,7.1,0x818d86);
     }else{
       const rowH=district==='lock'?13:district==='toyosu'?26:10;
       for(let r=0;r<2;r++)for(let j=0;j<3;j++){
@@ -284,7 +312,7 @@ export function buildTokyo(world,group){
   }
   for(const [r,rz] of roadZ.entries())for(let col=-4;col<=3;col++){
     const x=col*160+80,z=rz-80,i=r*8+col+4;
-    ground(walk,x,z,133,133,.10,0xb5b4aa,8);
+    ground(walk,x,z,125,125,.103,0xb5b4aa,8);
     streetBlock(x,z,i);
   }
   // The waterfront road opens directly onto the quay. Mooring fixtures and floodwall seams follow its length.
@@ -353,7 +381,7 @@ export function buildTokyo(world,group){
   water.name='東京湾・水面';water.receiveShadow=true;water.userData.fieldGeometry=water.userData.fieldMaterial=true;group.add(water);
   for(let i=0;i<40;i++){
     const x=-732+i*37.7,z=(di===1?424:201)+(i%3)*24;
-    if(di===0||di===1)building(x,z,23+rand()*10,20+rand()*12,13+rand()*(di===1?70:27),i%3,i%4);
+    if((di===0||di===1)&&!(di===1&&Math.abs(x)<25))building(x,z,23+rand()*10,20+rand()*12,13+rand()*(di===1?70:27),i%3,i%4);
     if(i%3===0||district==='wakasu')tree(x,84+rand()*6,.83+rand()*.42,i);
     if(i%2===0){
       pole(x,4.3,89,.11,8.6,metal);beam([x,8.35,89],[x,8.82,87.2],.15,metal);
@@ -391,6 +419,22 @@ export function buildTokyo(world,group){
       }
     }
   }
+  if(di<=2||district==='wakasu')for(let i=0;i<33;i++){
+    const x=i*42-671;
+    if(district==='lock'&&(Math.abs(x+128)<28||Math.abs(x-53)<28))continue;
+    if(district==='tsukuda'&&Math.abs(x)<28)continue;
+    if(district==='toyosu'&&(Math.abs(x-90)<50||Math.abs(x-136)<36))continue;
+    if(district==='wakasu'&&([28,160].some(u=>Math.abs(x-u)<37)||Math.abs((x+477)%150-75)<18))continue;
+    const z=99;
+    box(x,.48,z,29,.57,9,0x8b948d,'stone');
+    box(x,.78,z,28,.1,8,0x74865f);
+    for(const dx of [-9,0,9])tree(x+dx,z,1+rand()*.54,i);
+    for(const dx of [-5,5]){
+      box(x+dx,.61,z+5.3,3.12,.31,.86,0x977259);
+      box(x+dx,.93,z+4.97,3.12,.58,.19,0x745945);
+    }
+  }
+  plots.avenue(route);
   const screens=[];
   // Portable hostile blast screens on the street shoulder. Their footing remains when the panel falls.
   if(district==='lock'||district==='aomi'){
@@ -417,7 +461,21 @@ export function buildTokyo(world,group){
     world.addCollider(b);
     screens.push(()=>{if(integrity<=0)setPanel(true);integrity=4;});
   }
-  waterfront({box,beam,deck,solid,sign,container,tree,clearLot},district);
+  waterfront({box,beam,deck,solid,sign,container,tree,clearLot,mechanism},district);
+  if(signals.length){
+    const lights=new THREE.InstancedMesh(cube,new THREE.MeshBasicMaterial(),signals.length),bulb=new THREE.Color();
+    lights.name='佃・四船回訊';lights.userData.fieldMaterial=true;
+    signals.forEach(([x,y,z,w,h,d],i)=>lights.setMatrixAt(i,mat.makeScale(w,h,d).setPosition(x,y,z)));
+    let active=-1;
+    moving.push((time,sec)=>{
+      const count=sec<2?0:sec<3?1:sec<5?2:sec<6?3:4;
+      if(count===active)return;
+      active=count;
+      signals.forEach((s,i)=>lights.setColorAt(i,s[6]<count?bulb.setRGB(1.9,.98,.36):bulb.setHex(0x404c57)));
+      lights.instanceColor.needsUpdate=true;
+    });
+    group.add(lights);
+  }
   distantCity({tower:wallFaces,box,beam,ground:(x,z,w,d)=>ground(walk,x,z,w,d,1.8,0xa5aaa4,8),rand,district});
 
   // 路口留空，植栽與樹穴共用街道的實例批次。
@@ -448,6 +506,7 @@ export function buildTokyo(world,group){
       place(key,x,.135,z,1,1,1,[0xc9c7b9,0x4e5b5d,0x777e88,0x93534c][(j+v)%4],j%2?Math.PI:0);
     }
   }
+  plots.finish(group);
   facades.forEach((f,i)=>f.finish(group,'東京・'+facadeNames[i]));
   road.finish(group,'車道',false);walk.finish(group,'歩道',false);
   for(const [key,b] of batches){
@@ -461,7 +520,7 @@ export function buildTokyo(world,group){
     }
     m.computeBoundingSphere();group.add(m);
   }
-  world.tokyoTraffic=tokyoTraffic(world,group);
+  world.tokyoTraffic=tokyoTraffic(world,group,moving);
   if(screens.length && world.tokyoTraffic){
     const reset=world.tokyoTraffic.reset;
     world.tokyoTraffic.reset=sec=>{reset(sec);for(const restore of screens)restore();};

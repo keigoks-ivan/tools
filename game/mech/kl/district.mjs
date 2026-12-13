@@ -9,6 +9,8 @@ import {districtLandmark,twinTowers} from './landmarks.mjs';
 import {valleyFrame} from './valley.mjs';
 import {createConvoy} from './traffic.mjs';
 import {buildPenang,createFerries} from './penang.mjs';
+import {dressRoute} from './route-life.mjs';
+import {neighbourhood} from './neighbourhood.mjs';
 import {buildPark} from './park.mjs';
 
 const districts=['brickfields','market','merdeka','kampung','bintang','titiwangsa','klcc','penang'];
@@ -109,6 +111,18 @@ export function buildKL(world,root){
       float mottling=sin(uv.x*1.8+sin(uv.y*1.1))*cos(uv.y*.61);
       diffuseColor.rgb*=mix(vec3(.12,.19,.067),vec3(.33,.34,.15),clamp(.28+.28*mottling+.5*blades,0.,1.))*(.55+1.32*blades);`);
   };
+  // Fade the contact shadow outwards from the foundations, even when the sun's
+  // shadow map is centred on the other side of the district. One batched overlay.
+  const occlusion=new Faces(new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,blending:THREE.MultiplyBlending,depthWrite:false,toneMapped:false,fog:false}));
+  function shade(x,z,w,d,y,reach){
+    const ring=r=>[[-1,1],[1,1],[1,-1],[-1,-1]].map(([a,b])=>[x+a*(w*.5+r),y,z+b*(d*.5+r)]);
+    const inner=ring(-.1),outer=ring(reach);
+    for(let i=0;i<4;i++){
+      const j=(i+1)%4;
+      occlusion.quad([inner[i],outer[i],outer[j],inner[j]],[[0,0],[0,1],[1,1],[1,0]],0xffffff);
+      const n=occlusion.col.length;occlusion.col.fill(.68,n-12,n-9);occlusion.col.fill(.68,n-3,n);
+    }
+  }
   const floors={
     road:new Faces(streetSurface(fieldMaterial(world,0xa6a8a3,.84,.085,'asphalt',true),id==='penang'?'penang':'kl')),
     pavement:new Faces(sidewalkSurface(fieldMaterial(world,0xd1cdba,.88,.04,'precast',true))),
@@ -118,6 +132,8 @@ export function buildKL(world,root){
   const bucket=(key,geo,material,owned=true)=>batches.set(key,{geo,material,owned,matrices:[],colors:[]});
   bucket('solid',new THREE.BoxGeometry(),standard(.68,.12));
   bucket('window',new THREE.BoxGeometry(),standard(.21,.42));
+  bucket('signal',new THREE.BoxGeometry(),new THREE.MeshBasicMaterial());
+  if(id==='bintang')bucket('train',new THREE.BoxGeometry(),standard(.29,.33));
   bucket('paint',new THREE.BoxGeometry(),standard(.84,.025));
   bucket('pole',new THREE.CylinderGeometry(.82,1,1,9),standard(.64,.19));
   bucket('arch',archGeometry(),standard(.79,.04));
@@ -125,24 +141,26 @@ export function buildKL(world,root){
   bucket('dial',new THREE.SphereGeometry(1,16,8),standard(.64,.15));
   bucket('star',starPrism(),standard(.29,.54));
   bucket('spire',new THREE.ConeGeometry(1,1,16),standard(.27,.63));
+  const waterClock={value:0},fanfare={value:0};
   if(id==='klcc'){
     const arc=new THREE.QuadraticBezierCurve3(new THREE.Vector3(0,0,0),new THREE.Vector3(.45,2,0),new THREE.Vector3(1,0,0));
-    const spray=standard(.31,.08,{emissive:0x405052});
-    const clock={value:0};
+    const spray=standard(.22,.04,{emissive:0x59828a});
     spray.onBeforeCompile=shader=>{
-      shader.uniforms.fountainTime=clock;
-      shader.vertexShader='uniform float fountainTime;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      shader.uniforms.fountainTime=waterClock;shader.uniforms.fanfare=fanfare;
+      shader.vertexShader='uniform float fountainTime,fanfare;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
-        transformed.y*=.88+.12*sin(fountainTime*2.1+instanceMatrix[3].x*.3+instanceMatrix[0].z*4.);`);
+        float beat=.5+.5*sin(fountainTime*2.1+instanceMatrix[3].x*.3+instanceMatrix[0].z*4.);
+        transformed.y*=.74+.31*beat+fanfare*(.55+.30*beat);`);
     };
-    bucket('jet',new THREE.TubeGeometry(arc,14,.06,5,false),spray);
-    batches.get('jet').onRender=()=>{clock.value=performance.now()*.001;};
+    bucket('jet',new THREE.TubeGeometry(arc,14,.088,5,false),spray);
   }
   bucket('frond',palmCrown(),standard(.85,0,{side:THREE.DoubleSide}));
   if(typeof document!=='undefined'){
     world.prepareFoliage();
     world.klTree??=fieldTreeGeometry(false,1,true);
     bucket('tree',world.klTree,world.fieldTreeMaterial,false);
+    bucket('rainTree',world.fieldTrees[1],world.fieldTreeMaterial,false);
+    bucket('shrub',world.fieldShrub,world.fieldTreeMaterial,false);
   }
   bucket('car',carGeometry(1),instancedCarMaterial(world.A?.rubD),false);
   function put(k,x,y,z,w,h,d,tint,ry=0,rx=0,rz=0){
@@ -177,6 +195,30 @@ export function buildKL(world,root){
     const g=new THREE.ShapeGeometry(s).rotateX(-Math.PI/2).translate(0,level,0);
     const m=new THREE.Mesh(g,standard(.16,.48,{color,normalMap:world.A?.asphN??null,normalScale:new THREE.Vector2(.10,.19)}));
     const uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)/22,uv.getY(i)/11);
+    if(name==='tasik'){
+      // Wind shear on the reflected skyline and concentric wakes under the jets.
+      // The reflection still comes from a single environment capture per district.
+      m.material.onBeforeCompile=shader=>{
+        shader.uniforms.lakeClock=waterClock;
+        shader.vertexShader='varying vec2 lakeCoord;\n'+shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nlakeCoord=position.xz;');
+        shader.fragmentShader='varying vec2 lakeCoord; uniform float lakeClock;\n'+shader.fragmentShader.replace('#include <normal_fragment_maps>',`
+          #include <normal_fragment_maps>
+          vec2 p=lakeCoord;
+          vec2 distortion=.55*sin(p.yx*.91+lakeClock*.31)+.28*sin(p.xy*.61-lakeClock*.63);
+          p+=distortion;
+          float calm=smoothstep(28.,220.,distance(cameraPosition.xz,p));
+          float wave=sin(dot(p,vec2(1.8,4.28))+1.44*lakeClock+sin(p.x*.83))*.52;
+          wave+=.35*sin(dot(p,vec2(-.63,2.93))-.78*lakeClock);
+          float ripple=sin(dot(p,vec2(7.65,-2.42))+lakeClock*2.4+wave);
+          ${id==='klcc'?`
+            float ring=length((p-vec2(156.,148.))*vec2(.48,1.));
+            float splash=1.-smoothstep(0.,5.,min(abs(ring-9.),ring));
+            wave+=.65*splash*sin(ring*5.-lakeClock*6.);
+            diffuseColor.rgb+=vec3(.09,.18,.19)*splash*(.48+.51*ripple);`:''}
+          normal=normalize(normal+mat3(viewMatrix)*vec3(.038*ripple,0.,.092*wave)*(1.-.74*calm));`);
+      };
+      m.material.customProgramCacheKey=()=>id+'-wind';
+    }
     m.name=name;m.receiveShadow=true;m.userData.fieldGeometry=m.userData.fieldMaterial=true;root.add(m);return m;
   }
   function tree(x,z,k=1,palm=false){
@@ -187,6 +229,10 @@ export function buildKL(world,root){
       put('frond',x,height,z,1.23*k,k,1.23*k,pick([0x68864c,0x587243,0x768a4e]),angle);
     }else if(batches.has('tree'))put('tree',x,.065,z,k*1.53,k*1.28,k*1.37,0xabc695,angle);
   }
+  function shrub(x,z,k){
+    if(batches.has('shrub'))put('shrub',x,.20,z,k,k,k,Math.sin(x+z)>0?0xabc585:0x8eba88,x+z);
+  }
+  const blocks=neighbourhood({put,box,ground,wall,cladding,roof,cityWall,panel,tree,shrub,beam,shade});
   function facade(x,z,w,d,h,style,tint,base=0){
     const x0=x-w/2,x1=x+w/2,z0=z-d/2,z1=z+d/2,T=tileWidths[style];
     for(const [a,b] of [[[x0,z1],[x1,z1]],[[x1,z0],[x0,z0]],[[x0,z0],[x0,z1]],[[x1,z1],[x1,z0]]]){
@@ -196,12 +242,14 @@ export function buildKL(world,root){
   }
   function tower(x,z,w,d,h,style,far=false){
     const paint=pick([0xe1e1d5,0xc7d3cd,0xd3c9c0,0xc5ced1]);
-    const contemporary=!far && (di===4 || di===6) && h>49;
+    const contemporary=!far && h>28 && (di===4 || di===6 || Math.sin(x*.47+z*.3)>.08);
+    const cut=.105+.175*(.5+.5*Math.sin(x*1.4+z));
     if(contemporary){
       // Chamfered curtain walls catch the light at different angles. Vertically
       // continuous UVs keep the mullion spacing consistent through each setback.
       const levels=[[0,.98],[h*.18,.98],[h*.18,.87],[h*.79,.87],[h*.79,.76],[h,.76]];
-      const outline=[[-.37,.5],[.37,.5],[.5,.37],[.5,-.37],[.37,-.5],[-.37,-.5],[-.5,-.37],[-.5,.37]];
+      const span=.5-cut;
+      const outline=[[-span,.5],[span,.5],[.5,span],[.5,-span],[span,-.5],[-span,-.5],[-.5,-span],[-.5,span]];
       for(let j=1;j<levels.length;j++){
         const [y0,k0]=levels[j-1],[y1,k1]=levels[j];
         for(let i=0;i<8;i++){
@@ -228,6 +276,7 @@ export function buildKL(world,root){
     }
     if(!far){
       wall(x,z,w,d,h+.7);
+      blocks.skyline(x,z,w,d,h,contemporary);
       box(x+2,h+1.65,z-2,w*.47,2.6,d*.48,0x9a9e96);
       if(h>45&&!contemporary)for(let y=8;y<h-2;y+=style===0?12:8){
         box(x,y,z-d/2,w*.96,.48,1.1,0xa9b0a9);
@@ -247,8 +296,7 @@ export function buildKL(world,root){
     box(x,h+.42,front,w,.57,.73,tint);
     box(x,3.68,front+side*1.25,w+.10,.22,3.45,pick([0x898879,0x778d83,terracotta]));
     for(const off of [-.46,.46])box(x+w*off,1.84,front+side*2.68,.34,3.67,.42,plaster);
-    const a=x-w/2,b=x+w/2,c=z-d/2,e=z+d/2;
-    panel([[a,h+.24,c],[a,h+.62,e],[b,h+.62,e],[b,h+.24,c]],3,0xdbd7c7);
+    blocks.shop(x,z,w,d,h,front,side);
     if(Math.abs(x)<275 && Math.abs(z)<320){
       // Projecting party walls and recessed louvres give the five-foot way depth at street level.
       box(x-w*.47,h*.53,front+side*.16,.3,h, .46,plaster);
@@ -264,6 +312,7 @@ export function buildKL(world,root){
   }
   function village(x,z,k){
     const h=4.3*k,w=9.4*k,d=13*k,base=1.48*k;
+    blocks.garden(x,z,k);
     const paint=pick([0x977552,0xa29b75,0xacb1a0,0x728c80,0xb29879]);
     for(const sx of [-1,1])for(const sz of [-1,1])box(x+sx*w*.40,base/2,z+sz*d*.40,.46,base,.48,0x655746);
     cladding(x,z,w,d,base,h,2,pick([0xf3e9d9,0xcadacc,0xd4d3c1,0xdcbfa6]));wall(x,z,w,d,h+base);
@@ -339,6 +388,8 @@ export function buildKL(world,root){
     if(id==='penang')continue;
     if(landmarkBlock(cx,cz))continue;
     const urban=id==='klcc'||id==='bintang',near=Math.abs(cx)<515 && Math.abs(cz)<515;
+    const seedBefore=seed;
+    let terrace=false;
     if(id==='kampung'&&near){
       for(let a=0;a<3;a++)for(let b=0;b<3;b++){
         const px=cx+(a-1)*38+(rand()-.5)*12,pz=cz+(b-1)*37+(rand()-.5)*11;
@@ -350,13 +401,17 @@ export function buildKL(world,root){
         for(let n=0;n<2*half;n++)shophouse(cx-55+(n+.5)*w,cz+side*48,side,w-.16,7.4+rand()*3.6,pick(pastels));
       }
       tower(cx,cz,36+rand()*16,34,12+rand()*23,2);
+      terrace=true;
     }else{
       for(const side of [-1,1]){
         const w=27+rand()*16,d=29+rand()*29,h=(urban?38:17)+rand()*(urban?84:42);
         tower(cx+side*(29+rand()*3),cz+(rand()-.5)*52,w,d,h,urban&&rand()>.30?0:Math.floor(rand()*4));
       }
     }
-    if(urban || !near){
+    if(near && id!=='kampung' && (!urban || terrace)){
+      const next=seed;seed=seedBefore;blocks.yard(cx,cz,terrace);seed=next;
+    }
+    if((urban && !terrace) || !near){
       // Street-facing podiums occupy the setback between the tower plots and the pavement.
       // Keep the front row continuous but break the roofline at the service lane.
       for(const side of [-1,1]){
@@ -419,9 +474,11 @@ export function buildKL(world,root){
       box(x+80+side*65.82,.24,z+80,.41,.22,131.9,0xbbb4a5);
       for(const n of [0,1,2]){
         const t=x+41+n*37,verge=y-side*1.54,variation=Math.sin(t*.63+y);
+        if(id==='market' && x===0 && z===0 && side<0 && n===1)continue;
         box(t,.25,verge,3.1,.20,2.36,0x867f70);
         box(t,.35,verge,2.74,.06,2.02,0x514835);
-        if(batches.has('tree'))put('tree',t,.18,verge,1.08+variation*.14,1.25+variation*.24,1.05,variation>0?0xd9dfb0:0xb0c796,t);
+        if(batches.has('tree'))put(n===1?'rainTree':'tree',t,.18,verge,1.09+variation*.24,1.19+variation*.32,1.05,variation>0?0xd9dfb0:0xb0c796,t);
+        if(n!==1)shrub(t+1,verge,.57);
         if(n!==1)continue;
         put('pole',t+9,4.36,verge,.145,8.5,.145,iron);
         beam([t+9,8.26,verge],[t+9,8.96,verge+side*3.4],.15,.15,iron);
@@ -429,7 +486,7 @@ export function buildKL(world,root){
       }
     }
   }
-  const props={put,box,wall,sign,beam,ground,ribbon,lake,tree,facade,cityWall,roof,panel,towerFaces:cityFaces};
+  const props={put,box,wall,sign,beam,ground,ribbon,lake,tree,shrub,shade,facade,cityWall,roof,panel,towerFaces:cityFaces};
   let tide;
   if(id==='penang'){
     tide=buildPenang(props,world,root);
@@ -472,6 +529,7 @@ export function buildKL(world,root){
     districtLandmark(props,id);
     if(id==='klcc')buildPark(props);
   }
+  const signals=dressRoute(props,route);
   const localNames=['BRICKFIELDS','PASAR SENI','DATARAN MERDEKA','KAMPUNG BARU','BUKIT BINTANG','TITIWANGSA','KLCC','GEORGE TOWN'];
   for(const i of [1,3,6]){
     const [x,z]=route.pts[i];
@@ -480,17 +538,19 @@ export function buildKL(world,root){
       sign(localNames[di],x+side*15,4.3,z+side*15,side>0?Math.PI:0,8.5);
     }
   }
+  occlusion.finish(root,'騎樓與建築基腳陰影',false);
   for(const [name,f] of Object.entries(floors))f.finish(root,name,false);
   cityFaces.finish(root,'吉隆坡商業立面');
   streetFaces.finish(root,'吉隆坡街屋立面');
   facades.forEach((f,i)=>f.finish(root,'frontage-'+i));
   for(const [name,b] of batches){
-    if(!b.matrices.length){if(b.owned)b.geo.dispose();if(name!=='tree')b.material.dispose();continue;}
+    const foliage=b.material===world.fieldTreeMaterial;
+    if(!b.matrices.length){if(b.owned)b.geo.dispose();if(!foliage)b.material.dispose();continue;}
     const m=new THREE.InstancedMesh(b.geo,b.material,b.matrices.length);
     b.matrices.forEach((mat,i)=>{m.setMatrixAt(i,mat);m.setColorAt(i,col.setHex(b.colors[i]));});
-    m.name=name;m.receiveShadow=true;m.castShadow=name!=='paint'&&name!=='jet';
-    if(b.onRender)m.onBeforeRender=b.onRender;m.userData.fieldGeometry=b.owned;m.userData.fieldMaterial=name!=='tree';
-    if(name==='tree'){m.customDepthMaterial=world.fieldTreeDepth;m.userData.fieldTree=true;m.visible=!!world.fieldFoliageReady;}
+    m.name=name;m.receiveShadow=name!=='signal';m.castShadow=!['paint','jet','signal','shrub'].includes(name);
+    m.userData.fieldGeometry=b.owned;m.userData.fieldMaterial=!foliage;
+    if(foliage){m.customDepthMaterial=world.fieldTreeDepth;m.userData.fieldTree=true;m.visible=!!world.fieldFoliageReady;}
     m.computeBoundingSphere();root.add(m);
   }
   const water=root.getObjectByName('tasik');
@@ -502,5 +562,12 @@ export function buildKL(world,root){
     }finally{water.visible=true;}
   }
   world.klSigns=signAtlas(root,signs);
-  world.klConvoy=createConvoy(root,route,id==='penang'?createFerries(root,tide):null);
+  const signal=root.getObjectByName('signal'),train=root.getObjectByName('train');
+  const animate=(clock,sec,done)=>{
+    waterClock.value=clock;fanfare.value=done?1:sec/7;
+    signals(signal,clock,sec,done);
+    if(train)train.position.x=-125+516*Math.sin(.049*clock);
+  };
+  animate(0,0,false);
+  world.klConvoy=createConvoy(root,route,id==='penang'?createFerries(root,tide):null,animate);
 }

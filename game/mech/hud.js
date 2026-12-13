@@ -178,8 +178,9 @@ export class HUD {
       const tx = left ? p.x-bx-11*s : Math.min(p.x + bx + (locked ? 11 : 5) * s, this.framed ? W * .81 - 66 * s : W), ty = p.y - by + 5 * s;
       const line = Math.max(13,13*s);
       if (e===C.marked || e===C.boss && C.echoActive) this.text(e===C.marked ? `羽標 ${Math.ceil(C.markFor)}s` : '回音干擾・可用羽標',p.x,p.y-by-28*s,13,'cy',1,'center',700,SANS);
-      this.text(`${Math.round(dist)}m`, tx, ty, locked ? 12 : 11, col, 0.95, align, 700);
-      this.text(e.label || (e.kind === 'ace' ? 'ACE' : e.kind === 'heavy' ? 'HVY' : 'GNT'), tx, ty + line, 10, col, 0.85, align);
+      const contact=C.enc?.approachContact===e && !C.enc.convoyChoice && !(C.enc.dispatchers?.length>1);
+      this.text(`${Math.round(dist)}m`, tx, ty, locked ? 12 : 11, contact?'am':col, 0.95, align, 700);
+      this.text(e.label || (e.kind === 'ace' ? 'ACE' : e.kind === 'heavy' ? 'HVY' : 'GNT'), tx, ty + line, contact?12:10, contact?'am':col, contact?1:.85, align, contact?700:400);
       if (locked) this.text(`VC ${this.vc >= 0 ? '+' : '-'}${pad(Math.abs(this.vc))}`, tx, ty + 2*line, 10, 'am', 0.9, align);
       if (e.stagT > 0) this.text('STAGGER', p.x, p.y - by - (locked ? 16 : 10) * s, 12, 'am', 0.6 + 0.4 * Math.sin(this.t * 14), 'center', 700);
       if (warn) this.text(e.kind === 'heavy' ? 'MISSILE' : e.lunge > 0 ? 'MELEE' : 'CHARGE', p.x, yb + 16 * s, 12, 'rd', 1, 'center', 700);
@@ -401,7 +402,9 @@ export class HUD {
     C.notes.forEach((n, i) => this.text(n.text, ax + (g.scoped ? 110 : 46) * s, ay + (30 + i * 18) * s, 15, n.color, clamp(n.t / 0.4, 0, 1), 'left', 700, SANS));
 
     // ---- 橫幅
-    if (C.banner && !g.scoped) {
+    if (C.banner && !g.scoped && EN?.cur?.advance && C.def.route?.district) {
+      if (!C.incoming && C.lockAlert<=.3) this.districtBanner(C.banner,W,H);
+    } else if (C.banner && !g.scoped) {
       const B = C.banner, age = B.T - B.t;
       const a = clamp(age / 0.25, 0, 1) * clamp(B.t / 0.5, 0, 1);
       const y = H * 0.38, span = this.framed ? W * .58 : W - 32;
@@ -633,6 +636,31 @@ export class HUD {
     this.text(locked ? `LOCK ${Math.round(dist)}m` : `${Math.round(dist)}`, x - Math.cos(a) * 26 * s, y - Math.sin(a) * 26 * s, locked ? 11 : 10, locked ? 'am' : 'rd', 0.95, 'center', 700);
   }
 
+  districtBanner(B,W,H) {
+    const X=this.x, a=clamp((B.T-B.t)/.19,0,1)*clamp(B.t/.38,0,1);
+    const ink=B.color==='cy'?this.ink:B.color;
+    const center=W/2, width=Math.min(W-32,Math.max(420,520*this.s));
+    const size=this.fontSize(15), offset=this.fontSize(22);
+    if(H<480) {
+      // Leave room for the compass and waypoint above and the reticle below.
+      const y=H*.365;
+      X.fillStyle=HALO(.89*a); X.fillRect(center-width/2,y-size/2-5,width,size+10);
+      this.text(B.sub||B.text,center,y,15,ink,a,'center',700,SANS,width-16);
+      return;
+    }
+    X.font=this._f=`600 ${size}px ${SANS}`;
+    const measure=X.measureText(B.sub||'').width, span=width-32;
+    // Balance the two lines instead of leaving a lone final character and punctuation.
+    const limit=measure<=span*1.08 ? Math.ceil(span*1.08) : Math.min(span,Math.ceil(measure/2+size*1.5));
+    const sub=layoutText(X,this.layouts,'region',B.sub||'',limit);
+    const height=offset+14+(B.sub?sub.lines.length*(size+4):0);
+    const top=Math.min(H*.30,H*.46-height);
+    X.fillStyle=HALO(.89*a); X.fillRect(center-width/2,top,width,height);
+    X.fillStyle=rgba(ink,a); X.fillRect(center-width/2,top,3,height);
+    this.text(B.text,center,top+offset/2+6,22,ink,a,'center',700,SANS,width-20);
+    if(B.sub)sub.lines.forEach((line,i)=>this.text(line,center,top+offset+10+size/2+i*(size+4),15,'ink2',a,'center',600,SANS,span));
+  }
+
   // 遭遇戰：前進距離、目標點（菱形／畫面外箭頭）、伏兵警示（紅色 !）
   objective(EN, y, W, H, scoped) {
     const X = this.x, s = this.s;
@@ -677,8 +705,7 @@ export class HUD {
       this.sk('rd', a, 1.8);
       this.text('!', p.x, p.y + 2 * s, 13, 'rd', a, 'center', 700);
     }
-    const convoy=EN.C?.world?.klConvoy;
-    const choice=EN.fork || (convoy?.fork?.sector === EN.sec && EN.state === 'move' && EN.course === undefined ? convoy : null);
+    const choice=EN.fork || EN.convoyChoice;
     if (choice) {
       this.text(EN.fork ? '選一路接應・支援持續至公園' : '選擇街口・車隊跟隨', W / 2, y + this.fontSize(15) + 5, 15, 'am', 1, 'center', 700, SANS);
       for (const gate of choice.gates) {
@@ -697,7 +724,16 @@ export class HUD {
       }
     }
     if (!EN.wp) return;
-    if (!front && hl == null && !(EN.tg && EN.tg.length && EN.state === 'fight')) this.text(`${EN.deviceHint || '前進 ▶'} ${Math.round(EN.dist)}m`, W / 2, y, 15, 'cy', 0.8 + 0.2 * Math.sin(this.t * 4), 'center', 700, SANS);
+    if (!front && hl == null && !(EN.tg && EN.tg.length && EN.state === 'fight')) {
+      const label=`${EN.deviceHint || '前進 ▶'} ${Math.round(EN.dist)}m`;
+      if (EN.cur?.advance && EN.C.def.route?.district) {
+        const size=this.fontSize(15), limit=Math.min(W-24,520);
+        X.font=this._f=`700 ${size}px ${SANS}`;
+        const width=Math.min(limit,X.measureText(label).width+26);
+        X.fillStyle=HALO(.74); X.fillRect((W-width)/2,y-size/2-3,width,size+6);
+        this.text(label,W/2,y,15,this.ink,1,'center',700,SANS,width-16);
+      } else this.text(label,W/2,y,15,'cy',.8+.2*Math.sin(this.t*4),'center',700,SANS);
+    }
     if (scoped) return;
     const p = this.proj(_o.set(EN.wp.x, EN.wp.y, EN.wp.z), {});
     if (!this.inWindow(p, 30)) { this.edgeMark(p, 'cy', `${Math.round(EN.dist)}m`, W, H, 0.9); return; }

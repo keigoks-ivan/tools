@@ -337,7 +337,7 @@ export class Encounter {
       if(this.course===1)this.E=parse(route,E.n);
     }
     this.state = 'idle'; this.beat = 0; this.beatT = 0; this.clrT = 0; this.t = 0;
-    this.prog = this.sec ? E.secs[this.sec - 1].s : 0;   // 沿路線推進了幾公尺（只增不減）
+    this.prog = this.sec ? this.E.secs[this.sec - 1].s : 0;   // 沿路線推進了幾公尺（只增不減）
     this.travel = this.prog;   // 本機目前在路線上的位置，戰鬥中可超車、後退，不預支下一區的進度
     this.gate = null;
     this.queue = []; this.warn = []; this.mine = []; this.used = new Set();
@@ -352,6 +352,10 @@ export class Encounter {
   get fork() {
     const fork=this.baseRoute?.fork;
     return this.state==='move' && this.sec===fork?.sector && this.forkChoice===undefined ? fork : null;
+  }
+  get convoyChoice() {
+    const convoy=this.C.world?.klConvoy;
+    return this.state==='move' && this.course===undefined && convoy?.fork?.sector===this.sec ? convoy : null;
   }
   get wantsTutorial() { return !!this.C.def.tutorial && !this.C.cp && this.sec === 0; }
   // 開機時：擺路障、先擺好第一區的遠處戰車，光柱／警示光先畫一次（編好 shader，第一次出現不卡）
@@ -405,7 +409,7 @@ export class Encounter {
   // 剩不到半條街時，在終點前的短路段重整。最後一區仍在原定的終點接戰。
   nextGate() {
     const c = this.cur, E = this.E, span = 80;
-    if (c.last || c.altitude || c.flight || this.baseRoute?.fork?.sector===this.sec || this.travel + span <= c.s) return E.pts[c.at];
+    if (c.last || c.altitude || c.flight || this.convoyChoice || this.baseRoute?.fork?.sector===this.sec || this.travel + span <= c.s) return E.pts[c.at];
     const s = this.travel > E.len - span / 2 ? E.len - span : Math.min(E.len, this.travel + span);
     return { ...pointAt(E, s), s, reverse: s < this.travel };
   }
@@ -414,12 +418,15 @@ export class Encounter {
   update(dt) {
     const C=this.C,p=C.player.pos,convoy=C.world?.klConvoy;
     if (C.dead || this.state === 'done') return false;
-    if(this.state==='move' && convoy?.fork?.sector===this.sec && this.course===undefined){
+    if(this.convoyChoice){
       const choice=convoy.gates.findIndex(g=>Math.hypot(p.x-g.x,p.z-g.z)<28);
       if(choice>=0){
         this.course=choice;
         const route=convoy.setCourse(choice===1);
         if(choice===1)this.E=parse(route,this.E.n);
+        // Rejoin the chosen street even if the pilot flew past both entrances first.
+        this.travel=this.prog=this.E.secs[this.sec-1]?.s ?? 0;
+        this.gate=this.E.pts[this.cur.at];
         C.lines([['莉娜・末班車司機','收到，四輛都走'+convoy.gates[choice].name+'。']],true);
       }
     }
@@ -466,7 +473,7 @@ export class Encounter {
       if (c.advance) {
         const passed = pr.d < 32 && (V.reverse ? pr.s <= V.s : pr.s >= V.s);
         const heightOK=!c.altitude || (distance<=32 && p.y-C.world.height(p.x,p.z)>=c.altitude);
-        if (!this.fork && (!c.flight || C.player.flying) && heightOK && (distance <= 32 || (passed && !c.flight)) && !C.world?.mountainSite?.blocked(this)) {
+        if (!this.fork && !this.convoyChoice && (!c.flight || C.player.flying) && heightOK && (distance <= 32 || (passed && !c.flight)) && !C.world?.mountainSite?.blocked(this)) {
           if (c.through) {
             this.state='fight';
             this.queue.length=0;
@@ -525,7 +532,7 @@ export class Encounter {
     this.state = 'fight'; this.beat = b; this.beatT = 0; this.clrT = 0;
     if (b === 1 && !again) {
       for (const v of this.mine) if (v.pre && !v.dead) v.hold = rand(0.2, 1.2);   // 停著的戰車開始動
-      C.say(c.boss ? c.boss.name : c.hold ? 'HOLD THE LINE' : c.last ? 'FINAL AREA' : 'CONTACT', c.tip || (c.hold ? `守住 ${c.hold} 秒` : `伏兵 ×${L.length}`), 2.6, c.boss || c.last ? 'am' : 'rd');
+      C.say(c.boss ? c.boss.name : c.hold ? 'HOLD THE LINE' : c.advance && C.def.route?.district ? c.advance : c.last ? 'FINAL AREA' : 'CONTACT', c.tip || (c.hold ? `守住 ${c.hold} 秒` : `伏兵 ×${L.length}`), 2.6, c.boss || c.last ? 'am' : 'rd');
       C.lines(c.lines, true);   // 開打的喊話：插隊
       this.holdT = 0; this.bossTalk = 0; this.bossOver = false;
       this.fightT = 0; this.beatSeen.clear();
@@ -694,7 +701,8 @@ export class Encounter {
     this.escort = null; this.bossE = null; if (C.boss && C.boss.dead) C.boss = null;
     C.lines(c.talkClear);
     if (c.last) { this.state = 'done'; return true; }
-    C.say('AREA CLEAR', `區域 ${c.i + 1}/${this.N} 壓制完成`, 2.4, 'gr');
+    if (c.advance && C.def.route?.district) C.say(c.advance, c.through ? '突破成功' : '區域已打通', 1.65, 'gr');
+    else C.say('AREA CLEAR', `區域 ${c.i + 1}/${this.N} 壓制完成`, 2.4, 'gr');
     C.audio.ui('confirm');
     // 補給：AP、機體部位、彈匣
     const checkpoint=[].concat(E.cp).includes(this.sec+1);
@@ -786,19 +794,21 @@ export class Encounter {
   }
   pSide(q, base, V) {
     const p = this.C.player.pos;
-    if(this.C.def.battlefield==='kl'){
-      // KL has 160 m blocks and no Kobe roadblocks. Find an open side street
-      // through the real collision grid rather than dropping the flankers vertically.
-      if(Math.abs(V.x-Math.round(V.x/160)*160)>2 || Math.abs(V.z-Math.round(V.z/160)*160)>2)return null;
+    const tokyo=this.C.def.battlefield==='tokyo';
+    if(this.C.def.battlefield==='kl' || tokyo){
+      // Both grids use 160 m blocks. Tokyo streets end at the quay, before the floating decks.
+      const row=V.z-(tokyo?60:0);
+      if(Math.abs(V.x-Math.round(V.x/160)*160)>2 || Math.abs(row-Math.round(row/160)*160)>2)return null;
       const start=this.E.pts[this.cur.at-1],dx=V.x-start.x,dz=V.z-start.z,length=Math.hypot(dx,dz);
       const world=this.C.world;
       for(const side of q.k%2 ? [-1,1] : [1,-1]){
         const distance=48+11*Math.floor(q.k/2),ux=side*dz/length,uz=-side*dx/length;
         const x=V.x+distance*ux,z=V.z+distance*uz;
-        if(Math.hypot(x-p.x,z-p.z)<32)continue;
+        if((tokyo && Math.max(V.z,z)>116) || Math.hypot(x-p.x,z-p.z)<32)continue;
         let clear=true;
-        for(let step=6;step<=distance;step+=6){
-          _t.set(V.x+ux*step,0,V.z+uz*step);_t.y=world.height(_t.x,_t.z);
+        for(let step=6;step<distance+6;step+=6){
+          const s=Math.min(step,distance);
+          _t.set(V.x+ux*s,0,V.z+uz*s);_t.y=world.height(_t.x,_t.z);
           if(world.collide(_t,3,_t.y)){clear=false;break;}
         }
         if(clear)return {x,z,y:world.height(x,z),tx:V.x,tz:V.z,ground:true,how:'side'};
@@ -1012,7 +1022,9 @@ export class Encounter {
     const shieldEscort=this.bossE?.shieldEscort;
     const guard=shieldEscort && !shieldEscort.dead && !this.bossE.dead ? shieldEscort : null;
     // 神戶街區的交戰要先抵達路口。避免移動中的敵機帶走導航，讓玩家飛過觸發點。
-    const ranged=move && c?.advance ? null : guard || signal || priority || (this.bossE?.frontActor?.station && !this.bossE.dead ? this.bossE : lookout);
+    const contact=guard || signal || priority || (this.bossE?.frontActor?.station && !this.bossE.dead ? this.bossE : lookout);
+    this.approachContact=move && c?.advance ? contact : null;
+    const ranged=move && c?.advance ? null : contact;
     if (move && c?.advance && !this.training) {
       const action = c.flight && !C.player.flying ? (E.bayCrossing ? '起飛跨海' : '起飛') : c.through ? '突破' : gate.reverse ? '重整' : '前往';
       this.deviceHint = action + '・' + c.advance;
@@ -1036,16 +1048,21 @@ export class Encounter {
       A.push(gate.x, gate.z);
     } else if (c && this.state !== 'done' && !this.training && !this.front) { const q = pointAt(E, cursor); A.push(q.x, q.z); for (const P of E.pts) if (P.s > cursor + 1) A.push(P.x, P.z); }
     if (move && c?.altitude && !this.training) {
-      this.deviceHint = (C.player.flying?'升至':'起飛至')+c.altitude+'m・'+c.advance;
+      const agl=C.player.pos.y-w.height(C.player.pos.x,C.player.pos.z);
+      const action=!C.player.flying?'起飛至':agl<c.altitude?'升至':'保持 ≥ ';
+      this.deviceHint = action+c.altitude+'m・'+c.advance;
       this.wp={x:gate.x,y:w.height(gate.x,gate.z)+c.altitude+12,z:gate.z};
-      this.dist=C.player.pos.distanceTo(this.wp);
+      this.dist=Math.hypot(C.player.pos.x-gate.x,C.player.pos.z-gate.z,Math.max(0,c.altitude-agl));
     }
+    // An undecided convoy has two valid destinations. A third beacon beyond the split
+    // would invite the pilot to skip both and leave all four buses stranded.
+    if(this.convoyChoice){this.wp=null;this.dist=0;A.length=0;}
     w?.mountainSite?.guide(this);
     if (this.R) { const on = Math.sin(this.t * 5) > 0; this.R.la.color.setRGB(on ? 6 : 0.3, on ? 0.45 : 0.02, on ? 0.2 : 0.01); this.R.lb.color.setRGB(on ? 0.3 : 6, on ? 0.02 : 0.45, on ? 0.01 : 0.2); }
     if (!B) return;
     if(C.def.pilot==='斑鳩')B.root.visible=!(C.scopeActive || C.followingShot);
     B.a += ((this.wp ? 1 : 0) - B.a) * (1 - Math.exp(-dt * 3));
-    const pillar = target || wp;
+    const pillar = this.wp && (target || wp);
     if (pillar) B.root.position.set(pillar.x, ranged ? ranged.pos.y : w.height(pillar.x, pillar.z), pillar.z);
     const T = this.t;
     B.mat.uniforms.t.value = T;
@@ -1057,7 +1074,7 @@ export class Encounter {
     B.ring.material.opacity = 0.8 * B.a;
     const ph = (T * 0.6) % 1;
     B.pulse.scale.setScalar(1 + ph * 2.2); B.pulse.material.opacity = B.a * (1 - ph) * 0.9;
-    B.gem.material.opacity = B.a; B.gem.rotation.y = T * 1.6; B.gem.position.y = ((move && (c?.altitude || this.C.def.route?.secs?.[this.sec]?.climb)) ? this.wp.y-B.root.position.y : 38) + Math.sin(T * 2) * 1.5;
+    B.gem.material.opacity = B.a; B.gem.rotation.y = T * 1.6; B.gem.position.y = ((move && this.wp && (c?.altitude || this.C.def.route?.secs?.[this.sec]?.climb)) ? this.wp.y-B.root.position.y : 38) + Math.sin(T * 2) * 1.5;
     for (const f of B.flares) {
       if (f.t <= 0) { if (f !== B.flares[0] || this.state !== 'idle') f.s.visible = false; continue; }
       f.t -= dt;

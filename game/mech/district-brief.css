@@ -1,0 +1,47 @@
+#brief.city-brief {
+  position:fixed; inset:0; z-index:30; overflow:auto; cursor:pointer; text-align:left;
+  font:500 18px/1.65 var(--type-body); color:#e9f4f7; touch-action:pan-y;
+  background:linear-gradient(90deg,rgba(4,12,20,.98),rgba(6,16,25,.91) 34%,rgba(6,16,25,.35) 63%,transparent 90%),
+             linear-gradient(0deg,rgba(4,12,18,.66),transparent 42%);
+}
+.dispatch {
+  width:100%; margin:auto; min-height:100%; box-sizing:border-box;
+  display:grid; grid-template-columns:minmax(0,1.4fr) minmax(285px,1fr); gap:24px 6vw;
+  grid-template-rows:auto 1fr auto; padding:7vh 6vw;
+}
+.dispatch header {
+  grid-column:1 / -1; display:flex; align-items:center; gap:25px;
+  font-weight:700; font-size:clamp(17px,1.55vw,23px); letter-spacing:.14em;
+}
+.dispatch header::before {content:""; width:32px; height:19px; background:repeating-linear-gradient(90deg,var(--signal) 0 7px,transparent 7px 11px); transform:skewX(-23deg)}
+.dispatch header span {color:var(--signal); letter-spacing:.06em; font-variant-numeric:tabular-nums}
+.dispatch article {align-self:center; max-width:32em; text-shadow:0 1px 4px #000}
+.dispatch .call, .dispatch .subtitle, .dispatch .launchPrompt {font-size:clamp(16px,1.45vw,21px); letter-spacing:.1em; color:var(--signal); font-weight:700}
+.dispatch h1 {font-size:clamp(30px,4.7vw,80px); letter-spacing:.025em; margin:.18em 0 .08em; text-wrap:balance; line-height:1.17}
+.dispatch .subtitle {color:#c3d4dd; letter-spacing:.23em; font-size:clamp(14px,1.22vw,19px); margin-bottom:1.7em}
+.dispatch p {margin:.72em 0; line-height:1.72; font-size:clamp(17px,1.59vw,25px); color:#edf4f5; text-wrap:pretty}
+.dispatch aside {
+  grid-column:2; grid-row:2/4; align-self:end; justify-self:end; width:min(100%,400px);
+  border-top:2px solid var(--signal); color:var(--signal); background:#04121dea;
+  padding:14px 20px; box-sizing:border-box; font-size:16px;
+}
+.dispatch .readout {display:flex; justify-content:space-between; font-variant-numeric:tabular-nums; letter-spacing:.06em}
+.dispatch svg {width:100%; max-height:21vh; display:block; margin:.6em 0; background-image:linear-gradient(#7795a71f 1px,transparent 1px),linear-gradient(90deg,#7795a71f 1px,transparent 1px); background-size:21px 21px}
+.dispatch .track {color:white; text-wrap:balance; font-weight:700}
+.dispatch .route-mode {color:#ffc465; font-size:15px}
+.dispatch .launchPrompt {grid-column:1; align-self:end}
+@media (max-height:570px) and (orientation:landscape) {
+  .dispatch {padding:4vh 4vw; gap:10px 4vw}
+  .dispatch h1 {font-size:30px}
+  .dispatch .subtitle {margin-bottom:.4em}
+  .dispatch p {font-size:16px; margin:.4em 0; line-height:1.45}
+  .dispatch aside {padding:9px 14px; font-size:15px}
+}
+@media (max-width:700px), (orientation:portrait) {
+  #brief.city-brief {background:linear-gradient(0deg,#04101bf7 30%,#04101bba 67%,#04101b33 95%),linear-gradient(90deg,#04101baa,transparent)}
+  .dispatch {display:flex; flex-direction:column; padding:4vh 6vw; gap:14px}
+  .dispatch article {margin-top:10vh; width:100%}
+  .dispatch aside {align-self:center; width:min(100%,520px); padding:12px 16px}
+  .dispatch svg {max-height:14vh}
+  .dispatch .launchPrompt {align-self:stretch; text-align:center}
+}

@@ -335,7 +335,7 @@ export function fanfare(third,root,top) {
   return [bottom,middle,top];
 }
 
-function chapterScore(cue) {
+export function chapterScore(cue) {
   const S=new Score(24,cue.bpm),changes=cue.harmony.split(' ');
   let last=null;
   for(let i=0;i<24;i++){

@@ -28,8 +28,10 @@ export function twinTowers(p,x,z,k=1,near=true){
   for(const y of [137,141,146])beam([ax,y*k,az],[bx,y*k,bz],(y===141?5.2:5.7)*k,(y===141?6:1.3)*k,y===141?glass:steel);
   for(const side of [-1,1])beam([x-side*span*.29,111*k,z+side*span*.42],[x,137*k,z],1.5*k,1.5*k,steel);
   if(near){
-    box(x,7,z,104,14,113,0xc9c1ab);box(x,15,z,98,2.3,109,0x95a8aa);
-    wall(x,z,104,113,16);
+    // The lake-facing podium is rounded. Step back the walkable roof at the east corner.
+    wall(x,67,104,87,16);
+    wall(71,118,86,16,16);
+    wall(61,132,66,12,16);
   }
 }
 export function districtLandmark(p,id){
@@ -100,10 +102,10 @@ export function districtLandmark(p,id){
     }
     for(let i=0;i<4;i++){
       const x=62+i*12.2;
-      box(x,24.7,8.1,11.8,2.9,2.72,0xdddcd1);
-      box(x,25,8.1,11.58,1.26,2.84,0x395362);
-      box(x,23.8,8.1,11.85,.24,2.83,0x9f4345);
-      for(let j=-4;j<=4;j+=2)box(x+j,25,8.1,.14,1.3,2.89,0xc6c6b6);
+      put('train',x,24.7,8.1,11.8,2.9,2.72,0xdddcd1);
+      put('train',x,25,8.1,11.58,1.26,2.84,0x395362);
+      put('train',x,23.8,8.1,11.85,.24,2.83,0x9f4345);
+      for(let j=-4;j<=4;j+=2)put('train',x+j,25,8.1,.14,1.3,2.89,0xc6c6b6);
     }
     p.facade(75,66,110,81,28,0,0xcfd3c7);box(75,28.5,66,111,1,82,0x9aa5a2);wall(75,66,110,81,28);
     for(let y=5;y<28;y+=4.6)box(75,y,24.7,110,.62,1.9,ivory);
@@ -133,7 +135,7 @@ export function districtLandmark(p,id){
       const [a,b]=outline[i],x=45+(a-45)*1.10,z=78+(b-78)*1.10;
       p.tree(x,z,1.4+.43*Math.sin(i*2.43),i%6===0);
     }
-    for(const [x,z] of [[-153,95],[48,299],[264,104]]){
+    for(const [x,z] of [[-153,95],[48,299],[264,127]]){
       box(x,.70,z,10,1.4,8,0xb7ac91);
       for(const sx of [-1,1])for(const sz of [-1,1])box(x+sx*4,2.9,z+sz*3,.33,4.5,.33,0x716754);
       for(const side of [-1,1])box(x+side*2.9,6.0,z,6.7,.34,10.5,0x876052,0,0,-side*.36);

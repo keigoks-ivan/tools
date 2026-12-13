@@ -61,7 +61,16 @@ export function basinSurface(A){
       vec3 field=texture2D(map,vMapUv*.39).rgb*.45+texture2D(map,mat2(.73,-.68,.68,.73)*vMapUv*.066).rgb*.55;
       field*=vec3(.57,.77,.59)*(.89+.24*grove);
       vec3 earth=mix(field,green,smoothstep(2.0,48.0,basinPos.y));
-      earth=mix(earth,field*vec3(1.65,1.37,.9),pasture*(1.0-smoothstep(480.0,940.0,length(p))));
+      if(pasture>.5){
+        vec3 slope=normalize(basinNormal);
+        vec2 rolling=p*vec2(.0091,.018)+slope.xz*.25;
+        float drift=texture2D(crowns,rolling).g;
+        vec3 stalk=mix(vec3(.66,1.07,.69),vec3(1.86,1.45,.84),smoothstep(.11,.62,drift+.24*grove));
+        float rock=smoothstep(.08,.48,1.-slope.y);
+        vec3 grass=field*stalk*(.73+.66*drift);
+        grass=mix(grass,clumps*.69+vec3(.047,.038,.031),rock*.78);
+        earth=mix(earth,grass,1.0-smoothstep(470.0,920.0,length(p)));
+      }
       vec3 local=vec3(p,1.0);
       vec2 geoUv=.5+vec2(dot(east,local),dot(north,local))/40000.0;
       float border=max(abs(geoUv.x-.5),abs(geoUv.y-.5));

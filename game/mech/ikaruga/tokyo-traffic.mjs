@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
-// All motion is local to one small civilian prop. Its next journey starts only when the sector changes.
+// Sector progress controls traffic. No civilian prop participates in enemy AI or collision.
 function trafficMesh(type){
   const root=new THREE.Group(), buckets=[[],[]], cube=new THREE.BoxGeometry(),wheel=new THREE.CylinderGeometry(.62,.62,.34,12).rotateX(Math.PI/2);
   const tint=new THREE.Color(), matrix=new THREE.Matrix4(), pos=new THREE.Vector3(),rot=new THREE.Quaternion(),size=new THREE.Vector3();
@@ -58,6 +58,15 @@ function trafficMesh(type){
     }
     box(-length*.31,4.6,0,1.2,4.4,1.45,0x855944);
     box(-length*.31,6.94,0,1.27,.48,1.5,0x404645);
+    box(-length*.23,7.75,0,.17,3.18,.17,0x44494f);
+    box(-length*.23,8.75,0,.16,.19,2.35,0xcfd5d9);
+    box(-length*.23,9.41,0,.44,.3,.4,0xffc66a);
+    for(const side of [-1,1]){
+      box(-length*.1,6.52,w*.325*side,.38,.34,.41,side===1?0x56cb98:0xf0544d);
+      for(let j=0;j<6;j++){
+        box(length*(.19+j*.034),3.01,w*(.435-j*.021)*side,.08,1.12,.08,0xb7bfb8);
+      }
+    }
     if(ferry)for(const side of [-1,1]){
       box(length*.29,2.8,side*w*.32,5.8,1.25,1.74,0x86908a);
       box(length*.15,3.0,side*w*.31,3.4,1.61,1.76,0x9b9b80);
@@ -74,39 +83,92 @@ function trafficMesh(type){
   return root;
 }
 
-export function tokyoTraffic(world,group){
-  const r=world.fieldRoute,type=r.district;
-  if(!['lock','rail','aomi'].includes(type))return null;
-  const root=trafficMesh(type);group.add(root);
-  root.name={lock:'三號工作艇',rail:'整備班車',aomi:'三號艇'}[type];
-  let pts,stageStops;
-  if(type==='rail'){
-    // Keep the bus on the road shoulder, offset from the player and the central encounter markers.
-    pts=r.pts.map(([x,z])=>[x+6.6,z-5.8]);stageStops=[0,...r.secs.map(s=>s.at)];
-  }else if(type==='lock'){
-    pts=[[86,144],[103,144],[150,143],[219,145],[299,145],[385,145]];stageStops=[0,0,0,0,1,2,3,5];
-  }else{
-    pts=[[417,151],[443,155],[484,174],[531,202],[598,241]];
-    stageStops=r.secs.map(()=>0).concat(4);
+// A thin foam ribbon behind each hull. Fade the inside/outside lips and taper
+// toward the stern wake. No particles, scene sampling or extra render target.
+function wakeMesh(){
+  const positions=[],colors=[],indices=[];
+  for(const side of [-1,1]){
+    for(let j=0;j<=20;j++){
+      const r=j/20,base=positions.length/3;
+      for(const k of [-1,0,1]){
+        positions.push(-30*r,0,side*(2.95+6.9*r+.12*Math.sin(j*4)+(.26+2.3*r)*k));
+        colors.push(.74,.92,.95,k===0?.62*Math.sin(Math.PI*Math.sqrt(r)):0);
+      }
+      if(j)for(let k=base;k<base+2;k++)indices.push(k-3,k,k+1,k+1,k-2,k-3);
+    }
   }
-  const distances=[0];
-  for(let i=1;i<pts.length;i++)distances.push(distances[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));
-  let distance=0,time=0;
-  function pose(){
-    let i=1;
-    while(i<pts.length-1&&distance>distances[i])i++;
-    const [x,z]=pts[i-1],[xx,zz]=pts[i],t=(distance-distances[i-1])/(distances[i]-distances[i-1]);
-    const px=x+(xx-x)*t,pz=z+(zz-z)*t;
-    root.position.set(px,type==='rail'?world.height(px,pz)+.14:.13+Math.sin(time*1.2)*.085,pz);
-    root.rotation.y=-Math.atan2(zz-z,xx-x);
-    root.rotation.x=type==='rail'?0:.010*Math.sin(time*.88);
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,4));geo.setIndex(indices);
+  return new THREE.Mesh(geo,new THREE.MeshBasicMaterial({transparent:true,vertexColors:true,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true}));
+}
+
+function courses(route){
+  switch(route.district){
+    case 'rail':return [[route.pts.map(([x,z])=>[x+6.6,z-5.8]),[0,...route.secs.map(s=>s.at)]]];
+    case 'lock':return [[[[2,143],[102,143],[195,143],[284,143],[391,143]],[0,0,0,0,1,2,3,4]]];
+    case 'tsukuda':return [2,3,5,6].map((step,i)=>{
+      const z=194+i*34,x=434-i*86;
+      return [[[x,z],[x-130,z],[x-262,z],[x-404,z],[-479-i*36,z]],route.secs.map((_,k)=>Math.min(4,Math.max(0,k-step+1)))];
+    });
+    case 'toyosu':return [[[[-76,136],[-76,208],[-53,252],[88,289],[251,242],[366,172]],[0,0,0,1,2,3,4,5]]];
+    case 'wakasu':return [
+      [[[470,191],[328,205],[219,256],[207,317],[207,414],[128,498],[-230,520]],[0,1,2,3,4,4,5,6]],
+      [[[-462,168],[-256,180],[-70,217],[-21,303],[-21,446],[-73,494],[-296,507]],[0,0,1,2,3,4,5,6]],
+    ];
+    case 'aomi':return [[[[417,151],[464,155],[534,166],[613,192],[678,246]],[0,0,0,0,0,0,0,4]]];
   }
-  const stop=(sec,done)=>distances[done?pts.length-1:stageStops[Math.max(0,Math.min(stageStops.length-1,sec??0))]];
-  const control={root,reset(sec=0){distance=stop(sec,false);time=0;pose();},update(dt,sec,done){
+}
+
+export function tokyoTraffic(world,group,moving=[]){
+  const r=world.fieldRoute,type=r.district,paths=courses(r);
+  const road=type==='rail', ferry=type==='aomi',speed=road?16:type==='lock'?8:11.5;
+  const root=new THREE.Group();group.add(root);
+  root.name={lock:'三號工作艇',rail:'整備班車',aomi:'三號艇',tsukuda:'佃・四艘拖船',toyosu:'豐洲・撤離船',wakasu:'若洲・兩列領航艇'}[type];
+  const model=trafficMesh(type);
+  if(!road)model.add(wakeMesh());
+  for(const p of model.children){
+    const m=new THREE.InstancedMesh(p.geometry,p.material,paths.length);
+    m.userData.fieldGeometry=m.userData.fieldMaterial=true;
+    m.castShadow=m.receiveShadow=p.castShadow;m.frustumCulled=false;
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);root.add(m);
+  }
+  const matrix=new THREE.Matrix4(),rotation=new THREE.Euler();
+  let time=0;
+  const actors=paths.map(([pts,stops],index)=>{
+    const distances=[0];
+    for(let i=1;i<pts.length;i++)distances.push(distances[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));
+    let distance=0,velocity=0,angle=0;
+    return (dt,sec,done)=>{
+      const goal=distances[done?pts.length-1:stops[sec]],remaining=goal-distance;
+      if(!dt){distance=goal;velocity=0;}
+      else if(remaining>0){
+        velocity=Math.min(speed,velocity+dt*5,Math.sqrt(9*remaining));
+        distance+=Math.min(remaining,dt*velocity);
+      }else velocity=0;
+      let i=1;
+      while(i<pts.length-1&&distance>distances[i])i++;
+      const [x,z]=pts[i-1],[xx,zz]=pts[i],t=(distance-distances[i-1])/(distances[i]-distances[i-1]);
+      const px=x+(xx-x)*t,pz=z+(zz-z)*t,dir=-Math.atan2(zz-z,xx-x);
+      const change=Math.atan2(Math.sin(dir-angle),Math.cos(dir-angle));
+      angle=dt?angle+change*(1-Math.exp(-dt*(road?6:2.4))):dir;
+      const y=road?world.height(px,pz)+.14:.13+Math.sin(time*1.2+index)*.085;
+      matrix.makeRotationFromEuler(rotation.set(road?0:.018*Math.sin(time*.88+index),angle,road?0:.008*Math.cos(time+index),'YXZ')).setPosition(px,y,pz);
+      root.children[0].setMatrixAt(index,matrix);
+      root.children[1].setMatrixAt(index,matrix);
+      if(!road){
+        matrix.makeRotationY(angle).scale(scale.set((ferry?1.5:1)*Math.max(.001,velocity/speed),1,ferry?2:1)).setPosition(px,.16,pz);
+        root.children[2].setMatrixAt(index,matrix);
+      }
+    };
+  });
+  const scale=new THREE.Vector3();
+  const control={root,reset(sec=0){time=0;control.update(0,sec,false);},update(dt,sec,done){
     time+=dt;
-    const goal=stop(sec,done),remaining=goal-distance,speed=type==='rail'?16:type==='lock'?8:11.5;
-    if(remaining>.01)distance+=Math.min(remaining,dt*speed*Math.min(1,.22+remaining/14));
-    pose();
+    sec=Math.max(0,Math.min(r.secs.length-1,sec??0));
+    for(const actor of actors)actor(dt,sec,done);
+    for(const m of root.children)m.instanceMatrix.needsUpdate=true;
+    for(const move of moving)move(time,done?r.secs.length:sec,dt);
   }};
   control.reset();return control;
 }

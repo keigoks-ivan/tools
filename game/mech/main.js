@@ -40,7 +40,7 @@ async function game() {
   const { Combat: KobeCombat, STAGES: kobeStages, prepareStages, stageWeight } = await import('./combat.js');
   const { setRoute } = await import('./encounter.js');
   const { HUD } = await import('./hud.js');
-  const { Audio: Sound } = await import('./audio.js');
+  const { Audio: Sound, chapterScore } = await import('./audio.js');
   const clamp = THREE.MathUtils.clamp;
   const $ = (id) => document.getElementById(id);
 
@@ -76,6 +76,16 @@ async function game() {
   status.textContent = '建立城市';
   initMechMaterials(A);
   const world = new World(renderer, scene, A, taipei ? {city:false, terrainSegments:180, heightSource, terrainSurface:basin.basinSurface} : valley ? {city:false,terrainSegments:180,heightSource,terrainSurface:valley.valleySurface} : ikaruga || simulation ? {city:false,terrainSegments:simulation?64:180,heightSource:()=>0} : undefined);
+  const expedition = sideStory && !simulation;
+  const [lighting, district, music] = expedition ? await Promise.all([
+    import('./district-light.mjs'), import('./district-brief.mjs'), import('./district-score.mjs'),
+  ]) : [];
+  if (expedition) {
+    world.districtLight = lighting.cityLight();
+    const styles = document.createElement('link');
+    styles.rel = 'stylesheet'; styles.href = new URL('./district-brief.css', import.meta.url).href;
+    document.head.appendChild(styles);
+  }
   if (taipei) world.buildTaipei = await (await import('./taipei/district.mjs')).prepareDistrict(A,heightSource);
   if (kl) world.buildKL = (await import('./kl/district.mjs')).buildKL;
   if (simulation) world.buildExercise = (await import('./sim/scenery.mjs')).buildExercise;
@@ -99,6 +109,7 @@ async function game() {
     fx = new Proxy({}, { get: (_, k) => (k === 'missile' ? () => ({ pos: new THREE.Vector3(), dir: new THREE.Vector3(0, 0, 1), alive: true }) : () => {}) });
   }
   const audio = new Sound(), scenicMusic = new ScenicMusic();
+  if (expedition) audio.campaignScores = music.districtScores(chapterScore);
   if (q.has('mute')) audio.setVolume(0);   // 測試用：?mute 全程靜音
   const input = new Input(canvas, { scopeDrag: ikaruga });
   const hud = new HUD($('hud'), camera);
@@ -419,7 +430,7 @@ async function game() {
   audio.music('title');
   $('resume').addEventListener('click', resume);
   const replay = (n, cp = null) => { $('result').style.display = 'none'; resetPlayer(n, cp); newCombat(n, cp); startBoot(1.6); };
-  $('next').addEventListener('click', () => { const n = simulation ? nextStage() : stageNo + 1; $('result').style.display = 'none'; resetPlayer(n); newCombat(n); brief(n, () => startBoot(1.6)); });
+  $('next').addEventListener('click', () => { const n = simulation ? nextStage() : stageNo + 1; $('result').style.display = 'none'; resetPlayer(n); newCombat(n); brief(n, () => startBoot(1.6,true)); });
   $('again').addEventListener('click', () => replay(stageNo));
   $('cont').addEventListener('click', () => replay(stageNo, combat.cp));   // 遭遇戰：從檢查點繼續
   $('playCoda').addEventListener('click', () => startCoda());
@@ -436,7 +447,7 @@ async function game() {
     audio.unlock();
     $('title').classList.add('hide');
     resetPlayer(n); newCombat(n);
-    brief(n, () => startBoot(3.4));
+    brief(n, () => startBoot(3.4,true));
   }
   // 出擊前的簡報卡（stages.js 的 brief）：點一下或按任意鍵出擊；重來（同一關）不再顯示
   let landingHeroReady;
@@ -453,25 +464,42 @@ async function game() {
     let el = $('brief');
     if (!el) {
       el = document.createElement('div'); el.id = 'brief';
-      el.style.cssText = 'position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:safe center;overflow-y:auto;background:rgba(3,7,10,0.92);color:#dcecf0;font-family:var(--type-body);text-align:center;padding:24px;cursor:pointer';
+      if (expedition) el.className = 'city-brief';
+      else el.style.cssText = 'position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:safe center;overflow-y:auto;background:rgba(3,7,10,0.92);color:#dcecf0;font-family:var(--type-body);text-align:center;padding:24px;cursor:pointer';
       document.body.appendChild(el);
     }
-    el.innerHTML = `<div style="font-size:16px;letter-spacing:.16em;color:#7ff3ff">BRIEFING　STAGE ${n}</div>`
+    if (expedition) {
+      state='brief';
+      input.enabled=false;
+      cockMask.visible=false;
+      seeOff();
+      frameTitle(camera,false);
+      el.innerHTML=district.missionCard(D,n,STAGES.length,D.pilot || hero.airframe);
+      hud.clear();
+      audio.setIntensity(.16);
+      missionMusic();
+    } else el.innerHTML = `<div style="font-size:16px;letter-spacing:.16em;color:#7ff3ff">BRIEFING　STAGE ${n}</div>`
       + `<div style="font-size:clamp(30px,5vw,52px);font-weight:700;margin:10px 0 2px">${D.name}</div><div style="font-size:18px;letter-spacing:.14em;color:#ffb850;margin-bottom:28px">${D.en}</div>`
       + D.brief.map((t) => `<p style="max-width:640px;margin:6px 0;font:500 clamp(18px,2vw,22px)/1.6 var(--type-body)">${t}</p>`).join('')
       + '<div style="margin-top:34px;font-size:16px;letter-spacing:.12em;color:#8aa3ab">點一下或按任意鍵出擊</div>';
     el.style.display = 'flex';
+    el.scrollTop = 0;
     const t0 = performance.now();
+    const deployEvent = expedition ? 'click' : 'pointerdown';
     const done = async () => {
       if (performance.now() - t0 < 400) return;   // 剛出現時的那一下不算
-      removeEventListener('keydown', done); el.removeEventListener('pointerdown', done);
+      removeEventListener('keydown', done); el.removeEventListener(deployEvent, done);
       if (needsAlly) {
-        el.lastElementChild.textContent = '整備小隊中…';
+        (el.querySelector('.launchPrompt') || el.lastElementChild).textContent = '整備小隊中…';
         await landingHeroReady;
+      }
+      if (expedition) {
+        input.reset();  // Don't reuse the briefing dismissal to skip the approach.
+        camera.clearViewOffset(); camera.fov=cockpit.baseFov; camera.updateProjectionMatrix();
       }
       el.style.display = 'none'; start();
     };
-    addEventListener('keydown', done); el.addEventListener('pointerdown', done);
+    addEventListener('keydown', done); el.addEventListener(deployEvent, done);
   }
   // 回標題選關：清掉戰場、機體擺回展示鏡頭
   function toTitle() {
@@ -481,7 +509,7 @@ async function game() {
     audio.setPaused(false); audio.setDanger(false); audio.setLockAlert(0); audio.boost(0);
     input.unlock(); input.enabled = false;
     touchUI.style.display = 'none';
-    if (scopeView || openingShot === 'fuji') { scopeView=false; camera.fov=cockpit.baseFov;camera.updateProjectionMatrix(); }
+    if (scopeView || openingShot === 'fuji' || openingShot === 'district') { scopeView=false; camera.fov=cockpit.baseFov;camera.updateProjectionMatrix(); }
     resetPlayer(); newCombat(sideStory ? 1 : stageNo);
     cockpitView(false); cockpit.root.visible = false; seeOff();
     for (const k of ['damage', 'overdrive', 'speed', 'danger', 'flash']) post.u[k].value = 0;
@@ -498,10 +526,11 @@ async function game() {
     if(part!==undefined)audio.music(combat.enc.front.phase==='done'?'landingHome':'landing',{part});
     else {
       const stage=STAGES[stageNo-1];
-      audio.music(scenic?'kitano':stage.score||'battle',{stage:stage.music||stageNo});
+      const cue = expedition ? music.districtCue(stage,combat.enc) : stage.score;
+      audio.music(scenic?'kitano':cue||'battle',{stage:stage.music||stageNo});
     }
   }
-  function startBoot(len) {
+  function startBoot(len, firstRun=false) {
     historyButton.hidden=sideStory;
     combat.prep();
     world.tokyoTraffic?.reset(combat.enc.sec);
@@ -514,6 +543,7 @@ async function game() {
     if (!combat.cp) {
       if (combat.def.frontline==='landing' && world.landingSite) openingShot='landing';
       else if (combat.def.route?.district==='wakasu' && world.frameFuji) { openingShot='fuji'; bootLen=3.4; }
+      else if (expedition && firstRun && !q.has('nobrief')) openingShot='district';
     }
     if (openingShot) { cockpitView(false); cockpit.root.visible = false; seeOff(); }
     else applyView();
@@ -837,7 +867,7 @@ async function game() {
   function frame(now) {
     requestAnimationFrame(frame);
     if (document.hidden || state === 'paused') { clock.getDelta(); input.endFrame(); return; }
-    if (!frameGate.ready(now, state === 'title' ? 30 : FPS)) return;
+    if (!frameGate.ready(now, state === 'brief' ? 15 : state === 'title' ? 30 : FPS)) return;
     tick(Math.min(0.05, clock.getDelta()));
   }
   // 測試用：__game.fake 可覆蓋操作；__game.run(秒) 在背景分頁也能推進
@@ -848,6 +878,16 @@ async function game() {
     t += rdt;
     const dt = rdt * (combat ? combat.timeScale : 1);
 
+    if (state === 'brief') {
+      // Show the live district before deployment without ticking threats, objectives or the clock.
+      district.frameDistrict(camera,combat.def,0,world,true);
+      world.followShadow(camera.position);
+      hero.root.visible=false;
+      renderer.render(scene,camera);
+      hero.root.visible=true;
+      input.endFrame();
+      return;
+    }
     if (state === 'title') {
       frameTitle(camera, true);
       titleVisual.render(rdt, camera);
@@ -877,7 +917,8 @@ async function game() {
       if (done) endCodaFilm();
       return;
     }
-    if (openingShot && (state !== 'boot' || boot >= .86 || inp.view || inp.fire || input.pressed('Space') || input.pressed('Enter'))) {
+    if (openingShot && (state !== 'boot' || boot >= (openingShot==='district'?.66:.86) || inp.view || inp.fire || input.pressed('Space') || input.pressed('Enter'))) {
+      if(openingShot==='district'){ camera.fov=cockpit.baseFov;camera.updateProjectionMatrix(); }
       openingShot = null;
       applyView();
     }
@@ -927,7 +968,8 @@ async function game() {
       shield: C.shield, cannon: C.cannon, od: C.od, lockAlert: C.lockAlert, danger: player.ap / player.apMax < 0.3 ? 1 : 0,
       radar, px: player.pos.x, pz: player.pos.z, route: C.enc && C.enc.ahead, wp: C.enc && C.enc.wp,
     });
-    if (openingShot === 'fuji') world.frameFuji(camera, player, Math.min(1,boot/.86));
+    if (openingShot === 'district') district.frameDistrict(camera,C.def,boot/.66,world);
+    else if (openingShot === 'fuji') world.frameFuji(camera, player, Math.min(1,boot/.86));
     else if (openingShot === 'landing') {
       const bow = world.landingSite.ship.position.x;
       camera.position.set(bow - 155 + 31 * boot, 64 - 12 * boot, -143 + 24 * boot);
@@ -946,7 +988,7 @@ async function game() {
     world.update(dt);
     world.klConvoy?.update(dt,C.enc.sec,C.enc.state === 'done');
     if (world.tokyoTraffic) world.tokyoTraffic.update(dt, C.enc.sec, C.enc.state === 'done');
-    world.followShadow(player.pos);
+    world.followShadow(openingShot==='district' ? camera.position : player.pos);
     camera.getWorldDirection(fwd);
     audio.setListener(camera.position, fwd);
     const danger = player.ap / player.apMax < 0.3 && !C.dead && state !== 'result';
@@ -981,6 +1023,7 @@ async function game() {
     cockpit.targetView(renderer, scene, openingShot || (sideStory || coda) && (quality === 0 || tpView) ? null : C.lockTarget);
     if (openingShot || scopeView) seeOff();
     else seeThrough(C);
+    if (expedition && C.enc.B) C.enc.B.root.visible=!openingShot && !(scopeView || C.followingShot);
     post.render(t);
 
     if (openingShot) hud.clear();

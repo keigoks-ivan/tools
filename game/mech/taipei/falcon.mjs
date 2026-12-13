@@ -15,7 +15,9 @@ export class FalconCombat extends Combat {
     this.releaseSector=this.enc.E.secs.findIndex(c=>c.releaseFerry);
   }
   prep(){
-    super.prep();this.world.taipeiRiver?.reset(this.enc.sec>this.releaseSector);
+    super.prep();
+    this.world.taipeiRiver?.reset(this.enc.sec>this.releaseSector);
+    this.world.replyLights?.set(this.enc.sec);
   }
   playerWeapons(dt,input){
     this.markFor=Math.max(0,this.markFor-dt);
@@ -86,8 +88,32 @@ export class FalconCombat extends Combat {
     const echo=e===this.boss&&this.echoActive;
     super.damageEnemy(e,echo?dmg*.34:dmg,echo?stag*.3:stag,pos,dir,crit,support);
   }
+  reconnect(sector,completed){
+    if(this.def.battlefield!=='taipei')return;
+    const replies=this.world.replyLights?.set(completed);
+    if(sector.targets?.length && this.cannon.cd<1){
+      this.cannon.cd=Math.min(1,this.cannon.cd+.5);
+      this.note(this.cannon.cd===1?'斷訊成功・羽陣就緒':'斷訊成功・羽陣回充 50%','cy');
+    }
+    if(replies)this.note('回話頻道　'+replies+' / 7','gr');
+  }
   update(dt,input,rdt){
+    const sector=this.enc?.cur,wasFighting=this.enc?.state==='fight';
     super.update(dt,input,rdt);
+    if(wasFighting && this.enc.state!=='fight')this.reconnect(sector,this.enc.state==='done'?this.enc.N:this.enc.sec);
+    // The tips trail behind the shoulder. They fold in on the ground, fan
+    // outward in flight and briefly vent when the array fires its pulses.
+    if(this.hero.falconWings){
+      const extension=(this.player.flying?.82:0)+(this.cannon.cd<.045?.48:0);
+      const k=1-Math.exp(-6*dt);
+      for(const wing of this.hero.falconWings){
+        const side=Math.sign(wing.position.x);
+        wing.rotation.y+=(-side*(extension-.47)*.34-wing.rotation.y)*k;
+        wing.rotation.z+=(side*(extension*.36-.26)-wing.rotation.z)*k;
+      }
+    }
+    const clock=this.world.taipeiWater?.clock;
+    if(clock)clock.value=this.stats.time*.32;
     if(this.world.taipeiRiver){
       const E=this.enc;this.world.taipeiRiver.tick(dt,E&&(E.sec>this.releaseSector||E.state==='done'));
     }
@@ -142,11 +168,16 @@ export function fitFalcon(hero,A){
   add(shell([[5.725,0,.19,.20,.16],[5.74,0,.19,.2,.16]]),0x122329);
   add(new THREE.BoxGeometry(.22,.10,1.48).translate(0,.78,.64),gold);bake(hero.weapon);
   hero.muzzle.position.set(0,.19,5.78);hero.weapon.add(hero.muzzle);
-  hero.missilePorts=[];
+  hero.missilePorts=[];hero.falconWings=[];
   for(const s of [-1,1]){
-    const wing=new THREE.Group();wing.position.set(s*2.40,4.45,-1.64);wing.rotation.z=s*-.26;hero.bones.torso.add(wing);
+    const wing=new THREE.Group();wing.position.set(s*2.40,4.45,-1.64);wing.rotation.z=s*-.26;hero.bones.torso.add(wing);hero.falconWings.push(wing);
     add(shell([[-5.5,s*2.25,.4,.20,.43],[-4.6,s*1.75,.32,.45,.68],[-.9,s*.5,.15,.70,.84],[.3,0,.08,.70,.65]]),enamel);
     add(shell([[-4.7,s*1.68,.33,.13,.73],[-2.1,s*.92,.3,.26,.89],[-.38,s*.29,.2,.25,.91]]),teal);
+    add(shell([[-5.86,s*2.46,.44,.055,.13],[-5.44,s*2.21,.41,.22,.46],[-4.59,s*1.77,.33,.22,.43]]),gold);
+    for(let j=0;j<4;j++){
+      const x=s*(.92+j*.33),z=-1.55-j*.76;
+      add(shell([[z-.92,x+s*.29,.82,.17,.10],[z,x,.9,.20,.15],[z+.21,x-s*.09,.77,.17,.075]]),j===3?gold:steel);
+    }
     for(let j=0;j<3;j++){
       const px=(j-1)*.38;
       add(new THREE.CylinderGeometry(.19,.21,.37,10).rotateX(Math.PI/2).translate(px,.08,.4),steel);

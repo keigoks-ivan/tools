@@ -1371,6 +1371,7 @@ export class World {
       const az=Math.atan2(this.sunDir.z,this.sunDir.x),el=Math.max(Math.asin(this.sunDir.y),THREE.MathUtils.degToRad(32));
       this.lightDir.set(Math.cos(az)*Math.cos(el),Math.sin(el),Math.sin(az)*Math.cos(el));
     } else this.lightDir.copy(this.cityLightDir);
+    this.districtLight?.aim(this);
     this.skyDome.material.uniforms.sunDir.value.copy(this.lightDir);
     const bearing=skyBearing(this.lightDir,this.sunDir);
     this.skyDome.material.uniforms.skyRotation.value.setFromMatrix4(skyAlignment(this.lightDir,this.sunDir));
@@ -1384,6 +1385,7 @@ export class World {
     this.sun.intensity=profile==='landing'?3.15:F.mode?3.5:3.1;
     this.sun.color.setRGB(1,profile==='landing'?.94:F.mode?.91:.95,profile==='landing'?.87:F.mode?.79:.86);
     this.hemi.intensity=bay?.62:profile==='kl'?.86:profile==='hillside'?.74:profile==='landing'?.61:F.mode?.32:.46;
+    this.districtLight?.illuminate(this);
     const sc=this.sun.shadow.camera,extent=F.mode?190:180;
     sc.near=600;sc.far=1800;
     sc.left=sc.bottom=-extent;sc.right=sc.top=extent;sc.updateProjectionMatrix();
@@ -1399,6 +1401,7 @@ export class World {
     for (const R of this._enc?.values() || []) for (const b of R.boxes) this.addCollider(b);
     for (const b of this.blds) { for (const t of b.tr) this.addCollider(t); b.trIn = true; }
     if (F.mode) this.buildBattlefield(profile, layout);
+    this.districtLight?.prepare(this);
     // 演習場可在建場時另設日照角度。
     if (profile==='simulation') this.scene.environmentRotation.y=this.fieldBearing-skyBearing(this.lightDir,this.sunDir);
     this._indexTrample();
@@ -2158,6 +2161,7 @@ export class World {
   // 開始倒塌：先抖、微傾，再加速往下沉進自己的塵雲裡
   _fall(b) {
     const H = this.hooks || {};
+    this.districtLight?.invalidate();
     b.st = 1; b.t = 0; b.u = 0; b.hp = 0;
     b.dur = b.alley ? .35+b.alley.floors.length*.075+Math.sqrt(b.H/12) : 2.4+b.top/70;
     const a = Math.random() * Math.PI * 2;
@@ -2411,6 +2415,7 @@ export class World {
     if (!this.blds) return;
     for (const b of this.blds) {
       if (!b.dirty) continue;
+      this.districtLight?.invalidate();
       if(b.alley)resetAlleyFaces(b);
       for (const g of b.seg) { g.a.array.set(g.o, g.s * 3); g.a.addUpdateRange(g.s * 3, g.o.length); g.a.needsUpdate = true; }
       if (b.bl) this._burn(b, 0);
@@ -2766,6 +2771,7 @@ export class World {
   }
 
   update(dt) {
+    this.districtLight?.update(this);
     if(this.baySite)this.baySite.time.value+=dt;
     const d = this.dummy;
     for (let k = this.falling.length - 1; k >= 0; k--) {
