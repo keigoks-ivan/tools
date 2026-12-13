@@ -7,7 +7,7 @@ export const chapters={
   ...laterChapters,...finale
 };
 export const chapterName=n=>'第'+['','一','二','三','四','五','六'][n]+'章';
-const movies={3:'./assets/bread.mp4',4:'./assets/stroke.mp4'};
+const movies={3:'./assets/bread.mp4',4:'./assets/stroke.mp4',5:'./assets/keepers.mp4'};
 export const opening=r=>!r?'./assets/empty-market.mp4':movies[r.chapter]?movies[r.chapter]:
   r.origin==='stay'?'./assets/river-stay.mp4':'./assets/river-return.mp4';
 export function newChapter(number,previous){

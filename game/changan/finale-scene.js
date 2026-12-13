@@ -289,7 +289,303 @@ function gateRibbons(s,{point,birds}){
   s.solid(0,-49.374,3.92,.48,3.18);
 }
 
+// Six neighbours are seen only as shadows in the same bolt of silk.
+// Their differing head angles and grips keep the silhouettes legible when
+// the folds relax in succession. The stitched cuff belongs to Lu Qi.
+function wovenSilk(s){
+  const tex=paint(336,1408,c=>{
+    const glow=c.createRadialGradient(168,761,26,172,785,657);
+    for(const [u,k] of [[0,'#ffd883'],[.25,'#ff993e'],[.53,'#c73a1e'],[.83,'#871e14'],[1,'#501418']])
+      glow.addColorStop(u,k);
+    c.fillStyle=glow;c.fillRect(0,0,336,1408);
+    c.strokeStyle='#e99b4e';c.lineWidth=3;
+    for(const x of [9,19])c.strokeRect(x,30,336-2*x,1345);
+    for(let j=0;j<64;j++){
+      const y=59+j*21;
+      c.fillStyle='#f6c487a8';c.fillRect(25,y,4,8);c.fillRect(307,y,4,8);
+    }
+    for(const y of [168,340,1249]){
+      c.save();c.translate(168,y);
+      for(let k=0;k<8;k++){
+        c.rotate(PI/4);
+        c.stroke(new Path2D('M0 16Q50 56 0 75Q-50 56 0 16M-20 66Q0 91 20 66'));
+      }
+      c.restore();
+    }
+    for(let i=0;i<1408;i+=2){c.fillStyle=i%4?'#64121422':'#ffd79126';c.fillRect(0,i,336,1);}
+    for(let j=0;j<168;j++){
+      const x=2*j;c.fillStyle=j%3?'#fed57e11':'#37101029';c.fillRect(x,0,1,1408);
+    }
+    for(let j=0;j<3700;j++){
+      c.fillStyle=j%3?'#3c0d1141':'#ffc18333';c.fillRect(s.rng()*336,s.rng()*1408,.8,s.rng()*12);
+    }
+  });
+  tex.anisotropy=4;return tex;
+}
+
+function wovenShadow(index){
+  return paint(336,1408,c=>{
+    c.save();c.translate(168,920);
+    const tilt=[.089,-.185,.073,.177,-.096,-.054][index];
+    c.scale(index<3?1:-1,[1.06,.94,1.23,1.07,.914,1.044][index]);
+    c.transform(1,0,tilt*.43,1,0,0);
+    c.fillStyle='#340f19';c.strokeStyle='#421218';c.filter='blur(3px)';
+    c.beginPath();c.ellipse(-49,339,28,189,.072,0,tau);c.fill();
+    c.beginPath();c.ellipse(53,330,29,211,-.11,0,tau);c.fill();
+    c.fill(new Path2D('M-109 216 Q-87 89 -54 3 L-84 -143 Q-84 -166 -21 -187 L-18 -218 L26 -212 L29 -184 Q98 -158 81 -131 L54 -4 Q68 33 82 144 L104 193 Q24 247 -109 216'));
+    c.save();c.translate(0,-231);c.rotate(tilt);
+    c.fill(new Path2D('M-38 -17 Q-34 -61 0 -55 Q43 -57 44 -12 L41 2 L48 17 L42 20 Q40 51 24 51 Q-17 52 -31 20 Z'));
+    c.fill(new Path2D('M-36 -11 Q-66 -41 -30 -37 Q-61 -53 -19 -49 L3 -22 Q-55 9 -54 78 Q-73 53 -36 -11'));
+    c.restore();
+    c.lineWidth=47;c.lineCap='round';c.lineJoin='round';c.beginPath();
+    const hand=8+index%3*11;
+    c.moveTo(-56,-134);c.lineTo(-101,-66);c.lineTo(-22,-hand);
+    c.moveTo(60,-134);c.lineTo(91,-66);c.lineTo(147,-hand);
+    c.stroke();
+    c.filter='none';c.lineWidth=3;c.strokeStyle='#b8502b';
+    c.stroke(new Path2D('M-29 -184 Q7 -161 28 -184M-48 1Q0 11 45 3M-46 8Q0 18 47 10'));
+    if(index===2){
+      c.save();c.translate(-49,-53);c.rotate(-.53);
+      c.fillStyle='#c68648';c.fillRect(-11,-18,31,49);
+      c.strokeStyle='#592418';c.strokeRect(-6,-13,21,39);c.restore();
+    }
+    c.restore();
+  });
+}
+
+function sixFolds(s){
+  const {rod,box,metal,glow}=s;
+  const z=-49.516,silk=wovenSilk(s);
+  rod([-2.87,3.97,z],[2.87,3.97,z],.073,cedar);
+  for(const d of both){
+    box(d*2.721,2.042,z,.128,4.08,.121,dark);
+    for(const h of [.191,1.539,3.808,3.967])box(d*2.721,h,z,.193,.083,.179,bronze,metal);
+  }
+  for(let i=0;i<6;i++){
+    const x=(i-2.5)*.873;
+    const mat=new T.MeshStandardMaterial({map:silk,emissiveMap:silk,emissive:0xffc192,
+      side:T.DoubleSide,roughness:.63});
+    const panel=s.item(new T.PlaneGeometry(.883,3.569,26,40),mat,x,3.941,z);
+    panel.castShadow=false;
+    const shadow=s.item(panel.geometry,new T.MeshBasicMaterial({map:wovenShadow(i),transparent:true,
+      side:T.DoubleSide,depthWrite:false,forceSinglePass:true,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}),x,3.941,z);
+    shadow.visible=false;
+    const {uv,position:p}=panel.geometry.attributes;
+    const wake=glow(x,1.66,z+.27,1.6,0xffb655,.083);
+    const spark=glow(x,1.597,z+.37,.62,0xffd97b,.31);
+    for(let j=-1;j<=1;j++)s.loop(x+j*.261,3.948,z,.088,.011,gold,'x');
+    let open=0;
+    s.ticks.push((t,r)=>{
+      const fold=r.fold||0,next=fold===i;
+      const target=fold>i||r.chime?1:0;
+      open+=(target-open)*(s.fresh?1:.097);
+      const wind=sin(2.4*t+i);
+      const k=ease(open,0,1);
+      const amount=.33+.684*k;
+      shadow.visible=k>.449;
+      shadow.material.opacity=.93*ease(k,.448,.969);
+      const breath=.72+.18*cos(2.76*t+i*(1-k));
+      mat.emissiveIntensity=k*(r.chime?.59:.91)*breath+(1-k)*(next?.294+.107*wind:.086);
+      wake.material.opacity=.047+.041*wind+.117*k+.22*sin(PI*k);
+      spark.material.opacity=next?.39+.145*wind:.035+.54*sin(PI*k);
+      for(let j=0;j<p.count;j++){
+        const u=uv.getX(j)-.5,v=1-uv.getY(j),a=v*3.81;
+        const gather=ease(v,0,.26);
+        const width=1+(amount-1)*gather;
+        p.setXYZ(j,.886*u*width+.031*wind*v*v,
+          -3.615*v+.124*v*v*sin(7*u+2*v+t*.9+i)-.037*v*cos(u*4),
+          (.056+.139*(1-k))*sin(18.86*u-.58*cos(a+t)+.473*i)*gather+
+          v*.09*sin(a+2*t+i)+.112*k*ease(v,.285,.513)*ease(1-v,.19,.37));
+      }
+      p.needsUpdate=true;panel.geometry.computeVertexNormals();
+    });
+  }
+  s.solid(0,z,5.384,.46,4.1);
+}
+
+// The hanging metal disc and the market drum respond in different ways.
+// Both are props for the memory. Only one strike is still being held back.
+function percussion(s,{point},chapter){
+  const {group,metal,box,oval,rod,loop,mats}=s;
+  const z=-48.773,y=3.041;
+  const gong=group(0,y,z);
+  const turned=new T.LatheGeometry([[0,-.097],[.053,-.092],[.084,-.04],[.117,-.01],
+    [.234,-.002],[.313,-.016],[.341,-.044],[.349,-.056],[.358,-.056],[.358,.036],
+    [.335,.023],[.233,.02],[.104,.035],[.069,.088],[0,.118]].map(p=>new T.Vector2(...p)),60);
+  const bronzePlate=s.metal.clone();bronzePlate.color.setHex(0xd29b49);bronzePlate.roughness=.318;
+  s.item(turned.rotateX(PI/2),bronzePlate,0,0,0,gong);
+  for(const r of [.104,.119,.212,.319,.348])loop(0,0,.023,r,.005,gold,'z',gong);
+  for(let i=0;i<36;i++){
+    const a=tau*i/36;
+    oval(.294*cos(a),.294*sin(a),.033,.009,.009,.005,gold,metal,gong);
+  }
+  for(const d of both){
+    curve(s,[[d*.168,.285,0],[d*.191,.374,.014],[d*.277,.879,.011],[d*.411,1.139,0]],.017,0x78261b,gong);
+    loop(.166*d,.301,0,.031,.011,gold,'x',gong);
+  }
+  const cord=group(0,0,.139,gong);
+  for(const d of both){
+    curve(s,[[d*.349,.118,-.148],[d*.306,.103,-.031],[d*.157,.088,-.019],[d*.036,-.009,0]],.029,red,cord);
+    curve(s,[[0,0,0],[d*.059,-.039,.017],[d*.121,-.127,.04],[d*.103,-.148,.016],[.013*d,-.086,-.005],[0,.011,.011]],.019,0xd23c1d,cord);
+    curve(s,[[0,0,0],[d*.04,-.131,.013],[d*.008,-.239,.02],[d*.059,-.348,-.011],[d*.047,-.402,.003]],.016,red,cord);
+    for(let i=-3;i<=3;i++)
+      rod([.047*d,-.395,.003],[.059*d+i*.006,-.537,.022*sin(i*4)],.0056,red,mats.cloth,cord);
+    loop(.047*d,-.399,.003,.019,.005,gold,'y',cord);
+  }
+  oval(0,0,.007,.055,.046,.031,0xd53112,mats.cloth,cord);
+  const spark=s.glow(0,y,z+.264,1.28,0xffc363,.12);
+  const top=point(s,.27,y+.42,z+.66,0xffc979,2.51);
+  const waves=[0,.4,.8].map(()=>s.item(new T.TorusGeometry(.36,.004,5,76),
+    new T.MeshBasicMaterial({color:0xffda84,depthWrite:false,transparent:true,blending:T.AdditiveBlending}),0,y,z+.29));
+  let strike=null;
+  s.ticks.push((t,r)=>{
+    const sounding=chapter===5?r.chime:r.finale;
+    if(s.fresh||!sounding)strike=null;
+    if(sounding&&strike===null)strike=t;
+    const age=strike===null?4:t-strike;
+    const ring=Math.exp(-1.37*age);
+    top.intensity=.79+.067*sin(2.2*t)+2*ring;
+    gong.rotation.z=.036*sin(2*t)+.076*ring*sin(33*age);
+    gong.rotation.x=.186*ring*sin(27*age);
+    cord.rotation.z=.14*cos(3*t)+.18*ring*cos(22*age);
+    spark.material.opacity=.093+.44*ring;
+    for(let j=0;j<waves.length;j++){
+      const wave=(age-.215*j)*.96;
+      waves[j].visible=wave>0&&wave<1;
+      waves[j].scale.setScalar(1+2.46*wave);
+      waves[j].material.opacity=.41*sin(PI*wave)*(1-wave);
+    }
+    if(chapter===6){
+      const fall=ease(age,.044,1.69);
+      cord.position.y=sounding?-2.54*fall:0;
+      cord.position.z=.14+.56*sin(PI*fall);
+      cord.visible=!sounding||fall<.87;
+    }
+  });
+}
+
+function drum(s){
+  const {box,rod,loop,mats,metal,oval}=s;
+  const x=-3.34,z=-48.157,y=1.359;
+  for(const sign of both){
+    box(x+sign*.429,.074,z,.165,.148,1.085,dark);
+    for(const a of both)rod([x+.41*sign,.06,z+a*.394],[x+sign*.354,1.219,z-a*.244],.075,cedar);
+  }
+  box(x,.302,z,.945,.109,.097,cedar);
+  const shape=[[-.412,.407],[-.349,.424],[-.175,.473],[0,.487],[.175,.473],[.349,.424],[.412,.407]];
+  const redWood=mats.wood.clone();redWood.color.setHex(0xa5301c);
+  s.item(new T.LatheGeometry(shape.map(([h,r])=>new T.Vector2(r,h)),36).rotateX(PI/2),redWood,x,y,z);
+  for(const d of both){
+    loop(x,y,z+.396*d,.404,.021,bronze,'z');
+    loop(x,y,z+.289*d,.444,.012,gold,'z');
+    rod([x,y,z+.409*d],[x,y,z+.418*d],.399,0xebc78d,mats.plaster);
+    for(let i=0;i<31;i++){
+      const a=tau*i/31;
+      oval(x+.372*sin(a),y+.372*cos(a),z+.417*d,.013,.013,.008,bronze,metal);
+    }
+  }
+  const skin=paint(512,512,c=>{
+    const g=c.createRadialGradient(248,237,21,256,256,239);
+    g.addColorStop(0,'#bd8650');g.addColorStop(.53,'#f5d8a3');g.addColorStop(.84,'#dba772');g.addColorStop(1,'#aa7144');
+    c.fillStyle=g;c.fillRect(0,0,512,512);
+    c.strokeStyle='#8b451e';c.lineWidth=5;c.translate(256,256);
+    for(let i=0;i<36;i++){
+      c.rotate(tau/36);c.stroke(new Path2D('M-15 201L0 224 15 201'));
+    }
+    for(let k=0;k<18100;k++){
+      c.fillStyle=k%3?'#84471f38':'#fff7c549';
+      c.fillRect(512*s.rng()-256,512*s.rng()-256,1+2*s.rng(),1+2*s.rng());
+    }
+  });
+  s.item(new T.CircleGeometry(.362,64),new T.MeshStandardMaterial({map:skin,
+    emissive:0x735132,emissiveMap:skin,bumpMap:skin,bumpScale:.0009}),x,y,z+.424);
+  s.solid(x,z,1.087,1.044,1.91);
+}
+
+function threshold(s,{point,birds,oilFlame},chapter){
+  const {box,rod,oval,loop,mats,metal}=s;
+  const z=-48.836;
+  s.solid(0,z,1.94,.808,1.352);
+  // Four trestles, gilt corner bindings and a ledge for the two receipts.
+  for(const d of both){
+    box(.772*d,.065,z,.193,.133,.803,dark);
+    box(0,.613,z+d*.306,1.842,.182,.068,cedar);
+    box(0,.555,z+d*.348,1.836,.02,.023,bronze,metal);
+    for(const a of both){
+      const x=d*.785,u=z+.268*a;
+      box(x,.361,u,.132,.638,.127,cedar);
+      for(const y of [.147,.213,.497,.633])box(x,y,u,.147,.036,.144,bronze,metal);
+      rod([x,.393,u],[x-.196*d,.614,u],.034,dark);
+    }
+    box(.786*d,.289,z,.077,.077,.603,dark);
+  }
+  box(0,.701,z,1.973,.106,.781,dark);
+  box(0,.764,z,1.928,.026,.766,cedar);
+  box(0,.785,z,1.581,.018,.669,0x442126,mats.cloth);
+  for(const d of both){
+    box(.89*d,.762,z,.119,.042,.795,bronze,metal);
+    box(0,.692,z+.391*d,1.938,.014,.013,gold,metal);
+    for(let j=0;j<3;j++)oval(d*(.829+.054*j),.697,z+.4,.012,.013,.008,bronze,metal);
+  }
+  const mirror=bronzeMirror(s,birds);
+  mirror.position.set(0,1.047,z);mirror.rotation.x=-.417;
+  const beam=s.glow(0,1.083,z+.153,.836,0xf8b749);
+  for(const d of both){
+    rod([.128*d,.791,z-.14],[.106*d,.949,z+.109],.022,cedar);
+    rod([.138*d,.813,z+.104],[.121*d,1.124,z-.11],.021,bronze,metal);
+    oval(.106*d,.934,z+.118,.028,.036,.034,gold,metal);
+    const x=.734*d;
+    rod([x,.781,z],[x,.893,z],.046,bronze,metal);
+    for(const [y,r] of [[.796,.111],[.846,.063],[.878,.081],[.908,.109],[.946,.149]]){
+      loop(x,y,z,r,.009,gold);
+      oval(x,y,z,r,.019,r,bronze,metal);
+    }
+    for(let j=0;j<12;j++){
+      const a=tau*j/12;
+      oval(x+.126*sin(a),.942,z+.126*cos(a),.031,.025,.031,gold,metal);
+    }
+    oilFlame(s,x,.988,z);
+  }
+  const light=point(s,.08,1.564,z+.567,0xffcb73,3.48);
+  s.ticks.push((t,r)=>{
+    const bright=chapter===6||r.chime;
+    light.intensity=(bright?1.21:.732)+.061*sin(9*t);
+    beam.material.opacity=(bright?.27:.091)+.064*sin(4*t);
+  });
+  return {mirror,beam,z};
+}
+
+function evidenceTable(s,{slip,birds},z){
+  const leaf=slip(s,['領者滿','青絹一匹'],.18,.277,-.417,.923,z);
+  leaf.rotation.order='YXZ';leaf.rotation.set(-.738,.16,-.091);
+  const stand=s.group(-.417,.804,z-.044);
+  s.box(0,.086,.002,.191,.232,.024,cedar,s.mats.wood,.161,-.738,-.091,stand);
+  s.box(0,.012,.014,.213,.026,.234,dark,s.mats.wood,.16,0,0,stand);
+  const silk=birds('#164654','#e8bd60');
+  const cloth=s.item(new T.PlaneGeometry(.309,.453),new T.MeshStandardMaterial({map:silk,
+    emissive:0x506578,emissiveMap:silk,roughness:.64}),.422,.805,z);
+  cloth.rotation.set(-PI/2,.164,0,'YXZ');
+  const tally=slip(s,['阿滿','寄鏡'],.139,.212,.395,.81,z+.077);
+  tally.rotation.set(-PI/2,-.246,0,'YXZ');
+  const seal=s.glow(-.42,.91,z+.138,.52,0xffbf64,.16);
+  s.ticks.push((t,r)=>{
+    const show=!!r.openLedger;
+    stand.visible=leaf.visible=seal.visible=show&&r.found.includes(0);
+    cloth.visible=show&&(r.knocked||r.found.includes(1));
+    tally.visible=show&&r.found.includes(2);
+    seal.material.opacity=.14+.045*sin(4*t);
+  });
+}
+
 export function finaleScene(s,chapter,tools){
   receipt(s,tools.point);
-  rubbingWindow(s,tools);recorder(s,tools);gateRibbons(s,tools);
+  rubbingWindow(s,tools);
+  if(chapter===4){
+    recorder(s,tools);gateRibbons(s,tools);
+    return;
+  }
+  tools.evidence();
+  sixFolds(s);percussion(s,tools,chapter);drum(s);
+  const table=threshold(s,tools,chapter);
+  evidenceTable(s,tools,table.z);
 }

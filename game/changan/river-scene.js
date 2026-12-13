@@ -1377,7 +1377,8 @@ function silkWindow(s){
 const weather={
   2:[0x839aa4,.011,0xb8defc,2.04,0x9acce9,0x7b7770,1.56,0x94b8d4],
   3:[0x475e74,.015,0x94b4ed,.94,0x83a7e6,0x776069,1.28,0x486899],
-  4:[0x657085,.013,0xaccafa,1.65,0x81b1cf,0x907468,1.47,0x6a86a6]
+  4:[0x657085,.013,0xaccafa,1.65,0x81b1cf,0x907468,1.47,0x6a86a6],
+  5:[0xa66950,.012,0xffa258,2.27,0xdba48c,0x765560,1.63,0xcc876a]
 };
 
 export function riverScene(scene,world,mats){
@@ -1426,7 +1427,11 @@ export function riverScene(scene,world,mats){
           evening(s,world);wellPaper(s);bakery(s,world);silkWindow(s);localLights(s,scene);
         }else{
           s.sources=[];
-          finaleScene(s,chapter,{birds,waterDesk,point,slip});
+          const evidence=()=>{
+            bakery(s,world);
+            leads(s,birds('#123750','#edcc80'));
+          };
+          finaleScene(s,chapter,{birds,waterDesk,point,slip,oilFlame,evidence});
           localLights(s,scene);
         }
         s.finish();sets.set(chapter,s);

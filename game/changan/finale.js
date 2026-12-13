@@ -1,3 +1,4 @@
+import { investigate, riverPlaces, riverPanel } from './river.js';
 import { autograph } from './handwriting.js';
 
 const go=(command,label,extra='')=>'<button data-command="'+command+'"'+extra+'>'+label+'</button>';
@@ -317,4 +318,228 @@ export const finale={
 
 export function restoreFinale(r,value){
   readFourth(r,value);
+  if(r.chapter>=5)readFifth(r,value);
 }
+
+// 27–32 · Unfold the cloth, turn between the two echoes, then decide
+// which leads to follow. A visit to an old exhibit never restarts its scene.
+const threshold=[0,1.386,-46.48,0,.894,-48.922,35];
+const returns=[
+  {x:6.8,y:0,z:24.5,title:'隔板回敲',area:'餅鋪櫃底',hint:'回到餅家，蹲在木板旁，等他敲完三下。',checked:r=>r.knocked},
+  {...shop,title:'補上手書',hint:'帳簿還在老地方。取出袖裡的筆，到絹行補寫。',checked:r=>r.signed},
+  ...riverPlaces.slice(0,3).map((q,i)=>({...q,checked:r=>r.found.includes(i)}))
+].map(q=>({...q,enabled:r=>r.openLedger&&!r.done&&!r.finale&&!q.checked(r)}));
+const returnShots=[
+  [6.76,.91,24.55,8.19,.46,24.52,42],ledgerShot,
+  [-2.72,1.65,-18.54,-4.25,1.27,-19.39,42],
+  [23.51,7.14,-13.96,26.02,6.56,-13.8,45],
+  [12.2,1.33,6,12.72,.45,7.35,43]
+];
+const fifth=[{...north,title:'展開紅布',hint:'在北門下，沿紅布從左往右，一道一道揭開摺痕。',checked:r=>r.done,enabled:()=>true},...returns];
+const proof=r=>r.knocked&&r.signed&&r.found.length>=2;
+function startFifth(r){
+  Object.assign(r,{fold:0,drum:false,chime:false,openLedger:false,waiting:false,selected:0,done:false});
+}
+function atGate(r){
+  if(r.selected>0&&returns[r.selected-1]){
+    const q=returns[r.selected-1];
+    if(q.x===24.5)return {x:24.5,z:-7.3,y:.03,yaw:0};
+    return q.z===7.5?{x:12.8,y:.03,z:5.45,yaw:Math.PI}:{x:q.x-Math.sign(q.x)*2,y:.03,z:q.z,yaw:Math.sign(q.x)*Math.PI/2};
+  }
+  return {x:.1,y:.03,z:-42,yaw:0};
+}
+const historicalChime=()=>note('《唐六典》卷二十記載，兩京市場正午擊鼓聚眾，日落前七刻擊鉦散市，各三百聲。未時的鼓是劇中回聲。市署散市與宵禁、關城門分屬不同事情。'+
+  '<br><a href="https://zh.wikisource.org/wiki/唐六典_(四庫全書本)/卷20" target="_blank" rel="noopener">《唐六典》卷二十 · 兩京諸市署 ↗</a>');
+
+function unfold(r){
+  const objects=['小餅袋','半截紅線','一點燈油','一片碎瓦','一把麵粉','六隻手印'];
+  const fold=r.fold;
+  const cloth=objects.map((item,i)=>go('story-fold'+i,
+    '<span>'+(i<fold?item:i===fold?'揭開':'')+'</span>',(i===fold?'':' disabled')+
+    ' aria-label="第'+(i+1)+'摺，'+(i<fold?item:'掀開布面')+'" class="'+(i<fold?'revealed':'')+'"')).join('');
+  return {title:'一匹紅布',where:'北門　·　斜陽',
+    body:p(fold?'你把布角往旁邊移了一點。每道摺裡，都站起一個赤衣人。':'門前的紅布起了六道摺。第一道摺裡，有人把袖口翻了過來。')+
+      '<div class="creases">'+cloth+'</div>'+
+      trail((fold?'領頭人的袖子上，縫著一塊小小的餅袋。':'從左向右，逐一揭開布摺。')+'　'+fold+' / 6'),
+    paint:root=>control(root,'fold'+fold).focus({preventScroll:true}),sound:fold?'paper':null};
+}
+function turnMirror(root){
+  const c=root.querySelector('canvas').getContext('2d'),range=root.querySelector('input');
+  const button=control(root,'turn'),status=root.querySelector('output');
+  function update(){
+    const t=range.valueAsNumber/100;
+    c.fillStyle='#132729';c.fillRect(0,0,960,265);
+    for(const side of [-1,1]){
+      const x=480+side*320;
+      c.save();c.translate(x,133);
+      const active=t*side>0;
+      c.strokeStyle=active?'#fdd799':'#938269';c.lineWidth=4;
+      c.fillStyle=side<0?'#76372d':'#8d6b39';
+      if(active){c.shadowColor='#ffe081';c.shadowBlur=18;}
+      for(const radius of [69,56,side<0?51:17]){
+        c.beginPath();c.arc(0,0,radius,0,tau);c.fill();c.stroke();
+      }
+      c.shadowBlur=0;
+      for(let j=0;j<5;j++){
+        const radius=(j+1)*30;
+        c.beginPath();c.arc(-side*69,0,radius,side<0?-.6:Math.PI-.6,side<0?.6:Math.PI+.6);
+        c.lineWidth=active?2+Math.abs(t)*3:1;c.stroke();
+      }
+      c.restore();
+    }
+    c.save();c.translate(480,134);c.rotate(t*1.13);
+    c.strokeStyle='#f5d592';c.lineWidth=8;
+    c.fillStyle='#726343';c.beginPath();c.ellipse(0,0,88,31,0,0,tau);c.fill();c.stroke();
+    c.fillStyle='#ffe1a2';c.beginPath();c.moveTo(0,-89);c.lineTo(-10,-21);c.lineTo(10,-21);c.fill();c.restore();
+    const tuned=Math.abs(t)>.72;
+    button.disabled=!tuned;
+    button.dataset.command='story-'+(tuned?t<0?'drum':'chime':'turn');
+    button.textContent=tuned?t<0?'把鏡面轉向鼓聲':'把鏡背轉向鉦聲':'循聲轉鏡';
+    status.textContent=tuned?t<0?'低鼓。餅爐裡的火又旺了。':'清鉦。指尖貼著門，門板在顫。':'移動下方的鏡鈕，向左循低鼓，向右追清鉦。';
+  }
+  range.oninput=update;update();
+}
+function father(){
+  return {title:'六個守門人',where:'北門　·　斜陽',sound:'witness',
+    body:say('陸七','那天我拉住鏡框，五個街坊上來幫忙。一匹紅布纏了六雙手。人進去了，這六道影子倒還能在外頭走。')+
+      say('阿綾','阿爹。')+say('陸七','綾兒，你先別替他說話。沈家郎君，鏡子要你答一聲，昨兒的帳，今天認不認？')+
+      art('左邊是低鼓，右邊是清鉦',265)+'<input type="range" min="-100" max="100" value="0" aria-label="朝左轉向鼓聲，朝右轉向鉦聲">'+progress,
+    paint:turnMirror,actions:step('turn','循聲轉鏡')};
+}
+function gate(r,action){
+  if(r.fold<6){
+    if(action==='fold'+r.fold)r.fold++;
+    if(r.fold<6)return unfold(r);
+  }
+  if(!r.chime){
+    if(action==='drum')r.drum=true;
+    if(action==='chime')r.chime=true;
+    if(!r.chime){
+      if(!r.drum)return father();
+      return {title:'日頭又高了',where:'東北十字街　·　舊回聲',shot:[6.94,1.98,24.56,8.245,1,24.52,41],
+        body:p('同一張餅又冒起熱氣。低頭一看，方才掉在地上的餅屑都回到了餅邊。')+
+          say('陸七','我每回都聽這一通。鼓把人喊來。再聽一百遍，也送不了一個人回家。')+
+          p('你一摸衣袖，筆還在，行記也還在。紅影伸手扶了你一把。')+historicalChime(),
+        actions:step('chime','等鼓聲過去，循鉦聲回去'),sound:'drum'};
+    }
+  }
+  if(action==='account')r.openLedger=true;
+  if(!r.openLedger)return {title:'還差一聲',where:'北門　·　散市前',sound:'gong',
+    body:p('金屬的顫音沿門板傳到手心。第二百九十九聲散盡，四周只剩兩個人的呼吸。最後一下被紅布裹住。')+
+      say('陸七','你帶鏡走，這一市就永遠停在這兒。你替我們留下，孩子們都能回家。這條街，往後只剩你一個。')+
+      say('沈硯','若讓原先寄鏡的人來領呢？')+
+      say('陸七','得有人認下錯帳，還要有兩頭對得上的憑據。最難的是讓他自己伸手。昨天他朝你伸了那麼久。')+
+      say('陸七','我不敢拿他們的命再押一回。寫你自己的名吧。求你了。')+historicalChime(),
+    actions:step('account','趁還有時間，攤開證物')};
+  if(action==='place'){r.done=true;r.selected=0;}
+  return r.done?fifthEnd(r):dossier(r);
+}
+
+function dossier(r){
+  let body='';
+  const evidence=['車單上，阿滿的名字排在你前面。','簷下的描樣保留了雙鸞，還有孩子的指印。','溝裡的木牌寫著阿滿寄鏡待補。'];
+  body+=r.found.map(i=>p('<b>'+riverPlaces[i].area+'</b>　'+evidence[i])).join('');
+  body+=say('沈硯',r.found.length>=2?'兩處都對得上。阿滿才是原先的領鏡人，我只能代他保管。':'手上只有一件憑據。再找一件對得上的，就能證明鏡子是誰的。');
+  body+=p(r.knocked?'那半片藍絹在掌心一緊。另一半還在阿滿手裡。':'餅鋪的櫃板後響了三下。這回，他等著。')+
+    p(r.signed?'昨日的取鏡人已經認了錯帳。':'還有一行字，阿綾等你親手寫。');
+  const list=returns.flatMap((q,k)=>q.enabled(r)?[pin(k+1,'<span>'+q.area+'</span>'+q.title)]:[]);
+  if(list.length)body+='<div class="choices">'+list.join('')+'</div>';
+  body+=trail(proof(r)?'兩路物證、藍絹和手書都在。可以請阿滿來領鏡了。':
+    '物證 '+r.found.length+' / 2　·　'+(r.knocked?'已回敲':'未回敲')+'　·　'+(r.signed?'已認帳':'未認帳')+'。此刻也可以先放鏡，解開紅布前都能回頭。');
+  return {title:'把帳攤開',where:'西市　·　北門內',body,shot:threshold,
+    actions:(r.chapter===5?step('place','把銅鏡放到門檻上'):step('resolve','回到門檻'))+
+      (list.length?go('map','輿圖 · 就近落腳'):'')};
+}
+
+function returnToBread(r,action){
+  const where='餅鋪　·　他還沒睡';
+  if(action==='knock')r.waiting=true;
+  if(!r.waiting)return {title:'他還沒睡',where,sound:'knock3',
+    body:p('你坐在地上，背靠櫃板，和另一頭的人一樣高。')+
+      '<div class="ash-knocks"><span aria-hidden="true"><i></i><i></i><i></i></span>木板後，三下。</div>',
+    actions:step('knock','輕輕回他一下')};
+  if(action==='silk'){
+    r.waiting=false;r.knocked=true;r.bread=3;r.selected=0;
+    return {title:'藍絹的另一頭',where,sound:'loom',
+      body:p('你沒拉。直到那一頭輕輕扯了一下，才把領憑接到掌心。')+
+        p('阿滿的小指頭在木縫裡停了一會兒，慢慢縮了回去。'),actions:pin(0,'帶著領憑回北門')};
+  }
+  return {title:'等他鬆手',where,sound:action?'knock1':null,
+    body:say('阿滿','你剛才掀得太快啦。我餅都掉了。')+say('沈硯','對不住。這回我等你。')+
+      art('藍絹慢慢從櫃板下伸出',224)+'<input type="range" value="0" aria-label="等他將藍絹慢慢遞過來">'+progress,
+    paint:root=>pull(root,'silk',(c,v)=>{
+      c.fillStyle='#44210f';c.fillRect(0,0,960,224);
+      for(let i=0;i<970;i++){
+        c.fillStyle=i%2?'#c6833b33':'#2d190b77';
+        c.fillRect(0,(i*73)%223,(i*37)%900,1);
+      }
+      c.fillStyle='#120b06';c.fillRect(0,85,960,20);
+      c.save();c.translate(480,92);c.scale(1,.15+v);
+      c.fillStyle='#2a666b';c.fillRect(-161,0,322,96);
+      c.strokeStyle='#e5be6b';c.lineWidth=3;c.strokeRect(-149,1,298,88);
+      c.fillStyle='#eee2b2';c.font='64px Clerk,serif';c.fillText('滿',-31,66);c.restore();
+      return v===1?'線頭一動。他鬆手了。':'慢慢推進，等他遞出來。';
+    }),actions:step('silk','接住藍絹')};
+}
+function returnToShop(r,action){
+  const where='絹行　·　櫃前';
+  if(action!=='ink')return {title:'留著給他改',where,...sign(),actions:step('ink','等阿綾按下手印')};
+  r.signed=true;r.selected=0;
+  return {title:'留著給他改',where,sound:'witness',body:say('阿綾','硯字底下，多了一點。')+
+    say('沈硯','留著吧。有個人看見會替我改。')+p('阿綾把帳簿推回來。這一次，紙上也有她的手印。'),
+    actions:pin(0,'帶著手書回北門')};
+}
+function revisit(r,i,action){
+  if(i===1)return returnToBread(r,action);
+  if(i===2)return returnToShop(r,action);
+  const j=i-3;
+  let wrong=false,stage='';
+  if(action==='back')stage='back';
+  if(/^turn[0-3]$/.test(action))stage=action.slice(4);
+  if(action.startsWith('solve')){
+    const answer=action.slice(5);
+    wrong=!investigate(r,j,answer);
+    if(!wrong)r.selected=0;
+    else if(j===2&&/^[0-3]$/.test(answer))stage=answer;
+  }
+  const page=riverPanel(r,j,stage,wrong);
+  if(r.found.includes(j)){
+    page.actions=pin(0,'帶著物證回北門');page.sound='echo';
+  }else page.sound=wrong?'page':action?'drop':null;
+  return page;
+}
+function gateLog(r){
+  return {title:'沈硯行記',where:'北門　·　斜陽',
+    body:p(r.signed?'帳上有我親手認下的一筆。':'阿綾把筆推還給我。它還在袖子裡。')+
+      p(r.knocked?'我手裡的半截絹，另一頭還在孩子手裡。':'餅鋪的櫃板後，還欠阿滿一聲。')+
+      trail(r.chime?'還差最後一聲。靠近北門聽陸七把話說完。':r.drum?'鼓聲讓所有人又回到原地。回北門找陸七。':'北門有一匹紅布。捏住布角的人，袖口上縫著一隻餅袋。'),
+    actions:hint(fifth,0)};
+}
+function fifthEnd(r){
+  return {title:'門檻上',where:'北門　·　第五章終',shot:threshold,
+    body:p('銅鏡碰上門檻，發出很輕的一聲。陸七把紅布的末端交給你。')+
+      (proof(r)?p('門縫底下，藍絹的另一半探出個角。'):p('還來得及。你沒鬆手，誰也沒有催。'))};
+}
+function fifthPanel(r,view,action=''){
+  if(r.done)return wrap(fifthEnd(r));
+  if(view===0)return wrap(gate(r,action));
+  if(Number.isInteger(view)&&fifth[view]?.enabled(r))return wrap(revisit(r,view,action));
+  if(r.openLedger){
+    const page=dossier(r);
+    page.actions=pin(0,'回門檻放鏡');
+    return wrap(page);
+  }
+  return wrap(gateLog(r));
+}
+function readFifth(r,v){
+  startFifth(r);
+  if(Number.isInteger(v.fold))r.fold=Math.max(0,Math.min(6,v.fold));
+  r.drum=r.fold===6&&v.drum===true;
+  r.chime=r.fold===6&&v.chime===true;
+  r.openLedger=r.chime&&v.openLedger===true;
+  r.waiting=r.openLedger&&!r.knocked&&v.waiting===true;
+  r.done=r.openLedger&&(r.chapter>5||v.done===true);
+  if(!r.done&&Number.isInteger(v.selected)&&fifth[v.selected]?.enabled(r))r.selected=v.selected;
+}
+finale[5]={title:'六個守門人',points:fifth,init:startFifth,panel:fifthPanel,
+  spawn:atGate,shots:[[0,1.47,-43.37,0,1.784,-49.21,47],...returnShots]};

@@ -23,3 +23,18 @@
  .last-art,.scraps{animation:leafTurn .38s ease-out}
  .scraps button{transition:transform .23s}
 }
+/* Six woven folds of a single cloth. */
+.creases{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));margin:1.4em 0;box-shadow:0 .35em 1.3em #0903007a}
+#book .creases button{
+  display:grid;place-content:center;position:relative;min-height:9em;font-weight:bold;
+  background:repeating-linear-gradient(10deg,#310e0b44 0 1px,transparent 1px 3px),linear-gradient(87deg,#310f0d,#84291b 37%,#af4132 65%,#53120f);
+  color:#f5c88b;border:0;text-shadow:0 1px 2px #320701;padding:0;
+}
+#book .creases button:after,#book .creases button:before{content:"";position:absolute;top:5%;left:0;right:0;border-top:3px double #ffcd6f87}
+#book .creases button:after{top:auto;bottom:5%}
+#book .creases span{writing-mode:vertical-rl;letter-spacing:.15em}
+#book .creases button:not(:disabled){outline:2px solid #ffdc9b;z-index:1;transform:translateY(-.3em);color:#ffedba;box-shadow:0 0 1.4em #e5945d66}
+#book .creases .revealed{color:#f6deb1;background:repeating-linear-gradient(176deg,#2513011a 0 1px,transparent 1px 2px),linear-gradient(105deg,#93331e,#763021)}
+@media(prefers-reduced-motion:no-preference){
+ #book .creases button:not(:disabled){animation:leafTurn .32s ease-out}
+}
