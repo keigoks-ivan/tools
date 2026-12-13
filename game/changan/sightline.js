@@ -15,6 +15,10 @@ export function sightline({hud,book,pages,display,sound,state:s,visitPool,canVis
   };
   const lens=add('nearLens'),focus=add('inspectZoom','button'),cue=add('redEcho','button');
   const ring=add('mirrorRing'),voice=add('echoWords'),errand=add('sideStreet','button');
+  const rally=add('rally'),last=add('lastEcho');
+  rally.hidden=last.hidden=true;
+  rally.innerHTML='<small></small><b></b><span></span>';
+  last.innerHTML='<b></b><small>點一下略過</small>';
   const saveKey='changan.bowls.v1';
   let saved=false;
   try{saved=localStorage.getItem(saveKey)==='1';}catch{}
@@ -31,7 +35,10 @@ export function sightline({hud,book,pages,display,sound,state:s,visitPool,canVis
     });
   };
   errand.onclick=()=>{if(offer==='cake')visitPool();else if(offer)listen();};
-  focus.onpointerdown=e=>{focus.setPointerCapture(e.pointerId);held=true;};
+  focus.onpointerdown=e=>{
+    if(s.battle.active)return;
+    focus.setPointerCapture(e.pointerId);held=true;
+  };
   focus.onlostpointercapture=focus.onpointerup=focus.onpointercancel=()=>{held=false;};
   focus.oncontextmenu=e=>e.preventDefault();
   // Tilt the glint towards the source of the sound, including off-screen.
@@ -65,7 +72,7 @@ export function sightline({hud,book,pages,display,sound,state:s,visitPool,canVis
     if(tap)tap.textContent=ready?'照':'絕';
   }
   function step(dt,yaw,keyHeld){
-    const looking=(held||keyHeld)&&!s.holding&&!s.dead&&s.action!=='climb'&&!s.threat&&!s.window;
+    const looking=!s.battle.active&&(held||keyHeld)&&!s.holding&&!s.dead&&s.action!=='climb'&&!s.threat&&!s.window;
     zoom+=((looking?1:0)-zoom)*(clearView()?1:1-Math.exp(-dt*11));
     eye=yaw;
     lens.hidden=!looking;
@@ -90,6 +97,26 @@ export function sightline({hud,book,pages,display,sound,state:s,visitPool,canVis
     errand.hidden=!offer;
     if(offer)errand.textContent=(offer==='cake'?'小海池 · 擲瓦贏餅':saved?'再敲一曲':'隔牆的碗聲')+(small?'':'　B');
     showThreat(yaw,act);
+    const b=s.battle,final=b.finish;
+    hud.classList.toggle('inBattle',b.active);
+    hud.classList.toggle('ending',!!final);
+    const title=b.active?(small?'換人':'換人  Tab'):'細看';
+    if(title!==focus.textContent){
+      focus.textContent=title;
+      focus.title=b.active?'切換對手':'按住 V、右鍵或這裡細看';
+      focus.onclick=b.active?()=>act('Tab'):null;
+    }
+    rally.hidden=!b.active||!!final;
+    if(!rally.hidden){
+      rally.firstElementChild.textContent=b.count+' 道赤影';
+      rally.children[1].textContent=b.hits?b.hits+' 連擊':'';
+      rally.lastElementChild.textContent=b.subtitleTime>0?b.subtitle:s.window>0&&s.mode==='blade'?(small?'斬 · 反擊':'J · 回身反擊'):s.qi>=100?'鏡光已滿':'';
+    }
+    last.hidden=!final;
+    if(final){
+      last.firstElementChild.textContent=final.mirror?'照見':'散影';
+      last.style.setProperty('--reveal',String(Math.min(1,final.age*4,(final.duration-final.age)*4)));
+    }
     haveMark=zoom>.25&&station>=0;
     if(haveMark)lens.dataset.name=stops[station].title;
     else lens.dataset.name='';

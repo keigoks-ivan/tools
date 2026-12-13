@@ -543,13 +543,19 @@ export function createActor(T, mats, variant=0) {
   const skeleton = new T.Skeleton(bones);
   const costume=[];
   for (const {geometry,material,sleeves} of cache.get(id)) {
-    const m = new T.SkinnedMesh(geometry,material);
+    const fabric=variant>=2&&material.name==='Changan silk'?material.clone():material;
+    if(fabric!==material){
+      fabric.onBeforeCompile=material.onBeforeCompile;
+      fabric.color.setHex(variant===2?0xb09276:0xf8b985);
+      if(variant===3)fabric.emissive.setHex(0x341205);
+    }
+    const m = new T.SkinnedMesh(geometry,fabric);
     m.bind(skeleton);
     m.castShadow = m.receiveShadow = true;
     if(!sleeves)costume.push(m);
     root.add(m);
   }
-  if (!hero) root.scale.setScalar(.988);
+  if (!hero) root.scale.setScalar(variant===2?1.035:variant===3?.937:.988);
   function mount(parent,x,y,z) {
     const g = new T.Group();
     g.position.set(x,y,z);
@@ -877,7 +883,7 @@ export function createActor(T, mats, variant=0) {
     guideArm(0,palmPoint,rise,palmPose);
   }
 
-  let spin=1,orient=1,lead=1;
+  let spin=1,orient=1,lead=1,alert=0;
   function update(t,speed=0,move='idle',skillProgress=0,form='blade',combo=1,state=null) {
     const cut=last===null || t<last || t-last>.3;
     const dt=cut ? 1/60 : min(.1,t-last);
@@ -949,9 +955,11 @@ export function createActor(T, mats, variant=0) {
     const sweep=heave*sign*(2*ease((p-beat+.257)/.45)-1);
     const trail=heave*sign*(2*ease((p-beat+.181)/.45)-1);
     const dip=whirl&&slice&&!hero ? .092*window(.46,.66,.716,1):0;
-    const brace=wash+cast+.7*flash+(cutIndex ? 1:0);
+    alert=mix(alert,state?.alert&&!carry&&!charging&&(walk||move==='idle') ? 1:0,damp(17));
+    const poised=alert*(1-.43*gait);
+    const brace=wash+cast+.7*flash+(cutIndex ? 1:0)+.7*poised;
     const tuck=.084*land+.044*abs(start)+.056*abs(turn)*still;
-    const tilt=.12*start+.23*reach+.68*vault+.57*dodge-.33*recoil-.14*flinch;
+    const tilt=.085*poised+.12*start+.23*reach+.68*vault+.57*dodge-.33*recoil-.14*flinch;
     const sideLoad=idle.shift[0]+.013*drift;
     const pivot=abs(turn)*still;
     const sidestep=sin(t*13);
@@ -1018,6 +1026,9 @@ export function createActor(T, mats, variant=0) {
         az+=.59*trail-.32*heave;
         elbow-=.75*heave-.46*wash*ease((p-.19)/.29);
       }
+      const guard=poised*(1+.06*breath);
+      ax-=guard*(i===1?.62:.31);az+=s*.19*guard;
+      elbow-=guard*(i===1?.88:1.22);
       ax+=(.68*s-.06)*dodge-1.98*gather-.58*flash+.45*recoil;
       az+=s*(.25*dodge+.17*gather+.90*flash+.57*recoil+.59*fall+.31*flinch);
       elbow-=.62*dodge+.25*gather+.41*recoil+.51*flinch;

@@ -182,3 +182,40 @@ test('dodge out of time does not read a memory, and missed windows close',()=>{
   assert.equal(s.memories.size,0);
   assert.equal(s.reflection,null);
 });
+
+test('a street trial enters with two echoes and a double, cycles focus and returns to first person',()=>{
+  const {game,tick,s,count,press}=play();
+  game.trial();tick(3);
+  assert.equal(s.battle.active,true);
+  assert.equal(s.battle.count,3);
+  assert.ok(s.qi<30);
+  const initial=s.battle.target;
+  press('Tab');tick();
+  assert.notEqual(initial,s.battle.target);
+  for(let i=0;i<450&&!s.battle.finish;i++){
+    if(s.threat)press('KeyK');
+    if(i%10===0)press('KeyJ');
+    tick();
+  }
+  assert.ok(s.battle.finish);
+  assert.equal(count('closeup'),1);
+  assert.equal(s.defeated,2);
+  assert.equal(s.found.size,0);
+  tick(121);
+  assert.equal(s.battle.active,false);
+  assert.equal(s.trialTime,1);
+  assert.ok(s.echoes.every(e=>!e.actor.root.visible));
+  game.reset();
+  assert.equal(s.trial,false);
+  assert.equal(s.battle.target,null);
+});
+
+test('breaking away ends the street fight without counting a victory',()=>{
+  const {game,tick,s}=play();
+  game.trial();tick(4);
+  s.p.set(0,.03,45);tick(56);
+  assert.equal(s.trialTime,2);
+  assert.equal(s.battle.active,false);
+  assert.equal(s.defeated,0);
+  assert.equal(s.battle.finish,null);
+});

@@ -7,6 +7,8 @@ import { cinema, prologue, prologueSeconds, encounters, encounterSeconds, entryY
 import { createStudio } from './studio.js';
 import { soundtrack } from './sound.js';
 import { stickPace } from './stride.js';
+import { fightCamera } from './fight-camera.js';
+import { paperEcho } from './paper-echo.js';
 import { fair, bestToss } from './fair.js';
 import { sightline } from './sightline.js';
 import { bindInspection } from './inspection.js';
@@ -168,7 +170,7 @@ function launchChapter(number,previous){
   remember(r);start(true,false,r);
 }
 function titleScreen(){
-  mode('cover');scenery?.visible(false);s.river=null;s.study=false;
+  paper(null,0,worldTime());mode('cover');scenery?.visible(false);s.river=null;s.study=false;
   audio?.silence();previewButton();showContinue();
 }
 function storyPanel(view,action=''){
@@ -230,6 +232,10 @@ function chapterList(){
 }
 function read(i){
   if(s.river&&!s.dead){sound('paper');storyPanel(i);return;}
+  if(s.trial&&s.dead){
+    display(heading('鏡光散盡','西市試戰')+'<p>赤影腳下出現紅圈時可以閃避。閃過後，回身反擊或照影都能解圍。</p>'+
+      button('再戰一次','trial')+button('返回封面','cover'),true);return;
+  }
   if(i===4){
     display(heading('時辰重置','鏡中人已攔下你')+'<p>鼓聲再度響起。你回到方才走過的那條街。</p>'+button('重返西市','revive')+button('重新開始','reset'),true);return;
   }
@@ -241,7 +247,7 @@ function showClue(i){
   track=-1;
   const next=gate?'':clues[s.selected].title;
   const hint=gate?'':s.found.size===3?'三道回聲已齊。往北門去，看看鏡子裡還剩下什麼。':
-    '赤衣人來了。紅光亮時閃避，再趁金圈還在時照影。也能翻上屋簷甩開他們。';
+    '赤影靠近時，視角會退到身後。閃開紅光後，可以回身反擊，也能用銅鏡聽見他的記憶。想避戰就跑上屋簷。';
   chapter(q.view,'第一章　空市　／　'+q.area,q.title,q.text,
     (gate?'':'<p class="trail">回聲 '+s.found.size+' / 3　·　'+hint+'</p>')+
     '<details><summary>'+(i===0?'比對筆跡與釋文':'史實與虛構')+'</summary><p class="boundary">'+q.record+'</p></details>',
@@ -280,7 +286,7 @@ pages.oninput=e=>{
 pages.onchange=e=>{if(e.target.id==='effectLevel')sound('open');};
 let activity;
 function canVisitPool(){
-  return active==='play'&&!s.dead&&!s.holding&&!s.window&&!s.threat&&!s.danger&&
+  return active==='play'&&!s.battle.active&&!s.trial&&!s.dead&&!s.holding&&!s.window&&!s.threat&&!s.danger&&
     !(s.lead&&dist(s.lead.p,p)<9)&&s.action!=='climb'&&s.action!=='jump';
 }
 function visitPool(){
@@ -289,7 +295,7 @@ function visitPool(){
   const previous=s.echoes.filter(e=>e.actor.root.visible);
   for(const e of previous)e.actor.root.visible=false;
   s.hero.root.visible=false;
-  scenery.visible(false);
+  paper(null,0,worldTime());scenery.visible(false);
   mode('fair');
   activity??=fair(scene,mats,sound,finishPool);
   pausedEchoes=previous;
@@ -305,6 +311,7 @@ function finishPool(prize){
   noticeTime=0;
 }
 function overlay(section){
+  if(s.trial&&active==='play')section='guide';
   sound('open');
   if(section==='journal'||(s.study&&section==='log')){
     if(!book.open)selection=track>=0?track:viewGuide.near()>=0?viewGuide.near():Math.max(0,notes.next());
@@ -315,9 +322,10 @@ function overlay(section){
     display(heading('行旅指南','長安逆旅　／　'+chapterName(s.river?.chapter||1))+
       '<div class="mix">'+slider('musicLevel','音樂',musicLevel)+slider('effectLevel','音效',effectLevel)+
       button(muted?'開啟聲音':'關閉聲音','mute')+'</div>'+
-      (s.river?'<p>跟隨金色標記，抵達後按 E 或點選調查。輿圖可改換路線，行記可重讀線索。每次查驗後，進度會儲存在此瀏覽器。</p>':
+      (s.trial&&active==='play'?button('重試街戰','trial'):s.river?'<p>跟隨金色標記，抵達後按 E 或點選調查。輿圖可改換路線，行記可重讀線索。每次查驗後，進度會儲存在此瀏覽器。</p>':
         '<p>你是文物修復師沈硯。尋訪絹行、井欄和屋脊，三處不分先後。靠近金色標記按 E，調查後才會驚動赤衣人。</p>')+
-      '<p><b>照影</b>　紅光會指出赤衣人來向。亮起時按 K 或點「閃」，在金圈散去前按 R 或點「照」，可聽見他的記憶。也能直接跑開。</p>'+
+      '<p><b>街戰</b>　赤影近身時鏡頭自動退到身後，遠離或登高就回到第一人稱。金紋圈住目前的對手，按 Tab 或點「換人」切換。紙影是分身，身帶金符的赤影多一層鏡印。</p>'+
+      '<p><b>反擊與照影</b>　對手腳下泛紅時按 K 或點「閃」。閃過後按 J 回身破影，或按 R 照出記憶。連段和閃避都能積攢鏡光，收尾特寫可以略過。</p>'+
       '<p><b>細看</b>　按住右鍵、V 或畫面上的「細看」，轉向物件看清紋理。東大街北段陶鋪有碗聲，靠近按 B 或點提示回應。</p>'+
       (canVisitPool()?button('入鏡遊玩 · 小海池擲瓦','fair'):'')+
       '<p><b>擲瓦贏餅</b>　到餅鋪旁按 B，或在遊玩時由這裡入鏡。按住亮幡或空白鍵，金圈合攏時放開。三幡皆中，回滿體力與鏡光。</p>'+
@@ -328,7 +336,7 @@ function overlay(section){
       '<p><b>金烏弓</b>　按 Q 或點「金烏弓」切換。按住 J 或滑鼠左鍵拉弓，放開射箭。圓環蓄滿後命中可額外回復鏡光。輕點可速射。按 Q 切回月魄刃。</p>'+
       '<p><b>觸控</b>　左側搖桿輕推走路、推到底奔跑，右側滑動鏡頭。點「弓」後按住「拉弓」，拖曳可轉向，放開射箭。點「刃」切回近戰。西市導覽不會出現追兵，可從見聞錄開始劇情探索。</p>'+
       button(active==='play'?'繼續行旅':'返回','resume')+
-      (active==='play'?button(s.river?'回到落腳處':'回到街口','rescue')+button(s.river?'重看本章片頭':'重看序章','restart')+
+      (active==='play'&&s.trial?button('返回封面','cover'):active==='play'?button(s.river?'回到落腳處':'回到街口','rescue')+button(s.river?'重看本章片頭':'重看序章','restart')+
         button('返回封面','cover'):'')+(journal.latest?button('選擇章回','chapterList'):'')+archive);
   }
   if(section==='map')showMap(pages,display,{world,s,yaw,track,notes,clues},travel);
@@ -377,6 +385,7 @@ document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>overlay(b.data
 pages.onclick=e=>{
   const id=e.target.closest('button')?.dataset.command;
   if(!id)return;
+  if(id==='trial'){book.close();trial();return;}
   if(id==='cover'){book.close();titleScreen();return;}
   if(id==='fair'){visitPool();return;}
   if(id==='chapterList'){chapterList();return;}
@@ -421,14 +430,22 @@ pages.onclick=e=>{
         button('回到空市自由探索','resume')+button('重玩本章','reset'));return;
   }
   book.close();
+  if(id==='revive'&&s.trial){trial();return;}
   if(id==='revive'||id==='rescue'){game.recover();resetCamera();notify(s.river?'已回到落腳處':'已回到街口');}
   if(id==='restart')start(true,false,s.river);
   if(id==='reset')start(true);
 };
+function trial(){
+  start(false);
+  game.trial();yaw=pitch=0;followY=p.y;
+  noticeTime=0;
+}
 function resetCamera(){
+  rig.reset();
   yaw=s.river?chapters[s.river.chapter].spawn(s.river).yaw:entryYaw(camera.aspect);pitch=.065;zoom=focusBlend=0;followY=p.y;
 }
 function start(withMovie,study=false,r=null){
+  paper(null,0,worldTime());rig.reset();
   enableAudio();preview=false;audio?.silence();
   scenery??=riverScene(scene,world,mats);
   scenery.visible(false);
@@ -538,6 +555,9 @@ function command(code,source=null){
   if(book.open)return;
   if(active==='film'){if(code==='Escape'||code==='Space'||code==='Enter'||code==='KeyE')endFilm();return;}
   if(active!=='play'){if(code==='Enter'&&!$('start').disabled)start(true);return;}
+  if(s.battle.finish){
+    game.command(code==='KeyE'||code==='Enter'?'Space':code,yaw);return;
+  }
   const guidedAction=viewGuide.action(code);
   if(guidedAction){if(guidedAction==='observe')observe();return;}
   if(code==='KeyH'){overlay('journal');return;}
@@ -561,7 +581,8 @@ window.addEventListener('keydown',e=>{
   if(active==='film'){
     if((e.code==='Space'||e.code==='Enter')&&e.target.closest?.('#filmControls button'))return;
   }else if((active==='cover'||e.code==='Enter')&&e.target.closest?.('button,a'))return;
-  if(e.code==='Escape'||e.code==='Space'||e.code==='Enter'||e.code.startsWith('Arrow'))e.preventDefault();
+  if(e.code==='Escape'||e.code==='Space'||e.code==='Enter'||e.code.startsWith('Arrow')||
+     (e.code==='Tab'&&s.battle.active))e.preventDefault();
   if(e.repeat)return;
   if(active==='play'&&e.code==='KeyW'){
     const now=worldTime();
@@ -612,6 +633,7 @@ function cancelPointer(e){
 }
 canvas.onpointerdown=e=>{
   if(active!=='play'||book.open)return;
+  if(s.battle.finish){command('Space');return;}
   canvas.setPointerCapture(e.pointerId);
   if(e.button===2)rightHeld=true;
   const charge=e.button===0&&e.pointerType==='mouse'&&s.mode==='bow';
@@ -638,7 +660,7 @@ function screen(node,x,y,z){
   node.style.left=(tmp.x*.5+.5)*100+'%';node.style.top=(.5-tmp.y*.5)*100+'%';
 }
 function hud(){
-  const station=viewGuide.near(),guided=s.study||track>=0;
+  const station=s.trial?-1:viewGuide.near(),guided=s.study||track>=0;
   viewGuide.update(yaw,command,station);
   const r=s.river,points=r?chapters[r.chapter].points:clues;
   const selected=r?r.selected:s.selected;
@@ -697,7 +719,9 @@ function hud(){
     if(!e.alive||dist(e.p,p)>25||!pathClear(world,camera.position,tmp.copy(e.p).setY(1.62))){e.bar.hidden=true;continue;}
     screen(e.bar,e.p.x,2.06,e.p.z);
     e.bar.classList.toggle('calling',s.threat===e);
-    e.bar.firstElementChild.style.width=e.hp/70*100+'%';
+    e.bar.classList.toggle('chosen',e===s.battle.target);
+    e.bar.dataset.role=e.ward?'護印 ◆':e.role;
+    e.bar.firstElementChild.style.width=e.hp/e.max*100+'%';
   }
 }
 function cameraRig(dt){
@@ -714,8 +738,10 @@ function cameraRig(dt){
   const close=viewGuide.step(dt,yaw,rightHeld||keys.has('KeyV'));
   camera.fov=(eyeFov(camera.aspect)-zoom-9*focusBlend)*(1-.46*close);
   camera.updateProjectionMatrix();camera.updateMatrixWorld();
-  // Only animated sleeves and hand props can enter the player's field of view.
-  s.hero.root.visible=s.action==='climb'||s.drawn||s.mode==='bow'||s.action==='draw'||s.action==='burst';
+  ({yaw,pitch}=rig.update(camera,s,dt,yaw,pitch,worldTime()));
+  const outside=rig.blend>.24;
+  s.hero.firstPerson(!outside);
+  s.hero.root.visible=outside||s.action==='climb'||s.drawn||s.mode==='bow'||s.action==='draw'||s.action==='burst';
 }
 
 await Promise.all([document.fonts.load('72px MarketBrush'),document.fonts.load('72px Clerk','長餅穀'),
@@ -725,6 +751,7 @@ const world=district(scene,mats);
 const lighting=createEnvironment(scene,renderer,mats,world.trees,small);
 function light(player,time){world.wind.value=time;lighting(player,time,s);}
 const game=adventure(scene,mats,world,sound,notify,read);
+const rig=fightCamera(world),paper=paperEcho(scene);
 const s=game.state,p=s.p,studio=createStudio(T,mats);
 viewGuide=sightline({hud:$('hud'),book,pages,display,sound,state:s,visitPool,canVisitPool});
 const renderFilm=await prologue({studio,camera,scene,draw,light,hero:s.hero});
@@ -846,12 +873,29 @@ function tick(ms){
   if(!s.holding)holdSource=null;
   audio?.update(s,book.open);
   cameraRig(dt);light(p,now);
-  draw(scene,camera,now);hud();
+  paper(s,dt,now);
+  const ending=s.battle.finish;
+  if(ending&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    const focus=camera.position.distanceTo(tmp.copy(ending.enemy.p).setY(1.16));
+    draw(scene,camera,now,focus,3.6,0,.029*Math.exp(-(((ending.age-.86)*10)**2)));
+  }else draw(scene,camera,now);
+  hud();
+  if(s.trial&&s.trialTime&&rig.blend===0&&!s.dead){
+    display(heading(s.trialTime===1?'赤影已散':'脫離追逐','西市試戰　／　鏡中演武')+
+      '<p>驅散 '+s.defeated+' 道赤影，聽見 '+s.memories.size+' 段記憶。這次試戰不影響章節存檔。</p>'+
+      button('再戰一次','trial')+button('返回封面','cover'),true);
+  }
 }
 showContinue();$('continue').onclick=continueStory;
-$('start').textContent='進入序章';
+$('trial').disabled=false;$('trial').onclick=trial;
+const practiceLink=new URLSearchParams(location.search).has('battle');
+$('start').textContent=practiceLink?'開始街戰':'進入序章';
+if(practiceLink){
+  document.querySelector('#cover p').innerHTML='西市試戰　·　赤影圍街<br>'+(small?'連點「斬」，紅光亮起時點「閃」，再點「斬」反擊或點「照」聽記憶。':'連按 J 出招，紅光亮起按 K 閃避，再按 J 反擊或 R 照影。');
+  $('trial').textContent='進入序章';$('trial').onclick=()=>start(true);
+}
 $('tour').disabled=$('direct').disabled=$('start').disabled=false;
 $('tour').onclick=()=>start(false,true);
-$('start').onclick=()=>start(true);$('direct').onclick=()=>start(false);
+$('start').onclick=practiceLink?trial:()=>start(true);$('direct').onclick=()=>start(false);
 $('skip').onclick=endFilm;
 requestAnimationFrame(tick);

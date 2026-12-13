@@ -1,0 +1,35 @@
+#rally{position:absolute;top:13.8%;left:3.5%;pointer-events:none;letter-spacing:.17em;color:#ffe1a0;text-shadow:0 2px 7px #180709,0 0 16px #321409}
+#rally b,#rally span{display:block}
+#rally b{font:clamp(24px,3.6vw,56px)/1.32 var(--brush);color:#fff6ce}
+#rally small,#rally span{font-size:clamp(13px,1.15vw,20px);font-weight:bold}
+#rally span{color:#fff0db;margin-top:.4em}
+#hud.inBattle :is(#target,#marker,#observe,#sideStreet,#counter){visibility:hidden}
+#hud.inBattle #keys>span:nth-child(-n+3){display:none}
+#hud.inBattle #enemy div{height:4px;width:clamp(43px,6vw,94px);box-shadow:0 1px 4px #0c090688}
+#hud.inBattle #enemy div i{background:linear-gradient(90deg,#ae3429,#fe8452)}
+#hud.inBattle #enemy div.chosen{outline:1px solid #ffde89;outline-offset:2px}
+#hud.inBattle #enemy div.chosen:after{position:absolute;left:50%;bottom:.65em;transform:translateX(-50%);content:attr(data-role);font-size:clamp(12px,1vw,18px);letter-spacing:.18em;white-space:nowrap;color:#ffedbc;text-shadow:0 1px 3px #000,0 2px 6px #251513}
+#hud.inBattle #enemy div.calling:before{top:.29rem;bottom:auto}
+#hud.inBattle #redEcho{top:76%;font-size:clamp(14px,1.22vw,19px);min-height:38px}
+#hud.inBattle #mirrorRing:after{width:min(70vw,63vh);opacity:.68}
+#hud.inBattle #echoWords{top:72%;font-size:clamp(14px,1.36vw,22px)}
+#hud.inBattle #mirrorRing.clear{background:radial-gradient(ellipse at center,transparent 42%,#88d6ba14 62%,#0d353e9c)}
+#hud.ending>:not(#lastEcho):not(#echoWords){display:none!important}
+#hud.ending #echoWords{top:81%;z-index:4}
+#lastEcho{position:absolute;inset:0;opacity:var(--reveal);pointer-events:none;background:linear-gradient(#090907 9%,transparent 9%,transparent 91%,#090907 91%)}
+#lastEcho b{position:absolute;top:17%;left:6%;font:clamp(36px,6.1vw,110px)/1.12 var(--brush);color:#f5d590;writing-mode:vertical-rl;letter-spacing:.11em;text-shadow:0 2px 11px #210703}
+#lastEcho small{position:absolute;bottom:3%;right:5%;letter-spacing:.16em;color:#d7bf9d}
+@media(max-width:670px){
+ #hud.inBattle #redEcho{top:67%;min-width:144px}
+ #hud.inBattle:not(.ending) #echoWords{top:65%;font-size:14px;width:94%}
+ #rally{top:14%;left:4.8%}
+}
+@media(max-height:500px){
+ #hud.inBattle #redEcho{top:79%;min-width:126px}
+ #rally{top:20%;left:5%}
+}
+@media(max-width:670px) and (orientation:portrait){
+ #cover .actions{display:grid;grid-template-columns:1fr 1fr;gap:.25em 1.5em}
+ #cover .actions #start,#cover .actions #continue{grid-column:span 2;justify-self:stretch}
+ #cover .actions :is(button,a){justify-content:center}
+}

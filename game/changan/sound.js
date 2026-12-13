@@ -337,10 +337,11 @@ export function soundtrack(ctx) {
   }
 
   const last=new Map();
-  let foot=1,chain=0;
+  let foot=1,chain=0,focusUntil=0,focusLevel=1;
   function play(name,side=0) {
     const now=ctx.currentTime;
-    const gap=name==='step' ? .086 : name==='hit' ? .058 : .036;
+    const gap=name==='step' ? .086 : name==='hit' ? .058 :
+      name==='ward'||name==='shatter'||name==='streak' ? .072 : .036;
     const elapsed=now-(last.get(name)??-1);
     if(elapsed<gap)return;
     last.set(name,now);
@@ -351,8 +352,10 @@ export function soundtrack(ctx) {
     // Let close sounds emerge from the music without touching the
     // user's level, the ambience, or any other effect's dynamics.
     function space(gain,hold){
+      if(now<focusUntil&&gain>focusLevel)return;
+      focusUntil=now+hold;focusLevel=gain;
       focus.gain.cancelScheduledValues(now);
-      focus.gain.setTargetAtTime(1-(1-gain)*sfxLevel,now,.042);
+      focus.gain.setTargetAtTime(1-(1-gain)*sfxLevel,now,.023);
       focus.gain.setTargetAtTime(1,now+hold,.21);
     }
     if(typeof name==='string'&&name.startsWith('hush'))space(.62,.89);
@@ -505,37 +508,41 @@ export function soundtrack(ctx) {
         v.droplets(.304,.013);
         break;
       case 'ward':
-        tone(0,158*r,.327,.189,.003,0,.18,98);
-        tone(.007,239*r,.283,.096,.003,0,.27,224);
-        tone(.009,419*r,.279,.046,.004,0,.33,412);
-        tone(.011,1034*r,.171,.023,.003,.04,.28);
-        wind(0,1936*r,231,.152,.276,.002,.02,.19,.77);
-        wind(.013,557,201,.319,.241,.007,-.02,.21,.73);
+        space(.52,.243);
+        tone(0,158*r,.327,.216,.003,0,.18,98);
+        tone(.007,239*r,.283,.124,.003,0,.27,224);
+        tone(.009,419*r,.279,.068,.004,0,.33,412);
+        tone(.011,1034*r,.171,.033,.003,.04,.28);
+        wind(0,1936*r,231,.152,.316,.002,.02,.19,.77);
+        wind(.013,557,201,.319,.302,.007,-.02,.21,.73);
         break;
       case 'shatter':
-        wind(0,2987*r,531,.179,.258,.004,0,.28,.69);
-        tone(.003,286*r,.261,.128,.003,0,.24,135);
+        space(.47,.355);
+        wind(0,2987*r,531,.179,.312,.004,0,.28,.69);
+        tone(.003,286*r,.261,.164,.003,0,.24,135);
         for(const [i,f] of [1141,1857,2074,3527,2506,3158,4368,2673].entries()){
           const at=.003+i*i*.0061,side=.39*signal(),gain=1-i*.097;
-          tone(at,f*r,.452-i*.039,.035*gain,.002,side,.43,f*r*.988);
-          wind(at,5437*r,2110,.119,.215*gain,.002,side,.31,.78);
+          tone(at,f*r,.452-i*.039,.048*gain,.002,side,.43,f*r*.988);
+          wind(at,5437*r,2110,.119,.277*gain,.002,side,.31,.78);
         }
         wind(.154,1560,3617,.494,.117,.081,-.13,.31,.87);
         break;
       case 'rush':
+        space(.69,.269);
         wind(0,237*r,1849,.298,.248,.072,-.33,.24,.59);
         wind(.092,1956*r,193,.302,.218,.036,.31,.31,.83);
         tone(.044,94*r,.266,.085,.022,0,.21,64);
         wind(.248,816,173,.188,.169,.007,.16,.15,.74);
         break;
       case 'streak':{
+        space(.69,.235);
         chain=elapsed<.87?(chain+1)%5:0;
         const f=[293.665,329.628,392,440,587.33][chain];
         const side=chain%2?.18:-.18;
-        wind(0,409*r,2136,.242,.149,.041,side,.15,.6);
-        wind(.093,1894,738,.216,.129,.032,-side,.21,.65);
-        tone(.041,f*.967,.342,.028,.043,-side,.38,f);
-        tone(.049,f*2.01,.167,.014,.019,side,.29);
+        wind(0,409*r,2136,.242,.224,.041,side,.15,.6);
+        wind(.093,1894,738,.216,.189,.032,-side,.21,.65);
+        tone(.041,f*.967,.342,.047,.043,-side,.38,f);
+        tone(.049,f*2.01,.167,.022,.019,side,.29);
         break;
       }
       case 'closeup':

@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { streetFight, summon } from './street-fight.js';
 import { campaignNear, chapters } from './campaign.js';
 import { createActor } from './actor.js';
 import { createRelics } from './relic.js';
@@ -7,7 +8,7 @@ import { groundStride } from './stride.js';
 import { clamp, dist, pathClear, roofBelow, slide, traveller, climbTarget } from './traversal.js';
 
 export const clues=[
-  {x:-7.32,z:24.5,y:0,title:'絹行帳簿',area:'東大街',view:'silk',text:'昨日的帳簿，末行只有四個字。\n「沈硯，取鏡。」\n硯字底下多了一點。小時候你總這麼寫，爸笑你，再多點一下，硯臺就要漏了。',record:'上圖是絹行帳卷，下圖是修復紀錄。留意兩個「硯」字底下的墨點。「壹疋」即一匹，用字參考交河文書。唐人會用毛筆在紙上書寫。這兩份筆跡都為故事設計。',guards:[[-3,16],[3,32]]},
+  {x:-7.32,z:24.5,y:0,title:'絹行帳簿',area:'東大街',view:'silk',text:'昨日的帳簿，末行只有四個字。\n「沈硯，取鏡。」\n硯字底下多了一點。小時候你總這麼寫，爸笑你，再多點一下，硯臺就要漏了。',record:'上圖是絹行帳卷，下圖是修復紀錄。留意兩個「硯」字底下的墨點。「壹疋」即一匹，用字參考交河文書。唐人會用毛筆在紙上書寫。這兩份筆跡都為故事設計。',guards:[[-3.25,18.8],[.75,22.3]]},
   {x:21,z:-27.4,y:0,title:'井底殘鏡',area:'東北曲巷',view:'well',text:'井水裡是一排博物館的玻璃展櫃。你沒動，倒影卻伸手按住了玻璃。那隻手的小指，和你一樣彎不直。\n展櫃下的標籤多了一行字。\n「以一市，易一人。」',record:'西市發現多口水井，部分在後坊。井口殘缺，木架、提水方式與井的位置均為推演。',guards:[[20,-38],[20,-20]]},
   {x:-24.5,z:-13.8,y:5.56,title:'脊上的銅鈴',area:'北大街屋脊',view:'tiles',text:'鈴舌上繫著一根紅繩。你順著繩子往下看，兩個赤衣人正死死拽住另一頭。瓦背上，又是你的字。\n「赤衣人是在攔我。天黑以前，千萬別照鏡。」\n字旁留著半枚小小的掌印。',record:'西市出土過板瓦、筒瓦和瓦當。瓦片能說明屋面的做法，屋脊的高度、銅鈴與紅繩則為故事設計。',guards:[[-28,-5],[-18,-4]]},
   {x:0,z:-49,y:0,title:'重照古鏡',area:'北門',view:'gate',text:'一張收據飄到腳邊。「留抵」下面，是你親筆寫的「西市」。你想起來了。昨天，為了回家，你把滿街的人押給了這面鏡子。\n「要是我明天就回來呢？」\n鏡裡亮起你的手機。爸留的七秒語音，隨著你靠近鏡面，一秒一秒地變短。',record:'門樓的朱色木構與斗栱參考唐墓壁畫中的闕樓。這座門的位置與外形、抵押西市的收據都是故事設計。'}
@@ -31,14 +32,16 @@ export function adventure(scene,mats,world,sound,notify,read){
   scene.add(hero.root);
   const p=hero.root.position,feet=traveller(world,p),fx=createRelics(T,scene,hero,mats);
   const echoes=[],bolts=[];
-  for(let i=0;i<6;i++){
-    const actor=createActor(T,mats,1);
+  for(let i=0;i<9;i++){
+    const actor=createActor(T,mats,i>=6?3:i%2?2:1);
     actor.root.visible=false;scene.add(actor.root);
     const bar=document.createElement('div');
     bar.innerHTML='<i></i>';document.querySelector('#enemy').append(bar);
     echoes.push({actor,bar,index:i,p:actor.root.position,alive:false});
   }
   const state={p,hero,echoes,found:new Set(),clock:0,steps:0};
+  const sight=(a,b)=>pathClear(world,raised(a,1.35),raised(b,1.1));
+  const fight=streetFight(state,world,sound,sight),battle=fight.state;
   const drawTime=.245;
   let motion=null,cool=0,inv=0,chain=0,chainUntil=0,queued=0,putAway=0;
   function clearForm(){
@@ -49,6 +52,7 @@ export function adventure(scene,mats,world,sound,notify,read){
   let lastFoot=null,footTravel=0;
   let turnDelay=0;
   function clearThreat(){
+    fight.reset();
     state.threat=state.reflection=state.lead=null;
     state.window=state.afterglow=state.voiceTime=0;
     turnDelay=0;
@@ -60,7 +64,7 @@ export function adventure(scene,mats,world,sound,notify,read){
   }
   function landing(){return state.river?chapters[state.river.chapter].spawn(state.river):spawn;}
   function reset(river=null){
-    Object.assign(state,{river,hp:100,qi:100,mode:'blade',ending:null,ended:false,danger:0,defeated:0,selected:0,dead:false});
+    Object.assign(state,{trial:false,trialTime:0,river,hp:100,qi:100,mode:'blade',ending:null,ended:false,danger:0,defeated:0,selected:0,dead:false});
     state.memories=new Set();state.found.clear();p.copy(landing());hero.root.rotation.y=Math.PI;
     resetFeet();motion=null;cool=inv=0;bolts.length=0;
     hero.update(state.clock,0,'idle');
@@ -68,16 +72,16 @@ export function adventure(scene,mats,world,sound,notify,read){
     for(const e of echoes){e.alive=e.actor.root.visible=false;e.bar.hidden=true;}
   }
   reset();
-  const sight=(a,b)=>pathClear(world,raised(a,1.35),raised(b,1.1));
   function targets(range,angle){
     return echoes.filter(e=>e.alive&&dist(p,e.p)<range&&
       Math.cos(towards(p,e.p)-angle)>(range<4?-.3:.64)&&sight(p,e.p)).sort((a,b)=>dist(a.p,p)-dist(b.p,p));
   }
   function hurt(e,n) {
     if(!e.alive)return;
+    n=fight.strike(e,n,towards(p,e.p));
     e.hp=Math.max(0,e.hp-n); e.timer=.36; e.action='hurt'; e.wait=.68;
     fx.hit(raised(e.p));sound('hit');
-    if(!e.hp){e.alive=false;e.timer=1.4;e.action='down';state.defeated++;}
+    if(!e.hp){e.alive=false;e.timer=1.4;e.action='down';if(!e.copy)state.defeated++;fight.end(e,false);}
     state.qi=Math.min(100,state.qi+9);
   }
   function begin(action,duration,angle) {
@@ -85,7 +89,8 @@ export function adventure(scene,mats,world,sound,notify,read){
     motion={action,duration,angle,time:0,applied:false};
   }
   function startCut(face,angle){
-    const lock=targets(3.5,face)[0];
+    const focus=battle.target;
+    const lock=battle.active&&focus?.alive&&dist(p,focus.p)<4.85&&sight(p,focus.p)?focus:targets(3.5,face)[0];
     chain=state.drawn&&state.clock<chainUntil?chain%3+1:1;
     state.drawn=true;
     const cut=moonCuts[chain-1];
@@ -93,6 +98,8 @@ export function adventure(scene,mats,world,sound,notify,read){
     motion.peak=cut.peak;
     motion.travel=moonTravel(chain,0);
     motion.lock=lock;
+    motion.close=lock&&battle.active?clamp(dist(p,lock.p)-2.18,0,1.64):0;
+    if(motion.close>.8)sound('rush');
     chainUntil=state.clock+motion.duration+.42;
     putAway=state.clock+motion.duration+2.3;
   }
@@ -109,7 +116,7 @@ export function adventure(scene,mats,world,sound,notify,read){
     sound('switch');notify(state.mode==='bow'?'金烏弓　·　按住拉弓，放開射箭':'月魄刃　·　連按使出折月三式');
   }
   function interact(){
-    if(state.ended||state.study)return;
+    if(state.ended||state.study||state.trial)return;
     if(state.river){
       const i=campaignNear(state.river,p);
       if(i>=0&&feet.grounded)read(i);
@@ -122,8 +129,7 @@ export function adventure(scene,mats,world,sound,notify,read){
       state.found.add(i);
       clues[i].guards.forEach(([x,z],j)=>{
         const e=echoes[2*i+j];
-        Object.assign(e,{alive:true,hp:70,action:'idle',wait:1,timer:0});
-        e.p.set(x,.03,z); e.actor.root.visible=true; e.actor.root.rotation.y=towards(e.p,p);
+        summon(e,x,z,towards({x,z},p));
       });
       state.selected=clues.findIndex((_,k)=>!state.found.has(k));
     }
@@ -131,15 +137,21 @@ export function adventure(scene,mats,world,sound,notify,read){
   }
   function reflect(e){
     const i=e.index;
-    state.memories.add(i);state.voice=voices[i];state.voiceTime=3.35;
+    if(!e.copy)state.memories.add(i);
+    state.voice=e.copy?'紙背沒有名字。這是一道重影。':voices[i];state.voiceTime=3.35;
     state.afterglow=1.2;state.window=0;state.reflection=null;
     // This echo has been heard. The encounter ends without a defeat.
     e.alive=false;e.actor.root.visible=false;e.bar.hidden=true;
-    fx.burst(e.p);sound('witness');
+    fx.burst(e.p);sound('witness');fight.end(e,true);
     turnDelay=2.75;inv=2.35;state.qi=Math.min(100,state.qi+25);
     for(const other of echoes)if(other.alive)other.wait=Math.max(other.wait,2.55);
   }
   function command(key,yaw,dx=0,dz=0,hold=false){
+    if(battle.finish){
+      if((key==='Space'||key==='Escape')&&battle.finish.age>.25)battle.finish.age=battle.finish.duration;
+      return;
+    }
+    if(battle.active&&key==='Tab'){fight.cycle();return;}
     if(state.dead||(state.study&&key!=='Space'))return;
     const face=Math.PI-yaw, angle=dx||dz?Math.atan2(dx,dz):face;
     if(key==='KeyE'&&!feet.climbing){interact();return;}
@@ -154,6 +166,14 @@ export function adventure(scene,mats,world,sound,notify,read){
       return;
     }
     if(feet.climbing)return;
+    if(key==='KeyJ'&&state.window>0&&state.reflection?.alive&&state.mode==='blade'){
+      battle.target=state.reflection;
+      state.reflection=null;state.window=0;
+      state.drawn=true;chain=2;chainUntil=state.clock+1;queued=0;
+      startCut(face,angle);
+      motion.counter=true;motion.duration*=.77;
+      inv=.84;fight.announce('回身破影');return;
+    }
     if(key==='KeyJ'&&motion&&!motion.switch){
       // Buffer the next taps without restarting the animation mid-frame.
       if(motion.action==='draw'||motion.action==='slash'){
@@ -171,7 +191,7 @@ export function adventure(scene,mats,world,sound,notify,read){
       const e=state.threat;
       state.reflection=e;state.threat=null;state.window=1.9;
       e.struck=true;turnDelay=2.2;
-      sound('glimpse');
+      state.qi=Math.min(100,state.qi+22);sound('glimpse');
       begin('dodge',.36,dx||dz?angle:towards(e.p,p));
       inv=1.92;cool=.84;return;
     }
@@ -179,7 +199,7 @@ export function adventure(scene,mats,world,sound,notify,read){
     if(key==='Space'&&feet.grounded){
       clearForm();feet.jump(Math.sin(yaw),-Math.cos(yaw),Math.hypot(body.vx,body.vz));
     }
-    if(key==='KeyK'&&cool<=0&&feet.grounded){begin('dodge',.36,angle);inv=.48;cool=.84;sound('dodge');}
+    if(key==='KeyK'&&cool<=0&&feet.grounded){begin('dodge',.36,battle.active&&!dx&&!dz?face+Math.PI:angle);inv=.48;cool=.84;sound('dodge');}
     if(key==='KeyR'){
       if(state.qi<100){notify('鏡光尚未聚滿');return;}
       state.qi=0;begin('burst',.85,angle);inv=.88;
@@ -197,7 +217,7 @@ export function adventure(scene,mats,world,sound,notify,read){
   function animateCast(m,dt,yaw){
     if(!m.applied){
       const face=Math.PI-yaw;
-      m.lock=targets(34,face)[0];
+      m.lock=battle.active&&battle.target?.alive&&sight(p,battle.target.p)?battle.target:targets(34,face)[0];
       m.angle=m.lock?towards(p,m.lock.p):face;
     }
     // Map quick taps and sustained input onto the same authored poses.
@@ -230,7 +250,7 @@ export function adventure(scene,mats,world,sound,notify,read){
     }
     if(m.action==='slash'){
       for(const e of echoes)if(e.alive&&dist(p,e.p)<2.93&&Math.abs(e.p.y-p.y)<2&&
-        (chain===3||Math.cos(towards(p,e.p)-m.angle)>.03)&&sight(p,e.p))hurt(e,chain===3?46:27);
+        (chain===3||Math.cos(towards(p,e.p)-m.angle)>.03)&&sight(p,e.p))hurt(e,m.counter?(e===m.lock?74:14):chain===3?46:27);
     }
     if(m.action==='burst'){
       fx.burst(p);sound('burst');
@@ -243,15 +263,33 @@ export function adventure(scene,mats,world,sound,notify,read){
     e.wait-=dt;e.timer-=dt;
     let pace=0,phase=0;
     if(!e.alive){
+      if(battle.finish?.enemy===e){
+        const f=battle.finish;
+        if(f.age>=.86){root.visible=false;return;}
+        e.actor.update(state.clock,0,f.mirror?'look':'down',Math.min(1,f.age*(f.mirror?.95:.57)));
+        return;
+      }
       if(e.timer<=0){root.visible=false;return;}
       root.position.y=.03-Math.max(0,.45-e.timer)*4;
       phase=Math.min(1,1.4-e.timer);
     }else if(e.timer>0){
-      phase=1-e.timer/(e.action==='slash'?.92:.36);
+      phase=1-e.timer/(e.action==='slash'?e.attackLength:.36);
+      if(e.action==='hurt'&&e.recoil>0){
+        slide(world,e.p,Math.sin(e.push)*dt*e.recoil,Math.cos(e.push)*dt*e.recoil);
+        e.recoil*=Math.exp(-dt*11);
+      }
+      if(e.action==='slash'){
+        e.windup=clamp(phase/.53,0,1);
+        if(!e.struck&&d>1.48&&e.rushing&&phase>.3&&phase<.56){
+          const a=towards(e.p,p),step=Math.min(d-1.48,dt*6.32);
+          slide(world,e.p,Math.sin(a)*step,Math.cos(a)*step);
+        }
+      }
       if(e.action==='slash'&&!e.struck&&phase>.53){
         e.struck=true;
         if(d<2.18&&p.y<1.45&&inv<=0&&sight(e.p,p)){
-          state.hp=Math.max(0,state.hp-16);inv=.55; state.danger=.5;
+          battle.hits=battle.hold=0;
+          state.hp=Math.max(0,state.hp-(e.copy?8:e.style===3?19:16));inv=.55; state.danger=.5;
           sound('hit');fx.hit(raised(p));
           if(!state.hp){state.dead=true;sound('fall');begin('down',1.24,hero.root.rotation.y);}
           // The opening handoff is brief. Keep the input and the pose intact
@@ -264,14 +302,17 @@ export function adventure(scene,mats,world,sound,notify,read){
       if(d<26&&sight(e.p,p)){
         const angle=towards(e.p,p);
         steer(root,angle,Math.min(1,dt*10));
-        if(d<1.65&&p.y<1.4&&e.wait<=0&&e===state.lead&&turnDelay<=0){
-          turnDelay=1.25;sound('cloth');
-          e.action='slash';e.struck=false;e.wait=1.6;e.timer=.92;
+        const charge=e.style===2||e.turns%3===2;
+        if(d<(charge?2.88:1.8)&&p.y<1.4&&e.wait<=0&&e===state.lead&&turnDelay<=0){
+          e.attackLength=charge?1.15:e.style===3?1.36:.92;
+          e.rushing=charge;e.turns++;
+          turnDelay=e.attackLength+.11;sound(charge?'rush':e.ward?'ward':'cloth');
+          e.action='slash';e.struck=false;e.windup=0;e.wait=e.attackLength+.86;e.timer=e.attackLength;
         }else{
           // One approaches, the other echoes give ground or circle the pair.
           const lead=e===state.lead;
-          const offset=lead?1.49:3.38+.35*(e.index%3);
-          const drift=lead||d>5?0:(e.index%2?-.89:.89);
+          const offset=lead?(charge?2.34:1.49):2.73+.36*(e.index%3);
+          const drift=lead||d>5?0:(e.index%2?-1.12:1.12);
           const s=Math.sin(angle),c=Math.cos(angle);
           const step=clamp((d-offset)*3.8,-1.75,lead?2.85:2.38);
           let dx=s*step+c*drift,dz=c*step-s*drift;
@@ -283,7 +324,7 @@ export function adventure(scene,mats,world,sound,notify,read){
         }
       }
     }
-    e.actor.update(state.clock,pace,e.action,phase);
+    e.actor.update(state.clock,pace,e.action,phase,'blade',e.rushing?2:e.style,{alert:battle.active});
   }
   function encounter(dt,yaw){
     state.window=Math.max(0,state.window-dt);
@@ -298,7 +339,7 @@ export function adventure(scene,mats,world,sound,notify,read){
       const d=dist(e.p,p);
       if(d>26||!sight(e.p,p))continue;
       const inView=Math.cos(towards(p,e.p)-(Math.PI-yaw));
-      const rank=d+(e.wait>0?1.2:0)-(e===current ? .8 : 0)-.55*inView;
+      const rank=d+(e.wait>0?2.9:0)-(e===current?.48:0)-.72*inView;
       if(rank<best){lead=e;best=rank;}
     }
     state.lead=lead;
@@ -306,14 +347,17 @@ export function adventure(scene,mats,world,sound,notify,read){
     const pace=state.window>0 ? .17 : state.afterglow>.74 ? .38 : 1;
     for(const e of echoes)guard(e,dt*pace);
     state.threat=echoes.find(e=>e.alive&&e.action==='slash'&&!e.struck&&
-      e.timer>0&&dist(e.p,p)<2.2&&p.y<1.45&&sight(e.p,p))||null;
+      e.timer>0&&dist(e.p,p)<(e.rushing?3.12:2.2)&&p.y<1.45&&sight(e.p,p))||null;
   }
   function update(dt,dx,dz,run,yaw){
+    dt=fight.pace(dt,yaw);
+    if(battle.finish){dx=dz=0;queued=0;run=false;}
     state.clock+=dt;cool-=dt;inv-=dt;
     state.danger=Math.max(0,state.danger-dt);
-    state.qi=Math.min(100,state.qi+dt*3.6);
+    state.qi=Math.min(100,state.qi+dt*(battle.active?1.25:3.6));
     let speed=run?5.4:2.1;
     state.pulse=Math.max(0,state.pulse-dt*6);
+    if(battle.active&&state.drawn)putAway=state.clock+.77;
     if(!motion&&state.drawn&&feet.grounded&&state.clock>=putAway){
       begin('sheathe',.35,hero.root.rotation.y);sound('sheathe');
     }
@@ -322,14 +366,15 @@ export function adventure(scene,mats,world,sound,notify,read){
       if(motion.action==='cast')animateCast(motion,dt,yaw);
       else motion.time+=dt;
       const stage=motion.time/motion.duration;
-      steer(hero.root,motion.angle,1-Math.exp(-(motion.action==='draw'?11:19)*dt));
+      const face=motion.action==='dodge'&&battle.target?towards(p,battle.target.p):motion.angle;
+      steer(hero.root,face,1-Math.exp(-(motion.action==='draw'?11:19)*dt));
       if(motion.action==='slash'){
         if(!motion.sounded&&motion.time>=motion.peak*motion.duration-.093){
           motion.sounded=true;sound('swish');
         }
         // Feed only the new travel into the same collision pass as walking.
         // Discard blocked travel so it can't accumulate and jump later.
-        const travel=moonTravel(chain,Math.min(1,stage));
+        const travel=moonTravel(chain,Math.min(1,stage))+motion.close*T.MathUtils.smoothstep(stage,0,motion.peak);
         const room=motion.lock?.alive ? Math.max(0,dist(p,motion.lock.p)-1.24):Infinity;
         const step=Math.min(room,Math.max(0,travel-motion.travel));
         motion.travel=travel;
@@ -385,6 +430,10 @@ export function adventure(scene,mats,world,sound,notify,read){
     state.stage=step.stage;
     const progress=motion?Math.min(1,motion.time/motion.duration):step.progress??0;
     if(!motion&&move==='jump'&&state.drawn)clearForm();
+    if(!motion&&battle.active&&battle.target&&step.move==='idle'){
+      steer(hero.root,towards(p,battle.target.p),1-Math.exp(-9*dt));
+    }
+    step.alert=battle.active;
     step.drawn=state.drawn;
     state.combo=move==='slash'?chain:0;
     const phase=hero.update(state.clock,step.speed,move,progress,state.mode,chain||1,step);
@@ -417,11 +466,20 @@ export function adventure(scene,mats,world,sound,notify,read){
     }
     if(!state.dead)encounter(dt,yaw);
     else if(progress>=1)read(4);
-    state.near=state.ended||state.study||feet.climbing?-1:
+    if(state.trial&&!battle.active&&!state.dead){
+      state.trialTime=echoes.some(e=>e.alive)?2:1;
+    }
+    state.near=state.ended||state.trial||state.study||feet.climbing?-1:
       state.river?(feet.grounded?campaignNear(state.river,p):-1):clues.findIndex((q,j)=>!state.found.has(j)&&activeRange(p,q));
     state.climb=!motion&&feet.grounded&&climbTarget(world,p,Math.sin(yaw),-Math.cos(yaw));
     state.action=move;
-    state.target=state.mode==='bow'?targets(34,Math.PI-yaw)[0]:null;
+    state.target=state.mode==='bow'?(battle.active?battle.target:targets(34,Math.PI-yaw)[0]):null;
+  }
+  function trial(){
+    state.trial=true;
+    p.set(0,.03,10.12);
+    summon(echoes[0],-2.68,4.56,.3);
+    summon(echoes[1],2.51,5.65,-.34);
   }
   function finish(){
     state.ended=true;motion=null;clearForm();clearThreat();
@@ -437,5 +495,5 @@ export function adventure(scene,mats,world,sound,notify,read){
     p.copy(point);resetFeet();motion=null;
     hero.root.rotation.y=Math.PI-point.yaw;
   }
-  return {state,command,releaseCharge,update,reset,finish,recover,relocate};
+  return {state,trial,command,releaseCharge,update,reset,finish,recover,relocate};
 }
