@@ -1,7 +1,7 @@
 import { dressHero, finishDress } from './hero-regalia.js?v=20261213e';
-import { createHeroFace } from './hero-face.js?v=20261213f';
+import { createHeroFace } from './hero-face.js?v=20261213g';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { createHairKit } from './hero-hair.js?v=20261213e';
+import { createHairKit } from './hero-hair.js?v=20261213g';
 import { forgedBlade } from './hero-weapons.js?v=20261002w';
 import { indexGeometry } from './index-geometry.js?v=20261002c';
 import { createBowKit } from './hero-bow.js?v=20261002w';
@@ -38,7 +38,7 @@ export function createHeroArt(T, root, sword) {
     textureUrls.push(url); loading.push(entry.ready); return entry.texture;
   }
   const atlas = loadTexture('../assets/heroes/atelier/material-atlas-v1.png');
-  const faceSkin = loadTexture('../assets/heroes/atelier/face-skin-v1.png');
+  const faceSkin = loadTexture('../assets/heroes/atelier/face-skin-v2.jpg');
   const hairStrands = loadTexture('../assets/heroes/atelier/hair-strands-v1.png');
   for (const texture of [atlas, faceSkin]) if (texture) { texture.colorSpace = T.SRGBColorSpace; texture.flipY = false; texture.anisotropy = 4; }
   if (atlas) atlas.flipY = true;
@@ -138,16 +138,6 @@ export function createHeroArt(T, root, sword) {
       };
       m.customProgramCacheKey = () => 'hero-dyed-fabric-v1';
       m.needsUpdate = true;
-    }
-    if ([].concat(mesh.material).some(m => /EyeIris/.test(m.name))) {
-      const g = mesh.geometry.clone(), pos = g.attributes.position;
-      for (const side of [-1, 1]) {
-        const ids = Array.from({ length: pos.count }, (_, i) => i).filter(i => pos.getX(i) * side > 0);
-        const center = ids.reduce((v, i) => v.add(new T.Vector3().fromBufferAttribute(pos, i)), new T.Vector3()).divideScalar(ids.length);
-        for (const i of ids) { pos.setX(i, center.x + (pos.getX(i) - center.x) * 0.86); pos.setY(i, center.y + (pos.getY(i) - center.y) * 0.86); }
-      }
-      for (const attribute of g.morphAttributes.position || []) for (let i = 0; i < attribute.count; i++) { attribute.setX(i, attribute.getX(i) * 0.86); attribute.setY(i, attribute.getY(i) * 0.86); }
-      g.computeBoundingBox(); g.computeBoundingSphere(); mesh.geometry = g;
     }
     if ([].concat(mesh.material).some(m => /Body_00_SKIN/.test(m.name))) {
       const source = mesh.material;
