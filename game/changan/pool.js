@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { silkPattern } from './brocade.js';
 import { instances, paint, random } from './environment.js';
 
 // A fleeting scene inside the mirror. Its pool, stalls and silks are an
@@ -564,6 +565,7 @@ function provisions(s){
 
 function counter(s,tray){
   const {box,metal,oval,plain,rod}=s;
+  const embroidered=silkPattern();embroidered.map.repeat.set(2,2);
   for(let j=0;j<8;j++){
     const z=28.504+j*.181;
     box(0,.583,z,2.686,.11,.178,j%2?0xebbc81:0xd5a471);
@@ -571,7 +573,7 @@ function counter(s,tray){
   for(const d of both){
     box(.994*d,.672,28.725,.751,.093,.834,cedar);
     box(.994*d,.729,28.725,.765,.023,.854,brass,metal);
-    box(.994*d,.75,28.725,.739,.026,.824,0x6d2422,s.mats.cloth);
+    box(.994*d,.75,28.725,.739,.026,.824,0xd6b896,embroidered);
     for(const offset of [-.324,.324])box(.994*d+offset,.768,28.725,.012,.007,.806,gold,metal);
     tray(.981*d,.763,28.697,1.026,d>0);
     rod([.591*d,.644,28.371],[.591*d,.644,29.496],.012,gold,metal);

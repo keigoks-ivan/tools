@@ -166,7 +166,30 @@ export function createWorkroom(T,mats) {
       if(i%16===0)c.fillRect(x,y,.4,-rng()*75);
     }
   });
-  plane(3.64,1.74,unlit({map:panes,transparent:true,depthWrite:false}),0,1.69,-2.344);
+  const paneLight=unlit({map:panes,transparent:true,depthWrite:false});
+  const glassTime={value:0};
+  paneLight.onBeforeCompile=fx=>{
+    fx.uniforms.glassTime=glassTime;
+    fx.fragmentShader='uniform float glassTime;\n'+fx.fragmentShader.replace('#include <map_fragment>',`
+      #include <map_fragment>
+      vec2 glass=vMapUv*vec2(43.,5.);
+      float lane=floor(glass.x);
+      float lag=fract(11.91*sin(lane*4.131));
+      glass.y+=glassTime*(.076+.39*lag)+17.5*lag;
+      vec2 bead=fract(glass)-.5;
+      float path=.145*sin(lane*4.+9.*vMapUv.y)+.089*cos(vMapUv.y*34.+lane);
+      bead.x+=path;
+      bead.y*=4.1;
+      float mask=smoothstep(.49,.84,lag);
+      float drop=1.-smoothstep(.096,.166,length(bead));
+      float tail=(1.-smoothstep(.016,.052,abs(bead.x)))*smoothstep(.072,.22,bead.y)*(1.-smoothstep(.22,1.79,bead.y));
+      vec3 reflected=mix(vec3(.69,.37,.12),vec3(.23,.52,.76),vMapUv.y);
+      float glint=1.-smoothstep(.003,.065,length(bead+vec2(.047,.075)));
+      diffuseColor.rgb+=mask*reflected*(.21*drop+1.2*glint+.052*tail);
+      diffuseColor.a+=mask*(.4*drop+.036*tail);
+    `);
+  };
+  plane(3.64,1.74,paneLight,0,1.69,-2.344);
   for(let i=0;i<112;i++){
     const x=rng()*11-5.5,y=rng()*3.2-1.34,z=-7-rng()*6;
     glints.push([x,y,z,.087+rng()*.22,.162,.03,rng()>.64?0xffbe7c:0x88badf]);
@@ -553,6 +576,7 @@ export function createWorkroom(T,mats) {
   instances(scene,new T.CylinderGeometry(.21,1,1,12),matte(0xffffff),tips,false);
   const pollen=table.children.find(o=>o.isPoints);
   function update(time=0){
+    glassTime.value=time;
     for(let i=0;i<drops.length;i++){
       const [x,phase,h,speed]=drops[i],u=(phase+time*speed*.256)%1;
       const y=2.5-1.54*u;

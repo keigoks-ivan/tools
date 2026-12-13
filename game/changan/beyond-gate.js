@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { instances, paint } from './environment.js';
+import { instances, paint, trunkMaterial } from './environment.js';
 import { createArchitecture } from './architecture.js';
 import { createMarket } from './market.js';
 
@@ -353,6 +353,29 @@ function courtyard(s,time,answers){
     dipper.position.y=delivered?.516:.473;
     drink.visible=!delivered;damp.visible=seen.has(3);
   });
+  // A bamboo screen with the rolled edge and bound joints visible from the well.
+  for(let i=-26;i<=26;i++){
+    const u=x+i*.077;
+    const cap=3.41+.11*sin(i*4.81);
+    rod([u,.29,-99.11],[u,cap,-99.11],.036,i%3?0xd3a360:0xc99859,mats.wood);
+    for(let k=0;k<4;k++){
+      const y=.56+k*.752+.116*cos(i);
+      rod([u,y,-99.11],[u,y+.027,-99.11],.04,0x8f692a,s.plain);
+    }
+  }
+  for(const y of [.43,1.89,3.12]){
+    rod([x-2.089,y,-99.048],[x+2.089,y,-99.048],.046,cedar);
+    for(let j=-4;j<=4;j++)for(const a of both){
+      const u=x+j*.475;
+      rod([u-.071,y+a*.104,-99.09],[u+.071,y-a*.104,-98.98],.012,dark);
+    }
+  }
+  const grass=[];
+  for(let j=0;j<420;j++){
+    const a=j*2.38,u=x+1.88*sin(a)+rng()*.42-.21;
+    grass.push([u,.08,-99.018+rng()*.377,.023,.134+.226*rng(),.024,j%2?0x867d38:0x81762f,a,.24,.7*sin(a)]);
+  }
+  instances(s.root,new T.ConeGeometry(1,1,4),s.plain,grass,false);
   for(let j=0;j<9;j++)box(x-1.72+j*.436,.012,z+.707*sin(j*1.963),.435,.044,.613,0xa68e6a,mats.stone,j*.27);
   for(let j=-1;j<=1;j++){
     const tx=x+1.593,tz=z+j*.458;
@@ -401,7 +424,7 @@ function avenueTrees(s,wind){
   const sticks=[],fronds=[],leaves=[],under=[];
   function segment(a,b,r){
     const [x,y,z]=a,[X,Y,Z]=b,dx=X-x,dy=Y-y,dz=Z-z;
-    sticks.push([(x+X)/2,(y+Y)/2,(z+Z)/2,r,hypot(dx,dy,dz),r,0x735642,
+    sticks.push([(x+X)/2,(y+Y)/2,(z+Z)/2,r,hypot(dx,dy,dz),r,0xcfbda7,
       Math.atan2(dx,dz),Math.atan2(hypot(dx,dz),dy)]);
   }
   for(const [x,z,h] of sites){
@@ -438,7 +461,7 @@ function avenueTrees(s,wind){
         rng()*6.28,rng()*.23,rng()*.17]);
     }
   }
-  const wood=mats.wood.clone();wood.bumpScale=.012;
+  const wood=trunkMaterial();
   instances(s.root,new T.CylinderGeometry(.56,1,1,8),wood,sticks);
   instances(s.root,new T.SphereGeometry(1,5,3),s.plain,under,false);
   const crownMat=new T.MeshLambertMaterial({map:crown,alphaTest:.36,side:T.DoubleSide});

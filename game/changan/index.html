@@ -5,9 +5,9 @@
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#191c1a">
-<title>長安逆旅 · 西市六章</title>
+<title>長安逆旅 · 西市六章與長安四境</title>
 <meta name="description" content="一面古鏡把文物修復師沈硯帶回天寶元年的長安。西市空無一人，昨日的帳簿上卻有他的名字。循著三道回聲，查明整座西市消失的原因。">
-<meta property="og:title" content="長安逆旅 · 西市六章">
+<meta property="og:title" content="長安逆旅 · 西市六章與長安四境">
 <meta property="og:description" content="你今天才來到唐朝。為什麼昨天的帳簿上，已經有了你的名字？">
 <meta property="og:image" content="https://tools.investmquest.com/game/changan/assets/cover.jpg">
 <meta property="og:url" content="https://tools.investmquest.com/game/changan/">
@@ -17,6 +17,7 @@
 <link rel="stylesheet" href="./chapters.css">
 <link rel="stylesheet" href="./finale.css">
 <link rel="stylesheet" href="./walk.css">
+<link rel="stylesheet" href="./journeys.css">
 <script type="importmap">{"imports":{"three":"../lib/three.module.js","three/addons/":"../lib/addons/"}}</script>
 </head>
 <body data-state="cover">
@@ -33,7 +34,7 @@
   <h1>長安逆旅<i>西<br>市</i></h1>
   <div class="roman">CHANG’AN<span>西市六章</span></div>
   <p>古鏡一閃，修復師沈硯醒在長安西市。<br>街上空無一人。昨日的帳簿上，卻有他的名字。</p>
-  <div class="actions"><button id="continue" hidden></button><button id="start" disabled>正在入城…</button><button id="direct" disabled>直接探索</button><button id="trial" disabled>街頭試戰</button><button id="tour" disabled>西市導覽</button><button data-open="guide">遊玩說明</button><a href="history.html" target="_blank" rel="noopener">歷史考證 ↗</a></div>
+  <div class="actions"><button id="continue" hidden></button><button id="start" disabled>正在入城…</button><button id="journey" disabled>長安四境</button><button id="direct" disabled>直接探索</button><button id="trial" disabled>街頭試戰</button><button id="tour" disabled>西市導覽</button><button data-open="guide">遊玩說明</button><a href="history.html" target="_blank" rel="noopener">歷史考證 ↗</a></div>
   <div id="loading" role="status"></div>
 </section>
 <div id="hud">
@@ -49,6 +50,20 @@
   <div id="mob"><div id="stick"><b></b></div>
     <button data-key="KeyQ" id="swapTouch" aria-label="切換金烏弓">弓</button><button data-key="KeyR">絕</button><button data-key="KeyK">閃</button><button data-key="Space">攀</button><button data-key="KeyJ" id="go"><span>斬</span><small></small></button>
   </div>
+  <section id="tripHUD" aria-label="長安四境">
+    <div class="tripLocation"><b id="cityBadge"></b><small id="citySub"></small></div>
+    <div id="cityTarget"><b id="cityDirection">↑</b><span id="cityObjective"></span><em id="cityDistance"></em></div>
+    <nav><button id="cityLook">觀景 <kbd>C</kbd></button><button id="cityLog">行記 <kbd>N</kbd></button><button id="citySelect">四境 <kbd>M</kbd></button></nav>
+    <div id="cityPin" hidden></div>
+    <button id="cityAction" hidden></button>
+    <div class="tripKeys">移動 <kbd>WASD</kbd>　奔跑 <kbd>Shift</kbd>　拖曳環顧　細看 <kbd>V</kbd>　調查 <kbd>E</kbd></div>
+    <section id="vista" aria-label="觀景">
+      <div id="vistaPlace"></div><button id="vistaClose">回到街景 <kbd>Esc</kbd></button>
+      <div class="vistaCaption" aria-live="polite"><strong id="vistaTitle"></strong><span id="vistaWords"></span></div>
+      <button id="vistaPrev" aria-label="上一景">‹</button><button id="vistaNext" aria-label="下一景">›</button>
+    </section>
+    <div id="cityOpening"></div><button id="skipSite">進入行旅　›</button>
+  </section>
   <div id="roomPlay">
     <header><b>西安　／　修復室</b><small>入鏡前夜　　23:47</small></header>
     <button class="leave">回到西市 <kbd>Esc</kbd></button>

@@ -252,6 +252,43 @@ export function soundtrack(ctx) {
     release(score,.42);release(ambience,.38);
     scene='';score=ambience=null;clearAt=0;
   }
+  // Each excursion has a four-bar motif. Leave space around playable strings.
+  function journey(id,reading){
+    if(id==='hanyuan')id='daming';
+    const now=ctx.currentTime;
+    if(scene!==id){
+      silence();scene=id;bar=0;nextBar=now+.03;
+      ambience=bus(.24);score=bus(.39,music);
+      quiet=false;
+    }
+    if(quiet!==reading){
+      score.output.gain.setTargetAtTime(reading?(id==='pingkang'?.08:.34):1,now,.17);
+      quiet=reading;
+    }
+    if(now+.2<nextBar)return;
+    nextBar=Math.max(now,nextBar);
+    const a=cue(ambience,nextBar),v=cue(score,nextBar),k=bar++%4;
+    const beat=id==='daming'?1.52:id==='qujiang'?1.27:1.11;
+    const root={zhuque:146.83,qujiang:196,daming:110,pingkang:130.81}[id];
+    const bass=root*[1,1.125,.75,1][k];
+    a.wind(0,300,490,5.9,.113,.77,-.24,.61,1.2,3.25);
+    v.pad(0,bass,5.31,.021);
+    if(id==='qujiang'){
+      a.wind(.07,1375,650,4.21,.076,.63,.36,.35,1.15,2.53);
+      a.droplets(.51,.008);
+      v.flute(.37,bass*2,1.92,.048,-.28);v.flute(2.51,root*(k%2?2.25:3),1.41,.04,.24);
+    }else if(id==='daming'){
+      if(!k)v.bell(.05,220,.056,6.2,-.34);
+      v.drum(1.09,.056);v.string(2.96,bass*1.5,.085,.31);
+    }else if(id==='pingkang'){
+      v.string(.19,bass,.104,-.29);v.string(1.08+beat,bass*1.5,.078,.37);
+      a.wind(.62,3800,2110,2.86,.04,.33,.45,.17,1.71);
+    }else{
+      streetAir(a,false);
+      for(const [i,f] of [1,1.5,1.875,2.25].entries())v.string(i*beat,bass*f,.103,.11*i-.3);
+    }
+    nextBar+=4*beat;
+  }
   function workroom(){
     update(null,true);
     const now=ctx.currentTime;
@@ -375,6 +412,11 @@ export function soundtrack(ctx) {
       focus.gain.setTargetAtTime(1,now+hold,.21);
     }
     if(typeof name==='string'&&name.startsWith('hush'))space(.62,.89);
+    if(/^qin[0-6]$/.test(name)){
+      const f=[130.81,146.83,174.61,196,220,261.63,293.66][Number(name.at(-1))];
+      string(0,f,.31,offset);tone(.001,f*2,.79,.042,.002,offset,.76,f*2.002);
+      wind(.001,2371,824,.082,.087,.003,offset,.45);return;
+    }
     switch(name){
       case 'step':
         foot*=-1;
@@ -722,5 +764,5 @@ export function soundtrack(ctx) {
     master.gain.cancelScheduledValues(t);
     master.gain.setTargetAtTime(value?0:1,t,.012);
   }
-  return {intro,stopIntro,play,mute,levels,update,workroom,silence};
+  return {intro,stopIntro,play,mute,levels,update,workroom,journey,silence};
 }

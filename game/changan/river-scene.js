@@ -13,7 +13,7 @@ const both=[-1,1];
 
 // Reuse timber, tile and plaster from the district. Moving assemblies get
 // their own local batch so hinges, the balance and the loom can move as one.
-function setBuilder(mats){
+export function setBuilder(mats){
   const root=new T.Group(),blocks=[],ticks=[],batches=new Map();
   const rng=random(742);
   const patina=paint(256,256,c=>{

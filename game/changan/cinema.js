@@ -10,7 +10,7 @@ export function cinema(renderer,small) {
   const post=new T.Scene(),screen=new T.OrthographicCamera(-1,1,1,-1,0,1);
   const uniforms={
     image:{value:output.texture},depth:{value:output.depthTexture},pixel:{value:new T.Vector2()},
-    lens:{value:new T.Vector4()},fade:{value:0},flash:{value:0},elapsed:{value:0},
+    projection:{value:1},lens:{value:new T.Vector4()},fade:{value:0},flash:{value:0},elapsed:{value:0},
   };
   const finish=new T.ShaderMaterial({uniforms,depthTest:false,depthWrite:false,
     vertexShader:`varying vec2 st;
@@ -19,7 +19,7 @@ export function cinema(renderer,small) {
     uniform sampler2D image,depth;
     uniform vec2 pixel;
     uniform vec4 lens;
-    uniform float fade,flash,elapsed;
+    uniform float fade,flash,elapsed,projection;
     float distanceAt(vec2 p){
       return lens.x*lens.y / (lens.y-texture2D(depth,p).r*(lens.y-lens.x));
     }
@@ -30,7 +30,11 @@ export function cinema(renderer,small) {
       vec3 haze=vec3(0.);
       float shade=0.;
       vec2 stepVec=vec2(.83,.55);
-      float r=clamp(60./max(.01,z),3.,22.);
+      // Work in eye-space metres so the contact shading follows the focal length.
+      float metresPerPixel=z*pixel.y*projection;
+      float r=clamp(.29/max(.0001,metresPerPixel),4.,33.);
+      float tilt=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))*6.283;
+      stepVec=vec2(cos(tilt),sin(tilt));
       float grain=fract(sin(dot(gl_FragCoord.xy,vec2(41.3,76.1))+elapsed)*3987.);
       const int N=${small?'6':'12'};
       for(int i=0;i<N;i++){
@@ -40,15 +44,32 @@ export function cinema(renderer,small) {
         if(coc>.3) col+=texture2D(image,st+d*coc).rgb;
         vec3 sampleColor=texture2D(image,st+d*14.).rgb;
         haze+=max(vec3(0.),sampleColor-.7);
-        float diff=z-distanceAt(st+d*r);
-        shade+=smoothstep(.012,.15,diff)*(1.-smoothstep(.2,.94,diff));
+        float sep=k*r*metresPerPixel;
+        float forward=z-distanceAt(st+d*r);
+        float back=z-distanceAt(st-d*r);
+        // Sloped roads give opposite angles. A corner occludes in both directions.
+        vec2 cuts=vec2(forward,back)-.036*sep;
+        vec2 slope=cuts*inversesqrt(cuts*cuts+vec2(sep*sep+.000001));
+        float cavity=max(0.,slope.x+slope.y-.052);
+        float limit=max(abs(forward),abs(back));
+        shade+=cavity*(1.-smoothstep(.55,1.64,limit));
       }
       if(coc>.3)col/=float(N+1);
-      col+=haze*(.11/float(N));
-      col*=1.-.59*shade/float(N);
+      // A bounded contrast mask keeps silk threads and roof tiles legible.
+      if(coc<.3){
+        vec2 offset=pixel*1.12;
+        vec3 nearMean=.25*(texture2D(image,st+offset).rgb+texture2D(image,st-offset).rgb+
+          texture2D(image,st+vec2(-offset.x,offset.y)).rgb+texture2D(image,st+vec2(offset.x,-offset.y)).rgb);
+        col+=clamp(.29*(col-nearMean),-.12*col,.11*col);
+      }
+      shade*=1.-smoothstep(27.,64.,z);
+      col*=1.-min(vec3(.52),vec3(.88,.99,1.10)*shade/float(N));
+      col+=haze*(.118/float(N));
       float lum=dot(col,vec3(.299,.587,.114));
-      col=mix(vec3(lum),col,.88);
-      col+=vec3(.006,.011,.015)*(1.-smoothstep(.0,.28,lum));
+      float direct=smoothstep(.046,.82,lum);
+      col=mix(vec3(lum),col,.926);
+      col*=mix(vec3(.969,1.008,1.067),vec3(1.064,1.021,.969),direct);
+      col+=vec3(.003,.006,.009)*(1.-smoothstep(.0,.29,lum));
       col*=1.-.32*dot(st-.5,st-.5);
       col=mix(col,vec3(2.35,1.57,.89),flash);
       gl_FragColor=vec4(col,1.);
@@ -62,6 +83,7 @@ export function cinema(renderer,small) {
     renderer.getDrawingBufferSize(dim);
     output.setSize(dim.x,dim.y);
     uniforms.pixel.value.set(1/dim.x,1/dim.y);
+    uniforms.projection.value=2/camera.projectionMatrix.elements[5];
     uniforms.lens.value.set(camera.near,camera.far,focus,blur*dim.y/900);
     uniforms.elapsed.value=t;uniforms.fade.value=fade;uniforms.flash.value=flash;
     renderer.setRenderTarget(output);renderer.render(scene,camera);

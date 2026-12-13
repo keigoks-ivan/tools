@@ -45,7 +45,7 @@ export function instances(scene,shape,material,items,casts=true,receives=true) {
   batch.castShadow=casts;batch.receiveShadow=receives;scene.add(batch);
   return batch;
 }
-function terrain(scene,mats) {
+function terrain(scene,mats,wind) {
   const rng=random(719), ground=new T.PlaneGeometry(134,134,268,268).rotateX(-Math.PI/2);
   const pos=ground.attributes.position, colors=[], tint=new T.Color();
   const lane = (x,z) => {
@@ -94,7 +94,28 @@ function terrain(scene,mats) {
   }
   const box=new T.BoxGeometry();
   instances(scene,box,mats.wood,timber);
-  instances(scene,box,new T.MeshStandardMaterial({color:0x414c47,roughness:.24,metalness:.27}),water,false);
+  // Ripples reflect the same sky bank as the roofline. Keep the darker
+  // reed-coloured edges in the shade of the timber revetments.
+  const runnel=new T.MeshStandardMaterial({color:0x364942,roughness:.22,metalness:.12});
+  runnel.onBeforeCompile=shader=>{
+    shader.uniforms.drift=wind;shader.uniforms.clouds={value:mats.sky};
+    shader.vertexShader='varying vec3 waterPos;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      waterPos=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;
+    `);
+    shader.fragmentShader='varying vec3 waterPos;uniform float drift;uniform sampler2D clouds;\n'+
+      shader.fragmentShader.replace('#include <opaque_fragment>',`
+        vec2 p=waterPos.xz;
+        float flow=p.x-p.y;
+        float wave=.061*sin(33.*flow+drift*3.2+sin(9.*p.x+drift))+.03*sin(17.*p.y-1.6*drift);
+        vec3 ray=reflect(normalize(waterPos-cameraPosition),normalize(vec3(wave,1.,wave*.4)));
+        vec3 sky=texture2D(clouds,vec2(.37+.26*ray.x,.41+.37*ray.y)).rgb;
+        float middle=1.-smoothstep(.13,.276,abs(min(abs(p.x),abs(p.y))-7.5));
+        outgoingLight+=sky*(.07+.18*pow(1.-abs(ray.y),3.))*middle;
+        #include <opaque_fragment>
+      `);
+  };
+  instances(scene,box,runnel,water,false);
   instances(scene,new T.IcosahedronGeometry(.83),new T.MeshStandardMaterial(),pebbles,false);
   instances(scene,box,new T.MeshStandardMaterial(),straw,false);
 }
@@ -164,6 +185,10 @@ function skyline(scene,mats) {
   createHorizon(T,scene,mats);
   const plain=new T.Mesh(new T.PlaneGeometry(520,520).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:0xa39173}));
   plain.position.y=-.32;scene.add(plain);
+  return skyRing(scene,mats);
+}
+
+export function skyRing(scene,mats) {
   // Place the single sun on the western arc. Fold only the cloud bank.
   const ring=new T.CylinderGeometry(193,193,252,144,8,true);
   const uv=ring.attributes.uv;
@@ -176,13 +201,78 @@ function skyline(scene,mats) {
     }else uv.setX(i,.5*(.057+.943*a));
   }
   const sky=new T.Mesh(ring,new T.MeshBasicMaterial({map:mats.sky,side:T.BackSide,fog:false}));
+  // Fade into an even zenith before the cylinder closes. Looking up from
+  // the palace terraces should never reveal the last ring of triangles.
+  sky.material.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+      #include <map_fragment>
+      float altitude=smoothstep(.674,.868,vMapUv.y);
+      diffuseColor.rgb=mix(diffuseColor.rgb,diffuse*vec3(.249,.431,.635),altitude);
+    `);
+  };
+  sky.material.depthWrite=false;sky.renderOrder=-1;
   sky.position.y=85;sky.rotation.y=2.025;scene.add(sky);
   return sky;
 }
 
-function foliage(scene,mats,locations) {
-  const rng=random(687), branches=[],leaves=[],vines=[];
-  const spray=paint(512,512,c=>{
+// Shared outdoor detail. Each flock uses one draw and a local clock.
+export function swifts(scene,wind,x,y,z,reach=1) {
+  const vertices=[],flock=[],rng=random(810);
+  for(let i=0;i<15;i++){
+    const group=Math.floor(i/5),u=i%5;
+    const a=group*1.95+u*.083;
+    flock.push({a,y:rng()*3+group*1.87,r:reach*(30+group*8+(u%2?-1:1)*u*1.18),s:rng()*.15+.31,phase:rng()*6});
+    for(let j=0;j<18;j++)vertices.push(0,0,0);
+  }
+  const geo=new T.BufferGeometry();
+  const pos=new T.Float32BufferAttribute(vertices,3).setUsage(T.DynamicDrawUsage);
+  geo.setAttribute('position',pos);
+  const mesh=new T.Mesh(geo,new T.MeshBasicMaterial({color:0x342d2a,side:T.DoubleSide}));
+  mesh.position.set(x,y,z);mesh.frustumCulled=false;scene.add(mesh);
+  return ()=>{
+    const t=wind.value;
+    let j=0;
+    for(const b of flock){
+      const a=b.a+.19*t/reach,s=Math.sin(a),c=Math.cos(a);
+      const h=b.y+2.4*Math.sin(a*2),sweep=Math.sin(3*a+b.phase*.17);
+      const flutter=.14+Math.max(0,Math.sin(2.17*t+b.phase))*.68*Math.sin(t*23+b.phase);
+      function vertex(u,v,w){
+        pos.setXYZ(j++,s*b.r+(u*c+w*s)*b.s,h+(v+w*sweep*.51)*b.s,c*b.r+(w*c-u*s)*b.s);
+      }
+      for(const d of [-1,1]){
+        vertex(.43,0,0);vertex(.21,flutter*.33,d*.64);vertex(-.19,0,0);
+        vertex(-.19,0,0);vertex(.21,flutter*.33,d*.64);vertex(-.35,flutter,d*1.15);
+        vertex(.29,0,.106*d);vertex(-.53,0,d*.18);vertex(-.12,.04,-.1*d);
+      }
+    }
+    pos.needsUpdate=true;
+  };
+}
+
+// Irregular split bark, with longitudinal ridges and flecks of lichen.
+export function trunkMaterial(){
+  const rng=random(126);
+  const bark=paint(512,1024,c=>{
+    c.fillStyle='#827061';c.fillRect(0,0,512,1024);
+    for(let i=0;i<1700;i++){
+      const x=rng()*511,y=rng()*1152-144,h=8+161*rng()**3,w=.35+8*rng()**4;
+      c.beginPath();c.moveTo(x,y);
+      for(let n=1;n<=6;n++)c.lineTo(x+3*Math.sin(y+n*.55)+rng()*5,y+n*h/6);
+      c.strokeStyle=i%4?'#382e278c':'#bfa885a6';c.lineWidth=w;c.stroke();
+      c.strokeStyle='#d6c09577';c.lineWidth=.66;c.stroke();
+    }
+    for(let i=0;i<470;i++){
+      const x=rng()*512,y=rng()*1024;
+      c.fillStyle=i%4?'#675d3666':'#c5c98282';
+      for(let k=0;k<16;k++)c.fillRect(x+rng()*16,y+23*rng(),1+4*rng(),2+6*rng());
+    }
+  });
+  bark.wrapS=bark.wrapT=T.MirroredRepeatWrapping;bark.anisotropy=4;
+  return new T.MeshStandardMaterial({map:bark,bumpMap:bark,bumpScale:.012,roughness:.94});
+}
+
+export function leafSpray(rng){
+  return paint(512,512,c=>{
     function stem(x,y,a,len,depth){
       const u=x+Math.sin(a)*len,v=y-Math.cos(a)*len;
       c.lineWidth=depth+.8;c.strokeStyle='#6b552a';c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.stroke();
@@ -196,26 +286,68 @@ function foliage(scene,mats,locations) {
     }
     for(let j=0;j<6;j++)stem(256,491,(j-2.5)*.23,145,3);
   });
+}
+
+export function foliage(scene,mats,locations,wind={value:0}) {
+  const rng=random(687),branches=[],leaves=[],vines=[],spray=leafSpray(rng);
   function branch(x,y,z,u,v,w,r) {
     const l=Math.hypot(u-x,w-z),d=Math.hypot(l,v-y);
     branches.push([(x+u)/2,(y+v)/2,(z+w)/2,r,d,r,0xffffff,Math.atan2(u-x,w-z),Math.atan2(l,v-y)]);
   }
+  const bark=trunkMaterial();bark.color.setHex(0xcdbfaf);
   for(const [x,z,h] of locations){
-    branch(x,0,z,x+.18,h*.66,z+.09,.26);
+    const drift=rng()*.77-.38,lean=rng()*.58-.29;
+    const fork=h*(.277+rng()*.163),X=x+drift,Z=z+lean;
+    branch(x,-.083,z,x+drift*.24,1.37,z+lean*.24,.326);
+    branch(x+drift*.22,1.29,z+lean*.22,X,fork+.19,Z,.219);
+    for(let j=0;j<7;j++){
+      const a=j*.898+rng()*.31;
+      branch(x,.025,z,x+.74*Math.cos(a),-.126,z+.78*Math.sin(a),.128);
+    }
     for(let i=0;i<10;i++){
-      const a=i*2.4+x-z, d=rng()*.29*h+1;
-      const u=x+d*Math.cos(a),v=h*(.67+rng()*.32),w=z+d*Math.sin(a);
-      branch(x+.12,h*(.43+.02*i),z+.06,u,v,w,.108);
+      const a=i*2.4+x-z,d=(.176+.248*rng())*h;
+      const u=X+d*Math.cos(a),v=h*(.604+rng()*.347),w=Z+d*Math.sin(a);
+      const bx=X+(u-X)*.48+.49*rng()-.24,by=fork+(v-fork)*(.28+.47*rng()),bz=Z+(w-Z)*.52+.47*rng()-.22;
+      branch(X,fork,Z,bx,by,bz,.109+rng()*.026);
+      branch(bx,by,bz,u,v,w,.074);
+      if(i%3===0){
+        const low=by+.39;
+        branch(bx,by,bz,bx+1.17*Math.cos(a+1),low,bz+1.39*Math.sin(a+1),.055);
+        for(let k=0;k<10;k++){
+          const phi=k*.638;
+          leaves.push([bx+1.17*Math.cos(a+1)+.68*Math.sin(phi),low+.42*Math.cos(phi*2),
+            bz+1.39*Math.sin(a+1)+.78*Math.cos(phi),1.62,1.83,1,0x6e8b38,phi,k*.67,phi*.33]);
+        }
+      }
       for(let j=0;j<5;j++){
-        const b=u+rng()*2-1,c=v+rng()*1.5,f=w+rng()*2-1;
-        branch(u,v,w,b,c,f,.044);
-        for(let k=0;k<4;k++)leaves.push([b+rng()-.5,c+rng()*.6,f+rng()-.5,1.73,1.95,1,[0x919b56,0xb89d43,0x667337,0x72873f][j%4],rng()*6.28,rng()*1.8-.9,rng()*2-1]);
-        if(j===1) vines.push([b,c-.54,f,1.2,1.95,1,0x839239,rng()*6,0,3.06]);
+        const b=u+rng()*2.66-1.33,c=v+rng()*1.98-.38,f=w+rng()*2.63-1.315;
+        branch(u,v,w,b,c,f,.039);
+        for(let k=0;k<4;k++){
+          const side=k*1.57+a;
+          const col=c/h>.89?[0xabb959,0xb2a755,0x9caa51]:[0x74843a,0x5c7034,0x819743];
+          leaves.push([b+.53*Math.sin(side),c+rng()*.59,f+.53*Math.cos(side),1.6+rng()*.74,1.77+rng()*.75,1,
+            col[(i+k)%3],side,.33+rng()*2.4,rng()*1.82-.91]);
+        }
+        if(j===1)vines.push([b,c-.6,f,1.42,1.8,1,0x89933a,rng()*6,0,3.06]);
       }
     }
   }
-  instances(scene,new T.CylinderGeometry(.6,1,1,7),mats.wood,branches);
-  const mat=new T.MeshLambertMaterial({map:spray,alphaTest:.48,side:T.DoubleSide});
+  instances(scene,new T.CylinderGeometry(.65,1,1,10),bark,branches);
+  const mat=new T.MeshLambertMaterial({map:spray,alphaTest:.4,side:T.DoubleSide});
+  mat.onBeforeCompile=shader=>{
+    shader.uniforms.leafTime=wind;
+    shader.vertexShader='uniform float leafTime;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      vec3 crown=instanceMatrix[3].xyz;
+      float drift=leafTime*1.59+.56*crown.x+.17*crown.z;
+      transformed.x+=uv.y*(.088*sin(drift)+.035*sin(crown.y+drift*2.1));
+      transformed.y+=uv.y*.069*cos(drift+position.x);
+    `);
+    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+      outgoingLight+=diffuseColor.rgb*vec3(.32,.31,.13)*(.65+.35*vMapUv.y);
+      #include <opaque_fragment>
+    `);
+  };
   instances(scene,new T.PlaneGeometry(),mat,leaves.concat(vines));
 }
 
@@ -266,10 +398,12 @@ export function createEnvironment(scene,renderer,mats,trees,small) {
   renderer.shadowMap.enabled=true;
   renderer.shadowMap.type=T.PCFSoftShadowMap;
   renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.06;
-  terrain(scene,mats);
+  const wind={value:0};
+  terrain(scene,mats,wind);
   roadWear(scene);
   const boot=scatter(scene,trees),sky=skyline(scene,mats);
-  foliage(scene,mats,trees);
+  const birds=swifts(scene,wind,1,18,-44,1.48);
+  foliage(scene,mats,trees,wind);
   const rng=random(820),pts=[];
   for(let i=0;i<1800;i++)pts.push(rng()*100-50,rng()*8,rng()*100-50);
   const dust=new T.BufferGeometry();dust.setAttribute('position',new T.Float32BufferAttribute(pts,3));
@@ -277,7 +411,7 @@ export function createEnvironment(scene,renderer,mats,trees,small) {
   scene.add(pollen);
   const kick=roadDust(scene);
   return (player,t,state)=>{
-    kick(player,state);
+    wind.value=t;birds();kick(player,state);
     const x=player.x,z=player.z;
     boot.visible=player.y<1.8;
     boot.position.set(x,.023,z);boot.scale.set(.82+player.y,1,.57+player.y);

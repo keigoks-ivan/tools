@@ -6,6 +6,8 @@ import { clamp, dist, eyeCeiling, pathClear } from './traversal.js';
 import { cinema, prologue, prologueSeconds, encounters, encounterSeconds, entryYaw, eyeFov } from './cinema.js';
 import { createStudio } from './studio.js';
 import { roomView } from './workroom-view.js';
+import { journeys } from './journey-view.js';
+import { routes } from './journeys.js';
 import { soundtrack } from './sound.js';
 import { stickPace } from './stride.js';
 import { fightCamera } from './fight-camera.js';
@@ -373,7 +375,7 @@ function overlay(section){
       '<p><b>街戰</b>　赤影近身時鏡頭自動退到身後，遠離或登高就回到第一人稱。金紋圈住目前的對手，按 Tab 或點「換人」切換。紙影是分身，身帶金符的赤影多一層鏡印。</p>'+
       '<p><b>反擊與照影</b>　對手腳下泛紅時按 K 或點「閃」。閃過後按 J 回身破影，或按 R 照出記憶。連段和閃避都能積攢鏡光，收尾特寫可以略過。</p>'+
       '<p><b>細看</b>　按住右鍵、V 或畫面上的「細看」，轉向物件看清紋理。東大街北段陶鋪有碗聲，靠近按 B 或點提示回應。</p>'+
-      (canVisitPool()?button('走進修復室','room'):'')+
+      (canVisitPool()?button('長安四境','trips')+button('走進修復室','room'):'')+
       (openRoad(world,s)?button('北門外落腳','north'):'')+
       (canVisitPool()?button('入鏡遊玩 · 小海池擲瓦','fair'):'')+
       '<p><b>擲瓦贏餅</b>　到餅鋪旁按 B，或在遊玩時由這裡入鏡。按住亮幡或空白鍵，金圈合攏時放開。三幡皆中，回滿體力與鏡光。</p>'+
@@ -449,6 +451,7 @@ pages.onclick=e=>{
   if(id==='fair'){visitPool();return;}
   if(id==='north'){goNorth();return;}
   if(id==='room'){visitRoom();return;}
+  if(id==='trips'){trips.album();return;}
   if(id==='chapterList'){chapterList();return;}
   if(id.startsWith('load')){
     const r=journal.saves.get(Number(id.slice(4)));
@@ -621,6 +624,7 @@ function command(code,source=null){
   if(book.open)return;
   if(active==='film'){if(code==='Escape'||code==='Space'||code==='Enter'||code==='KeyE')endFilm();return;}
   if(active==='room'){room.command(code);return;}
+  if(active==='city'){trips.command(code);return;}
   if(active!=='play'){if(code==='Enter'&&!$('start').disabled)start(true);return;}
   if(s.battle.finish){
     game.command(code==='KeyE'||code==='Enter'?'Space':code,yaw);return;
@@ -698,8 +702,8 @@ joy.onlostpointercapture=()=>{stick.x=stick.y=0;joy.firstElementChild.style.tran
 function panView(e){
   const a=drag.get(e.pointerId);if(!a)return;
   const x=e.clientX-a.x,y=e.clientY-a.y;a.moved+=Math.abs(x)+Math.abs(y);
-  if(active==='room'&&room.looking())return;
-  const scale=active==='room'?1:viewGuide.sensitivity();
+  if(active==='room'&&room.looking()||active==='city'&&!trips.canMove())return;
+  const scale=active==='play'?viewGuide.sensitivity():1;
   yaw+=x*.005*scale;pitch=clamp(pitch+y*.004*scale,-1.25,1.34);a.x=e.clientX;a.y=e.clientY;
 }
 function cancelPointer(e){
@@ -707,11 +711,12 @@ function cancelPointer(e){
   endHold(e.pointerId,true);drag.delete(e.pointerId);
 }
 canvas.onpointerdown=e=>{
-  if(active==='room'){
+  if(book.open)return;
+  if(active==='room'||active==='city'){
     if(e.button===0){canvas.setPointerCapture(e.pointerId);drag.set(e.pointerId,{x:e.clientX,y:e.clientY,moved:0,tap:true});}
     return;
   }
-  if(active!=='play'||book.open)return;
+  if(active!=='play')return;
   if(s.battle.finish){command('Space');return;}
   canvas.setPointerCapture(e.pointerId);
   if(e.button===2)rightHeld=true;
@@ -725,7 +730,7 @@ canvas.onpointerup=e=>{
   const a=drag.get(e.pointerId);
   endHold(e.pointerId);
   if(a?.lens)rightHeld=false;
-  if(a?.tap&&a.moved<7&&(active==='room'||!s.study))command('KeyJ');
+  if(a?.tap&&a.moved<7&&(active==='city'||active==='room'||!s.study))command('KeyJ');
   drag.delete(e.pointerId);
 };
 canvas.onlostpointercapture=canvas.onpointercancel=cancelPointer;
@@ -828,10 +833,22 @@ function cameraRig(dt){
   s.hero.root.visible=outside||s.action==='climb'||s.drawn||s.mode==='bow'||s.action==='draw'||s.action==='burst';
 }
 
-await Promise.all([document.fonts.load('72px MarketBrush'),document.fonts.load('72px Clerk','長餅穀'),
+await Promise.all([document.fonts.load('72px MarketBrush'),document.fonts.load('72px JourneyInk','長安四境'),document.fonts.load('72px Clerk','長餅穀'),
   document.fonts.load('96px Restorer','沈硯')]);
 const mats=await surfaces().catch(err=>{$('loading').textContent='材質載入失敗，請重新整理。';throw err;});
 const world=district(scene,mats);
+let home;
+const trips=journeys({mats,small,sound,display,draw,
+  enter(){
+    home={active,yaw,pitch};
+    mode('city');enableAudio();preview=false;previewButton();audio?.silence();
+  },
+  leave(){
+    mode(home.active);yaw=home.yaw;pitch=home.pitch;audio?.silence();
+    canvas.setAttribute('aria-label','長安西市，可拖曳旋轉鏡頭');
+  },
+  turnTo(a,b){yaw=a;pitch=b;}
+});
 const lighting=createEnvironment(scene,renderer,mats,world.trees,small);
 function light(player,time){world.wind.value=time;lighting(player,time,s);}
 const game=adventure(scene,mats,world,sound,notify,read);
@@ -914,6 +931,13 @@ function tick(ms){
     const lens=activity.draw(now,dt,camera.aspect);
     light(lens.position,now);draw(scene,lens,now);return;
   }
+  if(active==='city'){
+    if(trips.canMove())turn(dt);
+    audio?.journey(trips.id(),book.open);
+    trips.update(now,dt,camera.aspect,yaw,pitch,...vector(),
+      keys.has('ShiftLeft')||keys.has('ShiftRight')||Math.hypot(stick.x,stick.y)>.65,keys.has('KeyV'));
+    return;
+  }
   if(active==='room'){
     if(!room.looking())turn(dt);
     audio?.workroom();
@@ -985,10 +1009,18 @@ if(practiceLink){
   document.querySelector('#cover p').innerHTML='西市試戰　·　赤影圍街<br>'+(small?'連點「斬」，紅光亮起時點「閃」，再點「斬」反擊或點「照」聽記憶。':'連按 J 出招，紅光亮起按 K 閃避，再按 J 反擊或 R 照影。');
   $('trial').textContent='進入序章';$('trial').onclick=()=>start(true);
 }
-$('tour').disabled=$('direct').disabled=$('start').disabled=false;
+const destination=new URLSearchParams(location.search).get('place');
+const visitSite=Object.hasOwn(routes,destination);
+if(visitSite&&!practiceLink){
+  $('start').textContent='前往'+routes[destination].name;
+  document.querySelector('#cover p').innerHTML='四地，四段留在鏡中的心願。<br>走進'+routes[destination].name+'，聽聽誰還在等候。';
+}
+$('journey').disabled=$('tour').disabled=$('direct').disabled=$('start').disabled=false;
+$('journey').onclick=()=>{enableAudio();trips.album();};
 $('tour').onclick=()=>start(false,true);
 $('start').onclick=()=>{
   if(practiceLink)trial();
+  else if(visitSite){enableAudio();trips.visit(destination);}
   else if(walkLink==='north'||walkLink==='room'){
     start(false,true);
     if(walkLink==='north')goNorth();else visitRoom();
