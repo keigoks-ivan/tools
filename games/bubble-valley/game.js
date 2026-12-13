@@ -6,17 +6,7 @@ const GRAVITY = 1320;
 const SPEED = 240;
 const JUMP = 560;
 const MAX_HEARTS = 3;
-const COLORS = [
-  { pale: "#ffd6e3", base: "#e98fae", edge: "#9d537b", ink: "#74385c" },
-  { pale: "#ffe7a8", base: "#f4bd63", edge: "#a97237", ink: "#754820" },
-  { pale: "#d4dcff", base: "#9ea7eb", edge: "#665ca3", ink: "#4f447d" }
-];
-const PLATFORM_COLORS = [
-  ["#c5f5bf", "#ace4a2", "#75bd8d", "#58aa89", "#407c65", "#eaffeb30"],
-  ["#f3dcff", "#dbbdf0", "#b18bc9", "#9675b6", "#795b9c", "#ffe0ff42"],
-  ["#ffedbd", "#fdd394", "#e8a975", "#cc865f", "#945f47", "#ffe0b957"],
-  ["#d5f1ff", "#b3dcfd", "#85b1e1", "#659bce", "#4f75a7", "#9db9ff47"]
-];
+const COLORS = ["#ff5296", "#ffbf00", "#c45eff"];
 const get = (id) => document.getElementById(id);
 const canvas = get("screen");
 const ctx = canvas.getContext("2d");
@@ -59,8 +49,39 @@ function saveProgress(index, score, hearts = MAX_HEARTS) {
 const keys = new Set();
 const touches = new Map();
 const pads = ["left", "right", "jump", "puff"].map(get);
-const sprite = new Image();
-sprite.src = "./assets/zuzu.webp";
+const sprites = {};
+// Bake a light rim once so the characters stand out on every backdrop.
+function outline(image) {
+  const art = document.createElement("canvas");
+  const pad = Math.round(image.naturalWidth * .05);
+  art.width = image.naturalWidth + pad * 2;
+  art.height = image.naturalHeight + pad * 2;
+  const brush = art.getContext("2d");
+  for (let i = 0; i < 12; i++) {
+    const angle = i * Math.PI / 6;
+    brush.drawImage(image, pad + pad * .8 * Math.cos(angle), pad + pad * .8 * Math.sin(angle));
+  }
+  brush.globalCompositeOperation = "source-in";
+  brush.fillStyle = "#fffefa";
+  brush.fillRect(0, 0, art.width, art.height);
+  brush.globalCompositeOperation = "source-over";
+  brush.drawImage(image, pad, pad);
+  return art;
+}
+
+function loadSprite(name) {
+  if (sprites[name]) return;
+  const image = new Image();
+  sprites[name] = image;
+  image.onload = () => {
+    if (!name.startsWith("ledge-") && name !== "bubble") sprites[name] = outline(image);
+    if (!game || game.mode === "ready") return;
+    if (name.startsWith("ledge-")) makeScenery();
+    draw();
+  };
+  image.src = "./assets/" + name + ".webp";
+}
+["idle", "run", "leap", "sprout", "honey", "cat", "bubble"].forEach(loadSprite);
 let scenery;
 let game;
 let previousTime;
@@ -136,10 +157,13 @@ function startLevel(index, score = 0, hearts = MAX_HEARTS, mode = "playing") {
     bubbles: [], stars: [], combo: 0, comboTime: 0
   };
   clearInputs();
-  makeScenery();
+  document.body.classList.toggle("ready", mode === "ready");
+  const theme = Math.floor(index / 6);
+  document.body.style.setProperty("--world", "url('./assets/world-" + theme + ".webp')");
+  loadSprite("ledge-" + theme);
+  if (mode !== "ready") resize();
   updateHud();
   updateOverlay();
-  draw();
   if (mode === "playing") {
     canvas.focus({ preventScroll: true });
     announce(t(`第 ${index + 1} 關，${level.zh}`, `Level ${index + 1}, ${level.en}`));
@@ -151,6 +175,7 @@ function updateHud() {
     best = game.score;
     store(bestKey, String(best));
   }
+  get("record").textContent = formatter.format(best);
   const progress = `${game.index + 1} / ${STAGES.length}`;
   get("level-number").textContent = t(`第 ${progress} 關`, `Lv. ${progress}`);
   get("level-name").textContent = t(game.level.zh, game.level.en);
@@ -163,14 +188,14 @@ function updateHud() {
 }
 
 function updateOverlay() {
-  overlay.hidden = game.mode === "playing";
+  overlay.hidden = game.mode === "playing" || game.mode === "ready";
+  if (game.mode === "ready") {
+    get("start").textContent = game.index > 0 ? t(`繼續第 ${game.index + 1} 關`, `Continue level ${game.index + 1}`) : t("開始玩", "Start game");
+  }
   if (overlay.hidden) return;
   let title, detail, label;
-  if (game.mode === "ready") {
-    title = game.index > 0 ? t("接著玩吧！", "Ready to continue?") : t("準備好了嗎？", "Ready to play?");
-    detail = t("先吹泡泡把果凍包起來，再靠過去戳破它。", "Catch a jelly in a bubble, then run into it to pop it.");
-    label = game.index > 0 ? t(`繼續第 ${game.index + 1} 關`, `Continue level ${game.index + 1}`) : t("開始玩", "Start game");
-  } else if (game.mode === "lost") {
+  document.querySelector(".overlay-mascot").src = game.mode === "lost" ? "./assets/idle.webp" : "./assets/leap.webp";
+  if (game.mode === "lost") {
     title = t("咻咻需要休息一下", "Zuzu needs a breather");
     detail = t(`目前總分 ${formatter.format(game.score)}。補滿愛心，再挑戰這一關吧！`, `You scored ${formatter.format(game.score)}. Try this level again with full hearts!`);
     label = t("重試本關", "Retry level");
@@ -345,7 +370,7 @@ function collide() {
       const points = 100 + (game.combo - 1) * 50;
       game.score += points;
       game.prompt = { x: jelly.x, y: jelly.y - 37, text: `+${points}`, until: game.time + .75 };
-      burst(jelly.x, jelly.y - 16, COLORS[jelly.kind].base);
+      burst(jelly.x, jelly.y - 16, COLORS[jelly.kind]);
       chime([680, 870, 1120], .045);
       updateHud();
       announce(t(`抓到果凍，加 ${points} 分`, `Jelly caught. Plus ${points} points.`));
@@ -413,101 +438,106 @@ function makeScenery() {
   scenery.height = canvas.height;
   const layer = scenery.getContext("2d");
   layer.scale(scenery.width / W, scenery.height / H);
-  const [highlight, top, base, shadow, edge, wash] = PLATFORM_COLORS[Math.floor(game.index / 6)];
-  layer.fillStyle = wash;
+  const theme = Math.floor(game.index / 6);
+  const ledge = sprites["ledge-" + theme];
+  layer.fillStyle = ["#edfaff52", "#fff0fb42", "#ffedda40", "#1429653d"][theme];
   layer.fillRect(0, 0, W, H);
-  const clip = [[36, 117, 7], [701, 112, 9], [423, 126, 5], [330, 73, 4], [535, 60, 5], [755, 216, 5], [66, 207, 4]];
-  for (const [x, y, size] of clip) sparkle(layer, x, y, size, "#fffbe5");
+  layer.shadowColor = "#19214575";
+  layer.shadowOffsetY = 4 * scenery.height / H;
+  layer.shadowBlur = 5 * scenery.height / H;
   for (const { x, y, width } of game.platforms) {
-    const isFloor = y === FLOOR;
-    const height = isFloor ? 43 : 17;
-    const inset = isFloor ? -3 : 0;
-    const platform = layer.createLinearGradient(0, y, 0, y + height);
-    platform.addColorStop(0, highlight);
-    platform.addColorStop(.24, top);
-    platform.addColorStop(.55, base);
-    platform.addColorStop(1, shadow);
-    layer.beginPath();
-    layer.roundRect(x + inset, y, width - inset * 2, height, isFloor ? 7 : 10);
-    layer.fillStyle = platform;
-    layer.fill();
-    layer.lineWidth = 1.9;
-    layer.strokeStyle = edge;
-    layer.stroke();
-    layer.beginPath();
-    layer.roundRect(x + 5, y + 2.7, width - 10, 3.2, 3);
-    layer.fillStyle = "#f4ffeeb8";
-    layer.fill();
-    for (let col = 26; col < width - 15; col += 35) {
-      const flowerY = y + (isFloor ? 15 + col % 12 : 10);
-      oval(layer, x + col, flowerY, 2.3, 2.1, "#d0f1b6");
-      if (isFloor && col % 3 === 0) sparkle(layer, x + col + 6, flowerY + 7, 4.3, "#f9e0a0");
+    const floor = y === FLOOR;
+    if (ledge?.naturalWidth) {
+      // Match the flat top of the art to the landing surface, ignoring leaves and flowers.
+      const h = floor ? 46 : 22;
+      const above = h * [.42, .59, .58, .51][theme];
+      const left = floor ? -16 : x - 2;
+      const length = width + (floor ? 32 : 4);
+      const top = y - above - 2;
+      const height = h + above;
+      if (width <= 310) {
+        layer.drawImage(ledge, left, top, length, height);
+      } else {
+        // Repeat the middle on long platforms so the end decorations stay in proportion.
+        const w = ledge.naturalWidth;
+        const cap = h * 1.65;
+        const parts = Math.ceil((length - 2 * cap) / (h * 8));
+        const span = (length - 2 * cap) / parts;
+        const slice = (sx, sw, dx, dw) => layer.drawImage(ledge, sx, 0, sw, ledge.naturalHeight, dx, top, dw, height);
+        slice(0, w * .14, left, cap);
+        for (let i = 0; i < parts; i++) slice(w * .14, w * .72, left + cap + i * span - 1, span + 2);
+        slice(w * .86, w * .14, left + length - cap, cap);
+      }
+    } else {
+      layer.beginPath();
+      layer.roundRect(x, y, width, floor ? 46 : 20, 9);
+      layer.fillStyle = "#92da46";
+      layer.fill();
+      layer.strokeStyle = "#476c40";
+      layer.stroke();
     }
   }
 }
 
 function drawBubble(x, y, r, trapped) {
-  const ring = ctx.createLinearGradient(x - r, y - r, x + r, y + r);
-  ring.addColorStop(0, "#fffdf5");
-  ring.addColorStop(.45, trapped ? "#4db6ad" : "#7cbfc0");
-  ring.addColorStop(.78, "#91bfed");
-  ring.addColorStop(1, "#e9aedb");
-  oval(ctx, x, y, r, r, trapped ? "#a4fff42d" : "#ddfff069");
-  ctx.lineWidth = trapped ? 2.8 : 2;
+  const ring = ctx.createLinearGradient(x, y - r, x, y + r);
+  ring.addColorStop(0, "#fff");
+  ring.addColorStop(.35, "#47f6ff");
+  ring.addColorStop(.73, "#4371ed");
+  ring.addColorStop(1, "#ff8fcf");
+  oval(ctx, x, y, r, r, trapped ? "#b9faff32" : "#68edff88");
+  ctx.lineWidth = trapped ? 4 : 2;
   ctx.strokeStyle = ring;
   ctx.stroke();
-  oval(ctx, x - r * .33, y - r * .58, r * .22, r * .087, "#ffffffe8");
-  sparkle(ctx, x + r * .57, y - r * .47, r * .17, "#fff9e7");
+  if (sprites.bubble.naturalWidth) {
+    ctx.globalAlpha = trapped ? .5 : 1;
+    ctx.drawImage(sprites.bubble, x - r, y - r, r * 2, r * 2);
+    ctx.globalAlpha = 1;
+  }
+  if (trapped) {
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = "#fff";
+    ctx.stroke();
+  }
+  sparkle(ctx, x + r * .62, y - r * .65, r * .23, "#fff");
 }
 
 function drawJelly(jelly) {
-  const { x, kind, dir } = jelly;
+  const { x, kind, dir, trap } = jelly;
   const y = jelly.y - 16;
-  const palette = COLORS[kind];
-  if (jelly.on && !jelly.trap) oval(ctx, x, jelly.y + 1, 16, 4, "#35675256");
+  const icon = sprites[["sprout", "honey", "cat"][kind]];
+  if (jelly.on && !trap) oval(ctx, x, jelly.y + 1, 17, 4, "#46244362");
   ctx.save();
   ctx.translate(x, y);
-  const wiggle = jelly.trap ? Math.sin(game.time * 10 + x) * 1.9 : Math.sin(game.time * 12 + x) * 1.3;
-  const gradient = ctx.createLinearGradient(0, -18, 0, 16);
-  gradient.addColorStop(0, palette.pale);
-  gradient.addColorStop(1, palette.base);
-  ctx.beginPath();
-  ctx.moveTo(-17, 8);
-  ctx.bezierCurveTo(-21, -12, -11 + wiggle, -18, 0, -17 - wiggle);
-  ctx.bezierCurveTo(11 + wiggle, -18, 20, -10, 17, 9);
-  ctx.bezierCurveTo(16, 15, 7, 16, 0, 14);
-  ctx.bezierCurveTo(-7, 16, -17, 15, -17, 8);
-  ctx.fillStyle = gradient;
-  ctx.fill();
-  ctx.strokeStyle = palette.edge;
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
-  oval(ctx, -6, -10, 4, 1.8, "#ffffff9c");
-  for (const side of [-1, 1]) {
-    const eyeX = side * 5.1 + dir * 1.9;
-    oval(ctx, eyeX, .5, 1.7, 2.35, palette.ink);
-    oval(ctx, eyeX + side * 3.4, 4.65, 2.6, 1.4, "#ef619e6e");
-    if (jelly.angry) {
-      ctx.beginPath();
-      ctx.moveTo(eyeX - side * 2.5, -3);
-      ctx.lineTo(eyeX + side * 2, -5.1);
-      ctx.strokeStyle = palette.ink;
-      ctx.stroke();
-    }
+  if (trap) ctx.rotate(Math.sin(game.time * 6 + x) * .16);
+  if (icon.width) {
+    const width = trap ? 36 : 47;
+    const height = width * icon.height / icon.width;
+    const bob = !trap && !reduced.matches ? Math.abs(Math.sin(game.time * 9 + x / 40)) * 3 : 0;
+    ctx.scale(dir, 1);
+    ctx.drawImage(icon, -width / 2, trap ? -height / 2 : 19 - height - bob, width, height);
+  } else {
+    oval(ctx, 0, 0, 17, 16, COLORS[kind]);
+    for (const side of [-1, 1]) oval(ctx, side * 6, 0, 2, 3, "#422747");
   }
-  ctx.beginPath();
-  ctx.arc(dir * 1.9, 4.2, 2.4, 0, Math.PI);
-  ctx.strokeStyle = palette.ink;
-  ctx.lineWidth = 1.1;
-  ctx.stroke();
+  if (jelly.angry && !trap) {
+    ctx.beginPath();
+    ctx.moveTo(-10, -10);
+    ctx.lineTo(-4, -7);
+    ctx.moveTo(10, -10);
+    ctx.lineTo(4, -7);
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "#5d1834";
+    ctx.stroke();
+  }
   ctx.restore();
-  if (jelly.trap) {
-    drawBubble(x, y, 23 + Math.sin(game.time * 4 + x) * 1.4, true);
-    if (jelly.trap < 2) {
+  if (trap) {
+    drawBubble(x, y, 25 + Math.sin(game.time * 4 + x), true);
+    if (trap < 2) {
       ctx.beginPath();
-      ctx.arc(x, y, 27, -Math.PI / 2, -Math.PI / 2 + Math.PI * jelly.trap);
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = "#a2577e";
+      ctx.arc(x, y, 29, -Math.PI / 2, -Math.PI / 2 + Math.PI * trap);
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "#ea285c";
       ctx.stroke();
     }
   }
@@ -515,14 +545,19 @@ function drawJelly(jelly) {
 
 function drawPlayer() {
   const p = game.player;
-  if (p.on) oval(ctx, p.x, p.y + 1, 21, 4.6, "#2c624641");
+  if (p.on) oval(ctx, p.x, p.y + 1, 21, 4.6, "#24284e66");
   ctx.save();
   ctx.translate(p.x, p.y);
   ctx.scale(p.dir, 1);
-  const bob = p.on && p.vx && !reduced.matches ? Math.sin(game.time * 26) * 2.3 : 0;
+  const running = p.on && p.vx && !reduced.matches;
+  const step = Math.sin(game.time * 22);
+  const bob = running ? -Math.max(0, step) * 3 : 0;
   if (p.immune > 0) ctx.globalAlpha = reduced.matches ? .67 : (Math.floor(game.time * 13) % 2 ? .4 : 1);
-  if (sprite.complete && sprite.naturalWidth) {
-    ctx.drawImage(sprite, -28, -53 + bob, 56, 55.3);
+  const pose = !p.on ? sprites.leap : running && step > -.35 ? sprites.run : sprites.idle;
+  const sprite = pose.width ? pose : sprites.idle;
+  if (sprite.width) {
+    const width = 66 * sprite.width / sprite.height;
+    ctx.drawImage(sprite, -width * .55, -61 + bob, width, 66);
   } else {
     oval(ctx, 0, -19 + bob, 20, 19, "#70cda6");
     oval(ctx, 7, -26 + bob, 10, 12, "#a2e2b6");
@@ -534,6 +569,12 @@ function drawPlayer() {
 function draw() {
   ctx.clearRect(0, 0, W, H);
   ctx.drawImage(scenery, 0, 0, W, H);
+  if (!reduced.matches) {
+    for (let i = 0; i < 16; i++) {
+      const phase = game.time * 1.8 + i * 11;
+      sparkle(ctx, (i * 247 + 40) % W, (i * 73 + 45) % FLOOR + Math.sin(phase) * 5, 2.8 + 2.4 * Math.sin(phase), "#fffde5cd");
+    }
+  }
   for (const bubble of game.bubbles) drawBubble(bubble.x, bubble.y, bubble.r, false);
   for (const jelly of game.enemies) drawJelly(jelly);
   drawPlayer();
@@ -557,14 +598,13 @@ function draw() {
 }
 
 function resize() {
+  if (!game || game.mode === "ready") return;
   const scale = clamp(canvas.getBoundingClientRect().width * (devicePixelRatio || 1) / W, .6, 2.25);
   canvas.width = Math.round(W * scale);
   canvas.height = Math.round(H * scale);
   ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
-  if (game) {
-    makeScenery();
-    draw();
-  }
+  makeScenery();
+  draw();
 }
 
 function loop(now) {
@@ -619,7 +659,9 @@ for (const button of pads) {
   });
 }
 
-action.addEventListener("click", () => {
+get("start").addEventListener("click", advanceLevel);
+action.addEventListener("click", advanceLevel);
+function advanceLevel() {
   if (game.mode === "ready") {
     startLevel(game.index, game.score, game.hearts);
   } else if (game.mode === "lost") {
@@ -631,7 +673,7 @@ action.addEventListener("click", () => {
     restartGame();
   }
   chime([509, 650]);
-});
+}
 function restartGame() {
   saveProgress(0, 0);
   startLevel(0);
@@ -652,10 +694,8 @@ get("language").addEventListener("click", () => {
   store("lang", t("zh", "en"));
   setLanguage();
 });
-sprite.addEventListener("load", () => { if (game) draw(); });
 
 setLanguage();
-resize();
 const [savedLevel, savedScore, savedHearts] = readProgress();
 const completed = savedLevel === STAGES.length;
 startLevel(Math.min(savedLevel, STAGES.length - 1), savedScore, savedHearts, completed ? "clear" : "ready");
