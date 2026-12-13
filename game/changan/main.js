@@ -193,7 +193,7 @@ function storyPanel(view,action=''){
       }
     }
     panel=riverPanel(r,i,puzzleStep,wrong);
-  }
+  }else panel=part.panel(r,view,action);
   if(panel.sound)sound(panel.sound);
   if(view!=='log')track=-1;
   remember(r);
@@ -204,6 +204,9 @@ function storyPanel(view,action=''){
   if(r.done){
     actions=(chapters[next]?button('進入'+chapterName(next)+' · '+chapters[next].title,'nextChapter'):'')+actions+
       button('從本章重選','retryChapter')+button('返回封面','cover');
+  }
+  if(r.chapter===3&&(view===3&&r.bread>=2||view==='log'||r.done)){
+    actions+='<a href="./history.html#bread" target="_blank" rel="noopener">西市考記 · 唐人吃的餅 ↗</a>';
   }
   const message=canSave?'':'<p class="trail">此瀏覽器未開啟儲存。關閉分頁後，進度將會消失。</p>';
   display('<article class="journal reading chapter river"><div class="leaf"><div class="loc">'+
@@ -326,6 +329,7 @@ function pin(i){
   book.close();
 }
 book.addEventListener('keydown',e=>{
+  if(!book.open)return;
   if(e.code==='KeyM'&&pages.querySelector('.wayfinder')&&!e.metaKey&&!e.ctrlKey){e.preventDefault();book.close();return;}
   if(!pages.querySelector('.atlas')||e.altKey||e.metaKey||e.ctrlKey)return;
   const move={ArrowUp:-1,KeyW:-1,ArrowDown:1,KeyS:1,PageDown:5,PageUp:-5};
@@ -690,7 +694,7 @@ const renderFilm=await prologue({studio,camera,scene,draw,light,hero:s.hero});
 function chapterOpening(t){
   const r=s.river,n=r.chapter;
   const returned=n===2&&r.origin==='return';
-  const first=returned;
+  const first=returned||(n===3&&r.ending==='studio');
   const cut=3.8,length=8.2;
   const k=t<cut?t/cut:(t-cut)/(length-cut);
   const fade=1-T.MathUtils.smoothstep(k,0,.19)*T.MathUtils.smoothstep(1-k,0,.18);
@@ -707,7 +711,8 @@ function chapterOpening(t){
     camera.lookAt(x,y+1,z);camera.fov=camera.aspect<1?66:48;camera.updateProjectionMatrix();
     light(p,t);draw(scene,camera,t,d,3,fade);
   }
-  const lines=['','',returned?'那根線，從鏡背一直通到井底。':'織機響了。有人把半張貨單塞到了機下。'];
+  const lines=['','',returned?'那根線，從鏡背一直通到井底。':'織機響了。有人把半張貨單塞到了機下。',
+    '爐邊兩個油印，一大一小。'];
   return {place:t>cut+.3?chapterName(n)+'　'+chapters[n].title:'',date:'',caption:t>.55&&t<cut-.2?lines[n]:''};
 }
 
@@ -719,16 +724,23 @@ const evidenceShots=[
   [30,1.6,0,35,1.85,0,48],
   [41,1.75,0,44,1.43,0,48]
 ];
+const breadShots=[
+  [-6.41,1.64,14.1,-8.27,1.5,14.5,47],
+  [6.41,1.64,14.1,8.27,1.5,14.5,47],
+  [21,1.93,-27.8,21,.72,-29,47],
+  [6.94,1.98,24.56,8.245,1,24.52,41],
+  [-6.47,1.477,24.21,-8.65,2.064,24.605,44]
+];
 function evidenceView(now){
   const r=s.river;
   const i=storyView,age=now-viewStart;
-  let shot=evidenceShots[i];
+  let shot=r.chapter===2?evidenceShots[i]:breadShots[i];
   if(r.chapter===2){
     if(i===1&&puzzleStep==='water')shot=[28.1,3.93,0,31.85,0,0,52];
     if(i===1&&r.found.includes(1))shot=[30,4.65,-6.1,34.67,2.23,-4.29,43];
     if(i===4&&(r.ending==='studio'||(!r.ending&&r.lights===3&&age>2.8)))shot=[45.37,1.77,.97,46.05,.82,1.19,54];
     if(i==='arrival')shot=r.origin==='stay'?[-19,1.62,23.5,-20.75,1.2,20.8,46]:[21,1.93,-27.8,21,.72,-29,47];
-  }
+  }else if(i===3&&r.bread>=1)shot=[6.76,.91,24.55,8.19,.46,24.52,42];
   if(shot){
     const [x,y,z,u,v,w,fov]=shot;
     camera.position.set(x,y+.04*Math.sin(age*.53),z);camera.lookAt(u,v,w);

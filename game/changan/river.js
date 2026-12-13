@@ -223,7 +223,7 @@ export function riverPanel(r,i,step='',wrong=false){
   }else{
     const [heading,scene,detail]=delivery[r.ending];
     title=heading;where='終　·　'+(r.ending==='market'?'西市':'修復臺');
-    body='<p>'+scene+'</p><blockquote>'+detail+'</blockquote><p class="trail">第二章完　·　名冊已送出</p>';
+    body='<p>'+scene+'</p><blockquote>'+detail+'</blockquote><p class="trail">第二章完　·　第三章　小的那一半</p>';
     actions=action('重看行記','log');
   }
   return {title,where,body,actions,paint};

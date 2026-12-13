@@ -12,7 +12,7 @@ const sources={
   coin:['舊唐書 · 卷四十八 · 食貨志',wiki+'舊唐書/卷48'],
   paper:['故宮博物院 · 國詮楷書善見律卷','https://www.dpm.org.cn/collection/handwriting/231479.html'],
   silk:['唐代帛練行 · 大谷文書釋文','https://opac.ryukoku.ac.jp/iwjs0005opc/bdyview.do?bodyid=TD32084218&elmid=Body&fname=sekaibk_057_004.pdf&loginflg=on&once=true#page=5'],
-  city:['唐兩京城坊考 · 卷六',wiki+'唐兩京城坊考/06'],
+  city:['唐兩京城坊考 · 校補記',wiki+'唐兩京城坊考/06'],
   year:['資治通鑑 · 卷二一五',wiki+'資治通鑑/卷215'],
   reign:['舊唐書 · 卷九 · 玄宗本紀',wiki+'舊唐書/卷9']
 };

@@ -1,0 +1,32 @@
+/* Shop tokens, paired oil marks and the window tracing. */
+#book .ash-page small{font-size:.8em;color:var(--muted);letter-spacing:.13em}
+#book .ash-page blockquote small{color:#b7d1c3;margin-right:.45em}
+.ash-art{width:100%;height:auto;display:block;box-shadow:0 4px 15px #0007}
+.ash-tools,.ash-names,.ash-board,.ash-knocks{display:flex;align-items:center;gap:.6em}
+.ash-board{line-height:1.8;color:var(--sun);padding:.5em 0 1em;gap:1.2em;padding-left:.45em}
+.ash-token{width:4.5em;aspect-ratio:1;display:grid;place-items:center;color:#4a1f0d;background:repeating-linear-gradient(88deg,#55240816 0 1px,transparent 2px 5px),linear-gradient(105deg,#c1884b,#efd19b 60%,#b47c43);box-shadow:inset 0 0 0 3px #6f4529,0 4px 10px #0008;transform:rotate(-7deg);flex-shrink:0}
+.ash-token svg{width:74%}
+#book .ash-page .ash-names button,#book .ash-page .ash-tools button{display:flex;flex:1;align-items:center;justify-content:center;gap:.47em;background:#e8cf9812;border:1px solid #f7d79d59;color:#ffdf9b;padding:.63em .27em;line-height:1.3;min-height:44px;letter-spacing:.05em}
+#book .ash-page .ash-names button{flex-direction:column;background:linear-gradient(160deg,#f8d59525,#c9975914);color:#ffebc5}
+.ash-names svg{width:2.2em}
+#book .ash-page button:hover,#book .ash-tools button[aria-pressed="true"]{background-color:#cb8e3738;border-color:#ffdf9b}
+.ash-tools{margin-top:.64em}
+#book .ash-page .ash-reply{color:#f3c98a;font-size:.92em;margin:.68em 0 0}
+.ash-knocks{margin:1.2em 0;letter-spacing:.12em}
+.ash-knocks span{display:flex;align-items:center;gap:.63em;padding:0 .36em}
+.ash-knocks i{width:.52em;height:.52em;transform:rotate(45deg);background:#ffdfa3;box-shadow:0 0 .85em #f29f36}
+@keyframes soundmark{0%{opacity:.2;transform:scale(.6) rotate(45deg)}30%{transform:scale(1.6) rotate(45deg)}100%{opacity:1;transform:scale(1) rotate(45deg)}}
+@media(prefers-reduced-motion:no-preference){
+ .ash-knocks i{animation:soundmark .34s ease-out both}
+ .ash-knocks i:nth-child(2){animation-delay:.31s}
+ .ash-knocks i:nth-child(3){animation-delay:.66s}
+}
+@media(max-height:450px) and (orientation:landscape){
+ .ash-art{max-width:82vh;margin:auto}
+}
+@media(max-height:355px) and (orientation:landscape){
+ .ash-art{max-width:65vh;float:left;margin-right:.8em}
+ .ash-tools{gap:.34em}
+ #book .ash-page .ash-tools button{padding:.5em .22em;font-size:.92em}
+ .ash-page:after{display:block;clear:both;content:""}
+}

@@ -430,6 +430,20 @@ export function soundtrack(ctx) {
         wind(.006,332,4516,.951,.38,.085,.37,.77);
         for(let i=0;i<4;i++)bell(.037*i,293.665*(1+.5*i),.039,2.23,signal()*.65);
         break;
+      case 'lamp':
+        wind(0,490,2170,.25,.136,.041,-.11,.32);
+        string(.073,493.883,.078,-.18);
+        bell(.181,659.255,.035,1.56,.18);
+        break;
+      case 'knock3':
+      case 'knock1':
+        for(const t of name==='knock3'?[0,.31,.66]:[0]){
+          const f=203+10*signal(),side=name==='knock3'?-.25:.12;
+          tone(t,f,.154,.087,.004,side,.23,f*.86);
+          tone(t,f*2.11,.101,.061,.002,side,.18,f*1.93);
+          wind(t,1530,572,.102,.228,.003,side,.29,.71);
+        }
+        break;
       case 'paper':
         wind(.39,2390,408,.64,.096,.17,-.15,.3);
         wind(.81,3462,1070,.41,.052,.04,.19,.3);
