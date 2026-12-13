@@ -619,7 +619,7 @@ function loop(now) {
 
 const bindings = {
   ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right",
-  Space: "jump", ArrowUp: "jump", KeyW: "jump", KeyX: "puff"
+  Space: "jump", ArrowUp: "jump", KeyW: "jump", KeyJ: "puff"
 };
 document.addEventListener("keydown", (event) => {
   if (game.mode !== "playing" || help.open || event.metaKey || event.altKey || event.ctrlKey) return;
