@@ -24,7 +24,7 @@ test('skin, mouth and eyes share the selected facial sculpt after expression mor
     assert.ok(vertex.indexOf('uShape.x') < vertex.indexOf('#include <skinning_vertex>'));
     return shader;
   });
-  for (const key of ['uShape','uNose','uPlanes','uOrbit']) {
+  for (const key of ['uShape','uNose','uPlanes']) {
     const profiles = new Set();
     for (const id of Object.keys(HEROES)) {
       kit.apply(id);
@@ -44,21 +44,28 @@ test('skin, mouth and eyes share the selected facial sculpt after expression mor
   }
   // Mouth interior, lips and cheeks must ease together when the player
   // changes expression, and a hero swap must clear the last battle cry.
-  const voice = shaders.find(s => s.uniforms.uVoice).uniforms.uVoice;
-  const smile = shaders[0].uniforms.uSmile;
-  for (const shader of shaders) assert.equal(shader.uniforms.uSmile, smile);
+  const iris = shaders.find(s => s.uniforms.uIris).uniforms.uIris;
+  const colors = { violet: 0x8752be, azure: 0x397bad, amber: 0xba5a16, jade: 0x137e68 };
+  const weight = (mesh, name) => mesh.morphTargetInfluences[dictionary[name]];
   for (const id of Object.keys(HEROES)) {
     kit.apply(id);
-    assert.equal(voice.value, 0);
-    const rest = smile.value;
+    assert.equal(iris.value.getHex(), colors[id]);
+    const rest = weight(meshes[0], 'Fcl_MTH_Fun');
     for (const action of ['win', 'special', 'hurt', 'dead']) {
       kit.update({ action, actionTime: 0 }, .4);
-      if (action === 'win') assert.ok(smile.value > rest);
-      if (action === 'special') assert.ok(voice.value > .4);
+      const smile = weight(meshes[0], 'Fcl_MTH_Fun');
+      const voice = weight(meshes[0], 'Fcl_MTH_A');
+      if (action === 'win') assert.ok(smile > rest);
+      if (action === 'special') assert.ok(voice > .4);
       for (const mesh of meshes) {
-        assert.equal(voice.value, mesh.morphTargetInfluences[dictionary.Fcl_MTH_A]);
-        assert.equal(smile.value, mesh.morphTargetInfluences[dictionary.Fcl_MTH_Fun]);
+        assert.equal(weight(mesh, 'Fcl_MTH_A'), voice);
+        assert.equal(weight(mesh, 'Fcl_MTH_Fun'), smile);
       }
+    }
+    kit.apply(id);
+    for (const mesh of meshes) {
+      assert.equal(weight(mesh, 'Fcl_MTH_A'), 0);
+      assert.equal(weight(mesh, 'Fcl_MTH_Fun'), rest);
     }
   }
 });

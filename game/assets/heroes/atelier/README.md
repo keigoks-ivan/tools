@@ -7,8 +7,8 @@ Generated with the built-in `image_gen` tool through the imagegen skill. No fall
 | Saved asset | Purpose | Output source |
 | --- | --- | --- |
 | `material-atlas-v1.png` | 3 rows × 4 columns: cloth, trim, metal and leather for each character | `exec-e22899cc-aaf9-4d69-9b33-c4cecadc5e63.png` |
-| `face-skin-v1.png` | Source albedo for the revised face | `exec-32eae363-aefe-4c51-b195-c9e803506469.png` |
-| `face-skin-v2.jpg` | Shared facial albedo for the four skinned heads, encoded as a 1254 × 1254 JPEG at quality 96 | `exec-73047f94-80b0-407f-82bd-3e5a3faf54ae.png` |
+| `face-skin-v1.png` | Active facial albedo for all four heroes | `exec-32eae363-aefe-4c51-b195-c9e803506469.png` |
+| `face-skin-v2.jpg` | Archived alternate facial albedo (1254 × 1254 JPEG, quality 96) | `exec-73047f94-80b0-407f-82bd-3e5a3faf54ae.png` |
 | `hair-strands-v1.png` | Transparent fine hair-card albedo, tinted by character | `exec-fb870c6c-2b40-4d86-ad9a-170ece84a6f9.png` |
 
 Final production prompt set:

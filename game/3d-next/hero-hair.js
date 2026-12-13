@@ -197,34 +197,28 @@ export function createHairKit(T, source, id, strandTexture = null) {
     }
   }
 
-  // Sweep the fringe sideways above the brows. Split the ends into curved
-  // wisps so the silhouette doesn't converge on a row of straight points.
+  // A finer ribbon follows each primary lock and tapers to a subpixel tip.
   for (const side of [-1,1]) {
     const count = Math.round(8 - side*part*75);
     for (let i=0; i<count; i++) {
       const t = i/(count-1), wave = Math.sin(i*1.92 + side);
       const x = part*(1-t) + side*.092*t;
-      const split = { violet: .042, azure: .018, amber: .047, jade: .059 }[id];
-      const endX = x + side*(1-t)*split + wave*.004;
-      const temple = T.MathUtils.smoothstep(Math.abs(endX),.064,.094);
-      const endY = { violet: 1.593, azure: 1.615, amber: 1.598, jade: 1.6 }[id] + .01*wave - .032*temple;
-      const fan = endX-x, lift = (id === 'azure' ? 1.685 : 1.674)-.016*t;
+      const split = id === 'jade' ? .05 : id === 'azure' ? .036 : id === 'amber' ? .018 : .014;
+      const endX = x + side*(1-t)*split + wave*.003 + (id === 'amber' ? -.017 : id === 'violet' ? .013 : 0)*(1-t);
+      const sweep = id === 'violet' ? .022 : id === 'jade' ? .021 : .016;
+      const endY = { violet: 1.569, azure: 1.615, amber: 1.586, jade: 1.593 }[id] + .014*wave - .065*t**5;
       const rootX = .25*part + .66*x;
-      const z = (id === 'azure' ? .09 : .099)-.045*t*t;
+      const z = (id === 'azure' ? .091 : .099)-.045*t*t;
       const arc = [[rootX*.51,1.703,-.051],
         [rootX,1.73-.025*t*t+.002*wave,.003],
-        [rootX*.65+x*.35,1.712-.031*t,.056-.012*t*t],
-        [x-side*.006*(1-t),lift+.004*wave,z-.011],
-        [x+fan*.14,lift*.67+endY*.33,z+.004*wave],
-        [x+fan*(.71+.14*wave)+.002*side*temple,lift*.35+endY*.65,z-.004-.007*temple],
-        [endX,endY,z-.014+.004*wave-.013*temple]];
-      lock(arc,.017+.002*wave,i%3,26);
-      for (let j=0; j<3; j++) {
-        const drift = Math.cos(i*2.71 + j*1.73);
-        const wisp = arc.slice(1).map(([x,y,z],k) => [
-          x+side*(.007*(j-1+temple)+.003*Math.sin(i+k*1.4+j)), y-k*.0012*(1+drift-temple), z+.005+.002*drift-.009*temple]);
-        lock(wisp,j===1 ? .0019 : .00085,1+j%2,14);
-      }
+        [rootX*.7+x*.3,1.712-.031*t,.056-.012*t*t],
+        [x-side*sweep*(1-t)*.38,1.673+.004*wave-.016*t,z-.012],
+        [x+side*.001*(1-t),1.634+.003*wave-.026*t*t,z+.003*wave],
+        [endX,endY,z-.012+.004*wave]];
+      lock(arc,.019+.003*wave,i%3,26);
+      const wisp = arc.map(([x,y,z],k) => [x+side*.008*Math.cos(i+1.2*k),y+(k===5 ? .001 : .004),z+.008]);
+      if (i%3!==1) lock(wisp,.0015+.0006*wave,1+i%2,20);
+      if (i%3===1) lock(wisp.map(([x,y,z],k)=>[x-.009*side,y+.007*Math.cos(k),z+.003]),.0011,1,18);
     }
   }
   if (id === 'azure') {
