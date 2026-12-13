@@ -170,15 +170,20 @@ function writeStrand(out, v, s, n, alpha) {
 // 頭頂圓頂：上緣是圓的頭形、下緣是髮際線，整片貼頭髮圖（瀏海那一區畫好的髮根），邊緣淡出。
 // top、bottom：[[x,y]...] 由左到右；cl、cr：左右髮色（0–255）。回傳三角形頂點（跟髮束同一種格式）。
 export function domeTris(top, bottom, cl, cr) {
-  const out = [], cx = 195, cy = 196;
+  const out = [];
   const vtx = (x, y, e) => { const f = Math.min(1, Math.max(0, (x - 104) / 182)), sx = 195 + (x - 195) * 1.17, sy = 123 + (y - 123) * 1.12;
     return [x, y, sx / 390, sy / 844, ...[0, 1, 2].map((k) => (cl[k] + (cr[k] - cl[k]) * f) / 255), e, 1, 0, 0]; };
-  const rim = top.concat(bottom.slice().reverse());
-  for (let i = 0; i < rim.length; i++) {
-    const a = rim[i], b = rim[(i + 1) % rim.length];
-    const ia = [cx + (a[0] - cx) * .9, cy + (a[1] - cy) * .9], ib = [cx + (b[0] - cx) * .9, cy + (b[1] - cy) * .9];
-    const C = vtx(cx, cy, 0), IA = vtx(...ia, 0), IB = vtx(...ib, 0), A = vtx(...a, 1), B = vtx(...b, 1);
-    out.push(...C, ...IA, ...IB, ...IA, ...A, ...B, ...IA, ...B, ...IB);
+  // Join the two contours in strips so a concave hairline leaves the forehead clear.
+  const row = i => {
+    const a = top[i], b = bottom[i];
+    const at = (t, edge) => vtx(a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t, edge);
+    return [at(0,1), at(.06,0), at(.94,0), at(1,1)];
+  };
+  let left = row(0);
+  for (let i=1; i<top.length; i++) {
+    const right = row(i);
+    for (let j=0; j<3; j++) out.push(...left[j], ...right[j], ...left[j+1], ...right[j], ...right[j+1], ...left[j+1]);
+    left = right;
   }
   return new Float32Array(out);
 }

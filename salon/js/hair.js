@@ -1,5 +1,5 @@
 import {guest,palette} from './data.js?v=18';
-import {HairGL,domeTris} from './hair-gl.js?v=21';
+import {HairGL,domeTris} from './hair-gl.js?v=22';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
 const css=(c,m=1)=>`rgb(${c.map(v=>Math.round(clamp(v*m,0,255))).join(',')})`;
@@ -158,7 +158,7 @@ export class HairSystem{
    for(let k=0;k<3;k++){for(let j=1;j<f.nodes.length;j++){let a=f.nodes[j-1],b=f.nodes[j],dx=b.x-a.x,dy=b.y-a.y,l=Math.hypot(dx,dy)||1,d=(l-f.rest[j-1])/l*.5;a.x+=dx*d;a.y+=dy*d;b.x-=dx*d;b.y-=dy*d;}for(const p of f.nodes){p.x=clamp(p.x,18,372);if(p.y>603){p.y=603;p.px=p.x+(p.px-p.x)*.65;p.py=p.y}}}}
   for(let p of this.particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=90*dt;p.life-=dt}this.particles=this.particles.filter(p=>p.life>0).slice(-500);if(this.fallen.length>120)for(const f of this.fallen.slice(0,this.fallen.length-120))f.age=Math.max(f.age,2.8);this.fallen=this.fallen.filter(f=>f.age<3.2).slice(-240);
  }
- cut(a,b){let total=0;for(const s of this.strands){const n=s.nodes;if(n.length<2)continue;let hit=null,idx=-1;for(let j=1;j<n.length;j++){let q=crossing(n[j-1],n[j],a,b);if(q){hit=q;idx=j;break}}if(!hit)continue;let prev=n[idx-1],next=n[idx],color=mix(prev.c,next.c,hit.t),paint=q=>({x:q.paintX??q.homeX,y:q.paintY??q.homeY}),pa=paint(prev),pb=paint(next),cutPaint={x:pa.x+(pb.x-pa.x)*hit.t,y:pa.y+(pb.y-pa.y)*hit.t};
+ cut(a,b,fringeOnly=false){let total=0;for(const s of this.strands){if(fringeOnly&&!s.bang)continue;const n=s.nodes;if(n.length<2)continue;let hit=null,idx=-1;for(let j=1;j<n.length;j++){let q=crossing(n[j-1],n[j],a,b);if(q){hit=q;idx=j;break}}if(!hit||s.bang&&n.at(-1).y-hit.y<.5)continue;let prev=n[idx-1],next=n[idx],color=mix(prev.c,next.c,hit.t),paint=q=>({x:q.paintX??q.homeX,y:q.paintY??q.homeY}),pa=paint(prev),pb=paint(next),cutPaint={x:pa.x+(pb.x-pa.x)*hit.t,y:pa.y+(pb.y-pa.y)*hit.t};
    // 剪下來的那段和留下的髮尾都記住自己在頭髮圖上的位置，花紋才接得上
    const keep=(q,src)=>{q.paintX=src.x;q.paintY=src.y;return q},tail=[keep(pt(hit.x,hit.y,color),cutPaint),...n.slice(idx).map(p=>keep(pt(p.x,p.y,p.c),paint(p)))];
    for(const p of tail){p.px=p.x-(Math.random()-.5)*.6;p.py=p.y-.3}this.fallen.push({age:0,nodes:tail,rest:tail.slice(1).map((p,i)=>Math.hypot(p.x-tail[i].x,p.y-tail[i].y)),width:s.width,shade:s.shade,shine:s.shine,lane:s.lane,group:s.group,bang:s.bang,styled:s.styled});
@@ -300,8 +300,8 @@ export class HairSystem{
   const L=[],R=[];for(const s of this.strands){const c=s.nodes[0]?.c;if(c)(s.side<0?L:R).push(c)}
   if(!L.length&&!R.length)return [];
   const avg=a=>a.length?a.reduce((m,c)=>m.map((v,i)=>v+c[i]/a.length),[0,0,0]):null,cl=avg(L)||avg(R),cr=avg(R)||avg(L);
-  // 髮際線：額頭那段是拱門形的圓弧（上面平、兩側往太陽穴陡下；中間 y 208、兩側 y 268），太陽穴外側再往耳朵上方收
-  const line=[[104,266],[114,276]];for(let i=0;i<=24;i++){const x=126+138*i/24,u=Math.min(1,Math.abs(x-195)/69);line.push([x,208+2*Math.sin(i*1.7)+60*(1-Math.sqrt(1-u*u))])}line.push([276,276],[286,266]);
+  // 髮際線：額頭那段是拱門形的圓弧（上面平、兩側往太陽穴陡下；中間 y 190、兩側 y 268），太陽穴外側再往耳朵上方收
+  const line=[[104,266],[114,276]];for(let i=0;i<=24;i++){const x=126+138*i/24,u=Math.min(1,Math.abs(x-195)/69);line.push([x,190+2*Math.sin(i*1.7)+78*(1-Math.sqrt(1-u*u))])}line.push([276,276],[286,266]);
   const seg=line.slice(1).map((q,i)=>Math.hypot(q[0]-line[i][0],q[1]-line[i][1])),total=seg.reduce((a,b)=>a+b,0),out=[],N=40;
   for(let k=0;k<N;k++){let d=(k+.5)/N*total,i=0;while(i<seg.length-1&&d>seg[i]){d-=seg[i];i++}const f=d/seg[i],ex=line[i][0]+(line[i+1][0]-line[i][0])*f,ey=line[i][1]+(line[i+1][1]-line[i][1])*f;
    const side=ex-195,col=mix(cl,cr,clamp((ex-104)/182,0,1)),x0=179+side*.04,y0=127,cx=195+side*1.14,cy=138,nodes=[];
@@ -309,7 +309,7 @@ export class HairSystem{
    out.push({s:{width:12,bang:true},nodes});
   }
   // 最底下先鋪一片圓頂（上緣照頭形、下緣是髮際線），頭頂不會有尖角或階梯
-  const top=[[104,266]];for(let i=0;i<=24;i++){const a=Math.PI*(1.06-1.12*i/24);top.push([195+106*Math.cos(a),232-117*Math.sin(a)])}top.push([286,266]);
+  const top=[[104,266]];for(let i=0;i<=line.length-3;i++){const a=Math.PI*(1.06-1.12*i/(line.length-3));top.push([195+106*Math.cos(a),232-117*Math.sin(a)])}top.push([286,266]);
   out.unshift({tris:domeTris(top,line,cl,cr)});
   // Short tapered temple hairs bridge the hairline and gathered side sections.
   for(const side of [-1,1])for(let i=0;i<14;i++){
@@ -361,7 +361,7 @@ export class HairSystem{
   const tips=[[127,274],[123,283],[119,275],[115,285],[111,274],[107,281],[104,268]];
   ctx.moveTo(...tips[0]);for(const q of tips.slice(1))ctx.lineTo(...q);ctx.bezierCurveTo(96,205,132,150,195,150);ctx.bezierCurveTo(258,150,294,205,286,268);
   for(const [x,y] of tips.slice(0,-1).reverse())ctx.lineTo(390-x,y);
-  ctx.bezierCurveTo(253,246,241,231,222,225);ctx.quadraticCurveTo(195,218,168,225);ctx.bezierCurveTo(149,231,137,246,127,274);ctx.closePath();
+  ctx.bezierCurveTo(253,246,241,207,222,196);ctx.quadraticCurveTo(195,184,168,196);ctx.bezierCurveTo(149,207,137,246,127,274);ctx.closePath();
   ctx.clip();ctx.drawImage(tex,CAP.x,CAP.y,CAP.w,CAP.h);
   // 這一層在外層頭髮底下，本來就比較暗：整片壓暗，越往外側、越往下越暗
   const sh=ctx.createRadialGradient(195,196,30,195,214,104);sh.addColorStop(0,'rgba(60,30,20,.12)');sh.addColorStop(1,'rgba(40,18,10,.5)');
