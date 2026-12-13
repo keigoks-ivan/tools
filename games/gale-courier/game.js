@@ -27,6 +27,9 @@ const staticLabels = Array.from(document.querySelectorAll("[data-en-label]"), el
 let run = createRun();
 let state = "title";
 let width = PLAYFIELD.height;
+let fieldScale = 1;
+let baseline = PLAYFIELD.floor;
+let hudClearance = 0;
 let camera = 0;
 let particles = [];
 let previousTime = 0;
@@ -83,8 +86,15 @@ function resizeScene() {
   const ratio = Math.min(devicePixelRatio || 1, 2);
   canvas.width = Math.round(displayWidth * ratio);
   canvas.height = Math.round(displayHeight * ratio);
-  width = PLAYFIELD.height * displayWidth / displayHeight;
-  context.setTransform(canvas.width / width, 0, 0, canvas.height / PLAYFIELD.height, 0, 0);
+  // Keep a landing in view even when a phone is held vertically.
+  const span = PLAYFIELD.height * displayWidth / displayHeight;
+  fieldScale = clamp(span / 542, .55, 1.35);
+  width = span / fieldScale;
+  const touch = matchMedia("(any-pointer: coarse), (max-width: 600px)").matches;
+  baseline = touch ? Math.min(524, PLAYFIELD.height * (1 - Math.min(.2, 88 / displayHeight))) : 527;
+  hudClearance = clamp(PLAYFIELD.height * 92 / displayHeight, 105, 173);
+  camera = courseCamera();
+  context.setTransform(canvas.width / span, 0, 0, canvas.height / PLAYFIELD.height, 0, 0);
 }
 new ResizeObserver(resizeScene).observe(stage);
 resizeScene();
@@ -213,9 +223,8 @@ function renderOverlay() {
       `${collected} ${tr(`用時 ${duration}`, `Time ${duration}`)}`,
       finalCourse ? tr("查看郵路", "Open route map") : tr("下一關", "Next course")],
   }[state];
-  chapter.textContent = `✦  ${copy[0]}`;
+  chapter.textContent = copy[0];
   if (state !== "title") {
-    title.removeAttribute("lang");
     title.textContent = copy[1];
   }
   lede.textContent = copy[2];
@@ -258,7 +267,7 @@ function openMap() {
     const button = document.createElement("button");
     button.className = "course-option";
     button.type = "button";
-    button.style.setProperty("--course-art", `url(${course.background}.webp)`);
+    button.style.setProperty("--course-art", `url(${landscape(course.background).src})`);
     if (state !== "title" && index === run.courseIndex) button.setAttribute("aria-current", "true");
     const number = document.createElement("span");
     number.className = "course-number";
@@ -400,13 +409,19 @@ startButton.addEventListener("click", startRun);
 pauseButton.addEventListener("click", togglePause);
 mapButton.addEventListener("click", openMap);
 restartButton.addEventListener("click", () => startCourse(run.courseIndex));
+landscape(COURSES[suggestedCourse()].background);
 applyLanguage();
 
 function emitParticles(event) {
   const ground = event.type === "land" || event.type === "jump";
-  const colors = ground ? ["#dec49a", "#768767"] : ["#ffe4a8", "#ed9b6e", "#abce9a"];
-  for (let i = 0; i < (ground ? 5 : 12); i += 1) {
-    particles.push({ x: event.x, y: event.y, vx: (Math.random() - .5) * 160,
+  const colors = ground ? ["#fff2c5", "#ecc592"] : event.type === "hurt"
+    ? ["#fff6cc", "#ff6c55", "#f44640"] : ["#fff6c6", "#ffa341", "#ffe366"];
+  if (!ground || event.type === "land") {
+    particles.push({ type: "ring", x: event.x, y: event.y, vx: 0, vy: 0, life: .36,
+      color: colors[1], flat: ground || event.type === "spring" || event.type === "stomp" });
+  }
+  for (let i = 0; i < (ground ? 7 : 13); i += 1) {
+    particles.push({ type: ground ? "dust" : "star", x: event.x, y: event.y, vx: (Math.random() - .5) * 160,
       vy: -18 - Math.random() * 98, size: 2 + Math.floor(Math.random() * 3),
       life: .23 + Math.random() * .35, color: colors[i % colors.length] });
   }
@@ -434,10 +449,11 @@ function simulateFrame(dt) {
     }
   }
   for (const mote of particles) {
+    mote.life -= dt;
+    if (mote.type === "ring") continue;
     mote.x += mote.vx * dt;
     mote.y += mote.vy * dt;
     mote.vy += 210 * dt;
-    mote.life -= dt;
   }
   particles = particles.filter(mote => mote.life > 0);
   const ideal = courseCamera();

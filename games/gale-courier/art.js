@@ -43,228 +43,216 @@ function polygon(ctx, color, points) {
 function halo(ctx, x, y, radius, color) {
   const gradient = ctx.createRadialGradient(x, y, 1, x, y, radius);
   gradient.addColorStop(0, color);
-  gradient.addColorStop(1, "transparent");
+  gradient.addColorStop(1, color.startsWith("#") ? color.slice(0, 7) + "00" : "transparent");
   ctx.fillStyle = gradient;
   ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
 }
 
-function paintBackdrop(ctx, width, camera, time, titleScreen, course) {
-  const height = PLAYFIELD.height;
-  const backdrop = landscape(course.background);
-  const [rock, soil, edge, trim, light] = terrain[course.background];
-  const sky = ctx.createLinearGradient(0, 0, 0, height);
-  sky.addColorStop(0, rock);
-  sky.addColorStop(.48, edge);
-  sky.addColorStop(.72, trim);
-  sky.addColorStop(1, soil);
-  ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, width, height);
-  if (backdrop.complete && backdrop.naturalWidth) {
-    const progress = camera / Math.max(1, course.end - width);
-    const zoom = Math.max((width + 26) / backdrop.naturalWidth, height / backdrop.naturalHeight);
-    const imageWidth = backdrop.naturalWidth * zoom;
-    const imageHeight = backdrop.naturalHeight * zoom;
-    const drift = titleScreen ? .78 : .64 + progress * .21;
-    ctx.drawImage(backdrop, (width - imageWidth) * drift, (height - imageHeight) * .54, imageWidth, imageHeight);
-  }
-
-  const shadow = ctx.createLinearGradient(0, 0, 0, height);
-  shadow.addColorStop(0, "#1123263c");
-  shadow.addColorStop(.26, "#12272c00");
-  shadow.addColorStop(.7, "#12272c00");
-  shadow.addColorStop(1, "#10252cbe");
-  ctx.fillStyle = shadow;
-  ctx.fillRect(0, 0, width, height);
-
-  for (let i = 0; i < 36; i += 1) {
-    const x = ((noise(i + 123) * width + time * (7 + noise(i + 4) * 14)) % (width + 45)) - 10;
-    const y = 128 + noise(i + 9) * 398 + Math.sin(time * .8 + i * 2) * 10;
-    ctx.globalAlpha = .16 + (Math.sin(time * 1.6 + i) + 1) * .18;
-    fill(ctx, i % 3 ? light : "#fff0b5", x, y, i % 5 ? 2 : 3, 2);
-  }
-  ctx.globalAlpha = 1;
-
-  for (let i = 0; i < 5; i += 1) {
-    const x = ((noise(i + 206) * width + time * 11) % (width + 90)) - 90;
-    const y = 120 + noise(i + 83) * 335;
-    ctx.strokeStyle = "#f7deb44c";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.bezierCurveTo(x + 24, y - 1, x + 42, y - 11, x + 69, y - 7);
-    ctx.stroke();
-  }
+function shine(ctx, x, y, r, color) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(x, y - r);
+  ctx.quadraticCurveTo(x + r * .1, y - r * .1, x + r * .78, y);
+  ctx.quadraticCurveTo(x + r * .1, y + r * .1, x, y + r);
+  ctx.quadraticCurveTo(x - r * .1, y + r * .1, x - r * .78, y);
+  ctx.quadraticCurveTo(x - r * .1, y - r * .1, x, y - r);
+  ctx.fill();
 }
 
-function paintSprig(ctx, x, y, height, phase, flower) {
-  const lean = Math.sin(phase) * 4;
-  polygon(ctx, "#537455", [[x - 1, y], [x + 1, y], [x + lean + 1, y - height], [x + lean - 1, y - height]]);
-  fill(ctx, "#86a16a", x - 4, y - height / 2, 5, 2);
-  fill(ctx, "#6c8b58", x + 1, y - height / 2 - 3, 4, 2);
-  if (flower) {
-    fill(ctx, "#b56453", x + lean - 4, y - height - 2, 9, 3);
-    fill(ctx, "#e29a6c", x + lean - 2, y - height - 4, 5, 3);
-    fill(ctx, "#f4b779", x + lean, y - height - 4, 2, 2);
-  }
-}
-
-function paintPlatform(ctx, platform, camera, width, time, palette) {
-  const { x, y, w, ground, spring } = platform;
-  const [rock, soil, edge, trim] = palette;
-  if (x + w < camera - 65 || x > camera + width + 65) return;
-  if (ground) {
-    polygon(ctx, rock, [[x, y], [x + w, y], [x + w, y + 29], [x + w - 12, y + 46],
-      [x + w - 18, PLAYFIELD.height + 12], [x + 16, PLAYFIELD.height + 12], [x + 12, y + 44], [x, y + 34]]);
-    fill(ctx, soil, x + 4, y + 9, w - 8, 23);
-    for (let i = 14; i < w - 13; i += 26) {
-      const piece = x + i;
-      if (piece < camera - 35 || piece > camera + width + 35) continue;
-      const n = noise(piece + 12);
-      const offset = n * 38;
-      polygon(ctx, soil, [[piece, y + 24 + offset], [piece + 15, y + 19 + offset],
-        [piece + 24, y + 25 + offset], [piece + 18, y + 33 + offset], [piece + 5, y + 36 + offset]]);
-      fill(ctx, trim, piece + 7, y + 22 + offset, 6 + Math.floor(n * 9), 2);
+// Fine linework and enamel are drawn once and reused at different zoom levels.
+function stamp(size, draw) {
+  const tile = document.createElement("canvas");
+  tile.width = tile.height = size * 3;
+  const c = tile.getContext("2d");
+  c.scale(3, 3);
+  c.translate(size / 2, size / 2);
+  c.lineJoin = c.lineCap = "round";
+  const path = (d, color, edge, weight = 1.5) => {
+    const shape = new Path2D(d);
+    if (color) {
+      c.fillStyle = color;
+      c.fill(shape);
     }
-  } else {
-    polygon(ctx, rock, [[x, y], [x + w, y], [x + w - 3, y + 14], [x + w - 17, y + 24],
-      [x + w * .68, y + 25], [x + w * .49, y + 34], [x + w * .21, y + 23], [x + 7, y + 17]]);
-    fill(ctx, soil, x + 4, y + 6, w - 8, 10);
-    for (const post of [x + 20, x + w - 24]) {
-      fill(ctx, "#3f4834", post, y + 16, 7, 20);
-      fill(ctx, "#9d7750", post + 2, y + 17, 4, 3);
+    if (edge) {
+      c.strokeStyle = edge;
+      c.lineWidth = weight;
+      c.stroke(shape);
     }
-    fill(ctx, rock, x + 8, y + 13, w - 16, 3);
-  }
-  fill(ctx, edge, x + 1, y, w - 2, 3);
-  fill(ctx, trim, x + 1, y + 3, w - 2, 5);
-  fill(ctx, rock, x + 3, y + 8, w - 6, 2);
-  if (spring) {
-    halo(ctx, x + w / 2, y, 54, "#ffc67555");
-    fill(ctx, "#ffe0a2", x, y, w, 3);
-    fill(ctx, "#9d5e3e", x + 2, y + 3, w - 4, 5);
-    for (let i = 13; i < w - 10; i += 15) {
-      polygon(ctx, "#de9d60", [[x+i,y+9], [x+i+5,y+9], [x+i+11,y+19], [x+i+6,y+19]]);
-    }
-    return;
-  }
-  for (let i = 3; i < w - 4; i += 8) {
-    const spot = x + i;
-    if (spot < camera - 25 || spot > camera + width + 25) continue;
-    const n = noise(spot);
-    fill(ctx, n > .55 ? "#ab9a62" : "#6c814d", spot, y - (n > .65 ? 2 : 0), 3 + Math.floor(n * 6), 2);
-    if (n > .66) paintSprig(ctx, spot, y, 5 + n * 10, time * 1.9 + n * 7, n > .88);
-    if (ground && i > 13 && i < w - 13) {
-      fill(ctx, n > .48 ? "#3d513c" : "#22332f", spot, y + 13 + n * 53, 5 + Math.floor(n * 10), 3);
-      if (n > .69) fill(ctx, "#45543c", spot - 3, y + 11 + n * 36, 4, 6);
-    }
-  }
+  };
+  draw(c, path);
+  return (ctx, x, y) => ctx.drawImage(tile, x - size / 2, y - size / 2, size, size);
 }
 
-function paintLantern(ctx, x, y, lit = true) {
-  if (lit) halo(ctx, x + 12, y - 54, 36, "#f1ae5d70");
-  fill(ctx, "#172b28", x, y - 70, 6, 71);
-  fill(ctx, "#637150", x + 1, y - 66, 2, 65);
-  fill(ctx, "#293c32", x + 3, y - 69, 19, 4);
-  fill(ctx, "#574e38", x + 11, y - 64, 4, 8);
-  fill(ctx, "#574434", x + 6, y - 58, 14, 4);
-  fill(ctx, lit ? "#efb867" : "#54644e", x + 8, y - 54, 10, 13);
-  fill(ctx, lit ? "#ffdda0" : "#6a7358", x + 10, y - 52, 6, 9);
-  fill(ctx, "#573e32", x + 6, y - 41, 14, 4);
+const mailBird = stamp(52, (c, path) => {
+  for (const dir of [1, -1]) {
+    c.save();
+    c.scale(dir, 1);
+    path("M9 -1Q15 -4 22 -9Q22 -3 17 -1L20 -1Q17 4 14 4L16 5Q12 9 6 7Z", "#ffe8a9", "#793b21", 2);
+    path("M7 1Q16 -3 21 -8Q18 -2 10 2L18 0L9 5Z", "#fffef2");
+    c.restore();
+  }
+});
+const crystal = stamp(34, (c, path) => {
+  path("M0 -13L9 0L0 13L-9 0Z", "#ff9714", "#6a321d", 3);
+  path("M0 -13L9 0L0 13L-9 0Z", null, "#fff2a3", 1.2);
+  path("M0 -11L0 0L-7 0Z", "#fff9ce");
+  path("M0 -11L7 0H0Z", "#ffd52c");
+  path("M7 0L0 11V0Z", "#f46016");
+  path("M0 -6L4 0L0 6L-4 0Z", "#ffde54");
+  shine(c, -1, -1, 5, "#fffce3");
+});
+
+function paintSeed(ctx, seed, time) {
+  const t = time * 3.7 + seed.x * .044;
+  const x = seed.x;
+  const y = seed.y + 2.5 * Math.sin(t);
+  halo(ctx, x, y, 26, "#ffbf2294");
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(.83, .66 + .27 * Math.sin(2 * t));
+  mailBird(ctx, 0, 0);
+  ctx.restore();
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(.92 + .1 * Math.cos(t), .94);
+  crystal(ctx, 0, 0);
+  ctx.restore();
+  const glint = Math.max(0, Math.cos(t * 1.34));
+  if (glint > .4) shine(ctx, x + 4, y - 6, glint * 5, "#ffffff");
 }
 
-function paintSign(ctx, x, resting, time) {
-  paintLantern(ctx, x - 29, PLAYFIELD.floor, resting);
-  fill(ctx, "#253832", x, 485, 6, 60);
-  fill(ctx, "#5a6548", x + 1, 491, 2, 52);
-  polygon(ctx, resting ? "#bd8153" : "#6c7453", [[x + 4, 488], [x + 34, 488],
-    [x + 26 + Math.sin(time * 3) * 3, 499], [x + 33, 511], [x + 4, 510]]);
-  fill(ctx, resting ? "#fff0bb" : "#9a9e71", x + 12, 494, 11, 3);
-  fill(ctx, resting ? "#fff0bb" : "#9a9e71", x + 16, 490, 3, 12);
+const lamps = [false, true].map(lit => stamp(108, (c, path) => {
+  const ink = "#152538";
+  path("M-6 45L-5 38L-3 35L-2 -36L2 -36L3 35L5 38L6 45Z", "#324655", ink, 2.6);
+  path("M-1 37V-35M-6 40H5M-4 32H4M-4 -18H4M-4 -22H4", null, "#c28846", 1.5);
+  path("M0 -24Q7 -32 13 -31M-2 -33Q11 -40 23 -35", null, ink, 4);
+  path("M1 -34Q12 -40 22 -36", null, "#e6ab59", 1.5);
+  path("M-5 -37L0 -47L5 -37L0 -33Z", "#cb8135", ink);
+  path("M0 -45L0 -36L-3 -37Z", "#fff3ab");
+  path("M18 -36V-30M0 -20Q9 -22 12 -35", null, ink);
+  path("M8 -22L18 -31L28 -22L25 -5L18 0L11 -5Z", ink, ink, 2.3);
+  path("M10 -20H26L24 -7H12Z", lit ? "#ff8e2c" : "#657479");
+  path("M14 -20H22L21 -7H15Z", lit ? "#ffdf5b" : "#82918c");
+  path("M8 -22H28M10 -5H26M18 0V3", null, "#ebaf53", 1.5);
+  path("M13 -24L18 -29L23 -24Z", "#95633d");
+  if (lit) {
+    halo(c, 18, -14, 34, "#ff97229c");
+    halo(c, 18, -14, 16, "#ffea8194");
+    shine(c, 18, -14, 7, "#fffddd");
+  }
+}));
+
+function paintLantern(ctx, x, y, time, lit = true) {
+  lamps[Number(lit)](ctx, x, y - 45);
+  if (lit) halo(ctx, x + 18, y - 59, 36 + 5 * Math.sin(time * 4 + x), "#ffc36065");
 }
+
+function paintSign(ctx, x, reached, time) {
+  paintLantern(ctx, x - 29, PLAYFIELD.floor, time, reached);
+  ctx.save();
+  ctx.translate(x, PLAYFIELD.floor);
+  ctx.strokeStyle = "#172a36";
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(0, -72);
+  ctx.stroke();
+  ctx.strokeStyle = "#c28444";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  polygon(ctx, "#ffdd8a", [[-5,-71],[0,-78],[5,-71],[0,-66]]);
+  const tip = Math.sin(time * 5) * 3;
+  const wave = new Path2D(`M2 -66Q14 -70 24 -66T47 ${-66 + tip}L38 -55L47 ${-43 + tip}Q35 -39 22 -43T2 -43Z`);
+  ctx.fillStyle = reached ? "#fa4e27" : "#147684";
+  ctx.fill(wave);
+  ctx.strokeStyle = "#ffd681";
+  ctx.lineWidth = 1.4;
+  ctx.stroke(wave);
+  polygon(ctx, "#fff2c8", [[10,-61],[28,-61],[19,-54]]);
+  polygon(ctx, "#fff2c8", [[10,-59],[19,-52],[28,-59],[28,-49],[10,-49]]);
+  if (reached) halo(ctx, 20, -56, 42, "#ffcb526c");
+  ctx.restore();
+}
+
+const postbox = stamp(146, (c, path) => {
+  const ink = "#251d2c";
+  path("M-32 60V-31A32 32 0 0 1 32 -31V60Z", "#93232a", ink, 4);
+  path("M-29 54V-30A28 28 0 0 1 27 -30V54Z", "#de3c29");
+  path("M-24 -36Q-18 -53 0 -54M-24 -11V41", null, "#ff9060", 3.5);
+  path("M-34 -29L-36 -23H36L34 -29Z M-36 47H36V54H-36Z M-39 55H39V62H-39Z", "#a16338", ink, 2);
+  path("M-33 -28H33M-35 48H35M-38 56H38", null, "#ffd676", 2.4);
+  path("M-22 -13H22V-2H-22Z", "#321c2a", "#ffba55", 2);
+  path("M-17 10H17V33H-17Z", "#ffe99e", "#832027", 2);
+  path("M-17 33L-3 20M17 33L3 20M-17 10L0 24L17 10", null, "#bd783d", 1.8);
+  path("M-4 22A4 4 0 1 1 4 22A4 4 0 1 1 -4 22", "#bf2827");
+  shine(c, 0, -42, 11, "#ffde74");
+});
 
 function paintMailbox(ctx, x, time) {
   const y = PLAYFIELD.floor;
-  halo(ctx, x, y - 51, 95, "#f6ba654f");
-  paintLantern(ctx, x - 62, y);
-  paintLantern(ctx, x + 46, y);
-  polygon(ctx, "#172927", [[x - 37, y], [x - 37, y - 72], [x - 20, y - 96],
-    [x + 19, y - 96], [x + 37, y - 72], [x + 37, y]]);
-  polygon(ctx, "#50604a", [[x - 33, y - 2], [x - 33, y - 70], [x - 17, y - 90],
-    [x + 17, y - 90], [x + 33, y - 70], [x + 33, y - 2]]);
-  fill(ctx, "#b79560", x - 16, y - 90, 31, 3);
-  fill(ctx, "#1b312e", x - 22, y - 68, 44, 52);
-  fill(ctx, "#d19758", x - 15, y - 59, 30, 19);
-  polygon(ctx, "#ffdfa0", [[x - 13, y - 57], [x + 13, y - 57], [x, y - 47]]);
-  fill(ctx, "#bf8053", x - 2, y - 49, 4, 4);
-  fill(ctx, "#738062", x - 25, y - 15, 50, 4);
-  fill(ctx, "#916c4c", x - 39, y - 4, 78, 4);
-  paintSeed(ctx, { x, y: y - 121 }, time, "#fff0b4");
-}
-
-function paintSeed(ctx, seed, time, edge = "#e5a357") {
-  const x = Math.round(seed.x);
-  const y = Math.round(seed.y + Math.sin(time * 4 + x * .04) * 3);
-  halo(ctx, x, y, 23, "#ffc36b47");
-  polygon(ctx, "#54442e", [[x, y - 11], [x + 8, y], [x, y + 11], [x - 8, y]]);
-  polygon(ctx, edge, [[x, y - 9], [x + 6, y], [x, y + 8], [x - 6, y]]);
-  polygon(ctx, "#ffebaa", [[x, y - 8], [x + 1, y + 5], [x - 4, y]]);
-  fill(ctx, "#fff9d2", x - 1, y - 3, 2, 3);
-}
-
-function paintEnemy(ctx, enemy, time) {
-  const { x, y, dir } = enemy;
-  const step = Math.floor(time * 9 + x * .07) % 2;
+  // The final ledge sometimes spans spikes. Keep the destination in the clear beyond them.
+  const beam = ctx.createLinearGradient(x - 17, y, x + 41, y);
+  beam.addColorStop(0, "#fff38200");
+  beam.addColorStop(.5, "#fff3824f");
+  beam.addColorStop(1, "#fff38200");
+  ctx.fillStyle = beam;
+  ctx.fillRect(x - 17, y - 226, 58, 226);
+  halo(ctx, x + 12, y - 226, 77, "#ffbd4580");
   ctx.save();
-  ctx.translate(Math.round(x + 16), Math.round(y + 27));
-  ctx.scale(dir, 1);
-  fill(ctx, "#172726", -12, -4, 7, 4 + step);
-  fill(ctx, "#172726", 5, -5, 8, 5 - step);
-  polygon(ctx, "#172b29", [[-18, -8], [-15, -20], [-9, -26], [8, -26], [16, -20], [19, -10], [12, -4], [-11, -4]]);
-  polygon(ctx, "#a36145", [[-14, -10], [-12, -20], [-7, -24], [8, -24], [14, -19], [16, -10]]);
-  fill(ctx, "#de925a", -8, -23, 15, 3);
-  fill(ctx, "#cd8550", -13, -16, 9, 3);
-  fill(ctx, "#6c5140", -3, -18, 4, 11);
-  fill(ctx, "#243a35", 3, -17, 12, 7);
-  fill(ctx, "#ffce76", 7, -15, 3, 3);
-  fill(ctx, "#f3a362", 12, -15, 2, 3);
-  fill(ctx, "#547056", -15, -8, 29, 3);
-  fill(ctx, "#638664", -5, -28, 3, 4);
+  ctx.translate(x + 12, y - 226 + Math.sin(time * 3) * 3);
+  ctx.save();
+  ctx.scale(2.32, 1.8 + .55 * Math.sin(time * 7));
+  mailBird(ctx, 0, 0);
   ctx.restore();
+  ctx.scale(.58, .58);
+  postbox(ctx, 0, 0);
+  ctx.restore();
+  for (let i = 0; i < 8; i++) {
+    const t = (time * .5 + i / 8) % 1;
+    shine(ctx, x + 12 + Math.sin(i * 7.9) * 17, y - 5 - t * 190, 4.8 * Math.sin(t * Math.PI), "#fff2b1");
+  }
 }
 
-function paintCourier(ctx, p, time, zoom = 1) {
-  if (p.invulnerable > 0 && Math.floor(p.invulnerable * 16) % 2) return;
-  const running = p.grounded && Math.abs(p.vx) > 45;
-  const stride = running ? Math.round(Math.sin(time * 20) * 3) : 0;
-  const bounce = running ? Math.abs(stride) * .32 : p.grounded ? Math.sin(time * 2.4) * .5 : 0;
-  ctx.save();
-  ctx.translate(Math.round(p.x + p.w / 2), Math.round(p.y + p.h - bounce));
-  ctx.scale(p.facing * zoom, zoom);
-  polygon(ctx, "#392b36", [[-6, -29], [-22, -28], [-31, -26 + Math.sin(time * 8) * 4], [-23, -21], [-9, -24]]);
-  polygon(ctx, "#e17b65", [[-7, -29], [-21, -27], [-28, -26 + Math.sin(time * 8) * 4], [-20, -23], [-9, -24]]);
-  fill(ctx, "#152827", -11 + stride, -10, 9, 10 - Math.max(0, stride));
-  fill(ctx, "#203534", 2 - stride, -12, 9, 12 + Math.min(0, stride));
-  fill(ctx, "#a47555", -12 + stride, -3, 10, 3);
-  fill(ctx, "#cd9163", 2 - stride, -3, 11, 3);
-  polygon(ctx, "#172b2c", [[-13, -31], [9, -31], [12, -24], [11, -11], [6, -7], [-10, -7], [-14, -14]]);
-  polygon(ctx, "#3e776d", [[-10, -29], [7, -29], [10, -22], [8, -12], [4, -9], [-9, -9], [-11, -14]]);
-  fill(ctx, "#67a392", -8, -25, 4, 12);
-  fill(ctx, "#e4a778", -13, -20, 8, 10);
-  fill(ctx, "#ffd3a0", -12, -19, 6, 2);
-  fill(ctx, "#a77555", -13, -12, 9, 4);
-  fill(ctx, "#885c4c", -10, -17, 2, 4);
-  fill(ctx, "#9c574b", -10, -28, 21, 5);
-  fill(ctx, "#ec9270", -8, -28, 15, 3);
-  polygon(ctx, "#2d302b", [[-13, -29], [-14, -39], [-9, -46], [-2, -48], [8, -46],
-    [14, -40], [14, -30], [9, -26], [-6, -27]]);
-  polygon(ctx, "#ebcc8a", [[-11, -33], [-11, -40], [-7, -45], [7, -45], [12, -39], [12, -32], [8, -29], [-7, -29]]);
-  fill(ctx, "#fff0b9", -6, -44, 10, 3);
-  fill(ctx, "#b5845e", -11, -38, 5, 7);
-  fill(ctx, "#182e31", 0, -39, 15, 7);
-  fill(ctx, "#74b5a8", 4, -38, 8, 4);
-  fill(ctx, "#dcf1c5", 7, -38, 4, 2);
-  fill(ctx, "#e2aa78", 5, -32, 6, 3);
-  ctx.restore();
+function paintBrambles(ctx, x, w) {
+  const n = Math.round(w / 14);
+  const spacing = w / n;
+  const y = PLAYFIELD.floor;
+  for (let j = 0; j < n; j++) {
+    const left = x + spacing * j;
+    const right = left + spacing;
+    const peak = left + spacing * .5;
+    polygon(ctx, "#371929", [[left-1,y+2],[peak,y-21],[right+1,y+2]]);
+    polygon(ctx, "#ed3739", [[left+1,y-1],[peak,y-18],[right-1,y-1]]);
+    polygon(ctx, "#ffb683", [[left+1,y-1],[peak,y-18],[peak-1,y-3]]);
+    polygon(ctx, "#fff7ce", [[peak-2,y-11],[peak,y-18],[peak+2,y-11]]);
+  }
+  fill(ctx, "#481f2a", x, y, w, 4);
+  fill(ctx, "#d55738", x, y, w, 1.5);
+}
+
+function paintMotes(ctx, particles) {
+  for (const mote of particles) {
+    const { type, x, y, life, size, color } = mote;
+    ctx.globalAlpha = Math.min(1, life * 3);
+    if (type === "ring") {
+      const progress = 1 - life / .36;
+      const r = 8 + (1 - (1 - progress) ** 2) * 32;
+      ctx.beginPath();
+      ctx.ellipse(x, y, r, r * (mote.flat ? .16 : 1), 0, 0, Math.PI * 2);
+      ctx.lineWidth = life * 7;
+      ctx.strokeStyle = color;
+      ctx.stroke();
+    } else if (type === "star") {
+      shine(ctx, x, y, size * Math.min(2, 6 * life), color);
+    } else {
+      ctx.globalAlpha *= .54;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.ellipse(x, y, size * 1.6, size, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.globalAlpha = 1;
 }
 
 function paintGroundShadow(ctx, player, platforms) {
@@ -285,51 +273,47 @@ function paintGroundShadow(ctx, player, platforms) {
 }
 
 function renderScene(ctx, width, run, camera, time, particles, titleScreen) {
+  const span = width * fieldScale;
   const course = run.course;
-  paintBackdrop(ctx, width, camera, time, titleScreen, course);
+  if (titleScreen) {
+    valley.title(ctx, span, time);
+    return;
+  }
+  const ambient = reducedMotion.matches ? 0 : time;
+  // Above ordinary jumps, ease the camera up with the courier. Reserve space for the HUD.
+  const crown = baseline + (run.player.y - 18 - PLAYFIELD.floor) * fieldScale;
+  const delta = hudClearance - crown;
+  const lift = delta > 48 ? delta : Math.max(0, delta + 48) ** 2 / 192;
+  valley.backdrop(ctx, span, width, camera, ambient, course, lift);
   ctx.save();
-  ctx.translate(-Math.round(camera), 0);
+  ctx.translate(0, baseline + lift);
+  ctx.scale(fieldScale, fieldScale);
+  ctx.translate(-camera, -PLAYFIELD.floor);
+  const visible = (x, margin) => x >= camera - margin && x <= camera + width + margin;
   for (const platform of course.platforms) {
-    paintPlatform(ctx, platform, camera, width, time, terrain[course.background]);
-    const x = platform.x + Math.min(350, platform.w * .23);
-    if (platform.ground && x >= camera - 45 && x <= camera + width + 45) {
-      paintLantern(ctx, x, PLAYFIELD.floor);
+    paintPlatform(ctx, platform, camera, width, ambient, terrain[course.background]);
+    if (!platform.ground || platform.w < 290) continue;
+    const x = platform.x + (platform.x ? 43 : platform.w * .32);
+    if (visible(x, 65) && !course.checkpoints.some(post => Math.abs(x - post) < 112)) {
+      paintLantern(ctx, x, PLAYFIELD.floor, ambient);
     }
   }
   course.checkpoints.forEach((post, index) => {
-    if (post >= camera - 45 && post <= camera + width + 45) {
-      paintSign(ctx, post, index < run.checkpoint, time);
-    }
+    if (visible(post, 85)) paintSign(ctx, post, index < run.checkpoint, ambient);
   });
-  if (course.goal < camera + width + 120) paintMailbox(ctx, course.goal + 10, time);
+  if (visible(course.goal, 136)) paintMailbox(ctx, course.goal, ambient);
   for (const [x, w] of course.spikes) {
-    if (x + w < camera || x > camera + width) continue;
-    for (let i = 0; i < w - 8; i += 12) {
-      polygon(ctx, "#8c634e", [[x + i, 545], [x + i + 6, 525], [x + i + 12, 545]]);
-      polygon(ctx, "#d19163", [[x + i + 1, 544], [x + i + 6, 526], [x + i + 7, 544]]);
-    }
+    if (x + w >= camera && x <= camera + width) paintBrambles(ctx, x, w);
   }
   for (const seed of run.seeds) {
-    if (!seed.taken && seed.x >= camera - 23 && seed.x <= camera + width + 23) paintSeed(ctx, seed, time);
+    if (!seed.taken && visible(seed.x, 27)) paintSeed(ctx, seed, ambient);
   }
   for (const enemy of run.enemies) {
-    if (enemy.alive && enemy.x >= camera - 35 && enemy.x <= camera + width + 35) {
-      paintEnemy(ctx, enemy, time);
-    }
+    if (enemy.alive && visible(enemy.x, 42)) paintEnemy(ctx, enemy, time);
   }
-  if (titleScreen) {
-    const intro = { ...run.player, x: clamp(width * .66, 148, 779) };
-    halo(ctx, intro.x + 12, intro.y + 12, 47, "#ecc3813d");
-    paintGroundShadow(ctx, intro, course.platforms);
-    paintCourier(ctx, intro, time, 1.35);
-  } else {
-    paintGroundShadow(ctx, run.player, course.platforms);
-    paintCourier(ctx, run.player, time);
-  }
-  for (const mote of particles) {
-    ctx.globalAlpha = Math.min(1, mote.life * 3);
-    fill(ctx, mote.color, mote.x, mote.y, mote.size, mote.size);
-  }
-  ctx.globalAlpha = 1;
+  paintGroundShadow(ctx, run.player, course.platforms);
+  paintMotes(ctx, particles);
+  paintCourier(ctx, run.player, time);
   ctx.restore();
+  valley.near(ctx, span, camera, course.background);
 }
