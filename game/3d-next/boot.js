@@ -1,6 +1,6 @@
 import { installGameGestures } from '../2d/touch-gestures.js';
 import { assetPlan, createPreloader } from './preload.js?v=20261002bg8';
-import { CHAPTERS } from './campaign.js?v=20261003a';
+import { CHAPTERS } from './campaign.js?v=20261213a';
 
 // 手機防誤觸縮放：連點放大、雙指縮放（iOS gesture*）一律擋下；萬一仍被放大，重設 viewport 讓畫面縮回原比例
 installGameGestures(document.getElementById('game'));
@@ -15,16 +15,6 @@ function resetZoom() {
   setTimeout(() => viewportMeta.setAttribute('content', baseViewport), 300);
 }
 window.visualViewport?.addEventListener('resize', resetZoom);
-
-// 紫刃版標題：換掉 Rumi 單角色與靜音的說明文字（音訊狀態由 #soundNote 另外更新）
-if (new URLSearchParams(location.search).get('hero') !== 'rumi') {
-  const subtitle = document.querySelector('.title-subtitle');
-  const copy = document.querySelector('.title-copy');
-  const note = document.querySelector('.prototype-note');
-  if (subtitle) subtitle.textContent = '四位武者・五關戰役';
-  if (copy) copy.textContent = '從夜市突圍一路闖到霜橋與天闕。選擇長刀、大劍、雙刃或弓箭，以不同招式封住鬼門。';
-  if (note?.firstChild) note.firstChild.textContent = '四位武者　·　五關戰役　·　';
-}
 
 // 全螢幕（電腦版）：標題與 HUD 各一顆按鈕＋F 鍵；Esc 由瀏覽器處理。觸控裝置與不支援的瀏覽器不顯示。
 // 進出全螢幕會觸發 window resize，battle.js 原本的 resize() 會重設畫布與鏡頭比例。
@@ -42,7 +32,6 @@ function setupFullscreenUi() {
       button.hidden = false;
       button.setAttribute('aria-pressed', String(on));
       button.setAttribute('aria-label', on ? '離開全螢幕' : '全螢幕');
-      if (button.id === 'fullscreenToggle') button.textContent = on ? '⛶ 離開全螢幕（F）' : '⛶ 全螢幕（F）';
     }
     document.querySelector('[data-fullscreen-help]')?.removeAttribute('hidden');
   };
@@ -74,7 +63,7 @@ const assets = createPreloader({
   plan: assetPlan({ hero: vroid ? 'vroid' : 'rumi', march: vroid && params.get('level') !== 'single' }),
   loadEngine: () => loadBattleModule().then(async module => { await module.loadLazyModules(); return module; }),
 });
-const loadBattleModule = () => import('./battle.js?v=20261003spawn1');
+const loadBattleModule = () => import('./battle.js?v=20261213c');
 if (params.has('debug')) window.__assets = assets;   // ?debug：各項下載／步驟的開始與完成時間（__assets.progress.items）
 let audio = null;
 const audioReady = vroid
@@ -90,14 +79,15 @@ const audioReady = vroid
   : Promise.resolve(null);
 
 function setupSoundUi() {
-  const note = document.getElementById('soundNote');
   const toggle = document.getElementById('soundToggle');
   const hudButton = document.getElementById('soundBtn');
   const state = document.getElementById('soundState');
   const render = s => {
-    if (note) note.textContent = s.muted ? '已靜音' : '有聲試作';
-    if (toggle) { toggle.hidden = false; toggle.textContent = s.muted ? '🔇 聲音：關' : '🔊 聲音：開'; toggle.setAttribute('aria-pressed', String(s.muted)); }
-    if (hudButton) { hudButton.hidden = false; hudButton.textContent = s.muted ? '🔇' : '🔊'; hudButton.setAttribute('aria-pressed', String(s.muted)); hudButton.setAttribute('aria-label', s.muted ? '開啟聲音' : '靜音'); }
+    for (const button of [toggle, hudButton]) {
+      button.hidden = false;
+      button.setAttribute('aria-pressed', String(s.muted));
+      button.setAttribute('aria-label', s.muted ? '開啟聲音' : '靜音');
+    }
     if (state) state.textContent = s.muted ? '已靜音（M）' : '聲音開（M）';
   };
   const flip = () => { audio.unlock(); audio.toggleMuted(); audio.ui(); };
@@ -114,8 +104,9 @@ function setupSoundUi() {
 let battlePromise = null, battleReady = false, prefetching = false;
 // battle.js 的 import 圖：一次全部送出請求，不用等 battle.js 下載完才發現要抓 three.js（版本字串與 battle.js 相同，測試會比對）
 const ENGINE_MODULES = ['../lib/three.module.js', '../lib/addons/loaders/GLTFLoader.js', '../lib/addons/utils/SkeletonUtils.js',
-  '../2d/combat.js?v=20261002j', '../frame-pacing.js', './world.js', './oni.js?v=20261003enemy2', './oni-art.js?v=20261003enemy2', './touch-input.js',
-  ...(vroid ? ['./combat-fx.js?v=20261002w'] : []), ...(vroid && params.get('level') !== 'single' ? ['./march.js?v=20261003a', './march-art.js?v=20261003a'] : [])];
+  '../2d/combat.js?v=20261002j', '../frame-pacing.js', './world.js', './oni.js?v=20261213b', './oni-art.js?v=20261213b', './touch-input.js',
+  './battle-light.js', './battle-optics.js', './boss-crest.js', './contact-shadows.js', './field-map.js',
+  ...(vroid ? ['./combat-fx.js?v=20261213b'] : []), ...(vroid && params.get('level') !== 'single' ? ['./march.js?v=20261213a', './chapter-sky.js?v=20261213c', './march-art.js?v=20261213c'] : [])];
 function preloadModules() {
   for (const href of ENGINE_MODULES) {
     const link = document.createElement('link');
@@ -211,26 +202,33 @@ async function start() {
 let selectedCharacter = params.get('character') || 'violet';
 let selectedChapter = Number(params.get('chapter')) || 0;
 const loadout = document.getElementById('loadout');
+const heroButtons = [...loadout.querySelectorAll('[data-character]')];
 function selectCharacter(id) {
-  const buttons = [...document.querySelectorAll('[data-character]')];
-  selectedCharacter = buttons.some(button => button.dataset.character === id) ? id : 'violet';
-  for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.character === selectedCharacter));
+  selectedCharacter = heroButtons.some(button => button.dataset.character === id) ? id : 'violet';
+  document.body.dataset.character = selectedCharacter;
+  for (const button of heroButtons) button.setAttribute('aria-pressed', String(button.dataset.character === selectedCharacter));
 }
 selectCharacter(selectedCharacter);
 const chapterSelect = document.getElementById('chapterSelect');
 selectedChapter = Math.max(0, Math.min(CHAPTERS.length - 1, Math.floor(selectedChapter)));
 chapterSelect.value = String(selectedChapter);
 chapterSelect.addEventListener('change', () => { selectedChapter = Number(chapterSelect.value); });
-for (const button of document.querySelectorAll('[data-character]')) button.addEventListener('click', () => { selectCharacter(button.dataset.character); audio?.ui(); });
-startButton.addEventListener('click', () => { if (vroid && params.get('level') !== 'single') { loadout.hidden = false; document.getElementById('deploy').focus(); } else start(); });
+for (const button of heroButtons) button.addEventListener('click', () => { selectCharacter(button.dataset.character); audio?.ui(); });
+const campaignMode = vroid && params.get('level') !== 'single';
+function openLoadout() {
+  loadout.hidden = false;
+  document.getElementById('deploy').focus({ preventScroll: true });
+}
+startButton.addEventListener('click', campaignMode ? openLoadout : start);
+if (campaignMode && params.get('select') === '1') openLoadout();
 document.getElementById('loadoutBack').addEventListener('click', () => { loadout.hidden = true; startButton.focus(); });
 document.getElementById('chooseLoadout').addEventListener('click', () => {
   loading = false; startButton.disabled = false;
   document.getElementById('result').hidden = true;
   document.getElementById('title').hidden = false;
-  document.body.dataset.mode = 'title'; loadout.hidden = false;
+  document.body.dataset.mode = 'title';
   renderProgress();
-  document.getElementById('deploy').focus();
+  openLoadout();
 });
 document.getElementById('deploy').addEventListener('click', () => { loadout.hidden = true; start(); });
 window.addEventListener('keydown', event => {

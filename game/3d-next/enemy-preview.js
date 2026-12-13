@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
-import { prepareRiggedOni, createRiggedOni } from './oni.js?v=20261003enemy2';
-import { ONI_LOOKS } from './oni-art.js?v=20261003enemy2';
+import { prepareRiggedOni, createRiggedOni } from './oni.js?v=20261213b';
+import { ONI_LOOKS } from './oni-art.js?v=20261213b';
 
 const $=id=>document.getElementById(id);
 const descriptions={grunt:'鐵面、層疊肩甲、鍛造軍刀',runner:'輕裝斥候、半肩披風、皮革束帶',elite:'古銅玄甲、腰部疊甲、鍛造軍刀',shield:'曲面木板鳶盾、銅獅徽、鉚釘包邊與臂帶',archer:'層壓反曲弓、纏革握柄、銅箍箭筒與羽箭',bomber:'鐵箍火藥罐、點燃引信、皮革背帶',summoner:'紫色長披袍、魂晶法杖、祭器光環',captain:'赤旗、赤色戰袍、軍刀與角冠',boss:'骨色重甲、尖冠、長披風','officer-red':'赤銅甲、紅袍、骨冠','officer-shadow':'霜藍甲、靛色長披風、幽藍紋路','officer-chase':'青鋼甲、青色長披風、魂光紋路'};

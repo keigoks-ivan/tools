@@ -2,7 +2,7 @@
 // gate (赤月圍城). Driven by march.view() every frame; geometry and materials are built once,
 // each frame only moves meshes and writes a few uniforms.
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { toWorld } from './march.js?v=20261003a';
+import { toWorld } from './march.js?v=20261213a';
 
 const RIFT_VERTEX = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }';
 // A swirling tear: dark violet core, cyan rim, noise-driven spiral arms; fades out as it closes.

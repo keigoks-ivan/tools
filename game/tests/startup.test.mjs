@@ -249,12 +249,17 @@ test('requestStage failure keeps retry visible and a retry can succeed', async (
 });
 
 
-test('HTML enters through boot without preloading the engine', () => {
-  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+test('Violet Edge loads the campaign only after leaving the lightweight cover', () => {
+  const cover = fs.readFileSync(new URL('../violet-edge/index.html', import.meta.url), 'utf8');
+  assert.doesNotMatch(cover, /rel="modulepreload"|<script[^>]+src=|\bimport\s*\(|three\.module/);
+  assert.match(cover, /id="new3d" href="\.\.\/3d-next\/\?select=1"/);
+  const html = fs.readFileSync(new URL('../3d-next/index.html', import.meta.url), 'utf8');
   const scriptSources = [...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map(match => match[1]);
   assert.equal(scriptSources.length, 1);
-  assert.match(scriptSources[0], /^boot\.js\?v=/);
-  assert.doesNotMatch(html, /rel="modulepreload"/);
+  assert.match(scriptSources[0], /^\.\/boot\.js\?v=/);
+  assert.deepEqual([...html.matchAll(/class="hero-option" data-character="(\w+)"/g)].map(m => m[1]),
+    ['violet', 'azure', 'amber', 'jade']);
+  assert.deepEqual([...html.matchAll(/<option value="(\d+)"/g)].map(m => m[1]), ['0', '1', '2', '3', '4']);
 });
 
 test('middle stages load their own officer and boss models only', async () => {

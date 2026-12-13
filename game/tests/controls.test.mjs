@@ -4,9 +4,6 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 
 const mainSource = fs.readFileSync(new URL('../main.js', import.meta.url), 'utf8');
-const htmlSource = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-const cssSource = fs.readFileSync(new URL('../ui.css', import.meta.url), 'utf8');
-const allStyles = htmlSource + cssSource;
 
 function inputSetupSource() {
   const start = mainSource.indexOf('const touchMove =');
@@ -195,22 +192,25 @@ test('keyboard readiness, loading and hidden-tab transitions clear all held inpu
   assert.equal(h.state().pressed.atkPressed, false);
 });
 
-test('touch layout keeps the rotate prompt play-only and controls reachable', () => {
-  assert.match(htmlSource, /name="viewport" content="[^"]*viewport-fit=cover/);
-  assert.match(htmlSource, /<div id="rotate">/);
-  for (const id of ['stickZone', 'btnA', 'btnB', 'btnJ', 'btnR', 'btnW', 'btnU', 'btnL']) {
-    assert.match(htmlSource, new RegExp(`id="${id}"`), `${id} must exist in the touch layout`);
+test('campaign keeps the rotate prompt play-only and touch controls reachable', () => {
+  const read = path => fs.readFileSync(new URL(path, import.meta.url), 'utf8');
+  const html = read('../3d-next/index.html');
+  const styles = html + read('../2d/style.css') + read('../3d-next/campaign.css');
+  const battle = read('../3d-next/battle.js');
+  assert.match(html, /name="viewport" content="[^"]*viewport-fit=cover/);
+  assert.match(html, /id="rotateOverlay"[^>]*hidden/);
+  assert.match(battle, /\$\('rotateOverlay'\)\.hidden = !running \|\| !isPortrait\(\)/);
+  assert.match(styles, /body\[data-mode="play"\] \.touch-controls\s*\{display:block/);
+  assert.match(html, /id="stick"/);
+  assert.match(html, /id="knob"/);
+  assert.match(html, /<canvas id="radar"/);
+  assert.match(styles, /@media\(pointer:coarse\)\s*\{\s*#radar\{[^}]*var\(--safe-left\)[^}]*var\(--safe-top\)/);
+  assert.match(styles, /\.stick\{[^}]*var\(--safe-left\)[^}]*var\(--safe-bottom\)[^}]*touch-action:none;pointer-events:auto/);
+  assert.match(styles, /\.touch-actions\{[^}]*var\(--safe-right\)[^}]*var\(--safe-bottom\)/);
+  assert.match(styles, /\.touch-actions button\{[^}]*touch-action:none;pointer-events:auto/);
+  for (const action of ['attack', 'heavy', 'special', 'dodge', 'jump']) {
+    assert.match(html, new RegExp('<button [^>]*data-action="' + action + '"[^>]*aria-label='));
+    assert.match(styles, new RegExp('\\.touch-actions \\[data-action="' + action + '"\\]\\{[^}]*right:[^}]*bottom:'));
   }
-  assert.match(htmlSource, /body\.is-touch #touch\s*\{\s*display:block\s*\}/);
-  assert.match(allStyles, /body\.is-touch\[data-game-state="play"\] #rotate\s*\{\s*display:\s*flex;\s*\}/);
-  assert.match(allStyles, /#stickZone\s*\{[^}]*pointer-events:\s*auto;[^}]*touch-action:\s*none/s);
-  assert.match(allStyles, /\.tbtn\s*\{[^}]*pointer-events:\s*auto;[^}]*touch-action:\s*none/s);
-  for (const id of ['btnA', 'btnB', 'btnJ', 'btnR', 'btnW', 'btnU', 'btnL']) {
-    assert.match(allStyles, new RegExp(`#${id}\\s*\\{[^}]*\\b(?:right|left):\\s*[^;]+;[^}]*\\b(?:bottom|top):\\s*[^;]+;`, 's'), `${id} needs an explicit reachable corner position`);
-    assert.match(cssSource, new RegExp(`#${id}\\s*\\{[^}]*env\\(safe-area-inset-right`, 's'), `${id} must clear the device's right safe area`);
-  }
-  assert.match(cssSource, /@media\s*\(max-height:\s*500px\)\s*and\s*\(orientation:\s*landscape\)/);
-  assert.match(cssSource, /@media\s*\(max-height:\s*500px\)\s*and\s*\(max-width:\s*900px\)\s*and\s*\(orientation:\s*landscape\)\s*\{\s*#minimap\s*\{[^}]*width:\s*58px;[^}]*height:\s*58px;/s);
-  assert.match(cssSource, /#minimap\s*\{[^}]*top:\s*calc\(60px \+ env\(safe-area-inset-top/);
-  assert.match(cssSource, /#minimap\s*\{[^}]*right:\s*calc\(14px \+ env\(safe-area-inset-right/);
+  assert.match(styles, /@media\(max-height:430px\) and \(orientation:landscape\)[^{]*\{[^@]*\.touch-actions\{[^}]*transform:scale/);
 });

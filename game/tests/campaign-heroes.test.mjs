@@ -103,10 +103,24 @@ test('chapter settings are independent, preserve co-op defaults, and each boss c
   campaign.restart(); assert.equal(campaign.index, 0); assert.equal(campaign.results.length, 0);
 });
 
+test('solo vanguards use staggered ranks and leave the pursuit and advance routes clear', () => {
+  for (const mobile of [false, true]) for (const [index, chapter] of CHAPTERS.entries()) {
+    const march = new MarchDirector({ mobile, formation: true, tuning: chapterTuning(index), heroProfile: HEROES.violet });
+    assert.equal(march.alive(), 0);
+    march.update(1 / 60, {});
+    const ranks = march.arena.enemies.filter(e => !e.prop);
+    assert.equal(ranks.length, mobile ? 8 : 12);
+    assert.ok(ranks.every(e => e.y < march.arena.hero.y - 5 * 60));
+    if (march.chase || march.advance) assert.ok(ranks.every(e => Math.abs(e.x - march.arena.hero.x) >= 120), chapter.name);
+    march.reset();
+    assert.equal(march.alive(), 0);
+  }
+});
+
 test('all character / chapter combinations finish through every segment without exceeding the enemy budget', async () => {
   const { runMarchBot } = await import('../3d-next/march-bot.js');
   for (const hero of Object.values(HEROES)) for (let index = 0; index < CHAPTERS.length; index++) {
-    const march = new MarchDirector({ seed: 17, tuning: chapterTuning(index), heroProfile: hero });
+    const march = new MarchDirector({ seed: 17, formation: true, tuning: chapterTuning(index), heroProfile: hero });
     let peak = 0;
     const result = runMarchBot(march, { onFrame: m => { peak = Math.max(peak, m.alive()); } });
     assert.equal(result.state, 'clear', `${hero.id} chapter ${index + 1}: ${result.state} in segment ${march.segmentIndex}`);
@@ -119,7 +133,7 @@ test('all character / chapter combinations finish through every segment without 
 test('mobile enemy budget still permits each new chapter to finish', async () => {
   const { runMarchBot } = await import('../3d-next/march-bot.js');
   for (const hero of Object.values(HEROES)) for (let index = 0; index < CHAPTERS.length; index++) {
-    const march = new MarchDirector({ seed: 17, mobile: true, tuning: chapterTuning(index), heroProfile: hero });
+    const march = new MarchDirector({ seed: 17, formation: true, mobile: true, tuning: chapterTuning(index), heroProfile: hero });
     const result = runMarchBot(march, { onFrame: m => assert.ok(m.alive() <= m.cap) });
     assert.equal(result.state, 'clear', `${hero.id} mobile chapter ${index + 1}`);
   }

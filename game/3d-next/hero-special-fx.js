@@ -128,8 +128,8 @@ export function createHeroSpecialFx(T, scene, groundAt, { capacity = 96 } = {}) 
         groundHalo(pos,2.4,1.0);
         sparks(pos,capacity<64?6:12,1.3);
         if (style==='azure') {
-          emit(dragon,at(pos,.15),[1.15,1.15,1.15],1.25,{rotation:[0,Math.PI/2-facing,0],spin:.6,growth:.25,vy:.45,fade:.55});
-          for (let i=0;i<3;i++) slash(pos,1.5+i*.3,facing,i*.4-.4,.85);
+          emit(dragon,at(pos,.25),[1.15,1.25,1.15],1.25,{rotation:[0,Math.PI/2-facing,0],spin:.6,growth:.25,vy:.7,fade:.43});
+          for (let i=0;i<2;i++) slash(pos,1.35+i*.36,facing,i*.45-.24,.65);
         } else wings(pos,1.65,facing,1.0);
       }
       if (event.type==='swing' && event.flurry && style==='azure') {

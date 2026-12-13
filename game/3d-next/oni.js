@@ -1,4 +1,4 @@
-import { createOniArt, createOniGearTexture, ONI_LOOKS } from './oni-art.js?v=20261003enemy2';
+import { createOniArt, createOniGearTexture, ONI_LOOKS } from './oni-art.js?v=20261213b';
 
 /**
  * Lightweight, fully geometric oni enemy for the 3D arena.
@@ -286,6 +286,21 @@ const RIG_CLIPS = {
 const WALK_SPEED = 1.26, RUN_SPEED = 1.81;   // in-place gait speed of the clips at scale 1 (m/s)
 const RIG_SCALE = { grunt: 1, runner: 0.92, elite: 1.12, boss: 1.4 };
 
+// Cloth, lacquer and mask. Keep each rank recognisable in its own colour family.
+const LIVERIES = {
+  grunt: [[0xb82630,0xffbe94,0xffebcc], [0xe8552e,0xc4d3ed,0xc88059], [0x993243,0xe3acae,0xffb798], [0xc21e4c,0xd6bd95,0xe9dbcf]],
+  runner: [[0x219986,0xa4e9df,0xd7f9e2], [0x338b9f,0xa6ceec,0x8cc5cd], [0x589553,0xe3d397,0xbcca8f], [0x27a37b,0x99c3cb,0xc7e9dc]],
+};
+
+// Robe, plate, mask and eye light match each guardian’s crown profile.
+const BOSS_LIVERIES = [
+  [0xaf3bfa,0x9860d8,0xe7bfff,0xc465ff],
+  [0xe01e19,0xf45128,0xffb15c,0xff3814],
+  [0x0bc491,0x20ba96,0x9dffb0,0x20ff96],
+  [0x2786eb,0x91dbff,0xc6faff,0x27dfff],
+  [0x201624,0x493548,0xffb535,0xffac1b],
+];
+
 /** Shared role surfaces, skinned equipment, emissive seams, outline and source clips. */
 export function prepareRiggedOni(THREE, gltf) {
   const gradient = new THREE.DataTexture(new Uint8Array([96, 160, 220, 255]), 4, 1, THREE.RedFormat);
@@ -300,7 +315,7 @@ export function prepareRiggedOni(THREE, gltf) {
   });
   const outline = new THREE.MeshBasicMaterial({ color: 0x0b0714, side: THREE.BackSide });
   outline.onBeforeCompile = shader => {
-    shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', 'transformed += normal * 0.012;\n#include <project_vertex>');
+    shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += normal * 0.007;');
   };
   outline.customProgramCacheKey = () => 'oni-outline';
   const templates = {};
@@ -312,26 +327,71 @@ export function prepareRiggedOni(THREE, gltf) {
   });
   const clips = new Map(gltf.animations.map(clip => [clip.name, clip]));
   const art = createOniArt(THREE,templates), gearTexture=createOniGearTexture(THREE), styles = new Map();
-  function material(style) {
-    if(!styles.has(style)) {
-      const m=toon.clone();m.emissive.setHex((ONI_LOOKS[style] || ONI_LOOKS.grunt).glow);
+  function material(style, dye=0) {
+    const key=style+dye;
+    if(!styles.has(key)) {
+      const boss=style==='boss';
+      const [cloth,lacquer,mask,glow]=boss ? BOSS_LIVERIES[dye] : LIVERIES[style]?.[dye] || [0,0xffffff,0xffffff];
+      const m=toon.clone();m.emissive.setHex(glow ?? (ONI_LOOKS[style] || ONI_LOOKS.grunt).glow);
+      if(boss) { m.defines.ONI_BOSS=1; m.emissiveIntensity=2.35; m.metalness=0.52; }
       m.onBeforeCompile = shader => {
         shader.uniforms.oniGearMap={value:gearTexture};
-        shader.fragmentShader='uniform sampler2D oniGearMap;\n'+shader.fragmentShader;
+        shader.uniforms.oniDye={value:new THREE.Color(cloth)};
+        shader.uniforms.oniLacquer={value:new THREE.Color(lacquer)};
+        shader.uniforms.oniMask={value:new THREE.Color(mask)};
+        shader.fragmentShader='uniform sampler2D oniGearMap; uniform vec3 oniDye, oniLacquer, oniMask;\n'+shader.fragmentShader;
         // Existing body UVs stay in 0..1; equipment UVs encode one of four shared patches.
         shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `
 #ifdef USE_MAP
 vec4 sampledDiffuseColor=texture2D(map,vMapUv);
-float clothMask=step(0.875,vMapUv.x)*step(0.4375,vMapUv.y)*(1.0-step(0.5625,vMapUv.y));
+// Desaturate the baked ivory edge on the lower armour islands.
+if(vMapUv.y>0.5625 && vMapUv.x<1.0) {
+  sampledDiffuseColor.rgb*=0.94-0.40*smoothstep(0.18,0.56,sampledDiffuseColor.r);
+}
+float clothMask=step(0.875,vMapUv.x)*(1.0-step(1.5,vMapUv.x))*step(0.4375,vMapUv.y)*(1.0-step(0.5625,vMapUv.y));
 sampledDiffuseColor.rgb=mix(sampledDiffuseColor.rgb,vec3(clamp(dot(sampledDiffuseColor.rgb,vec3(0.2126,0.7152,0.0722))*16.0,0.24,0.8)),clothMask);
 float oniGearMask=step(1.5,vMapUv.x);
 float oniGearId=floor(vMapUv.x*0.5);
-float oniCell=max(0.0,oniGearId-1.0);
+float oniCell=oniGearId>4.5?1.0:max(0.0,oniGearId-1.0);
 vec2 oniGearUv=(vec2(mod(oniCell,2.0),floor(oniCell*0.5))+vec2(fract(vMapUv.x),vMapUv.y))*0.5;
 vec4 oniGearTexel=vec4(1.0);
 if(oniGearMask>0.5) oniGearTexel=texture2D(oniGearMap,oniGearUv);
 sampledDiffuseColor=mix(sampledDiffuseColor,vec4(oniGearTexel.rgb,1.0),oniGearMask);
 diffuseColor*=sampledDiffuseColor;
+#endif`);
+        shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+#ifdef USE_MAP
+// Apply the dye after the original vertex colours. The mask has its own
+// atlas square, leaving the eyes and the role-specific glow untouched.
+if(oniDye.r>0.0) {
+  float face=step(0.875,vMapUv.x)*(1.0-oniGearMask)*step(0.25,vMapUv.y)*(1.0-step(0.375,vMapUv.y));
+  #ifdef ONI_BOSS
+    // The porcelain muzzle and the horn crown use separate atlas islands.
+    face+=step(0.5,vMapUv.x)*(1.0-step(0.75,vMapUv.x))*step(0.3125,vMapUv.y)*(1.0-step(0.5625,vMapUv.y));
+  #endif
+  diffuseColor.rgb*=mix(vec3(1.0),oniMask,face);
+  diffuseColor.rgb*=mix(vec3(1.0),oniLacquer,step(0.5625,vMapUv.y)*(1.0-oniGearMask));
+  if(oniGearId>4.5) {
+    // Raised gold lip, inset line and a row of diamond studs. Fade the
+    // small ornaments with distance to keep marching ranks from sparkling.
+    float u=fract(vMapUv.x), t=abs(vMapUv.y*2.0-1.0);
+    float detail=1.0-smoothstep(.045,.23,fwidth(u));
+    float border=smoothstep(.70,.93,t);
+    float lip=1.0-smoothstep(.008,.050,abs(t-.54));
+    float rivet=abs(fract(u*4.0)-.5)+t*.95;
+    float gold=max(border,detail*max(lip*.66,1.0-smoothstep(.115,.235,rivet)));
+    diffuseColor.rgb=mix(diffuseColor.rgb*mix(vec3(1.0),oniLacquer,.64),vec3(1.0,.58,.23),gold);
+    diffuseColor.rgb+=vec3(.28,.140,.068)*gold;
+  }
+  if(clothMask>0.5) {
+    vec2 panel=(vMapUv-vec2(0.875,0.4375))*8.0;
+    float edge=min(min(panel.x,1.0-panel.x),panel.y);
+    float seam=1.0-smoothstep(0.015,0.027+min(0.05,fwidth(edge)),abs(edge-0.09));
+    float badge=abs(abs(panel.x-0.5)+abs(panel.y-0.5)*0.75-0.22);
+    float stitch=1.0-smoothstep(0.018,0.035+min(0.05,fwidth(badge)),badge);
+    diffuseColor.rgb=sampledDiffuseColor.rgb*mix(oniDye,vec3(1.0,0.64,0.26),max(seam,stitch)*0.88);
+  }
+}
 #endif`);
         shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 #ifdef USE_MAP
@@ -340,7 +400,7 @@ roughnessFactor=mix(mix(0.84,0.48,step(0.5625,vMapUv.y)),oniGearTexel.a,oniGearM
         shader.fragmentShader = shader.fragmentShader.replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
 #ifdef USE_MAP
 float oniMetal=step(1.5,oniGearId)*(1.0-step(2.5,oniGearId))+step(3.5,oniGearId);
-metalnessFactor=mix(metalnessFactor*step(0.5625,vMapUv.y),oniMetal*0.65,oniGearMask);
+metalnessFactor=mix(metalnessFactor*step(0.5625,vMapUv.y),oniMetal*(oniGearId>4.5?0.34:0.65),oniGearMask);
 #endif`);
         shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `
 #ifdef USE_EMISSIVEMAP
@@ -350,10 +410,24 @@ totalEmissiveRadiance*=max(mask.r,max(mask.g,mask.b));
 totalEmissiveRadiance*=1.0-oniGearMask;
 #endif
 #endif`);
+        // A role-coloured rim picks out the mask and shoulder plates in crowds.
+        // Use the existing emission colour so the material stays shared by role.
+        shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+          float facing = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
+          float rim = pow(1.0 - facing, 3.0) * smoothstep(-0.6, 0.45, normal.y + normal.x * 0.38);
+          outgoingLight += emissive * rim * (0.08 + metalnessFactor * 0.18);
+          // Wide reflected sky band on the folded metal; no extra light or render pass.
+          vec3 sky = reflect(-normalize(vViewPosition),normal);
+          float sheen = smoothstep(.30,.83,sky.y) * (1.0-smoothstep(.83,.98,sky.y));
+          outgoingLight += metalnessFactor * (0.024 + 0.20*sheen) * mix(vec3(.57,.64,.84),diffuseColor.rgb,.38);
+          #ifdef USE_MAP
+            if(oniGearId>4.5) outgoingLight+=diffuseColor.rgb*(.16+.17*sheen);
+          #endif
+          #include <opaque_fragment>`);
       };
-      m.customProgramCacheKey=()=> 'oni-surfaces-enemy2';styles.set(style,m);
+      m.customProgramCacheKey=()=> 'oni-surfaces-livery';styles.set(key,m);
     }
-    return styles.get(style);
+    return styles.get(key);
   }
   return {
     scene: gltf.scene, clips, toon, outline, gradient, templates, art, material, gearTexture,
@@ -370,7 +444,12 @@ totalEmissiveRadiance*=1.0-oniGearMask;
  * Animated oni instance. `clone` is SkeletonUtils.clone. update(action, time, dt, enemy) follows the
  * Arena state; battle.js forwards combat events through onTelegraph / onHit / onKill.
  */
-export function createRiggedOni(THREE, shared, role, clone, { style = role } = {}) {
+export function createRiggedOni(THREE, shared, role, clone, { style = role, appearance = 0, chapter = 0 } = {}) {
+  // A stable spawn ID gives the same outfit on every client without network state.
+  const serial = LIVERIES[style] && Number.isSafeInteger(appearance) ? Math.abs(appearance) : 0;
+  const guardian = style === 'boss' && Number.isInteger(chapter) && BOSS_LIVERIES[chapter] ? chapter : 0;
+  const cut = guardian || serial % 3, dye = guardian || serial % 4;
+  const phase = (serial * 0.618034) % 1;
   const boss = role === 'boss';
   const keep = boss ? 'oni_boss' : 'oni_grunt';
   const root = new THREE.Group();
@@ -382,8 +461,8 @@ export function createRiggedOni(THREE, shared, role, clone, { style = role } = {
   let body = null, shell = null;
   model.traverse(object => { if (object.isSkinnedMesh) body = object; });
   if (body) {
-    body.geometry = shared.art.geometry(style);
-    body.material = shared.material(style);
+    body.geometry = shared.art.geometry(style, cut);
+    body.material = shared.material(style, dye);
     shell = body.clone(false);   // shares geometry + skeleton; inverted-hull ink line
     shell.material = shared.outline;
     shell.frustumCulled = false;
@@ -391,7 +470,9 @@ export function createRiggedOni(THREE, shared, role, clone, { style = role } = {
     body.parent.add(shell);
   }
   const scale = RIG_SCALE[role] || 1;
-  model.scale.setScalar(scale);
+  const bulk = style === 'boss' ? 1.15 : style === 'runner' ? .87 : style === 'grunt' ? 1.06 : 1;
+  const build = LIVERIES[style] ? [1,1.12,.94][cut] : 1;
+  model.scale.set(scale * bulk * build, scale, scale);
   root.add(model);
   const mixer = new THREE.AnimationMixer(model);
   const actions = new Map();
@@ -405,7 +486,14 @@ export function createRiggedOni(THREE, shared, role, clone, { style = role } = {
   };
   let current = null, currentName = '', lock = 0, attackName = '', attackPhase = '', telegraphTotal = 0;
   let downStage = '', gaitName = '';
-  const idleName = !boss && Math.random() < 0.4 ? 'idle2' : 'idle';
+  // Reserve the wide-armed roar for the unarmed scouts and guardians.
+  const idleName = boss || style === 'runner' ? 'idle' : 'idle2';
+  const torso = LIVERIES[style] && model.getObjectByName('mixamorigSpine2');
+  const pose = new THREE.Quaternion();
+  const stance = new THREE.Quaternion().setFromEuler(new THREE.Euler(
+    style === 'runner' ? .15 : .03, (phase-.5)*.40, (cut-1)*.055));
+  const blended = new THREE.Quaternion();
+  let posture = 0;
   const last = new THREE.Vector3(), velocity = { speed: 0, primed: false };
   let lastAttack = Math.random() < 0.5 ? 'attack' : 'attack2';
 
@@ -421,7 +509,8 @@ export function createRiggedOni(THREE, shared, role, clone, { style = role } = {
     next.setEffectiveWeight(1);
     next.setEffectiveTimeScale(hold ? 0 : timeScale);
     if (current && current !== next) current.crossFadeTo(next, fade, false);
-    else next.fadeIn(fade);
+    // The first frame already has a valid stance. Fading up from zero
+    // weight exposed the source bind pose when a formation appeared.
     next.play();
     current = next; currentName = name;
     return next;
@@ -433,7 +522,7 @@ export function createRiggedOni(THREE, shared, role, clone, { style = role } = {
     gaitName = name;
     const rate = name === 'walk' ? Math.min(1.8, Math.max(0.6, speed / WALK_SPEED))
       : name === 'run' ? Math.min(1.8, Math.max(0.75, speed / RUN_SPEED)) : 1;
-    play(name, { fade: 0.25, timeScale: rate });
+    play(name, { fade: 0.25, timeScale: rate, at: phase * (shared.clips.get(name)?.duration || 0) });
   }
 
   const actor = {
@@ -475,7 +564,7 @@ export function createRiggedOni(THREE, shared, role, clone, { style = role } = {
     onKill() {
       if(actor.dying>=0) return;
       // Held equipment retires with its owner, even while the longer fall animation is still playing.
-      if(body) { body.geometry=shared.art.corpseGeometry(style);shell.geometry=body.geometry; }
+      if(body) { body.geometry=shared.art.corpseGeometry(style, cut);shell.geometry=body.geometry; }
       attackPhase = ''; downStage = '';
       const name = boss ? 'bossDeath' : Math.random() < 0.5 ? 'death' : 'death2';
       play(name, { fade: 0.08, loop: false, timeScale: boss ? 1 : 1.25 });
@@ -496,7 +585,11 @@ export function createRiggedOni(THREE, shared, role, clone, { style = role } = {
         velocity.primed = true;
       }
       last.copy(root.position);
+      // Mixer tracks may skip unchanged samples. Remove the additive pose
+      // before sampling the next clip, including a knockdown or a death.
+      if (torso && posture) torso.quaternion.copy(pose);
       if (actor.dying >= 0) {
+        posture = 0;
         mixer.update(step);
         const done = !current || current.time >= current.getClip().duration - 0.02;
         if (actor.dying < 0.5 && root.position.y > 0) root.position.y = Math.max(0, root.position.y - step * 5);
@@ -534,6 +627,13 @@ export function createRiggedOni(THREE, shared, role, clone, { style = role } = {
         else locomotion(step);
       }
       mixer.update(step);
+      if (torso) {
+        const resting = currentName === idleName || currentName === 'walk' || currentName === 'run';
+        posture += ((resting ? 1 : 0)-posture)*Math.min(1,step*12);
+        if (posture < .001) posture = 0;
+        pose.copy(torso.quaternion);
+        if (posture) torso.quaternion.multiply(blended.identity().slerp(stance,posture));
+      }
     },
     dispose() {
       mixer.stopAllAction();

@@ -74,3 +74,52 @@ test('repeated chapter switches reuse sets, stop inactive weather, and release o
   scenery.dispose(); assert.equal(scene.children.length, 1);
   assert.ok(released > 15); assert.equal(textureReleased, 0, 'shared night-market textures remain owned by the base world');
 });
+
+test('chapter skies share the painted sky, keep individual clocks and never obscure the fight', () => {
+  const { scene, group, textures, scenery } = fixture();
+  const night = group.getObjectByName('march-sky');
+  const skies = [];
+  let released = 0;
+  for (const environment of ['ember','rift','frost','citadel']) {
+    scenery.apply({ environment });
+    assert.equal(night.visible, false);
+    const sky = scene.getObjectByName(environment + '-sky');
+    const { uniforms, defines, depthWrite } = sky.material;
+    assert.equal(uniforms.map.value, textures[2]);
+    assert.equal(defines['SKY_' + environment.toUpperCase()], 1);
+    assert.equal(depthWrite, false);
+    assert.equal(uniforms.time.value, 0);
+    sky.material.addEventListener('dispose', () => released++);
+    skies.push(sky);
+    scenery.update(.125);
+    assert.ok(skies.every(s => s.material.uniforms.time.value === .125));
+    assert.deepEqual(skies.filter(s => s.parent.visible), [sky]);
+  }
+  scenery.apply({});
+  scenery.update(.5);
+  assert.ok(night.visible && skies.every(s => !s.parent.visible));
+  assert.ok(skies.every(s => s.material.uniforms.time.value === .125));
+  scenery.dispose();
+  assert.equal(released, 4);
+});
+
+test('each road has its own paving scale, independent of the shared stone maps', () => {
+  const { scene, textures, scenery } = fixture();
+  const scales = new Set();
+  for (const environment of ['ember','rift','frost','citadel']) {
+    scenery.apply({ environment });
+    const set = scene.getObjectByName('chapter-' + environment);
+    const floor = set.children.find(o => o.material?.roughnessMap === textures[4] && o.material.vertexColors);
+    const { position, uv } = floor.geometry.attributes;
+    const scale = [position.getX(0)/uv.getX(0), -position.getZ(0)/uv.getY(0)];
+    assert.ok(scale.every(n => n > 0 && Number.isFinite(n)));
+    for (let i = 0; i < position.count; i++) {
+      assert.ok(Math.abs(position.getX(i)-uv.getX(i)*scale[0]) < .0001);
+      assert.ok(Math.abs(position.getZ(i)+uv.getY(i)*scale[1]) < .0001);
+    }
+    scales.add(scale.map(Math.round).join('/'));
+  }
+  assert.equal(scales.size, 4);
+  for (const texture of textures) assert.deepEqual(texture.repeat.toArray(), [1,1]);
+  scenery.dispose();
+});

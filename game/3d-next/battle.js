@@ -3,17 +3,22 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { Arena } from '../2d/combat.js?v=20261002j';
 import { heroFor } from './heroes.js?v=20261002w';
-import { Campaign, CHAPTERS, chapterTuning } from './campaign.js?v=20261003a';
-import { createHeroEquipment } from './hero-equipment.js?v=20261002w';
+import { Campaign, CHAPTERS, chapterTuning } from './campaign.js?v=20261213a';
+import { createHeroEquipment } from './hero-equipment.js?v=20261213b';
 import { createGreatswordClips, createDualBladeClips, createArcherClips } from './hero-motion.js?v=20261002w';
 import { createArrowFx } from './hero-bow.js?v=20261002w';
-import { createHeroSpecialFx } from './hero-special-fx.js?v=20261002w';
-import { createHeroEnvironment } from './hero-hair.js?v=20261002h';
-import { createChapterWorld } from './chapter-world.js?v=20261003a';
-import { createChapterProps } from './chapter-props.js?v=20261003a';
+import { createHeroSpecialFx } from './hero-special-fx.js?v=20261213a';
+import { createHeroEnvironment } from './hero-hair.js?v=20261213b';
+import { createChapterWorld } from './chapter-world.js?v=20261213c';
+import { createChapterProps } from './chapter-props.js?v=20261213a';
 import { FramePacer } from '../frame-pacing.js';
 import { createNightMarket } from './world.js';
-import { createOni, prepareRiggedOni, createRiggedOni } from './oni.js?v=20261003enemy2';
+import { createContactShadows } from './contact-shadows.js';
+import { createBattleOptics } from './battle-optics.js';
+import { createBattleLight } from './battle-light.js';
+import { createFieldMap } from './field-map.js';
+import { createBossCrest } from './boss-crest.js';
+import { createOni, prepareRiggedOni, createRiggedOni } from './oni.js?v=20261213b';
 import { touchHint, HoldRepeat } from './touch-input.js';
 import { assetPlan, createPreloader } from './preload.js?v=20261002bg8';
 
@@ -44,9 +49,9 @@ let lazyModules = null;
 export function loadLazyModules() {
   if (!lazyModules) {
     lazyModules = Promise.all([
-      marchLevel ? Promise.all([import('./march.js?v=20261003a'), import('./march-art.js?v=20261003a')]) : null,
+      marchLevel ? Promise.all([import('./march.js?v=20261213a'), import('./march-art.js?v=20261213c')]) : null,
       // ?hero=vroid：打擊特效模組（combat-fx.js）；載入失敗時退回下方原本的特效與時間倍率
-      heroChoice === 'vroid' ? import('./combat-fx.js?v=20261002w').catch(error => { console.warn('combat-fx failed, using built-in effects', error); return null; }) : null,
+      heroChoice === 'vroid' ? import('./combat-fx.js?v=20261213b').catch(error => { console.warn('combat-fx failed, using built-in effects', error); return null; }) : null,
     ]).catch(error => { lazyModules = null; throw error; });
   }
   return lazyModules;
@@ -193,12 +198,12 @@ export async function createBattle(canvas, { audio = null, assets = null, coop =
   scene.background = new THREE.Color(0x111327);
   scene.fog = new THREE.FogExp2(0x16182e, 0.018);
   const camera = new THREE.PerspectiveCamera(50, 1, 0.08, 100);
-  scene.add(new THREE.HemisphereLight(0xadb4e4, 0x212033, 2.0));
+  scene.add(new THREE.HemisphereLight(0xc4ceff, 0x49324b, 2.15));
   const moon = new THREE.DirectionalLight(0xdac7ff, 2.1);
-  moon.position.set(-7, 12, 4);
+  moon.position.set(marchLevel ? -11 : -7, 12, marchLevel ? 2 : 4);
   scene.add(moon);
-  const rim = new THREE.DirectionalLight(0x7049dd, 1.2);
-  rim.position.set(6, 4, -8);
+  const rim = new THREE.DirectionalLight(0x7049dd, 3.6);
+  rim.position.set(5, 3, -7);
   scene.add(rim);
   // 場景在角色模型還在下載時就先建（貼圖到齊後烘焙），網路與 CPU 同時跑
   const world = marchModules ? marchModules[1].createMarchWorld(THREE, scene, undefined, { source: file => MARCH_FILES[file] ? assets.file(MARCH_FILES[file]) : null }) : (createNightMarket(THREE, scene), null);
@@ -281,6 +286,7 @@ export async function createBattle(canvas, { audio = null, assets = null, coop =
   const campaign = marchLevel ? new Campaign(pageParams.get('chapter')) : null;
   const chapterWorld = campaign && world?.group ? createChapterWorld(THREE, scene, world) : null;
   const chapterProps = campaign && world ? createChapterProps(THREE, scene, { heightAt: world.heightAt, world }) : null;   // 裂隙、城門等章節任務道具
+  const rankBadge = document.getElementById('rank');
   const nextChapterButton = document.getElementById('nextChapter');
   const restartCampaignButton = document.getElementById('restartCampaign');
   const worldColors = new Map();
@@ -291,17 +297,40 @@ export async function createBattle(canvas, { audio = null, assets = null, coop =
     combatFx = fxModule?.createCombatFx({
       THREE, scene, camera, renderer, hero, heroModel, sword, groundAt,
       hud: document.querySelector('.hud'), quality: isMobile() ? 'mobile' : 'desktop', textureUrls: fxTextureUrls || undefined,
-      hudFade: [...document.querySelectorAll('.round-card, .score-card, .hud-footer, #toast')],
+      hudFade: [...document.querySelectorAll('.round-card, .score-card, .hud-footer, #toast, #radar')],
       gauge: [document.querySelector('.meter.energy'), document.querySelector('[data-action="special"]')],
     }) || null;
   } catch (error) { console.warn('combat-fx init failed, using built-in effects', error); }
   const fxPos = new THREE.Vector3(), fxFocus = new THREE.Vector3();
+  const battleLight = campaign ? createBattleLight(THREE, scene, groundAt) : null;
+  const optics = campaign ? createBattleOptics(THREE, renderer, scene, moon, hero, groundAt, marchModules[0].LAYOUT) : null;
+  const quality = document.getElementById('battleQuality');
+  if (optics) {
+    let high = !isMobile();
+    try {
+      const saved = localStorage.getItem('violet-edge:quality');
+      if (saved) high = saved === 'high';
+    } catch { /* Storage may be unavailable in private browsing. */ }
+    optics.enable(high);
+    if (quality) {
+      quality.hidden = false;
+      quality.querySelector('input').checked = high;
+      quality.addEventListener('change', event => {
+        optics.enable(event.target.checked);
+        try { localStorage.setItem('violet-edge:quality', event.target.checked ? 'high' : 'low'); } catch {}
+      });
+    }
+  }
+  const drawMap = campaign ? createFieldMap(document.getElementById('radar'), marchModules[0].LAYOUT) : null;
   let fxWarm = false;
   if (debug && combatFx) window.__combatFx = combatFx;
   const trail = !combatFx && sword?.isSkinnedMesh ? makeBladeTrail(scene, sword) : { update() {}, clear() {} };
   const ringGeometry = new THREE.RingGeometry(0.86, 1, 40);
   const effects = [];
   const enemies = new Map();
+  const syncShadows = createContactShadows(THREE, scene, groundAt, {
+    hero, heroModel, heroBaseY, moon, props: marchModules?.[0].LAYOUT.breakables, isBroken: world?.breakables.isBroken,
+  });
   const corpses = [];   // rigged oni finishing their death clip after the Arena removed them
   // 骨架版使用合併裝備的兵種模型；程序模型保留輕量配件作為載入失敗時的替代。
   const SPECIAL_LOOK = { archer: { color: 0x9fe08a, scale: 0.95 }, shield: { color: 0xe6c36a, scale: 1.1 }, bomber: { color: 0xff9a4a, scale: 0.82 }, summoner: { color: 0xc08aff, scale: 1 }, captain: { color: 0xd0503a, scale: 1.32 } };
@@ -359,16 +388,37 @@ export async function createBattle(canvas, { audio = null, assets = null, coop =
     }
     return actor;
   }
+  const crests = new Map();
   const makeEnemy = (role, enemy) => {
     if (SPECIAL_LOOK[role]) return makeSpecial(role);
-    if (role !== 'officer') return riggedOni ? createRiggedOni(THREE, riggedOni, role, cloneSkinned) : createOni(THREE, role);
+    if (role === 'boss' && enemy && riggedOni && campaign) {
+      const actor = createRiggedOni(THREE, riggedOni, role, cloneSkinned, { chapter: campaign.index });
+      const id = campaign.chapter.id;
+      if (!crests.has(id)) crests.set(id, createBossCrest(THREE, id));
+      const crest = crests.get(id);
+      actor.root.add(crest);
+      const update = actor.update, dispose = actor.dispose;
+      let age = 0;
+      actor.update = (state, time, dt, unit) => {
+        update(state, time, dt, unit);
+        age += dt;
+        crest.visible = state !== 'dead';
+        crest.position.y = 1.52 + .055 * Math.sin(age * 2.2);
+        crest.rotation.z = .07 * Math.sin(age * 1.4);
+        const spread = unit?.phase === 2 ? 1.16 : 1;
+        crest.scale.setScalar(spread * Math.min(1, age * 2.2));
+      };
+      actor.dispose = () => { crest.removeFromParent(); dispose(); };
+      return actor;
+    }
+    if (role !== 'officer') return riggedOni ? createRiggedOni(THREE, riggedOni, role, cloneSkinned, { appearance: enemy?.id }) : createOni(THREE, role);
     // 敵將沿用守將動作，裝甲、披袍與魂光按變體配置。
     const style = enemy?.variant === 'shadow' ? 'officer-shadow' : enemy?.variant === 'chase' ? 'officer-chase' : 'officer-red';
     const actor = riggedOni ? createRiggedOni(THREE, riggedOni, 'boss', cloneSkinned, { style }) : createOni(THREE, 'boss');
     actor.root.scale.setScalar(enemy?.variant === 'chase' ? 1 : 0.8);
     return actor;
   };
-  const march = marchModules ? new marchModules[0].MarchDirector({ seed: 17, mobile: isMobile(), ...(campaign ? { tuning: chapterTuning(campaign.index), heroProfile } : {}) }) : null;
+  const march = marchModules ? new marchModules[0].MarchDirector({ seed: 17, mobile: isMobile(), formation: coop === null, ...(campaign ? { tuning: chapterTuning(campaign.index), heroProfile } : {}) }) : null;
   if (march && debug) window.__march = march;   // ?debug：主控台可用 __march.skipTo(0-3) 跳段
   // 紫刃（?hero=vroid）：跳躍與無雙亂舞；Rumi 預設單場維持原本的 Arena
   const arena = march ? march.arena : new Arena({ ...(heroChoice === 'vroid' && !coop ? { heroProfile } : {}), seed: 17, warriorMode: true, musou: heroChoice === 'vroid', ...(heroChoice === 'vroid' ? { jump: true, musouFlurry: true } : {}) });
@@ -386,6 +436,7 @@ export async function createBattle(canvas, { audio = null, assets = null, coop =
   let running = false, paused = false, raf = 0, lastAt = 0, cameraYaw = Math.PI;
   let hudAt = 0, toastUntil = 0, lastAnimSerial = 0, frames = 0, fpsAt = 0;
   const viewPosition = new THREE.Vector3(), focus = new THREE.Vector3();
+  let crowdView = 0, shoulder = 0, duel = 0;
   // 無雙亂舞期間鏡頭 yaw 停止追人：角色朝向→鏡頭 yaw 追上→（相機相對）輸入方向跟著轉→再改角色朝向，
   // 若不打斷這個迴圈，握著搖桿不放會讓角色整段無雙一直原地自轉。天刃演出本身也會接管鏡頭（cameraPre/Post）。
   let musouYawLock = null;
@@ -434,17 +485,38 @@ export async function createBattle(canvas, { audio = null, assets = null, coop =
     scene.add(mesh);
     streaks.push({ mesh, age: 0, life: 0.28 });
   }
-  function flash(x, z, color = 0xc697ff, radius = 0.45, life = 0.24) {
+  // 普通妖兵起手：沿用同一圈幾何，以朱紅外緣與八枚向內的金色刻度標示危險。
+  function warningPattern(shader) {
+    shader.vertexShader = 'varying vec2 ringPoint;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nringPoint = position.xy;');
+    shader.fragmentShader = 'varying vec2 ringPoint;\n' + shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      vec2 p = abs(ringPoint);
+      float radius = length(p);
+      float axis = min(min(p.x, p.y), abs(p.x - p.y) * 0.7071);
+      float tick = 1.0 - smoothstep(0.031, 0.045, abs(radius - 0.912) + axis * 0.62);
+      float keyline = 1.0 - smoothstep(0.007, 0.016, abs(radius - 0.964));
+      diffuseColor.rgb = mix(vec3(0.28, 0.002, 0.009), diffuseColor.rgb, smoothstep(0.865, 0.954, radius));
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.67, 0.24), max(tick, keyline * 0.68));
+      diffuseColor.a *= max(tick, smoothstep(0.855, 0.93, radius));
+    `);
+  }
+  function flash(x, z, color = 0xc697ff, radius = 0.45, life = 0.24, warning = false) {
     if (effects.length >= 20) {
       const old = effects.shift(); scene.remove(old.mesh); old.mesh.material.dispose();
     }
     const material = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    if (warning) {
+      material.color.setHex(0xff3218);
+      material.blending = THREE.NormalBlending;
+      material.toneMapped = false;
+      material.forceSinglePass = true;
+      material.onBeforeCompile = warningPattern;
+    }
     const mesh = new THREE.Mesh(ringGeometry, material);
     mesh.rotation.x = -Math.PI / 2;
     mesh.position.set(x, groundAt(x, z) + 0.025, z);
     mesh.scale.setScalar(radius);
     scene.add(mesh);
-    effects.push({ mesh, age: 0, life, radius });
+    effects.push({ mesh, age: 0, life, radius, warning });
   }
   // ---- 打擊感：頓格、鏡頭震動、半月刀光、火花、擊飛 ----
   let hitstopUntil = 0, shake = 0;
@@ -541,10 +613,11 @@ export async function createBattle(canvas, { audio = null, assets = null, coop =
       const bowSwing = heroProfile.id === 'jade' && (['slash','airSlash'].includes(event.type) || event.type === 'swing' && !event.flurry);
       if (!customSpecial && !bowSwing) combatFx?.onEvent(event.type === 'hit' && heroFxTint ? { ...event, tint: heroFxTint } : event, fxPos, enemies.get(event.enemyId)?.root);
       arrowFx?.onEvent(event);
+      battleLight?.onEvent(event, fxPos, heroProfile.tint);
       heroSpecialFx?.onEvent(event, fxPos);
       audio?.onEvent(event);
       if (march) marchEvent(event, x, z);
-      const themedTitle = combatFx && equipment && heroProfile.id !== 'violet';   // combat-fx shows the name as the musou title
+      const themedTitle = combatFx && equipment;
       if (event.type === 'special' && equipment && !themedTitle) toast(`${heroProfile.special}！`, 1.8);
       if (event.type === 'slash' && arena.musou) {
         // 變招／閃避反擊各有自己的動作（arena.attack.clip）；一般連段與單按重擊照舊
@@ -653,7 +726,8 @@ export async function createBattle(canvas, { audio = null, assets = null, coop =
         play('slash2', 0.38);
       }
       if (event.type === 'telegraph') {
-        flash(x, z, 0xff665e, event.role === 'boss' ? 1.4 : 0.84, event.duration || 0.7);
+        const warning = event.role === 'grunt' || event.role === 'runner' || event.role === 'elite';
+        flash(x, z, 0xff665e, event.role === 'boss' ? 1.4 : 0.84, event.duration || 0.7, warning);
         enemies.get(event.enemyId)?.onTelegraph?.(event.duration || 0.7);
       }
       if (event.type === 'hurt') { play('hurt', 0.38); toast('注意敵人起手！', 0.9); }
@@ -779,7 +853,8 @@ export async function createBattle(canvas, { audio = null, assets = null, coop =
     marchHud.bar.hidden = !show;
     marchHud.bar.classList.toggle('lamp', !hud.foe && !!hud.lamp);
     if (hud.foe) {
-      marchHud.label.textContent = `${hud.foe.name}${hud.foe.phase === 2 ? '　怒' : ''}`;
+      const name = hud.objective.includes(hud.foe.name) ? '' : hud.foe.name;
+      marchHud.label.textContent = hud.foe.phase === 2 ? (name ? name + '　狂怒' : '狂怒') : name;
       marchHud.fill.style.width = `${hud.foe.hp / hud.foe.maxHp * 100}%`;
     } else if (hud.lamp) {
       marchHud.label.textContent = hud.lamp.down ? '魂燈　重燃中' : '魂燈';
@@ -789,7 +864,7 @@ export async function createBattle(canvas, { audio = null, assets = null, coop =
   function marchResultText(level) {
     const r = level.result || {};
     const clock = seconds => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
-    if (level.state === 'clear') return `評價 ${r.rank}　·　時間 ${clock(r.time)}　·　最大連擊 ${r.maxCombo}　·　剩餘體力 ${Math.ceil(r.hp)}　·　擊倒 ${r.kills}`;
+    if (level.state === 'clear') return `${rankBadge ? '' : '評價 ' + r.rank + '　·　'}時間 ${clock(r.time)}　·　最大連擊 ${r.maxCombo}　·　剩餘體力 ${Math.ceil(r.hp)}　·　擊倒 ${r.kills}`;
     return `倒在${level.hud().segmentName}（${clock(level.time)}）。看到紅圈先閃避；敵將正面會擋，用重擊破防或繞到背後。`;
   }
 
@@ -871,13 +946,31 @@ export async function createBattle(canvas, { audio = null, assets = null, coop =
       cameraYaw = turnToward(cameraYaw, targetYaw, Math.min(1, dt * (h.action === 'run' ? 2.6 : 1.6)));
     }
     const fx = Math.sin(cameraYaw), fz = Math.cos(cameraYaw);
-    const dist = 3.7;
+    optics?.follow(enemies, coop?.teammates?.peers);
+    // Pull back as the flanks close in. Keep the same yaw basis for the stick and special camera.
+    if (campaign && !coop) {
+      let pressure = 0, boss = 0;
+      for (const e of arena.enemies) {
+        if (e.prop || e.action === 'dead') continue;
+        const distance = Math.hypot(e.x - h.x, e.y - h.y);
+        pressure += clamp((480 - distance) / 260, 0, 1) * (e.role === 'boss' ? 5 : 1);
+        if (e.role === 'boss') boss = clamp((960 - distance) / 420, 0, 1);
+      }
+      const wide = clamp((pressure - 1.5) / 5, 0, 1);
+      crowdView = THREE.MathUtils.damp(crowdView, wide, wide > crowdView ? 3.4 : 1.35, dt);
+      // A lateral offset separates the silhouettes without turning the input basis.
+      duel = THREE.MathUtils.damp(duel, boss, 3.3, dt);
+      const bias = (0.75 + 1.65 * duel) * (1 - 0.68 * crowdView) * Math.min(1, camera.aspect / 1.6);
+      shoulder = THREE.MathUtils.damp(shoulder, bias, 4.8, dt);
+    }
+    const dist = 4.12 + crowdView * 1.8;
     // 鏡頭跟地面高度，跳躍時只跟七成，避免整個畫面上下晃又不讓角色出框
     const lift = (hero.position.y - heroGround) * 0.7;
-    viewPosition.set(hero.position.x - fx * dist, heroGround + lift + 2.45, hero.position.z - fz * dist);
+    viewPosition.set(hero.position.x - fx * dist - fz * shoulder, heroGround + lift + 2.06 + crowdView * 1.44, hero.position.z - fz * dist + fx * shoulder);
     camera.position.lerp(viewPosition, Math.min(1, dt * 7));
     world?.constrainCamera(camera.position, hero.position);
-    focus.set(hero.position.x + fx * 1.7, heroGround + lift + 0.84, hero.position.z + fz * 1.7);
+    const ahead = 1.7 - crowdView * .48 + duel * .48;
+    focus.set(hero.position.x + fx * ahead - fz * shoulder * .44, heroGround + lift + 0.92 + .15 * duel, hero.position.z + fz * ahead + fx * shoulder * .44);
     camera.lookAt(focus);
   }
   function updateHud() {
@@ -920,7 +1013,11 @@ export async function createBattle(canvas, { audio = null, assets = null, coop =
     if (campaign && arena.state === 'win' && !campaign.hasNext) {
       const completed = campaign.results.filter(Boolean);
       const kills = completed.reduce((sum, result) => sum + result.kills, 0);
-      $('resultText').textContent += `。已完成 ${completed.length} 關，共擊倒 ${kills} 名敵人。`;
+      $('resultText').textContent += `\n已完成 ${completed.length} 關，共擊倒 ${kills} 名敵人。`;
+    }
+    if (campaign && rankBadge) {
+      rankBadge.hidden = !march.result?.rank;
+      rankBadge.textContent = march.result?.rank || '';
     }
     $('result').hidden = false;
     document.body.dataset.mode = 'result';
@@ -958,20 +1055,22 @@ export async function createBattle(canvas, { audio = null, assets = null, coop =
     for (const key of Object.keys(edges)) delete edges[key];
     onEvents();
     syncEnemies(dt);
-    const marchView = march.view();
+    const marchView = march?.view();
     world?.update(marchView, dt, performance.now() / 1000);
     chapterProps?.update(marchView, dt);
     chapterWorld?.update(realDt);
     syncHero(dt);
     coopView?.update(realDt);   // [coop] 隊友插值與動作
+    syncShadows(enemies, coop?.teammates?.peers, campaign?.index === 0);
     syncCamera(realDt);
     updateImpact(combatFx ? dt : realDt);
     updatePopups(realDt);
     if (combatFx) {
       if (march) combatFx.setCombo(march.combo);
-      combatFx.update(realDt, dt, { heroAction: heroProfile.id==='jade' ? 'idle' : arena.hero.action, energy: arena.hero.energy, enemies, heroTint: heroFxTint });
+      combatFx.update(realDt, dt, { heroAction: heroProfile.id==='jade' ? 'idle' : arena.hero.action, energy: arena.hero.energy, enemies, corpses, crowdView, heroTint: heroFxTint });
     }
     heroSpecialFx?.update(dt);
+    battleLight?.update(dt);
     arrowFx?.update(dt,arena.projectiles);
     audio?.update(realDt, realDt > 0 ? dt / realDt : 1, arena.hero);   // 慢動作：音樂低通＋音效降調；hitstop 短定格不觸發
     if (shake > 0) {
@@ -990,12 +1089,17 @@ export async function createBattle(canvas, { audio = null, assets = null, coop =
       if (effect.age >= effect.life) { scene.remove(effect.mesh); effect.mesh.material.dispose(); effects.splice(i, 1); continue; }
       const progress = effect.age / effect.life;
       effect.mesh.scale.setScalar(effect.radius * (1 + progress * 0.95));
-      effect.mesh.material.opacity = (1 - progress) * 0.7;
+      effect.mesh.material.opacity = effect.warning ? (1 - progress ** 3) * 0.94 : (1 - progress) * 0.7;
     }
     combatFx?.cameraPre(camera, fxFocus.set(hero.position.x, hero.position.y + 1.05, hero.position.z));
     renderer.render(scene, camera);
+    optics?.render();
     combatFx?.cameraPost(camera);
-    if (timestamp >= hudAt) { updateHud(); hudAt = timestamp + 100; }
+    if (timestamp >= hudAt) {
+      updateHud();
+      drawMap?.(march, marchView, cameraYaw);
+      hudAt = timestamp + 100;
+    }
     if (debug) {
       frames++;
       if (timestamp - fpsAt >= 1000) {
@@ -1007,6 +1111,8 @@ export async function createBattle(canvas, { audio = null, assets = null, coop =
   }
   function start() {
     heroSpecialFx?.reset();
+    battleLight?.reset();
+    crowdView = shoulder = duel = 0;
     arrowFx?.reset();
     if (campaign) {
       march.tuning = chapterTuning(campaign.index);
@@ -1031,12 +1137,14 @@ export async function createBattle(canvas, { audio = null, assets = null, coop =
     clearPopups();
     cameraYaw = Math.PI;
     musouYawLock = null; leapWindow = null; leapStarted = false;
-    camera.position.set(0, 2.45, 3.7);
+    camera.position.set(0, 2.16, 4.12);
     lastAnimSerial = 0;
     onEvents();
     syncEnemies(0);
     syncHero(0);
+    syncShadows(enemies, coop?.teammates?.peers, campaign?.index === 0);
     syncCamera(1);
+    drawMap?.(march, march.view(), cameraYaw);
     if (combatFx && !fxWarm) { fxWarm = true; prewarmShaders(); }
     updateHud();
     if (campaign) toast(`第 ${campaign.index + 1} 關・${campaign.chapter.name}：${campaign.chapter.intro}`, 5);
@@ -1047,6 +1155,7 @@ export async function createBattle(canvas, { audio = null, assets = null, coop =
     running = true;
     resize();
     renderer.render(scene, camera);
+    optics?.render();
     resumeFrames();
   }
   // 手機第一次畫到某種材質時才編譯 shader，會卡一下：開場先把鬼兵、守將、閃光圈、火花、浮字的材質一起編好。
@@ -1057,6 +1166,7 @@ export async function createBattle(canvas, { audio = null, assets = null, coop =
     for (const actor of probes) scene.add(actor.root);
     const effectCount = effects.length, sparkCount = sparks.length, popupCount = popups.length;
     flash(0, 0);
+    flash(0, 0, 0xff3218, 0.84, 0.7, true);
     burst(0, 0, 0xffffff, 1);
     popText('擋', 0, 0, 0);
     const keepers = [...effects.splice(effectCount).map(effect => effect.mesh), ...sparks.splice(sparkCount).map(spark => spark.mesh), ...popups.splice(popupCount).map(popup => popup.sprite)];
@@ -1160,8 +1270,11 @@ export async function createBattle(canvas, { audio = null, assets = null, coop =
     arrowFx?.reset();
     heroFxTint = heroProfile.id === 'violet' ? null : new THREE.Color(heroProfile.tint).toArray();
     arena.heroProfile = heroProfile; equipment?.apply(heroProfile);
+    optics?.refreshHero();
     heroSpecialFx?.setStyle(heroProfile.id);
-    combatFx?.setTheme?.(heroProfile.id === 'violet' ? null : heroProfile.musouTheme);
+    combatFx?.setTheme?.(heroProfile.musouTheme ?? {
+      title: heroProfile.special, trueTitle: `真・${heroProfile.special}`, sub: 'MOONLIT FLASH', trueSub: 'TRUE MOONLIT FLASH',
+    }, heroProfile.id);
     const routeDots = document.querySelector("#comboRoute div");
     if (routeDots) routeDots.innerHTML = "<i></i>".repeat(heroProfile.chain.length);
     document.querySelector('[data-action="special"]')?.setAttribute('aria-label', heroProfile.special);

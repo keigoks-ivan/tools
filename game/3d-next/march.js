@@ -257,8 +257,9 @@ const MAX_EVENTS = 256;
  *   skipTo(i)             debug: jump to segment i (0-3) with the hero at its entry
  */
 export class MarchDirector {
-  constructor({ seed = 17, mobile = false, cap, tuning = TUNING, heroProfile = null } = {}) {
+  constructor({ seed = 17, mobile = false, cap, tuning = TUNING, heroProfile = null, formation = false } = {}) {
     this.tuning = tuning;
+    this.formationSize = formation ? (mobile ? 8 : 12) : 0;
     this.seed = seed >>> 0;
     this.cap = cap ?? (mobile ? ENEMY_CAP.mobile : ENEMY_CAP.desktop);
     this.arena = new Arena({ heroProfile, seed: this.seed, warriorMode: true, musou: true, director: true, maxAttackers: this.tuning.attackers, jump: true, musouFlurry: true, bounds: segmentBoundsPx([LEVEL.segments[0]]) });
@@ -514,7 +515,7 @@ export class MarchDirector {
       });
     });
     if (index === 0) {
-      this.seg = { kills: 0, spawned: 0, nextGroupAt: this.time + 1.2, hints: 0, officerAt: null, foeId: null, escapes: 0, chaseAt: this.chase ? this.time + 2 : null };
+      this.seg = { kills: 0, spawned: 0, nextGroupAt: this.time + (this.formationSize ? 0 : 1.2), hints: 0, officerAt: null, foeId: null, escapes: 0, chaseAt: this.chase ? this.time + 2 : null };
       this._say(this.chase ? `${this.chase.name}就在前面，追上去！` : this.advance ? '城牆上的弓手在放箭！地上紅圈亮起就閃開，一路衝到街底' : '輕攻擊：J（攻）連按打出五連斬', 5);
     } else if (index === 1) {
       this.seg = { broken: 0, lanternIds: [], nextSpawnAt: [], officerAt: null, foeId: null, officersLeft: 0 };
@@ -758,6 +759,29 @@ export class MarchDirector {
 
   // ---- Segment logic ----------------------------------------------------------
 
+  _marketGroup(size, opening, heroZ, share) {
+    if (opening) {
+      // Stagger the ranks and keep a lane through the middle on pursuit and advance missions.
+      const lane = this.chase || this.advance;
+      for (let k = 0; k < size; k++) {
+        const row = Math.floor(k / 4), wing = k % 2 ? 1 : -1;
+        const x = wing * (1.25 + (k % 4 >= 2 ? 2.55 : 0) + (row === 1 ? 1.1 : 0) + (lane ? 0.8 : 0));
+        this._grunt(x, -6 - row * 3 - Math.abs(x) * 0.32, share);
+      }
+      this._emit('group', { size, side: 0, ...toPx(0, -6) });
+      return;
+    }
+    const side = this._rand() < 0.5 ? -1 : 1;
+    const edge = LAYOUT.spawns.marketSideX;
+    const margin = this.formationSize ? 4 : 1.5;
+    const anchor = Math.max(this.segment.minZ + margin, Math.min(this.segment.maxZ - margin, heroZ - 5 - this._rand() * 6));
+    for (let k = 0; k < size; k++) {
+      const wing = this.formationSize && k % 2 ? -side : side;
+      this._grunt(wing * edge, anchor + (k - (size - 1) / 2) * 1.3, share);
+    }
+    this._emit('group', { size, side, ...toPx(side * edge, anchor) });
+  }
+
   _tickSegment(dt) {
     const i = this.segmentIndex, seg = this.seg;
     const heroW = toWorld(this.arena.hero.x, this.arena.hero.y);
@@ -772,15 +796,12 @@ export class MarchDirector {
       const alive = this.arena.enemies.filter(enemy => enemy.segment === 0 && enemy.action !== 'dead').length;
       if (alive <= 2 && seg.nextGroupAt - this.time > 1.5 && seg.spawned > 0) seg.nextGroupAt = this.time + 1.5;
       if (seg.spawned < t.goal && this.time >= seg.nextGroupAt) {
-        const want = t.groupMin + Math.floor(this._rand() * (t.groupMax - t.groupMin + 1));
+        const opening = this.formationSize > 0 && seg.spawned === 0;
+        const want = opening ? this.formationSize : t.groupMin + Math.floor(this._rand() * (t.groupMax - t.groupMin + 1));
         const size = Math.min(want, t.goal - seg.spawned, this.room());
         if (size > 0) {
-          // Out from behind the stalls, ahead of the hero.
-          const side = this._rand() < 0.5 ? -1 : 1;
-          const anchor = Math.max(segment.minZ + 1.5, Math.min(segment.maxZ - 1.5, heroW.z - 5 - this._rand() * 6));
-          for (let k = 0; k < size; k++) this._grunt(side * 6.6, anchor + (k - (size - 1) / 2) * 1.3, t.runnerShare);
+          this._marketGroup(size, opening, heroW.z, t.runnerShare);
           seg.spawned += size;
-          this._emit('group', { size, side, ...toPx(side * 6.6, anchor) });
           seg.nextGroupAt = this.time + t.groupEvery;
         } else seg.nextGroupAt = this.time + 1;
       }

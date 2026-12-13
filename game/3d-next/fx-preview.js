@@ -9,8 +9,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { Arena } from '../2d/combat.js';
 import { createNightMarket } from './world.js';
-import { prepareRiggedOni, createRiggedOni } from './oni.js';
-import { createCombatFx } from './combat-fx.js?v=20261002w';
+import { prepareRiggedOni, createRiggedOni } from './oni.js?v=20261213b';
+import { createCombatFx } from './combat-fx.js?v=20261213b';
 
 const params = new URLSearchParams(location.search);
 const $ = id => document.getElementById(id);

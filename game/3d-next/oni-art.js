@@ -16,7 +16,7 @@ export const ONI_LOOKS = {
   'officer-shadow': { name: '影爪敵將', armor: 0x9caecc, cloth: 0x566592, trim: 0xc3d4e7, glow: 0x9dcaff },
   'officer-chase': { name: '追魂魔將', armor: 0xb7d5d6, cloth: 0x527f8f, trim: 0xdbe6da, glow: 0x9ceaff },
 };
-const SURFACE = { wood: 1, iron: 2, leather: 3, bronze: 4 };
+const SURFACE = { wood: 1, iron: 2, leather: 3, bronze: 4, lacquer: 5 };
 const REG = { steel: [512,704,576,768], cloth: [896,448,1024,576], dark: [832,512,896,576], bone: [832,448,896,512], glow: [960,640,1024,704], plate: [128,128,256,256] };
 
 export function createOniArt(T, templates) {
@@ -81,6 +81,68 @@ export function createOniArt(T, templates) {
       const back=g.clone();for(let i=0;i<back.index.count;i+=3){const a=back.index.getX(i);back.index.setX(i,back.index.getX(i+1));back.index.setX(i+1,a);}back.computeVertexNormals();
       add(g,bone,[x,y,z],[1,1,1],[0,0,tilt],'cloth','cloth','layered cloth');add(back,bone,[x,y,z],[1,1,1],[0,0,tilt],'cloth','cloth','cloth lining');
     }
+    // A ridged, gilt-edged shell. The five paths follow each cross-section
+    // from the lower lip across the ridge. All sides share one gear patch.
+    function lamella(bone,side,rows,lacquer,name) {
+      const pos=[],uv=[],ix=[];
+      const tones=[palette.trim,lacquer, lacquer.clone().multiplyScalar(1.8),lacquer,palette.trim];
+      for(let i=0;i<rows.length;i++) {
+        const [x,y,z,w,d]=rows[i];
+        for(const [j,t] of [-1,-.81,0,.81,1].entries()) {
+          pos.push(side*x,y+t*w,z+d*(1-Math.abs(t)));
+          uv.push(i/(rows.length-1),t*.5+.5);
+          const k=i*5+j;
+          if(i && j) ix.push(k-6,k-1,k,k-6,k,k-5);
+        }
+      }
+      // Keep front and back normals independent on the thin hammered plates.
+      for(const face of [1,-1]) {
+        const g=new T.BufferGeometry();
+        g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+        g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+        g.setIndex(side===face?ix:ix.slice().reverse()); g.computeVertexNormals();
+        add(g,bone,[0,0,0],[1,1,1],[0,0,0],'lacquer','trim',name);
+        const colors=g.attributes.color;
+        for(let j=0;j<colors.count;j++) {
+          const c=tones[j%5],k=face===1?1:.48;
+          colors.setXYZ(j,c.r*k,c.g*k,c.b*k);
+        }
+      }
+    }
+    const general=style==='boss', scout=style==='runner';
+    if(general || scout || style==='grunt') {
+      const enamel=new T.Color(general?0xee9a57:scout?0x2da69c:0xd95236);
+      const iron=new T.Color(general?0x967f92:scout?0x416177:0x59526f);
+      for(const side of [-1,1]) {
+        if(general) {
+          for(let i=0;i<3;i++) {
+            const y=1.68-i*.08;
+            lamella('Spine2',side,[[.13,y,.16,.08,.034],[.305,y+.04,.22,.105,.065],[.465,y+.08,.13,.09,.055],[.685-i*.045,y+.22-i*.065,-.055,.002,0]],i===0?enamel:iron,'mantle');
+          }
+          for(let i=0;i<3;i++) {
+            const y=1.075-.117*i;
+            lamella('Hips',side,[[.035,y,.19,.076,.018],[.205,y-.01,.213,.086,.022],[.32+i*.034,y-.086,.012,.074,.041],[.33+i*.036,y-.103,-.18,.082,.025]],i===1?enamel:iron,'cuirass skirt');
+          }
+          lamella('Head',side,[[.016,1.816,.177,.044,.025],[.125,1.886,.114,.079,.041],[.25,2.012,.067,.052,.027],[.352,2.258,-.073,.002,0]],palette.trim,'regal horns');
+          for(let i=0;i<2;i++) cloth('Hips',side*(.128+.095*i),1.105,-.138,.267,.74-.155*i,side*(.18+.22*i));
+        } else if(scout) {
+          lamella('Head',side,[[.046,1.77,.175,.04,.021],[.108,1.811,.075,.065,.022],[.27,1.953,-.24,.002,0]],iron,'swept fins');
+          lamella('Spine2',side,[[.07,1.625,.13,.053,.035],[.197,1.596,.153,.076,.047],[.264,1.645,-.078,.04,.02],[.375,1.81,-.37,.001,0]],enamel,'streamer');
+        } else {
+          for(let i=0;i<2;i++) {
+            const y=1.65-i*.082;
+            lamella('Spine2',side,[[.139,y,.146,.07,.035],[.288,y+.038,.184,.081,.055],[.407,y+.027,.11,.065,.032],[.486-i*.045,y+.124,-.078,.003,0]],i?iron:enamel,'mantle');
+          }
+          lamella('Head',side,[[.013,1.812,.207,.035,.018],[.103,1.818,.117,.055,.034],[.182,1.86,.013,.025,.016],[.25,1.995,-.034,.001,0]],enamel,'helmet wings');
+        }
+        add(new T.OctahedronGeometry(.037),'Head',[side*.051,1.721,general?.251:.241],[1.20,.29,.46],[0,side*.66,side*.38],'glow','white','spirit eye');
+        lamella('Head',side,[[.006,1.704,.284,.018,.009],[.056,1.75,.231,.023,.014],[.099,1.757,.167,.034,.012],[.142,1.8,.096,.008,0]],iron,'mask brow');
+      }
+      if(general) {
+        add(new T.OctahedronGeometry(.16),'Spine2',[0,1.51,.281],[.87,1.25,.46],[0,0,0],'bronze','trim','regent medallion');
+        add(new T.OctahedronGeometry(.077),'Spine2',[0,1.515,.329],[.87,1.36,.52],[0,0,0],'glow','white','regent core');
+      }
+    }
     // Sculpted breast armour with a raised centre; lower lames stay on the hips.
     if(style!=='runner' && style!=='archer') {
       add(plate([[-.14,.12],[.14,.12],[.18,-.025],[.10,-.13],[0,-.19],[-.10,-.13],[-.18,-.025]]),'Spine2',[0,1.53,.155],[1,1,1],[.10,0,0],'plate','armor','breastplate');
@@ -97,6 +159,19 @@ export function createOniArt(T, templates) {
     if(style==='runner' || style==='archer') {
       cloth('Spine2',-.14,1.62,-.14,.27,.40,-.25);
       box('Spine2',[0,1.46,.145],[.34,.034,.03],'dark','trim',[0,0,-.4],'leather harness');
+    }
+    if(style==='grunt' || style==='runner') {
+      // A cloth gorget and layered sash pick up the unit's dye. All additions
+      // are baked into the existing skinned surface, including its outline.
+      add(new T.TorusGeometry(.156,.048,6,16).scale(1.14,1,.84),'Spine2',[0,1.641,.022],[1,1,1],[Math.PI/2,0,.1],'cloth','cloth','folded collar');
+      for(const side of [-1,1]) {
+        cloth('Hips',side*.151,1.108,.086,.135,scout?.23:.34,side*.2);
+        tube([[side*.154,1.59,.169],[side*.084,1.538,.212],[0,1.485,.225]],.011,'Spine2','bronze','trim','chest braid');
+      }
+      add(new T.OctahedronGeometry(.05),'Spine2',[0,1.494,.223],[.84,1.35,.32],[0,0,0],'bronze','trim','breast seal');
+      add(new T.OctahedronGeometry(.028),'Spine2',[0,1.494,.236],[.7,1.3,.4],[0,0,0],'glow','white','soul stone');
+      if(scout) cloth('Spine2',.112,1.626,-.16,.17,.55,.31);
+      else cloth('Spine2',0,1.631,-.177,.398,.56);
     }
     if(style==='shield') {
       const shape=[[-.31,.39],[.31,.39],[.365,.10],[.28,-.33],[0,-.53],[-.28,-.33],[-.365,.10]];
@@ -180,15 +255,66 @@ export function createOniArt(T, templates) {
       box('RightHand',[-1.01,1.665,.06],[.027,.18,.028],'bone','trim',[0,0,0],'sabre guard');
     }
     const geometry=mergeGeometries(parts,false);parts.forEach(g=>g.dispose());geometry.computeBoundingSphere();
+    // Normalised byte colours and normals leave room for the silhouette variants.
+    const rgb=geometry.attributes.color.array;
+    geometry.setAttribute('color',new T.Uint8BufferAttribute(Uint8Array.from(rgb,v=>Math.round(Math.min(1,v)*255)),3,true));
+    const normals=geometry.attributes.normal.array;
+    geometry.setAttribute('normal',new T.Int8BufferAttribute(Int8Array.from(normals,v=>Math.round(v*127)),3,true));
     geometry.userData.features=features;geometry.userData.style=style;
     return geometry;
   }
+  // Customise the silhouette in bind space, without storing another copy
+  // of the atlas, skin attributes, topology or material per formation.
+  function profile(base, cut) {
+    const g=new T.BufferGeometry(), pos=base.attributes.position.clone();
+    for(const [name,attr] of Object.entries(base.attributes)) g.setAttribute(name,attr);
+    const normal=base.attributes.normal.clone(), n=new T.Vector3();
+    g.setAttribute('position',pos);g.setAttribute('normal',normal);g.setIndex(base.index);g.userData=base.userData;
+    const boss=base.userData.style==='boss', scout=base.userData.style==='runner';
+    const head=templates[boss?'oni_boss':'oni_grunt'].skeleton.bones.findIndex(b=>b.name==='mixamorigHead');
+    const [width,height,sweep,spread,lift]=boss
+      ? [[1,1,0,1,0],[1.68,.70,.19,1.22,-.32],[.62,1.40,-.60,.86,.30],[1.22,1.24,.28,.92,.52],[1.32,1.34,-.32,1.24,.40]][cut]
+      : scout ? [null,[1.43,.51,-.94,1.25,.07],[.7,.84,-1.34,.72,-.38]][cut]
+        : [null,[1.65,.54,-.73,1.26,-.41],[.64,1.14,.12,.77,.41]][cut];
+    for(let i=0;i<pos.count;i++) {
+      if(base.attributes.skinIndex.getX(i)!==head) continue;
+      const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i), rise=Math.max(0,y-1.804);
+      if(!rise) continue;
+      const scale=1+Math.min(1,rise*6)*(width-1);
+      pos.setXYZ(i,x*scale,y+rise*(height-1),z+rise*sweep);
+      // Inverse transpose of the taper and bend, so the specular band
+      // follows the new silhouette without smoothing the hard seams.
+      n.fromBufferAttribute(normal,i);
+      n.x/=scale;
+      n.y=(n.y-(rise*6<1?x*6*(width-1)*n.x:0)-sweep*n.z)/height;
+      n.normalize();normal.setXYZ(i,n.x,n.y,n.z);
+    }
+    for(const f of base.userData.features) {
+      if(f.name!=='mantle' && f.name!=='streamer') continue;
+      for(let i=f.offset;i<f.offset+f.count;i++) {
+        const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i), arm=Math.max(0,Math.abs(x)-.20);
+        if(!arm) continue;
+        pos.setXYZ(i,x+Math.sign(x)*arm*(spread-1),y+arm*lift,z);
+        n.fromBufferAttribute(normal,i);
+        n.x=(n.x-Math.sign(x)*lift*n.y)/spread;
+        n.normalize();normal.setXYZ(i,n.x,n.y,n.z);
+      }
+    }
+    g.computeBoundingSphere();
+    return g;
+  }
   return {
-    geometry(style) { if(!cache.has(style)) cache.set(style,build(style));return cache.get(style); },
-    corpseGeometry(style) {
+    geometry(style, cut=0) {
+      if(!cache.has(style)) cache.set(style,build(style));
+      if(!cut) return cache.get(style);
+      const key=style+cut;
+      if(!cache.has(key)) cache.set(key,profile(cache.get(style),cut));
+      return cache.get(key);
+    },
+    corpseGeometry(style, cut=0) {
       if(!corpses.has(style)) {
         const live=this.geometry(style),held=live.userData.features.filter(f=>/Hand|ForeArm/.test(f.bone));
-        if(!held.length) return live;
+        if(!held.length) return this.geometry(style,cut);
         const g=new T.BufferGeometry(),retired=new Uint8Array(live.attributes.position.count);
         for(const f of held) retired.fill(1,f.offset,f.offset+f.count);
         // Share all vertex buffers; only the index list omits held equipment. Never mutate live clones.
@@ -198,7 +324,15 @@ export function createOniArt(T, templates) {
         g.userData={style,features:live.userData.features.filter(f=>!held.includes(f)),corpse:true};
         corpses.set(style,g);
       }
-      return corpses.get(style);
+      if(!cut) return corpses.get(style);
+      const key=style+cut;
+      if(!corpses.has(key)) {
+        const base=corpses.get(style),live=this.geometry(style,cut),g=new T.BufferGeometry();
+        for(const [name,attr] of Object.entries(live.attributes)) g.setAttribute(name,attr);
+        g.setIndex(base.index);g.boundingSphere=live.boundingSphere.clone();g.userData=base.userData;
+        corpses.set(key,g);
+      }
+      return corpses.get(key);
     },
     stats() {
       let bytes=0,triangles=0;const buffers=new Set();

@@ -31,7 +31,7 @@
  *   hit                   impact star + flare + cut line (drawn on top), streak sparks, violet soul shards,
  *                         enemy white/violet flash (material swap), damage number, combo counter pulse (replaces flash/burst)
  *   guard / guardBreak    blue sparks / gold burst + 破 stamp + short slow-mo     (replaces burst, flash, popText 破)
- *   kill                  soul burst (shards, wisp, embers); 4+ kills within 0.2 s -> group ring + pillar; 50/100/..人斬 banner
+ *   kill                  soul burst (shards, wisp, embers); 4+ kills within 0.2 s -> ring + shards (pillar in musou); 50/100/..人斬 banner
  *   kill officer|boss,    0.2x for 0.8 s, camera pushes toward the falling officer, pillar + ring,
  *   officerDown           banner 「敵將 〈name〉 擊破！」 (name from event.name or the earlier 'officer' / 'bossIntro' event)
  *   special | musouStart  activation freeze 0.08 s, HUD dims (hudFade), push-in 15 %, vignette, glow flash, rune circle,
@@ -286,7 +286,9 @@ void main() {
     float sp = length(d);
     d = sp > 1e-5 ? d / sp : vec2(0.0, 1.0);
     float len = size * aX.z + aS.z * length(vel);
-    mv.xy += vec2(-d.y, d.x) * c.x * size + d * c.y * len;
+    // Keep the projected quad front-facing. The opposite perpendicular flips
+    // its winding, so front-side materials cull every velocity-aligned spark.
+    mv.xy += vec2(d.y, -d.x) * c.x * size + d * c.y * len;
   } else {
     mv = viewMatrix * vec4(pos, 1.0);
     mv.xy += vec2(c.x * cs - c.y * aX.z * sn, c.x * sn + c.y * aX.z * cs) * size;
@@ -309,7 +311,9 @@ varying vec2 vUv; varying vec4 vColor; varying float vBlend;
 void main() {
   vec4 tex = texture2D(map, vUv);
   float a = tex.a * vColor.a;
-  gl_FragColor = vec4(tex.rgb * vColor.rgb * a, min(1.0, a) * vBlend);
+  // Mode -1 retains streak detail without the violet dye in the shared atlas.
+  if (vBlend < 0.0) tex.rgb = vec3(dot(tex.rgb, vec3(0.28, 0.42, 0.30)));
+  gl_FragColor = vec4(tex.rgb * vColor.rgb * a, min(1.0, a) * max(vBlend, 0.0));
 }`;
 
 const STRIP_VERTEX = /* glsl */`
@@ -387,13 +391,14 @@ void main() {
   // soft additive falloff that reaches exactly 0 at the true edge -- no hard rectangular border.
   float silhouette = pow(clamp(1.0 - e, 0.0, 1.0), 0.8);
   // thin bright white-hot core line running the length of the blade, offset toward one side (the cutting edge)
-  float coreLine = exp(-pow((vUv.x - 0.22) * 11.0, 2.0));
+  float coreDist = (vUv.x - 0.22) * 14.0;
+  float coreLine = exp(-coreDist * coreDist);
   float scroll = fbm2(vec2(vUv.x * 2.4, len * 5.5 - uTime * 3.4));
   float flicker = 0.85 + 0.15 * sin(uTime * 12.0 + len * 8.0);
   float energy = (0.75 + scroll * 0.5) * flicker;
-  float grow = smoothstep(uReveal - 0.12, uReveal, len);     // bright dissolve-in sweep along the length
+  float grow = smoothstep(uReveal - 0.12, uReveal, len) * silhouette;     // bright dissolve-in sweep along the length
   vec3 col = mix(uEdge, uColor, e) * silhouette * energy + coreLine * vec3(2.7, 2.5, 2.9) * energy + grow * vec3(2.6, 2.2, 2.9);
-  float alpha = clamp(silhouette * (0.5 + energy * 0.4) + coreLine * 1.15 + grow, 0.0, 1.0) * uOpacity;
+  float alpha = clamp(silhouette * (0.5 + energy * 0.4) + coreLine * 1.15 + grow, 0.0, 1.0) * uOpacity * smoothstep(0.0, 0.07, len);
   gl_FragColor = vec4(col * alpha, alpha);
 }`;
 }
@@ -495,6 +500,8 @@ const STYLE = {
   glow: { overlay: true, cell: PARTICLE_CELLS.glow, align: 0, blend: 0, drag: 0, gravity: 0, stretch: 0, aspect: 1, fadeIn: 0, spin: 0 },
   flare: { overlay: true, cell: PARTICLE_CELLS.flare, align: 0, blend: 0, drag: 0, gravity: 0, stretch: 0, aspect: 1, fadeIn: 0, spin: 0 },
   impact: { overlay: true, cell: PARTICLE_CELLS.impact, align: 0, blend: 0, drag: 0, gravity: 0, stretch: 0, aspect: 1, fadeIn: 0, spin: 0 },
+  slice: { overlay: true, cell: PARTICLE_CELLS.cut, align: 0, blend: 0.24, drag: 0, gravity: 0, stretch: 0, aspect: 0.15, fadeIn: 0, spin: 0 },
+  spatter: { overlay: true, cell: PARTICLE_CELLS.streak, align: 1, blend: 0.26, drag: 5.4, gravity: 11, stretch: 0.055, aspect: 1.5, fadeIn: 0, spin: 0 },
   spark: { overlay: true, cell: PARTICLE_CELLS.streak, align: 1, blend: 0, drag: 4.5, gravity: 9, stretch: 0.07, aspect: 1.5, fadeIn: 0, spin: 0 },
   shard: { cell: PARTICLE_CELLS.shard, align: 1, blend: 0, drag: 2.4, gravity: 5, stretch: 0.03, aspect: 2.4, fadeIn: 0, spin: 0 },
   cut: { overlay: true, cell: PARTICLE_CELLS.cut, align: 1, blend: 0, drag: 0, gravity: 0, stretch: 0, aspect: 12, fadeIn: 0, spin: 0 },
@@ -1374,6 +1381,7 @@ export function createCombatFx(o) {
   /** Slash arc in the plane (e1, e2) around c. */
   function slashArc(c, u, v, radius, { width = 0.3, angle = -0.4, sweep = 2.4, life = 0.26, row = STRIP_ROWS.slash, color = [1.25, 1.05, 1.5], alpha = 1, grow = 0.18, spin = 0.8 } = {}) {
     const it = item('arc');
+    if (theme.css) it.mode = -1;
     it.c.copy(c); it.a.copy(u); it.b.copy(v);
     it.r0 = radius; it.r1 = radius * (1 + grow); it.w = width; it.angle = angle; it.sweep = sweep; it.life = life; it.row = row; it.spin = spin;
     setColor(it, color[0], color[1], color[2], alpha);
@@ -1497,10 +1505,11 @@ export function createCombatFx(o) {
     return rec;
   }
   function applyOcclusion(rec) {
-    if (flashByRoot.get(rec.root)?.active) return;   // let an active hit-flash keep the material this frame
+    if (flashByRoot.get(rec.root)?.active && musou.cut !== 'cut1') return;   // let an active hit-flash keep the material this frame
     for (let i = 0; i < rec.meshes.length; i++) {
       const clone = rec.clones[i];
-      clone.opacity = 1 - rec.alpha * 0.82;   // dither down toward ~18% density, never fully invisible (readable silhouette)
+      // Leave a faint silhouette in wide shots. Clear the face entirely for the opening close-up.
+      clone.opacity = 1 - rec.alpha * (musou.cut === 'cut1' ? 1 : musou.active ? .82 : .42);
       if (rec.meshes[i].material !== clone) rec.meshes[i].material = clone;
     }
   }
@@ -1514,17 +1523,21 @@ export function createCombatFx(o) {
   const occHeroChest = new THREE.Vector3(), occHeroNdc = new THREE.Vector3(), occAtNdc = new THREE.Vector3();
   const occLiveRoots = new Set();
   const OCC_HERO_RADIUS = 0.55, OCC_ENEMY_RADIUS = 0.55, OCC_NEAR_CAM = 2.5;
-  function updateOcclusion(dt, enemiesMap) {
+  const blockers = new Set();
+  function updateOcclusion(dt, enemiesMap, camera, corpses, crowdView) {
+    blockers.clear();
+    if (enemiesMap) for (const actor of enemiesMap.values()) if (actor?.root) blockers.add(actor);
+    if (corpses) for (const actor of corpses) blockers.add(actor);
     // sweep stale recs first: battle.js deletes a killed rigged enemy from the map immediately, which could
     // previously leave its rec (and clones) stuck in occlusionActive -- and un-GC-able -- forever mid-fade.
     if (occlusionActive.size) {
       occLiveRoots.clear();
-      if (enemiesMap) for (const actor of enemiesMap.values()) if (actor?.root) occLiveRoots.add(actor.root);
+      for (const actor of blockers) occLiveRoots.add(actor.root);
       for (const rec of occlusionActive) {
         if (!occLiveRoots.has(rec.root)) { restoreOcclusion(rec); occlusionActive.delete(rec); occlusionByRoot.delete(rec.root); }
       }
     }
-    if (!enemiesMap || !enemiesMap.size) return;
+    if (!blockers.size) return;
     camera.getWorldPosition(occCam);
     camera.getWorldDirection(occDir);
     heroChest(occHeroChest);
@@ -1545,33 +1558,39 @@ export function createCombatFx(o) {
       heroRy = (OCC_HERO_RADIUS / heroForwardDist) / Math.tan(vFov) * 1.15;
       heroOnScreen = true;
     }
-    for (const actor of enemiesMap.values()) {
-      const root = actor?.root;
+    for (const actor of blockers) {
+      const root = actor.root;
       if (!root) continue;
       let target = 0;
-      if (musou.active) {
+      // A mob closing from behind can obscure the player in ordinary melee too.
+      // Keep the attacking boss and its tells fully visible during regular play.
+      if (musou.active || (crowdView > .25 && actor.role !== 'boss')) {
         root.getWorldPosition(occAt); occAt.y += 1.0;   // approximate chest height, like heroChest()
         occTo.subVectors(occAt, occCam);
         const dist = occTo.length();
         const forwardDist = occTo.dot(occDir);
-        if (dist < OCC_NEAR_CAM) target = 1;
+        if (dist < (musou.active ? OCC_NEAR_CAM : 1.65)) target = 1;
         else if (heroOnScreen && forwardDist > 0.05 && dist < heroDist - 0.05) {
           occAtNdc.copy(occAt).project(camera);
           const ex = (OCC_ENEMY_RADIUS / forwardDist) / Math.tan(hFov);
           const ey = (OCC_ENEMY_RADIUS / forwardDist) / Math.tan(vFov);
-          if (Math.abs(occAtNdc.x - occHeroNdc.x) < heroRx + ex && Math.abs(occAtNdc.y - occHeroNdc.y) < heroRy + ey) target = 1;
+          const overlap = musou.active ? 1 : .55;   // full vertical reach, narrower across the shoulders
+          if (Math.abs(occAtNdc.x - occHeroNdc.x) < (heroRx + ex) * overlap && Math.abs(occAtNdc.y - occHeroNdc.y) < heroRy + ey) target = 1;
         }
       }
       let rec = occlusionByRoot.get(root);
       if (!rec) { if (target < 0.01) continue; rec = ensureOcclusion(root); }
       const wasVisible = rec.alpha > 0.015;
-      rec.alpha += (target - rec.alpha) * Math.min(1, dt * (target > rec.alpha ? 7 : 3));
+      // A hard cut must not carry the previous shot's foreground silhouettes into the background.
+      if (musou.cut && musou.cutT === 0) rec.alpha = target;
+      else rec.alpha += (target - rec.alpha) * Math.min(1, dt * (target > rec.alpha ? 7 : 3));
       const visible = rec.alpha > 0.015;
       if (visible !== wasVisible) { if (visible) occlusionActive.add(rec); else { occlusionActive.delete(rec); restoreOcclusion(rec); } }
       if (visible) applyOcclusion(rec);
     }
   }
   function releaseOcclusion() {
+    blockers.clear(); occLiveRoots.clear();
     for (const rec of occlusionActive) { restoreOcclusion(rec); rec.alpha = 0; }
     occlusionActive.clear();
   }
@@ -1614,6 +1633,42 @@ export function createCombatFx(o) {
     }
   }
 
+  // Make the cut travel along the swing plane. The cut atlas is horizontal,
+  // while the streak atlas has a vertical hot tip, so they use different axes.
+  function contactBurst(at, dir, tangent, amount, heavy, armored, tint, nth) {
+    const primary = nth === 0, scale = Math.sqrt(amount);
+    const heat = armored ? [0.64, 0.84, 1.35] : heavy ? [1.65, 0.87, 0.32] : [1.35, 1.08, 0.69];
+    if (nth < 5) {
+      const m = camera.matrixWorld.elements;
+      const angle = Math.atan2(tangent.x * m[4] + tangent.y * m[5] + tangent.z * m[6], tangent.x * m[0] + tangent.y * m[1] + tangent.z * m[2]);
+      const length = (heavy ? 2.25 : 1.55) * scale;
+      particles.emit(STYLE.slice, at.x, at.y, at.z, 0, 0, 0, 0.135, length, length * 0.56, tint[0], tint[1], tint[2], 0.87, angle);
+      if (primary && heavy) particles.emit(STYLE.slice, at.x, at.y, at.z, 0, 0, 0, 0.08, 1.54, 0.5, ...heat, 0.92, angle + 1.08);
+      particles.emit(STYLE.impact, at.x, at.y, at.z, 0, 0, 0, 0.075, 0.45 * scale, 0.73 * scale, ...heat, 0.77, angle);
+    }
+    particles.emit(STYLE.glow, at.x, at.y, at.z, 0, 0, 0, 0.16, 0.46 * scale, 1.05 * scale, tint[0], tint[1], tint[2], 0.34 * scale);
+
+    // Spread hot fragments around the contact, with slower coloured tails.
+    const n = count((heavy ? HIT_RECIPE.heavy.sparks : HIT_RECIPE.light.sparks) * crowdFactor(nth));
+    const across = e1.crossVectors(dir, tangent);
+    const start = rnd(0, 6.28);
+    for (let i = 0; i < n; i++) {
+      const a = start + (i + rnd(-0.24, 0.24)) * Math.PI * 2 / n;
+      const side = Math.cos(a), lift = Math.sin(a) * 0.72;
+      const speed = (heavy ? 14 : 10) * rnd(0.6, 1.15);
+      const vx = (dir.x * 0.33 + tangent.x * side + across.x * lift) * speed;
+      const vy = (0.16 + tangent.y * side + across.y * lift) * speed;
+      const vz = (dir.z * 0.33 + tangent.z * side + across.z * lift) * speed;
+      const lead = rnd(0.012, 0.027);
+      const color = i % 3 ? heat : tint;
+      particles.emit(STYLE.spatter, at.x + vx * lead, at.y + vy * lead, at.z + vz * lead, vx, vy, vz,
+        rnd(0.14, 0.28), rnd(0.085, 0.121) * scale, 0.016, color[0], color[1], color[2], 0.88);
+      if (!armored && i % 3 === 0) particles.emit(STYLE.ember, at.x, at.y, at.z,
+        vx * 0.46, vy * 0.42, vz * 0.46, rnd(0.25, 0.46), 0.094 * scale, 0.035, ...heat, 0.76);
+    }
+    if (!armored) shardBurst(at, dir, count((heavy ? 4 : 2) * crowdFactor(nth)), heavy ? 6 : 4, tint, 0.57 * scale);
+  }
+
   function onHit(event, pos, target) {
     const nth = hitsThisFrame++;
     const w = hitWeight(event) * crowdFactor(nth);
@@ -1625,22 +1680,28 @@ export function createCombatFx(o) {
     tangent.normalize();
     const special = event.source === 'special', heavy = event.source === 'heavy';
     const armored = !!event.armored;
-    const hot = event.tint ? event.tint.map(c => c * 1.4 + .35) : armored ? [1.1, 1.5, 2.4] : heavy ? [2.4, 1.9, 1.5] : [2.3, 1.9, 2.7];
-    const violet = event.tint || (armored ? [0.5, 0.8, 1.8] : [0.95, 0.42, 1.9]);
-    // bright cores (only the first few hits of a frame get the full flare, the rest share it)
-    const ws = Math.min(w, 1.5);
-    if (nth < 3) {
-      particles.emit(STYLE.impact, at.x, at.y, at.z, 0, 0, 0, 0.085 + 0.03 * w, 0.75 * ws, 1.45 * ws, hot[0], hot[1], hot[2], 1, rnd(0, 6.28), 0);
-      particles.emit(STYLE.flare, at.x, at.y, at.z, 0, 0, 0, 0.12 + 0.03 * w, 1.0 * ws, 1.9 * ws, hot[0], hot[1], hot[2], 1, rnd(-0.25, 0.25), 0);
-      particles.emit(STYLE.cut, at.x, at.y, at.z, tangent.x * 0.02, tangent.y * 0.02, tangent.z * 0.02, 0.11, 0.2 * w, 0.05 * w, 2.4, 2.2, 2.6, 1);
+    if (special || musou.active) {
+      const hot = event.tint ? event.tint.map(c => c * 1.4 + .35) : armored ? [1.1, 1.5, 2.4] : heavy ? [2.4, 1.9, 1.5] : [2.3, 1.9, 2.7];
+      const violet = event.tint || (armored ? [0.5, 0.8, 1.8] : [0.95, 0.42, 1.9]);
+      // bright cores (only the first few hits of a frame get the full flare, the rest share it)
+      const rapid = castId === 'amber' && musou.active;
+      const ws = Math.min(w, 1.5) * (rapid ? .56 : .82);
+      if (nth < (rapid ? 1 : 2)) {
+        particles.emit(STYLE.impact, at.x, at.y, at.z, 0, 0, 0, 0.085 + 0.03 * w, 0.75 * ws, 1.45 * ws, hot[0], hot[1], hot[2], 1, rnd(0, 6.28), 0);
+        particles.emit(STYLE.flare, at.x, at.y, at.z, 0, 0, 0, 0.12 + 0.03 * w, 1.0 * ws, 1.9 * ws, hot[0], hot[1], hot[2], 1, rnd(-0.25, 0.25), 0);
+        particles.emit(STYLE.cut, at.x, at.y, at.z, tangent.x * 0.02, tangent.y * 0.02, tangent.z * 0.02, 0.11, 0.2 * w, 0.05 * w, 2.4, 2.2, 2.6, 1);
+      }
+      particles.emit(STYLE.glow, at.x, at.y, at.z, 0, 0, 0, 0.16 + 0.04 * w, 0.55 * ws, 1.25 * ws, violet[0] * 0.8, violet[1] * 0.8, violet[2] * 0.8, nth < 3 ? 0.85 : 0.35);
+      if ((heavy || special) && nth < 2) particles.emit(STYLE.ring, at.x, at.y, at.z, 0, 0, 0, 0.13, 0.3 * w, 1.5 * w, violet[0], violet[1], violet[2], 0.7);
+      const recipe = HIT_RECIPE[special ? 'special' : heavy ? 'heavy' : 'light'];
+      const crowd = crowdFactor(nth);
+      sparkBurst(at, dir, tangent, count(recipe.sparks * crowd + 0.5), heavy || special ? 13 : 10, hot, 1 + 0.25 * (w - 1));
+      if (!armored) shardBurst(at, dir, count(recipe.shards * crowd + 0.5), heavy || special ? 7 : 5, violet, 1 + 0.3 * (w - 1));
+    } else {
+      const tint = event.tint || (armored ? [0.5, 0.8, 1.8] : theme.tint);
+      contactBurst(at, dir, tangent, w, heavy, armored, tint, nth);
     }
-    particles.emit(STYLE.glow, at.x, at.y, at.z, 0, 0, 0, 0.16 + 0.04 * w, 0.55 * ws, 1.25 * ws, violet[0] * 0.8, violet[1] * 0.8, violet[2] * 0.8, nth < 3 ? 0.85 : 0.35);
-    if ((heavy || special) && nth < 2) particles.emit(STYLE.ring, at.x, at.y, at.z, 0, 0, 0, 0.13, 0.3 * w, 1.5 * w, violet[0], violet[1], violet[2], 0.7);
-    const recipe = HIT_RECIPE[special ? 'special' : heavy ? 'heavy' : 'light'];
-    const crowd = crowdFactor(nth);
-    sparkBurst(at, dir, tangent, count(recipe.sparks * crowd + 0.5), heavy || special ? 13 : 10, hot, 1 + 0.25 * (w - 1));
-    if (!armored) shardBurst(at, dir, count(recipe.shards * crowd + 0.5), heavy || special ? 7 : 5, violet, 1 + 0.3 * (w - 1));
-    flashEnemy(target, nth < 4 ? w : 0.6);
+    flashEnemy(target, nth < (special || musou.active ? 4 : 1) ? w : 0.6);
     if (hud && nth < (heavy || special ? 4 : 2)) damageNumber(at, event.damage, special ? 's' : heavy ? 'h' : '');
     const n = combo.hit(gameTime);
     hudState.pulse = 0; hudState.pulseAmp = heavy || special ? 0.42 : 0.26;
@@ -1663,10 +1724,11 @@ export function createCombatFx(o) {
   function onGuardBreak(event, pos, target) {
     const at = hitCentre(target, pos, tmp);
     const dir = hitDirection(at, tmp2);
-    particles.emit(STYLE.impact, at.x, at.y, at.z, 0, 0, 0, 0.14, 1.4, 2.6, 2.6, 2.0, 0.9, 1, rnd(0, 6.28), 0);
-    particles.emit(STYLE.flare, at.x, at.y, at.z, 0, 0, 0, 0.2, 2.2, 4.2, 2.6, 2.0, 0.9, 1, 0, 0);
-    particles.emit(STYLE.ring, at.x, at.y, at.z, 0, 0, 0, 0.22, 0.6, 3.2, 2.2, 1.5, 0.5, 0.9);
-    particles.emit(STYLE.glow, at.x, at.y, at.z, 0, 0, 0, 0.35, 1.5, 3.2, 1.8, 1.1, 0.35, 0.9);
+    const spread = musou.active ? .46 : .8;
+    particles.emit(STYLE.impact, at.x, at.y, at.z, 0, 0, 0, 0.14, 1.4 * spread, 2.6 * spread, 2.6, 2.0, 0.9, .78, rnd(0, 6.28), 0);
+    particles.emit(STYLE.flare, at.x, at.y, at.z, 0, 0, 0, 0.2, 2.2 * spread, 4.2 * spread, 2.6, 2.0, 0.9, .5, 0, 0);
+    particles.emit(STYLE.ring, at.x, at.y, at.z, 0, 0, 0, 0.22, 0.6, 3.2 * spread, 2.2, 1.5, 0.5, .65);
+    particles.emit(STYLE.glow, at.x, at.y, at.z, 0, 0, 0, 0.35, 1.5 * spread, 3.2 * spread, 1.8, 1.1, 0.35, .4);
     shardBurst(at, dir, count(16), 9, [2.2, 1.5, 0.45], 1.4, 0.6);
     sparkBurst(at, dir, tmp3.set(-dir.z, 0, dir.x), count(14), 14, [2.6, 2.0, 1.0], 1.3);
     groundRing(pos.x, groundAt(pos.x, pos.z) + 0.04, pos.z, 0.3, 3.0, { life: 0.4, color: [2.0, 1.4, 0.5], width: 0.45 });
@@ -1684,20 +1746,24 @@ export function createCombatFx(o) {
     const big = boss || event.role === 'officer';
     const at = hitCentre(target, pos, tmp);
     at.y -= 0.15;
-    const w = big ? 2.2 : 1;
+    const cinematic = big || musou.active;
     const nKill = killTimes.length;
-    particles.emit(STYLE.glow, at.x, at.y, at.z, 0, 0, 0, 0.32 * w, 1.0 * w, 2.4 * w, 1.1, 0.5, 2.0, 0.9);
+    const w = cinematic ? (big ? 2.2 : 1) : 0.72 * Math.sqrt(crowdFactor(nKill));
+    const tint = musou.active && musou.isTrue ? theme.trueTint : theme.tint;
+    const wisp = theme.wisp;
+    if (cinematic) particles.emit(STYLE.glow, at.x, at.y, at.z, 0, 0, 0, 0.32 * w, w, 2.4 * w, ...tint, 0.77);
+    else particles.emit(STYLE.twinkle, at.x, at.y + 0.18, at.z, 0, 1.6, 0, 0.31, w, 0.1, ...wisp, 0.68, rnd(0, 6.28));
     for (let i = 0; i < count(big ? 26 : nKill > 3 ? 5 : 9); i++) {
       const a = rnd(0, Math.PI * 2), s = rnd(2, 6) * (big ? 1.6 : 1);
       particles.emit(STYLE.shard, at.x, at.y, at.z, Math.cos(a) * s, rnd(2, 7) * (big ? 1.4 : 1), Math.sin(a) * s,
-        rnd(0.45, 0.8), 0.15 * rnd(0.8, 1.3) * (big ? 1.4 : 1), 0.05, 0.9, 0.4, 2.0, 1);
+        rnd(0.45, 0.8), 0.15 * rnd(0.8, 1.3) * (big ? 1.4 : w), cinematic ? 0.05 : 0.035, ...tint, cinematic ? 1 : 0.68);
     }
     for (let i = 0; i < count(big ? 3 : 1); i++) {
-      particles.emit(STYLE.wisp, at.x + rnd(-0.2, 0.2), at.y, at.z + rnd(-0.2, 0.2), rnd(-0.4, 0.4), rnd(6, 9), rnd(-0.4, 0.4), rnd(0.5, 0.7), 0.26 * w, 0.1, 1.1, 0.6, 2.2, 1);
+      particles.emit(STYLE.wisp, at.x + rnd(-0.2, 0.2), at.y, at.z + rnd(-0.2, 0.2), rnd(-0.4, 0.4), rnd(6, 9), rnd(-0.4, 0.4), rnd(0.5, 0.7), 0.26 * w, cinematic ? 0.1 : 0.065, ...wisp, cinematic ? 1 : 0.7);
     }
     for (let i = 0; i < count(big ? 14 : 4); i++) {
       particles.emit(STYLE.ember, at.x + rnd(-0.4, 0.4), at.y + rnd(-0.4, 0.4), at.z + rnd(-0.4, 0.4), rnd(-0.8, 0.8), rnd(0.8, 2.6), rnd(-0.8, 0.8),
-        rnd(0.8, 1.4), 0.12 * rnd(0.7, 1.4), 0.05, 1.3, 0.7, 2.2, 1);
+        rnd(0.8, 1.4), 0.12 * rnd(0.7, 1.4), 0.05, ...wisp, cinematic ? 1 : 0.76);
     }
     killTimes.push({ t: realTime, x: at.x, z: at.z });
     const before = kills;
@@ -1738,9 +1804,18 @@ export function createCombatFx(o) {
     for (const k of killTimes) { x += k.x; z += k.z; }
     x /= killTimes.length; z /= killTimes.length;
     const y = groundAt(x, z) + 0.05;
-    groundRing(x, y, z, 0.6, 4.2, { life: 0.5, width: 0.6, color: [1.2, 0.7, 2.0] });
-    pillar(x, y, z, 0.4, 2.2, 3.5, { life: 0.4 });
-    for (let i = 0; i < count(18); i++) particles.emit(STYLE.ember, x + rnd(-2, 2), y + rnd(0.2, 1.8), z + rnd(-2, 2), rnd(-1, 1), rnd(1, 3), rnd(-1, 1), rnd(0.8, 1.4), 0.14, 0.05, 1.4, 0.7, 2.4, 1);
+    const tint = musou.active && musou.isTrue ? theme.trueTint : theme.tint;
+    groundRing(x, y, z, 0.6, 4.2, { life: 0.5, width: musou.active ? 0.6 : 0.35, color: tint });
+    if (musou.active) pillar(x, y, z, 0.4, 2.2, 3.5, { life: 0.4, color: tint });
+    else {
+      const n = count(20);
+      for (let i = 0; i < n; i++) {
+        const a = (i + rnd(-0.25, 0.25)) * Math.PI * 2 / n, speed = rnd(8, 15);
+        const dx = Math.cos(a), dz = Math.sin(a);
+        particles.emit(STYLE.shard, x + dx * 0.5, y + 0.12, z + dz * 0.5, dx * speed, rnd(1, 5), dz * speed, rnd(0.24, 0.44), 0.12, 0.026, ...theme.wisp, 0.85);
+      }
+    }
+    for (let i = 0; i < count(18); i++) particles.emit(STYLE.ember, x + rnd(-2, 2), y + rnd(0.2, 1.8), z + rnd(-2, 2), rnd(-1, 1), rnd(1, 3), rnd(-1, 1), rnd(0.8, 1.4), 0.14, 0.05, ...theme.wisp, musou.active ? 1 : 0.75);
     addTrauma(0.2);
     killTimes.length = 0;
   }
@@ -1751,6 +1826,7 @@ export function createCombatFx(o) {
   function slam(x, z, { radius = 3, palette = 'violet', crack = true, debris = 10, musou = false } = {}) {
     const y = groundAt(x, z);
     const tint = palette === 'red' ? [2.2, 0.7, 0.35] : MUSOU_TINT.normal;
+    const flash = musou || palette === 'red' ? 1 : 0.39;
     if (crack) {
       const angle = rnd(0, Math.PI * 2);
       decal(x, y + 0.03, z, DECAL_CELLS.scorch, radius * 1.1, radius * 1.2, { life: 1.8, angle, color: [0.01, 0.0, 0.03], alpha: 0.9, mode: 1, fadeFrom: 0.6, musou });
@@ -1759,8 +1835,8 @@ export function createCombatFx(o) {
     decal(x, y + 0.06, z, DECAL_CELLS.burst, radius * 0.5, radius * 1.3, { life: 0.22, angle: rnd(0, 6.28), color: tint, alpha: 1, fadeFrom: 0.2, musou });
     groundRing(x, y + 0.08, z, 0.3, radius * 1.35, { life: 0.36, width: 0.55, color: tint, musou });
     groundRing(x, y + 0.05, z, 0.4, radius * 1.15, { life: 0.7, width: 1.1, row: STRIP_ROWS.dust, color: [0.5, 0.47, 0.6], alpha: 0.7, mode: 1, musou });
-    particles.emit(STYLE.impact, x, y + 0.35, z, 0, 0, 0, 0.12, 1.4, 2.8, tint[0] * 1.2, tint[1] * 1.3, tint[2] * 1.1, 1, rnd(0, 6.28), 0);
-    particles.emit(STYLE.flare, x, y + 0.4, z, 0, 0, 0, 0.14, 1.6, 3.0, 2.2, 1.9, 2.6, 0.8, 0, 0);
+    particles.emit(STYLE.impact, x, y + 0.35, z, 0, 0, 0, 0.12, 1.4, 2.8, tint[0] * 1.2, tint[1] * 1.3, tint[2] * 1.1, flash, rnd(0, 6.28), 0);
+    particles.emit(STYLE.flare, x, y + 0.4, z, 0, 0, 0, 0.14, 1.6, 3.0, 2.2, 1.9, 2.6, 0.8 * flash, 0, 0);
     for (let i = 0; i < count(debris); i++) {
       const a = rnd(0, Math.PI * 2), s = rnd(1.5, 4.5);
       particles.emit(STYLE.rock, x + Math.cos(a) * 0.4, y + 0.1, z + Math.sin(a) * 0.4, Math.cos(a) * s, rnd(4, 8), Math.sin(a) * s,
@@ -1836,31 +1912,38 @@ export function createCombatFx(o) {
       sweep = 2.6; startAngle = -1.3; r = radius * 0.7;
     }
     const scale = finisher ? 1.45 : heavy ? 1.35 : comboStep >= 4 ? 1.12 : 1;
-    const heat = 1 + comboTier(combo.count) * 0.12;
-    slashArc(c, su, sv, r * scale, {
-      width: big ? 0.48 : 0.38, angle: startAngle, sweep, life: big ? 0.4 : 0.26,
+    const heat = 0.64 + comboTier(combo.count) * 0.05;
+    // A narrow, fast highlight peels away from the broader coloured arc.
+    const wake = slashArc(c, su, sv, r * scale, {
+      width: big ? 0.38 : 0.29, angle: startAngle, sweep, life: big ? 0.4 : 0.26,
       row: big ? STRIP_ROWS.heavy : event.index % 2 ? STRIP_ROWS.slash2 : STRIP_ROWS.slash,
-      color: big ? [1.6 * heat, 1.3 * heat, 1.45 * heat] : [1.3 * heat, 1.08 * heat, 1.55 * heat], grow: 0.22,
+      color: theme.tint, alpha: heat, grow: 0.22,
     });
+    wake.mode = -1;
+    const edge = slashArc(c, su, sv, r * scale * 1.012, {
+      width: big ? 0.075 : 0.055, angle: startAngle + 0.16, sweep: sweep * 0.92, life: big ? 0.27 : 0.19,
+      color: theme.wisp.map(channel => 0.68 + channel * 0.23), alpha: 0.93, grow: 0.17, spin: 1.1,
+    });
+    edge.mode = -1; edge.reveal = 0.047;
     if (big || comboStep >= 3) {
-      slashArc(c, su, sv, r * scale * 0.8, { width: 0.22, angle: startAngle + 0.3, sweep: sweep * 0.8, life: 0.3, row: STRIP_ROWS.wind, color: [1.4, 1.2, 1.8], grow: 0.35 });
+      slashArc(c, su, sv, r * scale * 0.8, { width: 0.18, angle: startAngle + 0.3, sweep: sweep * 0.8, life: 0.3, row: STRIP_ROWS.wind, color: theme.wisp, alpha: 0.67, grow: 0.35 });
     }
     // spin moves (combo 4 / 5 are full-circle) -> horizontal wind ring around her
     if (comboStep >= 4 && event.kind === 'attack') {
       const ring = slashArc(tmp2.set(hero.position.x, hero.position.y + 0.75 + 0.2 * (event.index % 2), hero.position.z),
-        tmp3.set(1, 0, 0), e1.set(0, 0, event.index % 2 ? -1 : 1), radius * 0.75, { width: 0.22, angle: rnd(0, 6.28), sweep: 4.4, life: 0.3, row: STRIP_ROWS.wind, color: [1.2, 1.0, 1.7], grow: 0.3 });
+        tmp3.set(1, 0, 0), e1.set(0, 0, event.index % 2 ? -1 : 1), radius * 0.75, { width: 0.22, angle: rnd(0, 6.28), sweep: 4.4, life: 0.3, row: STRIP_ROWS.wind, color: theme.tint, alpha: 0.74, grow: 0.3 });
       ring.spin = event.index % 2 ? -5 : 5;
     }
     if (event.charge === 3 && event.index === 0) speedLines(0.45, 1);   // 疾風突：衝刺速度線
     if (event.charge === 4 || event.counter) {                          // 旋風斬／迴身斬：身邊一圈風刃
       const ring = slashArc(tmp2.set(hero.position.x, hero.position.y + 0.6 + 0.25 * (event.index || 0), hero.position.z),
-        tmp3.set(1, 0, 0), e1.set(0, 0, 1), radius * (0.7 + 0.1 * (event.index || 0)), { width: 0.3, angle: rnd(0, 6.28), sweep: 5.6, life: 0.32, row: STRIP_ROWS.wind, color: [1.3, 1.05, 1.8], grow: 0.35 });
+        tmp3.set(1, 0, 0), e1.set(0, 0, 1), radius * (0.7 + 0.1 * (event.index || 0)), { width: 0.3, angle: rnd(0, 6.28), sweep: 5.6, life: 0.32, row: STRIP_ROWS.wind, color: theme.tint, alpha: 0.74, grow: 0.35 });
       ring.spin = 6;
     }
     if (big && event.charge === 5) {                                    // 地裂斬：大裂地＋兩圈地面波
       const x = hero.position.x + f.x * 0.8, z = hero.position.z + f.z * 0.8, y = groundAt(x, z);
       slam(x, z, { radius: 4.2, debris: 20 });
-      groundRing(x, y + 0.09, z, 0.5, radius * 1.05, { life: 0.55, width: 1.0, color: [1.6, 1.0, 2.2] });
+      groundRing(x, y + 0.09, z, 0.5, radius * 1.05, { life: 0.55, width: 1.0, color: theme.tint });
       groundRing(x, y + 0.05, z, 0.4, radius * 0.9, { life: 0.8, width: 1.8, row: STRIP_ROWS.dust, color: [0.5, 0.45, 0.62], alpha: 0.7, mode: 1 });
       slow.trigger(0.35, 0.2, { ease: 0.14 });
       fovPunch(-9, 0.5); speedLines(0.5, 1); screenFlash(0.3, 0.12); addTrauma(0.65); haptic([30, 30, 70]);
@@ -1889,9 +1972,19 @@ export function createCombatFx(o) {
   const DEFAULT_THEME = { title: '天刃亂舞', trueTitle: '真・無雙', sub: 'HEAVEN BLADE RAMPAGE', trueSub: 'TRUE HEAVEN BLADE RAMPAGE',
     tint: [1.3, 0.7, 2.2], trueTint: [1.9, 0.45, 1.9], crack: [1.9, 1.3, 3.0], wisp: [1.2, 0.75, 2.2], spiritBlade: true, cutin: true, css: null };
   let theme = DEFAULT_THEME;
-  function setTheme(next) {
+  let castId = '';
+  function setTheme(next, character = '') {
+    castId = character;
     theme = next ? { ...DEFAULT_THEME, cutin: false, ...next } : DEFAULT_THEME;
     MUSOU_TINT.normal = theme.tint; MUSOU_TINT.true = theme.trueTint;
+    // Keep the persistent effect meshes in sync when changing characters after a run.
+    const flame = flameShroud.material.uniforms;
+    flame.uCore.value.fromArray(theme.trueTint);
+    flame.uHot.value.fromArray(theme.trueTint).multiplyScalar(.72).addScalar(1.1);
+    flame.uEdge.value.fromArray(theme.trueTint).multiplyScalar(.22);
+    shockwave.material.uniforms.uColor.value.fromArray(theme.wisp);
+    echoes.aura?.material.uniforms.uColor.value.fromArray(theme.wisp).multiplyScalar(.47);
+    for (const ghost of echoes.ghosts) ghost.mesh.material.uniforms.uColor.value.fromArray(theme.tint).multiplyScalar(.45);
     const title = hud?.el?.title;
     if (title) for (const name of ['band', 'true-band', 'glow', 'true-glow', 'sub']) {
       const value = theme.css?.[name];
@@ -1927,6 +2020,7 @@ export function createCombatFx(o) {
       if (longForm || event.flurry) { musou.longForm = true; musou.timeline = readTimeline(event, musou.isTrue); }
       if (Array.isArray(event.timeScale)) musou.curve = event.timeScale;
       // Arena 先送 'special' 再送 'musouStart'：躍起時間與揮刀數只在後者，這裡要補進來
+      if (Number.isFinite(event.facing)) musou.facing = event.facing;
       if (Number.isFinite(event.leapAt)) musou.leapAt = event.leapAt;
       if (Array.isArray(event.swings)) musou.totalSwings = event.swings.length;
       if (authored && !musou.authored) { musou.authored = true; slow.cancel('musou'); }
@@ -1958,6 +2052,7 @@ export function createCombatFx(o) {
     const tint = MUSOU_TINT[isTrue ? 'true' : 'normal'];
     const y = groundAt(hero.position.x, hero.position.z) + 0.035;
     const rune = decal(hero.position.x, y, hero.position.z, DECAL_CELLS.rune, 0.5, isTrue ? 5.6 : 4.9, { life: 99, color: tint, alpha: 0.95, fadeFrom: 0.99, spin: isTrue ? -1.4 : 0.9 });
+    if (theme.css) rune.mode = -1;
     rune.follow = true; rune.reveal = 0.3; rune.musou = true;
     for (let i = 0; i < count(isTrue ? 28 : 18); i++) {
       const a = rnd(0, Math.PI * 2), r = rnd(0.2, 0.8);
@@ -2007,8 +2102,10 @@ export function createCombatFx(o) {
       const it = slashArc(tmp2.set(x, y + 0.5 + i * 0.45 + rnd(-0.15, 0.15), z), tmp3.set(1, 0, 0), e1.set(0, 0, 1), radius * (0.5 + 0.12 * i) * (flurry ? 0.85 : 1),
         { width: 0.26, angle: rnd(0, 6.28), sweep: 4.8, life: 0.4, row: i === 1 ? STRIP_ROWS.slash : STRIP_ROWS.wind, color: [tint[0], tint[1] * 1.45, tint[2] * 0.85], grow: 0.35 });
       it.spin = ((musou.swings + i) % 2 ? -1 : 1) * 6;
+      if (castId === 'amber') it.alpha = .63;
+      if (castId === 'jade') it.alpha = .46;
     }
-    particles.emit(STYLE.flare, x, y + 1.1, z, 0, 0, 0, 0.12, 1.2, 2.6 * k, 2.2, 1.8, 2.8, 0.6, 0, 0);
+    particles.emit(STYLE.flare, x, y + 1.1, z, 0, 0, 0, 0.12, 1.2, 2.6 * k, ...theme.crack, 0.5, 0, 0);
     for (let i = 0; i < count(flurry ? 12 : 22); i++) {
       const a = rnd(0, Math.PI * 2), sp = rnd(5, 11);
       particles.emit(STYLE.shard, x + Math.cos(a) * 0.6, y + rnd(0.5, 1.6), z + Math.sin(a) * 0.6, Math.cos(a) * sp, rnd(0.5, 4), Math.sin(a) * sp,
@@ -2199,7 +2296,10 @@ export function createCombatFx(o) {
       cutTmp.set(hero.position.x, hero.position.y + 1.4 + 6.5 * (1 - easeOut(p)), hero.position.z);
       cutQuat.setFromUnitVectors(cutUp, cutDown);
     } else {
-      cutTmp.set(hero.position.x + f.x * 0.18, hero.position.y + 1.1, hero.position.z + f.z * 0.18);
+      // Keep the spirit blade by the hand during the close-up, clear of the eyes.
+      const lateral = musou.cut === 'cut1' ? .61 : 0;
+      const reach = musou.cut === 'cut2' ? .86 : .18;
+      cutTmp.set(hero.position.x + f.x * reach - f.z * lateral, hero.position.y + .97, hero.position.z + f.z * reach + f.x * lateral);
       cutTmp2.set(f.x * 0.32, 0.94, f.z * 0.32).normalize();
       cutQuat.setFromUnitVectors(cutUp, cutTmp2);
     }
@@ -2210,9 +2310,10 @@ export function createCombatFx(o) {
     spiritBlade.mesh.updateMatrixWorld(true);
     spiritBlade.material.uniforms.uTime.value = realTime;
     spiritBlade.material.uniforms.uReveal.value = spirit.reveal;
-    spiritBlade.material.uniforms.uOpacity.value = 1;   // was never set before -- the blade was fully transparent
+    spiritBlade.material.uniforms.uOpacity.value = musou.cut === 'cut2' ? .70 : .86;
     const tint = MUSOU_TINT[isTrue ? 'true' : 'normal'];
-    spiritBlade.material.uniforms.uColor.value.setRGB(tint[0] * 0.85, tint[1] * 0.7, tint[2]);
+    spiritBlade.material.uniforms.uColor.value.fromArray(tint).multiplyScalar(.84);
+    spiritBlade.material.uniforms.uEdge.value.fromArray(tint).multiplyScalar(.36);
     if (isTrue) {
       // (8) same mesh/material as the blade wrap: the geometry also carries a ground/body flame ring (aBlade=0,
       // transformed by the mesh's own hero-anchored matrix) alongside the blade-wrap quads (aBlade=1, transformed
@@ -2288,7 +2389,7 @@ export function createCombatFx(o) {
   // ---- jump / air moves ----
   function onJump() {
     landingDust(hero.position.x, hero.position.z, 0.35);
-    groundRing(hero.position.x, groundAt(hero.position.x, hero.position.z) + 0.05, hero.position.z, 0.2, 1.3, { life: 0.35, width: 0.4, row: STRIP_ROWS.wind, color: [1.0, 0.9, 1.4], alpha: 0.8 });
+    groundRing(hero.position.x, groundAt(hero.position.x, hero.position.z) + 0.05, hero.position.z, 0.2, 1.3, { life: 0.35, width: 0.4, row: STRIP_ROWS.wind, color: theme.wisp, alpha: 0.66 });
     echoes.snapshot(0.6, 0.22);
   }
   function onAirSlash(event) {
@@ -2299,8 +2400,8 @@ export function createCombatFx(o) {
     const tipRadius = fitSwingPlane(c);
     if (!tipRadius) { su.copy(f); sv.set(0, -1, 0); sn.crossVectors(su, sv); }
     lastSwing.normal.copy(sn); lastSwing.at = gameTime;
-    slashArc(c, su, sv, Math.max(tipRadius * 1.35, radius * 0.8), { width: 0.4, angle: -0.6, sweep: 3.0, life: 0.28, row: STRIP_ROWS.slash, color: [1.35, 1.1, 1.6], grow: 0.25 });
-    slashArc(c, su, sv, Math.max(tipRadius * 1.1, radius * 0.65), { width: 0.2, angle: -0.3, sweep: 2.4, life: 0.26, row: STRIP_ROWS.wind, color: [1.3, 1.1, 1.8], grow: 0.35 });
+    slashArc(c, su, sv, Math.max(tipRadius * 1.35, radius * 0.8), { width: 0.4, angle: -0.6, sweep: 3.0, life: 0.28, row: STRIP_ROWS.slash, color: theme.tint, grow: 0.25 });
+    slashArc(c, su, sv, Math.max(tipRadius * 1.1, radius * 0.65), { width: 0.2, angle: -0.3, sweep: 2.4, life: 0.26, row: STRIP_ROWS.wind, color: theme.wisp, grow: 0.35 });
     addTrauma(0.08);
   }
   function onPlunge() {
@@ -2315,7 +2416,7 @@ export function createCombatFx(o) {
     move.kind = ''; move.echo = false;
     const radius = (event.radius || 190) / 60;
     slam(hero.position.x, hero.position.z, { radius: radius * 0.85, debris: 12 });
-    groundRing(hero.position.x, groundAt(hero.position.x, hero.position.z) + 0.09, hero.position.z, 0.4, radius * 1.1, { life: 0.45, width: 0.7, color: [1.4, 0.9, 2.3] });
+    groundRing(hero.position.x, groundAt(hero.position.x, hero.position.z) + 0.09, hero.position.z, 0.4, radius * 1.1, { life: 0.45, width: 0.7, color: theme.tint });
     slow.trigger(0.2, 0.3, { ease: 0.12 });
     fovPunch(-6, 0.45);
     speedLines(0.3, 0.8);
@@ -2337,8 +2438,8 @@ export function createCombatFx(o) {
     if (!hud || !Number.isFinite(value)) return;
     const d = hud.damage[hud.damageRing.next()];
     d.x = at.x + rnd(-0.25, 0.25); d.y = at.y + 0.5 + rnd(0, 0.3); d.z = at.z + rnd(-0.25, 0.25);
-    d.age = 0; d.life = kind ? 0.85 : 0.6; d.kind = kind;
-    // (c) ~2x bigger during musou, and heavy/special ones get a punchier pop + a brief shake
+    d.age = 0; d.life = musou.active ? .54 : kind ? .85 : .6; d.kind = kind;
+    // Heavy/special numbers get a brief pop and shake.
     const musouTag = musou.active ? ' musou' : '';
     d.punchy = musou.active && (kind === 'h' || kind === 's');
     d.node.className = `cfx-dmg${kind ? ` ${kind}` : ''}${musouTag}`;
@@ -2366,9 +2467,9 @@ export function createCombatFx(o) {
     hud.el.bannerSub.textContent = sub;
     hudState.bannerT = 0;
   }
-  const projected = new THREE.Vector3();
+  const projected = new THREE.Vector3(), labelSlots = new Float32Array(q.damageNumbers * 2);
   function toScreen(x, y, z, width, height) {
-    projected.set(x, y, z).project(camera);
+    projected.set(x, y, z).project(musou.active && musou.longForm && musou.cut ? cutCamera : camera);
     return projected.z < 1 ? { x: (projected.x * 0.5 + 0.5) * width, y: (0.5 - projected.y * 0.5) * height } : null;
   }
   function updateHud(realDt) {
@@ -2393,14 +2494,32 @@ export function createCombatFx(o) {
       if (tier === 4) { hudState.hue = (hudState.hue + realDt * 240) % 360; el.comboNum.style.filter = `hue-rotate(${hudState.hue.toFixed(0)}deg) drop-shadow(0 0 18px rgba(255,255,255,.8))`; }
       else if (el.comboNum.style.filter) el.comboNum.style.filter = '';
     }
-    // damage numbers
+    // Keep the centre and the combo counter clear. Resolve overlaps in screen space,
+    // after the cinematic camera has been positioned.
+    let labels = 0;
     for (const d of hud.damage) {
       if (d.age >= d.life) { if (d.node.style.display !== 'none') show(d.node, false); continue; }
       d.age += realDt;
       const t = d.age / d.life;
       const s = toScreen(d.x, d.y + t * 0.55, d.z, width, height);
-      if (!s) { show(d.node, false); continue; }
-      const pop = d.age < 0.08 ? (d.punchy ? 2.1 : 1.7) - d.age / 0.08 * (d.punchy ? 1.0 : 0.7) : 1;
+      if (!s || s.x < 12 || s.x > width - 12 || s.y > height - 12) { show(d.node, false); continue; }
+      if (d.punchy) {
+        const size = Math.min(42, Math.max(25, height * .052));
+        if (Math.abs(s.x - width * .5) < height * .13 && Math.abs(s.y - height * .5) < height * .21) {
+          s.x = width * .5 + (s.x < width * .5 ? -1 : 1) * height * .13;
+        }
+        if (s.x > width * .81 && s.y < height * .5) s.x = width * .81;
+        for (let k = 0; k < labels; k += 2) {
+          if (Math.abs(s.x - labelSlots[k]) < size * 1.45 && Math.abs(s.y - labelSlots[k + 1]) < size) {
+            s.y = labelSlots[k + 1] - size * 1.08;
+          }
+        }
+        if (s.y < height * (hudState.titleT < .9 ? .37 : .14)) { show(d.node, false); continue; }
+        labelSlots[labels++] = s.x;
+        labelSlots[labels++] = s.y;
+      }
+      show(d.node, true);
+      const pop = d.age < 0.08 ? (d.punchy ? 1.45 : 1.7) - d.age / 0.08 * (d.punchy ? .45 : .7) : 1;
       const shakeAmp = d.punchy ? Math.max(0, 1 - d.age / 0.14) * 3.2 : 0;
       const jitterX = shakeAmp ? Math.sin(realTime * 90 + d.x * 17) * shakeAmp : 0;
       d.node.style.transform = `translate3d(${(s.x + jitterX).toFixed(1)}px,${s.y.toFixed(1)}px,0) translate(-50%,-50%) scale(${pop.toFixed(3)})`;
@@ -2596,7 +2715,7 @@ export function createCombatFx(o) {
       const time = pick(i1, 6) + (pick(i2, 6) - pick(i1, 6)) * f;
       const ageU = 1 - Math.min(1, (now - time) / trailState.life);   // 1 = newest
       strips.put(v[0], v[1], v[2], v[3], v[4], v[5], stripU(ageU), stripV(STRIP_ROWS.trail, 0), stripU(ageU), stripV(STRIP_ROWS.trail, 1),
-        (trailState.tint?.[0] ?? 1.15) * heat, (trailState.tint?.[1] ?? 1.0) * heat, (trailState.tint?.[2] ?? 1.35) * heat, 1, 0);
+        (trailState.tint?.[0] ?? 1.15) * heat, (trailState.tint?.[1] ?? 1.0) * heat, (trailState.tint?.[2] ?? 1.35) * heat, 1, theme.css ? -1 : 0);
     }
     strips.close();
   }
@@ -2615,14 +2734,14 @@ export function createCombatFx(o) {
     if (attacking && blade.count && tier >= 1 && gameDt > 0) {
       const tip = blade.tip(0, tmp);
       particles.emit(STYLE.glow, tip.x, tip.y, tip.z, 0, 0, 0, 0.09, 0.35 + tier * 0.1, 0.2, trailState.tint?.[0] ?? 1.0, trailState.tint?.[1] ?? 0.55, trailState.tint?.[2] ?? 1.9, 0.8);
-      if (tier >= 3 && rand() < 0.5) particles.emit(STYLE.ember, tip.x, tip.y, tip.z, rnd(-0.6, 0.6), rnd(0, 1), rnd(-0.6, 0.6), 0.5, 0.1, 0.03, 1.4, 0.7, 2.2, 1);
+      if (tier >= 3 && rand() < 0.5) particles.emit(STYLE.ember, tip.x, tip.y, tip.z, rnd(-0.6, 0.6), rnd(0, 1), rnd(-0.6, 0.6), 0.5, 0.1, 0.03, ...theme.wisp, 1);
     }
     if (swordMaterial) {
       const base = [0, 0.35, 0.7, 1.1, 1.6][tier];
       const target = base + (attacking ? 0.35 : 0) + (musou.active ? 1.2 : 0);
       swordMaterial.userData.glow = (swordMaterial.userData.glow || 0) + (target - (swordMaterial.userData.glow || 0)) * Math.min(1, gameDt * 10 + 0.02);
       const g = swordMaterial.userData.glow;
-      swordMaterial.emissive.copy(swordGlow.setRGB(0.45 * g, 0.18 * g, 1.0 * g));
+      swordMaterial.emissive.copy(swordGlow.fromArray(theme.tint).multiplyScalar(.42 * g));
     }
   }
 
@@ -2754,15 +2873,22 @@ export function createCombatFx(o) {
     // afterimages during combo 4 / 5, charge and musou
     if (move.echo && attacking && gameTime - move.lastEcho >= (musou.active ? 0.05 : 0.065)) {
       move.lastEcho = gameTime;
-      echoes.snapshot(musou.active ? 1 : 0.8, musou.active ? 0.3 : 0.24);
+      echoes.snapshot(musou.active ? .63 : .8, musou.active ? .24 : .2);
     }
     if (!attacking && move.kind !== 'dodge') move.echo = false;
-    const auraTarget = musou.active ? (musou.isTrue ? 0.85 : 0.62) : 0;
+    const auraTarget = musou.active ? (musou.isTrue ? 0.66 : 0.42) : 0;
     trailState.aura = (trailState.aura || 0) + (auraTarget - (trailState.aura || 0)) * Math.min(1, realDt * 8);
     trailState.auraPulse = Math.max(0, (trailState.auraPulse || 0) - realDt * 3);   // glow flash at activation
     echoes.update(fxDt, realTime, trailState.aura + trailState.auraPulse * 1.5);
     updateFlashes(realDt);
-    updateOcclusion(realDt, state.enemies);
+    // The opening shot looks back towards the player, so the gameplay camera sees different blockers.
+    const cut = musou.active && musou.longForm && musou.cut;
+    if (cut) {
+      cutCamera.aspect = camera.aspect;
+      cutCamera.fov = camera.fov;
+      applyCameraCut(cutCamera, cut);
+    }
+    updateOcclusion(realDt, state.enemies, cut ? cutCamera : camera, state.corpses, state.crowdView);
     updateSplitShock(realDt);
     sweepAirborne();
     groupBurstCheck();
@@ -2791,7 +2917,7 @@ export function createCombatFx(o) {
     };
   }
 
-  const pivot = new THREE.Vector3();
+  const pivot = new THREE.Vector3(), cutCamera = new THREE.PerspectiveCamera();
   /** Hard camera cuts for the 天刃 long-form finale (CUT 1/2/LEAP/3); replaces the eased offset rig while active. */
   function applyCameraCut(c, cut) {
     const f = heroForward(fwd, musou.facing);
@@ -2802,8 +2928,9 @@ export function createCombatFx(o) {
     // target keeps her full body (and some headroom) in frame through the whole leap instead of just at ground pose.
     const lift = heroModel ? heroModel.getWorldPosition(heroBody).y - hp.y : 0;
     if (cut === 'cut1') {           // low-angle close front shot, looking up at her face/blade
-      cutTmp.set(hp.x + f.x * 2.0, gy + 0.55, hp.z + f.z * 2.0);
-      cutTmp2.set(hp.x - f.x * 0.25, hp.y + 1.55, hp.z - f.z * 0.25);
+      const side = castId === 'azure' ? -1.65 : 1.28;
+      cutTmp.set(hp.x + f.x * 2.75 + f.z * side, gy + 1.12, hp.z + f.z * 2.75 - f.x * side);
+      cutTmp2.set(hp.x - f.x * 0.25, hp.y + 1.48, hp.z - f.z * 0.25);
     } else if (cut === 'cut2') {    // 3/4 high angle, close enough the hero reads at ~25-28% of frame height.
       // Round 4: the round-3 tuning (radius:3/height:2.2, ~36°) was close enough to graze a level prop/backdrop
       // that's invisible in fx-preview's own scene but present in the real march level -- it read as a big flat
@@ -2812,9 +2939,28 @@ export function createCombatFx(o) {
       // threshold, not an angle/direction one (tested steeper pitch, near-top-down, a lateral approach, and a much
       // farther pull-back -- all either kept the exact same artifact or removed it only by going back out to ~7 m,
       // which regresses hero size). This is the closest distance that reliably stayed clean across bisection.
-      const ang = musou.cutSeed * Math.PI * 2 + musou.g * 0.35;
-      cutTmp.set(hp.x + Math.cos(ang) * 3.75, gy + 2.75, hp.z + Math.sin(ang) * 3.75);
-      cutTmp2.set(hp.x, hp.y + 0.85, hp.z);
+      // Frame the sweep from the side, track the dashes, or crane up to see the arrow rain.
+      const p = smooth01((musou.g - musou.timeline.windup) / Math.max(.1, musou.timeline.finish - musou.timeline.windup));
+      const azimuth = Math.atan2(f.z, f.x);
+      let ang = musou.cutSeed * Math.PI * 2 + musou.g * .35, distance = 3.75, height = 2.75;
+      if (castId === 'violet') {
+        ang = azimuth + .78 + p * 1.17;
+        distance += .36 * p;
+      } else if (castId === 'azure') {
+        ang = azimuth - 1.18 - p * .88;
+        distance += 1.25 * p;
+        height += p * .65;
+      } else if (castId === 'amber') {
+        ang = azimuth + 1.85 - p * .76;
+        distance += .7;
+        height += .9 * Math.sin(p * Math.PI);
+      } else if (castId === 'jade') {
+        ang = azimuth + 2.45 + .76 * p;
+        height += 2.7 * p;
+        distance += .65 * p;
+      }
+      cutTmp.set(hp.x + Math.cos(ang) * distance, gy + height, hp.z + Math.sin(ang) * distance);
+      cutTmp2.set(hp.x, hp.y + .85, hp.z);
     } else if (cut === 'leap') {    // pulled back and up, tilted DOWN (never up) so no camera geometry choice can
       // expose the arena backdrop's edge (a finite sky card; some hero facings showed a visible seam when this
       // looked up, even slightly). Round 5: both the camera height and the look-at target track `lift` (see above)
@@ -2836,13 +2982,18 @@ export function createCombatFx(o) {
     look.lookAt(c.position, cutTmp2, up);
     c.quaternion.setFromRotationMatrix(look);
     const off = cameraOffset();
-    if (Math.abs(off.fov) > 0.01) { c.fov = cam.savedFov + off.fov; c.updateProjectionMatrix(); }
+    c.fov += off.fov;
+    c.updateProjectionMatrix();
     c.updateMatrixWorld();
   }
   function cameraPre(cameraArg = camera, focus = null) {
     const c = cameraArg;
     cam.saved.copy(c.position); cam.savedQ.copy(c.quaternion); cam.savedFov = c.fov; cam.applied = true;
-    if (musou.active && musou.longForm && musou.cut) { applyCameraCut(c, musou.cut); return; }
+    if (musou.active && musou.longForm && musou.cut) {
+      c.position.copy(cutCamera.position); c.quaternion.copy(cutCamera.quaternion);
+      c.fov = cutCamera.fov; c.updateProjectionMatrix(); c.updateMatrixWorld();
+      return;
+    }
     const off = cameraOffset();
     if (Math.abs(off.orbit) > 1e-4 || Math.abs(off.dolly - 1) > 1e-4 || Math.abs(off.lift) > 1e-4 || off.look > 1e-4) {
       const f = off.pivot || focus || heroChest(pivot);
@@ -2900,7 +3051,7 @@ export function createCombatFx(o) {
     releaseFlashes();
     releaseOcclusion();
     airborne.clear();
-    killTimes.length = 0;
+    killTimes.length = 0; hitsThisFrame = 0;
     combo.reset();
     slow.reset();
     musou.active = false; musou.cut = null;

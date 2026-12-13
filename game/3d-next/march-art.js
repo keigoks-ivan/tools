@@ -25,7 +25,8 @@
  * Base atlases painted by game/scripts/march-art/paint_atlas.py. Shared 512² stone colour,
  * packed normal/roughness and wood grain maps: assets/march/SURFACE-CREDITS.md.
  */
-import { LAYOUT, heightAt as layoutHeightAt, toWorld } from './march.js';
+import { createChapterSky } from './chapter-sky.js?v=20261213c';
+import { LAYOUT, heightAt as layoutHeightAt, toWorld } from './march.js?v=20261213a';
 
 const VERSION = '20260925b';
 const SURFACE_VERSION = '20261002bg8';
@@ -35,8 +36,8 @@ const TAU = Math.PI * 2;
 const LM = { minX: -32, maxX: 32, minZ: -116, maxZ: 20, ppm: 8, scale: 3 };
 
 // Ambient / moon for the vertex bake (linear multipliers on the painted albedo).
-const AMB_SKY = [0.46, 0.48, 0.78];
-const AMB_GROUND = [0.2, 0.18, 0.28];
+const AMB_SKY = [0.31, 0.31, 0.74];
+const AMB_GROUND = [0.09, 0.065, 0.19];
 const MOON = { dir: normalize3([-0.45, 0.8, 0.4]), color: [0.32, 0.3, 0.46] };
 
 const WARM = [1.0, 0.62, 0.3];
@@ -77,6 +78,39 @@ export async function createMarchArt(THREE, scene, layout = LAYOUT, options = {}
   skyTexture.anisotropy = 1;
   const textures = [propsTexture, stoneTexture, skyTexture, stoneColour, stoneSurface, woodGrain];
   for (const texture of [stoneColour, stoneSurface, woodGrain]) texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  // Typeset the shop plaques once, in their existing atlas slots, so the market
+  // shares its lettering with the UI without another texture or draw call.
+  const signs = globalThis.document?.createElement('canvas');
+  const ink = signs?.getContext('2d');
+  if (ink) {
+    [signs.width, signs.height] = atlasInfo.size;
+    ink.drawImage(propsTexture.image, 0, 0);
+    const names = ['春風茶樓', '玉露香舖', '桂花糕坊', '有間客棧', '千燈酒家', '錦繡布莊', '月下夜市', '桂花湯圓', '杏花春釀'];
+    names.forEach((name, i) => {
+      const vertical = i < 6;
+      const [x, y, w, h] = atlasInfo.rects[vertical ? 'sign' + i : 'board' + (i - 6)];
+      const paper = i === 7 || i === 2;
+      const gold = paper ? '#8f271b' : '#ffc76e';
+      const wash = ink.createLinearGradient(x, y, x + w, y + h);
+      const edge = paper ? '#ffae58' : ['#521923', '#143136', '#37192e'][i % 3];
+      wash.addColorStop(0, edge); wash.addColorStop(.45, paper ? '#ffe4a9' : '#170e19'); wash.addColorStop(1, edge);
+      ink.fillStyle = wash; ink.fillRect(x, y, w, h);
+      ink.strokeStyle = gold;
+      for (const margin of [6, 14]) {
+        ink.lineWidth = margin === 6 ? 4 : 2;
+        ink.strokeRect(x + margin, y + margin, w - margin * 2, h - margin * 2);
+      }
+      ink.fillStyle = paper ? '#831627' : '#ffe499';
+      ink.textAlign = 'center'; ink.textBaseline = 'middle';
+      ink.font = 'bold 88px "Kaiti TC", KaiTi, "Songti TC", serif';
+      Array.from(name).forEach((glyph, k) => {
+        const offset = (k - 1.5) * 111;
+        ink.fillText(glyph, x + w / 2 + (vertical ? 0 : offset), y + h / 2 + (vertical ? offset : 0));
+      });
+    });
+    propsTexture.image = signs;
+    propsTexture.needsUpdate = true;
+  }
   const ATLAS = atlasInfo.size[0];
   /** UV rect of a named atlas region; optional sub-rect in region fractions (top-left origin). */
   function region(name, fx0 = 0, fy0 = 0, fx1 = 1, fy1 = 1) {
@@ -242,18 +276,30 @@ export async function createMarchArt(THREE, scene, layout = LAYOUT, options = {}
 
   // ------------------------------------------------------------------ reusable props
   const PAPER = ['lantern0', 'lantern1', 'lantern2', 'lantern3'];
-  const LANTERN_GLOW = [[1.3, 0.55, 0.3], [1.3, 0.8, 0.4], [1.2, 1.0, 0.75], [1.2, 0.5, 0.9]];
+  const PAPER_COLOURS = [[1.6, 0.32, 0.07], [1.5, 0.8, 0.22], [1.35, 1.13, 0.85], [1.5, 0.45, 0.74]];
+  const LANTERN_GLOW = [[1.5, 0.23, 0.04], [1.5, 0.48, 0.08], [1.4, 0.81, 0.36], [1.2, 0.29, 0.66]];
   function paperLantern(x, y, z, radius = 0.26, kind = Math.floor(rand() * 4), o = {}) {
     const b = B('props', z);
     const h = radius * 2.1;
-    const prof = [];
-    for (let i = 0; i <= 6; i++) { const t = i / 6; prof.push([0.25 * radius + Math.sin(t * Math.PI) * radius * 0.8, -h / 2 + t * h]); }
-    lathe(b, F(x, y, z, rand() * TAU), prof, 8, region(PAPER[kind]), { emit: 1, tint: [1.05, 1.05, 1.05], vByY: true });
+    // Keep full curvature for the big votives, fewer rings on the small street lamps.
+    const prof = [], bands = radius <= .24 ? 4 : 6;
+    for (let i = 0; i <= bands; i++) { const t = i / bands; prof.push([0.25 * radius + Math.sin(t * Math.PI) * radius * 0.8, -h / 2 + t * h]); }
+    // Sample the ribbed margin, avoiding characters stretched around a full revolution.
+    // Warm the centre of the paper and leave the fittings dark.
+    const first = b.count;
+    lathe(b, F(x, y, z, rand() * TAU), prof, radius <= .2 ? 6 : 8, region(PAPER[kind], 0.014, 0.055, 0.15, 0.945), { emit: 1, vByY: true });
+    for (let i = first; i < b.count; i++) {
+      const hot = Math.cos((b.pos[i * 3 + 1] - y) * Math.PI / h);
+      const colour = PAPER_COLOURS[kind];
+      b.tint[i * 3] = colour[0] * (1.2 + hot);
+      b.tint[i * 3 + 1] = colour[1] * (0.7 + hot * hot * 3.2);
+      b.tint[i * 3 + 2] = colour[2] * (0.5 + hot * hot * 4.5);
+    }
     box(b, F(x, y + h / 2, z), radius * 0.6, 0.06, radius * 0.6, { uv: region('sw_black') });
     box(b, F(x, y - h / 2 - 0.06, z), radius * 0.5, 0.06, radius * 0.5, { uv: region('sw_black') });
-    if (o.tassel !== false) box(b, F(x, y - h / 2 - 0.26, z), 0.03, 0.2, 0.03, { uv: region('sw_black'), tint: [3, 0.4, 0.3] });
+    if (o.tassel !== false) box(b, F(x, y - h / 2 - 0.26, z), 0.045, 0.2, 0.045, { uv: region('sw_white'), tint: [0.82, 0.08, 0.03], emit: 0.7 });
     const gc = LANTERN_GLOW[kind];
-    glow(x, y, z, radius * (o.glowScale ?? 6), gc.map(v => v * 0.55));
+    glow(x, y, z, radius * (o.glowScale ?? 6) * 1.55, gc.map(v => v * 0.74));
     if (o.light !== false) light(x, y, z, gc.map(v => v / 1.3), o.intensity ?? 0.9, o.radius ?? 5.5, { refl: o.refl ?? 0.7 });
   }
   function cable(p0, p1, sag, z, o = {}) {
@@ -277,7 +323,7 @@ export async function createMarchArt(THREE, scene, layout = LAYOUT, options = {}
     for (let i = 1; i <= count; i++) {
       const p = at(i / (count + 1));
       box(B('props', z), F(p[0], p[1] - 0.2, p[2]), 0.02, 0.2, 0.02, { uv: region('sw_cable') });
-      paperLantern(p[0], p[1] - 0.42, p[2], o.radius ?? 0.22, o.kind ?? Math.floor(rand() * 4), { light: i % 2 === 1, intensity: 0.9, radius: 8.5, glowScale: 5.5, refl: 0.45 });
+      paperLantern(p[0], p[1] - 0.42, p[2], o.radius ?? 0.24, o.kind ?? (i % 3 ? 0 : 1), { intensity: 0.72, radius: 7.4, glowScale: 5.5, refl: 0.85 });
     }
   }
   /** Hanok roof: ridge along local x, slopes down to ±z, upturned eave corners. */
@@ -486,6 +532,37 @@ export async function createMarchArt(THREE, scene, layout = LAYOUT, options = {}
     shadow(new THREE.Vector3(0, 0, 0.35).applyMatrix4(m).x, new THREE.Vector3(0, 0, 0.35).applyMatrix4(m).z, width * 0.55, 0.45, 0.5, -Math.atan2(m.elements[8], m.elements[10]), 0.6);
     return { top, foot };
   }
+  // Lantern galleries with four swept roof planes. Successive storeys step
+  // inwards so their silhouette remains distinct against the city lights.
+  function pavilion(x, z, half, levels, base, angle) {
+    const b = B('props', z), stone = region('stone'), wood = region('lacquer');
+    const foot = F(x, 0, z, angle), h = 2.65;
+    box(b, foot, half * 1.7, base, half * 1.7, { uv: stone, tint: [.6, .5, .8], ao: .5 });
+    const cap = region('roof'), edge = region('eave'), lattice = region('upper_hanok', 0, .51, 1, 1);
+    for (let level = 0; level < levels; level++) {
+      const r = half * (1 - .42 * level / levels), over = r + .8;
+      const m = child(foot, 0, base + h * level, 0);
+      box(b, m, 1.4 * r, 1.89, 1.4 * r, { uv: lattice, tint: [2.2, 1.6, 1.0], emit: .88 });
+      box(b, child(m, 0, 1.8, 0), r * 1.6, .35, r * 1.6, { uv: wood });
+      for (let side = 0; side < 4; side++) {
+        const face = child(m, 0, 0, 0, side * Math.PI / 2);
+        const tip = level === levels - 1;
+        const inner = tip ? .06 : .58 * r;
+        const top = tip ? 3.9 : h;
+        for (const u of [-1, 0]) {
+          const rim = v => [v * over, 2.04 + .44 * Math.abs(v), over];
+          const a = rim(u), c = rim(u + 1);
+          quad(b, face, [a, c, [(u + 1) * inner, top, inner], [u * inner, top, inner]], cap, { tint: [1.6, 1.4, 2.3] });
+          quad(b, face, [[a[0], a[1] - .23, over], [c[0], c[1] - .23, over], c, a], edge, { emit: .7, tint: [1.6, 1.2, .8] });
+        }
+        const lamp = new THREE.Vector3(over * .89, 1.76, over * .89).applyMatrix4(face);
+        glow(lamp.x, lamp.y, lamp.z, 1.55, [1.0, .35, .08], { flicker: false });
+      }
+    }
+    const y = base + h * levels + 1.2;
+    lathe(b, F(x, y, z), [[.18, 0], [.24, .24], [.09, .45], [.04, 1.65]], 5, region('sw_gold'), { emit: .56 });
+  }
+
   /** Pojangmacha: street cart under an orange tarp tent. Frame origin = cart front edge, +z to the street. */
   function stall(m, o = {}) {
     const z = new THREE.Vector3().setFromMatrixPosition(m).z;
@@ -500,12 +577,35 @@ export async function createMarchArt(THREE, scene, layout = LAYOUT, options = {}
       if (i === 1) box(b, child(m, px, 1.02, -0.45), 0.7, 0.08, 0.45, { uv: region('sw_white'), tint: [0.9, 0.25, 0.18], emit: 0.4 });
       else lathe(b, child(m, px, 1.02, -0.5), [[0.26, 0], [0.28, 0.22], [0.26, 0.24]], 8, metal, { tint: [1.6, 1.5, 1.5] });
     }
+    // Lacquer trays of sweets and a stack of bamboo steamers.
+    const paper = region('sw_paper');
+    for (let i = -1; i <= 1; i++) {
+      lathe(b, child(m, i * .21, 1.1, -.44), [[.09, 0], [.1, .07], [.055, .15], [0, .16]], 5, paper,
+        { tint: i === 0 ? [.52, 1, .35] : [1, .68, .54], emit: .48 });
+    }
+    for (let i = 0; i < 3; i++) {
+      const stack = child(m, hw - .6, 1.26 + .13 * i, -.5);
+      lathe(b, stack, [[.25, 0], [.25, .1], [.26, .12], [i === 2 ? 0 : .25, .13]], 8, paper, { tint: [1.0, .6, .32], emit: .35 });
+    }
+    for (let i = -2; i <= 2; i++) {
+      const m2 = child(m, i * .36, 1.5, -1.32);
+      lathe(b, m2, [[.1, 0], [.165, .2], [.07, .32], [.065, .39]], 5, region('jar'), { emit: .55 });
+    }
+    box(b, child(m, 0, 1.42, -1.33), hw * 1.78, .08, .36, { uv: wood });
     // poles + tarp tent
     const front = 0.35, back = -1.5, yF = 2.95, yB = 3.25;   // valance stays above the gameplay camera
     for (const s of [-1, 1]) for (const [pz, py] of [[front, yF], [back, yB]]) box(b, child(m, s * hw, 0, pz), 0.05, py, 0.05, { uv: metal });
     const tt = o.tarpTint || [1, 1, 1];
     canopy(m, hw + 0.1, yF, yB, front + 0.1, back - 0.05, tarp, tt.map(v => v * 0.85));
-    quad(b, m, [[-hw, 0.95, back], [hw, 0.95, back], [hw, yB, back], [-hw, yB, back]], tarp, { double: true, emit: 0.35, tint: tt.map(v => v * 0.85) });
+    quad(b, m, [[-hw, 0.95, back], [hw, 0.95, back], [hw, yB, back], [-hw, yB, back]], region('upper_hanok'), { double: true, emit: 0.65, tint: [1.15, 0.64, 0.4] });
+    // Framed timber counter and recessed kickboard below the bright row of wares.
+    for (const y of [0.1, 0.82]) box(b, child(m, 0, y, 0.025), 2 * hw - 0.23, 0.06, 0.075, { uv: region('lacquer') });
+    for (let i = -3; i <= 3; i++) box(b, child(m, i * (hw - 0.15) / 3, 0.1, 0.028), 0.035, 0.74, 0.06, { uv: wood });
+    for (const side of [-1, 1]) {
+      const lamp = new THREE.Vector3(side * (hw - 0.22), 2.14, front + 0.09).applyMatrix4(m);
+      paperLantern(lamp.x, lamp.y, lamp.z, 0.23, 0, { intensity: 1.25, radius: 4.2, refl: 1.4 });
+      box(b, child(m, side * (hw - 0.22), 2.35, front + 0.09), 0.022, 0.45, 0.022, { uv: wood });
+    }
     for (const s of [-1, 1]) quad(b, m, [[s * hw, yF - 0.6, front], [s * hw, yB - 0.6, back], [s * hw, yB, back], [s * hw, yF, front]], tarp, { double: true, emit: 0.4, tint: tt });
     // menu board on the valance
     quad(b, m, [[-0.75, yF - 0.38, front + 0.13], [0.75, yF - 0.38, front + 0.13], [0.75, yF - 0.02, front + 0.13], [-0.75, yF - 0.02, front + 0.13]], region(`board${o.board ?? 1}`), { emit: 1 });
@@ -567,7 +667,22 @@ export async function createMarchArt(THREE, scene, layout = LAYOUT, options = {}
   // pojangmacha stalls in front of the shops (outside the combat lane |x| ≤ 7)
   for (const side of [-1, 1]) {
     for (const z of side < 0 ? [-2.5, -11.5, -20.5] : [-6.5, -15.5, -24.5]) {
-      stall(F(side * 7.85, 0.14, z, side < 0 ? Math.PI / 2 : -Math.PI / 2), { board: side < 0 ? 1 : 0, tarpTint: pick([[1, 1, 1], [1, 0.62, 0.62], [0.95, 0.85, 0.8]]) });
+      stall(F(side * 7.85, 0.14, z, side < 0 ? Math.PI / 2 : -Math.PI / 2), { board: side < 0 ? 1 : 2, tarpTint: pick([[0.48, 0.19, 0.32], [0.7, 0.26, 0.35], [0.32, 0.23, 0.6]]) });
+    }
+  }
+  // Perpendicular tea-house signs are legible from the chase camera.
+  for (const side of [-1, 1]) {
+    const b = B('props', -8);
+    for (let i = 0; i < 3; i++) {
+      const x = 7.78 * side, z = -9 * i - (side < 0 ? 9 : 4.5);
+      const panel = F(x, 1.16, z, -side * .26);
+      box(b, panel, .67, 2.45, .12, { uv: region('wood') });
+      const uv = region('sign' + (i + (side < 0 ? 0 : 3)));
+      for (const turn of [0, Math.PI]) quad(b, child(panel, 0, 0, 0, turn),
+        [[-.31, .04, .066], [.31, .04, .066], [.31, 2.41, .066], [-.31, 2.41, .066]], uv, { emit: 1 });
+      box(b, F(x + side * 1.25, 3.89, z), 3.35, .1, .1, { uv: region('lacquer') });
+      box(b, F(x, 3.61, z), .07, .28, .07, { uv: region('sw_cable') });
+      box(b, F(x, 1.03, z), .1, .13, .1, { uv: region('sw_gold') });
     }
   }
   // standing paper lanterns on posts along the curb (warm pools at the lane edges)
@@ -601,7 +716,13 @@ export async function createMarchArt(THREE, scene, layout = LAYOUT, options = {}
     }
   }
   // lantern strings across the street
-  for (let z = 1; z > marketMinZ + 1; z -= 5.5) lanternString(-FRONT + 0.2, FRONT - 0.2, z, 5.1, 0.75, 7, { dz: R(-1.2, 1.2) });
+  for (let z = 1; z > marketMinZ + 1; z -= 7.5) lanternString(-FRONT + 0.2, FRONT - 0.2, z, z < -10 ? 6.35 : 5.5, 1.1, 8, { dz: R(-1.2, 1.2) });
+  for (const side of [-1, 1]) {
+    for (const z of (side < 0 ? [-5, -18.3, -27.6] : [-8.8, -18, -27])) {
+      blossomTree(side * 8.45, z, { y: 0.14, scale: 1.39, cards: 29 });
+      light(side * 7.5, 3.2, z, MAGENTA, 1.45, 5.8, { refl: 0.85 });
+    }
+  }
   // entrance arch behind the start (seen when turning back)
   {
     const zA = market.maxZ + 4.5;
@@ -642,6 +763,21 @@ export async function createMarchArt(THREE, scene, layout = LAYOUT, options = {}
       const flip = sx * sz < 0;
       decal(F(f.x, 0, f.z), flip ? [c[1], c[0], c[3], c[2]] : c, uv, [0.026, 0.011, 0.05], flip ? [uvs[1], uvs[0], uvs[3], uvs[2]] : uvs);
     }
+  }
+  // A two-tier gate marks the threshold of the plaza, above the seal.
+  {
+    const z = marketMinZ - .3, b = B('props', z);
+    for (const side of [-1, 1]) {
+      const x = 7.48 * side;
+      box(b, F(x, 0, z), .55, 5.65, .55, { uv: region('lacquer') });
+      for (const h of [.6, 3.82, 4.53, 5.15]) box(b, F(x, h, z), .62, .15, .62, { uv: region('sw_gold'), emit: .47 });
+      for (const dx of [5.6, 6.42]) paperLantern(side * dx, 3.78, z, .33, 0, { intensity: 1.05, glowScale: 4 });
+    }
+    box(b, F(0, 4.2, z), 17, .46, .54, { uv: region('dancheong'), cells: [2, .46], emit: .52 });
+    roof(F(0, 4.72, z), 8.76, 1.15, .72, { curl: .55 });
+    roof(F(0, 5.64, z), 4.2, 1.28, 1.38, { curl: .74 });
+    box(b, F(0, 4.6, z), 6.1, 1.12, 1.25, { uv: region('upper_hanok', 0, .51, 1, 1), emit: 1 });
+    box(b, F(0, 3.95, z + 1.21), 3.95, 1.04, .22, { faces: { pz: region('board0'), nz: region('wood'), py: region('wood'), ny: region('wood') }, emit: 1 });
   }
   // low ring wall / planters with the market and stairs openings
   {
@@ -964,12 +1100,35 @@ export async function createMarchArt(THREE, scene, layout = LAYOUT, options = {}
     }
     // portal pedestal steps
     box(B('stone', gz), F(0, TOPY, gz + 0.2), 7.2, 0.25, 2.2, { faces: { py: {}, pz: {}, px: {}, nx: {} } });
+    // Gilt collars and hanging votives light each side of the soul gate.
+    for (const side of [-1, 1]) {
+      for (const radius of [inner, outer]) {
+        const r = radius === inner ? .56 : .42, base = radius === inner ? 1.1 : .8;
+        for (const offset of [.03, .34, 4.55]) {
+          lathe(gb, F(side * radius, TOPY + base + offset, gz), [[r, 0], [r, .095]], 12, region('sw_gold'), { emit: .56 });
+        }
+      }
+      for (let i = 0; i < 3; i++) {
+        const x = side * (outer + .74), y = TOPY + 4.8 - .85 * i;
+        paperLantern(x, y, gz, .33, i === 1 ? 1 : 0, { light: i === 1, radius: 8, intensity: 1.5 });
+      }
+      box(gb, F(side * (outer + .74), TOPY + 3.1, gz), .04, 3.26, .04, { uv: region('wood') });
+    }
     // violet trim lines on the pillars facing the platform
     for (const s of [-1, 1]) glow(s * inner, (TOPY + lintel) / 2, gz + 0.9, 1.1, [0.25, 0.1, 0.45], { height: lintel - TOPY, flicker: false });
     light(0, G.portalY, gz + 1.5, VIOLET, 2.4, 22, { refl: 1.2, pool: 1.3 });
     for (const s of [-1, 1]) blossomTree(s * 13, gz - 1.5, { scale: 1.35, y: 0 });
   }
 
+  // Near towers break up the silhouette of the far city. Their open centre
+  // keeps the shrine gate and the objective visible from the whole approach.
+  for (const side of [-1, 1]) {
+    pavilion(side * 15, -116, 4, 3, 2.1, -side * .31);
+    pavilion(side * 25, -104, 3.8, 4, 3, -side * .82);
+    pavilion(side * 14.2, -50.6, 3.3, 4, .6, -side * .42);
+    pavilion(side * 13.2, -87.8, 3.15, 3, 1.5, -side * .29);
+    pavilion(side * 37, -128, 6, 5, 3, side * .1);
+  }
   // ================================================================== distant city blocks (skyline depth)
   {
     const blocks = [];
@@ -984,7 +1143,7 @@ export async function createMarchArt(THREE, scene, layout = LAYOUT, options = {}
     for (const [x, z] of blocks) {
       const w = R(10, 18), d = R(10, 18), h = R(10, 30);
       const b = B('props', FAR);
-      box(b, F(x, 0, z, R(-0.2, 0.2)), w, h, d, { uv: region('tower'), cells: [6, 12], emit: 0.75, tint: [1.1, 1.05, 1.2], faces: { pz: region('tower'), nz: region('tower'), px: region('tower'), nx: region('tower'), py: region('sw_black') } });
+      box(b, F(x, 0, z, R(-0.2, 0.2)), w, h, d, { uv: region('tower'), emit: 0.75, tint: [1.1, 1.05, 1.2], faces: { pz: region('tower'), nz: region('tower'), px: region('tower'), nx: region('tower'), py: region('sw_black') } });
       if (rand() < 0.25) glow(x, h + 0.8, z, 2.2, [1.2, 0.25, 0.3], { flicker: false, far: true });
     }
   }
@@ -1064,7 +1223,7 @@ export async function createMarchArt(THREE, scene, layout = LAYOUT, options = {}
   const EM_DIV = 2;   // emitter map at half resolution
   const emW = Math.round(lmW / EM_DIV), emH = Math.round(lmH / EM_DIV);
   const lmF = new Float32Array(lmW * lmH * 3), emF = new Float32Array(emW * emH * 3);
-  for (let i = 0; i < lmW * lmH; i++) { lmF[i * 3] = 0.4; lmF[i * 3 + 1] = 0.42; lmF[i * 3 + 2] = 0.66; }
+  for (let i = 0; i < lmW * lmH; i++) { lmF[i * 3] = 0.13; lmF[i * 3 + 1] = 0.16; lmF[i * 3 + 2] = 0.42; }
   const toLx = x => (x - LM.minX) * LM.ppm, toLz = z => (z - LM.minZ) * LM.ppm;
   /** Adds an elliptical falloff (radii in px, rotation rot) to a float RGB buffer. */
   function splat(buf, w, h, cx, cz, rx, rz, rot, color, profile) {
@@ -1090,7 +1249,7 @@ export async function createMarchArt(THREE, scene, layout = LAYOUT, options = {}
     if (k > 0.01) splat(lmF, lmW, lmH, toLx(L.x), toLz(L.z), rr, rr, 0, L.c.map(v => v * k), poolProfile);
     if (L.refl > 0) {
       const e = L.refl * Math.min(1.4, L.i) * 150 / 255;
-      splat(emF, emW, emH, toLx(L.x) / EM_DIV, toLz(L.z) / EM_DIV, 0.42 * LM.ppm / EM_DIV, 1.9 * LM.ppm / EM_DIV, 0, L.c.map(v => v * e), emitProfile);
+      splat(emF, emW, emH, toLx(L.x) / EM_DIV, toLz(L.z) / EM_DIV, 0.67 * LM.ppm / EM_DIV, 2.1 * LM.ppm / EM_DIV, 0, L.c.map(v => v * e), emitProfile);
     }
   }
   for (const sh of shadows) {   // contact shadows multiply the light
@@ -1170,7 +1329,7 @@ export async function createMarchArt(THREE, scene, layout = LAYOUT, options = {}
         vec3 col;
         if (up) {
           // Two small shared maps provide relief and dry/wet variation without extra geometry.
-          vec2 surfaceUv = vec2(vWorld.x, -vWorld.z) / 4.0;
+          vec2 surfaceUv = vec2(vWorld.x, -vWorld.z) / 6.0;
           albedo = texture2D(stoneColour, surfaceUv).rgb;
           vec4 surface = texture2D(stoneSurface, surfaceUv);
           vec3 relief = normalize(vec3((surface.r - 0.5) * 1.1, max(0.2, surface.b * 2.0 - 1.0), -(surface.g - 0.5) * 1.1));
@@ -1184,19 +1343,21 @@ export async function createMarchArt(THREE, scene, layout = LAYOUT, options = {}
           // mirror of a light at height h shows up dist * h / eye beyond the shaded point
           float reach = dist / eye;
           vec3 refl = vec3(0.0);
-          // taps spread along the ray: glossy streaks rather than mirror dots
-          // taps spread along the ray (slightly blurrier mips further out): glossy streaks
-          float lodBase = clamp(log2(max(reach, 0.25)) * 0.6, 0.0, 1.6);
+          // The lanterns sit at two heights. Break both reflections across stone edges.
+          vec2 ripple = relief.xz * min(4.0, 1.5 + reach);
+          float lodBase = clamp(log2(max(reach, 0.25)) * 0.45, 0.0, 1.35);
           for (int k = 0; k < 5; k++) {
-            float t = 1.25 + float(k) * 0.38;
-            refl += textureLod(emitMap, (vWorld.xz + dir * reach * t - lmRect.xy) * lmRect.zw, lodBase + float(k) * 0.12).rgb * (1.1 - float(k) * 0.12);
+            float t = 1.42 + float(k) * 0.69;
+            refl += textureLod(emitMap, lmuv + (dir * reach * t + ripple) * lmRect.zw, lodBase + float(k) * 0.08).rgb;
           }
-          float wet = tex.a * wetness * (1.0 - surface.a * 0.35);
-          float cosV = clamp(eye / max(length(toFrag), 1e-3), 0.0, 1.0);
-          float fres = pow(1.0 - cosV, 4.0);
           float macro = texture2D(map, vec2(fract(vWorld.x * 0.037), 0.5 + 0.5 * fract(vWorld.z * 0.053))).a;
-          refl *= reflGain;
-          col = albedo * light * microLight * (0.62 + 0.28 * macro) + refl * (0.4 + refl * 0.6) * wet * (0.35 + 0.9 * fres) + wet * fres * vec3(0.03, 0.028, 0.07);
+          float wet = wetness * (0.35 + 0.65 * smoothstep(0.12, 0.78, tex.a + macro * 0.45)) * (1.0 - 0.8 * smoothstep(0.55, 0.94, surface.a));
+          float cosV = clamp(eye / max(length(toFrag), 1e-3), 0.0, 1.0);
+          float fres = (1.0 - cosV) * (1.0 - cosV);
+          float streak = max(0.0, dot(dir, normalize(vec2(-0.14,-1.0))) - abs(relief.x) * 0.8);
+          vec3 sky = vec3(0.035, 0.035, 0.115) + vec3(0.24, 0.17, 0.56) * pow(streak, 32.0);
+          vec3 base = albedo * vec3(0.53, 0.61, 0.93) * min(light, vec3(1.25)) * microLight;
+          col = base * (0.57 - 0.27 * wet) + wet * (refl * reflGain * (0.33 + 0.38 * fres) + sky * fres);
         } else {
           col = albedo * vColor * (0.85 + 0.3 * tex.a);
         }
@@ -1275,56 +1436,55 @@ export async function createMarchArt(THREE, scene, layout = LAYOUT, options = {}
 
   timing.meshes = performance.now();
   // ================================================================== sky (camera-centred, unfogged)
-  const skyMaterial = new THREE.ShaderMaterial({
-    name: 'march-sky', depthWrite: false, depthTest: true, side: THREE.BackSide, fog: false,
-    uniforms: { map: { value: skyTexture }, glowMap: { value: propsTexture } },
+  const sky = createChapterSky(THREE, 'night', skyTexture, glowMaterial.uniforms.time);
+  geometries.push(sky.geometry); materials.push(sky.material);
+  root.add(sky);
+
+  // The sky is hidden with the night set. Recycle one field of drifting petals
+  // around the camera, keeping world-space parallax when the player turns.
+  const seeds = new Float32Array(420 * 3);
+  for (let i = 0; i < seeds.length; i++) seeds[i] = rand();
+  const petalGeometry = new THREE.BufferGeometry();
+  petalGeometry.setAttribute('position', new THREE.BufferAttribute(seeds, 3));
+  const petalMaterial = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, uniforms: { time: glowMaterial.uniforms.time },
     vertexShader: /* glsl */`
-      varying vec3 vDir;
+      uniform float time;
+      varying float turn, fade;
       void main() {
-        vec4 world = modelMatrix * vec4(position, 1.0);
-        vDir = world.xyz - cameraPosition;
-        gl_Position = projectionMatrix * viewMatrix * world;
-        gl_Position.z = gl_Position.w * 0.99999;
+        float phase = position.z * 6.283;
+        turn = phase + time * (1.6 + position.y);
+        vec3 volume = vec3(28.0, 8.0, 28.0);
+        vec3 drift = vec3(-0.5 * time + sin(turn * 0.6), -time * (0.44 + position.x * 0.32), cos(phase + time * 0.7));
+        vec3 p = mod(position * volume + drift - cameraPosition, volume) - 0.5 * volume;
+        vec4 mv = viewMatrix * vec4(p + cameraPosition, 1.0);
+        fade = smoothstep(0.85, 3.0, -mv.z) * (1.0 - smoothstep(8.0, 14.0, length(p)));
+        gl_Position = projectionMatrix * mv;
+        gl_PointSize = clamp((36.0 + position.x * 34.0) / max(1.0, -mv.z), 1.5, 21.0);
       }`,
     fragmentShader: /* glsl */`
-      uniform sampler2D map;
-      varying vec3 vDir;
+      varying float turn, fade;
       void main() {
-        vec3 d = normalize(vDir);
-        float elev = asin(clamp(d.y, -1.0, 1.0));
-        float az = atan(d.x, -d.z);
-        float u = az / 3.14159265 * 1.0 + 0.5;          // mirrored repeat: two copies around the horizon
-        float lo = -0.035, hi = 0.36;
-        float v = (elev - lo) / (hi - lo);
-        vec3 band = texture2D(map, vec2(u, clamp(v, 0.002, 0.998))).rgb;
-        vec3 zenith = vec3(0.012, 0.012, 0.035);
-        vec3 top = texture2D(map, vec2(u, 0.995)).rgb;
-        vec3 col = v > 1.0 ? mix(top, zenith, smoothstep(0.0, 0.8, v - 1.0)) : band;
-        col = v < 0.0 ? mix(band, vec3(0.02, 0.02, 0.05), smoothstep(0.0, 0.3, -v)) : col;
-        // moon
-        vec3 moonDir = normalize(vec3(0.35, 0.42, -0.84));
-        float m = dot(d, moonDir);
-        col += vec3(0.9, 0.88, 1.0) * smoothstep(0.99955, 0.9997, m) + vec3(0.12, 0.1, 0.2) * pow(max(m, 0.0), 200.0);
-        gl_FragColor = vec4(col * vec3(0.72, 0.7, 0.8), 1.0);
-        #include <colorspace_fragment>
+        vec2 q = gl_PointCoord * 2.0 - 1.0;
+        vec2 p = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * q;
+        p.y = (p.y - 0.23 * p.x * p.x) / (0.25 + 0.32 * abs(sin(turn * 1.3)));
+        float opacity = (1.0 - smoothstep(0.45, 1.0, dot(p,p))) * fade;
+        gl_FragColor = vec4(mix(vec3(0.9,0.44,0.76), vec3(1.0,0.87,0.96), 0.5 + 0.5 * p.x), opacity);
       }`,
   });
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(80, 32, 16), skyMaterial);
-  sky.name = 'march-sky';
-  sky.frustumCulled = false;
-  sky.renderOrder = -10;
-  sky.onBeforeRender = (renderer, scene2, camera) => { sky.position.copy(camera.position); sky.updateMatrixWorld(); };
-  geometries.push(sky.geometry); materials.push(skyMaterial);
-  root.add(sky);
+  const petals = new THREE.Points(petalGeometry, petalMaterial);
+  petals.frustumCulled = false;
+  sky.add(petals);
+  geometries.push(petalGeometry); materials.push(petalMaterial);
 
   // ================================================================== portal (animated)
   const portalMaterial = new THREE.ShaderMaterial({
     name: 'march-portal', transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation,
-    uniforms: { map: { value: propsTexture }, time: { value: 0 }, swirl: { value: rectVec(region('swirl')) }, runes: { value: rectVec(region('runes')) }, power: { value: 1 } },
+    uniforms: { map: { value: propsTexture }, time: { value: 0 }, swirl: { value: rectVec(region('swirl')) }, runes: { value: rectVec(region('runes')) }, power: { value: 1 }, seal: { value: new THREE.Color(0xad66ff) } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: /* glsl */`
-      uniform sampler2D map; uniform float time; uniform vec4 swirl; uniform vec4 runes; uniform float power;
+      uniform sampler2D map; uniform float time; uniform vec4 swirl; uniform vec4 runes; uniform float power; uniform vec3 seal;
       varying vec2 vUv;
       vec2 rot(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }
       void main() {
@@ -1334,17 +1494,29 @@ export async function createMarchArt(THREE, scene, layout = LAYOUT, options = {}
         vec2 q1 = rot(p, time * 0.35) * 0.5 + 0.5, q2 = rot(p * 0.75, -time * 0.55) * 0.5 + 0.5;
         float s1 = texture2D(map, mix(swirl.xy, swirl.zw, clamp(q1, 0.02, 0.98))).r * step(r, 0.98);
         float s2 = texture2D(map, mix(swirl.xy, swirl.zw, clamp(q2, 0.02, 0.98))).r * step(r, 0.98);
-        float core = 1.0 - smoothstep(0.9, 0.97, r);
-        vec3 col = mix(vec3(0.05, 0.015, 0.12), vec3(0.14, 0.04, 0.3), smoothstep(1.0, 0.0, r)) * core;
-        col += vec3(0.45, 0.2, 0.95) * (s1 * 0.5 + s2 * 0.3) * core;
-        float ring = exp(-pow((r - 0.95) / 0.022, 2.0)) * 1.3 + exp(-pow((r - 0.95) / 0.09, 2.0)) * 0.35;
-        col += vec3(0.7, 0.45, 1.0) * ring;
-        // vertical rune chain
-        if (abs(p.x) < 0.09 && abs(p.y) < 0.85) {
-          float v = fract(p.y * 0.6 + 0.5 + time * 0.03);
-          vec2 ruv = vec2(mix(runes.x, runes.z, v), mix(runes.y, runes.w, p.x / 0.18 + 0.5));
-          col += vec3(0.85, 0.7, 1.0) * texture2D(map, ruv).r * (1.0 - abs(p.y) / 0.85);
+        // Carved radial seal. Separate the moving inner script from its metal
+        // housing, keeping the centre dark enough to read the guardian's pose.
+        float a = atan(p.y, p.x + 0.00001);
+        float core = 1.0 - smoothstep(0.94, 0.995, r);
+        float wake = sqrt(s1 * 0.8 + s2 * 0.55);
+        vec3 ink = mix(vec3(0.014, 0.007, 0.024), seal * 0.12, r);
+        vec3 col = (ink + seal * (0.34 * wake + 0.05 * r)) * core;
+        float orbit = a * 0.15915494 + time * 0.013;
+        float edge = abs(r - 0.926);
+        float etch = min(abs(r - 0.715), abs(r - 0.885));
+        float rim = 0.74 / (1.0 + edge * edge * 2800.0);
+        float filigree = (1.0 - smoothstep(0.002, 0.012, etch)) * 0.58;
+        if (r > 0.725 && r < 0.875) {
+          vec2 ruv = vec2(fract(orbit * 5.0), (r - 0.725) / 0.15);
+          filigree += texture2D(map, mix(runes.xy, runes.zw, ruv)).r * 0.62;
         }
+        float ray = abs(fract(orbit * 16.0) - 0.5);
+        float gem = abs(ray * 0.4 + abs(r - 0.638) * 0.55 - 0.041);
+        float facet = (1.0 - smoothstep(0.001, 0.009, gem)) * 0.48;
+        float crest = abs(r - 0.51 - 0.086 * cos(a * 8.0 - time * 0.35));
+        facet += (1.0 - smoothstep(0.001, 0.009, crest)) * 0.23;
+        col += mix(seal, vec3(1.0), 0.22) * (filigree + facet + rim);
+        col *= 1.0 - smoothstep(0.96, 1.0, r);
         gl_FragColor = vec4(col * power, core);
         #include <colorspace_fragment>
       }`,
@@ -1397,7 +1569,7 @@ export async function createMarchArt(THREE, scene, layout = LAYOUT, options = {}
   geometries.push(barrierGeometry);
   const barrierBase = new THREE.ShaderMaterial({
     name: 'march-barrier', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: true,
-    uniforms: THREE.UniformsUtils.merge([fogUniforms, { map: { value: null }, runes: { value: rectVec(region('runes')) }, time: { value: 0 }, fade: { value: 1 }, width: { value: 14 } }]),
+    uniforms: THREE.UniformsUtils.merge([fogUniforms, { map: { value: null }, runes: { value: rectVec(region('runes')) }, time: { value: 0 }, fade: { value: 1 }, width: { value: 14 }, seal: { value: new THREE.Color(0xad66ff) } }]),
     vertexShader: /* glsl */`
       varying vec2 vUv;
       #include <fog_pars_vertex>
@@ -1405,21 +1577,19 @@ export async function createMarchArt(THREE, scene, layout = LAYOUT, options = {}
         #include <fog_vertex>
       }`,
     fragmentShader: /* glsl */`
-      uniform sampler2D map; uniform vec4 runes; uniform float time; uniform float fade; uniform float width;
+      uniform sampler2D map; uniform vec4 runes; uniform float time; uniform float fade; uniform float width; uniform vec3 seal;
       varying vec2 vUv;
       #include <fog_pars_fragment>
       void main(){
         float x = vUv.x * width, y = vUv.y;
-        vec2 g = vec2(x * 1.6, y * 5.0 + time * 0.25);
-        vec2 cell = abs(fract(g) - 0.5);
-        float grid = smoothstep(0.46, 0.5, max(cell.x, cell.y)) * 0.35;
-        float band = fract(y * 1.0 - time * 0.18);
+        float veil = 0.5 + 0.5 * sin(x * 3.0 + sin(6.0 * x + 2.0 * y + time * 0.8));
+        float band = abs(y - 0.44 - 0.08 * sin(x * 0.8 + time));
         vec2 ruv = vec2(mix(runes.x, runes.z, fract(x / 4.0 + time * 0.05)), mix(runes.y, runes.w, clamp((y - 0.3) / 0.3, 0.0, 1.0)));
         float rune = (y > 0.3 && y < 0.6) ? texture2D(map, ruv).r : 0.0;
-        float edge = pow(1.0 - y, 3.0) * 1.2 + smoothstep(0.02, 0.0, y) * 2.0;
-        float sweep = smoothstep(0.0, 0.08, band) * smoothstep(0.2, 0.08, band) * 0.35;
-        float a = (0.01 + grid * 0.05 + rune * 0.4 + edge * 0.4 + sweep * 0.2) * (1.0 - smoothstep(0.45, 1.0, y) * 0.9);
-        vec3 col = vec3(0.5, 0.22, 1.0) * a * fade;
+        float edge = pow(1.0 - y, 6.0) + (1.0 - smoothstep(0.0, 0.025, y)) * 1.6;
+        float sweep = (1.0 - smoothstep(0.0, 0.022, band)) * 0.12;
+        float a = (0.022 + veil * veil * 0.085 + edge * 0.42 + sweep) * (1.0 - smoothstep(0.05, 0.65 + 0.35 * veil, y));
+        vec3 col = (seal * a + mix(seal, vec3(1.0), 0.4) * rune * 0.42) * fade;
         #ifdef USE_FOG
           #ifdef FOG_EXP2
             float fogFactor = 1.0 - exp(- fogDensity * fogDensity * vFogDepth * vFogDepth);
@@ -1561,10 +1731,54 @@ export async function createMarchArt(THREE, scene, layout = LAYOUT, options = {}
 
   function createBreakables() {
     const list = layout.breakables || [];
+    const brass = region('sw_gold'), iron = region('sw_metal'), timber = region('wood');
+    // Paper seals tie the three silhouettes together. Each detail stays in its type's instance batch.
+    function seals(b, frame, w, d, height, size) {
+      for (let face = 0; face < 4; face++) {
+        const side = child(frame, 0, height, 0, face * TAU / 4);
+        const m = child(side, 0, 0, (face % 2 ? w : d) / 2 + 0.004, 0, 0, 0.09);
+        quad(b, m, [[-size, -2 * size, 0], [size, -2 * size, 0], [size, 2 * size, 0], [-size, 2 * size, 0]], region('talisman'));
+      }
+    }
     const types = {
-      crate: () => { const b = new Builder('props'); box(b, F(0, 0, 0), 0.72, 0.62, 0.62, { uv: region('crate'), ao: 0.55 }); box(b, F(0.03, 0.62, 0, 0.3), 0.55, 0.42, 0.5, { uv: region('crate'), ao: 0.8 }); return b; },
-      jar: () => { const b = new Builder('props'); lathe(b, new THREE.Matrix4(), [[0.2, 0], [0.34, 0.2], [0.4, 0.45], [0.33, 0.72], [0.2, 0.82], [0.22, 0.9]], 12, region('jar'), { ao: 0.55, aoHeight: 0.3, vByY: true }); lathe(b, F(0, 0.9, 0), [[0.24, 0], [0.12, 0.08], [0, 0.1]], 8, region('sw_paper'), { tint: [0.9, 0.3, 0.25] }); return b; },
-      barrel: () => { const b = new Builder('props'); lathe(b, new THREE.Matrix4(), [[0.34, 0], [0.4, 0.45], [0.34, 0.9]], 12, region('barrel'), { ao: 0.55, aoHeight: 0.3, vByY: true, uRepeat: 2 }); lathe(b, F(0, 0.9, 0), [[0.34, 0], [0, 0.01]], 12, region('wood')); return b; },
+      crate: () => {
+        const b = new Builder('props');
+        function chest(m, w, h, d) {
+          box(b, m, w, h, d, { faces: { px: region('crate'), nx: region('crate'), pz: region('crate'), nz: region('crate'), py: timber }, ao: 0.45, tint: [1.35, 1.16, 1.05] });
+          for (const x of [-1, 1]) for (const z of [-1, 1]) {
+            box(b, child(m, x * (w / 2 - 0.027), 0.04, z * (d / 2 - 0.027)), 0.075, h - 0.08, 0.075, { uv: iron, ao: 0.45 });
+          }
+          for (const y of [0.01, h - 0.055]) {
+            box(b, child(m, 0, y, 0), w + 0.03, 0.045, d + 0.03, { uv: region('lacquer'), tint: [1.55, 1.15, 1.08] });
+            box(b, child(m, 0, y + 0.029, 0), w + 0.034, 0.013, d + 0.034, { uv: brass });
+          }
+          seals(b, m, w, d, h * 0.54, h * 0.126);
+        }
+        chest(F(0, 0, 0), 0.72, 0.62, 0.62);
+        chest(F(0.03, 0.62, 0, 0.3), 0.55, 0.42, 0.5);
+        return b;
+      },
+      jar: () => {
+        const b = new Builder('props'), m = F(0, 0, 0);
+        lathe(b, m, [[0.22, 0], [0.25, 0.08], [0.37, 0.29], [0.4, 0.47], [0.38, 0.61], [0.32, 0.72], [0.2, 0.8], [0.2, 0.9]], 16, region('jar'), { ao: 0.32, aoHeight: 0.4, vByY: true, tint: [0.25, 2.9, 11] });
+        lathe(b, m, [[0.384, 0.61], [0.327, 0.72]], 16, region('dancheong'));
+        lathe(b, m, [[0.256, 0.07], [0.26, 0.09]], 16, brass);
+        lathe(b, m, [[0.27, 0.78], [0.206, 0.844], [0.235, 0.91], [0.13, 0.96], [0, 0.99]], 12, region('lacquer'), { tint: [2.6, 1.4, 1.2] });
+        lathe(b, m, [[0.217, 0.832], [0.224, 0.85], [0.22, 0.864]], 12, brass);
+        seals(b, m, 0.8, 0.8, 0.46, 0.071);
+        return b;
+      },
+      barrel: () => {
+        const b = new Builder('props'), m = F(0, 0, 0);
+        lathe(b, m, [[0.34, 0], [0.38, 0.2], [0.4, 0.45], [0.38, 0.7], [0.34, 0.9]], 12, region('barrel'), { ao: 0.42, aoHeight: 0.45, vByY: true, tint: [1.7, 1.45, 1.25] });
+        for (const [y, r] of [[0.08, 0.37], [0.36, 0.41], [0.49, 0.41], [0.76, 0.37]]) {
+          lathe(b, m, [[r, y], [r + 0.007, y + 0.045], [r - 0.018, y + 0.063]], 12, iron, { tint: [2.2, 1.85, 1.4] });
+        }
+        lathe(b, m, [[0.355, 0.865], [0.355, 0.905], [0.32, 0.905]], 12, brass);
+        lathe(b, m, [[0.32, 0.905], [0, 0.905]], 12, timber, { tint: [1.6, 1.4, 1.2] });
+        seals(b, m, 0.834, 0.834, 0.45, 0.08);
+        return b;
+      },
     };
     const byType = {};
     for (const [type, make] of Object.entries(types)) {
@@ -1573,9 +1787,15 @@ export async function createMarchArt(THREE, scene, layout = LAYOUT, options = {}
       const b = make();
       const color = new Float32Array(b.count * 3);
       for (let i = 0; i < b.count; i++) {
-        const ny = b.nrm[i * 3 + 1];
-        const l = 0.55 + 0.35 * (ny * 0.5 + 0.5);
-        for (let c = 0; c < 3; c++) color[i * 3 + c] = b.tint[i * 3 + c] * b.fx[i * 2 + 1] * (l + (c === 0 ? 0.25 : c === 1 ? 0.14 : 0.05));
+        // Bake a warm key and cool edge into the existing vertex colours, including a narrow glaze on ceramic.
+        const nx = b.nrm[i * 3], ny = b.nrm[i * 3 + 1], nz = b.nrm[i * 3 + 2];
+        const key = Math.max(0, 0.56 * nx + 0.66 * ny + 0.5 * nz);
+        const rim = Math.max(0, -0.76 * nx + 0.55 * ny - 0.35 * nz);
+        const shine = type === 'jar' ? 2.4 * Math.pow(Math.max(0, 0.4 * nx + 0.27 * ny + 0.875 * nz), 20) : 0;
+        for (let c = 0; c < 3; c++) {
+          const light = 0.46 + key * WARM[c] + rim * AMB_SKY[c] + shine;
+          color[i * 3 + c] = b.tint[i * 3 + c] * b.fx[i * 2 + 1] * light;
+        }
       }
       const geometry = new THREE.BufferGeometry();
       geometry.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
@@ -1591,7 +1811,6 @@ export async function createMarchArt(THREE, scene, layout = LAYOUT, options = {}
         m.compose(new THREE.Vector3(item.x, heightAt(item.x, item.z), item.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, (item.index * 1.7) % TAU, 0)), new THREE.Vector3(1, 1, 1));
         mesh.setMatrixAt(k, m);
         item.slot = k;
-        shadow(item.x, item.z, 0.6, 0.6, 0.45);
       });
       mesh.instanceMatrix.needsUpdate = true;
       mesh.computeBoundingSphere();
@@ -2060,6 +2279,10 @@ export async function createMarchArt(THREE, scene, layout = LAYOUT, options = {}
     update,
     constrainCamera,
     breakables,
+    setSealColour(colour) {
+      portalMaterial.uniforms.seal.value.setHex(colour);
+      for (const barrier of barriers) barrier.material.uniforms.seal.value.setHex(colour);
+    },
     /** Optional: forward director events ('pickup' / 'pickupLost') for exact collect vs expire animations. */
     onPickupEvent: event => pickupFx.onEvent(event),
     stats,
@@ -2112,6 +2335,7 @@ export function createMarchWorld(THREE, scene, layout = LAYOUT, options = {}) {
       return position;
     },
     breakables,
+    setSealColour: colour => art?.setSealColour(colour),
     onPickupEvent: event => art?.onPickupEvent(event),
     stats: () => art?.stats() ?? null,
     dispose() { disposed = true; art?.dispose(); },

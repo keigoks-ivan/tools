@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import * as THREE from 'three';
+import { createBattleLight } from '../3d-next/battle-light.js';
+import { heightAt } from '../3d-next/march.js';
+
+test('swing light follows the local terrain, fades on the combat clock and resets between chapters', () => {
+  const scene = new THREE.Scene();
+  const fx = createBattleLight(THREE, scene, heightAt);
+  const [light, glow] = scene.children;
+  const at = new THREE.Vector3(0, 0, -62);
+  fx.onEvent({ type: 'swing', kind: 'heavy', facing: 0 }, at, 0x88ddff);
+  fx.update(.02);
+  assert.equal(light.color.getHex(), 0x88ddff);
+  assert.ok(glow.visible && light.intensity > 0);
+  const intensity = light.intensity;
+  const p = glow.geometry.attributes.position;
+  for (let i = 0; i < p.count; i++) assert.ok(Math.abs(p.getY(i) - heightAt(p.getX(i), p.getZ(i)) - .034) < 1e-5);
+  fx.update(0);
+  assert.equal(light.intensity, intensity);
+  fx.update(.1);
+  assert.ok(light.intensity < intensity);
+  fx.update(.5);
+  assert.equal(glow.visible, false);
+  fx.onEvent({ type: 'land', plunge: true }, at, 0xffc867);
+  fx.update(.01);
+  assert.ok(light.intensity > intensity);
+  fx.reset();
+  assert.equal(light.intensity, 0);
+  assert.equal(glow.visible, false);
+  assert.equal(scene.children.length, 2);
+});

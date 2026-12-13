@@ -9,10 +9,10 @@
 //
 // shape(u, v) -> [x, y, z] gives the resting cloth in model rest space (u across, v down);
 // the top row (v = 0) is pinned to `pin`. colliders: [[bone, [x, y, z], radius], ...] in rest space.
-export function createClothKit(T, root, { name, pin, shape, cols = 11, rows = 16, colliders = [], materials, hem = [1, 1, 1], iterations = 6 }) {
+export function createClothKit(T, root, { name, pin, shape, cols = 11, rows = 16, colliders = [], bind, rear = true, materials, hem = [1, 1, 1], iterations = 6 }) {
   root.updateMatrixWorld(true);
-  const count = cols * rows, rootWorld = root.matrixWorld.clone();
-  const local = (bone, p) => new T.Vector3(...p).applyMatrix4(rootWorld).applyMatrix4(bone.matrixWorld.clone().invert());
+  const count = cols * rows;
+  const local = (bone, p) => new T.Vector3(...p).applyMatrix4(bind?.get(bone.name) || bone.matrixWorld.clone().invert().multiply(root.matrixWorld));
   const pinBone = root.getObjectByName(pin);
   const rest = [], anchors = [];
   for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
@@ -48,6 +48,8 @@ export function createClothKit(T, root, { name, pin, shape, cols = 11, rows = 16
   root.add(group);
   const v = new T.Vector3(), w = new T.Vector3(), toModel = new T.Matrix4(), pinMatrix = new T.Matrix4();
   const place = new T.Vector3(), lastPlace = new T.Vector3(), velocity = new T.Vector3(), lastVelocity = new T.Vector3(), push = new T.Vector3(), turn = new T.Quaternion();
+  const previousAxis = new T.Vector3(), axis = new T.Vector3(), wind = new Float32Array(rows);
+  const lastMount = new T.Vector3(), mount = new T.Vector3();
   let last = 0, ready = false;
   const read = (array, n, out) => out.set(array[n * 3], array[n * 3 + 1], array[n * 3 + 2]);
   const write = (array, n, p) => { array[n * 3] = p.x; array[n * 3 + 1] = p.y; array[n * 3 + 2] = p.z; };
@@ -58,11 +60,17 @@ export function createClothKit(T, root, { name, pin, shape, cols = 11, rows = 16
   }
   function step(dt) {
     // Gravity plus the inertia of the moving hero (model units are metres).
-    const ax = push.x * dt * dt, ay = (push.y - 9.8) * dt * dt, az = push.z * dt * dt, damping = .98;
+    const ax = push.x * dt * dt, ay = (push.y - 9.8) * dt * dt, az = push.z * dt * dt, damping = .966;
     for (let n = cols; n < count; n++) {
       const i = n * 3;
-      for (let k = 0; k < 3; k++) { const p = now[i + k], speed = (p - old[i + k]) * damping; old[i + k] = p; now[i + k] = p + speed; }
-      now[i] += ax; now[i + 1] += ay; now[i + 2] += az;
+      // A constraint correction after a fast turn is not all fabric velocity.
+      // Bound the carry-over so the next substep cannot whip the hem overhead.
+      for (let k = 0; k < 3; k++) {
+        const p = now[i + k], speed = T.MathUtils.clamp(p - old[i + k], -5*dt, 5*dt);
+        old[i + k] = p; now[i + k] = p + speed*damping;
+      }
+      const breeze = wind[Math.floor(n / cols)] * dt * dt;
+      now[i] += ax + breeze; now[i + 1] += ay; now[i + 2] += az + (rear ? -1 : 1) * Math.abs(breeze) * 0.8;
     }
     for (let it = 0; it < iterations; it++) {
       for (let i = 0; i < cols; i++) { v.copy(anchors[i]).applyMatrix4(pinMatrix); write(now, i, v); }
@@ -95,7 +103,11 @@ export function createClothKit(T, root, { name, pin, shape, cols = 11, rows = 16
     // acceleration it feels when starting, stopping or dashing.
     root.getWorldPosition(place);
     const scale = root.getWorldScale(w).y || 1;
-    if (!ready || place.distanceTo(lastPlace) > 2 * scale) reset();
+    // Pose cuts can carry a panel straight through a collider. Reseat only on
+    // discontinuities in the mounting bone, independent of the camera yaw.
+    axis.set(0, 0, 1).transformDirection(pinMatrix);
+    mount.setFromMatrixPosition(pinMatrix);
+    if (!ready || place.distanceTo(lastPlace) > 2 * scale || axis.dot(previousAxis) < 0.68 || mount.distanceTo(lastMount) > 0.15) reset();
     else if (dt > 0) {
       velocity.subVectors(place, lastPlace).divideScalar(dt * scale);
       root.getWorldQuaternion(turn).invert();
@@ -103,7 +115,13 @@ export function createClothKit(T, root, { name, pin, shape, cols = 11, rows = 16
       if (push.length() > 40) push.setLength(40);
       lastVelocity.copy(velocity);
     }
+    previousAxis.copy(axis); lastMount.copy(mount);
     lastPlace.copy(place);
+    // A travelling crosswind is strongest at the hem. Reuse it for all substeps.
+    for (let j = 1; j < rows; j++) {
+      const fall = j / (rows - 1);
+      wind[j] = fall * (1.38 * Math.sin(t * 2.1 - fall * 2.7) + 0.54 * Math.sin(t * 4.6 - fall * 4.9));
+    }
     const steps = Math.max(1, Math.ceil(dt * 120));
     for (let i = 0; i < steps; i++) step(dt / steps);
     for (let n = 0; n < count; n++) positions.setXYZ(n, now[n * 3], now[n * 3 + 1], now[n * 3 + 2]);

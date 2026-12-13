@@ -316,6 +316,27 @@ test('天刃 event storm allocates nothing on a second run: materials/geometries
 // Enemy occlusion (dither-fade between camera and hero during any musou; not just the long-form finale).
 // ---------------------------------------------------------------------------------------------
 
+test('the special close-up fades blockers on the side facing the new camera', () => {
+  const { fx, camera, target } = makeFx();
+  const front = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial());
+  front.position.set(-.7, 0, -1.45);
+  const back = front.clone();
+  back.position.multiplyScalar(-1);
+  const enemies = new Map([[1, { root: front }], [2, { root: back }]]);
+  const original = front.material;
+  fx.onEvent({ type: 'musouStart', facing: -Math.PI / 2, duration: 3 }, at, target);
+  for (let i = 0; i < 12; i++) {
+    fx.update(1 / 60, 1 / 60, { heroAction: 'special', enemies });
+    fx.cameraPre(camera);
+    fx.cameraPost(camera);
+  }
+  assert.equal(fx.debugMusou().cut, 'cut1');
+  assert.equal(front.material.alphaHash, true);
+  assert.equal(back.material, original);
+  assert.equal(camera.position.z, 4);
+  fx.dispose();
+});
+
 test('enemy occlusion: dither-fades an enemy between the camera and the hero during a musou, restores after', () => {
   const { fx, scene, target } = makeFx('desktop');
   const enemy = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.6, 0.5), new THREE.MeshStandardMaterial({ color: 0x664488 }));
@@ -456,5 +477,46 @@ test('clearing the theme restores the violet 天刃 colours', () => {
   fx.setTheme(null); runLongMusou(fx, camera, target); const again = blast();
   assert.ok(amber[0] > amber[2] && violet[2] > violet[0], `blast colours ${amber} / ${violet}`);
   assert.deepEqual(again, violet);
+  fx.dispose();
+});
+
+test('each hero has a distinct tracking shot, matching light and a reversible camera cut', () => {
+  const { fx, camera } = makeFx();
+  const positions = new Set();
+  const original = camera.position.clone();
+  for (const id of ['azure', 'amber', 'jade', 'violet']) {
+    fx.reset();
+    fx.setTheme(HEROES[id].musouTheme, id);
+    const uniforms = name => fx.objects.find(o => o?.name === name).material.uniforms;
+    const tint = HEROES[id].musouTheme?.wisp || [1.2, .75, 2.2];
+    assert.deepEqual(uniforms('combat-fx-shockwave').uColor.value.toArray(), tint);
+    fx.onEvent({ type: 'special', flurry: true, duration: 3 }, at);
+    fx.onEvent({ type: 'musouStart', flurry: true, duration: 3, facing: 0, timeScale: [[0, 1]] }, at);
+    for (let i = 0; i < 75; i++) fx.update(STEP, STEP, { heroAction: 'special' });
+    fx.cameraPre(camera);
+    assert.equal(fx.debugMusou().cut, 'cut2');
+    positions.add(camera.position.toArray().map(v => v.toFixed(1)).join());
+    fx.cameraPost(camera);
+    assert.ok(camera.position.distanceTo(original) < 1e-8);
+  }
+  assert.equal(positions.size, 4);
+  fx.dispose();
+});
+
+test('regular crowd fades restore after a blocker leaves, even during its death clip', () => {
+  const { fx, target } = makeFx();
+  const before = target.material;
+  target.position.set(0, 0, 1.75);
+  const grunt = { root: target, role: 'grunt' };
+  const enemies = new Map([[1, grunt]]);
+  const tick = (crowdView, corpses) => fx.update(STEP, STEP, { heroAction: 'idle', enemies, crowdView, corpses });
+  for (let i = 0; i < 18; i++) tick(1);
+  assert.notEqual(target.material, before);
+  assert.ok(target.material.opacity > .5);
+  enemies.clear();
+  tick(1, [grunt]);
+  assert.notEqual(target.material, before);
+  tick(0, []);
+  assert.equal(target.material, before);
   fx.dispose();
 });
