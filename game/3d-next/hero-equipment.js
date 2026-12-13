@@ -1,4 +1,4 @@
-import { createHeroArt } from './hero-art.js?v=20261213h';
+import { createHeroArt } from './hero-art.js?v=20261213j';
 
 // Moves a captured arm's hand onto a nearby target with the smallest change: the elbow bends
 // for the new reach, then the whole arm swings by the shortest arc. Unlike a full two-bone
@@ -23,7 +23,7 @@ function nudgeArm(T, [upper, lower, hand], target, handWorld, scratch) {
 
 // Keep the animated sword's skin weights and vertex order so the existing blade sampler
 // continues to follow it. Visible weapons and clothing are authored in hero-art.js.
-export function createHeroEquipment(THREE, root, sword) {
+export function createHeroEquipment(THREE, root, sword, realistic = false) {
   if (!sword?.isSkinnedMesh) return { ready: Promise.resolve(), apply() {}, update() {}, dispose() {} };
   root.updateMatrixWorld(true);
   const hand = root.getObjectByName('J_Bip_R_Hand');
@@ -42,7 +42,7 @@ export function createHeroEquipment(THREE, root, sword) {
     scratch={v:Array.from({length:6},()=>new THREE.Vector3()),q:Array.from({length:4},()=>new THREE.Quaternion())},offset=new THREE.Vector3();
   const rotation=new THREE.Quaternion();
   let activeId='violet';
-  const art = createHeroArt(THREE, root, sword);
+  const art = createHeroArt(THREE, root, sword, realistic);
   return {
     ready: art.ready,
     update(hero, dt) {

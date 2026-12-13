@@ -16,8 +16,9 @@ header>* ,footer>*{pointer-events:auto}
 header{top:max(4vh,env(safe-area-inset-top))}
 footer{bottom:max(4vh,env(safe-area-inset-bottom))}
 #return{padding:12px 0}
-.focus,.turn,.moods{display:flex;align-items:center;border-block:1px solid #f1c9894d;background:linear-gradient(90deg,transparent,#131020aa 12%,#131020aa 88%,transparent)}
-.focus button,.turn button,.moods button{padding:12px 18px;white-space:nowrap}
+.looks{margin:0 auto 0 3vw}
+.looks,.focus,.turn,.moods{display:flex;align-items:center;border-block:1px solid #f1c9894d;background:linear-gradient(90deg,transparent,#131020aa 12%,#131020aa 88%,transparent)}
+.looks button,.focus button,.turn button,.moods button{padding:12px 18px;white-space:nowrap}
 button[aria-pressed=true]{background:linear-gradient(0deg,#e8b66930,transparent);color:#ffe0a1;box-shadow:0 1px var(--foil)}
 .moods{position:absolute;left:50%;transform:translateX(-50%)}
 #description{top:45%;left:6%;transform:translateY(-50%);text-shadow:0 3px 8px #0b081a;pointer-events:none}
@@ -36,25 +37,28 @@ small{color:#d3c6dc;letter-spacing:.12em}
 #status{left:50%;top:50%;transform:translate(-50%,-50%);color:var(--paper)}
 @media(max-width:1070px){
   small{display:none}.moods{position:static;transform:none}
-  .focus button,.turn button,.moods button{padding:10px 12px;font-size:14px}
+  .looks button,.focus button,.turn button,.moods button{padding:10px 12px;font-size:14px}
 }
 @media(max-height:540px) and (orientation:landscape){
   header{top:2vh}footer{bottom:3vh}#description{left:5%;top:47%}
   #heroes{gap:9px}#heroes i{width:clamp(38px,12vh,54px)}#heroes button{gap:9px}
   button,a,#heroes button{font-size:13px}.index{font-size:12px}
-  .focus button,.turn button,.moods button{padding:9px 13px;font-size:13px}
+  .looks button,.focus button,.turn button,.moods button{padding:9px 13px;font-size:13px}
 }
-@media(orientation:portrait),(max-width:620px){
+@media(orientation:portrait){
   header{top:max(2vh,env(safe-area-inset-top))}
-  #heroes{top:max(10vh,env(safe-area-inset-top) + 48px);transform:none;flex-direction:row;right:auto;left:50%;transform:translateX(-50%);gap:6vw}
+  #heroes{top:max(10vh,2vh + 54px,env(safe-area-inset-top) + 54px);transform:none;flex-direction:row;right:auto;left:50%;transform:translateX(-50%);gap:6vw}
   #heroes button{font-size:0;gap:0}#heroes i{width:clamp(38px,6vh,62px)}
   .halo{left:50%;width:92vw}
-  #description{left:6%;top:70%;transform:none}
+  #description{left:6%;top:auto;bottom:max(18vh,env(safe-area-inset-bottom) + 60px);transform:none}
   #description .index,#description p,small{display:none}
   h1{font-size:clamp(54px,14vw,90px)}
   #style{font-size:14px}
   footer{bottom:max(3vh,env(safe-area-inset-bottom));justify-content:center}
   .turn{position:absolute;right:0;bottom:11vh}
   .moods button{padding:12px min(4vw,24px)}
-  .focus button,.turn button,#return{font-size:13px;padding:10px}
+  .looks{margin:0}
+  .looks button,.focus button,.turn button,#return{font-size:13px;padding:10px}
+  .looks button,.focus button{padding-inline:clamp(4px,5vw - 11px,10px)}
+  #return{padding-inline:0}
 }

@@ -4,7 +4,7 @@ import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { Arena } from '../2d/combat.js?v=20261002j';
 import { heroFor } from './heroes.js?v=20261002w';
 import { Campaign, CHAPTERS, chapterTuning } from './campaign.js?v=20261213a';
-import { createHeroEquipment } from './hero-equipment.js?v=20261213h';
+import { createHeroEquipment } from './hero-equipment.js?v=20261213j';
 import { createHeroMovement, createMotionBlend } from './motion-flow.js?v=20261213d';
 import { createGreatswordClips, createDualBladeClips, createArcherClips } from './hero-motion.js?v=20261213d';
 import { createArrowFx } from './hero-bow.js?v=20261002w';
@@ -291,7 +291,7 @@ export async function createBattle(canvas, { audio = null, assets = null, coop =
     createEquipment: model => createHeroEquipment(THREE, model, model.getObjectByName('Hero_sword')),
     local: () => ({ x: hero.position.x, y: hero.position.y, z: hero.position.z, yaw: hero.rotation.y, lift: heroModel.position.y - heroBaseY, anim: currentName, time: currentAction?.time || 0, scale: currentAction?.getEffectiveTimeScale() || 1, loop: currentAction?.loop !== THREE.LoopOnce, character: heroProfile.id, musou: arena.attack?.flurry ? arena.hero.actionTime : -1 }) }) || null;
   const sword = heroModel.getObjectByName('Hero_sword') || heroModel.getObjectByName('rumi_sword');
-  const equipment = heroChoice === 'vroid' ? createHeroEquipment(THREE, heroModel, sword) : null;
+  const equipment = heroChoice === 'vroid' ? createHeroEquipment(THREE, heroModel, sword, !coop && pageParams.get('look') === 'real') : null;
   await equipment?.ready;
   if (equipment) scene.environment = createHeroEnvironment(THREE, renderer).texture;
   equipment?.apply(heroProfile);

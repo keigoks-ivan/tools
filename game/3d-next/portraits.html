@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title>紫刃夜行｜武者圖鑑</title>
   <link rel="stylesheet" href="../violet-edge/title.css?v=20261213d">
-  <link rel="stylesheet" href="./portraits.css?v=20261213e">
+  <link rel="stylesheet" href="./portraits.css?v=20261213j">
   <script type="importmap">{"imports":{"three":"../lib/three.module.js","three/addons/":"../lib/addons/"}}</script>
 </head>
 <body>
@@ -16,6 +16,9 @@
   <div id="status" role="status">載入模型…</div>
   <header>
     <a href="./?select=1" id="return">‹　返回選角</a>
+    <div class="looks" role="group" aria-label="角色造型">
+      <button data-look="original" aria-pressed="true">原版</button><button data-look="real">寫實</button>
+    </div>
     <div class="focus" role="group" aria-label="鏡頭距離">
       <button data-focus="face" aria-pressed="true">臉部</button><button data-focus="bust">半身</button><button data-focus="full">全身</button>
     </div>
@@ -34,6 +37,6 @@
     </div>
     <small>拖曳旋轉　／　左右鍵換角</small>
   </footer>
-  <script type="module" src="./portraits.js?v=20261213h"></script>
+  <script type="module" src="./portraits.js?v=20261213j"></script>
 </body>
 </html>

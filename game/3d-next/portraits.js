@@ -1,13 +1,14 @@
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { toonVroidHero } from './battle.js?v=20261213h';
-import { createHeroEquipment } from './hero-equipment.js?v=20261213h';
+import { toonVroidHero } from './battle.js?v=20261213j';
+import { createHeroEquipment } from './hero-equipment.js?v=20261213j';
 import { createHeroEnvironment } from './hero-hair.js?v=20261213h';
 import { createGreatswordClips, createArcherClips } from './hero-motion.js?v=20261213d';
 import { HEROES } from './heroes.js?v=20261002w';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
+const realistic = params.get('look') === 'real';
 const profiles = Object.values(HEROES);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const canvas = $('view');
@@ -29,7 +30,7 @@ function change(index) {
   document.body.style.setProperty('--tone', profile.color);
   mark('#heroes button', $('heroes').children[selected]);
   const link = new URL('./?select=1', location.href);
-  for (const key of ['level', 'mute', 'chapter']) if (params.has(key)) link.searchParams.set(key, params.get(key));
+  for (const key of ['level', 'mute', 'chapter', 'debug', 'look']) if (params.has(key)) link.searchParams.set(key, params.get(key));
   link.searchParams.set('character', profile.id);
   $('return').href = link;
   if (equipment) {
@@ -58,6 +59,18 @@ for (const [index, profile] of profiles.entries()) {
   $('heroes').append(button);
 }
 change(selected);
+for (const b of document.querySelectorAll('[data-look]')) {
+  const real = b.dataset.look === 'real';
+  b.setAttribute('aria-pressed', String(real === realistic));
+  b.onclick = () => {
+    if (real === realistic) return;
+    const url = new URL(location.href);
+    url.searchParams.set('character', profiles[selected].id);
+    if (real) url.searchParams.set('look', 'real');
+    else url.searchParams.delete('look');
+    location.replace(url);
+  };
+}
 for (const b of document.querySelectorAll('[data-action]')) {
   b.onclick = () => {
     mark('[data-action]', b);
@@ -115,7 +128,7 @@ async function portrait() {
     jade: createArcherClips(T, model).find(c => c.name === 'jadeIdle'),
   };
   toonVroidHero(model);
-  equipment = createHeroEquipment(T, model, model.getObjectByName('Hero_sword'));
+  equipment = createHeroEquipment(T, model, model.getObjectByName('Hero_sword'), realistic);
   change(selected);
   await equipment.ready;
   const mixer = new T.AnimationMixer(model);

@@ -63,7 +63,7 @@ const assets = createPreloader({
   plan: assetPlan({ hero: vroid ? 'vroid' : 'rumi', march: vroid && params.get('level') !== 'single' }),
   loadEngine: () => loadBattleModule().then(async module => { await module.loadLazyModules(); return module; }),
 });
-const loadBattleModule = () => import('./battle.js?v=20261213h');
+const loadBattleModule = () => import('./battle.js?v=20261213j');
 if (params.has('debug')) window.__assets = assets;   // ?debug：各項下載／步驟的開始與完成時間（__assets.progress.items）
 let audio = null;
 const audioReady = vroid
@@ -226,6 +226,7 @@ for (const link of document.querySelectorAll('.mode-choices a')) {
     if (link.hasAttribute('aria-current')) { event.preventDefault(); return; }
     const url = new URL(link.href);
     url.searchParams.set('character', selectedCharacter);
+    if (params.get('look') === 'real') url.searchParams.set('look', 'real');
     if (fieldMode && link.id === 'portraitLink') url.searchParams.set('level', 'stronghold');
     if (audio?.state().muted ?? params.get('mute') === '1') url.searchParams.set('mute', '1');
     else url.searchParams.delete('mute');

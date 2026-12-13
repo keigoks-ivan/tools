@@ -1,4 +1,6 @@
 import { dressHero, finishDress } from './hero-regalia.js?v=20261213e';
+import { createWarriorHead } from './warrior-head.js?v=20261213j';
+import { createWarriorHair } from './warrior-hair.js?v=20261213j';
 import { createHeroFace } from './hero-face.js?v=20261213h';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createHairKit } from './hero-hair.js?v=20261213h';
@@ -28,7 +30,7 @@ function releaseTexture(url) {
 
 // Authored, bone-mounted geometry in the GLB's bind coordinates (metres, Y up).
 // Each bone/material batch is merged once; selecting another hero reuses its kit.
-export function createHeroArt(T, root, sword) {
+export function createHeroArt(T, root, sword, realistic = false) {
   root.updateMatrixWorld(true);
   const kits = new Map(), originals = new Map(), shortened = new Map();
   const loading = [], textureUrls = [];
@@ -38,7 +40,7 @@ export function createHeroArt(T, root, sword) {
     textureUrls.push(url); loading.push(entry.ready); return entry.texture;
   }
   const atlas = loadTexture('../assets/heroes/atelier/material-atlas-v1.png');
-  const faceSkin = loadTexture('../assets/heroes/atelier/face-skin-v1.png');
+  const faceSkin = loadTexture(realistic ? '../assets/heroes/atelier/warriors-v1.jpg' : '../assets/heroes/atelier/face-skin-v1.png');
   const hairStrands = loadTexture('../assets/heroes/atelier/hair-strands-v1.png');
   for (const texture of [atlas, faceSkin]) if (texture) { texture.colorSpace = T.SRGBColorSpace; texture.flipY = false; texture.anisotropy = 4; }
   if (atlas) atlas.flipY = true;
@@ -114,7 +116,47 @@ export function createHeroArt(T, root, sword) {
     material.customProgramCacheKey = () => key + (boot ? ':boot' : skirt ? ':skirt' : ':leather');
   }
   const oldHairGeometries = new Set(baseMeshes.filter(mesh => /^(Hair|Braid)/.test(mesh.name) || [].concat(mesh.material).some(m => /HairBack|Hair_00/.test(m.name))).map(mesh => mesh.geometry));
+  // The nape and scalp share the body's skin in this GLB. Cut only a local
+  // copy, leaving the neck weights and the source used by other players intact.
+  const replaced = new Set();
+  if (realistic) {
+    const skin = baseMeshes.find(m => m.material.name?.includes('Body_00_SKIN'))?.geometry;
+    if (skin) {
+      const body = skin.clone(), kept = [], pos = body.attributes.position;
+      const index = body.index?.array || Array.from({ length: pos.count }, (_, i) => i);
+      for (let i = 0; i < index.length; i += 3) {
+        const a = index[i], b = index[i+1], c = index[i+2];
+        if (Math.max(pos.getY(a), pos.getY(b), pos.getY(c)) <= 1.494) kept.push(a, b, c);
+      }
+      body.setIndex(kept);
+      // The last complete ring runs from the throat (1.464 m) up to the
+      // nape. Raise it inside the jaw while retaining its original skin weights.
+      const normal = body.attributes.normal, outward = new T.Vector3(), original = new T.Vector3();
+      const shade = new T.Float32BufferAttribute(new Float32Array(pos.count * 3).fill(1), 3);
+      for (let i = 0; i < pos.count; i++) {
+        const y = pos.getY(i);
+        if (y < 1.404 || y > 1.494) continue;
+        const x = pos.getX(i), z = pos.getZ(i) + 0.026;
+        const lift = T.MathUtils.smoothstep(y, 1.445, 1.489);
+        pos.setXYZ(i, x * (1 - 0.12 * lift), y + 0.024 * lift, z * (1 - 0.1 * lift) - 0.026);
+        // The old chin seam had downward-facing normals. Roll them around
+        // the neck and soften the light beneath the new jaw.
+        outward.set(x, -0.006, z * 0.8).normalize();
+        outward.lerp(original.fromBufferAttribute(normal, i), 1 - T.MathUtils.smoothstep(y, 1.446, 1.464)).normalize();
+        normal.setXYZ(i, outward.x, outward.y, outward.z);
+        const shadow = T.MathUtils.smoothstep(y, 1.404, 1.482);
+        shade.setXYZ(i, 1 - 0.71 * shadow, 1 - 0.74 * shadow, 1 - 0.75 * shadow);
+      }
+      body.setAttribute('color', shade);
+      for (const mesh of baseMeshes) if (mesh.geometry === skin) mesh.geometry = body;
+    }
+    for (const mesh of baseMeshes) if (oldHairGeometries.has(mesh.geometry) || mesh.morphTargetDictionary?.Fcl_EYE_Close !== undefined) {
+      mesh.visible = false;
+      replaced.add(mesh);
+    }
+  }
   for (const mesh of baseMeshes) {
+    if (replaced.has(mesh)) continue;
     if (costume.has(mesh.geometry)) {
       const source = mesh.material;
       if (source.side === T.BackSide) { mesh.visible = false; continue; }
@@ -151,7 +193,7 @@ export function createHeroArt(T, root, sword) {
     }
     if ([].concat(mesh.material).some(m => /Body_00_SKIN/.test(m.name))) {
       const source = mesh.material;
-      mesh.material = new T.MeshStandardMaterial({ name: 'Atelier body skin', map: source.map, color: 0xf0d7ce, roughness: 0.82, side: source.side, alphaTest: source.alphaTest });
+      mesh.material = new T.MeshStandardMaterial({ name: 'Atelier body skin', map: source.map, color: realistic ? 0xe9c4b2 : 0xf0d7ce, vertexColors: realistic, roughness: 0.82, side: source.side, alphaTest: source.alphaTest });
       originals.set(mesh.material, mesh.material.color.clone());
     }
     if (/Charcoal pinstripe|Black piping/.test([].concat(mesh.material).map(m => m.name).join(' '))) {
@@ -170,6 +212,7 @@ export function createHeroArt(T, root, sword) {
   const longPanels = new Set(baseMeshes.filter(mesh => [].concat(mesh.material).some(m => /Plum damask|Lavender binding/.test(m.name))).map(mesh => mesh.geometry));
   for (const mesh of baseMeshes) if (shortened.has(mesh.geometry)) mesh.userData.fullCostumeGeometry = mesh.geometry;
   for (const mesh of baseMeshes) {
+    if (replaced.has(mesh)) continue;
     if ([].concat(mesh.material).some(m => /Face_00_SKIN/.test(m.name)) && faceSkin) {
       const m = new T.MeshStandardMaterial({ name: 'Atelier face skin', map: faceSkin, roughness: 0.82, color: 0xf0d7ce });
       mesh.material = m; originals.set(m, m.color.clone());
@@ -188,7 +231,7 @@ export function createHeroArt(T, root, sword) {
       mesh.userData.fullHairGeometry = mesh.geometry;
     }
   }
-  const face = createHeroFace(T, baseMeshes);
+  const face = realistic ? null : createHeroFace(T, baseMeshes);
   root.userData.atelierFace = true;
   let lastTick = performance.now() / 1000;
   // A character swap can first construct a kit while the outgoing model is in
@@ -228,7 +271,18 @@ export function createHeroArt(T, root, sword) {
     };
     forgedSteel.customProgramCacheKey = () => 'forged-steel-grain-v1';
     const leatherGrip = new T.MeshStandardMaterial({ color: id === 'violet' ? 0x342638 : 0x282423, roughness: 0.83 });
-    const hair = createHairKit(T, baseMeshes.find(mesh => mesh.name === 'Hair'), id, hairStrands); root.add(hair); groups.set('hair', hair);
+    if (realistic) {
+      const portrait = createWarriorHead(T, id, faceSkin);
+      const hair = createWarriorHair(T, id, hairStrands);
+      portrait.add(hair);
+      portrait.position.set(0, .079, .004);
+      portrait.rotation.x = -.01081;
+      portrait.userData.updateHair = hair.userData.update;
+      headBone.add(portrait);
+      groups.set('portrait', portrait);
+    } else {
+      const hair = createHairKit(T, baseMeshes.find(mesh => mesh.name === 'Hair'), id, hairStrands); root.add(hair); groups.set('hair', hair);
+    }
     function group(boneName) {
       if (!groups.has(boneName)) {
         const bone = root.getObjectByName(boneName);
@@ -239,6 +293,7 @@ export function createHeroArt(T, root, sword) {
       return groups.get(boneName);
     }
     function add(bone, geometry, material, pos = [0, 0, 0], rot = [0, 0, 0]) {
+      if (realistic && bone === 'J_Bip_C_Head') { geometry.dispose(); return; }
       const m = new T.Matrix4().compose(new T.Vector3(...pos), new T.Quaternion().setFromEuler(new T.Euler(...rot)), new T.Vector3(1, 1, 1));
       geometry.applyMatrix4(m);
       const key = `${bone}:${material.uuid}`;
@@ -578,9 +633,13 @@ export function createHeroArt(T, root, sword) {
     ready,
     update(hero, dt) {
       const now = performance.now() / 1000;
-      face.update(hero, dt ?? Math.min(.1, now - lastTick));
+      const step = dt ?? Math.min(.1, now - lastTick);
+      face?.update(hero, step);
       lastTick = now;
-      for (const group of kits.get(activeId) || []) { group.userData.updateHair?.(now, root); group.userData.updateBow?.(); group.userData.updateCloth?.(); }
+      for (const group of kits.get(activeId) || []) {
+        group.userData.updateFace?.(hero, step); group.userData.updateHair?.(now, root);
+        group.userData.updateBow?.(); group.userData.updateCloth?.();
+      }
     },
     apply(profile) {
       activeId = profile.id;
@@ -588,10 +647,13 @@ export function createHeroArt(T, root, sword) {
       thread.setHex(p.trim); silk.setHex(p.glow);
       if (!kits.has(profile.id)) kits.set(profile.id, build(profile.id));
       for (const [id, groups] of kits) for (const group of groups) {
-        if (!group.visible && id === profile.id) group.userData.resetCloth?.();
+        if (!group.visible && id === profile.id) {
+          group.userData.resetCloth?.(); group.userData.resetFace?.();
+        }
         group.visible = id === profile.id;
       }
       for (const mesh of baseMeshes) {
+        if (replaced.has(mesh)) continue;
         if (costume.has(mesh.geometry) && mesh.material.side === T.BackSide) continue;
         if (mesh.userData.fullCostumeGeometry) mesh.geometry = shortened.get(mesh.userData.fullCostumeGeometry);
         const materials = [].concat(mesh.material);
@@ -613,7 +675,7 @@ export function createHeroArt(T, root, sword) {
           if (m.userData.atlasTile && m.isMeshStandardMaterial) tailor(m);
         }
       }
-      face.apply(activeId);
+      face?.apply(activeId);
     },
     kits,
     dispose() {
