@@ -1,0 +1,142 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { regions, readSave } from './regions.js';
+import { Battle } from './director.js';
+import { chapters, startChapter, completeChapter, fieldReport } from './campaign.js';
+import { briefing, debrief } from './briefing.js';
+
+const open={
+  bounds:[-85,85,-55,90],floor:()=>0,visible:()=>true,pass:()=>true,
+  move(p,x,z){p.x+=x;p.z+=z}
+};
+function travel(a,p){
+  a.hero.x=640+p.x*60;
+  a.hero.y=500+p.z*60;
+  a.step(.016,{});
+}
+function clearWave(a){
+  for(const e of a.enemies)a._damageEnemy(e,2000,'special');
+  a.step(.016,{});
+}
+function play(c,save){
+  const a=startChapter(c,open,save,true);
+  assert.deepEqual(fieldReport(a),c.voices[0]);
+  assert.equal(fieldReport(a),null);
+  if(c.region.defense){
+    for(let i=1;i<=3;i++){
+      assert.equal(a.waveIndex,i);
+      clearWave(a);
+      if(i<3){
+        a.time=a.nextWave;
+        a.step(.016,{});
+        assert.deepEqual(fieldReport(a),c.voices[i]);
+      }
+    }
+  }else{
+    assert.equal(a.enemies.length,0);
+    for(const post of a.posts){
+      if(post.taken)continue;
+      travel(a,post);
+      clearWave(a);
+    }
+    travel(a,a.throne);
+    assert.equal(a.boss.label,c.region.boss);
+    for(const voice of c.voices.slice(1))assert.deepEqual(fieldReport(a),voice);
+    assert.equal(fieldReport(a),null);
+    clearWave(a);
+  }
+  assert.equal(a.state,'won');
+  assert.equal(a.drainEvents().filter(e=>e.type==='cleared').length,1);
+  completeChapter(a);
+  return a;
+}
+
+test('all seven briefings lead to a playable battle and on to the next report',()=>{
+  const save=readSave();
+  save.siegeBest=63;
+  for(const c of chapters){
+    const html=briefing(c,save,false);
+    assert.ok(html.includes(c.region.boss)&&html.includes(c.order));
+    assert.ok(html.includes('data-march="'+c.index+'"'));
+    assert.equal((html.match(/data-brief="\d+" disabled/g)||[]).length,chapters.length-c.index-1);
+    const result=debrief(play(c,save));
+    assert.equal(save.story,c.index+1);
+    assert.ok(result.includes(c.end));
+    assert.ok(c.voices.every(([,line])=>result.includes(line)));
+    assert.ok(result.includes(c.index<6?'data-brief="'+(c.index+1)+'"':'全劇終'));
+  }
+  assert.equal(save.cleared.length,6);
+  assert.equal(save.siegeBest,63);
+  play(chapters[0],save);
+  assert.equal(save.story,7);
+});
+
+test('free clears, failed missions and old saves cannot unlock chapters',()=>{
+  const load=story=>readSave({getItem:()=>JSON.stringify({story,cleared:['market'],reinforcement:'invalid'})});
+  for(const value of [undefined,NaN,-1,1.5,8,'2'])assert.equal(load(value).story,0);
+  const save=load(2);
+  assert.equal(save.reinforcement,'repair');
+  assert.deepEqual(save.cleared,['market']);
+  const a=startChapter(chapters[2],open,save);
+  a.hurtHero(1000);
+  completeChapter(a);
+  assert.ok(debrief(a).includes('data-link="retry"'));
+  const free=new Battle(regions[0],open,save);
+  free.done=true;free.state='won';
+  completeChapter(free);
+  assert.equal(save.story,2);
+});
+
+test('the free hunt secret cannot interrupt the story or be consumed by it',()=>{
+  const save=readSave(),c=chapters[0];
+  save.relics=regions.filter(r=>r!==c.region).map(r=>r.id);
+  const a=startChapter(c,open,save);
+  travel(a,a.relic);
+  assert.equal(save.relics.length,6);
+  assert.ok(!a.secret&&!save.secret);
+  const free=new Battle(c.region,open,save);
+  free.step(.016,{});
+  assert.ok(free.relic);
+  travel(free,free.relic);
+  assert.ok(free.secret);
+});
+
+test('story events activate the reserve, the courtyard ambush and qujiang tides',()=>{
+  const road=startChapter(chapters[1],open,readSave());
+  travel(road,road.posts[0]);
+  assert.equal(road.posts[1].active,false);
+  clearWave(road);
+  assert.ok(road.posts[1].active&&road.enemies.length);
+  const court=startChapter(chapters[2],open,readSave());
+  travel(court,court.posts[0]);
+  assert.ok(court.posts.every(f=>f.active));
+  const lake=startChapter(chapters[3],open,readSave());
+  travel(lake,lake.posts[0]);
+  lake.time+=1.65;
+  lake.step(.016,{});
+  assert.equal(lake.hazards.length,1);
+});
+
+test('siege orders affect new waves, with no repeat repairs during a pause',()=>{
+  const c=chapters[5],save=readSave();
+  const repair=startChapter(c,open,save);
+  repair.gate=60;
+  clearWave(repair);
+  repair.step(.016,{});
+  assert.equal(repair.gate,75);
+  save.reinforcement='intercept';
+  const a=startChapter(c,open,save);
+  a.gate=60;
+  for(let i=0;i<3;i++){
+    for(const e of a.enemies)assert.equal(e.hp,e.maxHp*(e.role==='boss'?1:.75));
+    if(i===2)break;
+    clearWave(a);
+    a.time=a.nextWave;
+    a.step(.016,{});
+    assert.equal(a.gate,60);
+  }
+  assert.ok(a.boss);
+  const review=briefing(c,save,true);
+  assert.ok(review.includes('返回戰場')&&!review.includes('data-march'));
+  assert.equal((review.match(/data-aid="\w+" aria-pressed="\w+" disabled/g)||[]).length,2);
+});

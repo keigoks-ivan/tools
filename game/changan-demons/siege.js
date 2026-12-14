@@ -133,7 +133,7 @@ export class Siege extends Battle {
     if(this.waveIndex===this.waveCount){
       this.done=true;
       this.state='won';
-      this.save.siegeBest=Math.max(this.save.siegeBest,this.gate);
+      if(!this.chapter)this.save.siegeBest=Math.max(this.save.siegeBest,this.gate);
       this._emit('save',{});
       this._emit('cleared',{});
     }else if(!this.nextWave){

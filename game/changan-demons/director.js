@@ -404,14 +404,14 @@ export class Battle extends Arena {
       }
     }
     if(this.posts.every(f=>f.taken)&&!this.started&&distance(at,this.throne)<14)this.summon();
-    if(this.save.relics.length===regions.length&&!this.save.secret&&!this.secret&&!this.relic&&this.area.id==='market'){
+    if(!this.chapter&&this.save.relics.length===regions.length&&!this.save.secret&&!this.secret&&!this.relic&&this.area.id==='market'){
       this.relic={...this.near(...this.area.relic),label:'蝕月獸'};
     }
     if(this.relic&&distance(at,this.relic)<1.8){
       if(!this.save.relics.includes(this.area.id))this.save.relics.push(this.area.id);
       h.hp=h.maxHp;
       this.message('月印入手　全隊傷害提升');
-      if(this.save.relics.length===regions.length&&!this.save.secret)this.summon(true);
+      if(!this.chapter&&this.save.relics.length===regions.length&&!this.save.secret)this.summon(true);
       this.relic=null;
       this._emit('save',{});
     }

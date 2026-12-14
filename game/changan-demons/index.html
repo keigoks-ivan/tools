@@ -7,7 +7,8 @@
 <title>長安鎮妖錄｜天寶元年</title>
 <meta name="description" content="長安市井突生異象，四名鎮妖使奔走於唐代長安六境。騎馬穿街、奪旗破陣，迎戰六位妖王，或在丹鳳門抵禦三波妖潮、挑戰千人斬。">
 <link rel="stylesheet" href="./style.css?v=10">
-<script type="importmap">{"imports":{"three":"../lib/three.module.js","three/addons/":"../lib/addons/","./scenery.js":"./scenery.js?v=6","./camera.js":"./camera.js?v=2","./district-art.js":"./district-art.js?v=2","./atmosphere.js":"./atmosphere.js?v=2","./breeze.js":"./breeze.js?v=2","./regions.js":"./regions.js?v=6","./director.js":"./director.js?v=7","./demons.js":"./demons.js?v=3","./actors.js":"./actors.js?v=7","./fx.js":"./fx.js?v=8","./hud.js":"./hud.js?v=8","./sculpt.js":"./sculpt.js?v=5","./bestiary.js":"./bestiary.js?v=4"}}</script>
+<link rel="stylesheet" href="./campaign.css?v=1">
+<script type="importmap">{"imports":{"three":"../lib/three.module.js","three/addons/":"../lib/addons/","./scenery.js":"./scenery.js?v=6","./camera.js":"./camera.js?v=2","./district-art.js":"./district-art.js?v=2","./atmosphere.js":"./atmosphere.js?v=2","./breeze.js":"./breeze.js?v=2","./regions.js":"./regions.js?v=7","./director.js":"./director.js?v=8","./demons.js":"./demons.js?v=3","./actors.js":"./actors.js?v=7","./fx.js":"./fx.js?v=8","./hud.js":"./hud.js?v=9","./siege.js":"./siege.js?v=2","./campaign.js":"./campaign.js?v=1","./briefing.js":"./briefing.js?v=1","./sculpt.js":"./sculpt.js?v=5","./bestiary.js":"./bestiary.js?v=4"}}</script>
 </head>
 <body>
 <canvas id="field"></canvas>
@@ -19,10 +20,10 @@
     <p>西市開門，第一車綢緞才過街。<br>日頭正高，車下卻多了一道影子。</p>
     <div id="roster" role="group" aria-label="選擇出戰角色"></div>
     <div id="choice" aria-live="polite"></div>
-    <button id="start" class="gold">踏入長安</button>
+    <button id="start" class="gold">劇情戰役</button>
     <button id="thousand">千人斬</button>
     <button id="siege">長安守城戰</button>
-    <br class="break"><button data-menu="places">選擇戰場</button>
+    <br class="break"><button data-menu="places">自由討伐</button>
     <button data-menu="heroes">鎮妖使</button>
     <button data-menu="book">異聞錄</button>
     <div id="resume"></div>
@@ -53,6 +54,7 @@
   <div id="target"></div>
   <button id="turn" hidden>轉向急援 <kbd>Q</kbd></button>
   <div id="mark" hidden><b></b><i></i></div>
+  <div id="dispatch" role="status" hidden><i></i><b></b><span></span></div>
   <nav><button id="lock" aria-pressed="false"><span>鎖定</span> <kbd>Tab</kbd></button><button id="cycle" hidden>換敵 <kbd>E</kbd></button><button id="recenter" title="將視角轉回角色後方">回正 <kbd>C</kbd></button><button data-menu="heroes">換將 <kbd>1–4</kbd></button><button data-menu="places">戰場 <kbd>M</kbd></button><button data-menu="help">暫停 <kbd>Esc</kbd></button></nav>
   <div id="hint">WASD 移動　拖曳轉向　J 連擊　K 重擊　L 絕技　Shift 閃避　空白 跳躍　R 騎乘　H 切換視野</div>
   <div id="touch">
@@ -71,6 +73,6 @@
   </div>
 </section>
 <section id="wait" hidden><div><h2 id="loading"></h2><p id="lore"></p><div class="loading"></div></div></section>
-<script type="module" src="./main.js?v=10"></script>
+<script type="module" src="./main.js?v=11"></script>
 </body>
 </html>

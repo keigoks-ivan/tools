@@ -1,3 +1,5 @@
+import { chapters, startChapter, completeChapter, fieldReport, reinforcements } from './campaign.js';
+import { briefing, debrief } from './briefing.js';
 import { bestiary } from './bestiary.js';
 import * as T from 'three';
 import { createAudio } from '../3d-next/audio.js?v=20261214b';
@@ -42,7 +44,8 @@ function intro(){
   for(const b of opening.children)b.setAttribute('aria-pressed',String(b.dataset.pick===save.hero));
   const hero=heroFor(save.hero);
   $('choice').textContent=hero.name+'　・　'+hero.weapon+'　・　'+hero.special;
-  $('resume').textContent=regions.find(r=>r.id===save.place).name+'　／　鎮守 '+save.cleared.length+' 境';
+  $('start').textContent=save.story===chapters.length?'戰役回顧':save.story?'繼續戰役':'劇情戰役';
+  $('resume').textContent='戰役 '+save.story+' / '+chapters.length+'　／　鎮守 '+save.cleared.length+' 境';
 }
 intro();
 function titleTheme(){
@@ -57,6 +60,18 @@ opening.onclick=e=>{
 function toast(s,seconds=2){
   $('toast').textContent=s;
   toastEnd=clock+seconds;
+}
+let reportEnd=0;
+function report(){
+  if(!a.chapter||clock<reportEnd)return;
+  const box=$('dispatch'),line=fieldReport(a);
+  box.hidden=!line;
+  if(!line)return;
+  const [speaker,text]=line;
+  box.dataset.cast=speaker;
+  box.querySelector('b').textContent=roster[speaker]?.name||speaker;
+  box.querySelector('span').textContent=text;
+  reportEnd=clock+4.3;
 }
 function resize(){
   if(!renderer)return;
@@ -155,7 +170,7 @@ function close(){
 }
 function menu(tab,index=0,full=false){
   mode='menu';keys.reset();
-  if(!a)titleTheme();
+  if(!a&&tab!=='briefing')titleTheme();
   audio.setPaused(!!a&&!['sound','clear','dead'].includes(tab));
   $('menu').hidden=false;
   $('menu').dataset.screen=tab;
@@ -164,7 +179,14 @@ function menu(tab,index=0,full=false){
   const content=$('content');
   const heading=$('heading');
   const button=(text,key)=>'<button data-link="'+key+'">'+text+'</button>';
-  if(tab==='sound'){
+  if(tab==='briefing'){
+    const chapter=chapters[index],review=a?.state==='play'&&a.chapter===chapter;
+    heading.textContent='軍情簡介';
+    content.innerHTML=briefing(chapter,save,review);
+    if(!audio.state().unlocked)audio.unlock();
+    audio.setPaused(false);
+    audio.playMusic(chapter.id,{fadeIn:.68});
+  }else if(tab==='sound'){
     heading.textContent='音樂與音效';
     soundMenu(content,audio,[...regions,siege,thousand],a?.area.id||'title');
   }else if(tab==='book'){
@@ -192,7 +214,13 @@ function menu(tab,index=0,full=false){
   }else if(tab==='help'){
     heading.textContent='鎮妖要訣';
     const tips=a?.area.rush?'迎擊九百九十九名妖兵，再擊敗萬軍妖帥。每三斬回復 1 點體力。百人斬、五百人斬各回復 40 點體力與全部靈力。換將不會中斷計數。':a?.area.defense?'攔下三波妖潮，守住丹鳳門。三門共用耐久，紅色門號代表敵軍逼近。按 Q 或點「轉向急援」轉向威脅，騎馬可快速換路。每波結束恢復 25 點體力與全部靈力。':'可先遊覽。靠近旗陣、出招或鎖定會引出妖兵。擊破兩旗守軍，再靠近王旗迎戰妖王。金色月印能恢復體力。紅圈亮起時，跳躍或閃避。';
-    content.innerHTML='<p>'+tips+'</p><p>妖將與妖王會反制連續普攻。看見金圈，按 K 重擊破招回復 12 點靈力，或按 Shift 閃出紅圈。手機點「重」或「閃」。</p><p>WASD 移動，拖曳畫面或方向鍵轉動視角。Tab 鎖定或解除，E 換敵，C 解除鎖定並回正，V 切換自動跟隨，H 切換遠近視野。按住 J 連擊，中途接 K 變招，L 施放絕技。Shift 閃避後接 J 反擊。<br>R 上下馬。空白鍵跳躍，空中按 K 俯衝，在西市面向屋簷跳躍能攀上鋪頂。手機用左側搖桿，右手滑動畫面轉向。</p><p class="note">架空唐代奇譚　人物與妖變為虛構。進度只存於此瀏覽器。</p><div class="choices">'+button('繼續','close')+button('戰場','places')+button('換將','heroes')+button('異聞錄','book')+'<button data-link="follow" aria-pressed="'+save.follow+'">自動跟隨　'+(save.follow?'開':'關')+'</button><button data-link="wide" aria-pressed="'+save.wide+'">開闊視野　'+(save.wide?'開':'關')+'</button>'+button('音樂與音效','sound')+button('回封面','home')+'</div>';
+    content.innerHTML='<p>'+tips+'</p><p>妖將與妖王會反制連續普攻。看見金圈，按 K 重擊破招回復 12 點靈力，或按 Shift 閃出紅圈。手機點「重」或「閃」。</p><p>WASD 移動，拖曳畫面或方向鍵轉動視角。Tab 鎖定或解除，E 換敵，C 解除鎖定並回正，V 切換自動跟隨，H 切換遠近視野。按住 J 連擊，中途接 K 變招，L 施放絕技。Shift 閃避後接 J 反擊。<br>R 上下馬。空白鍵跳躍，空中按 K 俯衝，在西市面向屋簷跳躍能攀上鋪頂。手機用左側搖桿，右手滑動畫面轉向。</p><p class="note">架空唐代奇譚　人物與妖變為虛構。進度只存於此瀏覽器。</p><div class="choices">'+button('繼續','close')+(a?.chapter?'<button data-brief="'+a.chapter.index+'">軍情簡介</button>':'')+button('戰場','places')+button('換將','heroes')+button('異聞錄','book')+'<button data-link="follow" aria-pressed="'+save.follow+'">自動跟隨　'+(save.follow?'開':'關')+'</button><button data-link="wide" aria-pressed="'+save.wide+'">開闊視野　'+(save.wide?'開':'關')+'</button>'+button('音樂與音效','sound')+button('回封面','home')+'</div>';
+  }else if(a?.chapter){
+    audio.playMusic(a.done?'victory':'defeat');
+    const c=a.chapter;
+    $('eyebrow').textContent='第'+c.number+'戰　／　'+a.area.name+'　／　'+(a.done?'大捷':'失利');
+    heading.textContent=a.done?c.title:a.gate===0?'丹鳳門失守':'再整旗鼓';
+    content.innerHTML=debrief(a);
   }else{
     if(a.area.rush){
       heading.textContent=a.done?'千人斬　天下無雙':'再整旗鼓';
@@ -221,6 +249,14 @@ $('content').onclick=e=>{
   const b=e.target.closest('button');
   if(!b)return;
   const {hero,travel,link,dye}=b.dataset;
+  const {brief,march,aid}=b.dataset;
+  if(brief!==undefined&&chapters[brief]&&Number(brief)<=save.story)return menu('briefing',Number(brief));
+  if(march!==undefined&&chapters[march]&&Number(march)<=save.story)return enter(chapters[march].id,chapters[march]);
+  if(aid&&reinforcements[aid]&&!b.disabled){
+    save.reinforcement=aid;
+    for(const item of $('content').querySelectorAll('[data-aid]'))item.setAttribute('aria-pressed',String(item===b));
+    persist();audio.ui();return;
+  }
   if(b.dataset.book!==undefined)return menu('book',Number(b.dataset.book));
   if(b.dataset.view!==undefined)return menu('book',Number(b.dataset.view),b.dataset.full==='1');
   if(travel)return enter(travel);
@@ -228,7 +264,7 @@ $('content').onclick=e=>{
   if(dye!==undefined){save.outfits[queuedHero||save.hero]=Number(dye);outfit();menu('heroes');return}
   if(link==='close')close();
   else if(link==='home')location.reload();
-  else if(link==='retry')enter(a.area.id);
+  else if(link==='retry')enter(a.area.id,a.chapter);
   else if(link==='wide'){
     toggleView();
     b.textContent='開闊視野　'+(save.wide?'開':'關');
@@ -254,12 +290,12 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyH'&&!e.repeat)toggleView();
 });
 addEventListener('pointerdown',()=>{if(playing())flyover=0},true);
-$('start').onclick=()=>enter(save.place);
+$('start').onclick=()=>menu('briefing',Math.min(save.story,chapters.length-1));
 addEventListener('blur',()=>{if(mode==='play')menu('help')});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='play')menu('help')});
 addEventListener('pagehide',persist);
 
-async function enter(id){
+async function enter(id,chapter=null){
   if(mode==='loading')return;
   mode='loading';keys.reset();queuedHero=null;
   const region=id===thousand.id?thousand:id===siege.id?siege:regions.find(r=>r.id===id);
@@ -268,7 +304,7 @@ async function enter(id){
   if(fx)fx.stage.visible=true;
   document.documentElement.style.setProperty('--vista','url("views/'+site.id+'.jpg?v=2")');
   $('loading').textContent=region.name;
-  $('lore').textContent=region.tale;
+  $('lore').textContent=chapter?.order||region.tale;
   $('wait').hidden=false;$('menu').hidden=true;
   audio.unlock();audio.reset();audio.setPaused(false);
   audio.playMusic(region.id,{fadeIn:.66});
@@ -292,8 +328,8 @@ async function enter(id){
     }
     if(region.rush&&!show)show=honoursShow($('honour'),audio,small);
     if(show)fx.root.add(show.root);
-    a=region.rush?new Thousand(world,save,small):region.defense?new Siege(world,save,small):new Battle(region,world,save,small);
-    if(!region.defense&&!region.rush)save.place=id;
+    a=chapter?startChapter(chapter,world,save,small):region.rush?new Thousand(world,save,small):region.defense?new Siege(world,save,small):new Battle(region,world,save,small);
+    if(!chapter&&!region.defense&&!region.rush)save.place=id;
     persist();
     $('hud').classList.toggle('rushing',!!region.rush);
     $('hud').classList.toggle('defending',!!region.defense);
@@ -305,6 +341,8 @@ async function enter(id){
     pitch=({zhuque:.096,qujiang:.086,market:.095,pingkang:.118,daming:.08,hanyuan:.043})[id]??.17;
     shoulder=0;view.reset(pitch);
     clock=freeze=shake=ending=titleEnd=0;
+    reportEnd=.7;
+    $('dispatch').hidden=true;
     $('ultimate').textContent='';
     draw(0);
     $('hud').hidden=false;$('cover').hidden=true;$('wait').hidden=true;
@@ -327,7 +365,10 @@ function event(e){
     return;
   }
   team.event(e,a);fx.event(e,a);audio.onEvent(e);
-  if(e.type==='cleared')audio.playMusic('victory');
+  if(e.type==='cleared'){
+    if(a.chapter){completeChapter(a);persist()}
+    audio.playMusic('victory');
+  }
   if(e.type==='dead'||e.type==='breached')audio.playMusic('defeat');
   if(e.type==='message')toast(e.text);
   if(e.type==='save')persist();
@@ -399,6 +440,7 @@ function frame(now){
   if(input.special&&a.hero.energy<100)toast('靈力不足　連擊蓄力');
   a.step(dt,input);
   for(const e of a.drainEvents())event(e);
+  report();
   ({yaw,pitch}=view.update(yaw,pitch,a.hero.facing,real,save.follow,keys.dragging(),a.locked&&point(a.locked),a.locked&&point(a.hero),save.wide&&!!a.attack));
   audio.update(real,dt/real,a.hero);
   draw(dt);

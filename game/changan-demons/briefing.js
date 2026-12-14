@@ -1,0 +1,142 @@
+import { chapters, reinforcements } from './campaign.js';
+import { regions } from './regions.js';
+import { roster } from './roster.js';
+
+// Project each district's local metres onto a 620 × 390 field. The drawing is
+// schematic. Spread close objectives apart to keep the seals legible.
+const survey={
+  market:[300,174,6,5.5], zhuque:[367,165,4.6,6], pingkang:[295,161,23,15],
+  qujiang:[310,26,13,30], daming:[310,186,5.8,5], siege:[310,293,11,7],
+  hanyuan:[310,130,4.5,2.85]
+};
+function district(id){
+  const blocks=(x,y,w,h)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="url(#court)" stroke="#a58a58"/>';
+  const gate=(x,y,w)=>`<g transform="translate(${x} ${y}) scale(${w/120} 1)" fill="#51442f" stroke="#ebc485">
+    <path d="M-52 0H52V22H-52Z M-40 2V21M-24 2V21M-8 2V21M8 2V21M24 2V21M40 2V21"/>
+    <path d="M-60 -20L-42 -12H42L60 -20L50 -3L60 4H-60L-50 -3Z" fill="url(#tiles)"/>
+    <path d="M-48 -31L-33 -25H33L48 -31L39 -18L48 -12H-48L-39 -18Z" fill="url(#tiles)"/>
+  </g>`;
+  const trees=(x,y,w,h)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#grove)"/>`;
+  switch(id){
+    case 'market':
+      return blocks(-5,-7,264,149)+blocks(342,-7,279,149)+blocks(-5,206,264,185)+blocks(342,206,279,185)+
+        '<path d="M272 0V154H0M327 0V154H620M272 390V194H0M327 390V194H620" stroke="#f6ce84" fill="none"/>'+gate(300,12,90);
+    case 'zhuque':
+      return blocks(0,0,202,130)+blocks(0,202,202,188)+blocks(528,0,92,390)+
+        '<path d="M249 0V390M483 0V390" stroke="#376977" stroke-width="22"/>'+
+        '<path d="M0 165H621" stroke="#94794a" stroke-width="38"/><path d="M0 165H621" stroke="#3e3a2c" stroke-width="32"/>'+
+        [210,270,438,496].map(x=>trees(x,0,21,390)).join('')+gate(367,23,138);
+    case 'pingkang':
+      return blocks(0,0,115,390)+blocks(505,0,115,390)+blocks(133,0,354,45)+
+        '<path d="M241 344H148V67H472V344H349" fill="none" stroke="#a88e64" stroke-width="9"/>'+
+        trees(158,79,62,250)+trees(376,79,80,250)+gate(295,92,106)+gate(295,340,117);
+    case 'qujiang':
+      return '<path d="M0 0H620V162Q493 108 402 144T185 93Q97 60 0 146Z" fill="url(#waves)" stroke="#9fcbbe" stroke-width="4"/>'+
+        blocks(255,330,365,60)+trees(0,157,95,223)+trees(510,175,102,145)+
+        '<path d="M0 270Q140 163 240 226T620 218" fill="none" stroke="#a48c58" stroke-width="4"/>'+gate(294,145,69);
+    case 'hanyuan':
+      return '<path d="M106 206V47H514V206H584V251H437V127H183V251H36V206Z" fill="url(#tiles)" stroke="#bf9d64" stroke-width="5"/>'+
+        blocks(0,273,124,117)+blocks(491,273,129,117)+gate(310,66,281)+gate(108,199,103)+gate(512,199,103);
+    default:
+      return blocks(0,0,620,46)+'<path d="M0 65H620" stroke="url(#tiles)" stroke-width="42"/>'+
+        trees(0,96,68,294)+trees(552,96,68,294)+[95,202,310,418,525].map(x=>gate(x,56,106)).join('');
+  }
+}
+
+function fieldMap(c){
+  const {region:r,id}=c,[cx,cy,sx,sy]=survey[id];
+  const project=([x,z])=>[Math.round(cx+x*sx),Math.round(cy+z*sy)];
+  const start=project(r.start),posts=r.flags.map(project),boss=project(r.throne);
+  if(id==='pingkang')posts[0][1]+=49;
+  if(id==='hanyuan'||id==='daming')posts[0][1]-=20;
+  if(id==='zhuque')posts[0][1]-=18;
+  const [one,two]=posts;
+  const via={
+    market:'V174H'+two[0]+'M300 174V'+boss[1],
+    zhuque:'V165H350L'+two+'L'+boss,
+    hanyuan:'L'+two[0]+' 251L'+two+'L'+boss
+  };
+  const route=r.defense?posts.map(([x,y])=>'M'+x+' 353V'+(y+37)).join(' '):
+    'M'+start+'L'+one+(via[id]||'L'+two+'L'+boss);
+  function seal([x,y],label,color,major=false){
+    return `<g transform="translate(${x} ${y})" class="map-seal">
+      <circle r="30" fill="${color}" opacity=".24"/>
+      <path d="M0 -30L25 -19V15L0 30L-25 15V-19Z" stroke="#f6d598" stroke-width="1.8" fill="${color}"/>
+      <path d="M0 -24L20 -15V12L0 23L-20 12V-15Z" stroke="#fff4cc" opacity=".55" fill="none"/>
+      ${major?'<path d="M-33 -17L-42 -28L-34 -3L-27 3V-12L-39 -35L-22 -23M33 -17L42 -28L34 -3L27 3V-12L39 -35L22 -23" fill="#f5c378"/>':''}
+      <text y="8" font-size="24" text-anchor="middle" fill="#fff9dd">${label}</text></g>`;
+  }
+  return `<svg class="field-map" viewBox="0 0 620 390" role="img" aria-label="${r.name}布陣示意，北方朝上。${c.order}">
+    <defs>
+      <pattern id="tiles" width="5" height="4" patternUnits="userSpaceOnUse"><rect width="5" height="4" fill="#504535"/><path d="M1 0V4" stroke="#977b50"/></pattern>
+      <pattern id="court" width="126" height="92" patternUnits="userSpaceOnUse">
+        <rect width="126" height="92" fill="#101f23"/><g stroke="#a68e60" stroke-width=".8">
+        <path d="M8 7H118V85H8Z" fill="#263132"/><path d="M31 25H95V67H31Z" fill="#132328"/>
+        <path d="M14 11H112V27H14Z M14 32H26V75H14Z M100 32H112V75H100Z M34 66H92V77H34Z" fill="url(#tiles)"/>
+        <path d="M14 11L24 19H102L112 11M14 27L24 19M112 27L102 19M20 33V74M106 33V74M34 72H92" fill="none"/></g>
+        <circle cx="46" cy="44" r="7" fill="#365349"/><circle cx="79" cy="54" r="5" fill="#365349"/>
+      </pattern>
+      <pattern id="waves" width="48" height="16" patternUnits="userSpaceOnUse"><rect width="48" height="16" fill="#143e4b"/><path d="M0 9Q12 1 24 9T48 9" stroke="#4b8890" fill="none"/></pattern>
+      <pattern id="grove" width="20" height="22" patternUnits="userSpaceOnUse"><circle cx="10" cy="11" r="8" stroke="#7b9970" fill="#25453e"/></pattern>
+      <radialGradient id="paper"><stop stop-color="#444135"/><stop offset="1" stop-color="#17262b"/></radialGradient>
+      <radialGradient id="shade"><stop offset=".52" stop-color="#061117" stop-opacity="0"/><stop offset="1" stop-color="#061117" stop-opacity=".87"/></radialGradient>
+    </defs>
+    <rect width="620" height="390" fill="url(#paper)"/><g opacity=".85">${district(id)}</g>
+    <rect width="620" height="390" fill="url(#shade)"/>
+    <g transform="translate(${id==='hanyuan'?58:562} 61)" text-anchor="middle" fill="#f1d8a5">
+      <circle r="28" fill="#0a1f24" stroke="#b19663"/><path d="M0 -26L7 0L0 22L-7 0Z M-21 0L0 -4L21 0L0 4Z"/>
+      <path d="M0 -26V0L7 0ZM0 22L-7 0H0Z" fill="#b46e4a"/><text y="-34" font-size="18">北</text>
+    </g>
+    <path d="${route}" fill="none" stroke="#020909" stroke-width="8" opacity=".55"/>
+    <path class="map-path" d="${route}" fill="none" stroke="${r.defense?'#ffa47e':'#fce29a'}" stroke-width="4" stroke-dasharray="11 8"/>
+    ${r.defense?posts.map(([x])=>'<path transform="translate('+x+' 215)" d="M-14 9L0 -14L14 9L0 3Z" fill="#ff9571"/>').join(''):''}
+    ${posts.map((p,i)=>seal(p,'壹貳參'[i],r.defense?'#1d625b':'#953325')).join('')}
+    ${seal(boss,'王','#80213a',true)}
+    <g transform="translate(${start})"><circle class="camp-ring" r="27" fill="#6affeb" opacity=".22"/>
+    <circle r="21" stroke="#9affea" stroke-width="2" fill="#0c524f"/><path d="M0 -15L12 11L0 5L-12 11Z" fill="#c6fff6" transform="rotate(${r.defense?180:0})"/></g>
+  </svg>`;
+}
+
+export function briefing(c,save,review){
+  const r=c.region,pic=r.defense?9:regions.indexOf(r);
+  const stages=chapters.map(ch=>{
+    const done=ch.index<save.story,locked=ch.index>save.story;
+    return `<button data-brief="${ch.index}" ${locked||review&&ch!==c?'disabled':''} ${ch===c?'aria-current="step"':''} aria-label="第${ch.number}戰 ${ch.region.name}${locked?' 尚未開放':done?' 已過關':''}">
+      <i>${ch.number}</i><span>${ch.id==='siege'?'守城戰':ch.region.name}</span>${done?'<em>✓</em>':''}</button>`;
+  }).join('');
+  const aid=Object.entries(reinforcements).map(([key,[label,desc]])=>
+    `<button data-aid="${key}" aria-pressed="${save.reinforcement===key}" ${review?'disabled':''}><b>${label}</b>${desc}</button>`).join('');
+  return `<article class="war-room" style="--land:url(views/${c.id}.jpg?v=2)">
+    <header><strong>軍情簡介</strong><span><span>大唐　天寶元年　／　</span>${c.hour}</span>
+      <div class="commander" data-cast="${save.hero}">出戰　<b>${roster[save.hero].name}</b></div>
+    </header>
+    <div class="brief-info">
+      <div class="brief-title"><span>第${c.number}戰</span><h3>${c.title}</h3></div>
+      <p>${c.dispatch}</p>
+      <div class="adversary"><img src="codex/beast${pic}.webp?v=3" alt=""><div><b>敵將　${r.boss}</b>${c.threat}</div></div>
+      <dl><dt>勝利</dt><dd>${c.order}</dd><dt>敗北</dt><dd>出戰武將力竭${r.defense?'，或城門耐久歸零':''}。</dd></dl>
+    </div>
+    <figure>
+      <figcaption><b>${r.defense?'丹鳳門':r.name}</b><span>${c.landmark}　／　布陣圖</span></figcaption>
+      ${fieldMap(c)}
+      <div class="map-key"><span>我軍起點</span><span>${r.defense?'守門據點':'敵軍旗陣'}</span><span>敵將</span><span>${r.defense?'敵軍攻勢':'建議路線'}</span></div>
+    </figure>
+    ${r.defense?'<div class="war-aid" role="group" aria-label="守城部署"><strong>援軍部署</strong>'+aid+'</div>':''}
+    <footer><div class="war-stages" role="group" aria-label="戰役進度">${stages}</div>
+      ${review?'<button class="gold" data-link="close">返回戰場</button>':'<button class="gold" data-march="'+c.index+'">出　陣</button>'}
+    </footer>
+  </article>`;
+}
+
+export function debrief(a){
+  const c=a.chapter,next=chapters[c.index+1];
+  const story=a.done?c.end:a.gate===0?'門印已碎。下回可調軍匠補門，留意兩翼的疾妖。':c.threat;
+  const action=!a.done?'<button class="gold" data-link="retry">再戰</button><button data-brief="'+c.index+'">重閱軍情</button>':
+    next?'<button class="gold" data-brief="'+next.index+'">下戰軍情　'+next.region.name+' ›</button>':
+    '<button class="gold" data-link="home">全劇終　回封面</button><button data-brief="0">戰役回顧</button>';
+  const recap=a.done?'<details class="war-record"><summary>戰場對話回顧</summary>'+
+    c.voices.map(([id,line])=>'<p><b>'+(roster[id]?.name||id)+'</b>'+line+'</p>').join('')+'</details>':'';
+  return '<p class="afterword">'+story+'</p>'+recap+'<p class="note">'+a.heroProfile.name+'　／　擊破 '+a.kills+(a.area.defense?'　／　城門耐久 '+a.gate+'%':'')+'</p>'+
+    '<div class="choices">'+action+(a.done?'<button data-link="retry">重戰此役</button>':'')+'<button data-link="places">自由討伐</button>'+
+    (next||!a.done?'<button data-link="home">回封面</button>':'')+'</div>';
+}
