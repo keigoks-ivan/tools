@@ -1,5 +1,6 @@
-import * as T from 'three';
 import { X,Z } from './director.js';
+import * as T from 'three';
+import { arts } from './arts.js';
 
 function cloth(label){
   const canvas=document.createElement('canvas');
@@ -14,8 +15,9 @@ function cloth(label){
   return map;
 }
 
-export function effects(){
+export function effects(small){
   const root=new T.Group(),flags=[],effects=[],warnings=[];
+  const techniques=arts(root,small);
   const mesh=(geo,mat,parent=root)=>{
     const m=new T.Mesh(geo,mat);parent.add(m);return m;
   };
@@ -55,7 +57,6 @@ export function effects(){
   }
   const jewel=mesh(new T.OctahedronGeometry(.42),new T.MeshStandardMaterial({color:0xffd686,emissive:0x996428,metalness:.75}));
   const orbit=mesh(new T.TorusGeometry(.57,.018,5,36),flat(0xffdc88),jewel);
-  const arcGeo=new T.RingGeometry(.82,1,60,1,-1.8,3.6).rotateX(-Math.PI/2);
   const star=new T.OctahedronGeometry(1),dummy=new T.Object3D();
   const contact=new T.InstancedMesh(new T.PlaneGeometry(2,2).rotateX(-Math.PI/2),new T.ShaderMaterial({
     transparent:true,depthWrite:false,
@@ -75,28 +76,19 @@ export function effects(){
     }
     if(trail.length>400)trail.splice(0,trail.length-400);
   }
-  function wave(x,y,z,r,color,life,facing=null,side=1){
-    const m=mesh(facing===null?ring:arcGeo,flat(color));
+  function wave(x,y,z,r,color,life){
+    const m=mesh(ring,flat(color));
     m.position.set(x,y,z);
     m.material.blending=T.AdditiveBlending;
-    effects.push({m,r,t:0,life,facing,side});
+    effects.push({m,r,t:0,life});
   }
   function event(e,a){
     if(e.type==='blast'){wave(e.x,a.world.floor(e.x,e.z)+.14,e.z,e.radius,a.area.color,.45);burst(e.x,1,e.z,32);return}
     if(e.type==='aid'){burst(e.target.x,e.target.y+.9,e.target.z,14);return}
-    const x=X(e.x??a.hero.x),z=Z(e.y??a.hero.y),y=a.world.floor(x,z),tint=a.heroProfile.tint;
-    if(e.type==='hit'||e.type==='kill'||e.type==='guardBreak')burst(x,y+1,z,e.type==='hit'?10:21);
-    if(e.type==='swing'&&(a.heroProfile.id!=='jade'||e.flurry)){
-      const side=(e.combo+e.index)%2?1:-1;
-      for(let i=0;i<2;i++)wave(x,y+1+(a.mounted?.6:0)+i*.126,z,(e.radius||175)/60-i*.21,i?0xffebbe:tint,.26-i*.065,e.facing??a.hero.facing,side);
-    }
-    if(e.type==='musouFinish'||e.type==='plunge'||e.type==='special'){
-      const r=(e.radius||220)/60;
-      wave(x,y+.18,z,r,tint,.54);wave(x,y+.33,z,r*.94,0xffefaf,.66);
-      burst(x,y+.8,z,65);
-    }
+    techniques.event(e,a);
   }
-  function update(a,dt,p){
+  function update(a,dt,p,yaw){
+    techniques.update(a,dt,p,yaw);
     const t=a.time,w=a.world;
     moon.rotation.y=a.area.defense?Math.PI-.14:-.26;
     moon.position.set(p.x+(a.area.defense?-49:91),46+8*Math.sin(t*.012),p.z+(a.area.defense?346:-346));
@@ -140,7 +132,6 @@ export function effects(){
       const f=effects[i],v=(f.t+=dt)/f.life,m=f.m;
       if(v>=1){root.remove(m);m.material.dispose();effects.splice(i,1);continue}
       m.material.opacity=(1-v)*.92;m.scale.setScalar(f.r*(.48+.62*Math.sqrt(v)));
-      if(f.facing!==null)m.rotation.set(.13*f.side,-f.facing+(v-.5)*f.side*3.1,.29*f.side,'YXZ');
     }
     sparks.count=0;
     for(let i=trail.length-1;i>=0;i--){
@@ -164,8 +155,9 @@ export function effects(){
     motes.instanceMatrix.needsUpdate=true;
   }
   function clear(){
+    techniques.clear();
     for(const {m} of effects){root.remove(m);m.material.dispose()}
     trail.length=effects.length=0;
   }
-  return {root,update,event,clear};
+  return {root,update,event,clear,shot:techniques.shot};
 }

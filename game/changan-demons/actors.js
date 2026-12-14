@@ -8,7 +8,8 @@ import { createGreatswordClips, createDualBladeClips, createArcherClips } from '
 import { createHeroEnvironment } from '../3d-next/hero-hair.js?v=20261213h';
 import { prepareRiggedOni, createRiggedOni } from '../3d-next/oni.js?v=20261213d';
 import { createArrowFx } from '../3d-next/hero-bow.js?v=20261002w';
-import { createHeroSpecialFx } from '../3d-next/hero-special-fx.js?v=20261213a';
+import { createCombatFx, QUALITY } from '../3d-next/combat-fx.js?v=20261213b';
+import { createBattleLight } from '../3d-next/battle-light.js';
 import { X,Z,point } from './director.js';
 import { createDemon } from './demons.js';
 import { surfaces } from './sculpt.js';
@@ -130,10 +131,10 @@ function warrior(gltf,root){
     equipment.update(h,dt);
     look.update(a.time);
   }
-  return {dress,event,update,hero};
+  return {dress,event,update,hero,heroModel};
 }
 
-export async function actors(renderer,small){
+export async function actors(renderer,small,camera){
   const loader=new GLTFLoader();
   const [human,oni,assets]=await Promise.all([
     loader.loadAsync('../assets/heroes/swordswoman-v4.glb'),
@@ -146,11 +147,19 @@ export async function actors(renderer,small){
   let area;
   const ground=(x,z)=>area.world.floor(x,z);
   const arrows=createArrowFx(THREE,root,ground);
-  const flare=createHeroSpecialFx(THREE,root,ground,{capacity:small?48:96});
+  // The arena already controls slow motion. Only borrow hit reactions,
+  // motion echoes and the short swing effects from the shared renderer.
+  const combat=createCombatFx({THREE,scene:root,camera,hero:player.hero,heroModel:player.heroModel,
+    sword:player.heroModel.getObjectByName('Hero_sword'),groundAt:ground,timing:'game',
+    quality:{...QUALITY[small?'mobile':'desktop'],haptics:false}});
+  await combat.ready;
+  const light=createBattleLight(THREE,root,ground);
+  let tint;
   const pos=new THREE.Vector3();
   function dress(a){
     player.dress(a.heroProfile,a.save.outfits[a.heroProfile.id]);
-    flare.setStyle(a.heroProfile.id);
+    tint=new THREE.Color(a.heroProfile.tint).toArray();
+    combat.setTheme(a.heroProfile.musouTheme,a.heroProfile.id);
   }
   function enter(a){
     area=a;
@@ -158,14 +167,19 @@ export async function actors(renderer,small){
     units.clear();fallen.length=0;
     a.world.scene.add(root);
     a.world.scene.environment=environment.texture;
-    arrows.reset();dress(a);
+    arrows.reset();light.reset();combat.reset();dress(a);
     update(a,0,true);
   }
   function event(e,a){
     player.event(e,a);
-    arrows.onEvent(e);
+    arrows.onEvent(e.type==='arrow'&&a.mounted?{...e,height:(e.height||0)+.75}:e);
     const x=X(e.x??a.hero.x),z=Z(e.y??a.hero.y);
-    flare.onEvent(e,pos.set(x,ground(x,z),z));
+    pos.set(x,ground(x,z),z);
+    light.onEvent(e,pos,a.heroProfile.tint);
+    const bow=a.heroProfile.id==='jade'&&['slash','swing','airSlash'].includes(e.type);
+    if(!bow&&!e.flurry&&!e.type.startsWith('musou')){
+      combat.onEvent(e.type==='hit'?{...e,tint}:e,pos);
+    }
     const actor=units.get(e.enemyId);
     if(actor&&e.type==='telegraph')actor.onTelegraph(e.duration);
     if(actor&&e.type==='hit')actor.onHit(e.source,e.hp>0);
@@ -206,7 +220,8 @@ export async function actors(renderer,small){
       if(actor.finished()||fallen.length>14){actor.dispose();fallen.splice(i,1)}
     }
     arrows.update(dt,a.projectiles);
-    flare.update(dt);
+    light.update(dt);
+    combat.update(dt,dt,{heroAction:a.hero.action,heroTint:tint,attacking:a.heroProfile.id==='jade'?false:undefined});
   }
   return {root,enter,dress,update,event};
 }

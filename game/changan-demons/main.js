@@ -170,8 +170,8 @@ async function enter(id){
       renderer.shadowMap.type=T.PCFSoftShadowMap;
       renderer.toneMapping=T.ACESFilmicToneMapping;
       renderer.toneMappingExposure=1.03;
-      fx=effects();
-      pending=Promise.all([atlas(),actors(renderer,small)]).then(([,units])=>units);
+      fx=effects(small);
+      pending=Promise.all([atlas(),actors(renderer,small,camera)]).then(([,units])=>units);
     }
     const [units,world]=await Promise.all([pending,scenery(region,renderer,small)]);
     team=units;
@@ -206,7 +206,7 @@ function event(e){
   team.event(e,a);fx.event(e,a);audio.onEvent(e);
   if(e.type==='message')toast(e.text);
   if(e.type==='save')persist();
-  if(e.type==='special'){$('ultimate').textContent=a.heroProfile.special;titleEnd=clock+.96}
+  if(e.type==='special'){$('ultimate').textContent=a.heroProfile.special;titleEnd=clock+1.28}
   if(e.type==='hitstop'||e.type==='musouFreeze')freeze=Math.max(freeze,e.real||e.duration);
   if(e.type==='hit'||e.type==='hurt'||e.type==='musouFinish')shake=Math.max(shake,e.type==='hit'?.042:.14);
   if(e.type==='slash'&&e.name)toast(e.name,.7);
@@ -217,21 +217,22 @@ function draw(dt){
   const h=a.hero,p=point(h),w=a.world;
   w.update(a.time,{step:0,posts:a.posts,gate:a.gate},p);w.cycle(a.area.defense?a.time*.42:a.time);
   if(dt)team.update(a,dt);
-  fx.update(a,dt,p);
-  const special=h.action==='special'?Math.sin(Math.PI*Math.min(1,h.actionTime/(a.attack?.profile?.duration||3))):0;
+  fx.update(a,dt,p,yaw);
+  const shot=fx.shot;
+  renderer.toneMappingExposure=1.03-shot.shade;
   const intro=T.MathUtils.smootherstep(flyover,0,3.6);
-  const angle=yaw+special*.52-Math.PI*intro;
-  const r=(a.mounted?6.8:4.95)+special*1.35+intro*33;
+  const angle=yaw+shot.turn-Math.PI*intro;
+  const r=(a.mounted?6.8:4.95)+shot.pull+intro*33;
   const height=p.y+1.28+(h.height||0)*.64+(a.mounted?.74:0);
   focus.set(p.x,height,p.z);
-  eye.set(p.x-r*Math.sin(angle)*Math.cos(pitch),Math.max(p.y+.48,height+r*Math.sin(pitch)+.36),p.z+r*Math.cos(angle)*Math.cos(pitch));
+  eye.set(p.x-r*Math.sin(angle)*Math.cos(pitch),Math.max(p.y+.48,height+r*Math.sin(pitch)+.36+shot.lift),p.z+r*Math.cos(angle)*Math.cos(pitch));
   while(!w.visible(focus,eye)&&eye.distanceToSquared(focus)>1.3)eye.lerp(focus,.16);
   camera.position.copy(eye);
   camera.position.y+=shake*(Math.random()-.5);
   camera.position.x+=shake*(Math.random()-.5);
   focus.x+=Math.sin(angle)*1.7;focus.z-=Math.cos(angle)*1.7;
   focus.y+=.16;
-  focus.y+=intro*4.1;
+  focus.y+=intro*4.1+shot.aim;
   camera.lookAt(focus);
   renderer.render(w.scene,camera);
   hud.update(a,p,angle);
