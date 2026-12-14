@@ -47,7 +47,7 @@ addEventListener('resize',resize);
 
 function outfit(){
   document.documentElement.style.setProperty('--tint',heroFor(save.hero).color);
-  if(a)team.dress(a);
+  if(a){team.dress(a);hud.portrait(a.heroProfile.id)}
   persist();intro();
 }
 function swap(id){
@@ -75,6 +75,7 @@ function menu(tab,index=0,full=false){
   mode='menu';keys.reset();
   if(a)audio.setPaused(true);
   $('menu').hidden=false;
+  $('menu').dataset.screen=tab;
   $('close').hidden=tab==='dead'||tab==='clear'&&a?.area.defense;
   $('eyebrow').textContent='鎮守 '+save.cleared.length+' / 6　月印 '+save.relics.length+' / 6　擊破 '+save.kills;
   const content=$('content');
@@ -86,8 +87,8 @@ function menu(tab,index=0,full=false){
   }else if(tab==='places'){
     heading.textContent='長安六境';
     content.innerHTML='<div class="grid">'+regions.map(r=>{
-      const file=r.id==='hanyuan'?'hanyuan.webp':'../changan/assets/'+(r.id==='market'?'cover.jpg':r.id+'.webp');
-      return '<button class="'+(r.id===save.place?'selected':'')+'" data-travel="'+r.id+'" style="background-image:linear-gradient(transparent,#060613ed),url('+file+')"><b>'+r.name+'</b><span>'+(save.cleared.includes(r.id)?'已鎮守 · ':r.id===a?.area.id?'重開 · ':'')+r.boss+'</span></button>';
+      const file='views/'+r.id+'.jpg';
+      return '<button class="'+(r.id===save.place?'selected':'')+'" data-travel="'+r.id+'" style="--place:url('+file+')"><b>'+r.name+'</b><span>'+(save.cleared.includes(r.id)?'已鎮守 · ':r.id===a?.area.id?'重開 · ':'')+r.boss+'</span></button>';
     }).join('')+'</div><button class="defense" data-travel="siege"><b>長安守城戰</b><span>丹鳳門　／　三路守禦 · 三波妖潮'+
       (save.siegeBest?'　最佳耐久 '+save.siegeBest+'%':'')+'　↗</span></button><p class="note">可直接前往任一境。進入戰場會重置當地戰鬥，保留鎮守紀錄和月印。每枚月印增加 4% 傷害。'+
       (save.relics.length===6&&!save.secret?'蝕月獸未滅，可回西市再戰。':'')+'</p>';
@@ -95,7 +96,7 @@ function menu(tab,index=0,full=false){
     heading.textContent='四方鎮妖使';
     const chosen=queuedHero||save.hero;
     content.innerHTML='<div class="grid heroes">'+Object.values(roster).map((p,i)=>
-      '<button data-hero="'+p.id+'" class="'+(chosen===p.id?'selected':'')+'"><b style="color:'+p.color+'">'+(i+1)+'　'+p.name+'</b>'+p.weapon+' · '+p.special+'<span>'+p.description+'</span></button>').join('')+
+      '<button data-hero="'+p.id+'" class="'+(chosen===p.id?'selected':'')+'" aria-pressed="'+(chosen===p.id)+'" style="--tint:'+p.color+'"><b><kbd>'+(i+1)+'</kbd>'+p.name+'</b>'+p.weapon+' · '+p.special+'<span>'+p.description+'</span></button>').join('')+
       '</div><p class="note">'+heroFor(chosen).name+'　／　行裝</p><div class="choices">'+styles.map((s,i)=>{
         const lock=i===2&&!save.cleared.length||i===3&&!save.secret;
         return '<button data-dye="'+i+'" class="'+(save.outfits[chosen]===i?'selected':'')+'" '+(lock?'disabled':'')+'>'+s+(lock?(i===2?' · 鎮守一境':' · 擊破蝕月獸'):'')+'</button>';
@@ -157,6 +158,7 @@ async function enter(id){
   if(mode==='loading')return;
   mode='loading';keys.reset();queuedHero=null;
   const region=id===siege.id?siege:regions.find(r=>r.id===id);
+  document.documentElement.style.setProperty('--vista','url("views/'+id+'.jpg")');
   $('loading').textContent=region.name;
   $('lore').textContent=region.tale;
   $('wait').hidden=false;$('menu').hidden=true;
@@ -187,7 +189,8 @@ async function enter(id){
     world.scene.add(fx.root);
     fx.clear();team.enter(a);
     document.documentElement.style.setProperty('--tint',a.heroProfile.color);
-    yaw=a.hero.facing+Math.PI/2;pitch=.31;
+    yaw=({qujiang:.28,hanyuan:-.14,pingkang:-.14})[id]??a.hero.facing+Math.PI/2;
+    pitch=({pingkang:.44,daming:.112,hanyuan:.112})[id]??.17;
     clock=freeze=shake=ending=titleEnd=0;
     $('ultimate').textContent='';
     draw(0);
@@ -230,8 +233,9 @@ function draw(dt){
   camera.position.copy(eye);
   camera.position.y+=shake*(Math.random()-.5);
   camera.position.x+=shake*(Math.random()-.5);
-  focus.x+=Math.sin(angle)*1.7;focus.z-=Math.cos(angle)*1.7;
-  focus.y+=.16;
+  const clearance=T.MathUtils.smoothstep(Math.hypot(eye.x-p.x,eye.z-p.z),1.7,4.24);
+  focus.x+=Math.sin(angle)*1.7*clearance;focus.z-=Math.cos(angle)*1.7*clearance;
+  focus.y+=.16-.38*(1-clearance);
   focus.y+=intro*4.1+shot.aim;
   camera.lookAt(focus);
   renderer.render(w.scene,camera);

@@ -2,12 +2,21 @@ import { point,distance } from './director.js';
 
 export function display($){
   const c=$('radar').getContext('2d');
+  function portrait(id){
+    if($('hud').dataset.cast!==id)$('hud').dataset.cast=id;
+  }
   function radar(a,p,yaw){
     c.clearRect(0,0,320,320);
     c.save();c.translate(160,160);
     c.strokeStyle='#f3d89e55';c.lineWidth=1.5;
     for(const r of [65,114,154]){
       c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.stroke();
+    }
+    for(let i=0;i<48;i++){
+      c.rotate(Math.PI/24);
+      const major=i%6===0;
+      c.fillStyle=major?'#ffdaa6':'#ecd3a69c';
+      c.fillRect(-1.2,-154,2.4,major?10:4);
     }
     c.fillStyle='#fff1c921';
     c.beginPath();c.moveTo(0,0);c.arc(0,0,158,-2.15,-.99);c.fill();
@@ -27,11 +36,12 @@ export function display($){
     for(const f of a.posts)dot(f,f.alert?'#ff694a':f.taken?'#80f1e3':'#ffdb82',13,f.label[0]);
     if(a.relic)dot(a.relic,'#ffe8bb',13,'月');
     if(!a.started&&a.posts.every(f=>f.taken))dot(a.throne,'#ef84ff',16,'王');
-    c.restore();c.fillStyle='white';c.beginPath();c.moveTo(160,145);c.lineTo(171,174);c.lineTo(160,168);c.lineTo(149,174);c.fill();
+    c.restore();c.fillStyle='#fff5c9';c.beginPath();c.moveTo(160,145);c.lineTo(171,174);c.lineTo(160,168);c.lineTo(149,174);c.fill();
   }
   const set=(id,v)=>{if($(id).textContent!==String(v))$(id).textContent=v};
   function update(a,p,yaw){
     const h=a.hero,boss=a.secret||a.boss;
+    portrait(a.heroProfile.id);
     set('name',a.heroProfile.name);set('weapon',a.heroProfile.weapon);
     $('hp').style.transform='scaleX('+h.hp/h.maxHp+')';
     $('energy').style.transform='scaleX('+h.energy/100+')';
@@ -69,5 +79,5 @@ export function display($){
     }else set('target','');
     radar(a,p,yaw);
   }
-  return {update};
+  return {update,portrait};
 }

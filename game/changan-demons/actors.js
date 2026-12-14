@@ -18,6 +18,24 @@ import { steed } from './steed.js';
 function warrior(gltf,root){
   const heroModel=gltf.scene,hero=new THREE.Group();
   const look=toonVroidHero(heroModel);
+  const edge={value:new THREE.Color()};
+  heroModel.traverse(o=>{
+    if(!o.isMesh)return;
+    const paints=[].concat(o.material);
+    o.castShadow=paints.some(m=>m.isMeshToonMaterial&&!m.transparent);
+    for(const m of paints){
+      if(!m.isMeshToonMaterial)continue;
+      m.onBeforeCompile=shader=>{
+        shader.uniforms.edge=edge;
+        shader.fragmentShader='uniform vec3 edge;\n'+shader.fragmentShader
+          .replace('#include <opaque_fragment>',`
+            float rim=pow(1.-clamp(dot(normalize(vViewPosition),normal),0.,1.),2.9);
+            outgoingLight+=rim*mix(edge,vec3(1.,.54,.21),.5+.5*normal.x)*(.14+.28*max(normal.y,0.));
+            #include <opaque_fragment>`);
+      };
+      m.customProgramCacheKey=()=> 'changan-rim';
+    }
+  });
   root.add(hero);
   const sourceBounds = new THREE.Box3().setFromObject(heroModel);
   const scale = 1.78 / sourceBounds.getSize(new THREE.Vector3()).y;
@@ -87,6 +105,7 @@ function warrior(gltf,root){
     }
   }
   function dress(profile,outfit){
+    edge.value.setHex(profile.tint);
     for(const [material,color] of originals)material.color.copy(color);
     originals.clear();
     equipment.apply(profile);
@@ -189,6 +208,7 @@ export async function actors(renderer,small,camera){
     const p=ally?e:point(e);
     if(!actor){
       actor=ally?createRiggedOni(THREE,shared,'grunt',clone,{style:'ally'}):createDemon(shared,assets,e,a.area);
+      if(!small)actor.root.traverse(o=>{if(o.isSkinnedMesh&&o.material===assets.material)o.castShadow=true});
       units.set(k,actor);root.add(actor.root);
       actor.root.rotation.y=ally?0:Math.PI/2-e.facing;
       actor.root.position.set(p.x,p.y,p.z);

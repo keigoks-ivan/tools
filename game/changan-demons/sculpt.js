@@ -56,6 +56,11 @@ export function surfaces(){
               float iris=smoothstep(.38,.83,diffuseColor.r)*max(0.,diffuseColor.r-diffuseColor.b*2.);
               outgoingLight+=iris*vec3(.48,.17,.03);
             }
+            float rim=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
+            vec3 braid=mix(vec3(.19,.25,.48),vec3(1.,.44,.16),smoothstep(-.35,.58,normal.x));
+            outgoingLight+=braid*rim*(.15+.29*max(0.,normal.y));
+            if(tex.z>5.5)outgoingLight+=vec3(.104,.045,.009);
+            if(!portrait)outgoingLight+=diffuseColor.rgb*.16;
             #include <opaque_fragment>`);
       };
       material.customProgramCacheKey=()=> 'changan-silk';

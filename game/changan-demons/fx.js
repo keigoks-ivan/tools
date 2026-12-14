@@ -1,16 +1,14 @@
+import { breeze } from './breeze.js';
+import { brocade } from './festival.js';
 import { X,Z } from './director.js';
 import * as T from 'three';
 import { arts } from './arts.js';
 
-function cloth(label){
+function cloth(label,blue=false){
   const canvas=document.createElement('canvas');
   canvas.width=192;canvas.height=384;
   const c=canvas.getContext('2d');
-  c.fillStyle='#691c16';c.fillRect(0,0,192,384);
-  c.fillStyle='#ffda8c';c.lineWidth=6;c.strokeStyle=c.fillStyle;
-  c.strokeRect(10,10,172,362);
-  c.fillStyle='#ffe5a3';c.font='132px serif';c.textAlign='center';c.fillText(label,96,201);
-  c.translate(96,275);c.rotate(Math.PI/4);c.strokeRect(-24,-24,48,48);
+  brocade(c,canvas.width,canvas.height,label,blue);
   const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
   return map;
 }
@@ -21,50 +19,55 @@ export function effects(small){
   const mesh=(geo,mat,parent=root)=>{
     const m=new T.Mesh(geo,mat);parent.add(m);return m;
   };
-  const moon=mesh(new T.PlaneGeometry(108,108),new T.ShaderMaterial({
-    depthWrite:false,transparent:true,
-    vertexShader:'varying vec2 v;void main(){v=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:`varying vec2 v;
-      float hash(vec2 p){return fract(sin(dot(p,vec2(47.23,97.17)))*32473.98);}
-      float noise(vec2 p){
-        vec2 q=floor(p),t=smoothstep(vec2(0.),vec2(1.),fract(p));
-        return mix(mix(hash(q),hash(q+vec2(1.,0.)),t.x),mix(hash(q+vec2(0.,1.)),hash(q+vec2(1.)),t.x),t.y);
-      }
-      void main(){
-        float d=length(v);
-        float halo=pow(max(0.,1.-d),3.);
-        float maria=.44*noise(12.*v)+.29*noise(34.*v)+.17*noise(75.*v)+.1*noise(163.*v);
-        float rim=smoothstep(.29,.395,d);
-        float light=smoothstep(.19,.85,maria-.4*v.x+.35*v.y)+rim*.18;
-        float disc=1.-smoothstep(.384,.4,d);
-        vec3 moon=mix(vec3(.37,.055,.081),vec3(1.,.43,.2),light);
-        gl_FragColor=vec4(mix(vec3(1.,.44,.25),moon,disc),max(disc*.93,halo));
-      }`
-  }));
   const brass=new T.MeshStandardMaterial({color:0xc28a49,metalness:.6,roughness:.42});
   const ring=new T.RingGeometry(.93,1,64).rotateX(-Math.PI/2);
   const flat=(color,opacity=1)=>new T.MeshBasicMaterial({color,transparent:true,opacity,depthWrite:false,side:T.DoubleSide});
-  const third=cloth('參');
+  const third=cloth('參'),safe=cloth('鎮',true);
+  const seal=new T.CanvasTexture(sealPattern());
+  const medallion=new T.PlaneGeometry(2,2).rotateX(-Math.PI/2);
+  const crest=new T.MeshBasicMaterial({map:seal,transparent:true,depthWrite:false,blending:T.AdditiveBlending});
+  function sealPattern(){
+    const canvas=document.createElement('canvas');
+    canvas.width=canvas.height=320;
+    const c=canvas.getContext('2d');
+    c.translate(160,160);
+    c.strokeStyle=c.fillStyle='#ffffff';
+    for(const r of [110,115,139,151]){
+      c.lineWidth=r===139?4:1.5;
+      c.beginPath();c.arc(0,0,r,0,2*Math.PI);c.stroke();
+    }
+    for(let i=0;i<48;i++){
+      c.rotate(Math.PI/24);c.fillRect(-2,-148,4,6);
+      c.save();c.translate(0,-127);c.rotate(Math.PI/4);c.strokeRect(-4,-4,8,8);c.restore();
+      if(i%4===0){
+        c.beginPath();c.moveTo(0,-55);c.bezierCurveTo(-8,-78,-33,-82,0,-106);
+        c.bezierCurveTo(33,-82,8,-78,0,-55);c.stroke();
+      }
+    }
+    return canvas;
+  }
   for(const label of ['壹','貳','王']){
     const group=new T.Group();root.add(group);
     const mast=mesh(new T.CylinderGeometry(.038,.06,4.6,7),brass,group);mast.position.y=2.3;
     const crown=mesh(new T.OctahedronGeometry(.17),brass,group);crown.scale.y=2;crown.position.y=4.77;
     const flag=mesh(new T.PlaneGeometry(1.14,2.46,12,5).translate(.57,0,0),new T.MeshBasicMaterial({map:cloth(label),side:T.DoubleSide}),group);
     flag.position.y=3.01;
+    const foot=mesh(medallion,crest.clone(),group);foot.position.y=.085;
     const circle=mesh(ring,flat(0xff6644,.87),group);
     circle.position.y=.08;
-    flags.push({group,flag,circle,map:flag.material.map});
+    flags.push({group,flag,foot,circle,map:flag.material.map});
   }
   const jewel=mesh(new T.OctahedronGeometry(.42),new T.MeshStandardMaterial({color:0xffd686,emissive:0x996428,metalness:.75}));
   const orbit=mesh(new T.TorusGeometry(.57,.018,5,36),flat(0xffdc88),jewel);
+  const coin=mesh(medallion,crest,jewel);coin.rotation.x=Math.PI/2;coin.scale.setScalar(.79);
+  crest.color.setHex(0xffc356);crest.side=T.DoubleSide;
   const star=new T.OctahedronGeometry(1),dummy=new T.Object3D();
   const contact=new T.InstancedMesh(new T.PlaneGeometry(2,2).rotateX(-Math.PI/2),new T.ShaderMaterial({
     transparent:true,depthWrite:false,
     vertexShader:'varying vec2 q;void main(){q=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}',
     fragmentShader:'varying vec2 q;void main(){gl_FragColor=vec4(.035,.018,.054,.6*pow(max(0.,1.-dot(q,q)),2.));}'}),70);
   contact.frustumCulled=false;root.add(contact);
-  const motes=new T.InstancedMesh(star,flat(0xffcb77,.82),270);
-  motes.frustumCulled=false;root.add(motes);
+  const wind=breeze(root,small);
   const sparks=new T.InstancedMesh(star,flat(0xffcf76),400);
   sparks.frustumCulled=false;root.add(sparks);
   const trail=[];
@@ -90,16 +93,18 @@ export function effects(small){
   function update(a,dt,p,yaw){
     techniques.update(a,dt,p,yaw);
     const t=a.time,w=a.world;
-    moon.rotation.y=a.area.defense?Math.PI-.14:-.26;
-    moon.position.set(p.x+(a.area.defense?-49:91),46+8*Math.sin(t*.012),p.z+(a.area.defense?346:-346));
-    flags.forEach(({group,flag,circle,map},i)=>{
+    flags.forEach(({group,flag,foot,circle,map},i)=>{
       const f=a.posts[i]||a.throne;
-      if(i===2)flag.material.map=a.area.defense?third:map;
+      flag.material.map=i===2&&a.area.defense?third:f.taken?safe:map;
       group.visible=a.area.defense||i!==2||a.posts.every(post=>post.taken)&&!a.done;
       group.position.set(f.x,w.floor(f.x,f.z),f.z);
       flag.material.color.setHex(f.taken?0x5affce:i===2&&!a.area.defense?0xbd89ff:0xffffff);
       circle.material.color.setHex(f.alert?0xff371a:a.area.defense||f.taken?0x6cf2cf:0xf6ad47);
-      circle.scale.setScalar(1.54+.08*Math.sin(t*3));
+      foot.material.color.copy(circle.material.color);
+      foot.rotation.y=t*.37;
+      foot.scale.setScalar(1.8+.067*Math.sin(t*3));
+      circle.visible=!!f.alert;
+      circle.scale.setScalar(1.8+.086*Math.sin(t*7));
       const v=flag.geometry.attributes.position;
       for(let j=0;j<v.count;j++)v.setZ(j,v.getX(j)*.21*Math.sin(6*t-5*v.getX(j)+v.getY(j)));
       v.needsUpdate=true;
@@ -122,7 +127,7 @@ export function effects(small){
     contact.count=0;
     for(const e of [a.hero,...a.enemies]){
       const x=X(e.x),z=Z(e.y);
-      dummy.position.set(x,e.ground+.036,z);dummy.scale.set(.84,1,.65);
+      dummy.position.set(x,e.ground+.055,z);dummy.scale.set(.84,1,.65);
       dummy.rotation.set(0,0,0);dummy.updateMatrix();contact.setMatrixAt(contact.count++,dummy.matrix);
       if(e.action==='telegraph')warn(x,e.ground,z,e.range/60,0xff4422);
     }
@@ -143,16 +148,7 @@ export function effects(small){
       dummy.lookAt(b.x+b.vx,b.y+b.vy,b.z+b.vz);dummy.updateMatrix();sparks.setMatrixAt(sparks.count++,dummy.matrix);
     }
     sparks.instanceMatrix.needsUpdate=true;
-    const rain=Math.sin(t*.057)>.68;
-    motes.material.color.setHex(rain?0xb7dfff:0xffc671);
-    motes.material.opacity=rain?.38:.82;
-    dummy.scale.set(.012,rain?.14:.027,.01);
-    for(let i=0;i<motes.count;i++){
-      dummy.position.set(p.x+(i*31.61+t*.72)%24-12,p.y+8-(i*1.56+t*(rain?12:.49))%9,p.z+i*17.34%24-12);
-      if(((dummy.position.x-p.x)**2+(dummy.position.z-p.z)**2)<49)dummy.position.y-=13;
-      dummy.rotation.set(0,0,rain?-.25:i+t);dummy.updateMatrix();motes.setMatrixAt(i,dummy.matrix);
-    }
-    motes.instanceMatrix.needsUpdate=true;
+    wind(a.area.id,t,p);
   }
   function clear(){
     techniques.clear();
