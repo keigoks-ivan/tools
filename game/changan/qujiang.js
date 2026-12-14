@@ -828,7 +828,7 @@ function shelter(s){
       board(sign*.726,.348,side*.295,.068,.69,.072,umber);
       board(sign*.726,.128,side*.295,.087,.091,.091);
       const x=sign*2.109,z=side*1.411;
-      beam([x,-.04,z],[x,2.71,z],.082,umber);
+      beam([x,-.04,z],[x,2.554,z],.082,umber);
       s.solid(x-1.8,z+7.18,.16,.16,2.7);
       for(let k=0;k<5;k++)beam([x,2.361+k*.021,z],[x,2.377+k*.021,z],.084,0xdeb774);
       beam([x,1.768,z],[sign*1.481,2.45,z],.054,cedar);
@@ -848,8 +848,10 @@ function shelter(s){
   const p=g.attributes.position;
   for(let i=0;i<p.count;i++){
     const x=p.getX(i),z=p.getZ(i);
-    p.setY(i,3.214-.56*min(1,abs(z)*.712)-max(0,abs(z)-1.44)*1.13+
-      .063*cos(11*x)*abs(z)*.5-.156*cos(x*.74));
+    // Keep the cloth above the ridge and crossbars, then gather it into the hem.
+    const drop=T.MathUtils.smoothstep(abs(z),1.49,1.95);
+    const roof=3.28-.608*min(1,abs(z)/1.44)-.043*cos(x*.74)+.018*cos(11*x)*abs(z);
+    p.setY(i,roof+drop*(2.062+.061*cos(11*x)-.156*cos(x*.74)-roof));
   }
   g.computeVertexNormals();s.item(g,textile,0,0,0,table);
   const linen=textile.clone();linen.color.setHex(0x8b3232);

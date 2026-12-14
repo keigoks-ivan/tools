@@ -1,7 +1,9 @@
 import * as T from 'three';
 import { createArchitecture } from '../changan/architecture.js';
 import { createMarket } from '../changan/market.js';
-import { foliage, swifts, paint, instances } from '../changan/environment.js';
+import { river, fenValley, innerCourt } from './riverfront.js';
+import { swifts, paint, instances } from '../changan/environment.js';
+import { autumnGrove } from './liang-market.js';
 import { haze } from './breeze.js';
 
 const {sin,cos,PI}=Math;
@@ -10,7 +12,7 @@ export const site={bounds:[-60,57,-111,143],sky:{fog:0xc4937b,density:.0082,
   sun:0xffb66d,power:3.85,ambient:1.39,hemisphere:0xb1caff,earth:0xae7863,angle:[-55,19,-29]},build};
 
 function horizon(s){
-  const {sky,mats,item,wind}=s;
+  const {sky,mats}=s;
   sky.position.y=0;
   sky.material.map=mats.twilight;
   sky.material.onBeforeCompile=shader=>{
@@ -20,30 +22,8 @@ function horizon(s){
       diffuseColor.rgb=mix(texture2D(map,uvSky).rgb*1.23,vec3(.63,.326,.182),1.-smoothstep(.185,.28,uvSky.y));
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.052,.067,.154),smoothstep(.51,.72,uvSky.y));`);
   };
-  for(let layer=0;layer<3;layer++){
-    const ridge=new T.PlaneGeometry(510,1,192,9),p=ridge.attributes.position;
-    for(let i=0;i<p.count;i++){
-      const z=p.getX(i),v=p.getY(i)+.5,a=z*.044+layer*2;
-      const h=17+layer*11+sin(a)*6+5*sin(2.3*a)+2*sin(7.35*a)+s.rng()*3;
-      p.setXYZ(i,-80-29*layer-v*13+s.rng()*3,h*v-2,z);
-    }
-    ridge.computeVertexNormals();
-    item(ridge,new T.MeshStandardMaterial({color:0x423945,side:T.DoubleSide}),0,0,0).castShadow=false;
-  }
-  const water=new T.ShaderMaterial({uniforms:{clock:wind,clouds:{value:mats.twilight}},vertexShader:`
-    varying vec3 v;void main(){v=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(v,1.);}`,
-    fragmentShader:`varying vec3 v;uniform float clock;uniform sampler2D clouds;
-    void main(){
-      float a=sin(v.x*7.+sin(v.z*.92+clock)+clock)+sin(v.x*16.-clock*1.6+v.z*3.);
-      vec3 ref=reflect(normalize(v-cameraPosition),normalize(vec3(a*.045,1.,.06*sin(v.z*3.+a))));
-      vec3 sky=texture2D(clouds,vec2(.43+ref.z*.21,.22+ref.y*.67)).rgb;
-      vec3 tone=mix(vec3(.023,.051,.086),sky,.22+.36*pow(1.-abs(ref.y),2.));
-      tone+=vec3(.9,.45,.16)*smoothstep(1.63,2.,a);
-      gl_FragColor=vec4(tone,1.);
-      #include <tonemapping_fragment>
-      #include <colorspace_fragment>
-    }`});
-  item(new T.PlaneGeometry(110,460).rotateX(-PI/2),water,113,-1,0).castShadow=false;
+  fenValley(s);
+  river(s,true);
 }
 
 // Sewn field standards. Only the upper binding stays fixed to the crossbar.
@@ -93,6 +73,22 @@ function encampment(s){
   const {box,oval,rod,metal,solid,mats}=s;
   const roofs=[],ends=[];
   const fabric=mats.cloth.clone();fabric.side=T.DoubleSide;
+  const felt=fabric.clone();
+  felt.onBeforeCompile=shader=>{
+    shader.vertexShader='varying vec2 panel;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      panel=uv;`);
+    shader.fragmentShader='varying vec2 panel;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+      #include <map_fragment>
+      vec2 f=panel*vec2(24.,1.);
+      float edge=min(f.y,1.-f.y);
+      float border=1.-smoothstep(.12,.127,edge);
+      float motif=abs(fract(f.x)-.5)+abs(edge-.064)*6.;
+      float thread=1.-smoothstep(.032,.062,abs(motif-.24));
+      vec3 dye=mix(vec3(.29,.042,.024),vec3(.97,.54,.15),max(thread,step(.099,edge)));
+      diffuseColor.rgb*=mix(vec3(1.),dye,border)*(.89+.11*cos(f.x*6.28)+.064*cos(f.x*12.566+f.y));
+      diffuseColor.rgb*=mix(.49,1.,smoothstep(.0,.45,f.y));`);
+  };
   const canvas=new T.CylinderGeometry(.43,3.45,2,12,3,true);
   const p=canvas.attributes.position;
   for(let i=0;i<p.count;i++){
@@ -119,6 +115,11 @@ function encampment(s){
         }
         box(x,1.04,z+3.08,1.53,2.09,.12,0x251821,mats.cloth);
         for(const d of sides)box(x+d*.85,1.13,z+3.14,.25,2.23,.12,0xae3622,mats.cloth,0,0,d*.094);
+        box(x,2.19,z+3.24,2.38,.16,.26,0x5e3026);
+        for(const d of sides){
+          box(x+d*1.09,1.88,z+3.25,.23,.5,.23,0xffb245,s.light);
+          box(x+d*1.09,1.58,z+3.25,.31,.104,.31,0x643423);
+        }
         s.loop(x,2.15,z,3.15,.079,0x74261f);
         oval(x,4.25,z,.48,.16,.48,brass,metal);
         rod([x,4.32,z],[x,4.95,z],.081,cedar);
@@ -126,7 +127,7 @@ function encampment(s){
     }
   }
   instances(s.root,canvas,fabric,roofs);
-  instances(s.root,new T.CylinderGeometry(3.1,3.1,2.25,12),fabric,ends);
+  instances(s.root,new T.CylinderGeometry(3.1,3.1,2.25,12),felt,ends);
   instances(s.root,new T.CylinderGeometry(1,1,1,6),mats.wood,posts);
   for(const [x,z] of [[-31,87],[41,-18],[-27,-48],[0,-104]]){
     for(const d of sides){
@@ -186,16 +187,16 @@ function courtyard(s){
   const v=[];
   for(let i=0;i<14;i++){
     const x=rng()-.5,z=rng()-.5;
-    v.push(x-.046,0,z,x+.046,0,z,x+.22,.3+rng(),z+.16);
+    v.push(x-.049,0,z,x+.049,0,z,x+.44*sin(i*13),.3+rng(),z+.28*cos(i*5));
   }
   const blade=new T.BufferGeometry();
   blade.setAttribute('position',new T.Float32BufferAttribute(v,3));blade.computeVertexNormals();
-  instances(s.root,blade,new T.MeshStandardMaterial({side:T.DoubleSide}),grass,false);
+  instances(s.root,blade,new T.MeshLambertMaterial({side:T.DoubleSide,color:0x938256}),grass,false);
   const palace=createArchitecture(T,s.root,mats);
   palace.tower(0,0);
   for(const sign of sides)palace.tower(sign*14,4);
   const crown=palace.finish();
-  crown.position.set(0,0,-163);crown.scale.set(3.68,3.75,2.9);
+  crown.position.set(0,-20.5,-172);crown.scale.set(3.68,3.75,2.9);
 }
 
 function build(s){
@@ -215,7 +216,7 @@ function build(s){
     for(const z of [132,91,53,25,0,-37,-73,-98]){
       const x=d*56;
       trees.push([x,z,9+s.rng()*5]);solid(x,z,.56,.56,5);
-      if(z>40||z<-32)trees.push([d*64,z+4,12]);
+      if(z>40||z<-32)trees.push([d>0?93:-64,z+4,12]);
     }
     for(const z of [87,35,-37]){
       goods.cart(d*44,z,d*.35);solid(d*44,z,3.4,5.3,3);
@@ -240,10 +241,12 @@ function build(s){
     }
     const group=gate.finish();group.position.z=z;group.scale.setScalar(z<0?2.48:1.84);
   }
-  const grove=new T.Group();root.add(grove);
-  foliage(grove,mats,trees,wind);
-  for(const o of grove.children)if(o.material.alphaTest)o.material.color.setRGB(2.25,.84,.32);
+  for(const [z,h] of [[-55,7],[-41,6],[-7,8],[-3,6],[11,9],[36,7],[39,6],[46,8],[82,9],[108,6]]){
+    trees.push([92.3,z,h]);
+  }
+  autumnGrove(s,trees,[0xae7434,0x979342,0xb98c32,0xc05a26,0xc8a23b]);
   encampment(s);standards(s);courtyard(s);
+  innerCourt(s,-130,-172,2.48);
   haze(s,'daming',s.small);
   for(const z of [78,-60])s.ticks.push(swifts(root,wind,0,18,z,1.4));
 }

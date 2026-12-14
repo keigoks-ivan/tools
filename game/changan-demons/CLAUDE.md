@@ -30,9 +30,11 @@ python3 -m http.server 8768 --bind 127.0.0.1 --directory game
 | director.js | Battle 繼承 ../2d/combat.js 的 Arena。1 公尺相當於模擬空間 60 單位。point 將單位轉為世界座標。傷害、經驗、格擋和尋路在此銜接。 |
 | campaign.js、operations.js、siege.js、briefing.js | 長安七戰與軍令。普通自由討伐仍能快速破兩旗見王。單場守城三波，劇情守城六波。 |
 | ambush.js、frontier.js | 驛路遭遇，林道、山隘、沙地。三種敵軍編制，三或四輪後擊破首領。新遭遇勝利回原地，舊版行旅存檔中的伏擊仍送到目的地。 |
+| district-art.js、festival.js | 長安各境的陳設、燈籠、儀仗與火光。同一場景共用一套 lanterns，避免覆蓋地面光照貼圖。 |
+| riverfront.js | 洛陽與太原共用河面與城門內景。freight 建造洛水貨船，fenValley 建造汾河對岸與遠山。河面以天空貼圖與岸線估算倒影。 |
 | luoyang.js、east-city.js | 洛陽九令、軍情、斷籍侯與連續戰場。洛陽使用獨立 east 存檔，不能寫入長安六境 cleared。 |
 | taiyuan.js、jin-city.js | 太原八令、晉陽三營、無面都尉與旗陣。獨立 north 存檔。 |
-| liangzhou.js、liang-city.js、hexi.js | 涼州八令、雙路商隊、渠橋、噤聲駝王。hexi 保存進度。hexi.js 負責遠景、地表、渠水與河岸。liang-market.js 繪製商樓、秋樹與關城掛幡。caravan-art.js 依商隊的 x 座標區分西路藥箱和東路絹卷，以 z 座標與 walking 驅動腳步。這些模組只在涼州載入。operations.js 的 escort 交給戰役推進。main.js 將 caravans、bells 傳給場景。 |
+| liangzhou.js、liang-city.js、hexi.js | 涼州八令、雙路商隊、渠橋、噤聲駝王。hexi 保存進度。hexi.js 負責遠景、地表、渠水與河岸。liang-market.js 繪製商樓、秋樹與關城掛幡。caravan-art.js 依商隊的 x 座標區分西路藥箱和東路絹卷，以 z 座標與 walking 驅動腳步。洛陽和太原也使用 liang-market.js 的 autumnGrove，樹色由各城指定。operations.js 的 escort 交給戰役推進。main.js 將 caravans、bells 傳給場景。 |
 | scenery.js、actors.js、fx.js、hud.js | 建立與釋放 3D 場景、角色動作、目標環與雷達。新城市需有音樂和 wind 對應。洛陽、太原、涼州的曲目與渲染方式見 score/CREDITS.md。 |
 
 ## 行旅操作與狀態

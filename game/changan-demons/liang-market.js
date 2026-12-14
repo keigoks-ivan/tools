@@ -5,7 +5,7 @@ const {PI,cos,sin}=Math,sides=[-1,1];
 
 // Stagger the forks up the trunk, keeping the lower branches above the riders.
 // Foliage shares the district's wind clock, with the movement rooted at each stem.
-export function autumnGrove(s,trees){
+export function autumnGrove(s,trees,palette=[0xf3a33c,0xe77d24,0xe6b544,0xd95716,0xb7aa3c]){
   const rng=random(7361),limbs=[],leaves=[],shade=[];
   function limb(x,y,z,u,v,w,r){
     const d=Math.hypot(u-x,w-z);
@@ -14,7 +14,7 @@ export function autumnGrove(s,trees){
   for(const [x,z,h] of trees){
     const near=Math.abs(x)<50&&z>-90&&z<160;
     const upright=rng()<.28,spread=upright ? .22:.39;
-    const tone=new T.Color([0xf3a33c,0xe77d24,0xe6b544,0xd95716,0xb7aa3c][Math.floor(rng()*5)]);
+    const tone=new T.Color(palette[Math.floor(rng()*palette.length)]);
     const dx=rng()-.5,dz=rng()-.5;
     const r=Math.min(.315,.019*h+.062);
     shade.push([x-.4,.021,z,r*12,r*10,1,0x29180e,0,-PI/2]);
