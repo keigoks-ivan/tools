@@ -366,7 +366,9 @@ export class SlowMo {
 
 export function createAudio({ baseUrl = '../assets/audio/march/', storage = globalThis.localStorage, fetchImpl = globalThis.fetch?.bind(globalThis),
   AudioContextClass = globalThis.AudioContext || globalThis.webkitAudioContext, doc = globalThis.document, rand = Math.random,
-  slashWhoosh = false } = {}) {
+  // An external score owns transitions and supplies document-relative files.
+  // Keep the shared effects sprite, mixer, ducking and saved settings.
+  slashWhoosh = false, soundtrack = null } = {}) {
   const settings = loadSettings(storage);
   const state = createEventState({ slashWhoosh });
   const limiter = new VoiceLimiter();
@@ -438,10 +440,11 @@ export function createAudio({ baseUrl = '../assets/audio/march/', storage = glob
   function loadTrack(name) {
     if (buffers.has(name)) return Promise.resolve(buffers.get(name));
     if (pending.has(name)) return pending.get(name);
-    const p = loadManifest().then(m => {
-      const entry = m?.music?.[name];
+    const catalog = soundtrack ? Promise.resolve(soundtrack) : loadManifest().then(m => m?.music);
+    const p = catalog.then(tracks => {
+      const entry = tracks?.[name];
       if (!entry || !ctx) return null;
-      return fetchImpl(base + entry.file + (entry.hash ? `?v=${entry.hash}` : '')).then(r => { if (!r.ok) throw new Error(name + ' ' + r.status); return r.arrayBuffer(); })
+      return fetchImpl((soundtrack ? '' : base) + entry.file + (entry.hash ? `?v=${entry.hash}` : '')).then(r => { if (!r.ok) throw new Error(name + ' ' + r.status); return r.arrayBuffer(); })
         .then(decode)
         .then(buffer => {
           if (entry.loop) {
@@ -449,7 +452,7 @@ export function createAudio({ baseUrl = '../assets/audio/march/', storage = glob
             for (let c = 0; c < buffer.numberOfChannels; c++) channels.push(buffer.getChannelData(c));
             smoothLoopSeam(channels, buffer.sampleRate, entry.loopStart, entry.loopEnd);
           }
-          buffers.set(name, buffer);
+          if (!soundtrack || wanted === name || STINGS.has(name)) buffers.set(name, buffer);
           return buffer;
         });
     }).catch(error => { console.warn('[audio] music unavailable', name, error); return null; })
@@ -464,7 +467,7 @@ export function createAudio({ baseUrl = '../assets/audio/march/', storage = glob
   }
 
   function startTrack(name, buffer, fadeIn) {
-    const entry = manifest.music[name];
+    const entry = (soundtrack || manifest.music)[name];
     const t = now();
     if (current) stopCurrent(STINGS.has(name) ? 0.35 : Math.max(0.4, fadeIn));
     const source = ctx.createBufferSource();
@@ -486,7 +489,7 @@ export function createAudio({ baseUrl = '../assets/audio/march/', storage = glob
     notify();
     // preload the next cue while this one plays
     clearTimeout(preloadTimer);
-    const next = { market: 'plaza', plaza: 'boss', boss: 'victory' }[name];
+    const next = !soundtrack && { market: 'plaza', plaza: 'boss', boss: 'victory' }[name];
     if (next) preloadTimer = setTimeout(() => { if (ctx && !settings.muted) loadTrack(next); if (next === 'victory') loadTrack('defeat'); }, 6000);
     trimBuffers(new Set([name, next].filter(Boolean)));
   }
@@ -505,7 +508,7 @@ export function createAudio({ baseUrl = '../assets/audio/march/', storage = glob
   }
 
   function playMusic(name, { fadeIn = 1.2 } = {}) {
-    if (!MUSIC_TRACKS.includes(name)) return;
+    if (soundtrack ? !Object.hasOwn(soundtrack, name) : !MUSIC_TRACKS.includes(name)) return;
     if (wanted === name && (current?.name === name || pending.has(name))) return;
     wanted = name;
     const id = ++requestId;
@@ -636,7 +639,7 @@ export function createAudio({ baseUrl = '../assets/audio/march/', storage = glob
       if (!event || !event.type) return;
       state.now = now();
       const res = mapEvent(event, state, rand);
-      if (res.music?.play) {
+      if (!soundtrack && res.music?.play) {
         if (STINGS.has(res.music.play) && (current?.name === res.music.play || wanted === res.music.play)) { /* already playing */ } else playMusic(res.music.play);
       }
       if (res.duck) duck(res.duck);

@@ -267,3 +267,48 @@ h2{font-size:26px;margin:3px 0 8px}
   .opening button{margin-bottom:7px}
   #eyebrow{letter-spacing:0}
 }
+#mix{display:flex;align-items:center;gap:.65em;position:absolute;right:max(3vw,env(safe-area-inset-right));top:max(3vh,env(safe-area-inset-top));background:#0b0b18a8;border:1px solid #d5ac6a82;font-size:14px;color:#ffe3ae}
+#cover .opening p{margin:2.5vh 0}
+#roster{display:flex;gap:clamp(7px,1.1vw,16px)}
+#roster button{--size:clamp(78px,min(8.6vw,14vh),153px);display:grid;align-items:end;width:var(--size);height:calc(var(--size)*1.07);padding:0 0 .36em;margin:0;border:1px solid #ac907a82;color:#f5e6cc;background:linear-gradient(transparent 53%,#0a0912f0 98%),url(../assets/violet/portraits.webp) var(--portrait) var(--crop,33%)/400% auto;position:relative;font:400 clamp(16px,1.6vw,28px) Brush,"Kaiti TC",serif;letter-spacing:.065em;text-shadow:0 1px 5px #080414}
+#roster button[aria-pressed=true]{color:#ffedba;border-color:#ffe2a8;outline:1px solid #dfb671;outline-offset:3px;box-shadow:0 0 19px -4px var(--tint)}
+#roster button[aria-pressed=true]:before{content:"";position:absolute;width:9px;height:9px;background:#ffda8a;border:2px solid #39131b;outline:1px solid #efc783;top:-6px;left:calc(50% - 6px);transform:rotate(45deg)}
+#roster button:hover,#roster button:focus-visible{filter:brightness(1.23)}
+#choice{color:#ffda92;font-size:14px;letter-spacing:.09em;margin:1.7vh 0 2.5vh;text-shadow:0 1px 5px #03040d}
+#menu[data-screen=sound] .panel{width:min(94vw,638px)}
+.mixer{border-block:1px solid #e6bd713d;padding:12px 0 22px}
+.level,.audition{display:flex;align-items:center;gap:1.25em;letter-spacing:.11em;color:#ffeac7}
+.level input{margin:0;height:44px;flex:1;min-width:60px;accent-color:#edc587;cursor:pointer;touch-action:none}
+.level output{width:3.2em;text-align:right;font:18px Georgia,serif;letter-spacing:.025em;font-variant-numeric:tabular-nums}
+.audition{margin-top:24px}
+.audition select{flex:1;min-width:0;background:#10121f;color:#ffdf9f;font:inherit;letter-spacing:.06em;padding:.64em;border:1px solid #a98554}
+#silence[aria-pressed=true]{background:#7b2524;border-color:#f2bf93}
+@media(max-height:665px) and (min-aspect-ratio:1/1){
+  #cover .opening p{display:none}
+  #roster{margin-top:4vh}
+  #roster button{--size:clamp(56px,15vh,88px);font-size:15px}
+  #cover #resume{margin-top:1vh}
+  #choice{font-size:12px}
+  #mix{font-size:12px;padding:7px 10px}
+  .level input{height:33px}
+  .mixer{padding:0 0 8px}
+  .mixer .choices,.audition{margin-top:9px}
+  #menu[data-screen=sound] .note{margin:8px 0}
+  #menu[data-screen=sound] .gold{padding:8px 23px}
+}
+@media(max-aspect-ratio:1/1){
+  #cover{padding-bottom:max(9vh,58px);padding-inline:5vw}
+  #roster{gap:3vw}
+  #roster button{--size:min(19vw,12vh);font-size:clamp(13px,4vw,21px)}
+  #cover .opening p{margin:1.8vh 0}
+  #choice{font-size:12px;letter-spacing:.025em}
+  #cover #mix{padding:8px 12px}
+}
+@media(max-width:550px){
+  .level,.audition{gap:.6em;letter-spacing:.03em}
+  .audition select{font-size:14px;letter-spacing:0;padding:.65em .4em}
+}
+@media(max-height:660px) and (max-aspect-ratio:1/1){
+  #cover .opening p{display:none}
+  #roster{margin-top:3vh}
+}

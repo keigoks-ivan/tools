@@ -275,6 +275,29 @@ function fakeWebAudio() {
 
 const tick = () => new Promise(r => setTimeout(r, 0));
 
+test('a custom soundtrack keeps the stage theme on boss entry and uses the shared effects', async () => {
+  const fake = fakeWebAudio();
+  const requests = [];
+  const soundtrack = {
+    street: { ...manifest.music.market, file: './score/market.mp3', hash: '123' },
+    boss: manifest.music.boss,
+  };
+  const audio = createAudio({ baseUrl: 'shared/', soundtrack, AudioContextClass: fake.Ctx, doc: fake.doc,
+    fetchImpl: url => { requests.push(url); return fake.fetchImpl(url); } });
+  await audio.unlock();
+  audio.playMusic('street');
+  await tick();
+  assert.ok(requests.includes('./score/market.mp3?v=123'));
+  assert.ok(requests.includes('shared/sfx.mp3') || requests.some(u => u.startsWith('shared/sfx.mp3?')));
+  assert.equal(audio.state().track, 'street');
+  audio.onEvent({ type: 'bossIntro' });
+  await tick();
+  assert.equal(audio.state().wanted, 'street');
+  assert.equal(audio.state().track, 'street');
+  assert.ok(fake.log.started.some(s => s.buffer?.kind === 'sfx.mp3'));
+  audio.dispose();
+});
+
 test('createAudio: nothing before unlock; unlock starts music + sprite; events play sprite slices; mute persists', async () => {
   const fake = fakeWebAudio();
   const mem = new Map();

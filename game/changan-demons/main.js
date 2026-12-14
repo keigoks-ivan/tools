@@ -1,6 +1,8 @@
 import { bestiary } from './bestiary.js';
 import * as T from 'three';
-import { createAudio } from '../3d-next/audio.js';
+import { createAudio } from '../3d-next/audio.js?v=20261214a';
+import { score } from './score/tracks.js';
+import { soundMenu } from './sound-menu.js';
 import { Siege, siege } from './siege.js';
 import { Battle, point } from './director.js';
 import { regions, readSave, saveKey, styles } from './regions.js';
@@ -16,7 +18,7 @@ const small=matchMedia('(pointer:coarse)').matches||innerWidth<900;
 let storage;
 try{storage=localStorage}catch{}
 const save=readSave(storage),ids=Object.keys(roster),hud=display($);
-const audio=createAudio({slashWhoosh:true,storage:{
+const audio=createAudio({slashWhoosh:true,soundtrack:score,storage:{
   getItem:k=>storage?.getItem(saveKey+k),setItem:(k,v)=>storage?.setItem(saveKey+k,v)
 }});
 const camera=new T.PerspectiveCamera(54,1,.07,650);
@@ -27,10 +29,27 @@ const playing=()=>mode==='play';
 function persist(){
   try{storage.setItem(saveKey,JSON.stringify(save))}catch{$('resume').textContent='暫時無法儲存進度'}
 }
+const opening=$('roster');
+opening.innerHTML=ids.map(id=>{
+  const p=heroFor(id);
+  return '<button data-pick="'+id+'" data-cast="'+id+'" style="--tint:'+p.color+'">'+p.name+'</button>';
+}).join('');
 function intro(){
-  $('resume').textContent=heroFor(save.hero).name+'　／　'+regions.find(r=>r.id===save.place).name+'　／　鎮守 '+save.cleared.length+' 境';
+  for(const b of opening.children)b.setAttribute('aria-pressed',String(b.dataset.pick===save.hero));
+  const hero=heroFor(save.hero);
+  $('choice').textContent=hero.name+'　・　'+hero.weapon+'　・　'+hero.special;
+  $('resume').textContent=regions.find(r=>r.id===save.place).name+'　／　鎮守 '+save.cleared.length+' 境';
 }
 intro();
+function titleTheme(){
+  if(!audio.state().unlocked)audio.unlock();
+  audio.playMusic('title',{fadeIn:.47});
+}
+opening.onclick=e=>{
+  const b=e.target.closest('button');
+  if(!b)return;
+  titleTheme();swap(b.dataset.pick);audio.ui();
+};
 function toast(s,seconds=2){
   $('toast').textContent=s;
   toastEnd=clock+seconds;
@@ -68,12 +87,14 @@ function close(){
   if(a?.state==='won'){menu('clear');return}
   $('menu').hidden=true;keys.reset();
   mode=a?'play':'cover';
-  if(a)audio.setPaused(false);
+  audio.setPaused(false);
+  audio.playMusic(a?.area.id||'title',{fadeIn:.42});
   last=performance.now();
 }
 function menu(tab,index=0,full=false){
   mode='menu';keys.reset();
-  if(a)audio.setPaused(true);
+  if(!a)titleTheme();
+  audio.setPaused(!!a&&!['sound','clear','dead'].includes(tab));
   $('menu').hidden=false;
   $('menu').dataset.screen=tab;
   $('close').hidden=tab==='dead'||tab==='clear'&&a?.area.defense;
@@ -81,7 +102,10 @@ function menu(tab,index=0,full=false){
   const content=$('content');
   const heading=$('heading');
   const button=(text,key)=>'<button data-link="'+key+'">'+text+'</button>';
-  if(tab==='book'){
+  if(tab==='sound'){
+    heading.textContent='音樂與音效';
+    soundMenu(content,audio,[...regions,siege],a?.area.id||'title');
+  }else if(tab==='book'){
     heading.textContent='長安異聞錄';
     content.innerHTML=bestiary(index,full);
   }else if(tab==='places'){
@@ -104,7 +128,7 @@ function menu(tab,index=0,full=false){
   }else if(tab==='help'){
     heading.textContent='鎮妖要訣';
     const tips=a?.area.defense?'攔下三波妖潮，守住丹鳳門。三門共用耐久，紅色門號代表敵軍逼近。按 Q 或點「轉向急援」轉向威脅，騎馬可快速換路。每波結束恢復 25 點體力與全部靈力。':'先擊破兩旗守軍，再靠近王旗迎戰妖王。金色月印能恢復體力。紅圈亮起時，跳躍或閃避。';
-    content.innerHTML='<p>'+tips+'</p><p>WASD 移動，拖曳畫面或方向鍵轉動視角。按住 J 連擊，中途接 K 變招，L 施放絕技。Shift 閃避後接 J 反擊。<br>R 上下馬。空白鍵跳躍，空中按 K 俯衝，在西市面向屋簷跳躍能攀上鋪頂。手機用左側搖桿，右手滑動畫面轉向。</p><p class="note">架空唐代奇譚　人物與妖變為虛構。進度只存於此瀏覽器。</p><div class="choices">'+button('繼續','close')+button('戰場','places')+button('換將','heroes')+button('異聞錄','book')+button(audio.state().muted?'開啟音效':'靜音','sound')+button('回封面','home')+'</div>';
+    content.innerHTML='<p>'+tips+'</p><p>WASD 移動，拖曳畫面或方向鍵轉動視角。按住 J 連擊，中途接 K 變招，L 施放絕技。Shift 閃避後接 J 反擊。<br>R 上下馬。空白鍵跳躍，空中按 K 俯衝，在西市面向屋簷跳躍能攀上鋪頂。手機用左側搖桿，右手滑動畫面轉向。</p><p class="note">架空唐代奇譚　人物與妖變為虛構。進度只存於此瀏覽器。</p><div class="choices">'+button('繼續','close')+button('戰場','places')+button('換將','heroes')+button('異聞錄','book')+button('音樂與音效','sound')+button('回封面','home')+'</div>';
   }else{
     if(a.area.defense){
       heading.textContent=a.done?'長安無恙':a.gate?'守將力竭':'丹鳳門失守';
@@ -133,7 +157,6 @@ $('content').onclick=e=>{
   if(link==='close')close();
   else if(link==='home')location.reload();
   else if(link==='retry')enter(a.area.id);
-  else if(link==='sound'){audio.toggleMuted();menu('help')}
   else if(link)menu(link);
 };
 $('siege').onclick=()=>enter(siege.id);
@@ -163,6 +186,7 @@ async function enter(id){
   $('lore').textContent=region.tale;
   $('wait').hidden=false;$('menu').hidden=true;
   audio.unlock();audio.reset();audio.setPaused(false);
+  audio.playMusic(region.id,{fadeIn:.66});
   try{
     await new Promise(requestAnimationFrame);
     if(!renderer){
@@ -195,7 +219,7 @@ async function enter(id){
     $('ultimate').textContent='';
     draw(0);
     $('hud').hidden=false;$('cover').hidden=true;$('wait').hidden=true;
-    audio.onEvent({type:'segment',index:1});
+    audio.preload('victory');audio.preload('defeat');
     toast(region.defense?'丹鳳門　守住三波妖潮':'奪下兩陣　引出'+region.boss,3);
     mode='play';last=performance.now();
   }catch(err){
@@ -207,6 +231,8 @@ async function enter(id){
 }
 function event(e){
   team.event(e,a);fx.event(e,a);audio.onEvent(e);
+  if(e.type==='cleared')audio.playMusic('victory');
+  if(e.type==='dead'||e.type==='breached')audio.playMusic('defeat');
   if(e.type==='message')toast(e.text);
   if(e.type==='save')persist();
   if(e.type==='special'){$('ultimate').textContent=a.heroProfile.special;titleEnd=clock+1.28}
