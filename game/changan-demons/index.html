@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#100e1b">
 <title>長安鎮妖錄｜天寶元年</title>
 <meta name="description" content="血月壓城，四名鎮妖使奔走於唐代長安六境。騎馬穿街、奪旗破陣，迎戰六位妖王，或在丹鳳門抵禦三波妖潮、挑戰千人斬。">
-<link rel="stylesheet" href="./style.css?v=8">
-<script type="importmap">{"imports":{"three":"../lib/three.module.js","three/addons/":"../lib/addons/","./scenery.js":"./scenery.js?v=5","./regions.js":"./regions.js?v=5","./director.js":"./director.js?v=5","./demons.js":"./demons.js?v=3","./actors.js":"./actors.js?v=7","./fx.js":"./fx.js?v=6","./hud.js":"./hud.js?v=6","./sculpt.js":"./sculpt.js?v=5","./bestiary.js":"./bestiary.js?v=3"}}</script>
+<link rel="stylesheet" href="./style.css?v=9">
+<script type="importmap">{"imports":{"three":"../lib/three.module.js","three/addons/":"../lib/addons/","./scenery.js":"./scenery.js?v=5","./regions.js":"./regions.js?v=5","./director.js":"./director.js?v=6","./demons.js":"./demons.js?v=3","./actors.js":"./actors.js?v=7","./fx.js":"./fx.js?v=7","./hud.js":"./hud.js?v=7","./sculpt.js":"./sculpt.js?v=5","./bestiary.js":"./bestiary.js?v=3"}}</script>
 </head>
 <body>
 <canvas id="field"></canvas>
@@ -47,6 +47,7 @@
   <div id="advance" hidden><b id="milestone"></b><div><i></i></div><span id="progress"></span></div>
   <div id="stack"><strong id="hits"></strong><small id="combo"></small></div>
   <div id="tally"><strong id="kills"></strong> 擊破</div>
+  <div id="danger" hidden><b></b>　重擊破招 · 閃避<i></i></div>
   <div id="toast" role="status"></div>
   <div id="ultimate"></div>
   <div id="target"></div>
@@ -70,6 +71,6 @@
   </div>
 </section>
 <section id="wait" hidden><div><h2 id="loading"></h2><p id="lore"></p><div class="loading"></div></div></section>
-<script type="module" src="./main.js?v=8"></script>
+<script type="module" src="./main.js?v=9"></script>
 </body>
 </html>

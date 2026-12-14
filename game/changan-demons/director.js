@@ -30,6 +30,8 @@ export class Battle extends Arena {
     this.patrol=12;
     this.lastHit=-10;
     this.streak=0;
+    this.riposte=null;
+    this.nextRiposte=0;
     this.started=false;
     const origin=this.near(...region.start);
     moveTo(this.hero,origin);
@@ -112,7 +114,7 @@ export class Battle extends Arena {
       this.squad(point(boss),7);
       this.message(boss.label+'　妖力暴走');
     }
-    if(boss.cast>this.time||distance(point(boss),p)>13)return;
+    if(boss.cast>this.time||this.riposte?.owner===boss||distance(point(boss),p)>13)return;
     const type=boss.secret?'天罰':this.area.hazard;
     const number=({火陣:3,錢雨:6,幻影:2,暗潮:1,軍令:2,天罰:5})[type];
     boss.cast=this.time+(boss.rage?3.5:5);
@@ -145,8 +147,76 @@ export class Battle extends Arena {
     if(e.x!==undefined&&!this.clear(e,this.hero))return;
     super._hurtHero(e);
   }
-  _damageEnemy(e,damage,source,push){
-    if(!this.clear(e,this.hero))return;
+
+  // A single commander can read two consecutive light hits. Commit to the
+  // marked spot and let the normal telegraph animation time the response.
+  brace(e){
+    if(this.riposte||this.time<this.nextRiposte||e.ai||e.battering||
+       e.action!=='chase'||this.time<e.guardRearmUntil||this.hazards.some(z=>z.owner===e))return false;
+    if(Math.cos(e.facing)*(this.hero.x-e.x)+Math.sin(e.facing)*(this.hero.y-e.y)<0)return false;
+    const previous=e.checkedAt;
+    e.checkedAt=this.time;
+    if(previous===undefined||this.time-previous>1.6)return false;
+    const p=point(this.hero),boss=e.role==='boss',duration=boss?1.02:1.15;
+    this.riposte={owner:e,x:p.x,z:p.z,radius:boss?3.1:2.55,duration,until:this.time+duration};
+    this.nextRiposte=this.time+(boss?3.35:4.8);
+    e.action='telegraph';e.actionTime=0;e.attackResolved=false;
+    e.telegraph=duration+(this.stepDt||0);
+    this._emit('telegraph',{x:e.x,y:e.y,enemyId:e.id,role:e.role,facing:e.facing,duration});
+    if(!boss)this._emit('groundTelegraph',{x:e.x,y:e.y});
+    return true;
+  }
+
+  resolveRiposte(p){
+    const r=this.riposte;
+    if(!r)return;
+    const e=r.owner;
+    if(e.action==='telegraph')return;
+    this.riposte=null;
+    if(e.action!=='attack')return;
+    // Consume the strike once, replacing the ordinary contact check.
+    e.attackResolved=true;
+    this._emit('blast',{x:r.x,z:r.z,radius:r.radius});
+    if(distance(p,r)<r.radius&&this.clear(e,this.hero)){
+      const hit=this.hurtHero((e.damage??10)+6,{id:e.id,ground:true});
+      if(hit&&e.role==='boss'&&e.hp<e.maxHp*.5){
+        this.nextRiposte=this.time+.42;
+        e.checkedAt=undefined;
+      }
+    }
+  }
+
+  _fireArrows(attack,damage,source,index){
+    // Preserve which input released a finisher even if another move is
+    // active when the projectile lands.
+    const shot={source,kind:attack.kind,counter:attack.counter,finisher:source==='heavy'};
+    super._fireArrows(attack,damage,shot,index);
+  }
+
+  _damageEnemy(e,damage,hit,push){
+    if(e.action==='dead'||!this.clear(e,this.hero))return;
+    const move=typeof hit==='string'?this.attack:hit;
+    let source=typeof hit==='string'?hit:hit.source;
+    if(e.role==='elite'||e.role==='boss'){
+      // The last hit of a held light chain also carries the engine's heavy
+      // damage tag. A deliberate heavy branch or dodge counter breaks stance.
+      const automatic=source==='heavy'&&move?.kind==='attack'&&move.finisher;
+      const light=(source==='attack'||automatic)&&!move?.counter;
+      if(light&&(this.riposte?.owner===e||source==='attack'&&this.brace(e))){
+        this._emit('guard',{x:e.x,y:e.y,enemyId:e.id,damage:0,source,hp:e.hp});
+        return;
+      }
+      if(!light){
+        e.checkedAt=undefined;
+        if(this.riposte?.owner===e){
+          this.riposte=null;
+          this.stagger(e,1.15);
+          this.hero.energy=Math.min(100,this.hero.energy+12);
+          this.message('破招　靈力 +12');
+          if(move?.counter)source='heavy';
+        }
+      }
+    }
     const before=e.hp;
     const bonus=1+.04*this.save.relics.length+(this.mounted?.18:0);
     super._damageEnemy(e,Math.ceil(damage*bonus),source,push);
@@ -166,12 +236,28 @@ export class Battle extends Arena {
         e.turn=next===at?null:next;
       }
     }
-    const reroute=[];
+    // Two free runners peel off to the player's shoulders. Once committed
+    // they use the same attack slots and warning time as the front line.
+    const flank=[],reroute=[];
+    for(const e of this.enemies){
+      if(flank.length===2)break;
+      if(e.role!=='runner'||e.ai||e.turn||e.engaged||e.action!=='chase')continue;
+      const here=point(e),d=distance(here,at);
+      if(d>3&&d<10)flank.push([e,here]);
+    }
     for(const e of this.enemies)if(e.ai!=='external'&&e.turn&&e.action==='chase'){
       reroute.push([e,point(e)]);
       e.engaged=false;
     }
     super._advanceEnemies(dt);
+    for(const [i,[e,here]] of flank.entries()){
+      if(e.engaged||e.action!=='chase')continue;
+      const a=this.hero.facing+(i?2.05:-2.05);
+      const x=at.x+Math.cos(a)*2.5-here.x,z=at.z+Math.sin(a)*2.5-here.z;
+      const scale=Math.min(1,e.speed*dt/(60*Math.hypot(x,z)));
+      e.x=u(here.x+x*scale);e.y=v(here.z+z*scale);
+      e.facing=Math.atan2(z,x);
+    }
     for(const [e,here] of reroute){
       if(e.action!=='chase')continue;
       const d=distance(e.turn,here),step=Math.min(d,e.speed*dt/60);
@@ -288,13 +374,15 @@ export class Battle extends Arena {
     if(this.time-this.lastHit>2.3)this.streak=0;
     const fallen=this.kills-(this.lastKills||0);
     if(fallen){
+      const healing=this.area.rush?Math.floor(this.kills/3)-Math.floor((this.lastKills||0)/3):fallen;
       this.lastKills=this.kills;
       this.save.kills+=fallen;
-      h.hp=Math.min(h.maxHp,h.hp+fallen);
+      h.hp=Math.min(h.maxHp,h.hp+healing);
       this._emit('save',{});
     }
     if(this.state!=='play')return;
-    this.encounter(at);
+    this.resolveRiposte(at);
+    if(this.state==='play')this.encounter(at);
   }
 
   encounter(at){

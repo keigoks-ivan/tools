@@ -219,3 +219,96 @@ test('a mounted lock leaves the enemy within reach without riding into its centr
   const gap=distance(point(a.hero),point(e))*60;
   assert.ok(gap>115&&gap<e.range);
 });
+
+function duel(role='elite'){
+  const a=new Battle(regions[0],open,readSave());
+  a.change('azure');
+  a.enemies=[];
+  const e=a.spawn(role,a.hero.x,a.hero.y-75,{guard:role==='elite',armor:role==='boss',
+    hp:100,damage:10,cast:3,facing:Math.PI/2,cooldown:4,ground:0});
+  a.lock(0);
+  for(let i=0;i<40&&!a.riposte;i++)a.step(1/30,{attack:true});
+  assert.equal(a.riposte?.owner,e);
+  assert.equal(e.action,'telegraph');
+  assert.equal(a.hero.hp,a.hero.maxHp);
+  return a;
+}
+
+test('a commander reads repeated light hits, blocks the automatic finisher and strikes once',()=>{
+  for(const role of ['elite','boss']){
+    const a=duel(role),e=a.riposte.owner,hp=e.hp;
+    for(let i=0;i<45&&a.riposte;i++)a.step(1/30,{attack:true});
+    assert.equal(e.hp,hp);
+    assert.equal(a.riposte,null);
+    assert.equal(a.hero.hp,a.hero.maxHp-16);
+    for(let i=0;i<12;i++)a.step(1/30,{});
+    const events=a.drainEvents();
+    assert.equal(events.filter(e=>e.type==='blast').length,1);
+    assert.equal(events.filter(e=>e.type==='hurt').length,1);
+  }
+});
+
+test('a deliberate heavy branch interrupts the marked opponent and rewards energy',()=>{
+  const a=duel(),e=a.riposte.owner;
+  a.hero.energy=0;
+  a.step(1/30,{heavy:true});
+  for(let i=0;i<40&&a.riposte;i++)a.step(1/30,{});
+  assert.equal(a.riposte,null);
+  assert.ok(a.hero.energy>=12);
+  assert.equal(e.action,'hit');
+  assert.ok(e.hitStun>1);
+  assert.equal(a.hero.hp,a.hero.maxHp);
+  assert.ok(a.drainEvents().some(e=>e.type==='guardBreak'));
+});
+
+test('a marked spot stays put, and a timed dodge or moving outside it avoids the counter',()=>{
+  for(const dodge of [true,false]){
+    const a=duel('boss'),spot=a.riposte;
+    while(a.time<spot.until-.18)a.step(1/30,{});
+    if(dodge)a.step(1/30,{dodge:true});
+    else a.hero.x+=4*60;
+    for(let i=0;i<15;i++)a.step(1/30,{});
+    assert.equal(a.riposte,null);
+    assert.equal(a.hero.hp,a.hero.maxHp);
+    const blast=a.drainEvents().find(e=>e.type==='blast');
+    assert.equal(blast.x,spot.x);
+    assert.equal(blast.z,spot.z);
+  }
+});
+
+test('a single hit and attacks from behind do not start a counter',()=>{
+  const a=new Battle(regions[0],open,readSave());
+  const e=a.enemies.find(e=>e.role==='elite');
+  e.facing=Math.PI/2;
+  a._damageEnemy(e,3,'attack');
+  assert.equal(a.riposte,null);
+  e.facing=-Math.PI/2;
+  a._damageEnemy(e,3,'attack');
+  assert.equal(a.riposte,null);
+});
+
+test('an area curse and a counter from the same boss cannot share a warning window',()=>{
+  const a=duel('boss'),boss=a.riposte.owner;
+  boss.cast=a.time;
+  a.step(1/30,{});
+  assert.equal(a.hazards.length,0);
+  a._damageEnemy(boss,10,'heavy');
+  a.step(1/30,{});
+  assert.equal(a.riposte,null);
+  assert.ok(a.hazards.length);
+});
+
+test('an automatic ranged finisher cannot break the stance, even after the hero changes moves',()=>{
+  const a=duel(),boss=a.riposte.owner,hp=boss.hp;
+  a.attack={kind:'heavy'};
+  a.hero.facing=-Math.PI/2;
+  a._fireArrows({kind:'attack',projectile:{speed:1300,width:18},radius:500,hits:[.2]},22,'heavy',0);
+  a._advanceProjectiles(.09);
+  assert.equal(boss.hp,hp);
+  assert.equal(a.riposte.owner,boss);
+  a.attack={kind:'attack',finisher:22};
+  a._fireArrows({kind:'heavy',projectile:{speed:1300,width:18},radius:500,hits:[.2]},22,'heavy',0);
+  a._advanceProjectiles(.09);
+  assert.ok(boss.hp<hp);
+  assert.equal(a.riposte,null);
+});

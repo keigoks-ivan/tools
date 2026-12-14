@@ -169,62 +169,158 @@ class Hall:
 M = [0,2,4,5,7,9,11]
 m = [0,2,3,5,7,8,10]
 scores = {
-    # title, tonic, mode, bpm, chords, ensemble, rhythm, plucked ostinato, A and B
-    'title': ('長安夜引',62,m,86,'16173451 36174151','silk flute violin flute',
+    # title, tonic, mode, bpm, ensemble, rhythm, plucked ostinato, A and B
+    'title': ('長安夜引',62,m,86,'silk flute violin flute',
       'D... .... ..t. ....','1... 5..8 ..3. 5...',
       '5--7 8--- --a9 8---|7--- 5-4- 3--- ....|4-5- 7--- 87-- 5-4-|3--- 2--- --.. 1-2-|'
       '3--- 5-7- 8--- 9---|a--- --98 7--- 5---|4--5 7-4- 3--- 2---|1--- ---- .... ....',
       'a--- 9-8- 7--- 5--7|8-9- a--- c--- ....|b-a- 8--- --7- 5---|7--- 9-8- 7--- ....|'
       '8--- 5-4- 5--- 3---|4-5- 7--- --87 4---|5--- 2--- 4-32 ....|1--- ---- .... 3-4-'),
-    'zhuque': ('朱雀踏歌',62,m,113,'13716451 63714651','flute silk horn soar',
+    'zhuque': ('朱雀踏歌',62,m,113,'flute silk horn soar',
       'D..t ..x. d.t. .x.t','1.5. 81.5 .35. 8.5.',
       '1--3 45-- 5-7- 85--|3--- .13- 55-- 4-3-|4--5 7-8- 9-87 5---|8--- --.. 57-- 8-9-|'
       'a-9- 8--7 5--- ..34|5-4- 35-- 4--- 1-3-|2--3 45-- 7-5- 4-2-|1--- ---- ..1- 3-4-',
       '8-8- a--- c-a- 89a-|7--- 5-3- 5--7 8---|9--- b-a- 97-- 4-5-|8--- 5--- 3-4- 5---|'
       '4--5 87-- 5-4- 3-4-|5-3- 1--- 3-4- 5-7-|9--8 75-- 4-3- 2---|1--- --.. 1-3- 4-5-'),
-    'market': ('百戲燈市',60,M,136,'16512651 64162511','silk flute silk flute silk',
+    'market': ('百戲燈市',60,M,136,'silk flute silk flute silk',
       'd.x. .tk. d.xk .t..','1..5 .8.3 5..8 .5.3',
       '35.6 5-3- 2.12 3---|1.3. 5.68 6-5- ..3-|2.3. 56-- 5-2- 3.2.|1-3- 5--- 6.5. 3-1-|'
       '2--3 5-6- 9.86 5---|6.5. 3-2- 1-2- 3.5.|2.35 65.3 2--- .23.|1--- ..5. 3-2- 1---',
       '6.8. 9-a- 9-86 5-6-|8-6- 5.35 6--- ..56|9-8- 65-- 23.5 6.8.|6--- 35.6 8-6- 5---|'
       '2-3- 5--6 9-8- 6.5.|3.5. 65-3 2--3 5---|8.65 3--- 5.32 1.2.|3-2- 1--- .... .123'),
-    'pingkang': ('簾下狐燈',64,m,85,'16453151 63714651','silk violin flute silk',
+    'pingkang': ('簾下狐燈',64,m,85,'silk violin flute silk',
       'd..x ..k. .t..','1..5 8.3. .5..',
       '5--- .43- 4-5-|8--- -75- 3---|4-5- 7--- .87-|5--- 2--- ....|'
       '3--4 5.78 a---|8--- 5--3 1---|2-34 5--4 3-2-|1--- ---- ....',
       'a--- 8-7- 5-8-|7--5 3--- .34-|7--- 9--8 7-5-|8--- ---- 3-5-|'
       '4--- 1-3- 5-7-|8--9 a-98 5---|7--- 4--3 2---|1--- --.. .34-'),
-    'qujiang': ('曲水聽蘆',60,M,94,'14561351 61412561','flute harp sus flute',
+    'qujiang': ('曲水聽蘆',60,M,94,'flute harp sus flute',
       'd... .x.. t...','1.5. 3.8. 5.3.',
       '3--- --56 5-3-|2--- 1-.. 6---|5--3 2-5- --.3|1--- ---- ..12|'
       '3--5 6-8- --65|3--- --21 3---|2--- 5-6- 5-2-|1--- ---- ....',
       '6--- --8- 9-a-|8--- .65- 3---|6--5 3-2- 1-3-|5--- --.. 3-5-|'
       '6--- 9--- 8-6-|5-3- 2--3 5---|6--5 3-2- 3---|1--- ---- ..12'),
-    'daming': ('丹鳳鳴關',57,m,116,'11716651 34176511','horn cello silk horn',
+    'daming': ('丹鳳鳴關',57,m,116,'horn cello silk horn',
       'D.t. d..D .xt. d.t.','1.1. .51. 8.5. 3.5.',
       '1--- 1-5- 4-35 1---|..1- 3--4 5--- --..|7--7 4-5- 7--- 9---|8--- 5--- 3--- ....|'
       '3-3- 16-- 5--- 3-1-|4--- ..5- 8-7- 5-4-|2--2 5--4 32-- ..5-|1--- ---- .... 1-2-',
       '3--- 5-8- a-98 75--|4--5 7-4- 8--- ..7-|5--- 3-1- 3--- 4-5-|7-7- 9--- 8-7- 5---|'
       '8--5 3-1- 3--- ..4-|5-5- 7--5 4-32 2---|1-3- 54-- 3-2- 4-3-|1--- --.. 5-4- 3-2-'),
-    'hanyuan': ('含元凌霄',58,M,99,'15634151 64136251','soar flute horn violin',
+    'hanyuan': ('含元凌霄',58,M,99,'soar flute horn violin',
       'D... ..t. d... .t..','1.5. 38.. 5.3. 8...',
       '1--- 3--- 5--6 8---|9--- ---- 8-6- 5---|6--8 a--- --98 6-5-|3--- ---- .... 5-3-|'
       '4--- 6-8- 6--- 5--3|1-2- 3--- 5--- --6-|9--- 8-6- 5--- 3-2-|1--- ---- ---- ....',
       'a--- c--- a--9 8-6-|8--6 4--- --.6 8---|5-6- 8--- a--- 8---|9--- --a9 5--- ....|'
       '6--- 5-3- 6--- 8-6-|4--- 6-9- 8--- 6---|5--6 98-- 6-5- 3-2-|1--- ---- .... 3-5-'),
-    'thousand': ('萬騎破曉',62,m,152,'14651751 67143551','horn trem cello violin soar',
+    'thousand': ('萬騎破曉',62,m,152,'horn trem cello violin soar',
       'D.tt d.D. Dtd. t.Dt','151. 3.51 858. 315.',
       '1--1 5-4- 3--1 5---|4--5 8-7- 5-4- 3---|6--6 8-9- a--- 8-6-|5..5 45-- 3-2- 1---|'
       '8--- 7-58 a-98 5---|7-57 9--- 8--7 5-4-|3--5 4-3- 2-13 2---|1--- ---- 5-4- 3-2-',
       '6-58 a--- 9-8- 6-5-|7--- 97-- 5--7 8---|8-13 5--3 8--- a---|9-87 5-45 6--- 4---|'
       '3--3 5-8- a--9 8-5-|5--- 7-9- b--- 9-7-|8-75 4--3 2-32 5---|1--- ..1. 3-4- 5---'),
-    'siege': ('三更烽火',59,m,141,'16174571 43716511','cello horn silk trem soar',
+    'siege': ('三更烽火',59,m,141,'cello horn silk trem soar',
       'D.dt .Dt. D..d t.tt','1.51 .18. 51.5 .813',
       '1.15 4-31 ..1. 5---|3--1 3-5- 8-75 3-1-|1.15 4-31 ..3. 5-8-|7-7- 45-- 7-8- 9---|'
       '8--5 4-3- 1.13 4-5-|2--2 57-- 5-4- 32--|7-5- 4--5 7-8- 7-5-|1--- ..13 5-4- 3-2-',
       '4--- 8-7- 4--5 7---|a--a 98-- 7-5- 3---|9-9- b-9- 7--5 4-5-|8--- 5--- 1.35 8---|'
       '3--5 8--- a--9 8-5-|7--5 4-2- 5--- 4-2-|1.3. 54-3 1-5- 3-2-|1--- ---- .1.3 45--')
 }
+
+
+# Chord symbols are relative to the D minor / C major reference scores.
+# Two symbols separated by > share a bar. Each row follows the tune it
+# accompanies, even when the B melody returns in a different section.
+changes = {
+    'title': (
+        'Dm9 F/C Gm9 Dm9 Bbmaj7 F/A Gm7>A7b13 Dm',
+        'Bbmaj7 Fmaj7/C F/A Dm7 Gm9 Bbmaj7 Cadd9 A7sus4>A7',
+        'Dm9 F/C Bbmaj7 Fmaj7 Gm6 Dm/F Em7b5>A7b13 Dmadd9'),
+    'zhuque': (
+        'Dm F Cadd9 Dm Bbmaj7 F/A Gm6>A7 Dm',
+        'Bbmaj7 F/A Gm6 Dm/F Cadd9 F Am7>A7 Dm',
+        'Dm9 F/C Gm9 Dm Bbmaj7 F/A A7sus4>A7 Dm'),
+    'market': (
+        'C6 Am7 Fmaj7 C/E Am7 Em7 Dm7>G7 C6',
+        'Am7 Fadd9 C/E Dm9 Fmaj7 C/G Dm9>G7 C6',
+        'Cadd9 G/B Am7 C/G Fadd9 C/E G7sus4>G7 C6'),
+    'pingkang': (
+        'Dm9 Bbmaj7 Cadd9 Am7 F/A Gm9 A7sus4>A7 Dm',
+        'Bbmaj7 F/A Cadd9 Dm9 Gm9 Dm/F Am7>A7 Dmadd9',
+        'Dmadd9 F/C Gm7 Am7 Bbmaj7 Dm/A Gm9>A7 Dm'),
+    'qujiang': (
+        'Cmaj7 Dm9 Fadd9 C/E Am7 Em7 Fadd9>G7 C6',
+        'Fmaj7 C/E Dm9 Am7 Fadd9 Em7 Dm7>G Cadd9',
+        'C6 G/B Am7 C/G Fmaj7 C/E G7sus4>G7 Cadd9'),
+    'daming': (
+        'Dm Dm/F Cadd9 Dm Bbmaj7 F/A Am7>A7 Dm',
+        'F C/E Dm Am7 Dm/A Cadd9 Gm7>A7 Dm',
+        'Dm9 F/A Cadd9 Dm Bbmaj7 F/C A7sus4>A7 Dm'),
+    'hanyuan': (
+        'Cadd9 G/B Am7 Em7/G Fmaj7 C/E Dm7>G7 C6',
+        'Am7 Fadd9 C/G C/E Dm7 Fmaj7 G7sus4>G7 Cadd9',
+        'C6 G Am7 Em7 Fadd9 C/G Dm7>G7 Cadd9'),
+    'thousand': (
+        'Dmadd9 Cadd9>F/C Bbmaj7 Gm7>Dm/A Dm Fmaj7/C Gm7>A7 Dm',
+        'Bbmaj7 Cadd9 Dm Gm7 Bbmaj7 Cadd9 Gm7>A7 Dm',
+        'Gm9 Am7 Bbmaj7 Cadd9 Dm9 C/E Gm7>A7 Dm/A',
+        'Dm Bb C9sus4 Dm/F Bbmaj7 Fmaj7/C Gm7>A7 Dmadd9'),
+    'siege': (
+        'Dm Dm/F Bbmaj7 Cadd9 Dm Gm6 Cadd9>A7 Dm',
+        'Gm7 Bbmaj7 Cadd9 Dm Dm/F C/E A7sus4>A7 Dm',
+        'Bbmaj7 F/A Gm7 Cadd9 Dm Bbmaj7 Em7b5>A7 Dm/A',
+        'Dm9 F/C Bbmaj7 Cadd9 Dm/F Gm6 A7sus4>A7 Dm'),
+}
+
+# Bass, low strings, viola, second and first violins. Spread the third
+# and ninth across octaves, retaining common tones through inversions.
+parts = {
+    'D':      (38, 50, 57, 66, 74),
+    'Dm':     (38, 50, 57, 65, 74),
+    'Dm/F':   (41, 50, 57, 65, 74),
+    'Dm/A':   (33, 50, 57, 65, 74),
+    'Dmadd9': (38, 50, 57, 65, 76),
+    'Dm7':    (38, 53, 60, 65, 69),
+    'Dm9':    (38, 53, 60, 64, 69),
+    'Em7':    (40, 52, 59, 67, 74),
+    'Em7/G':  (43, 52, 59, 64, 74),
+    'Em7b5':  (40, 52, 58, 67, 74),
+    'F':      (41, 53, 60, 65, 69),
+    'F/A':    (33, 53, 60, 65, 72),
+    'F/C':    (36, 53, 57, 65, 72),
+    'Fadd9':  (41, 53, 60, 67, 69),
+    'Fmaj7':  (41, 53, 60, 64, 69),
+    'G':      (31, 50, 59, 67, 74),
+    'G/B':    (35, 50, 55, 67, 74),
+    'G7sus4': (31, 50, 60, 65, 74),
+    'G7':     (31, 50, 59, 65, 74),
+    'Gm7':    (31, 50, 58, 65, 74),
+    'Gm6':    (31, 50, 58, 64, 74),
+    'Gm9':    (31, 50, 58, 65, 69),
+    'Am7':    (33, 52, 60, 67, 69),
+    'A7sus4': (33, 52, 62, 67, 69),
+    'A7':     (33, 52, 61, 67, 69),
+    'Bb':     (34, 53, 58, 65, 74),
+    'Bbmaj7': (34, 53, 58, 69, 74),
+    'C/E':    (40, 48, 55, 67, 72),
+    'C/G':    (31, 48, 55, 64, 72),
+    'C6':     (36, 48, 55, 64, 69),
+    'Cadd9':  (36, 52, 55, 67, 74),
+    'C9sus4': (36, 53, 58, 67, 74),
+    'Fmaj7/C':(36, 53, 57, 64, 72),
+    'A7b13':  (33, 53, 61, 67, 69),
+    'Cmaj7':  (36, 52, 59, 67, 72),
+}
+
+
+def progression(key, section, last):
+    chart = changes[key]
+    if last:
+        return chart[-1]
+    if section==2:
+        if len(chart)>3:
+            return chart[2]
+        return ' '.join(chart[1].split()[:4]+chart[0].split()[4:])
+    return chart[section%2]
 
 
 def line(text):
@@ -252,8 +348,7 @@ def choir(bus, t, midi, length, level, pan):
 
 
 def compose(key):
-    name, base, mode, bpm, chords, leads, percussion, arp, a, b = scores[key]
-    chords = chords.replace(' ','')
+    name, base, mode, bpm, leads, percussion, arp, a, b = scores[key]
     leads = leads.split()
     bars = len(leads)*8
     steps = len(arp.replace(' ',''))
@@ -263,6 +358,8 @@ def compose(key):
     quiet = key in ('title','pingkang','qujiang')
     martial = key in ('daming','siege','thousand')
     grand = key in ('title','hanyuan','siege','daming','thousand')
+    for row in changes[key]:
+        assert len(row.split())==8 and all(token in parts for token in row.replace('>', ' ').split()), key
     for phrase in (a,b):
         assert len(phrase.split('|'))==8
         assert all(len(x.replace(' ',''))==steps for x in phrase.split('|')), key
@@ -271,9 +368,6 @@ def compose(key):
         v = int(n,16)-1 if isinstance(n,str) else n-1
         return base+12*(v//7)+mode[v%7]
 
-    def move(n,low):
-        return low+(n-low)%12
-
     for j in range(bars):
         sec, k = divmod(j,8)
         last = j>=bars-8
@@ -281,56 +375,60 @@ def compose(key):
         thin = sec==2 and k<4
         gain = (-4.5 if thin else .5 if last else -1.6 if strong else -3) + (.8 if k in (0,4) else 0)
         t = j*bar
-        # Alternate major/minor thirds with open fifths, moving the upper
-        # strings by the shortest interval while the bass changes register.
-        root = int(chords[j%16])
-        triad = [pitch(root+i) for i in (0,2,4)]
-        low = move(triad[0],30 if base>=60 else 28)
-        mid = move(triad[0],42)
-        fifth = move(triad[2],48)
-        third = move(triad[1],54)
-        top = move(triad[2],63)
-        bus.note(t,'bass',low,bar+.28,-18+gain,0,.15)
-        bus.note(t,'cello',mid,bar+.24,-21+gain,-.27)
-        bus.note(t+.03,'viola',fifth,bar+.21,-25+gain,.28)
-        if not thin or quiet:
-            bus.note(t+.05,'violin',third+12,bar+.22,-24+gain,.4,.38)
-        if strong or k in (3,7):
-            bus.note(t,'soar' if last else 'violin',top,bar+.28,-24+gain,-.41,.35)
-        # Fanfare in long notes across the shorter tune. Keep a wide register
-        # between the paired brass and the basses, including on phone speakers.
-        if grand and (strong or (j < 4 and key!='title')):
-            fan = {'title':'1534','siege':'1154','thousand':'5153','hanyuan':'3515','daming':'1531'}[key]
-            call = move(triad[(int(fan[k%4])-1)//2],49)
-            bus.note(t,'horn',call,bar+.14,-16.7+gain,-.28,.36,.17)
-            bus.note(t+.028,'cello',call-12,bar*.93,-19+gain,.17,.27)
-            bus.note(t+.011,'soar',call+12,bar+.1,-21.5+gain,.29,.34,-.21)
-        if grand and (strong or k in (0,2,6)):
-            bus.note(t,'horn',mid,bar*.89,-21+gain,.17,.42)
-            bus.note(t+.033,'horn',fifth,bar*.93,-24+gain,-.37,.43,.075)
-            if strong:
-                choir(bus,t,third,bar+.39,-27+gain,.36)
-                choir(bus,t,mid+12,bar+.31,-27+gain,-.41)
-        if martial or key=='zhuque' or (last and not quiet):
-            for q in ([0,3,6,8,10,13] if martial else [0,6,8,12]):
-                degree = fifth if q in (6,13) else mid
-                bus.note(t+beat*q,'cello',degree,beat*2.27,-24+gain,-.39,.19)
-                if martial and strong:
-                    bus.note(t+beat*q,'viola',degree+12,beat*1.96,-26+gain,.34,.22)
-            if k in (3,6,7) or key in ('siege','thousand'):
-                bus.note(t,'trem',top,bar+.27,-26+gain,.28,.42)
-        # Broken chords, with a different right-hand pattern in each city district.
-        for q,sym,_ in line(arp):
-            if thin and q%4!=0:
-                continue
-            n = pitch(root+int(sym)-1)
-            if triad[0]>=66:
-                n -= 12
-            if q==0:
-                n -= 12
-            instrument = 'harp' if (key=='qujiang' or (q+j)%3==2) else 'silk'
-            vol = -22 if quiet or key=='market' else -26
-            bus.note(t+q*beat,instrument,n,beat*3.96,vol+gain,-.48 if j%2 else .42,.33)
+        # Change the whole accompaniment together. Sixteenths 8 and 6
+        # respectively are the midpoints of the four- and three-beat bars.
+        symbols = progression(key,sec,last).split()[k].split('>')
+        shift = base-(62 if mode==m else 60)
+        span = steps//len(symbols)
+        for index, symbol in enumerate(symbols):
+            low, tenor, alto, inner, top = (n+shift for n in parts[symbol])
+            if low<30:
+                low += 12
+            length = span*beat
+            onset = t+index*length
+            swell = gain + (1 if index else 0)
+            bus.note(onset,'bass',low,length+.12,-19+swell,0,.15)
+            bus.note(onset,'cello',tenor,length+.18,-19+swell,-.27,.24)
+            bus.note(onset+.016,'viola',alto,length+.22,-18+swell,.35,.26)
+            bus.note(onset+.027,'violin',inner,length+.19,-18.5+swell,-.44,.31)
+            bus.note(onset+.043,'soar' if last else 'violin',top,length+.15,
+                     (-20 if strong else -22)+swell,.42,.33)
+            # A rolled chord at the start of each response. The low pluck
+            # leads the beat of the string section, with the ninth ringing last.
+            if k%2==0 or index or last:
+                for r,n in enumerate((tenor,alto,inner,top)):
+                    bus.note(onset+r*(.031 if quiet else .018),'silk' if r==1 else 'harp',
+                             n,min(1.42,length),(-20 if quiet else -21)+swell,-.57+.33*r,.31)
+            if grand and not thin and (strong or martial or k in (0,2,6)):
+                # The paired horns pick up the inner voices on accented bars.
+                for n,pan in ((tenor,-.39),(alto,.31)):
+                    bus.note(onset,'horn',n,length*.92,-19.5+swell,pan,.33,.09)
+                if strong and (last or k>=4):
+                    choir(bus,onset,inner,length+.28,-26+swell,.38)
+                    choir(bus,onset,alto,length+.31,-25+swell,-.41)
+                if martial and (last or k%2==1):
+                    for n in (alto,inner):
+                        bus.note(onset+length*.75,'horn',n,length*.23,-21+swell,-.15,.24)
+            if not thin and (martial or key=='zhuque' or (last and not quiet)):
+                pulse = [0,3,6,8,10,13] if martial else [0,6,8,12]
+                for q in pulse:
+                    if q//span!=index:
+                        continue
+                    n = alto if q in (6,13) else tenor
+                    bus.note(t+beat*q,'cello',n,beat*2.33,-22+gain,-.38,.19)
+                    if martial and strong:
+                        bus.note(t+beat*q,'viola',inner,beat*1.98,-24+gain,.41,.22)
+                if k in (3,6,7) or (last and martial):
+                    bus.note(onset,'trem',top,length+.17,-25+gain,.28,.39)
+            # Pick notes from this inversion, including its colour tones.
+            broken = {'1':tenor,'3':alto,'5':inner,'8':top}
+            for q,sym,_ in line(arp):
+                if q//span!=index or (thin and q%4!=0) or (q==0 and k%2==0):
+                    continue
+                n = broken[sym]
+                instrument = 'harp' if (key=='qujiang' or (q+j)%3==2) else 'silk'
+                vol = -21 if quiet or key=='market' else -25
+                bus.note(t+q*beat,instrument,n,beat*3.96,vol+gain,-.48 if j%2 else .42,.33)
         # Bowed call, wind answer, then a widened octave doubling in the final strain.
         phrase = b if sec in (1,3) and not last else a
         if sec==2:
@@ -340,14 +438,14 @@ def compose(key):
             n = pitch(sym)
             when = t+i*beat
             dur = (length+.31)*beat
-            level = -14+(.9 if length>2 else -.85)+gain*.39
+            level = -13+(.9 if length>2 else -.85)+gain*.39
             if lead in ('cello','horn'):
                 n -= 12
             slide = -.62 if length>=3 and i>0 and lead in ('flute','sus','violin') else -.08
             bus.note(when,lead,n,dur,level,-.09,.32,slide)
             if length>1 and (last or (strong and grand) or lead in ('horn','trem')):
                 octave = n+12 if n<63 else n
-                bus.note(when+.015,'violin' if lead!='violin' else 'flute',octave,dur+.056,level-5,.27,.36)
+                bus.note(when+.015,'violin' if lead!='violin' else 'flute',octave,dur+.056,level-7,.27,.36)
                 if grand and last:
                     bus.note(when,'horn',octave-12,dur+.087,level-6,-.28,.32)
             if lead in ('horn','cello','trem') or (last and i%4==0):
@@ -367,13 +465,15 @@ def compose(key):
         if k==7 or (k==3 and strong):
             whoosh = stroke('air-softmall_p')[:round(bar*.71*SR)][::-1]
             bus.put(t+bar*.29,whoosh*window(np.arange(len(whoosh))/SR,.54,.027)[:,None],-27 if quiet else -23,.28,.4)
-        if thin and not martial:
+        if thin and (not martial or k in (0,2)):
             continue
         for i,mark,_ in line(percussion):
+            if martial and k==7 and i>=10:
+                continue
             if quiet and not strong and i!=0:
                 continue
             level = {'D':-13,'d':-17,'t':-20,'x':-26,'k':-27}[mark]
-            accent = (3.6 if martial else 1.9 if not quiet else -5.5)
+            accent = (1.3 if martial else .7 if not quiet else -5.5)
             bus.hit(t+beat*i,mark,level+gain+accent)
             if grand and mark=='D':
                 bus.put(t+beat*i+.041,stroke('mallet-mf',.79),-14+gain,-.17,.31)
@@ -389,13 +489,23 @@ def compose(key):
 
 def ending(win):
     bus = Hall(7.4 if win else 6.6,919)
-    for j,(mel,bass) in enumerate(zip([62,69,74,78] if win else [69,65,64,62],
-                                       [38,45,43,38] if win else [38,34,33,38])):
+    # The victory fanfare turns the last D minor into D major. In the
+    # defeat cue, A7 instead releases back to the minor tonic.
+    chords = ['Dm','F/A','Gm9','D'] if win else ['Dm','Bbmaj7','A7','Dmadd9']
+    for j,(mel,symbol) in enumerate(zip([62,69,74,78] if win else [69,65,64,62],chords)):
         t = [0,.47,.87,1.69][j]
         length = [.52,.49,.94,3.95][j]
-        for inst,key,dbs,pan in [('horn',mel-12,-19,.21),('violin',mel,-19,-.36),('cello',bass+12,-17,.12),
-                                 ('bass',bass,-18,0),('silk',mel,-16,.29)]:
-            bus.note(t,inst,key,length,dbs,pan,.42)
+        low,tenor,alto,inner,top = parts[symbol]
+        for inst,n,level,pan in [('bass',low,-18,0),('cello',tenor,-18,-.27),
+                                 ('viola',alto,-18,.31),('violin',inner,-19,-.45),
+                                 ('soar',top,-20,.42),('horn',mel-12,-17,.12),
+                                 ('violin',mel,-16,-.16),('silk',mel,-17,.29)]:
+            bus.note(t,inst,n,length,level,pan,.38)
+        if j==3:
+            for i,n in enumerate((tenor,alto,inner,top,mel+12)):
+                bus.note(t+i*(.085 if win else .14),'harp',n,2.9,-18,-.5+i*.23,.45)
+            for n,pan in ((alto,-.27),(inner,.37)):
+                choir(bus,t,n,4.2,-21 if win else -26,pan)
         if win or j==0:
             bus.hit(t,'D' if j in (0,3) else 'd',-16)
     bus.bell(2,81 if win else 62,-21)

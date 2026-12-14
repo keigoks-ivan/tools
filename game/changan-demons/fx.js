@@ -132,7 +132,13 @@ export function effects(small){
       const x=X(e.x),z=Z(e.y);
       dummy.position.set(x,e.ground+.055,z);dummy.scale.set(.84,1,.65);
       dummy.rotation.set(0,0,0);dummy.updateMatrix();contact.setMatrixAt(contact.count++,dummy.matrix);
-      if(e.action==='telegraph')warn(x,e.ground,z,e.range/60,0xff4422);
+      if(e===a.riposte?.owner)warn(x,e.ground,z,1.12,0xffff88);
+      else if(e.action==='telegraph')warn(x,e.ground,z,e.range/60,0xff4422);
+    }
+    if(a.riposte){
+      const {x,z,radius,until,duration}=a.riposte,y=w.floor(x,z);
+      warn(x,y,z,radius,0xff4525);
+      warn(x,y+.02,z,radius*Math.max(.01,(until-t)/duration),0xffdf69);
     }
     contact.instanceMatrix.needsUpdate=true;
     for(let i=count;i<warnings.length;i++)warnings[i].visible=false;

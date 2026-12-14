@@ -43,6 +43,13 @@ export function display($){
   function update(a,p,yaw){
     const h=a.hero,boss=a.secret||a.boss;
     portrait(a.heroProfile.id);
+    const warning=$('danger'),r=a.riposte;
+    warning.hidden=!r;
+    if(r){
+      const text=r.owner.role==='boss'?'妖王反擊':'妖將反擊';
+      if(warning.firstElementChild.textContent!==text)warning.firstElementChild.textContent=text;
+      warning.lastElementChild.style.transform='scaleX('+Math.max(0,(r.until-a.time)/r.duration)+')';
+    }
     set('name',a.heroProfile.name);set('weapon',a.heroProfile.weapon);
     $('hp').style.transform='scaleX('+h.hp/h.maxHp+')';
     $('energy').style.transform='scaleX('+h.energy/100+')';

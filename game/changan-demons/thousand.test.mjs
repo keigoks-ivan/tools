@@ -92,3 +92,19 @@ test('reinforcements and commander enter on the open side of a gate',()=>{
   assert.ok(a.canLock(a.boss));
   assert.ok(a.boss.y>500+20*60);
 });
+
+test('granted health counts batches of three across separate hits and preserves the hundred bonus',()=>{
+  const a=new Thousand(open,readSave());
+  a.hero.hp=10;
+  function defeat(n){
+    for(const e of a.enemies.slice(0,n))a._damageEnemy(e,2000,'special');
+    a.step(1/30,{});
+  }
+  defeat(2);
+  assert.equal(a.hero.hp,10);
+  defeat(5);
+  assert.equal(a.hero.hp,12);
+  defeat(93);
+  assert.equal(a.kills,100);
+  assert.equal(a.hero.hp,83);
+});
