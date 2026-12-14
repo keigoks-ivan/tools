@@ -8,10 +8,34 @@ import { swifts, instances, random, paint } from '../changan/environment.js';
 import { haze } from './breeze.js';
 
 // Compressed south–north axis. See STORY.md for the archaeological references.
-export const site={bounds:[-61,61,-119,190],sky:{fog:0x8897b3,density:.0063,sky:0xd3dbea,
-  sun:0xffd7ad,power:3.46,ambient:1.97,hemisphere:0xbbd7ff,earth:0x897b89,angle:[-47,17,24]},build};
+export const site={bounds:[-61,61,-119,190],sky:{fog:0xc99980,density:.0072,sky:0xd3dbea,
+  sun:0xffcc87,power:4.78,ambient:1.64,hemisphere:0xb0ccff,earth:0x947177,angle:[-18,21,-73]},build};
+
+// The disc, bridge highlights and shadow camera share one dawn direction.
+function dawn(s){
+  const sky=s.sky.material;
+  sky.map=s.mats.twilight;
+  s.sky.position.y=0;
+  sky.onBeforeCompile=shader=>{
+    shader.vertexShader='varying vec3 sight;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      sight=(modelMatrix*vec4(position,1.)).xyz-cameraPosition;`);
+    shader.fragmentShader='varying vec3 sight;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+      vec3 view=normalize(sight);
+      float altitude=max(0.,view.y);
+      vec3 clouds=texture2D(map,vec2(vMapUv.x,.201+.67*altitude)).rgb;
+      float delta=distance(view,normalize(vec3(-18.,21.,-73.)));
+      float halo=exp(-delta*3.7);
+      vec3 horizon=mix(vec3(.57,.318,.226),vec3(1.38,.69,.277),halo);
+      vec3 morning=mix(horizon,clouds*vec3(1.1,.91,1.04),smoothstep(.008,.185,altitude));
+      morning+=vec3(1.62,.74,.21)*halo*halo;
+      morning+=vec3(6.,4.,2.)*(1.-smoothstep(.027,.031,delta));
+      diffuseColor.rgb=mix(morning,vec3(.063,.117,.25),smoothstep(.38,.83,altitude));`);
+  };
+}
 
 function build(s){
+  dawn(s);
   const {root,mats,box,solid,rng}=s;
   const town=createArchitecture(T,root,mats),goods=createMarket(T,root,mats);
   const bank=27,trees=[],f=lanterns(s,'luoyang');
@@ -140,12 +164,13 @@ function bridgeLamps(s,f){
 // cross the supporting piers without a visible texture reset at each span.
 function stoneDeck(s){
   const surface=s.mats.stone.clone();
-  surface.color.setHex(0xd0baa0);
+  surface.color.setHex(0xad9c90);
   const stone=s.mats.stone.map.clone();
   stone.repeat.set(8,24);stone.anisotropy=6;
   surface.map=surface.bumpMap=stone;surface.bumpScale=.032;
   surface.onBeforeCompile=shader=>{
-    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+    shader.uniforms.dust={value:s.mats.dust.map};
+    shader.fragmentShader='uniform sampler2D dust;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
       #include <map_fragment>
       vec2 deck=(vMapUv-vec2(4.,12.))*2.25;
       float row=floor(deck.y/.75);
@@ -157,11 +182,26 @@ function stoneDeck(s){
       float aa=max(fwidth(deck.x),fwidth(deck.y));
       float grout=1.-smoothstep(.004,.016+aa*.4,joint);
       float rail=smoothstep(6.8,9.,abs(deck.x)+grain*.17);
+      vec2 world=vec2(deck.x,-deck.y);
+      float coarse=texture2D(dust,world*.057).r;
+      float fine=texture2D(dust,world*.46+seed*.1).g;
+      float wet=smoothstep(.14,.30,.54*coarse+.34*fine+.125*seed);
       float wear=1.-smoothstep(.065,.29,abs(abs(abs(deck.x)-3.7)-1.03)+.047*sin(deck.y)+grain*.05);
-      diffuseColor.rgb*=.83+seed*.22+grain*.15;
+      diffuseColor.rgb*=(.68+seed*.27+grain*.15+fine*.57)*(1.-.45*wet);
       diffuseColor.rgb*=1.-.38*rail-.13*wear-.47*grout*min(1.,.057/max(.001,aa));
       diffuseColor.rgb+=vec3(.048,.036,.021)*smoothstep(.013,.023,joint)*(1.-smoothstep(.023,.05,joint));
-    `);
+    `).replace('#include <roughnessmap_fragment>',`
+      #include <roughnessmap_fragment>
+      roughnessFactor=mix(.82,.485,wet);`).replace('#include <opaque_fragment>',`
+      vec3 ray=normalize(vec3(world.x,0.,world.y)-cameraPosition);
+      vec3 reflected=reflect(ray,normalize(vec3(.072*(fine-.21),1.,.04*(coarse-.22))));
+      vec2 post=world+reflected.xz*1.82/max(.025,reflected.y);
+      float glow=exp(-1.48*abs(abs(post.x)-9.)-.38*abs(mod(post.y+4.,8.)-4.))*step(abs(post.y),27.);
+      float sunset=pow(max(0.,dot(reflected,normalize(vec3(-18.,21.,-73.)))),69.);
+      vec3 glint=vec3(.26,.23,.27)+vec3(1.29,.58,.19)*sunset+vec3(2.4,1.14,.37)*glow;
+      outgoingLight=outgoingLight/(1.+.77*outgoingLight);
+      outgoingLight+=glint*pow(1.-abs(ray.y),3.)*(.045+.38*wet)*(1.-grout);
+      #include <opaque_fragment>`);
   };
   s.item(new T.PlaneGeometry(18,54).rotateX(-Math.PI/2),surface,0,0,0).castShadow=false;
   s.box(0,-.3,0,18,.595,54,0x968775,s.mats.stone);

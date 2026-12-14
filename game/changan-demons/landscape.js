@@ -36,6 +36,17 @@ function canopy(pine){
     }
   });
   const mat=new T.MeshBasicMaterial({map,side:T.DoubleSide,alphaTest:.45});
+  mat.onBeforeCompile=shader=>{
+    shader.vertexShader='varying vec3 sunward;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      vec3 limb=mat3(instanceMatrix)*vec3(position.x,position.y-.55,0.);
+      float rim=smoothstep(-.41,.79,dot(limb,normalize(vec3(-36.,24.,-19.))));
+      sunward=mix(vec3(.52,.64,.77),vec3(1.92,1.43,.89),rim);
+    `);
+    shader.fragmentShader='varying vec3 sunward;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      diffuseColor.rgb*=sunward;`);
+  };
   return mat;
 }
 
@@ -86,7 +97,8 @@ function uplands(scene,mats,small){
       granite*=.39+.97*smoothstep(.29,.69,mineral);
       granite+=vec3(.071,.062,.05)*smoothstep(.54,.72,strata);
       float slope=smoothstep(.073,.43,face+seams*.2+.19*(mineral-.44));
-      diffuseColor.rgb*=.74+.49*mineral;
+      float cloud=texture2D(erosion,land.xz*.00047).r;
+      diffuseColor.rgb*=(.74+.49*mineral)*mix(vec3(.54,.65,.82),vec3(1.19,1.13,1.),smoothstep(.18,.67,cloud));
       diffuseColor.rgb=mix(diffuseColor.rgb,granite,slope);
       float ice=smoothstep(11.,18.,land.y+3.*grit+4.*r-face*7.+7.*(mineral-.6))*(1.-west);
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.88,.925,.96)*(.63+.58*mineral),ice);
@@ -229,8 +241,11 @@ function river(scene,mats){
       rgb=mix(rgb,sky*vec3(.49,.79,.96),.043+.22*pow(1.-abs(r.y),2.));
       rgb+=vec3(.12,.19,.22)*smoothstep(.81,1.,.5*a+.5*b)*smoothstep(-.4,1.8,wave);
       rgb*=.86+.41*chop+.53*ripple+.072*b;
+      // The opening bridge crosses the main channel at the angle of the road.
+      float crossRoad=abs(dot(p,vec2(${-tracks[0].az},${tracks[0].ax}))+.22*a);
+      rgb*=1.-.54*(1.-smoothstep(1.35,2.65,crossRoad))*step(0.,p.x)*step(p.x,50.);
       rgb+=vec3(.36,.35,.22)*smoothstep(-.52,.07,bank+.36*ripple)*smoothstep(.28,.61,chop);
-      rgb+=vec3(1.72,1.3,.83)*pow(max(dot(r,normalize(vec3(.73,.55,-.38))),0.),165.);
+      rgb+=vec3(.78,.55,.26)*pow(max(dot(r,normalize(vec3(-.76,.5,-.4))),0.),165.);
       gl_FragColor=vec4(mix(rgb,vec3(.69,.73,.73),smoothstep(70.,164.,distance(cameraPosition,v))),1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -419,6 +434,40 @@ function structures(scene,mats,floor){
     }
     poles.push([s.x,6.76,s.z,.1,1.59,.1,0xe7b35d]);
   }
+  // Twin pavilions mark the capital side of the opening crossing.
+  // The pillars stand outside the road and the saddle-height sightline.
+  function landing(r,q,yaw){
+    for(const side of [-1,1]){
+      const at=(u,y,v)=>[q.x+r.ax*u-r.az*v*side,y,q.z+r.az*u+r.ax*v*side];
+      boxes.push([...at(0,-.33,3.32),2.83,2.24,2.47,0x807360,yaw]);
+      boxes.push([...at(0,.87,3.32),2.96,.17,2.62,0xc9ac82,yaw]);
+      for(const d of [-1,1]){
+        for(const v of [2.31,4.33]){
+          poles.push([...at(d*1.14,2.33,v),.184,2.83,.184,0xa62b16]);
+          for(const h of [1.08,3.32])poles.push([...at(d*1.14,h,v),.237,.13,.237,0xd8a250]);
+          boxes.push([...at(d*1.14,3.52,v),.57,.21,.59,0x632e23,yaw]);
+        }
+        boxes.push([...at(d*1.14,3.71,3.32),.22,.22,2.92,0x962513,yaw]);
+        boxes.push([...at(d*1.14,1.54,3.32),.096,.094,2.06,0x922d1a,yaw]);
+        for(const v of [2.71,3.12,3.53,3.94])
+          boxes.push([...at(d*1.14,1.24,v),.062,.61,.065,0x932f1d,yaw]);
+      }
+      for(let i=0;i<3;i++)
+        boxes.push([...at(0,.52+i*.122,1.6+i*.2),1.74,.22,.235,0xb09776,yaw]);
+      for(const v of [2.26,4.38]){
+        boxes.push([...at(0,3.56,v),3.03,.13,.19,0x742317,yaw]);
+        boxes.push([...at(0,3.43,v),2.7,.064,.22,0xcda459,yaw]);
+      }
+      boxes.push([...at(0,3.81,3.32),3.47,.19,3.08,0x783123,yaw]);
+      tiles.push([...at(0,3.88,3.32),4.47,1.22,3.86,0x213539,yaw]);
+      boxes.push([...at(0,5.14,3.32),3.21,.123,.16,0x484037,yaw]);
+      for(const d of [-1,1]){
+        boxes.push([...at(d*1.58,5.26,3.32),.42,.12,.15,0xc29752,yaw,0,d*.77]);
+        poles.push([...at(d*.69,3.26,2.07),.34,.61,.34,0xffbc5a]);
+        poles.push([...at(d*.69,3.31,2.07),.046,1.22,.046,0xa45117]);
+      }
+    }
+  }
   for(const r of tracks){
     let left=null;
     for(let t=0;t<=r.d;t+=.25){
@@ -426,6 +475,7 @@ function structures(scene,mats,floor){
       if(channel(p.x,p.z)<1.3){left??=t;continue}
       if(left===null)continue;
       const at=along(r,(t+left)/2/r.d),len=t-left,yaw=Math.atan2(-r.az,r.ax);
+      if(r.i===0)landing(r,along(r,(left-1.98)/r.d),yaw);
       boxes.push([at.x,.32,at.z,len,.39,3.46,0x8e5135,yaw]);
       for(let k=left;k<t;k+=.38){
         const q=along(r,k/r.d);
@@ -441,7 +491,7 @@ function structures(scene,mats,floor){
           const x=q.x-r.az*1.68*side,z=q.z+r.ax*1.68*side;
           poles.push([x,.18,z,.157,2.33,.157,wood],[x,1.31,z,.21,.12,.21,0xdfb461]);
           if(Math.round((k-left)/1.47)%4===0){
-            tiles.push([x,2.54,z,.81,.82,.27,0x283539,yaw]);
+            tiles.push([x,2.54,z,.81,.27,.82,0x283539,yaw]);
             for(const offset of [-.18,.18])boxes.push([x+offset*r.ax,2.2,z+offset*r.az,.035,.57,.46,0x5c301e,yaw]);
             poles.push([x,1.71,z,.091,1.04,.091,wood]);
             boxes.push([x,2.21,z,.42,.49,.42,0xffdf83,yaw]);
@@ -494,6 +544,16 @@ function structures(scene,mats,floor){
   }
   const box=new T.BoxGeometry(),mat=new T.MeshStandardMaterial({roughness:.86,map:mats.plaster.map,color:new T.Color(1.8,1.8,1.8)});
   const ceramics=mat.clone();ceramics.vertexColors=true;ceramics.side=T.DoubleSide;
+  ceramics.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+      #include <map_fragment>
+      vec2 pitch=vMapUv*vec2(4.,6.);
+      vec2 amplitude=1.-smoothstep(vec2(.24),vec2(.86),fwidth(pitch));
+      float barrel=cos(6.283*pitch.x);
+      float course=1.-smoothstep(.035,.22,fract(pitch.y));
+      diffuseColor.rgb*=1.16+.28*barrel*amplitude.x-.38*course*amplitude.y;
+      diffuseColor.rgb+=vec3(.071,.085,.084)*pow(max(0.,barrel),4.)*amplitude.x;`);
+  };
   instances(scene,hipRoof(),ceramics,tiles);
   for(const parts of [boxes,tips,fields])instances(scene,box,mat,parts,parts!==fields);
   instances(scene,new T.CylinderGeometry(.5,.54,1,7),mat,poles);
@@ -635,10 +695,10 @@ function valley(scene,floor,clock,small){
 export function landscape(mats,small){
   const scene=new T.Scene();
   scene.background=color(0xd1e4de);
-  scene.fog=new T.FogExp2(0xd1e4de,.011);
+  scene.fog=new T.FogExp2(0xf2d7b8,.0125);
   const sky=skyRing(scene,mats);
-  const sun=new T.DirectionalLight(0xffdb9f,3.7);
-  const fill=new T.HemisphereLight(0xd6e9ff,0xcba488,1.63);
+  const sun=new T.DirectionalLight(0xffcd88,4.7);
+  const fill=new T.HemisphereLight(0xc5dcff,0xaf8c77,1.42);
   sun.castShadow=true;
   const s=small?1024:2048;
   sun.shadow.mapSize.set(s,s);
@@ -674,7 +734,7 @@ export function landscape(mats,small){
     }
     for(const hall of halls)hall.visible=dist(hall.position,p)<95;
     sky.position.x=camera.position.x;sky.position.z=camera.position.z;
-    sun.target.position.set(p.x,0,p.z);sun.position.set(p.x+40,30,p.z-21);
+    sun.target.position.set(p.x,0,p.z);sun.position.set(p.x-36,24,p.z-19);
     drift.value=time;breeze(p);
     flags.forEach(({flag,root},i)=>{
       root.visible=dist(camps[i],p)<110;
