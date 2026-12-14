@@ -1,7 +1,7 @@
 import { armyLimit } from './thousand.js';
 import { breeze } from './breeze.js';
 import { brocade } from './festival.js';
-import { X,Z } from './director.js';
+import { X,Z,point } from './director.js';
 import * as T from 'three';
 import { arts } from './arts.js';
 
