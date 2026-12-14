@@ -1,4 +1,4 @@
-"""Render the original Chang'an score from VSCO 2 CE (CC0) and modelled instruments.
+"""Render the original Chang'an score from VSCO 2 CE (CC0) recordings.
 Usage: python3 changan.py /path/to/VSCO-2-CE [cue ...]   (numpy, scipy, ffmpeg, lame)
 The kit lists measured pitches and onset offsets in the 440300901dfe9275fd84e0b7763af1f8443ae62e release.
 """
@@ -19,7 +19,6 @@ HERE = Path(__file__).resolve().parent
 OUT = HERE.parents[1] / 'changan-demons' / 'score'
 KIT = json.loads((HERE / 'changan-kit.json').read_text())
 SR = 44100
-TAU = 2*np.pi
 PAD = SR//2
 
 
@@ -35,7 +34,7 @@ def band(x, lo, hi):
     return signal.sosfilt(signal.butter(2, (lo, hi), 'bandpass', fs=SR, output='sos'), x, axis=0)
 
 
-@lru_cache(maxsize=48)
+@lru_cache(maxsize=104)
 def read(name):
     path = KIT[name][0]
     local = root / (name + '.wav')
@@ -58,39 +57,11 @@ def voice(inst, midi, length, scoop):
     h = np.searchsorted(whole, len(source)-1)
     i = whole[:h]
     y = source[i]+(pos[:h]-i)[:, None]*(source[i+1]-source[i])
-    attack = min(length*.23, {'flute':.039, 'horn':.071, 'harp':.002}.get(inst, .092))
-    out = band(y, 34 if inst in ('cello','bass') else 102, 9200)
-    return (out*window(t[:h], attack, min(length*.37, .33))[:, None]).astype('f')
-
-
-@lru_cache(maxsize=256)
-def silk(midi, legato, hard):
-    # Pluck point, inharmonicity and coupled strings. Alternate nail and flesh.
-    t = np.arange(round((1.48 if legato else .71)*SR))/SR
-    f = 440*2**((midi-69)/12)
-    cents = (9+hard*6)*np.exp(-t*54) + (legato*29)*np.sin(27*t)*np.minimum(t*3.2,.49)
-    phase = np.cumsum(f*2**(cents/1200))*TAU/SR
-    x = np.zeros(len(t))
-    for k in range(1, min(23, int(14000/f))):
-        body = 1+.69*np.exp(-((k*f-970)/346)**2)
-        amp = np.sin(k*np.pi*(.147 if hard else .207))*body/k**1.26
-        p = k*phase*np.sqrt(1+.000092*k*k)
-        x += amp*(np.sin(p)+.22*np.sin(1.0018*p+.25))*np.exp(-t*(2.6+.66*k)/(1+.61*legato))
-    return (x*window(t,.0017,.12)).astype('f')
-
-
-@lru_cache(maxsize=48)
-def drum(symbol, alt):
-    # Low skin, answering hand drum, rim and paired clappers.
-    rng = np.random.default_rng(30+alt)
-    f = {'D':57,'d':84,'t':129,'x':560,'k':921,'r':185}[symbol]*(.984+.019*alt)
-    woody = f > 300
-    t = np.arange(int(SR*(.14 if woody else 1.05)))/SR
-    p = TAU*f*(t+.009*(1-np.exp(-t*68)))
-    tone = np.sin(p)+.48*np.sin(1.46*p+.4)*np.exp(-11*t)+.34*np.sin(2.18*p)*np.exp(-19*t)
-    click = band(rng.normal(size=len(t)), 780 if woody else 230, 6200)
-    x = tone*np.exp(-t*(54 if woody else 5+f*.045))+.78*click*np.exp(-t*63)
-    return (x*window(t,.0013,.042)).astype('f')
+    short = inst.startswith(('spic','bow','brass','pizz'))
+    attack = .003 if short or inst=='harp' else min(length*.21, .043 if inst=='flute' else .079)
+    release = min(length*.34,.11 if short else .31)
+    out = band(y, 34 if inst in ('cello','bass') or inst.startswith('bow') else 85, 10800)
+    return (out*window(t[:h], attack, release)[:, None]).astype('f')
 
 
 @lru_cache(maxsize=32)
@@ -106,6 +77,12 @@ class Hall:
         self.dry = np.zeros((self.n+SR*7,2), dtype='f')
         self.send = np.zeros_like(self.dry)
         self.rng = np.random.default_rng(seed)
+        self.takes = {}
+
+    def take(self, family):
+        # Alternate recorded performances, even on repeated notes.
+        self.takes[family] = 3-self.takes.get(family,2)
+        return family+str(self.takes[family])
 
     def put(self, at, x, dbs, pan=0, depth=.25):
         i = int(at*SR+.5)
@@ -121,25 +98,20 @@ class Hall:
     def note(self, at, inst, midi, dur, level, pan=0, depth=.27, bend=0):
         dur = round(max(.12,dur),3)
         start = max(0,at + self.rng.uniform(-.011,.011))
-        if inst=='silk':
-            self.put(start,silk(midi,dur>.45,self.rng.integers(2)),level,pan,depth)
-            self.put(start+.004,voice('harp',midi,min(1.4,dur+.47),.0),level-5,pan*.72,depth)
-        else:
-            self.put(start,voice(inst,midi,dur,bend),level,pan,depth)
+        if inst in ('spic','bow','brass','pizz'):
+            inst = self.take(inst)
+            dur = max(.39,dur+.12)
+        self.put(start,voice(inst,midi,dur,bend),level,pan,depth)
 
     def hit(self, at, mark, level):
-        alt = int(self.rng.integers(3))
-        self.put(at,drum(mark,alt),level,self.rng.uniform(-.28,.28) if mark!='D' else 0,.21)
-        if mark in 'Ddt':
-            name = {'D':'drum-bdrum_mp_1','d':'drum-bdrum_muted_mp_1','t':'mallet-mf'}[mark]
-            self.put(max(0,at-.019),stroke(name,[.94,1,1.07][alt]),level-2,.09,.22)
-
-    def bell(self, at, midi, level):
-        t = np.arange(4*SR)/SR
-        p = TAU*440*2**((midi-69)/12)*t
-        y = sum(a*np.sin(r*p)*np.exp(-k*t) for r,a,k in
-                [(1,1,1.6),(1.004,.28,1.9),(2.014,.32,2.2),(3.12,.24,3),(4.71,.13,6)])
-        self.put(at,y*window(t,.002,.28),level,.31,.49)
+        family = {'D':'stick','d':'hand','t':'stick','r':'hand','x':'rim','k':'rim'}[mark]
+        speed = {'D':.86,'d':.93,'t':1,'r':1.08,'x':.97,'k':1.12}[mark]
+        at = max(0, at+self.rng.uniform(-.009,.009))
+        pan = self.rng.uniform(-.26,.26)
+        self.put(at,stroke(self.take(family+'-'),speed),level-(3 if mark in 'Dd' else 0),pan,.23)
+        if mark in 'Dd':
+            name = 'drum-bdrum_mp_1' if mark=='D' else 'drum-bdrum_muted_mp_1'
+            self.put(max(0,at-.019),stroke(name,self.rng.choice([.94,1,1.07])),level,0,.25)
 
     def mix(self, loop, decay):
         t = np.arange(round(decay*SR))/SR
@@ -170,37 +142,37 @@ M = [0,2,4,5,7,9,11]
 m = [0,2,3,5,7,8,10]
 scores = {
     # title, tonic, mode, bpm, ensemble, rhythm, plucked ostinato, A and B
-    'title': ('長安夜引',62,m,86,'silk flute violin flute',
+    'title': ('長安夜引',62,m,86,'violin flute cello soar',
       'D... .... ..t. ....','1... 5..8 ..3. 5...',
       '5--7 8--- --a9 8---|7--- 5-4- 3--- ....|4-5- 7--- 87-- 5-4-|3--- 2--- --.. 1-2-|'
       '3--- 5-7- 8--- 9---|a--- --98 7--- 5---|4--5 7-4- 3--- 2---|1--- ---- .... ....',
       'a--- 9-8- 7--- 5--7|8-9- a--- c--- ....|b-a- 8--- --7- 5---|7--- 9-8- 7--- ....|'
       '8--- 5-4- 5--- 3---|4-5- 7--- --87 4---|5--- 2--- 4-32 ....|1--- ---- .... 3-4-'),
-    'zhuque': ('朱雀踏歌',62,m,113,'flute silk horn soar',
+    'zhuque': ('朱雀踏歌',62,m,113,'violin flute horn soar',
       'D..t ..x. d.t. .x.t','1.5. 81.5 .35. 8.5.',
       '1--3 45-- 5-7- 85--|3--- .13- 55-- 4-3-|4--5 7-8- 9-87 5---|8--- --.. 57-- 8-9-|'
       'a-9- 8--7 5--- ..34|5-4- 35-- 4--- 1-3-|2--3 45-- 7-5- 4-2-|1--- ---- ..1- 3-4-',
       '8-8- a--- c-a- 89a-|7--- 5-3- 5--7 8---|9--- b-a- 97-- 4-5-|8--- 5--- 3-4- 5---|'
       '4--5 87-- 5-4- 3-4-|5-3- 1--- 3-4- 5-7-|9--8 75-- 4-3- 2---|1--- --.. 1-3- 4-5-'),
-    'market': ('百戲燈市',60,M,136,'silk flute silk flute silk',
+    'market': ('百戲燈市',60,M,136,'violin flute cello viola soar',
       'd.x. .tk. d.xk .t..','1..5 .8.3 5..8 .5.3',
       '35.6 5-3- 2.12 3---|1.3. 5.68 6-5- ..3-|2.3. 56-- 5-2- 3.2.|1-3- 5--- 6.5. 3-1-|'
       '2--3 5-6- 9.86 5---|6.5. 3-2- 1-2- 3.5.|2.35 65.3 2--- .23.|1--- ..5. 3-2- 1---',
       '6.8. 9-a- 9-86 5-6-|8-6- 5.35 6--- ..56|9-8- 65-- 23.5 6.8.|6--- 35.6 8-6- 5---|'
       '2-3- 5--6 9-8- 6.5.|3.5. 65-3 2--3 5---|8.65 3--- 5.32 1.2.|3-2- 1--- .... .123'),
-    'pingkang': ('簾下狐燈',64,m,85,'silk violin flute silk',
+    'pingkang': ('簾下狐燈',64,m,85,'viola violin flute soar',
       'd..x ..k. .t..','1..5 8.3. .5..',
       '5--- .43- 4-5-|8--- -75- 3---|4-5- 7--- .87-|5--- 2--- ....|'
       '3--4 5.78 a---|8--- 5--3 1---|2-34 5--4 3-2-|1--- ---- ....',
       'a--- 8-7- 5-8-|7--5 3--- .34-|7--- 9--8 7-5-|8--- ---- 3-5-|'
       '4--- 1-3- 5-7-|8--9 a-98 5---|7--- 4--3 2---|1--- --.. .34-'),
-    'qujiang': ('曲水聽蘆',60,M,94,'flute harp sus flute',
+    'qujiang': ('曲水聽蘆',60,M,94,'violin flute sus soar',
       'd... .x.. t...','1.5. 3.8. 5.3.',
       '3--- --56 5-3-|2--- 1-.. 6---|5--3 2-5- --.3|1--- ---- ..12|'
       '3--5 6-8- --65|3--- --21 3---|2--- 5-6- 5-2-|1--- ---- ....',
       '6--- --8- 9-a-|8--- .65- 3---|6--5 3-2- 1-3-|5--- --.. 3-5-|'
       '6--- 9--- 8-6-|5-3- 2--3 5---|6--5 3-2- 3---|1--- ---- ..12'),
-    'daming': ('丹鳳鳴關',57,m,116,'horn cello silk horn',
+    'daming': ('丹鳳鳴關',57,m,116,'horn cello violin soar',
       'D.t. d..D .xt. d.t.','1.1. .51. 8.5. 3.5.',
       '1--- 1-5- 4-35 1---|..1- 3--4 5--- --..|7--7 4-5- 7--- 9---|8--- 5--- 3--- ....|'
       '3-3- 16-- 5--- 3-1-|4--- ..5- 8-7- 5-4-|2--2 5--4 32-- ..5-|1--- ---- .... 1-2-',
@@ -212,13 +184,13 @@ scores = {
       '4--- 6-8- 6--- 5--3|1-2- 3--- 5--- --6-|9--- 8-6- 5--- 3-2-|1--- ---- ---- ....',
       'a--- c--- a--9 8-6-|8--6 4--- --.6 8---|5-6- 8--- a--- 8---|9--- --a9 5--- ....|'
       '6--- 5-3- 6--- 8-6-|4--- 6-9- 8--- 6---|5--6 98-- 6-5- 3-2-|1--- ---- .... 3-5-'),
-    'thousand': ('萬騎破曉',62,m,152,'horn trem cello violin soar',
+    'thousand': ('萬騎破曉',62,m,152,'soar violin cello horn soar',
       'D.tt d.D. Dtd. t.Dt','151. 3.51 858. 315.',
       '1--1 5-4- 3--1 5---|4--5 8-7- 5-4- 3---|6--6 8-9- a--- 8-6-|5..5 45-- 3-2- 1---|'
       '8--- 7-58 a-98 5---|7-57 9--- 8--7 5-4-|3--5 4-3- 2-13 2---|1--- ---- 5-4- 3-2-',
       '6-58 a--- 9-8- 6-5-|7--- 97-- 5--7 8---|8-13 5--3 8--- a---|9-87 5-45 6--- 4---|'
       '3--3 5-8- a--9 8-5-|5--- 7-9- b--- 9-7-|8-75 4--3 2-32 5---|1--- ..1. 3-4- 5---'),
-    'siege': ('三更烽火',59,m,141,'cello horn silk trem soar',
+    'siege': ('三更烽火',59,m,141,'cello horn violin viola soar',
       'D.dt .Dt. D..d t.tt','1.51 .18. 51.5 .813',
       '1.15 4-31 ..1. 5---|3--1 3-5- 8-75 3-1-|1.15 4-31 ..3. 5-8-|7-7- 45-- 7-8- 9---|'
       '8--5 4-3- 1.13 4-5-|2--2 57-- 5-4- 32--|7-5- 4--5 7-8- 7-5-|1--- ..13 5-4- 3-2-',
@@ -333,20 +305,6 @@ def line(text):
             yield i, sym, length
 
 
-
-def choir(bus, t, midi, length, level, pan):
-    # Two distant vowel formants above the string section, no spoken text.
-    n = np.arange(round(SR*length))/SR
-    y = np.zeros(len(n))
-    for _ in range(4):
-        f = 440*2**((midi-69+bus.rng.uniform(-.22,.22))/12)
-        ph = TAU*f*n+.12*np.sin(TAU*bus.rng.uniform(4,5.7)*n)+bus.rng.uniform(0,TAU)
-        for k in range(1, min(16,int(4000/f))):
-            tone = sum(g*np.exp(-((k*f-c)/w)**2) for c,w,g in [(720,160,1),(1130,180,.51),(2600,290,.17)])
-            y += (tone+.14)*np.sin(k*ph)/np.sqrt(k)
-    bus.put(t, y*window(n,.41,.48),level,pan,.61)
-
-
 def compose(key):
     name, base, mode, bpm, leads, percussion, arp, a, b = scores[key]
     leads = leads.split()
@@ -393,70 +351,68 @@ def compose(key):
             bus.note(onset+.027,'violin',inner,length+.19,-18.5+swell,-.44,.31)
             bus.note(onset+.043,'soar' if last else 'violin',top,length+.15,
                      (-20 if strong else -22)+swell,.42,.33)
-            # A rolled chord at the start of each response. The low pluck
-            # leads the beat of the string section, with the ninth ringing last.
-            if k%2==0 or index or last:
+            if not martial and (k%4==0 or index):
                 for r,n in enumerate((tenor,alto,inner,top)):
-                    bus.note(onset+r*(.031 if quiet else .018),'silk' if r==1 else 'harp',
-                             n,min(1.42,length),(-20 if quiet else -21)+swell,-.57+.33*r,.31)
+                    bus.note(onset+r*(.041 if quiet else .024),'harp',n,min(1.6,length),
+                             -24+swell,-.57+.33*r,.33)
             if grand and not thin and (strong or martial or k in (0,2,6)):
                 # The paired horns pick up the inner voices on accented bars.
                 for n,pan in ((tenor,-.39),(alto,.31)):
                     bus.note(onset,'horn',n,length*.92,-19.5+swell,pan,.33,.09)
                 if strong and (last or k>=4):
-                    choir(bus,onset,inner,length+.28,-26+swell,.38)
-                    choir(bus,onset,alto,length+.31,-25+swell,-.41)
+                    bus.note(onset+.064,'viola',inner,length+.29,-23+swell,.38,.4)
+                    bus.note(onset+.036,'round1',alto,length+.24,-23+swell,-.41,.39)
                 if martial and (last or k%2==1):
-                    for n in (alto,inner):
-                        bus.note(onset+length*.75,'horn',n,length*.23,-21+swell,-.15,.24)
+                    for n in (tenor,alto):
+                        bus.note(onset+length*.75,'brass',n,length*.23,-20+swell,-.15,.32)
             if not thin and (martial or key=='zhuque' or (last and not quiet)):
                 pulse = [0,3,6,8,10,13] if martial else [0,6,8,12]
                 for q in pulse:
                     if q//span!=index:
                         continue
                     n = alto if q in (6,13) else tenor
-                    bus.note(t+beat*q,'cello',n,beat*2.33,-22+gain,-.38,.19)
+                    bus.note(t+beat*q,'bow',n,beat*2.33,-19+gain,-.38,.19)
                     if martial and strong:
-                        bus.note(t+beat*q,'viola',inner,beat*1.98,-24+gain,.41,.22)
+                        bus.note(t+beat*q,'spic',inner,beat*1.98,-22+gain,.41,.22)
                 if k in (3,6,7) or (last and martial):
                     bus.note(onset,'trem',top,length+.17,-25+gain,.28,.39)
-            # Pick notes from this inversion, including its colour tones.
-            broken = {'1':tenor,'3':alto,'5':inner,'8':top}
-            for q,sym,_ in line(arp):
-                if q//span!=index or (thin and q%4!=0) or (q==0 and k%2==0):
-                    continue
-                n = broken[sym]
-                instrument = 'harp' if (key=='qujiang' or (q+j)%3==2) else 'silk'
-                vol = -21 if quiet or key=='market' else -25
-                bus.note(t+q*beat,instrument,n,beat*3.96,vol+gain,-.48 if j%2 else .42,.33)
+            if not martial:
+                broken = {'1':tenor,'3':alto,'5':inner,'8':top}
+                for q,sym,_ in line(arp):
+                    if q//span!=index or (thin and q%4!=0) or (q==0 and k%4==0):
+                        continue
+                    inst = 'harp' if key=='qujiang' or broken[sym]<54 else 'pizz'
+                    vol = -22 if key=='market' else -25
+                    bus.note(t+q*beat,inst,broken[sym],beat*4.6,vol+gain,-.48 if j%2 else .42,.33)
         # Bowed call, wind answer, then a widened octave doubling in the final strain.
         phrase = b if sec in (1,3) and not last else a
         if sec==2:
             phrase = b if k<4 else a
         lead = leads[sec]
         for i,sym,length in line(phrase.split('|')[k]):
-            n = pitch(sym)
+            high = pitch(sym)
+            low = lead in ('cello','horn','viola')
+            n = high-12 if low else high
             when = t+i*beat
-            dur = (length+.31)*beat
-            level = -13+(.9 if length>2 else -.85)+gain*.39
-            if lead in ('cello','horn'):
-                n -= 12
-            slide = -.62 if length>=3 and i>0 and lead in ('flute','sus','violin') else -.08
-            bus.note(when,lead,n,dur,level,-.09,.32,slide)
-            if length>1 and (last or (strong and grand) or lead in ('horn','trem')):
-                octave = n+12 if n<63 else n
-                bus.note(when+.015,'violin' if lead!='violin' else 'flute',octave,dur+.056,level-7,.27,.36)
-                if grand and last:
-                    bus.note(when,'horn',octave-12,dur+.087,level-6,-.28,.32)
-            if lead in ('horn','cello','trem') or (last and i%4==0):
-                bus.note(when,'silk',pitch(sym),dur,-19,.18,.29)
-            if lead=='silk' and length>=4:
-                for roll in range(3,2*length-1):
-                    bus.note(when+roll*beat/2,'silk',n,.16,-25+roll*.34,.19,.31)
-            if length>=3 and (i==0 or i>=8) and (j%2 or key=='qujiang'):
-                bus.note(when+.019,'harp',pitch(sym)+12,.84,-24,.29,.38)
-        if k in (0,4) and not martial:
-            bus.bell(t,top+12,-28 if quiet else -31)
+            dur = (length+.72)*beat
+            accent = 1 if i%4==0 else -.7
+            level = -13+accent+gain*.42+(.6 if k in (2,5,6) else 0)
+            # Keep the bow attack of short notes. Winds enter on longer
+            # notes of the phrase, leaving the faster figures to the strings.
+            if length<=2 and (not quiet or length==1):
+                bus.note(when,'bow' if low else 'spic',n,dur,level-1,-.19,.34)
+                if martial and i%4==0:
+                    bus.note(when,'brass',high-12,dur,level-6,.23,.36)
+                continue
+            inst = 'round1' if lead=='horn' else 'violin' if lead in ('flute','sus') else lead
+            bus.note(when,inst,n,dur,level,-.14,.33,-.14 if i else 0)
+            if lead in ('flute','sus') and length>=3:
+                bus.note(when+.023,lead,n,dur-.03,level-5,.29,.42)
+            if low or strong or (i==0 and length>=3):
+                other = 'soar' if low else 'cello'
+                bus.note(when+.018,other,high if low else high-12,dur+.079,level-5,.28,.36)
+            if grand and last and length>=3:
+                bus.note(when+.034,'round1',high-12,dur+.097,level-7,-.32,.39)
         # Air and bronze mark phrases rather than every downbeat.
         if k==0 and (not quiet or strong):
             bus.put(t,stroke('air-softmall_p',.91),-25 if grand else -29,.24,.48)
@@ -499,16 +455,15 @@ def ending(win):
         for inst,n,level,pan in [('bass',low,-18,0),('cello',tenor,-18,-.27),
                                  ('viola',alto,-18,.31),('violin',inner,-19,-.45),
                                  ('soar',top,-20,.42),('horn',mel-12,-17,.12),
-                                 ('violin',mel,-16,-.16),('silk',mel,-17,.29)]:
+                                 ('violin',mel,-16,-.16),('round1',mel-12,-19,.29)]:
             bus.note(t,inst,n,length,level,pan,.38)
         if j==3:
-            for i,n in enumerate((tenor,alto,inner,top,mel+12)):
-                bus.note(t+i*(.085 if win else .14),'harp',n,2.9,-18,-.5+i*.23,.45)
+            for i,n in enumerate((tenor,alto,inner,top)):
+                bus.note(t+i*(.085 if win else .14),'harp',n,2.9,-23,-.5+i*.23,.45)
             for n,pan in ((alto,-.27),(inner,.37)):
-                choir(bus,t,n,4.2,-21 if win else -26,pan)
+                bus.note(t+.06,'viola',n,4.2,-21 if win else -26,pan,.41)
         if win or j==0:
             bus.hit(t,'D' if j in (0,3) else 'd',-16)
-    bus.bell(2,81 if win else 62,-21)
     bus.put(1.58,stroke('bronze-gong_hit_p',1 if win else .82),-20,0,.43)
     return bus.mix(False,4.5)
 

@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#100e1b">
 <title>長安鎮妖錄｜天寶元年</title>
-<meta name="description" content="血月壓城，四名鎮妖使奔走於唐代長安六境。騎馬穿街、奪旗破陣，迎戰六位妖王，或在丹鳳門抵禦三波妖潮、挑戰千人斬。">
-<link rel="stylesheet" href="./style.css?v=9">
-<script type="importmap">{"imports":{"three":"../lib/three.module.js","three/addons/":"../lib/addons/","./scenery.js":"./scenery.js?v=5","./regions.js":"./regions.js?v=5","./director.js":"./director.js?v=6","./demons.js":"./demons.js?v=3","./actors.js":"./actors.js?v=7","./fx.js":"./fx.js?v=7","./hud.js":"./hud.js?v=7","./sculpt.js":"./sculpt.js?v=5","./bestiary.js":"./bestiary.js?v=3"}}</script>
+<meta name="description" content="長安市井突生異象，四名鎮妖使奔走於唐代長安六境。騎馬穿街、奪旗破陣，迎戰六位妖王，或在丹鳳門抵禦三波妖潮、挑戰千人斬。">
+<link rel="stylesheet" href="./style.css?v=10">
+<script type="importmap">{"imports":{"three":"../lib/three.module.js","three/addons/":"../lib/addons/","./scenery.js":"./scenery.js?v=6","./camera.js":"./camera.js?v=2","./district-art.js":"./district-art.js?v=2","./atmosphere.js":"./atmosphere.js?v=2","./breeze.js":"./breeze.js?v=2","./regions.js":"./regions.js?v=6","./director.js":"./director.js?v=7","./demons.js":"./demons.js?v=3","./actors.js":"./actors.js?v=7","./fx.js":"./fx.js?v=8","./hud.js":"./hud.js?v=8","./sculpt.js":"./sculpt.js?v=5","./bestiary.js":"./bestiary.js?v=4"}}</script>
 </head>
 <body>
 <canvas id="field"></canvas>
@@ -16,7 +16,7 @@
     <small>大唐　天寶元年</small>
     <h1>長安鎮妖錄</h1>
     <div class="en">GUARDIANS OF CHANG’AN</div>
-    <p>血月當空，六道封印一夜盡碎。<br>天明之前，誰能守住長安？</p>
+    <p>西市開門，第一車綢緞才過街。<br>日頭正高，車下卻多了一道影子。</p>
     <div id="roster" role="group" aria-label="選擇出戰角色"></div>
     <div id="choice" aria-live="polite"></div>
     <button id="start" class="gold">踏入長安</button>
@@ -54,7 +54,7 @@
   <button id="turn" hidden>轉向急援 <kbd>Q</kbd></button>
   <div id="mark" hidden><b></b><i></i></div>
   <nav><button id="lock" aria-pressed="false"><span>鎖定</span> <kbd>Tab</kbd></button><button id="cycle" hidden>換敵 <kbd>E</kbd></button><button id="recenter" title="將視角轉回角色後方">回正 <kbd>C</kbd></button><button data-menu="heroes">換將 <kbd>1–4</kbd></button><button data-menu="places">戰場 <kbd>M</kbd></button><button data-menu="help">暫停 <kbd>Esc</kbd></button></nav>
-  <div id="hint">WASD 移動　拖曳轉向　J 連擊　K 重擊　L 絕技　Shift 閃避　空白 跳躍　R 騎乘</div>
+  <div id="hint">WASD 移動　拖曳轉向　J 連擊　K 重擊　L 絕技　Shift 閃避　空白 跳躍　R 騎乘　H 切換視野</div>
   <div id="touch">
     <div id="stick"><i></i></div>
     <button data-do="ride">馬</button><button data-do="jump">躍</button>
@@ -71,6 +71,6 @@
   </div>
 </section>
 <section id="wait" hidden><div><h2 id="loading"></h2><p id="lore"></p><div class="loading"></div></div></section>
-<script type="module" src="./main.js?v=9"></script>
+<script type="module" src="./main.js?v=10"></script>
 </body>
 </html>

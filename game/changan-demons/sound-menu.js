@@ -1,5 +1,5 @@
-import { DEFAULT_SETTINGS } from '../3d-next/audio.js?v=20261214a';
-import { score } from './score/tracks.js?v=3';
+import { DEFAULT_SETTINGS } from '../3d-next/audio.js?v=20261214b';
+import { score } from './score/tracks.js?v=4';
 
 export function soundMenu(content,audio,places,current){
   const list=[{id:'title',name:'序曲'},...places];
@@ -30,7 +30,7 @@ export function soundMenu(content,audio,places,current){
     listen.disabled=state.muted||state.sfx===0;
   }
   async function preview(){
-    if(await audio.unlock()&&listen.isConnected)audio.play('pickup_charm');
+    if(await audio.unlock()&&listen.isConnected)audio.play('hit_finisher',{gain:.67});
   }
   for(const id of ['music','sfx']){
     get(id).oninput=e=>{

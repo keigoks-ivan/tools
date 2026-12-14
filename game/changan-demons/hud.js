@@ -76,7 +76,7 @@ export function display($){
         el.classList.toggle('alert',!!post.alert);
       });
       set('task',a.done?'城門守住了':a.nextWave?'下一波　'+Math.ceil(a.nextWave-a.time)+' 秒':'第 '+a.waveIndex+' / '+a.waveCount+' 波　妖兵 '+a.enemies.length);
-    }else set('task',a.done?'已鎮守　自由討伐':'奪旗 '+a.posts.filter(f=>f.taken).length+' / 2　妖兵 '+a.enemies.length);
+    }else set('task',a.arriving?'靠近旗陣或出招迎敵':a.done?'已鎮守　自由討伐':'奪旗 '+a.posts.filter(f=>f.taken).length+' / 2　妖兵 '+a.enemies.length);
     set('hits',a.streak>1?a.streak:'');set('combo',a.streak>1?'連擊':'');
     set('kills',a.kills);
     $('boss').hidden=!boss;

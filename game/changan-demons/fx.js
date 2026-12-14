@@ -52,12 +52,12 @@ export function effects(small){
     const group=new T.Group();root.add(group);
     const mast=mesh(new T.CylinderGeometry(.038,.06,4.6,7),brass,group);mast.position.y=2.3;
     const crown=mesh(new T.OctahedronGeometry(.17),brass,group);crown.scale.y=2;crown.position.y=4.77;
-    const flag=mesh(new T.PlaneGeometry(1.14,2.46,12,5).translate(.57,0,0),new T.MeshBasicMaterial({map:cloth(label),side:T.DoubleSide}),group);
+    const flag=mesh(new T.PlaneGeometry(1.14,2.46,12,5).translate(.57,0,0),new T.MeshBasicMaterial({map:cloth(label),side:T.DoubleSide,transparent:true,depthWrite:false}),group);
     flag.position.y=3.01;
     const foot=mesh(medallion,crest.clone(),group);foot.position.y=.085;
     const circle=mesh(ring,flat(0xff6644,.87),group);
     circle.position.y=.08;
-    flags.push({group,flag,foot,circle,map:flag.material.map});
+    flags.push({group,mast,crown,flag,foot,circle,map:flag.material.map});
   }
   const jewel=mesh(new T.OctahedronGeometry(.42),new T.MeshStandardMaterial({color:0xffd686,emissive:0x996428,metalness:.75}));
   const orbit=mesh(new T.TorusGeometry(.57,.018,5,36),flat(0xffdc88),jewel);
@@ -100,6 +100,9 @@ export function effects(small){
       const f=a.posts[i]||a.throne;
       flag.material.map=i===2&&a.area.defense?third:f.taken?safe:map;
       group.visible=a.area.defense||i!==2||a.posts.every(post=>post.taken)&&!a.done;
+      const local=!a.area.defense&&i<2;
+      group.scale.setScalar(local?f.active?.69:.48:1);
+      foot.visible=!local||f.active;
       group.position.set(f.x,w.floor(f.x,f.z),f.z);
       flag.material.color.setHex(f.taken?0x5affce:i===2&&!a.area.defense?0xbd89ff:0xffffff);
       circle.material.color.setHex(f.alert?0xff371a:a.area.defense||f.taken?0x6cf2cf:0xf6ad47);
@@ -159,10 +162,23 @@ export function effects(small){
     sparks.instanceMatrix.needsUpdate=true;
     wind(a.area.rush?'daming':a.area.id,t,p);
   }
+  // Fade just the banner between the lens and the hero. The ground
+  // marker stays readable while fighting directly beneath a post.
+  function sight(eye,p){
+    const dx=eye.x-p.x,dz=eye.z-p.z,d=Math.max(.001,Math.hypot(dx,dz));
+    for(const {group,mast,crown,flag} of flags){
+      if(!group.visible)continue;
+      const x=group.position.x-p.x,z=group.position.z-p.z;
+      const along=(x*dx+z*dz)/d,across=Math.abs(x*dz-z*dx)/d;
+      const cover=T.MathUtils.smoothstep(along,-1.15,.1)*(1-T.MathUtils.smoothstep(across,1,1.9));
+      flag.material.opacity=along>d+.9?1:1-.93*cover;
+      mast.visible=crown.visible=flag.material.opacity>.24;
+    }
+  }
   function clear(){
     techniques.clear();
     for(const {m} of effects){root.remove(m);m.material.dispose()}
     trail.length=effects.length=0;
   }
-  return {root,stage,update,event,clear,shot:techniques.shot};
+  return {root,stage,update,event,sight,clear,shot:techniques.shot};
 }

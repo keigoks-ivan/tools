@@ -368,7 +368,7 @@ export function createAudio({ baseUrl = '../assets/audio/march/', storage = glob
   AudioContextClass = globalThis.AudioContext || globalThis.webkitAudioContext, doc = globalThis.document, rand = Math.random,
   // An external score owns transitions and supplies document-relative files.
   // Keep the shared effects sprite, mixer, ducking and saved settings.
-  slashWhoosh = false, soundtrack = null } = {}) {
+  slashWhoosh = false, soundtrack = null, effectLevels = {} } = {}) {
   const settings = loadSettings(storage);
   const state = createEventState({ slashWhoosh });
   const limiter = new VoiceLimiter();
@@ -542,7 +542,8 @@ export function createAudio({ baseUrl = '../assets/audio/march/', storage = glob
 
   function playCue(c, spatial, event) {
     const entries = manifest?.sfx?.sounds?.[c.id];
-    if (!entries || !sprite || !ctx || settings.muted || paused) return false;
+    const level = effectLevels[c.id] ?? 1;
+    if (!entries || !sprite || !ctx || settings.muted || paused || level === 0) return false;
     const rule = SOUNDS[c.id] || {};
     const [start, dur] = entries[variantFor(c.id, entries.length, c.variant)];
     const slow = slowmo.value;
@@ -553,7 +554,7 @@ export function createAudio({ baseUrl = '../assets/audio/march/', storage = glob
     const res = limiter.request(c.id, when, length, handle);
     if (!res.ok) return false;
     if (res.steal?.stop) res.steal.stop();
-    let gain = (rule.gain ?? 1) * c.gain * Math.pow(10, ((rand() * 2 - 1) * (rule.vol || 0)) / 20);
+    let gain = level * (rule.gain ?? 1) * c.gain * Math.pow(10, ((rand() * 2 - 1) * (rule.vol || 0)) / 20);
     let pan = 0;
     if (spatial && hero && Number.isFinite(event.x) && Number.isFinite(hero.x)) {
       const dx = event.x - hero.x, dy = (event.y ?? hero.y) - (hero.y ?? 0);

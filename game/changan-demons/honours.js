@@ -104,10 +104,8 @@ export function honoursShow(overlay,audio,small){
     root.visible=true;overlay.hidden=false;
     audio.play('hit_finisher',{rate:tier===1?1.22:.88});
     audio.play(tier===2?'officer_down':'musou_finish',{gain:.82,delay:.16});
-    if(tier===1)audio.play('pickup_lamp',{gain:.7,delay:.46});
     if(tier===2)audio.play('boss_slam',{gain:.76,delay:.63});
     if(tier===3){
-      audio.play('pickup_crystal',{delay:.91});
       audio.playMusic('victory');
     }
   }

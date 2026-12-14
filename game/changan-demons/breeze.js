@@ -2,12 +2,12 @@ import * as T from 'three';
 import { instances, paint, random } from '../changan/environment.js';
 
 const drift={
-  zhuque:[0xffc46b,0xee7138,.92],
-  market:[0xffd663,0xff832e,.62],
+  zhuque:[0xb19d55,0xe2d999,.53],
+  market:[0xb79d68,0xe4c991,.42],
   pingkang:[0xff9dbd,0xffddce,.51],
   qujiang:[0xeaf9a3,0xaffaff,.46],
-  daming:[0xff9843,0xffce72,1.3],
-  hanyuan:[0xffdb8a,0xeab5ff,.82],
+  daming:[0xbe9957,0xd1b486,.61],
+  hanyuan:[0xe3ce96,0xddc694,.56],
   siege:[0xff6535,0xffce68,1.84]
 };
 
@@ -29,7 +29,7 @@ export function breeze(root,small){
         vec3 seed=instanceMatrix[3].xyz;
         float t=time*speed,phase=seed.x*73.+seed.y*52.;
         vec3 zone=vec3(32.,11.,32.);
-        float rain=smoothstep(.66,.76,sin(.057*time));
+        float rain=form>1.5?smoothstep(.66,.76,sin(.057*time)):0.;
         vec3 wind=vec3(t*1.75+sin(phase+t*1.22)*.75,form>1.5?t:-t*.85,cos(phase+.71*t)+t*.38);
         wind.y+=sin(phase+t*2.4)*.24;
         if(rain>.45)wind.y=-12.*time;
@@ -82,7 +82,8 @@ export function breeze(root,small){
     uniforms.tone.value.setHex(leaf).convertLinearToSRGB();
     uniforms.glint.value.setHex(light).convertLinearToSRGB();
     uniforms.start.value.set(p.x,p.y,p.z);
-    uniforms.form.value=id==='siege'||id==='daming'?2:id==='qujiang'||id==='market'?1:0;
+    field.count=id==='siege'?items.length:Math.floor(items.length*(id==='pingkang'?.34:id==='qujiang'?.2:.062));
+    uniforms.form.value=id==='siege'?2:0;
   };
 }
 
@@ -115,7 +116,7 @@ export function haze(s,id,small){
         v.xy+=position.xy*size*(1.+rise*f*.46);
         gl_Position=projectionMatrix*v;
         shade=instanceColor;
-        a=smoothstep(5.,14.,-v.z)*mix(.19,.82*sin(3.14159*f),rise);
+        a=smoothstep(5.,14.,-v.z)*mix(.078,.82*sin(3.14159*f),rise);
         p=uv;
       }`,
     fragmentShader:`varying vec2 p;
@@ -125,7 +126,7 @@ export function haze(s,id,small){
       void main(){gl_FragColor=vec4(shade,a*texture2D(mist,p).a);}`
   });
   const extent=id==='pingkang'?14:lake?33:id==='market'?52:96;
-  const tint=lake?0xb6e0ec:id==='pingkang'?0xfcb6bf:0xb6a4c3;
+  const tint=lake?0xd9e3de:0xb6a4c3;
   for(let i=0;i<(small?28:56);i++){
     const x=(rng()*2-1)*extent,z=lake?-rng()*30:(rng()*2-1)*extent;
     items.push([x,.64+rng()*1.3,z,extent*.23+6,2.3+rng()*4.3,1,tint]);

@@ -1,11 +1,11 @@
 // Points are in the original city models' local metres. No mission order is imposed.
 export const regions = [
-  {id:'zhuque', name:'朱雀大街', boss:'朱鬣鎮獸', color:0xff653a, tale:'妖獸踏破南北御道，奪回街心兩面軍旗。', start:[-56,19], flags:[[-56,10],[14,-12]], throne:[1,23], relic:[57,35], count:28, hazard:'火陣'},
-  {id:'market', name:'西市', boss:'百相市鬼', color:0xf79f42, tale:'市鬼在十字街設伏，翻上鋪頂可避開伏兵。', start:[0,32], flags:[[0,21],[26,0]], throne:[0,-12], relic:[-36,0], count:17, hazard:'錢雨'},
-  {id:'pingkang', name:'平康坊', boss:'九尾狐君', color:0xf978c6, tale:'簾後幻音不絕，當心妖影分身夾擊。', start:[0,12], flags:[[-6,4],[6,-4]], throne:[0,0], relic:[-10,-6], count:10, hazard:'幻影'},
-  {id:'qujiang', name:'曲江池', boss:'曲江龍女', color:0x59ddff, tale:'沿岸破除兩處水陣，提防從腳下湧起的暗潮。', start:[-16,10], flags:[[-9,8],[12,7]], throne:[1,7], relic:[21,11], count:15, hazard:'暗潮'},
-  {id:'daming', name:'丹鳳門', boss:'鬼門都尉', color:0xffaf66, tale:'守軍被妖氣侵蝕，重擊破開盾陣，為援軍開路。', start:[0,33], flags:[[0,23],[-27,-5]], throne:[0,-22], relic:[37,-6], count:26, hazard:'軍令'},
-  {id:'hanyuan', name:'含元殿', boss:'蝕日獸尊', color:0xbb80ff, tale:'血月懸於龍尾道。每多收復一境，獸尊的妖力便減一分。', start:[0,72], flags:[[-8,61],[44,23]], throne:[45,-23], relic:[-45,16], count:30, hazard:'天罰'}
+  {id:'zhuque', name:'朱雀大街', boss:'朱鬣鎮獸', color:0xff653a, incident:'橋頭的車停了，啄食的鳥群忽然騰空。', tale:'槐蔭下，送貨的車停在橋頭。循著御道上的車轍，找出兩處妖陣。', start:[-56.8,19], flags:[[-59,9],[14,-12]], throne:[1,23], relic:[57,35], count:28, hazard:'火陣'},
+  {id:'market', name:'西市', boss:'百相市鬼', color:0xf79f42, incident:'布帛才剛上架，櫃上的錢便一枚枚滾向街心。', tale:'西市開市，銅錢沿著街溝滾向十字街。當心市鬼設伏，可翻上鋪頂避開。', start:[2,32], flags:[[0,21],[26,0]], throne:[0,-12], relic:[-36,0], count:17, hazard:'錢雨'},
+  {id:'pingkang', name:'平康坊', boss:'九尾狐君', color:0xf978c6, incident:'院裡的琴無人撫弄，簾後卻傳來一聲弦響。', tale:'帷簾低垂，院中琴弦自鳴。當心廊下的狐影夾擊。', start:[-.8,12], flags:[[.65,2],[6,-4]], throne:[0,0], relic:[-10,-6], count:10, hazard:'幻影'},
+  {id:'qujiang', name:'曲江池', boss:'曲江龍女', color:0x59ddff, incident:'遊船繫在柳下，水面卻泛起一道逆流。', tale:'曲江春遊，舟邊忽起暗潮。沿岸破除兩處水陣，留意腳下的水圈。', start:[-14,10], flags:[[-11.4,4],[12,7]], throne:[1,7], relic:[21,11], count:15, hazard:'暗潮'},
+  {id:'daming', name:'丹鳳門', boss:'鬼門都尉', color:0xffaf66, incident:'宮門前正值交班，車馬停了，腳步聲還在。', tale:'丹鳳門外，換班的守軍被妖氣侵蝕。重擊破開盾陣，為援軍開路。', start:[0,33], flags:[[0,23],[-27,-5]], throne:[0,-22], relic:[37,-6], count:26, hazard:'軍令'},
+  {id:'hanyuan', name:'含元殿', boss:'蝕日獸尊', color:0xbb80ff, incident:'朝班已散，龍尾道上又傳來整齊的足音。', tale:'散朝後，獸尊踏上龍尾道。每多收復一境，獸尊的妖力便減一分。', start:[-4,77], flags:[[-3.8,61],[44,23]], throne:[45,-23], relic:[-45,16], count:30, hazard:'天罰'}
 ];
 export const styles=['本色','玄金夜行','朱霞戰袍','月白流雲'];
 export const saveKey='changan-demons-v1';
@@ -14,7 +14,7 @@ export function readSave(storage){
   try{raw=JSON.parse(storage.getItem(saveKey))}catch{}
   const valid=id=>regions.some(r=>r.id===id);
   const list=value=>Array.isArray(value)?[...new Set(value.filter(valid))]:[];
-  return {follow:raw?.follow!==false,hero:['violet','azure','amber','jade'].includes(raw?.hero)?raw.hero:'violet',
+  return {follow:raw?.follow!==false,wide:raw?.wide!==false,hero:['violet','azure','amber','jade'].includes(raw?.hero)?raw.hero:'violet',
     outfits:Object.fromEntries(['violet','azure','amber','jade'].map(k=>[k,[1,2,3].includes(raw?.outfits?.[k])?raw.outfits[k]:0])),
     place:valid(raw?.place)?raw.place:regions[0].id, cleared:list(raw?.cleared), relics:list(raw?.relics),
     rushTime:Number.isFinite(raw?.rushTime)&&raw.rushTime>0?raw.rushTime:0,

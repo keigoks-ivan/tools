@@ -20,11 +20,28 @@ function defeat(a,filter){
   a.step(.016,{});
 }
 
+test('six streets stay quiet until the player approaches a post or engages',()=>{
+  for(const region of regions){
+    const a=new Battle(region,open,readSave());
+    for(let i=0;i<600;i++)a.step(1/30,{});
+    assert.equal(a.enemies.length,0,region.id);
+    assert.equal(a.hero.hp,a.hero.maxHp);
+    assert.equal(a.arriving,true);
+    a.step(.016,{attack:true});
+    assert.equal(a.arriving,false);
+    assert.equal(a.enemies.length,a.size);
+    assert.ok(a.patrol>a.time+11);
+  }
+});
+
 test('six districts can be cleared in reverse order without losing prior seals',()=>{
   const save=readSave();
   for(const region of [...regions].reverse()){
     const a=new Battle(region,open,save);
     travel(a,a.posts[1]);
+    assert.equal(a.enemies.length,region.count);
+    assert.equal(a.posts[0].active,false);
+    travel(a,a.posts[0]);
     assert.equal(a.enemies.length,region.count*2);
     defeat(a,e=>e.post===a.posts[1]);
     assert.equal(a.posts[1].taken,true);
@@ -92,6 +109,7 @@ test('mount accelerates, roof mantle leaves the player outside ground reach',()=
   for(let i=0;i<60;i++)a.step(1/60,{});
   assert.equal(a.hero.ground,4);
   assert.equal(a.mounted,false);
+  a.step(.016,{attack:true});
   assert.equal(a.clear(a.enemies[0],a.hero),false);
 });
 
@@ -278,6 +296,7 @@ test('a marked spot stays put, and a timed dodge or moving outside it avoids the
 
 test('a single hit and attacks from behind do not start a counter',()=>{
   const a=new Battle(regions[0],open,readSave());
+  a.begin(a.posts[0]);
   const e=a.enemies.find(e=>e.role==='elite');
   e.facing=Math.PI/2;
   a._damageEnemy(e,3,'attack');
@@ -301,7 +320,7 @@ test('an area curse and a counter from the same boss cannot share a warning wind
 test('an automatic ranged finisher cannot break the stance, even after the hero changes moves',()=>{
   const a=duel(),boss=a.riposte.owner,hp=boss.hp;
   a.attack={kind:'heavy'};
-  a.hero.facing=-Math.PI/2;
+  a.hero.facing=Math.atan2(boss.y-a.hero.y,boss.x-a.hero.x);
   a._fireArrows({kind:'attack',projectile:{speed:1300,width:18},radius:500,hits:[.2]},22,'heavy',0);
   a._advanceProjectiles(.09);
   assert.equal(boss.hp,hp);

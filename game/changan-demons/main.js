@@ -1,10 +1,10 @@
 import { bestiary } from './bestiary.js';
 import * as T from 'three';
-import { createAudio } from '../3d-next/audio.js?v=20261214a';
-import { score } from './score/tracks.js?v=3';
-import { soundMenu } from './sound-menu.js?v=3';
+import { createAudio } from '../3d-next/audio.js?v=20261214b';
+import { score } from './score/tracks.js?v=4';
+import { soundMenu } from './sound-menu.js?v=4';
 import { Thousand, thousand, elapsed } from './thousand.js';
-import { honoursShow } from './honours.js';
+import { honoursShow } from './honours.js?v=2';
 import { Siege, siege } from './siege.js';
 import { Battle, point } from './director.js';
 import { regions, readSave, saveKey, styles } from './regions.js';
@@ -13,7 +13,7 @@ import { atlas, scenery } from './scenery.js';
 import { actors } from './actors.js';
 import { effects } from './fx.js';
 import { controls } from './controls.js?v=2';
-import { chaseCamera } from './camera.js';
+import { chaseCamera, framing } from './camera.js';
 import { display } from './hud.js';
 
 const $=id=>document.getElementById(id);
@@ -21,7 +21,8 @@ const small=matchMedia('(pointer:coarse)').matches||innerWidth<900;
 let storage;
 try{storage=localStorage}catch{}
 const save=readSave(storage),ids=Object.keys(roster),hud=display($);
-const audio=createAudio({slashWhoosh:true,soundtrack:score,storage:{
+const audio=createAudio({slashWhoosh:true,soundtrack:score,
+  effectLevels:{soul_burst:0,guard:.66,guard_break:.77,musou_start:.72},storage:{
   getItem:k=>storage?.getItem(saveKey+k),setItem:(k,v)=>storage?.setItem(saveKey+k,v)
 }});
 const camera=new T.PerspectiveCamera(54,1,.07,650);
@@ -60,7 +61,8 @@ function toast(s,seconds=2){
 function resize(){
   if(!renderer)return;
   camera.aspect=innerWidth/innerHeight;
-  camera.fov=camera.aspect<1?72:53;
+  camera.fov=framing(save.wide,camera.aspect<1,false).fov;
+  $('hud').classList.toggle('wide',save.wide);
   camera.updateProjectionMatrix();
   renderer.setPixelRatio(Math.min(devicePixelRatio,Math.sqrt((small?810000:1950000)/(innerWidth*innerHeight))));
   renderer.setSize(innerWidth,innerHeight,false);
@@ -117,6 +119,11 @@ function recenter(){
   if(!playing())return;
   a.locked=null;flyover=0;view.recenter();
 }
+function toggleView(){
+  save.wide=!save.wide;
+  persist();resize();
+  if(playing())toast(save.wide?'開闊視野':'近身視野',1);
+}
 function follow(){
   save.follow=!save.follow;
   persist();
@@ -130,7 +137,7 @@ const keys=controls($,{playing,recenter,follow,lock,
   rotate:(x,y)=>{
     if(show?.active||!x&&!y)return;
     if(a.locked)return;
-    view.look();
+    view.look(save.wide?3.5:1.35);
     yaw+=x;pitch=T.MathUtils.clamp(pitch+y,-.08,.86);
   },
   ride:()=>a.ride(),switch:i=>swap(ids[i]),
@@ -166,12 +173,12 @@ function menu(tab,index=0,full=false){
   }else if(tab==='places'){
     heading.textContent='長安六境';
     content.innerHTML='<div class="grid">'+regions.map(r=>{
-      const file='views/'+r.id+'.jpg';
+      const file='views/'+r.id+'.jpg?v=2';
       return '<button class="'+(r.id===save.place?'selected':'')+'" data-travel="'+r.id+'" style="--place:url('+file+')"><b>'+r.name+'</b><span>'+(save.cleared.includes(r.id)?'已鎮守 · ':r.id===a?.area.id?'重開 · ':'')+r.boss+'</span></button>';
     }).join('')+'</div><button class="defense" data-travel="siege"><b>長安守城戰</b><span>丹鳳門　／　三路守禦 · 三波妖潮'+
       (save.siegeBest?'　最佳耐久 '+save.siegeBest+'%':'')+'　↗</span></button>'+
       '<button class="defense" data-travel="thousand"><b>千人斬</b><span>丹鳳門外　／　大軍壓境 · 擊破一千'+
-      (save.rushTime?'　最快 '+elapsed(save.rushTime):'')+'　↗</span></button><p class="note">可直接前往任一境。進入戰場會重置當地戰鬥，保留鎮守紀錄和月印。每枚月印增加 4% 傷害。'+
+      (save.rushTime?'　最快 '+elapsed(save.rushTime):'')+'　↗</span></button><p class="note">六境可自由走訪。靠近旗陣、出招或鎖定便會驚動群妖。進入戰場會重置當地戰鬥，保留鎮守紀錄和月印。每枚月印增加 4% 傷害。'+
       (save.relics.length===6&&!save.secret?'蝕月獸未滅，可回西市再戰。':'')+'</p>';
   }else if(tab==='heroes'){
     heading.textContent='四方鎮妖使';
@@ -184,13 +191,13 @@ function menu(tab,index=0,full=false){
       }).join('')+'</div><p class="note">戰鬥中按 1 至 4 可隨時換將，出招中會等動作結束。'+(queuedHero?'回到戰場後換將。':'')+'</p><button class="gold" data-link="close">'+(a?'回到戰場':'確認人選')+'</button>';
   }else if(tab==='help'){
     heading.textContent='鎮妖要訣';
-    const tips=a?.area.rush?'迎擊九百九十九名妖兵，再擊敗萬軍妖帥。每三斬回復 1 點體力。百人斬、五百人斬各回復 40 點體力與全部靈力。換將不會中斷計數。':a?.area.defense?'攔下三波妖潮，守住丹鳳門。三門共用耐久，紅色門號代表敵軍逼近。按 Q 或點「轉向急援」轉向威脅，騎馬可快速換路。每波結束恢復 25 點體力與全部靈力。':'先擊破兩旗守軍，再靠近王旗迎戰妖王。金色月印能恢復體力。紅圈亮起時，跳躍或閃避。';
-    content.innerHTML='<p>'+tips+'</p><p>妖將與妖王會反制連續普攻。看見金圈，按 K 重擊破招回復 12 點靈力，或按 Shift 閃出紅圈。手機點「重」或「閃」。</p><p>WASD 移動，拖曳畫面或方向鍵轉動視角。Tab 鎖定或解除，E 換敵，C 解除鎖定並回正，V 切換自動跟隨。按住 J 連擊，中途接 K 變招，L 施放絕技。Shift 閃避後接 J 反擊。<br>R 上下馬。空白鍵跳躍，空中按 K 俯衝，在西市面向屋簷跳躍能攀上鋪頂。手機用左側搖桿，右手滑動畫面轉向。</p><p class="note">架空唐代奇譚　人物與妖變為虛構。進度只存於此瀏覽器。</p><div class="choices">'+button('繼續','close')+button('戰場','places')+button('換將','heroes')+button('異聞錄','book')+'<button data-link="follow" aria-pressed="'+save.follow+'">自動跟隨　'+(save.follow?'開':'關')+'</button>'+button('音樂與音效','sound')+button('回封面','home')+'</div>';
+    const tips=a?.area.rush?'迎擊九百九十九名妖兵，再擊敗萬軍妖帥。每三斬回復 1 點體力。百人斬、五百人斬各回復 40 點體力與全部靈力。換將不會中斷計數。':a?.area.defense?'攔下三波妖潮，守住丹鳳門。三門共用耐久，紅色門號代表敵軍逼近。按 Q 或點「轉向急援」轉向威脅，騎馬可快速換路。每波結束恢復 25 點體力與全部靈力。':'可先遊覽。靠近旗陣、出招或鎖定會引出妖兵。擊破兩旗守軍，再靠近王旗迎戰妖王。金色月印能恢復體力。紅圈亮起時，跳躍或閃避。';
+    content.innerHTML='<p>'+tips+'</p><p>妖將與妖王會反制連續普攻。看見金圈，按 K 重擊破招回復 12 點靈力，或按 Shift 閃出紅圈。手機點「重」或「閃」。</p><p>WASD 移動，拖曳畫面或方向鍵轉動視角。Tab 鎖定或解除，E 換敵，C 解除鎖定並回正，V 切換自動跟隨，H 切換遠近視野。按住 J 連擊，中途接 K 變招，L 施放絕技。Shift 閃避後接 J 反擊。<br>R 上下馬。空白鍵跳躍，空中按 K 俯衝，在西市面向屋簷跳躍能攀上鋪頂。手機用左側搖桿，右手滑動畫面轉向。</p><p class="note">架空唐代奇譚　人物與妖變為虛構。進度只存於此瀏覽器。</p><div class="choices">'+button('繼續','close')+button('戰場','places')+button('換將','heroes')+button('異聞錄','book')+'<button data-link="follow" aria-pressed="'+save.follow+'">自動跟隨　'+(save.follow?'開':'關')+'</button><button data-link="wide" aria-pressed="'+save.wide+'">開闊視野　'+(save.wide?'開':'關')+'</button>'+button('音樂與音效','sound')+button('回封面','home')+'</div>';
   }else{
     if(a.area.rush){
       heading.textContent=a.done?'千人斬　天下無雙':'再整旗鼓';
       content.innerHTML='<p>'+a.heroProfile.name+'　／　擊破 '+a.kills+' / 1,000　／　戰場時間 '+elapsed(a.time)+'</p>'+
-        '<p class="note">'+(a.done?'萬軍妖帥伏誅，丹鳳門前重見天光。':'妖軍合圍時，試試騎馬突圍。靈力蓄滿就能施放絕技。')+
+        '<p class="note">'+(a.done?'萬軍妖帥伏誅，丹鳳門前重歸平靜。':'妖軍合圍時，試試騎馬突圍。靈力蓄滿就能施放絕技。')+
         (save.rushTime?'　最快紀錄 '+elapsed(save.rushTime):'')+'</p><div class="choices">'+button('再戰千軍','retry')+button('其他戰場','places')+button('回封面','home')+'</div>';
       $('menu').querySelector('.panel').scrollTop=0;
       return;
@@ -222,7 +229,11 @@ $('content').onclick=e=>{
   if(link==='close')close();
   else if(link==='home')location.reload();
   else if(link==='retry')enter(a.area.id);
-  else if(link==='follow'){
+  else if(link==='wide'){
+    toggleView();
+    b.textContent='開闊視野　'+(save.wide?'開':'關');
+    b.setAttribute('aria-pressed',String(save.wide));
+  }else if(link==='follow'){
     follow();
     b.textContent='自動跟隨　'+(save.follow?'開':'關');
     b.setAttribute('aria-pressed',String(save.follow));
@@ -240,6 +251,7 @@ addEventListener('keydown',e=>{
   if(!playing()||e.altKey||e.metaKey||e.ctrlKey)return;
   flyover=0;
   if(e.code==='KeyQ'&&!e.repeat)faceThreat();
+  if(e.code==='KeyH'&&!e.repeat)toggleView();
 });
 addEventListener('pointerdown',()=>{if(playing())flyover=0},true);
 $('start').onclick=()=>enter(save.place);
@@ -254,7 +266,7 @@ async function enter(id){
   const site=region.rush?regions.find(r=>r.id==='daming'):region;
   show?.clear();
   if(fx)fx.stage.visible=true;
-  document.documentElement.style.setProperty('--vista','url("views/'+site.id+'.jpg")');
+  document.documentElement.style.setProperty('--vista','url("views/'+site.id+'.jpg?v=2")');
   $('loading').textContent=region.name;
   $('lore').textContent=region.tale;
   $('wait').hidden=false;$('menu').hidden=true;
@@ -289,15 +301,15 @@ async function enter(id){
     world.scene.add(fx.root);
     fx.clear();team.enter(a);
     document.documentElement.style.setProperty('--tint',a.heroProfile.color);
-    yaw=save.follow?a.hero.facing+Math.PI/2:({qujiang:.28,hanyuan:-.14,pingkang:-.14})[id]??a.hero.facing+Math.PI/2;
-    pitch=({pingkang:.44,daming:.112,hanyuan:.112})[id]??.17;
+    yaw=a.hero.facing+Math.PI/2;
+    pitch=({zhuque:.096,qujiang:.086,market:.095,pingkang:.118,daming:.08,hanyuan:.043})[id]??.17;
     shoulder=0;view.reset(pitch);
     clock=freeze=shake=ending=titleEnd=0;
     $('ultimate').textContent='';
     draw(0);
     $('hud').hidden=false;$('cover').hidden=true;$('wait').hidden=true;
     audio.preload('victory');audio.preload('defeat');
-    toast(region.rush?'千軍壓境　斬將破陣':region.defense?'丹鳳門　守住三波妖潮':'奪下兩陣　引出'+region.boss,3);
+    toast(region.rush?'千軍壓境　斬將破陣':region.defense?'丹鳳門　守住三波妖潮':region.incident,3);
     mode='play';last=performance.now();
   }catch(err){
     console.error(err);
@@ -336,12 +348,10 @@ function draw(dt){
   renderer.toneMappingExposure=1.03-shot.shade;
   const intro=T.MathUtils.smootherstep(flyover,0,3.6);
   const angle=yaw+shot.turn-Math.PI*intro;
-  const r=(a.mounted?6.8:4.95)+shot.pull+intro*33;
+  const r=framing(save.wide,camera.aspect<1,a.mounted).radius+shot.pull+intro*33;
   const height=p.y+1.28+(h.height||0)*.64+(a.mounted?.74:0);
   focus.set(p.x,height,p.z);
-  eye.set(p.x-r*Math.sin(angle)*Math.cos(pitch),Math.max(p.y+.48,height+r*Math.sin(pitch)+.36+shot.lift),p.z+r*Math.cos(angle)*Math.cos(pitch));
-  // Stay below the rows of hanging lanterns during mounted shots on the market street.
-  if(a.area.id==='market'&&p.y<.35&&Math.abs(p.x)<7)eye.y=Math.min(eye.y,4.36);
+  eye.set(p.x-r*Math.sin(angle)*Math.cos(pitch),Math.max(p.y+.48,height+r*Math.sin(pitch)+.36+shot.lift+(save.wide?.49:0)),p.z+r*Math.cos(angle)*Math.cos(pitch));
   shoulder=T.MathUtils.damp(shoulder,a.locked?1.48:0,9,dt);
   eye.x+=shoulder*Math.cos(angle);eye.z+=shoulder*Math.sin(angle);
   while(!w.visible(focus,eye)&&eye.distanceToSquared(focus)>1.3)eye.lerp(focus,.16);
@@ -352,9 +362,10 @@ function draw(dt){
   focus.x+=Math.sin(angle)*1.7*clearance;focus.z-=Math.cos(angle)*1.7*clearance;
   focus.x+=shoulder*Math.cos(angle)*clearance*.56;
   focus.z+=shoulder*Math.sin(angle)*clearance*.56;
-  focus.y+=.16-.38*(1-clearance);
+  focus.y+=.16-.38*(1-clearance)+(save.wide?.18*clearance:0);
   focus.y+=intro*4.1+shot.aim;
   camera.lookAt(focus);
+  fx.sight(eye,p);
   renderer.render(w.scene,camera);
   hud.update(a,p,angle);
   markEnemy();
@@ -388,7 +399,7 @@ function frame(now){
   if(input.special&&a.hero.energy<100)toast('靈力不足　連擊蓄力');
   a.step(dt,input);
   for(const e of a.drainEvents())event(e);
-  ({yaw,pitch}=view.update(yaw,pitch,a.hero.facing,real,save.follow,keys.dragging(),a.locked&&point(a.locked),a.locked&&point(a.hero)));
+  ({yaw,pitch}=view.update(yaw,pitch,a.hero.facing,real,save.follow,keys.dragging(),a.locked&&point(a.locked),a.locked&&point(a.hero),save.wide&&!!a.attack));
   audio.update(real,dt/real,a.hero);
   draw(dt);
 }

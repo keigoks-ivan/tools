@@ -275,6 +275,21 @@ function fakeWebAudio() {
 
 const tick = () => new Promise(r => setTimeout(r, 0));
 
+test('game-specific effects can omit the kill chime without suppressing hits or other games', async () => {
+  for (const omit of [false, true]) {
+    const fake = fakeWebAudio();
+    const audio = createAudio({ AudioContextClass: fake.Ctx, doc: fake.doc, fetchImpl: fake.fetchImpl,
+      storage: null, rand: fixed(0.5), effectLevels: omit ? { soul_burst: 0 } : undefined });
+    await audio.unlock();
+    audio.onEvent({ type: 'spawn', enemyId: 1, role: 'grunt' });
+    fake.log.started.length = 0;
+    audio.onEvent({ type: 'kill', enemyId: 1 });
+    assert.equal(fake.log.started.length, omit ? 0 : 1);
+    assert.equal(audio.play('hit_light'), true);
+    audio.dispose();
+  }
+});
+
 test('a custom soundtrack keeps the stage theme on boss entry and uses the shared effects', async () => {
   const fake = fakeWebAudio();
   const requests = [];

@@ -17,6 +17,6 @@
 | 勝利 | 長安無恙 |
 | 戰敗 | 殘月 |
 
-管弦及打擊樂取樣來自 Versilian Studios 的 [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e)（CC0）。撥弦、鼓及其他合成聲部由配樂程式產生。
+管弦及打擊樂取樣來自 Versilian Studios 的 [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e)（CC0）。小提琴與大提琴交替運用長弓和跳弓，中提琴撥弦和豎琴在街市與庭院樂段回應主題。圓號、鼓面、鼓邊各採用多次演奏的錄音。聲部以程式編排、混響與混音。
 
 在專案根目錄執行 `python3 game/scripts/audio/changan.py /path/to/VSCO-2-CE` 可重新輸出。需要 NumPy、SciPy、FFmpeg 和 LAME。取樣對照表在 `game/scripts/audio/changan-kit.json`。循環曲首尾各保留半秒供遊戲銜接，播放範圍記錄在 `tracks.js`。

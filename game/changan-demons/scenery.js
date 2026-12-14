@@ -29,7 +29,10 @@ function west(mats,renderer,small){
     move:(p,dx,dz)=>slide(world,p,dx,dz),
     climb:(p,x,z)=>climbTarget(world,p,x,z),
     roof:(x,z,y)=>roofBelow(world,x,z,y),
-    update(t,r,p){world.wind.value=t;state.clock=t;light(p,t,state)},
+    update(t,r,p){
+      world.wind.value=t;state.clock=t;light(p,t,state);
+      for(const tick of marketArt.ticks)tick(t,r,p);
+    },
     dispose(){}};
 }
 export async function scenery(region,renderer,small){
@@ -53,7 +56,7 @@ export async function scenery(region,renderer,small){
   atmosphere(world,mats,region.id);
   if(world!==market){
     const dispose=world.dispose;
-    world.dispose=()=>{world.scene.userData.lamplight.dispose();dispose()};
+    world.dispose=()=>{world.scene.userData.lamplight?.dispose();dispose()};
   }
   return world;
 }

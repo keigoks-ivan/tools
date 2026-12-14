@@ -42,7 +42,7 @@ export class Battle extends Arena {
     this.relic=!region.relic||save.relics.includes(region.id)?null:{...this.near(...region.relic),label:'月印'};
     this.hero.facing=Math.atan2(this.posts[0].z-origin.z,this.posts[0].x-origin.x);
     this.routes.update(origin);
-    if(!region.defense&&!region.rush)this.begin(this.posts[0]);
+    this.arriving=!region.defense&&!region.rush;
     this.drainEvents();
   }
 
@@ -86,9 +86,13 @@ export class Battle extends Arena {
   }
 
   begin(post){
-    post.active=true;
+    if(this.arriving){
+      this.arriving=false;
+      this.patrol=this.time+12;
+    }
+    post.active=true;post.alarm=this.time;
     this.squad(post,this.size,post);
-    this.message(post.label+'開戰　擊破守軍');
+    this.message(post.label+'妖兵現身　奪下軍旗');
   }
 
   summon(secret=false){
@@ -290,6 +294,7 @@ export class Battle extends Arena {
   }
 
   lock(yaw,cycle=false,halfView=1.15){
+    if(this.arriving&&!this.enemies.length)this.begin(this.objective());
     if(this.locked&&!cycle){this.locked=null;return}
     const visible=this.enemies.filter(e=>this.canLock(e));
     if(!visible.length){this.locked=null;return}
@@ -342,6 +347,7 @@ export class Battle extends Arena {
       const target=w.climb(p,Math.cos(facing),Math.sin(facing));
       if(target){h.facing=facing;this.climbing={from:p,target,t:0};h.invulnerable=1;this._emit('jump',{duration:.84})}
     }
+    if(this.arriving&&!this.enemies.length&&(input.attack||input.heavy||input.special))this.begin(this.objective());
     const old=new Map(this.enemies.map(e=>[e,point(e)]));
     if(this.locked&&!this.canLock(this.locked))this.locked=null;
     super.update(dt,this.climbing?{}:input);
@@ -387,8 +393,9 @@ export class Battle extends Arena {
 
   encounter(at){
     const h=this.hero,w=this.world;
+    const reach=this.area.id==='pingkang'?4.3:this.area.id==='qujiang'?5:7;
     for(const post of this.posts){
-      if(!post.active&&distance(at,post)<(this.area.id==='pingkang'?5:13))this.begin(post);
+      if(!post.active&&distance(at,post)<reach)this.begin(post);
       if(post.active&&!post.taken&&!this.enemies.some(e=>e.post===post)){
         post.taken=true;
         h.energy=100;
@@ -433,7 +440,7 @@ export class Battle extends Arena {
       this._emit('cleared',{});
     }
     if(this.secret?.hp===0){this.save.secret=true;this.secret=null;this.message('蝕月獸伏誅　月白流雲解鎖');this._emit('save',{})}
-    if(this.time>this.patrol){
+    if(!this.arriving&&this.time>this.patrol){
       this.patrol=this.time+16;
       if(this.enemies.length<12){
         const a=h.facing+this._rand()-.5;
