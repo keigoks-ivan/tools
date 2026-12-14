@@ -120,6 +120,16 @@ function uplands(scene,mats,small){
     return a+b<1?(1-a-b)*pos.getY(k)+a*pos.getY(k+1)+b*pos.getY(low):
       (a+b-1)*pos.getY(low+1)+(1-a)*pos.getY(low)+(1-b)*pos.getY(k+1);
   }
+  const bluff=new T.DodecahedronGeometry(.91);
+  const stonePos=bluff.attributes.position,tones=[];
+  for(let i=0;i<stonePos.count;i++){
+    const x=stonePos.getX(i),y=stonePos.getY(i),z=stonePos.getZ(i);
+    const r=.95-.37*y+.16*sin(15*x+13*z+7*y),t=.61+.42*y+.12*cos(x*17-z*7);
+    stonePos.setXYZ(i,x*r+.21*y,y*.74+.108*sin(8*x+5*z),z*r-.19*y);
+    tones.push(t,t,t*.96);
+  }
+  bluff.setAttribute('color',new T.Float32BufferAttribute(tones,3));bluff.computeVertexNormals();
+  const shale=new T.MeshLambertMaterial({map:mats.stone.map,vertexColors:true,flatShading:true});
   for(let i=-5;i<=5;i++)for(let j=-3;j<=2;j++){
     const rng=random(18267+100*i+j),x0=i*size,z0=j*size;
     const tile=new T.PlaneGeometry(size,size,cells,cells).rotateX(-PI/2);
@@ -133,7 +143,10 @@ function uplands(scene,mats,small){
         const u=x-f.x,v=z-f.z,t=u*sin(f.yaw)+v*cos(f.yaw);
         if(t>4&&t<(f.id==='changan'?13:10))d=min(d,abs(u*cos(f.yaw)-v*sin(f.yaw)));
       }
-      p.setY(k,h);verge.push(d);
+      // Fracture only the inaccessible peaks. Use world coordinates on both
+      // edges of every tile so the silhouette stays continuous.
+      const fold=sin(.74*x+.31*z)+.48*sin(x*2.4-z*1.03)+.39*cos(x+z*2.73);
+      p.setY(k,h+blend(4.7,13,h)*(fold*1.31+1.54*(rough-.5)));verge.push(d);
       tint.copy(deep).lerp(grass,blend(.12,.85,b)*.65+.27)
         .lerp(stone,blend(1.7,6,h)).lerp(sand,desert)
         .lerp(bank,1-blend(0,1.65,water)).lerp(road,(1-blend(.72,1.72,d))*blend(-.1,.7,water))
@@ -147,7 +160,26 @@ function uplands(scene,mats,small){
     heights.set(i*10+j,p);
     const mesh=new T.Mesh(tile,ground);mesh.position.set(x0+24,0,z0+24);
     mesh.receiveShadow=true;scene.add(mesh);
-    const shadows=[],deciduous=[],pines=[];
+    const shadows=[],deciduous=[],pines=[],crags=[],scatter=random(5100+17*i+j);
+    for(let n=0;n<(small?93:146);n++){
+      const x=x0+2+scatter()*44,z=z0+2+scatter()*44,h=floor(x,z);
+      if(h<4.9||h>16)continue;
+      const dx=floor(x+1,z)-floor(x-1,z),dz=floor(x,z+1)-floor(x,z-1);
+      if(Math.hypot(dx,dz)<2)continue;
+      const a=Math.atan2(dx,dz),dry=x<-87&&z<0;
+      for(let k=-1;k<=1;k++){
+        const u=x+cos(a)*k*.79,v=z-sin(a)*k*.79,y=floor(u,v);
+        if(y<4.3)continue;
+        const height=2.1+scatter()*2.95+(k?0:1.65),w=.93+scatter()*1.14;
+        crags.push([u,y-height*.24,v,w,height,w*.79,dry?0xbd7e50:k?0x56625c:0x747d74,a,.18,.24*k]);
+        if(!dry&&scatter()<.31){
+          const size=.72+scatter()*1.52;
+          for(let l=0;l<3;l++)pines.push([u,y+height*.22,v,size*.86,size,1,0x304d42,a+l*PI/3]);
+        }
+      }
+    }
+    const cliffs=instances(scene,bluff,shale,crags,false);
+    if(cliffs)cliffs.userData.ridge=true;
     for(let k=0;k<(small?630:1080);k++){
       const x=x0+rng()*size,z=z0+rng()*size;
       const {road,water,town,b,desert}=relief(x,z),h=floor(x,z);
@@ -397,17 +429,22 @@ function structures(scene,mats,floor){
       boxes.push([at.x,.32,at.z,len,.39,3.46,0x8e5135,yaw]);
       for(let k=left;k<t;k+=.38){
         const q=along(r,k/r.d);
-        boxes.push([q.x,.51,q.z,.36,.06,3.46,k%1>.6?0xa86b46:0xad7755,yaw]);
+        boxes.push([q.x,.51,q.z,.369,.071,3.46,k%1>.6?0x885538:0x986142,yaw]);
       }
       for(const side of [-1,1]){
+        for(const inset of [.74,1.41]){
+          boxes.push([at.x-r.az*inset*side,.55,at.z+r.ax*inset*side,len,.029,.116,0x633921,yaw]);
+        }
         for(const y of [.72,1.1])boxes.push([at.x-r.az*1.68*side,y,at.z+r.ax*1.68*side,len,.095,.13,wood,yaw]);
         for(let k=left;k<t;k+=1.47){
           const q=along(r,k/r.d);
           const x=q.x-r.az*1.68*side,z=q.z+r.ax*1.68*side;
           poles.push([x,.18,z,.157,2.33,.157,wood],[x,1.31,z,.21,.12,.21,0xdfb461]);
           if(Math.round((k-left)/1.47)%4===0){
+            tiles.push([x,2.54,z,.81,.82,.27,0x283539,yaw]);
+            for(const offset of [-.18,.18])boxes.push([x+offset*r.ax,2.2,z+offset*r.az,.035,.57,.46,0x5c301e,yaw]);
             poles.push([x,1.71,z,.091,1.04,.091,wood]);
-            boxes.push([x,2.21,z,.42,.49,.42,0xffc470,yaw]);
+            boxes.push([x,2.21,z,.42,.49,.42,0xffdf83,yaw]);
             for(const y of [1.92,2.51])boxes.push([x,y,z,.55,.09,.55,0x362419,yaw]);
           }
         }
@@ -472,7 +509,7 @@ function structures(scene,mats,floor){
 
 // Small groups of reeds, flowering grasses, orchards and freight boats.
 function valley(scene,floor,clock,small){
-  const rng=random(1773),sprigs=[],groves=[],boats=[],spars=[],sails=[],wakes=[];
+  const rng=random(1773),sprigs=[],groves=[],boats=[],spars=[],sails=[],wakes=[],hulls=[];
   const blades=[],shades=[];
   for(let k=0;k<(small?18:34);k++){
     const a=tau*rng(),r=rng()*.42,x=r*cos(a),z=r*sin(a),h=.48+rng()*.49-r*.51;
@@ -514,23 +551,48 @@ function valley(scene,floor,clock,small){
     const x=24+5*sin(z*.096)+3*sin(z*.242)+sin(z)*1.73;
     if(relief(x,z).road<4.6)continue;
     const a=Math.atan(.48*cos(z*.096)+.726*cos(z*.242));
-    for(let k=-4;k<=4;k++){
-      const y=.12+.08*(k/4)**4;
-      boats.push([x+sin(a)*k*.42,y,z+cos(a)*k*.42,1.17-k*k*.047,.38,.46,0x582b16,a]);
-      boats.push([x+sin(a)*k*.42,y+.21,z+cos(a)*k*.42,1.24-k*k*.047,.09,.46,0xbb753b,a]);
+    wakes.push([x,.021,z,3.2,1,6.9,0x183533,a]);
+    hulls.push([x,0,z,1,1,1,0x955232,a]);
+    const at=(u,y,v)=>[x+u*cos(a)+v*sin(a),y,z+v*cos(a)-u*sin(a)];
+    for(let j=-5;j<=5;j++){
+      const t=j/5;
+      boats.push([...at(0,.417+.12*t**4,t*1.56),1.16-.34*t**4,.047,.306,j%2?0xb77a48:0x9e6339,a]);
     }
-    wakes.push([x,.021,z,2.8,1,6.3,0x183533,a]);
-    spars.push([x,1.74,z,.064,3.31,.064,0x512910]);
+    const boom=a+(z>0?1.02:-.34);
+    sails.push([...at(0,0,.1),1,1,1,z>0?0xffda93:0xede2c0,boom]);
+    spars.push([...at(0,1.99,.1),.073,3.4,.073,0x462718]);
     for(const sign of [-1,1]){
-      boats.push([x+sin(a)*sign*1.24,.53,z+cos(a)*sign*1.24,.71,.28,.46,0x713b1f,a]);
-      spars.push([x+sin(a)*sign*.89,1.88,z+cos(a)*sign*.89,.033,3.29,.033,0x6e4228,a,-sign*.574]);
+      spars.push([...at(0,1.95,.1+sign*.78),.023,3.26,.023,0x4e3526,a,-sign*.495]);
+      boats.push([...at(0,.51,sign*1.35),.64,.28,.52,0x814320,a]);
+      boats.push([...at(sign*.57,.49,0),.055,.088,2.17,0xc5884f,a]);
     }
-    for(let j=0;j<7;j++){
-      const w=1.56-j*.084,u=.23*sin(PI*j/7);
-      sails.push([x+sin(a)*u,1.12+j*.31,z+cos(a)*u,w,.295,.09,z>0?0xffdf9c:0xf5e8c9,a]);
-      boats.push([x+sin(a)*u,1.26+j*.31,z+cos(a)*u,w+.12,.03,.096,0x794726,a]);
+    for(let j=0;j<=7;j++){
+      const t=j/7;
+      boats.push([...at(0,1.04+t*2.37,.1),1.95-.73*t,.042,.047,0x66381d,boom]);
+    }
+    boats.push([...at(0,3.58,.42),.036,.18,.66,0xaf2b19,a]);
+    for(let j=-4;j<=4;j++){
+      const t=j*PI/8;
+      boats.push([...at(.405*sin(t),.49+.4*cos(t),-.78),.178,.055,.91,0xb5875b,a,0,-t]);
     }
   }
+  // A continuous sheer line carries the deck around the tapered bow.
+  const hull=new T.PlaneGeometry(2,1,18,8),hp=hull.attributes.position,colors=[];
+  for(let i=0;i<hp.count;i++){
+    const u=hp.getX(i),v=(Math.floor(i/19)%8)/7,edge=v===1||v===0;
+    const h=.39+.28*u**4;
+    hp.setXYZ(i,(.61-.60*u**4)*cos(PI*v),h-.71*sin(PI*v),u*2.14);
+    const tone=edge?2.2:1.26-.53*sin(v*PI);
+    colors.push(tone,tone,tone);
+  }
+  hull.computeVertexNormals();
+  instances(scene,hull,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide}),hulls);
+  const sail=new T.PlaneGeometry(1,1,10,35),cloth=sail.attributes.position;
+  for(let i=0;i<cloth.count;i++){
+    const u=cloth.getX(i),v=cloth.getY(i)+.5;
+    cloth.setXYZ(i,u*(1.86-.73*v),1.04+v*2.37,.128*abs(sin(7*PI*v))*(1-2*u*u));
+  }
+  sail.computeVertexNormals();
   const wake=paint(64,96,c=>{
     c.scale(1,1.5);
     const g=c.createRadialGradient(32,32,2,32,32,32);
@@ -541,7 +603,7 @@ function valley(scene,floor,clock,small){
   const timber=new T.MeshStandardMaterial();
   instances(scene,new T.BoxGeometry(),timber,boats);
   instances(scene,new T.CylinderGeometry(.5,.6,1,5),timber,spars);
-  instances(scene,new T.BoxGeometry(),new T.MeshStandardMaterial({emissive:0x59331a}),sails);
+  instances(scene,sail,new T.MeshStandardMaterial({side:T.DoubleSide,emissive:0x59331a}),sails);
   const birds=swifts(scene,clock,0,6,-9,.48);
   const veil=paint(256,96,c=>{
     for(let i=0;i<150;i++){
@@ -589,7 +651,7 @@ export function landscape(mats,small){
   const drift=river(scene,mats);
   const breeze=valley(scene,floor,drift,small);
   // Opaque fog obscures distant chunks. Skip drawing their thousands of trees.
-  const chunks=scene.children.filter(o=>o.isInstancedMesh&&o.geometry.type==='PlaneGeometry'||o.geometry?.type==='PlaneGeometry'&&o.material.vertexColors);
+  const chunks=scene.children.filter(o=>o.userData.ridge||o.isInstancedMesh&&o.geometry.type==='PlaneGeometry'||o.geometry?.type==='PlaneGeometry'&&o.material.vertexColors);
   for(const m of chunks){
     if(m.isInstancedMesh)m.computeBoundingSphere();
     else m.geometry.computeBoundingSphere();
@@ -608,7 +670,7 @@ export function landscape(mats,small){
   return {scene,floor,update(p,camera,time,t){
     for(const m of chunks){
       const sphere=m.isInstancedMesh?m.boundingSphere:m.geometry.boundingSphere;
-      m.visible=Math.hypot(camera.position.x-m.position.x-sphere.center.x,camera.position.z-m.position.z-sphere.center.z)<135+sphere.radius;
+      m.visible=Math.hypot(camera.position.x-m.position.x-sphere.center.x,camera.position.z-m.position.z-sphere.center.z)<(m.userData.ridge?75:135)+sphere.radius;
     }
     for(const hall of halls)hall.visible=dist(hall.position,p)<95;
     sky.position.x=camera.position.x;sky.position.z=camera.position.z;

@@ -135,7 +135,8 @@ export function overworld($,save,mats,team,renderer,small,hooks){
     for(let i=1;i<=8;i++){
       const r=zoom*i/8*cos(tilt);
       const x=p.x-sin(yaw)*r,z=p.z+cos(yaw)*r;
-      let h=relief(x,z).h;
+      let h=world.floor(x,z);
+      if(h>4.3)h+=1.8;
       if(forts.some(c=>hypot(x-c.x,z-c.z)<7))h=max(h,5.6);
       angle=max(angle,min(1.29,atan2(h+.85-hero.ground,r)));
     }

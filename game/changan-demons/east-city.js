@@ -70,7 +70,32 @@ function build(s){
       }
     }
   }
+  bridgeLamps(s,f);
   freight(s,lantern);causeway(s,trees);f.finish();
+  const flowers=[];
+  for(const d of [-1,1])for(const end of [-1,1]){
+    for(const [x,z,h] of [[14,28.5,11],[22,30,8],[29,28.7,12]]){
+      flowers.push([x*d,z*end,h+end*d]);
+      solid(x*d,z*end,.53,.53,5);
+    }
+  }
+  autumnGrove(s,flowers,[0xf9b4c4,0xffdee4,0xffadbd,0xffefdd]);
+  const sprays=[],bloom=random(617);
+  for(const [x,z,h] of flowers){
+    for(let i=0;i<64;i++){
+      const a=i*2.4,r=h*(.1+.25*bloom()),size=.44+.69*bloom();
+      sprays.push([x+Math.cos(a)*r,h*(.86+.21*bloom())-.4*r,z+Math.sin(a)*r,
+        size,size,1,i%3?0xffd8da:0xffaabc,a,bloom()*Math.PI]);
+    }
+  }
+  const petals=paint(96,96,c=>{
+    for(let i=0;i<63;i++){
+      const a=6.28*bloom(),r=bloom()*41;
+      c.fillStyle=i%3?'#fff5ed':'#da8c9f';
+      c.beginPath();c.arc(48+r*Math.cos(a),48+r*Math.sin(a),1+4*bloom(),0,2*Math.PI);c.fill();
+    }
+  });
+  instances(s.root,new T.PlaneGeometry(),new T.MeshLambertMaterial({map:petals,alphaTest:.42,side:T.DoubleSide,emissive:0x41161d}),sprays,false);
   autumnGrove(s,trees,[0x607d35,0x9baf42,0x6f913f,0x69904e,0xb6ac51]);
   town.finish();goods.finish();
   for(const [z,size] of [[201,1.9],[-134,2.45]]){
@@ -90,6 +115,25 @@ function build(s){
   innerCourt(s,-134,-179,2.45);
   haze(s,'daming',s.small);
   s.ticks.push(swifts(root,s.wind,0,18,4,1.7),swifts(root,s.wind,4,15,120,1.12));
+}
+
+// Paired lantern brackets sit on the existing outer curb, clear of the bridge lane.
+function bridgeLamps(s,f){
+  const {box,rod,metal}=s;
+  for(const d of [-1,1])for(const z of [-26,-12,12,26]){
+    const x=d*9,h=Math.abs(z)===26?7.6:5.72;
+    f.pole(x,1.21,z,h-1.21,.136);
+    for(const sign of [-1,1]){
+      const end=x+d*sign*1.37;
+      rod([x,h-1.57,z],[end,h-.38,z],.068,0x81301f);
+      rod([end,h-.34,z],[end,h-.84,z],.025,0xad7945,metal);
+      f.lamp(end,h-1.27,z,.364,sign===1?0xffab90:0xffedca);
+      box(x+sign*1.76,h-.24,z,.39,.16,.26,0xd89845,metal,0,0,sign*.42);
+    }
+    box(x,h-.32,z,3.46,.2,.25,0x68251c);
+    box(x,h-.21,z,3.38,.048,.27,0xc78b46,metal);
+    s.oval(x,h+.2,z,.17,.32,.17,0xc38c46,metal);
+  }
 }
 
 // One continuous deck lets the joints, damp edges and two worn tracks
