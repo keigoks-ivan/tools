@@ -1,8 +1,10 @@
 import * as T from 'three';
 import { createArchitecture } from '../changan/architecture.js';
 import { createMarket } from '../changan/market.js';
-import { foliage, instances, paint, swifts } from '../changan/environment.js';
+import { autumnGrove, tradingHalls, gateSilks } from './liang-market.js';
+import { instances, paint, swifts } from '../changan/environment.js';
 import { backdrop, canal, trail, banks, outskirts, tradeRow } from './hexi.js';
+import { caravans } from './caravan-art.js';
 import { haze } from './breeze.js';
 
 const {sin,cos,PI}=Math,sides=[-1,1],gold=0xeabb65,red=0x9b3021,blue=0x1f536a,wood=0x76442e;
@@ -17,7 +19,7 @@ export async function oasis(){
       backdrop(s,peaks);canal(s,peaks);
       channel(s);bazaar(s);banners(s);forecourt(s);
       trail(s,gravel);banks(s);
-      for(const d of sides)for(let i=0;i<3;i++)packCamel(s,d,i);
+      caravans(s);
       haze(s,'liangzhou',s.small);
       s.ticks.push(swifts(s.root,s.wind,0,16,51,1.5));
     }};
@@ -70,6 +72,15 @@ function bazaar(s){
         const u=x+7*k;
         rod([u,0,z],[u,4.7,z],.085,wood);solid(u,z,.2,.2);
         rod([u,0,z-7],[u,3.62,z-7],.085,wood);solid(u,z-7,.2,.2);
+        box(u,4.06,z-3.5,.15,.14,7.25,wood,mats.wood,0,-.15);
+        box(u,3.52,z-3.5,.12,.14,7.2,wood);
+        for(let j=0;j<9;j++){
+          const v=z-6.35+j*.73,h=(j%3===1?1.38:.62)+.18*sin(j+x);
+          const dye=j%3===1?0xd6ab66:d>0?red:blue;
+          box(u,3.48-h/2,v,.047,h,.687,dye,mats.cloth);
+          box(u,3.59-h,v,.069,.061,.69,gold,mats.cloth);
+          if(j%3===1)box(u,3.48-h*.56,v,.061,.24,.24,0x702c24,mats.cloth,0,PI/4);
+        }
       }
       for(let j=0;j<14;j++){
         const u=x-6.5+j;
@@ -82,10 +93,6 @@ function bazaar(s){
       const x=d*(z>60?11:23);
       trees.push([x,z,8+rng()*5]);solid(x,z,.58,.58,6);
       trees.push([d*58,z,10+rng()*6]);solid(d*58,z,.58,.58,6);
-      if(z>60){
-        town.wall(d*60,z,21,PI/2);
-        town.shop(d*72,z,17,8,-d*PI/2,2);
-      }
     }
     box(d*71,4.6,-129,116,9.2,10,0xd2a36b,mats.plaster);
     for(let k=0;k<43;k++)box(d*(14+k*2.6),9.73,-124.8,1.55,1.15,1.61,0xc99559,mats.plaster);
@@ -97,15 +104,8 @@ function bazaar(s){
   gate.gate(0,0);
   for(const d of sides)gate.tower(d*23,0);
   const g=gate.finish();g.scale.setScalar(1.92);g.position.z=-128;
-  const grove=new T.Group();root.add(grove);
-  foliage(grove,mats,trees,s.wind);
-  for(const o of grove.children)if(o.geometry.type==='CylinderGeometry'){
-    o.geometry.dispose();
-    o.geometry=new T.CylinderGeometry(.65,1,1,s.small?4:6,1,true);
-  }else if(o.material.alphaTest){
-    o.material.color.setHex(0xffd26e);
-    for(let i=0;i<o.count;i++)o.setColorAt(i,new T.Color(i%4===0?0xc58441:i%5?0xc99a45:0xb2a949));
-  }
+  tradingHalls(s);
+  autumnGrove(s,trees);
 }
 
 function forecourt(s){
@@ -152,14 +152,8 @@ function forecourt(s){
   textile.wrapT=T.RepeatWrapping;textile.repeat.y=6;textile.anisotropy=8;
   const runner=new T.MeshStandardMaterial({map:textile,roughness:.94});
   s.item(new T.PlaneGeometry(5,30).rotateX(-PI/2),runner,0,.024,-104);
+  gateSilks(s);
   for(const d of sides){
-    for(const k of [6,12,19,25]){
-      const x=d*k;
-      box(x,5.1,-119.2,2.1,7.9,.06,k%2?blue:red,mats.cloth);
-      for(const h of [1.5,8.6])box(x,h,-119.15,2.12,.12,.05,gold,s.metal);
-      for(const w of [.96,.63])box(x,5.1,-119.08,w,w,.07,w>.7?gold:blue,mats.cloth,0,0,PI/4);
-      box(x,9.18,-119.19,2.66,.16,.16,wood);
-    }
     for(const z of [-111,-103,-95,-87]){
       const x=d*5.1;
       box(x,.32,z,.86,.64,.86,0xbca893,mats.stone);
@@ -260,74 +254,4 @@ function banners(s){
     const q=r.bells?.[i];o.visible=!!q;
     if(q){o.rotation.y=time*2;o.position.y=3.8+.25*sin(time*4);o.material.color.setHex(q.color)}
   }));
-}
-
-// The gait is tied to distance travelled, so stopping the convoy plants the feet.
-function packCamel(s,d,index){
-  const {rod,group,oval,box,mats,metal}=s;
-  const beast=group(d*(20+[0,1.7,.6][index]),0,113+index*4.5),back=group(0,0,0,beast),head=group(0,1.48,-.79,back);
-  const wool=index===1?0x9f673a:0xaa724d,coat=index===1?0x704122:0x77492d;
-  const rug=d>0?red:blue,legs=[];
-  const hide=mats.cloth.clone();
-  hide.roughness=.94;
-  for(const sign of sides){
-    for(let i=0;i<7;i++){
-      const z=(i-3)*.182;
-      rod([sign*.511,1.19,z],[sign*.519,1.08-.067*sin(i),z],.017,i%2?gold:rug,undefined,back);
-    }
-    box(sign*.388,1.47,.76,.112,.62,.04,rug,mats.cloth,0,0,0,back);
-    for(let i=0;i<3;i++)box(sign*.388,1.27+i*.18,.79,.08,.08,.03,gold,mats.cloth,0,0,PI/4,back);
-  }
-  oval(0,1.39,0,.47,.56,1.04,wool,hide,back);
-  for(const side of sides){
-    oval(0,1.93,side*.45,.316,.49,.34,wool,hide,back);
-    oval(0,2.241,side*.45,.173,.226,.22,coat,undefined,back);
-    box(side*.45,1.52,0,.13,.79,1.4,rug,mats.cloth,0,0,0,back);
-    for(const y of [1.21,1.78])box(side*.525,y,0,.02,.06,1.4,gold,mats.cloth,0,0,0,back);
-    for(let k=-1;k<=1;k++){
-      const z=k*.42;
-      oval(side*.52,1.64,z,.25,.33,.222,k?0xc0804a:0xf0bc75,hide,back);
-      rod([side*.68,1.34,z],[side*.75,1.92,z],.029,wood,undefined,back);
-    }
-    for(const end of sides){
-      const leg=group(.245*side,1.38,end*.661,beast),knee=group(0,-.69,.063*end,leg);
-      legs.push({leg,knee,offset:(side<0?PI:0)+(end<0?.64:0)});
-      oval(0,-.228,0,.169,.368,.186,wool,undefined,leg);
-      rod([0,-.26,0],[0,-.69,end*.063],.08,wool,undefined,leg);
-      oval(0,0,0,.104,.129,.104,coat,undefined,knee);
-      rod([0,0,0],[0,-.61,-.063*end],.059,wool,undefined,knee);
-      oval(0,-.61,-.063*end-.041,.095,.086,.163,0x45312a,undefined,knee);
-    }
-  }
-  rod([0,0,0],[0,.09,-.47],.231,wool,undefined,head);
-  rod([0,.092,-.43],[0,.92,-.66],.187,wool,undefined,head);
-  oval(0,.076,-.46,.225,.309,.268,wool,undefined,head);
-  oval(0,.938,-.68,.184,.219,.22,coat,undefined,head);
-  oval(0,.888,-.883,.147,.139,.245,wool,undefined,head);
-  oval(0,.855,-1.064,.132,.104,.111,0x563728,undefined,head);
-  for(const side of sides){
-    oval(side*.149,.98,-.795,.044,.047,.043,0x19151b,undefined,head);
-    oval(side*.109,1.127,-.595,.054,.138,.066,wool,undefined,head);
-    rod([side*.131,.88,-1.02],[side*.179,.872,-.563],.019,rug,undefined,head);
-  }
-  rod([0,.878,-.619],[0,.31,-.842],.021,rug,undefined,head);
-  oval(0,.29,-.852,.1,.135,.1,gold,metal,head);
-  rod([0,1.57,.877],[0,.8,1.16],.037,coat,undefined,back);
-  oval(0,.782,1.168,.066,.198,.066,coat,undefined,back);
-  s.ticks.push((t,r)=>{
-    const train=r.caravans?.find(q=>q.x===d*20);
-    if(!train)return;
-    const phase=(113-train.z)*2.9+index*1.4;
-    beast.position.z=train.z+index*4.5;
-    back.position.y=.033*cos(phase*2);
-    back.rotation.z=train.walking?.042*sin(phase):0;
-    head.rotation.x=.072*sin(phase)+.04*sin(t*2+index);
-    head.rotation.y=.11*sin(t*1.2+index*2);
-    for(const {leg,knee,offset} of legs){
-      const lift=Math.max(0,sin(phase+offset));
-      leg.rotation.x=.42*cos(phase+offset)-lift*.18;
-      knee.rotation.x=lift*.42;
-      leg.position.y=1.38-.108*Math.abs(cos(phase+offset));
-    }
-  });
 }

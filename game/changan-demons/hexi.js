@@ -166,18 +166,16 @@ function skylineHalls(s){
       for(let i=-3;i<=3;i++)box(x-d*6.28,2.12,z+i*2.1,.29,4.24,.26,0x97412a);
       roof(x,4,z,8,2.76,7.78);
     }
-    for(const z of [36,79]){
-      const x=d*70;
-      box(x,1.63,z,11,3.26,8,0xb28054,mats.plaster);
-      for(const sign of [-1,1]){
-        box(x,1.88,z+sign*4.03,10.76,2.78,.11,0x402c24);
-        for(let k=-3;k<=3;k++)box(x+1.75*k,2,z+sign*4.16,.21,4,.21,0xaf512f);
-      }
-      roof(x,3.48,z,7.48,2.42,5.43);
+    const z=36,x=d*70;
+    box(x,1.63,z,11,3.26,8,0xb28054,mats.plaster);
+    for(const sign of [-1,1]){
+      box(x,1.88,z+sign*4.03,10.76,2.78,.11,0x402c24);
+      for(let k=-3;k<=3;k++)box(x+1.75*k,2,z+sign*4.16,.21,4,.21,0xaf512f);
     }
+    roof(x,3.48,z,7.48,2.42,5.43);
   }
   for(const d of [-1,1])for(let i=0;i<9;i++){
-    const x=d*(81+9*cos(i*2.7)),z=-112+i*34,h=6+3*sin(i*2.7);
+    const z=-112+i*34,x=d*(z>69?88+3*cos(i*2.7):81+9*cos(i*2.7)),h=6+3*sin(i*2.7);
     box(x,h*.5,z,13,h,17,0xba885f,mats.plaster);
     roof(x,h,z,9,3.6,9.8);
   }
@@ -200,7 +198,7 @@ export function outskirts(s,town,trees){
     }
     town.gate(d*87,58,-d*PI/2);
     for(const z of [35,81])town.wall(d*87,z,31,PI/2);
-    for(const z of [43,73])trees.push([d*73,z,14],[d*79,z,9]);
+    trees.push([d*73,43,14],[d*79,43,9],[d*65,70,14],[d*79,73,9]);
   }
   // A tapering brick pagoda with projecting eaves, inset doorways and a finial.
   for(const [x,z,size] of [[-33,-159,1.22],[52,185,.87],[97,17,.69]]){
