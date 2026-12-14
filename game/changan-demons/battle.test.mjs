@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Battle,point,distance } from './director.js';
+import { Siege } from './siege.js';
 import { regions,readSave } from './regions.js';
 import { roster } from './roster.js';
 import { streets } from './streets.js';
@@ -100,4 +101,70 @@ test('invalid save data cannot invent new areas or rewrite character ids',()=>{
   assert.equal(data.place,'zhuque');
   assert.deepEqual(data.cleared,['market']);
   assert.equal(data.kills,0);
+});
+
+
+test('unattended lanes break the seal even with a living hero; retry resets all three lanes',()=>{
+  const save=readSave();
+  const a=new Siege(open,save,true);
+  assert.equal(new Set(a.enemies.map(e=>e.post)).size,3);
+  assert.equal(a.relic,null);
+  for(let i=0;i<1500&&a.state==='play';i++)a.step(1/30,{});
+  assert.equal(a.gate,0);
+  assert.ok(a.hero.hp>0);
+  assert.equal(a.state,'dead');
+  assert.equal(a.drainEvents().filter(e=>e.type==='breached').length,1);
+  assert.equal(save.siegeBest,0);
+  const retry=new Siege(open,save);
+  assert.equal(retry.gate,100);
+  assert.equal(retry.waveIndex,1);
+});
+
+test('attacks at a portal have a warning and can be interrupted before the seal takes damage',()=>{
+  const a=new Siege(open,readSave());
+  const enemy=a.enemies[0];
+  defeat(a,e=>e!==enemy);
+  for(let i=0;i<900&&!enemy.battering;i++)a.step(1/30,{});
+  assert.equal(enemy.action,'telegraph');
+  assert.equal(enemy.post.alert,true);
+  assert.equal(a.gate,100);
+  a._damageEnemy(enemy,3,'heavy');
+  a.step(.03,{});
+  assert.equal(enemy.battering,false);
+  assert.equal(enemy.action,'hit');
+  assert.equal(a.gate,100);
+  defeat(a,()=>true);
+  assert.ok(a.nextWave>a.time);
+});
+
+test('the last wave requires clearing the boss and its escorts; record is separate from six districts',()=>{
+  const save=readSave({getItem:()=>JSON.stringify({place:'market',cleared:['daming'],relics:['market'],siegeBest:64})});
+  for(const gate of [83,37]){
+    const a=new Siege(open,save,true);
+    a.gate=gate;
+    for(let i=1;i<=2;i++){
+      defeat(a,()=>true);
+      assert.equal(a.waveIndex,i);
+      assert.equal(a.hero.energy,100);
+      assert.equal(a.objective(),null);
+      for(let k=0;k<155;k++)a.step(1/30,{});
+      assert.equal(a.waveIndex,i+1);
+      assert.ok(a.enemies.length<=a.limit);
+      assert.ok(a.enemies.some(e=>e.role==='runner'));
+      assert.ok(a.enemies.some(e=>e.role==='elite'));
+    }
+    assert.equal(a.boss.label,'破門巨獸');
+    defeat(a,e=>e===a.boss);
+    assert.equal(a.state,'play');
+    defeat(a,()=>true);
+    assert.equal(a.state,'won');
+    assert.equal(a.kills,53);
+    assert.equal(a.drainEvents().filter(e=>e.type==='cleared').length,1);
+    assert.equal(save.siegeBest,83);
+    assert.equal(save.place,'market');
+    assert.deepEqual(save.cleared,['daming']);
+    assert.deepEqual(save.relics,['market']);
+    assert.equal(readSave({getItem:()=>JSON.stringify(save)}).siegeBest,83);
+  }
+  assert.equal(readSave({getItem:()=>'{"siegeBest":105}'}).siegeBest,0);
 });

@@ -1,3 +1,4 @@
+import { watch } from './watch.js';
 import * as T from 'three';
 import { buildSite } from '../changan/city-world.js';
 import { createEnvironment, surfaces } from '../changan/environment.js';
@@ -24,13 +25,13 @@ function west(mats,renderer,small){
     dispose(){}};
 }
 export async function scenery(region,renderer,small){
-  const mats=await atlas();
+  const mats=await atlas(),id=region.defense?'daming':region.id;
   let world;
   if(region.id==='market')world=market??=west(mats,renderer,small);
   else{
-    const {site}=await import('../changan/'+region.id+'.js');
+    const {site}=await import('../changan/'+id+'.js');
     let stage;
-    world=buildSite({...site,build(s){stage=s;site.build(s)}},mats,small);
+    world=buildSite({...site,build(s){stage=s;site.build(s);if(region.defense)watch(s,region.flags)}},mats,small);
     world.bounds=site.bounds;
     world.visible=(a,b)=>pathClear({blocks:stage.blocks},a,b,.06);
   }
@@ -43,7 +44,7 @@ export async function scenery(region,renderer,small){
   const skyDome=scene.children.find(o=>o.material?.map===mats.sky);
   const original=skyDome?.material.color.clone();
   const indigo=new T.Color(0x494777);
-  const nightStart=['pingkang','daming'].includes(region.id);
+  const nightStart=['pingkang','daming'].includes(id);
   world.cycle=t=>{
     const dusk=.5-.5*Math.cos(t*.027+(nightStart?Math.PI:1.48));
     if(skyDome)skyDome.material.color.copy(original).lerp(indigo,dusk);

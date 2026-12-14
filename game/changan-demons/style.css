@@ -147,3 +147,49 @@ h2{font-size:26px;margin:3px 0 8px}
 .lore p,.lore a{font-size:12px;margin:3px 0}
 .choices button{padding:6px}
 }
+
+#siege,.defense{border:1px solid #ddac73;background:linear-gradient(110deg,#611e22d9,#301419e6);color:#ffe1ac}
+#siege{padding:13px 18px}
+.defense{display:flex;width:100%;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin:12px 0;text-align:left}
+.defense b{font-size:19px}
+.defense span{font-size:13px}
+#gate{margin-top:14px;font-size:14px;color:#ffe4ab}
+#seal{background:linear-gradient(#fff7b4,#c18037)}
+#gate.alert #seal{background:#ff5831}
+#lanes{display:flex;justify-content:space-between;font-size:13px}
+#lanes span{padding:3px 6px;background:#0e0b1bbd;border-bottom:1px solid #bc9765}
+#lanes .alert{color:#fff;background:#992419;border-color:#ffb796}
+#turn{position:absolute;top:15%;left:50%;transform:translateX(-50%);background:#120d19b0;border-bottom:1px solid #d5aa65;font-size:13px;padding:4px 11px}
+#hud.defending #toast{top:22%}
+#hud.defending #target{top:max(11%,68px)}
+#hud.defending #turn{top:max(15%,89px)}
+@media(pointer:coarse),(max-width:900px){
+  #gate{font-size:12px;margin-top:7px}
+  #lanes{font-size:11px}
+  #lanes span{padding:2px}
+  #hud.defending #target{top:24%}
+  #hud.defending #turn{top:29%;font-size:12px;padding:4px 9px}
+  #hud.defending #toast{top:37%}
+  #hud.defending #stack{top:41%}
+  #siege{padding:8px}
+}
+@media(max-aspect-ratio:1/1){
+  #hud.defending nav{top:max(19%,calc(4% + 139px))}
+  #hud.defending #target{top:max(29%,calc(4% + 173px))}
+  #hud.defending #turn{top:max(32%,calc(4% + 192px))}
+  #hud.defending #stack{top:max(35%,225px)}
+  #hud.defending #boss{top:max(23%,176px);left:49%;width:46%}
+  #hud.defending #toast{top:max(37%,249px)}
+  #hud.defending #boss:not([hidden])~#target{top:max(29%,218px)}
+  #hud.defending #boss:not([hidden])~#turn{top:max(32%,235px)}
+  #hud.defending #boss:not([hidden])~#toast{top:max(37%,262px)}
+}
+@media(max-width:650px){
+  .defense{padding:9px}
+  .defense b{font-size:16px}
+}
+
+.lore .view{margin-left:12px;color:#f5d6a8;font-size:13px;padding:5px 9px;border:1px solid #947b53;vertical-align:middle}
+@media(max-width:650px){
+  .lore .view{display:block;margin:6px 0}
+}

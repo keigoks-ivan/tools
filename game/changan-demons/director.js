@@ -34,12 +34,12 @@ export class Battle extends Arena {
     moveTo(this.hero,origin);
     this.hero.ground=world.floor(origin.x,origin.z);
     this.hero.energy=100;
-    this.posts=region.flags.map(([x,z],i)=>({...this.near(x,z),label:['壹','貳'][i]+'陣',active:false,taken:false}));
+    this.posts=region.flags.map(([x,z],i)=>({...this.near(x,z),label:['壹','貳','參'][i]+'陣',active:false,taken:false}));
     this.throne={...this.near(...region.throne),label:region.boss};
-    this.relic=save.relics.includes(region.id)?null:{...this.near(...region.relic),label:'月印'};
+    this.relic=!region.relic||save.relics.includes(region.id)?null:{...this.near(...region.relic),label:'月印'};
     this.hero.facing=Math.atan2(this.posts[0].z-origin.z,this.posts[0].x-origin.x);
     this.routes.update(origin);
-    this.begin(this.posts[0]);
+    if(!region.defense)this.begin(this.posts[0]);
     this.drainEvents();
   }
 
@@ -166,7 +166,7 @@ export class Battle extends Arena {
       }
     }
     const reroute=[];
-    for(const e of this.enemies)if(e.turn&&e.action==='chase'){
+    for(const e of this.enemies)if(e.ai!=='external'&&e.turn&&e.action==='chase'){
       reroute.push([e,point(e)]);
       e.engaged=false;
     }
@@ -238,6 +238,11 @@ export class Battle extends Arena {
       this._emit('save',{});
     }
     if(this.state!=='play')return;
+    this.encounter(at);
+  }
+
+  encounter(at){
+    const h=this.hero,w=this.world;
     for(const post of this.posts){
       if(!post.active&&distance(at,post)<(this.area.id==='pingkang'?5:13))this.begin(post);
       if(post.active&&!post.taken&&!this.enemies.some(e=>e.post===post)){

@@ -39,10 +39,10 @@ export function effects(){
         gl_FragColor=vec4(mix(vec3(1.,.44,.25),moon,disc),max(disc*.93,halo));
       }`
   }));
-  moon.rotation.y=-.26;
   const brass=new T.MeshStandardMaterial({color:0xc28a49,metalness:.6,roughness:.42});
   const ring=new T.RingGeometry(.93,1,64).rotateX(-Math.PI/2);
   const flat=(color,opacity=1)=>new T.MeshBasicMaterial({color,transparent:true,opacity,depthWrite:false,side:T.DoubleSide});
+  const third=cloth('參');
   for(const label of ['壹','貳','王']){
     const group=new T.Group();root.add(group);
     const mast=mesh(new T.CylinderGeometry(.038,.06,4.6,7),brass,group);mast.position.y=2.3;
@@ -51,7 +51,7 @@ export function effects(){
     flag.position.y=3.01;
     const circle=mesh(ring,flat(0xff6644,.87),group);
     circle.position.y=.08;
-    flags.push({group,flag,circle});
+    flags.push({group,flag,circle,map:flag.material.map});
   }
   const jewel=mesh(new T.OctahedronGeometry(.42),new T.MeshStandardMaterial({color:0xffd686,emissive:0x996428,metalness:.75}));
   const orbit=mesh(new T.TorusGeometry(.57,.018,5,36),flat(0xffdc88),jewel);
@@ -98,13 +98,15 @@ export function effects(){
   }
   function update(a,dt,p){
     const t=a.time,w=a.world;
-    moon.position.set(p.x+91,46+8*Math.sin(t*.012),p.z-346);
-    flags.forEach(({group,flag,circle},i)=>{
+    moon.rotation.y=a.area.defense?Math.PI-.14:-.26;
+    moon.position.set(p.x+(a.area.defense?-49:91),46+8*Math.sin(t*.012),p.z+(a.area.defense?346:-346));
+    flags.forEach(({group,flag,circle,map},i)=>{
       const f=a.posts[i]||a.throne;
-      group.visible=i!==2||a.posts.every(post=>post.taken)&&!a.done;
+      if(i===2)flag.material.map=a.area.defense?third:map;
+      group.visible=a.area.defense||i!==2||a.posts.every(post=>post.taken)&&!a.done;
       group.position.set(f.x,w.floor(f.x,f.z),f.z);
-      flag.material.color.setHex(f.taken?0x5affce:i===2?0xbd89ff:0xffffff);
-      circle.material.color.setHex(f.taken?0x6cf2cf:0xf6ad47);
+      flag.material.color.setHex(f.taken?0x5affce:i===2&&!a.area.defense?0xbd89ff:0xffffff);
+      circle.material.color.setHex(f.alert?0xff371a:a.area.defense||f.taken?0x6cf2cf:0xf6ad47);
       circle.scale.setScalar(1.54+.08*Math.sin(t*3));
       const v=flag.geometry.attributes.position;
       for(let j=0;j<v.count;j++)v.setZ(j,v.getX(j)*.21*Math.sin(6*t-5*v.getX(j)+v.getY(j)));

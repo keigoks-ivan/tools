@@ -10,8 +10,8 @@ import { prepareRiggedOni, createRiggedOni } from '../3d-next/oni.js?v=20261213d
 import { createArrowFx } from '../3d-next/hero-bow.js?v=20261002w';
 import { createHeroSpecialFx } from '../3d-next/hero-special-fx.js?v=20261213a';
 import { X,Z,point } from './director.js';
-import { regions } from './regions.js';
-import { demonRig } from './demons.js';
+import { createDemon } from './demons.js';
+import { surfaces } from './sculpt.js';
 import { steed } from './steed.js';
 
 function warrior(gltf,root){
@@ -135,7 +135,10 @@ function warrior(gltf,root){
 
 export async function actors(renderer,small){
   const loader=new GLTFLoader();
-  const [human,oni]=await Promise.all(['heroes/swordswoman-v4','enemies/oni-v2'].map(s=>loader.loadAsync('../assets/'+s+'.glb')));
+  const [human,oni,assets]=await Promise.all([
+    loader.loadAsync('../assets/heroes/swordswoman-v4.glb'),
+    loader.loadAsync('../assets/enemies/oni-v2.glb'),surfaces()
+  ]);
   const shared=prepareRiggedOni(THREE,oni),root=new THREE.Group();
   const environment=createHeroEnvironment(THREE,renderer);
   const player=warrior(human,root);
@@ -171,12 +174,7 @@ export async function actors(renderer,small){
     let actor=units.get(k);
     const p=ally?e:point(e);
     if(!actor){
-      const style=ally?'ally':e.role==='elite'?'captain':e.role;
-      actor=createRiggedOni(THREE,ally?shared:demonRig(shared,e,a.area),ally?'grunt':e.role,clone,
-        {style,appearance:e.id,chapter:e.secret?4:regions.indexOf(a.area)%5});
-      if(!ally){
-        actor.root.traverse(o=>{if(o.material===shared.outline)o.visible=false});
-      }
+      actor=ally?createRiggedOni(THREE,shared,'grunt',clone,{style:'ally'}):createDemon(shared,assets,e,a.area);
       units.set(k,actor);root.add(actor.root);
       actor.root.rotation.y=ally?0:Math.PI/2-e.facing;
       actor.root.position.set(p.x,p.y,p.z);
@@ -194,6 +192,7 @@ export async function actors(renderer,small){
     actor.update(e.action,e.actionTime,dt,e);
   }
   function update(a,dt,reset=false){
+    assets.time.value=a.time;
     player.update(a,dt,reset);
     const live=new Set();
     for(const e of a.enemies){live.add(e.id);renderUnit(a,e,e.id,dt)}
