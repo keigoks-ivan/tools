@@ -1,7 +1,7 @@
 import { chronicle } from './chronicle.js';
 import { profile, stats } from './growth.js';
-import { cities, depart, links } from './journey.js';
-import { travelScreen } from './travel-screen.js';
+import { cities, relocate, peace } from './journey.js';
+import { travelScreen, encounterScreen } from './travel-screen.js';
 import { record, loadRecord, records, checkpoint } from './records.js';
 import { Ambush, roadside } from './ambush.js';
 import { Luoyang, capital, mandate } from './luoyang.js';
@@ -97,6 +97,7 @@ addEventListener('resize',resize);
 function outfit(){
   document.documentElement.style.setProperty('--tint',heroFor(save.hero).color);
   if(a){team.dress(a);hud.portrait(a.heroProfile.id)}
+  if(inWorld)roam.dress();
   persist();intro();
 }
 function swap(id){
@@ -157,17 +158,19 @@ function follow(){
   if(playing())toast(save.follow?'視角自動跟隨':'視角自由轉動',1.1);
 }
 $('recenter').onclick=recenter;
-const keys=controls($,{playing,recenter,follow,lock,
-  heading:(yaw,x,z)=>a.locked?yaw:view.heading(yaw,x,z,save.follow),
+const keys=controls($,{playing:()=>playing()||mode==='roam',
+  recenter:()=>mode==='roam'?roam.recenter():recenter(),follow:()=>{if(playing())follow()},lock,
+  heading:(yaw,x,z)=>mode==='roam'||a.locked?yaw:view.heading(yaw,x,z,save.follow),
   rotate:(x,y)=>{
+    if(mode==='roam')return roam.rotate(x,y);
     if(show?.active||!x&&!y)return;
     if(a.locked)return;
     view.look(save.wide?3.5:1.35);
     yaw+=x;pitch=T.MathUtils.clamp(pitch+y,-.08,.86);
   },
-  ride:()=>a.ride(),switch:i=>swap(ids[i]),
-  pause:()=>mode==='play'?menu('help'):close(),
-  map:()=>['cover','play'].includes(mode)?menu('places'):close()});
+  ride:()=>mode==='roam'?roam.ride():a.ride(),switch:i=>swap(ids[i]),
+  pause:()=>mode==='roam'?menu('atlas'):mode==='play'?menu('help'):close(),
+  map:()=>mode==='roam'?menu('atlas'):['cover','play'].includes(mode)?menu('places'):close()});
 function prepareRenderer(){
   if(!renderer){
     renderer=new T.WebGLRenderer({canvas:$('field'),antialias:!small,powerPreference:'high-performance'});
@@ -212,11 +215,72 @@ async function screenChapter(chapter){
     el.querySelector('[data-film=replay]').hidden=true;
   }
 }
+let roam,inWorld=false;
+function resumeTravel(reset=false){
+  $('cover').hidden=$('menu').hidden=$('wait').hidden=$('hud').hidden=true;
+  $('roam').hidden=false;
+  $('roam').append($('stick'));
+  mode='roam';inWorld=true;
+  keys.reset();last=performance.now();
+  audio.setPaused(false);titleTheme();
+  if(reset){roam.show();persist()}
+}
+async function walkWorld(){
+  if(mode==='loading')return;
+  if(inWorld)return resumeTravel(true);
+  if(a){
+    persist();
+    leaveBattle();
+  }
+  mode='loading';keys.reset();queuedHero=null;
+  $('menu').hidden=true;$('wait').hidden=false;
+  $('loading').textContent='大唐行旅';
+  $('lore').textContent='循驛道訪城，遇妖軍可接戰或繞行。按 R 騎馬，M 展開輿圖。';
+  titleTheme();
+  try{
+    await new Promise(requestAnimationFrame);
+    prepareRenderer();
+    const [units,mats,{overworld}]=await Promise.all([pending,atlas(),import('./roaming.js')]);
+    team=units;
+    roam??=overworld($,save,mats,team,renderer,small,{menu,persist});
+    resumeTravel(true);
+  }catch(error){
+    console.error(error);
+    inWorld=false;
+    $('cover').hidden=false;$('roam').hidden=$('wait').hidden=true;
+    menu('atlas');
+    $('heading').textContent='行旅載入失敗　請重新整理';
+  }
+}
+function interact(action){
+  if(mode!=='roam')return;
+  if(action==='interact')roam.use();
+  else if(action==='ride')roam.ride();
+  else if(action==='aim')roam.recenter();
+  else roam.zoom(action==='in'?-3:3);
+}
+for(const b of document.querySelectorAll('[data-world]'))b.onclick=()=>interact(b.dataset.world);
+addEventListener('keydown',e=>{
+  if(mode!=='roam'||e.ctrlKey||e.altKey||e.metaKey||e.repeat)return;
+  if(e.code==='KeyF'||e.code==='Enter')interact('interact');
+  if(e.code==='Equal'||e.code==='Minus')interact(e.code==='Equal'?'in':'out');
+});
+$('field').addEventListener('wheel',e=>{
+  if(mode!=='roam')return;
+  e.preventDefault();roam.zoom(e.deltaY*.02);
+},{passive:false});
+
 function close(){
   if(mode!=='menu')return;
+  if(inWorld&&$('menu').dataset.screen==='encounter'){
+    save.trip.pending=null;save.trip.field=false;
+    persist();
+  }
   const layer=$('content').querySelector('.sheet:not([hidden])');
   if(layer){layer.hidden=true;return}
+  const hadPreview=!!preview;
   dismissPreview();
+  if(inWorld){resumeTravel(hadPreview);return}
   if(a?.state==='dead'){menu('dead');return}
   if(a?.state==='won'&&!show?.active){menu('clear');return}
   $('menu').hidden=true;keys.reset();
@@ -225,13 +289,18 @@ function close(){
   audio.playMusic(a?.state==='won'?'victory':a?.area.music||a?.area.id||'title',{fadeIn:.42});
   last=performance.now();
 }
-function exitRoad(){
+function leaveBattle(){
   team.root.removeFromParent();fx.root.removeFromParent();a.world.dispose();
   a=null;$('hud').hidden=true;$('cover').hidden=false;intro();
   audio.setPaused(false);titleTheme();
 }
 function menu(tab,index=0,full=false){
   dismissPreview();
+  if(tab==='journey'&&a?.state!=='play'){
+    if(save.trip.pending===null)return walkWorld();
+    tab='encounter';
+  }
+  $('roam').hidden=true;
   mode='menu';keys.reset();
   if(!a&&tab!=='briefing')titleTheme();
   audio.setPaused(!!a&&!['sound','clear','dead'].includes(tab));
@@ -243,15 +312,17 @@ function menu(tab,index=0,full=false){
   const heading=$('heading');
   const button=(text,key)=>'<button data-link="'+key+'">'+text+'</button>';
   if(tab==='journey'){
-    heading.textContent='大唐行旅';
-    if(a?.road&&a.state!=='play'){
-      exitRoad();
-    }
-    if(save.story===7&&!save.east.wins&&save.trip.city==='changan'&&selection===undefined)selection=0;
-    if(!links(save.trip.city).includes(selection))selection=links(save.trip.city).find(i=>!save.trip.won[i])??links(save.trip.city)[0];
-    if(a?.road&&a.state==='play'){
-      content.innerHTML='<p>伏兵尚未退去。撤回驛站會結束本次戰鬥，保留已得經驗。</p><div class="choices">'+button('繼續迎戰','close')+button('撤回驛站','retreat')+'</div>';
-    }else content.innerHTML=travelScreen(save,selection);
+    heading.textContent='返回大唐行旅';
+    content.innerHTML='<p>離開會結束本場戰鬥，保留已得經驗與戰役檢查點。</p><div class="choices">'+button('繼續戰鬥','close')+button('離開戰場','retreat')+'</div>';
+  }else if(tab==='atlas'){
+    heading.textContent='大唐輿圖';
+    content.innerHTML=travelScreen(save,selection);
+  }else if(tab==='encounter'){
+    heading.textContent='驛路遇妖';
+    content.innerHTML=encounterScreen(save.trip);
+  }else if(tab==='station'){
+    heading.textContent=cities[save.trip.city][0]+'驛';
+    content.innerHTML='<p>已登記驛站，可由輿圖快速返回。此地太平 '+peace(save.trip,save.trip.city)+'%。平定周邊驛路上的妖軍可提高太平值。</p><p class="note">本城主線籌備中，現可自由行旅與討伐。</p><div class="choices">'+button('繼續行旅','close')+button('展開輿圖','atlas')+button('天下紀事','volumes')+'</div>';
   }else if(tab==='volumes'){
     heading.textContent='天下紀事';
     content.innerHTML=chronicle(save);
@@ -302,9 +373,9 @@ function menu(tab,index=0,full=false){
     content.innerHTML='<p>'+tips+'</p><p>妖將與妖王會反制連續普攻。看見金圈，按 K 重擊破招回復 12 點靈力，或按 Shift 閃出紅圈。手機點「重」或「閃」。</p><p>WASD 移動，拖曳畫面或方向鍵轉動視角。Tab 鎖定或解除，E 換敵，C 解除鎖定並回正，V 切換自動跟隨，H 切換遠近視野。按住 J 連擊，中途接 K 變招，L 施放絕技。Shift 閃避後接 J 反擊。<br>R 上下馬。空白鍵跳躍，空中按 K 俯衝，在西市面向屋簷跳躍能攀上鋪頂。手機用左側搖桿，右手滑動畫面轉向。</p><p class="note">架空唐代奇譚　人物與妖變為虛構。進度只存於此瀏覽器。</p><div class="choices">'+button('繼續','close')+(a?.chapter?'<button data-brief="'+a.chapter.index+'">軍情簡介</button>':'')+button('大唐行旅','journey')+button('存檔／讀檔','records')+button('戰場','places')+button('換將','heroes')+button('異聞錄','book')+'<button data-link="follow" aria-pressed="'+save.follow+'">自動跟隨　'+(save.follow?'開':'關')+'</button><button data-link="wide" aria-pressed="'+save.wide+'">開闊視野　'+(save.wide?'開':'關')+'</button>'+button('音樂與音效','sound')+button('回封面','home')+'</div>';
   }else if(a?.road||a?.area.capital){
     const east=a.area.capital;
-    heading.textContent=a.done?(east?'洛水重明':'抵達'+cities[save.trip.city][0]):'整軍再戰';
-    content.innerHTML='<p>'+(east?(a.done?'斷籍侯倒下，糧簿上浮出一行小字。「太原，生兵三百，歸營無一。」名冊最末，阿七親手按下的指印還沒有乾。':'已完成的軍令會保留，可從上一段繼續。'):a.done?a.area.boss+'已除，商隊重新上路。':'伏兵尚在，已得經驗保留。')+'</p><div class="choices">'+
-      (a.done?'':button('再戰','retry'))+(save.trip.city==='luoyang'&&!east&&a.done?button('東都大戰','east'):'')+button('回封面','home')+'</div>';
+    heading.textContent=a.done?(east?'洛水重明':a.field?'驛路重開':'抵達'+cities[save.trip.city][0]):'整軍再戰';
+    content.innerHTML='<p>'+(east?(a.done?'斷籍侯倒下，糧簿上浮出一行小字。「太原，生兵三百，歸營無一。」名冊最末，阿七親手按下的指印還沒有乾。':'已完成的軍令會保留，可從上一段繼續。'):a.done?a.area.boss+'已除，商隊重新上路。'+(a.blessing?'地方太平，百姓相謝。額外經驗 +'+a.blessing+'。':''):'伏兵尚在，已得經驗保留。')+'</p><div class="choices">'+
+      (a.done?'':button('再戰','retry'))+(save.trip.city==='luoyang'&&!east&&a.done&&!a.field?button('東都大戰','east'):'')+button('回封面','home')+'</div>';
   }else if(a?.chapter){
     audio.playMusic(a.done?'victory':'defeat');
     const c=a.chapter;
@@ -341,19 +412,18 @@ $('content').onclick=e=>{
   if(!b)return;
   const {hero,travel,link,dye}=b.dataset;
   const {brief,march,aid,film,layer}=b.dataset;
-  const {road,trip,write,read}=b.dataset;
-  if(road!==undefined){
-    selection=Number(road);audio.ui();return menu('journey');
+  const {city,trip,write,read,jump,track}=b.dataset;
+  if(city){selection=city;audio.ui();return menu('atlas')}
+  if(jump||track){
+    if(jump&&!relocate(save.trip,jump))return;
+    save.trip.target=track||null;
+    selection=undefined;
+    persist();audio.ui();return menu('journey');
   }
   if(trip!==undefined){
-    const t=save.trip;
     if(trip==='fight')return enter('ambush');
-    if(trip==='back')t.pending=null;
-    else{
-      const i=trip==='patrol'?selection:Number(trip);
-      depart(t,i,Math.random,trip==='patrol');
-    }
-    selection=undefined;persist();intro();audio.ui();return menu('journey');
+    save.trip.pending=null;save.trip.field=false;
+    persist();intro();audio.ui();return menu('journey');
   }
   if(write){
     if(loadRecord(storage,write)&&!confirm('覆寫卷 '+write+' 的舊存檔？'))return;
@@ -374,8 +444,9 @@ $('content').onclick=e=>{
     return enter(c.id,chapters.find(ch=>ch.id===c.id),c);
   }
   if(link==='retreat'){
-    save.trip.pending=null;persist();
-    exitRoad();return menu('journey');
+    if(a.road){save.trip.pending=null;save.trip.field=false}
+    persist();
+    leaveBattle();return menu('journey');
   }
   if(film){
     if(preview?.show)preview.show.action(film);
@@ -435,7 +506,7 @@ $('start').onclick=()=>{
   if(c)return enter(c.id,chapters.find(ch=>ch.id===c.id),c);
   menu('briefing',Math.min(save.story,chapters.length-1));
 };
-addEventListener('blur',()=>{if(mode==='play')menu('help')});
+addEventListener('blur',()=>{if(mode==='play')menu('help');if(mode==='roam')keys.reset()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='play')menu('help')});
 addEventListener('pagehide',persist);
 
@@ -444,6 +515,11 @@ async function enter(id,chapter=null,resume=null){
   if(id==='luoyang'&&(save.trip.city!=='luoyang'||save.trip.pending!==null))return menu('journey');
   if(mode==='loading')return;
   const ready=dismissPreview(!!chapter);
+  if(inWorld){
+    $('touch').prepend($('stick'));
+    $('roam').hidden=true;
+    inWorld=false;
+  }
   mode='loading';keys.reset();queuedHero=null;
   const region=id==='luoyang'?capital:id==='ambush'?roadside(save.trip):id===thousand.id?thousand:id===siege.id?siege:regions.find(r=>r.id===id);
   const site=region.rush?regions.find(r=>r.id==='daming'):region;
@@ -556,6 +632,13 @@ function draw(dt){
 }
 function frame(now){
   requestAnimationFrame(frame);
+  if(mode==='roam'){
+    const dt=Math.min(.1,Math.max(0,(now-last)/1000));
+    last=now;
+    roam.update(dt,keys.read(roam.heading(),dt));
+    audio.update(dt,1);
+    return;
+  }
   if(mode!=='play')return;
   const real=Math.max(0,Math.min(.1,(now-last)/1000));
   last=now;clock+=real;

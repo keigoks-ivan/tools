@@ -1,6 +1,6 @@
 # 長安鎮妖錄 · Claude Code 交接
 
-本目錄是 `game/changan-demons/`，演進自長安場景和共用戰鬥引擎。先讀 [STORY.md](STORY.md)，再看 [journey.test.mjs](journey.test.mjs) 和 [campaign.test.mjs](campaign.test.mjs)。注意隔壁的 `game/changan/` 是另一款遊戲。這次沒有改共用套件。
+本目錄是 `game/changan-demons/`，演進自長安場景和共用戰鬥引擎。先讀 [STORY.md](STORY.md)，再看 [land.test.mjs](land.test.mjs)、[journey.test.mjs](journey.test.mjs) 和 [campaign.test.mjs](campaign.test.mjs)。注意隔壁的 `game/changan/` 是另一款遊戲。這次沒有改共用套件。
 
 ## 本機執行
 
@@ -22,14 +22,24 @@ python3 -m http.server 8768 --bind 127.0.0.1 --directory game
 | 入口 | 內容 |
 | --- | --- |
 | index.html、main.js、journey.css | 封面、大地圖、選單、場景生命週期、存讀檔按鈕及 HUD。enter 選擇戰鬥類別，event 接收遊戲事件。 |
-| journey.js、travel-screen.js、chronicle.js | 八站十一條雙向路，首次必遇、再走有 45% 安全通過，主動討伐必遇。天下紀事列九個故事節點，含兩次長安。 |
+| journey.js、travel-screen.js、chronicle.js | 八站十一條雙向路，二維輿圖用於指路與快速旅行。天下紀事列九個故事節點，含兩次長安。 |
+| land.js、land.test.mjs | 城門、驛路、山寺、地形碰撞與路口指引。地表使用輿圖座標減去長安的 (400,244) 再除以二。城門是互動點，forts 是後方的建築中心。 |
+| landscape.js、roaming.js | Three.js 微縮山河、橋面、城牆、植被、角色、敵軍、鏡頭、雷達與鍵鼠觸控。與戰鬥共用 renderer 和 team，切回行旅時用 team.enter 重設。 |
 | regions.js、records.js | 舊檔讀入、型別驗證、三卷手動存檔與長安戰役檢查點。 |
 | roster.js、growth.js | 四將基本動作和成長。profile 每次複製連段，避免改到其他角色或共用動作庫。 |
 | director.js | Battle 繼承 ../2d/combat.js 的 Arena。1 公尺相當於模擬空間 60 單位。point 將單位轉為世界座標。傷害、經驗、格擋和尋路在此銜接。 |
 | campaign.js、operations.js、siege.js、briefing.js | 長安七戰與軍令。普通自由討伐仍能快速破兩旗見王。單場守城三波，劇情守城六波。 |
-| ambush.js、frontier.js | 驛路遭遇，林道、山隘、沙地。三種敵軍編制，三或四輪後擊破首領抵達。 |
+| ambush.js、frontier.js | 驛路遭遇，林道、山隘、沙地。三種敵軍編制，三或四輪後擊破首領。新遭遇勝利回原地，舊版行旅存檔中的伏擊仍送到目的地。 |
 | luoyang.js、east-city.js | 洛陽九令、軍情、斷籍侯與連續戰場。洛陽使用獨立 east 存檔，不能寫入長安六境 cleared。 |
 | scenery.js、actors.js、fx.js、hud.js | 建立與釋放 3D 場景、角色動作、目標環與雷達。新城市需有音樂和 wind 對應，洛陽暫借含元殿。 |
+
+## 行旅操作與狀態
+
+「大唐行旅」進入 roam 模式。WASD 或左側搖桿自由移動，R 騎乘，拖曳或方向鍵調整視角，滾輪或加減鈕調整遠近，C 面向下一個路口。接近城門、山寺或旗幟按 F 或右下角動作鈕。M 或右上角雷達開啟輿圖，可選目標指路或快速返回已抵達的城鎮。主線仍有獨立封面入口。
+
+- 進入城門範圍解鎖驛站。長安與洛陽可進城戰，其餘六站先提供行旅與周邊遭遇。
+- 妖軍可繞過。擊敗後旗幟改為青色，原地可再戰。每區太平度等於已清道路數占該區全部道路的比例，每區首次達滿獎勵 200 經驗。古寺初訪給 250 經驗，重讀無獎勵。
+- 現有地圖為遊戲縮景，三座山寺、伏兵位置和河道為創作。新增城鎮時同步設定 journey.js 的地標、land.js 的朝向與通路，調整河道後重新驗證橋樑、主路和出生點。
 
 ## 成長與敵軍
 
@@ -44,13 +54,13 @@ python3 -m http.server 8768 --bind 127.0.0.1 --directory game
 自動存檔使用同一來源的 localStorage 鍵 `changan-demons-v1`。手動三卷使用同鍵後加 `-slot-1` 到 `-slot-3`，內容為日期與完整存檔快照。讀卷確認後取代自動檔並重載。正式站和 localhost 不共用存檔。
 
 - 保留原有 story、hero、outfits、cleared、relics、secret、kills、siegeBest、rushTime、reinforcement 及鏡頭選項。
-- xp 以四名武將 id 為鍵。trip 包含 city、won、pending、pack。won 和 pending 以 roads 陣列索引辨認道路，新路加在尾端。遇襲未勝時城市仍是出發地。
-- checkpoint 是長安戰役的旗陣、軍令順序和支援選擇，或守城波次與波初耐久。east 有 step、support、wins。洛陽已過軍令獨立保留，勝利歸零 step。自由戰只保留成長和紀錄，重入驛路從當場開頭再打。所有續戰均不保存單幀位置、生命、敵軍或倒數時間。
+- xp 以四名武將 id 為鍵。trip 的 city 是最後到訪的城鎮。pos 是行旅中的平面位置，mounted、target、visited、shrines 保存坐騎狀態、目的地、驛站和山寺。won、pending 使用 roads 的穩定索引，新增道路時附在尾端。pack 記下敵軍編制，field 區分新世界遭遇與舊版途中遇襲。舊存檔依已完成道路的兩端補登驛站。
+- checkpoint 是長安戰役的旗陣、軍令順序和支援選擇，或守城波次與波初耐久。east 有 step、support、wins。洛陽已過軍令獨立保留，勝利歸零 step。自由戰只保留成長和紀錄，重入驛路從當場開頭再打。行旅位置可保存，戰場內不保存單幀位置、生命、敵軍或倒數時間。
 - 新城需擴充 regions.js 的驗證和舊檔預設。勝利只結算一次，戰敗可重試，跨城不得重設其他進度。
 
 ## 驗證與資產
 
-1. 封面選武將，從大唐行旅點洛陽，啟程、存入卷一、撤回再讀取，應回原遭遇。迎戰勝利去東都大戰。已開路可再選主動討伐。
+1. 從長安出發，按 C 看向洛陽，騎馬過橋。靠近紅旗先按 F 再按 Esc 繞行，重試迎戰。勝利後確認在原地、旗幟變色。走進洛陽範圍後存入卷一，快速返回長安，再讀卷一驗證位置與坐騎。
 2. 長安戰役破兩旗後，分別先守與先斬。重載確認軍令與加成。檢查六波和獨立三波互不影響。
 3. 洛陽用 R 騎乘跨天街，沿青圈渡橋至端門。測每個目標的可走性、兩次破印、首領死亡以及勝利後的太原線索。自動測試直接對敵軍結算高傷害以驗證流程，不能代替手感測試。
 4. `prologue.js` 仍使用即時過場。七戰中文影片是 Mac 本機試片，未接到正式遊戲。位於 `~/.codex/visualizations/2026/12/12/01a26b12-0f77-7ab0-8cde-288a347d32e7/changan-chronicle/film/west/mandarin/`，有 Changan-Mandarin.mp4、七段 chapter-N-zh.mp4 及合成、混音、封裝腳本。使用本機 Qwen3 合成中文聲音，沒有逐字嘴型對齊。既有 Flow 點數授權僅限原七戰，本次沒有消耗。不要將模型快取或原始素材提交到網站。

@@ -22,23 +22,51 @@ export const other=(city,i)=>roads[i][0]===city?roads[i][1]:roads[i][0];
 export function journey(raw){
   const city=Object.hasOwn(cities,raw?.city)&&typeof raw.city==='string'?raw.city:'changan';
   const won=roads.map((_,i)=>Number.isSafeInteger(raw?.won?.[i])&&raw.won[i]>0?raw.won[i]:0);
-  const pending=links(city).includes(raw?.pending)?raw.pending:null;
-  return {city,won,pending,pack:pending!==null&&[0,1,2].includes(raw.pack)?raw.pack:0};
+  const field=raw?.field===true&&Number.isInteger(raw.pending)&&!!roads[raw.pending];
+  const pending=field||links(city).includes(raw?.pending)?raw.pending:null;
+  const known=Array.isArray(raw?.visited)?raw.visited.filter(id=>typeof id==='string'&&Object.hasOwn(cities,id)):[];
+  // Older victories ended at the opposite gate. New field victories stay on site.
+  if(!Array.isArray(raw?.visited))won.forEach((n,i)=>{if(n)known.push(...roads[i].slice(0,2))});
+  const visited=[...new Set(['changan',city,...known])];
+  const pos=raw?.pos;
+  return {city,won,pending,field,visited,pack:pending!==null&&[0,1,2].includes(raw.pack)?raw.pack:0,
+    pos:Number.isFinite(pos?.x)&&Number.isFinite(pos.z)?{x:pos.x,z:pos.z}:null,
+    mounted:raw?.mounted===true,target:typeof raw?.target==='string'&&Object.hasOwn(cities,raw.target)?raw.target:null,
+    shrines:Array.isArray(raw?.shrines)?[...new Set(raw.shrines.filter(n=>[0,1,2].includes(n)))]:[]};
 }
 
 export const packs=['百鬼伏道','疾妖奔襲','妖將列陣'];
 export function depart(trip,i,random=Math.random,patrol=false){
   if(trip.pending!==null||!links(trip.city).includes(i))return;
   // Always meet the local host on first passage. A pacified road can reopen.
-  if(!patrol&&trip.won[i]&&random()<.45)trip.city=other(trip.city,i);
+  if(!patrol&&trip.won[i]&&random()<.45)visit(trip,other(trip.city,i));
   else{
     trip.pending=i;
     trip.pack=Math.floor(random()*packs.length);
   }
 }
 export function arrive(trip,i){
-  if(trip.pending!==i||!links(trip.city).includes(i))return;
+  if(trip.pending!==i||!Number.isInteger(i)||!roads[i]||(!trip.field&&!links(trip.city).includes(i)))return;
   trip.won[i]++;
-  trip.city=other(trip.city,i);
+  if(!trip.field)visit(trip,other(trip.city,i));
   trip.pending=null;
+  trip.field=false;
+}
+
+export function visit(t,id){
+  if(!t.visited.includes(id))t.visited.push(id);
+  t.city=id;
+  if(t.target===id)t.target=null;
+  t.pos=null;
+}
+
+export function relocate(t,id){
+  if(t.pending!==null||!t.visited.includes(id))return false;
+  visit(t,id);
+  return true;
+}
+
+export function peace(t,id){
+  const local=links(id);
+  return Math.round(100*local.filter(i=>t.won[i]).length/local.length);
 }

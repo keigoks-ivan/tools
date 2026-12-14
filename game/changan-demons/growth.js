@@ -42,12 +42,17 @@ export function profile(save,id=save.hero){
     exp:xp-required(level),need:level===60?0:required(level+1)-required(level)};
 }
 
+export function grant(save,amount){
+  const xp=save.xp[save.hero];
+  save.xp[save.hero]=Math.min(cap,xp+amount);
+  return save.xp[save.hero]-xp;
+}
+
 export function earn(battle,amount){
   const {heroProfile:old,save,hero}=battle;
-  const xp=save.xp[old.id],total=Math.min(cap,xp+amount);
-  save.xp[old.id]=total;
-  battle.earned+=total-xp;
-  old.exp+=total-xp;
+  const gained=grant(save,amount);
+  battle.earned+=gained;
+  old.exp+=gained;
   if(!old.need||old.exp<old.need)return;
   const next=battle.heroProfile=profile(save);
   hero.hp+=next.maxHp-hero.maxHp;

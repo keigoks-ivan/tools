@@ -1,8 +1,8 @@
 #cover{overflow:auto;touch-action:pan-y;align-items:safe center}
 #cover .opening{max-width:660px}
 #journey{color:#ffdf9c;border:1px solid #f6d79194;background:#102826bf;margin-right:10px}
-#menu[data-screen=journey] .panel{width:min(1160px,97vw);padding:clamp(14px,3vh,42px) 3vw;background:linear-gradient(112deg,#101f23fa,#0b141cee),url(twilight.jpg) center/cover}
-#menu[data-screen=journey] h2{font-size:clamp(25px,4vw,47px);margin:8px 0 15px;letter-spacing:.15em}
+#menu[data-screen=atlas] .panel{width:min(1160px,97vw);padding:clamp(14px,3vh,42px) 3vw;background:linear-gradient(112deg,#101f23fa,#0b141cee),url(twilight.jpg) center/cover}
+#menu[data-screen=atlas] h2{font-size:clamp(25px,4vw,47px);margin:8px 0 15px;letter-spacing:.15em}
 .voyage{display:grid;grid-template-columns:minmax(0,1fr) 255px;gap:24px;align-items:center}
 .scroll{position:relative;isolation:isolate;aspect-ratio:9/5;background:radial-gradient(ellipse at 43% 40%,#5c5b43,#233e39 66%,#101f24);outline:1px solid #b89f72;outline-offset:3px;overflow:hidden}
 .scroll:before{content:"";position:absolute;inset:0;background:url(loess.jpg) center/cover;mix-blend-mode:overlay;opacity:.55}
@@ -54,8 +54,8 @@
 #cover .opening{padding-bottom:28px}
 #cover #resume{margin-top:10px}
 #cover a{bottom:1%;padding:5px}
-#menu[data-screen=journey] .panel{padding-block:16px}
-#menu[data-screen=journey] .choices button{margin:0;padding:8px 11px}
+#menu[data-screen=atlas] .panel{padding-block:16px}
+#menu[data-screen=atlas] .choices button{margin:0;padding:8px 11px}
 @media(max-width:560px){
   #cover #choice{white-space:normal;line-height:1.7}
   #cover .opening{max-width:86vw}
@@ -68,3 +68,58 @@
 .training{height:5px;width:68%;margin-left:-6px;border-color:#ffc77188}
 .training i{background:#ffcf72}
 @media(max-width:500px){.itinerary{font-size:12px}}
+
+#roam{pointer-events:none;box-shadow:inset 0 0 14vmin #101c23a6;text-shadow:0 1px 5px #000,0 1px 2px #14100c;color:#fff2d3}
+#roam button{pointer-events:auto;text-shadow:inherit}
+#roam button:hover{color:#ffe59f}
+#roam button,#pins span{touch-action:none}
+#roam #stick{position:absolute;display:none}
+#pins span{position:absolute;left:0;top:0;white-space:nowrap;background:linear-gradient(90deg,transparent,#121b18de 17% 83%,transparent);padding:4px 18px;font-size:14px;border-bottom:1px solid #e5cfa599}
+#pins .town{font:24px Brush,serif;letter-spacing:.13em;color:#ffe5a4}
+#pins .camp:not(.safe){color:#ffe5c3;background:linear-gradient(90deg,transparent,#831d16f0 17% 83%,transparent)}
+#pins .safe:not(.town){color:#aaefde}
+.wayfarer,#bearing,#atlas-button,#trail-news,#field-tools,#travel-menu,#ways,#trail-hint{position:absolute}
+.wayfarer{display:flex;align-items:center;top:3.5%;left:2.4%;gap:13px;font-size:14px;background:linear-gradient(90deg,#071316d6,#071316a8 55%,transparent);padding-right:43px}
+#wanderer{font:clamp(19px,2vw,28px) Brush,serif}
+#traveller-face{width:clamp(50px,5.1vw,83px);aspect-ratio:1;border:2px solid #dcba78;border-radius:50%;box-shadow:0 0 0 3px #1a1c22aa;background:url(../assets/violet/portraits.webp) var(--portrait) 29%/400% auto}
+#bearing,#trail-news,#trail-hint{left:50%;transform:translateX(-50%);text-align:center;background:linear-gradient(90deg,transparent,#101919ba 21% 79%,transparent)}
+#bearing{top:4%;padding:8px 37px;color:#ffe4a3;font-weight:bold;white-space:nowrap;border-block:1px solid #f4db9144}
+#trail-news{top:22%;padding:8px 32px;background-color:#142121ab;line-height:1.6}
+#trail-hint{bottom:1.5%;font-size:13px;white-space:nowrap;padding:3px 22px}
+#atlas-button{right:2.3%;top:3%;padding:0;font-size:14px}
+#atlas-button span{display:block;transform:translateY(-22%);background:linear-gradient(90deg,transparent,#211a0ed6,transparent);padding:3px}
+#compass{display:block;width:clamp(94px,11vw,164px);border-radius:50%;background:radial-gradient(circle,#1b3634cc,#10191af5);border:2px solid #ebcc8d;outline:1px solid #e0cb9e88;outline-offset:3px;box-shadow:0 3px 14px #120c09a6}
+#field-tools{right:2.5%;top:42%;display:grid;gap:6px}
+#field-tools button,#travel-menu button,#ways button{background:#08141bba;border:1px solid #e4c488a1;box-shadow:inset 0 0 0 2px #0b1518a6}
+#field-tools button{padding:5px;font-size:21px;width:38px;height:38px}
+#travel-menu{left:2.2%;bottom:6.5%;display:flex;gap:4px}
+#travel-menu button{font-size:14px;padding:9px 12px}
+#ways{bottom:6.5%;right:2.4%;display:flex;gap:8px;align-items:center}
+#ways button{font-size:17px}
+#ways button:last-child{background:linear-gradient(108deg,#182727f5,#445447ee);border-color:#ffda8b;color:#fff2c5}
+#ways kbd{margin-left:4px}
+@media(max-width:900px),(pointer:coarse){
+  #roam #stick{display:grid}
+  #trail-hint,#ways kbd{display:none}
+  .wayfarer{gap:7px;font-size:12px;padding-right:16px}
+  #travel-menu{bottom:2%;left:50%;transform:translateX(-50%)}
+  #travel-menu button{font-size:12px;white-space:nowrap;padding:6px 10px}
+  #ways{bottom:15%;flex-direction:column;align-items:flex-end}
+  #ways button{font-size:14px;padding:10px 12px}
+  #bearing{font-size:13px;padding:6px 15px}
+  #compass{width:76px}
+  #field-tools button{width:32px;height:32px;font-size:16px}
+  #pins .town{font-size:18px}
+  #roam #stick{bottom:15%}
+}
+@media(max-width:580px){
+  #bearing{top:13%}
+  #trail-news{width:95%;font-size:14px}
+  #roam #stick{width:28vw;height:28vw}
+  #ways button{font-size:13px}
+}
+@media(max-height:470px){
+  #field-tools{top:34%;display:flex}
+  #ways{bottom:11%}
+  #compass{width:65px}
+}

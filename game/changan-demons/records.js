@@ -40,5 +40,5 @@ export function records(storage,save,message){
       return '<div class="record"><strong>卷 '+i+'</strong><div>'+(r?summary(r.save)+'<br><time>'+r.date+'</time>':'空白存檔')+'</div>'+
         '<button data-write="'+i+'">'+(r?'覆寫':'存檔')+'</button>'+(r?'<button data-read="'+i+'">讀檔</button>':'')+'</div>';
     }).join('')+
-    '<p class="note">自動與手動存檔只存於此瀏覽器。戰役從已收復的旗陣、已完成的軍令或當波開頭繼續。驛路遇敵可重戰，自由討伐、單場守城與千人斬只保留成長和紀錄。</p>';
+    '<p class="note">自動與手動存檔只存於此瀏覽器。戰役從已收復的旗陣、已完成的軍令或當波開頭繼續。行旅保留位置與坐騎狀態，驛路遇敵可重戰，自由討伐、單場守城與千人斬只保留成長和紀錄。</p>';
 }

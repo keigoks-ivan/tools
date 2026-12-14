@@ -1,24 +1,22 @@
-import { cities, roads, links, other, packs } from './journey.js';
+import { cities, roads, links, other, packs, peace } from './journey.js';
 import { profile, stats } from './growth.js';
 
 function scroll(trip,selected){
-  const {city,won,pending}=trip;
+  const {city,won,pos}=trip;
   const paths=roads.map(([a,b],i)=>{
     const [,x,y]=cities[a],[,u,v]=cities[b],lit=links(city).includes(i);
     const line='M'+x+' '+y+'L'+u+' '+v;
-    const ink=i===selected?'#ffe788':won[i]?'#75dbb7':lit?'#ffa073':'#be9967';
+    const chosen=a===selected||b===selected;
+    const ink=chosen?'#ffe788':won[i]?'#75dbb7':lit?'#ffa073':'#be9967';
     return '<g opacity="'+(lit||won[i]?1:.54)+'"><path d="'+line+'" stroke="#151415" stroke-width="7"/>'+
-      '<path d="'+line+'" stroke="'+ink+'" stroke-width="'+(i===selected?4:2.5)+'" stroke-dasharray="'+(won[i]?'none':'7 5')+'"/>'+
+      '<path d="'+line+'" stroke="'+ink+'" stroke-width="'+(chosen?4:2.5)+'" stroke-dasharray="'+(won[i]?'none':'7 5')+'"/>'+
       (lit&&!won[i]?'<path transform="translate('+(x+u)/2+' '+(y+v)/2+')" d="M0 -10L9 0L0 10L-9 0Z" fill="#ab392a" stroke="#ffd799" stroke-width="2"/>':'')+'</g>';
   }).join('');
   const nodes=Object.entries(cities).map(([id,[name,x,y]])=>{
-    const i=links(city).find(k=>other(city,k)===id);
-    const can=i!==undefined&&pending===null;
-    return '<button class="town '+(city===id?'here':i!==undefined&&i===selected?'chosen':'')+'" style="left:'+x/9+'%;top:'+y/5+'%" '+
-      (can?'data-road="'+i+'"':'disabled')+'><i></i>'+name+'</button>';
+    return '<button class="town '+(city===id?'here':id===selected?'chosen':'')+'" style="left:'+x/9+'%;top:'+y/5+'%" data-city="'+id+'"><i></i>'+name+'</button>';
   }).join('');
-  const [,x,y]=cities[city],dest=pending===null?null:cities[other(city,pending)];
-  const dx=dest?(dest[1]-x)/2:0,dy=dest?(dest[2]-y)/2:0;
+  const [,x,y]=cities[city];
+  const dx=pos?pos.x*2+400-x:0,dy=pos?pos.z*2+244-y:0;
   let hills='';
   for(const [cx,cy,w,h,count] of [[165,238,146,50,25],[264,315,108,47,20],[441,307,125,34,15],[466,125,29,83,11],[643,130,49,88,13],[442,423,75,54,12],[65,404,140,77,22],[310,50,107,48,15],[695,409,96,45,10]]){
     for(let j=0;j<count;j++){
@@ -49,24 +47,29 @@ function scroll(trip,selected){
   </svg>${nodes}</div>`;
 }
 
-export function travelScreen(save,choice){
-  const t=save.trip,{city,pending,won}=t,adjacent=links(city);
-  const i=pending??(adjacent.includes(choice)?choice:adjacent.find(j=>!won[j])??adjacent[0]);
-  const [,,road,boss,rank]=roads[i],p=profile(save),next=cities[other(city,i)][0];
-  const ready=pending!==null;
+export function travelScreen(save,selected){
+  const t=save.trip,p=profile(save);
+  const id=selected||t.target||t.city,name=cities[id][0],known=t.visited.includes(id);
+  const around=links(id);
   return `<div class="voyage">
-    ${scroll(t,i)}
-    <aside><small>${ready?'途中遇襲':'行旅擇道'}　／　${won.filter(Boolean).length} 道已通</small>
-    <h3>${cities[city][0]}  〉 ${next}</h3>
-    <div class="route-title">${road}　建議 Lv.${rank}</div>
-    <p>${ready?packs[t.pack]+'！擊破'+boss+'，抵達'+next+'。':won[i]?'此路已通，途中仍可能遭遇伏兵。':'前路有妖。擊破'+boss+'，開通此路。'}<br>討伐獎勵　經驗 +${50+rank*25}</p>
-    <button class="gold" data-trip="${ready?'fight':i}">${ready?'迎戰':'啟程'}</button>
-    ${ready?'<button data-trip="back">撤回'+cities[city][0]+'</button>':'<button data-trip="patrol">主動討伐</button>'}
-    <div class="exits">${ready?'':adjacent.map(j=>'<button data-road="'+j+'" aria-pressed="'+(j===i)+'">'+cities[other(city,j)][0]+' '+(won[j]?'✓':'')+'</button>').join('')}</div>
+    ${scroll(t,id)}
+    <aside><small>驛站　${t.visited.length} / 8　・　古寺　${t.shrines.length} / 3</small>
+    <h3>${name}　${known?'已抵達':'未探訪'}</h3>
+    <div class="route-title">太平 ${peace(t,id)}%　／　妖氣 ${100-peace(t,id)}%</div>
+    <p>${around.map(i=>roads[i][2]+'　'+(t.won[i]?'已平定':'Lv.'+roads[i][4])).join('<br>')}</p>
+    ${known?'<button class="gold" data-jump="'+id+'">快速旅行</button>':''}
+    <button data-track="${id}">指引方向</button>
+    <div class="exits">${Object.entries(cities).map(([key,[label]])=>'<button data-city="'+key+'" aria-pressed="'+(key===id)+'">'+label+(t.visited.includes(key)?' ✓':'')+'</button>').join('')}</div>
     </aside></div>
     <div class="itinerary"><b>${p.name}</b>　${stats(p)}</div>
-    <div class="choices">${city==='luoyang'&&!ready?'<button class="gold" data-link="east">東都大戰　Lv.12</button>':''}<button data-link="volumes">天下紀事</button><button data-link="records">存檔／讀檔</button><button data-link="heroes">換將與招式</button>
-    ${city==='changan'&&!ready?'<button data-brief="'+Math.min(6,save.story)+'">長安七戰</button>':''}
+    <div class="choices"><button data-link="journey">返回行旅</button><button data-link="volumes">天下紀事</button><button data-link="records">存檔／讀檔</button><button data-link="heroes">換將與招式</button>
     <button data-link="places">自由討伐</button><button data-link="home">回封面</button></div>
-    <div class="legend">點選相鄰城鎮啟程　◆ 未通驛路　／　長安、洛陽開放城戰，其餘為驛站　／　唐代行旅示意，地形與距離經過縮編</div>`;
+    <div class="legend">選城設定方向，親自抵達後可快速旅行。每區首次太平 100% 獎勵 200 經驗。長安、洛陽開放城戰，其餘為驛站。地形與距離經過縮編。</div>`;
+}
+
+export function encounterScreen(t){
+  const i=t.pending,[a,b,name,boss,rank]=roads[i];
+  return `<small>${cities[a][0]}　／　${cities[b][0]}　・　${name}</small>
+    <h2>${boss}</h2><p>${packs[t.pack]}　建議 Lv.${rank}<br>擊退伏兵與首領，可得額外經驗 ${50+rank*25}。勝利後${t.field?'回到此處繼續行旅。':'抵達'+cities[other(t.city,i)][0]+'。'}</p>
+    <button class="gold" data-trip="fight">迎戰</button><button data-trip="back">${t.field?'繞行':'撤回驛站'}</button>`;
 }

@@ -1,5 +1,5 @@
 import { Battle, distance, point } from './director.js';
-import { roads, packs, arrive } from './journey.js';
+import { roads, packs, arrive, peace } from './journey.js';
 import { earn } from './growth.js';
 
 export function roadside(trip){
@@ -15,6 +15,7 @@ export class Ambush extends Battle {
   constructor(region,world,save,small){
     super(region,world,save,small);
     this.road=true;
+    this.field=save.trip.field;
     this.index=save.trip.pending;
     this.maxAttackersOverride=region.rank<3?2:region.rank<6?3:4;
     this.arriving=false;
@@ -63,8 +64,10 @@ export class Ambush extends Battle {
     // Resolve the road reward separately from city seals and chapter unlocks.
     if(this.boss.hp===0){
       this.done=true;this.state='won';this.boss=null;
-      arrive(this.save.trip,this.index);
-      earn(this,50+this.area.rank*25);
+      const t=this.save.trip,first=!t.won[this.index];
+      arrive(t,this.index);
+      this.blessing=first?roads[this.index].slice(0,2).filter(id=>peace(t,id)===100).length*200:0;
+      earn(this,50+this.area.rank*25+this.blessing);
       this._emit('cleared',{});
       this._emit('save',{});
     }else this.hazardsStep(at);

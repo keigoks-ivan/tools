@@ -8,8 +8,8 @@
 <meta name="description" content="長安市井突生異象，四名鎮妖使奔走於唐代長安六境。騎馬穿街、奪旗破陣，迎戰六位妖王，或在丹鳳門抵禦三波妖潮、挑戰千人斬。">
 <link rel="stylesheet" href="./style.css?v=10">
 <link rel="stylesheet" href="./campaign.css?v=2">
-<link rel="stylesheet" href="./journey.css?v=1">
-<script type="importmap">{"imports":{"three":"../lib/three.module.js","three/addons/":"../lib/addons/","./scenery.js":"./scenery.js?v=7","./camera.js":"./camera.js?v=2","./district-art.js":"./district-art.js?v=2","./atmosphere.js":"./atmosphere.js?v=2","./breeze.js":"./breeze.js?v=2","./regions.js":"./regions.js?v=8","./director.js":"./director.js?v=9","./demons.js":"./demons.js?v=3","./actors.js":"./actors.js?v=7","./fx.js":"./fx.js?v=9","./hud.js":"./hud.js?v=10","./siege.js":"./siege.js?v=3","./campaign.js":"./campaign.js?v=2","./briefing.js":"./briefing.js?v=3","./sculpt.js":"./sculpt.js?v=5","./bestiary.js":"./bestiary.js?v=5"}}</script>
+<link rel="stylesheet" href="./journey.css?v=2">
+<script type="importmap">{"imports":{"./journey.js":"./journey.js?v=2","./travel-screen.js":"./travel-screen.js?v=2","./growth.js":"./growth.js?v=2","./records.js":"./records.js?v=2","three":"../lib/three.module.js","three/addons/":"../lib/addons/","./scenery.js":"./scenery.js?v=7","./camera.js":"./camera.js?v=2","./district-art.js":"./district-art.js?v=2","./atmosphere.js":"./atmosphere.js?v=2","./breeze.js":"./breeze.js?v=2","./regions.js":"./regions.js?v=8","./director.js":"./director.js?v=9","./demons.js":"./demons.js?v=3","./actors.js":"./actors.js?v=7","./fx.js":"./fx.js?v=9","./hud.js":"./hud.js?v=10","./siege.js":"./siege.js?v=3","./campaign.js":"./campaign.js?v=2","./briefing.js":"./briefing.js?v=3","./sculpt.js":"./sculpt.js?v=5","./bestiary.js":"./bestiary.js?v=5"}}</script>
 </head>
 <body>
 <canvas id="field"></canvas>
@@ -69,6 +69,17 @@
   </div>
 </section>
 <div id="honour" hidden><canvas width="1400" height="420" role="img"></canvas></div>
+<section id="roam" hidden aria-label="大唐行旅">
+  <div id="pins"></div>
+  <div class="wayfarer"><i id="traveller-face"></i><div><b id="wanderer"></b><div id="province"></div></div></div>
+  <button id="bearing" data-world="aim"></button>
+  <button id="atlas-button" data-menu="atlas" aria-label="大唐輿圖與快速旅行"><canvas id="compass" width="240" height="240"></canvas><span>輿圖　M</span></button>
+  <div id="trail-news" role="status"></div>
+  <div id="field-tools"><button data-world="in" aria-label="放大">＋</button><button data-world="out" aria-label="縮小">−</button></div>
+  <div id="travel-menu"><button data-menu="heroes">換將</button><button data-menu="records">存檔</button><button data-menu="volumes">紀事</button><button data-menu="atlas">選單</button></div>
+  <div id="ways"><button data-world="ride"><span id="saddle">騎馬</span> <kbd>R</kbd></button><button data-world="interact"><span id="interact"></span> <kbd>F</kbd></button></div>
+  <div id="trail-hint">WASD 移動　拖曳轉向　滾輪遠近　C 看向目標　靠近城鎮或妖軍按 F</div>
+</section>
 <section id="menu" hidden>
   <div class="panel">
     <button id="close" aria-label="關閉">×</button>
@@ -77,6 +88,6 @@
   </div>
 </section>
 <section id="wait" hidden><div><h2 id="loading"></h2><p id="lore"></p><div class="loading"></div></div></section>
-<script type="module" src="./main.js?v=13"></script>
+<script type="module" src="./main.js?v=14"></script>
 </body>
 </html>
