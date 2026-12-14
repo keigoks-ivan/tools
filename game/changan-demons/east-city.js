@@ -33,10 +33,7 @@ function build(s){
   ground(145,236);ground(-120,186);
   river(s,false);
   s.canWalk=(x,z)=>Math.abs(z)>=bank||Math.abs(x)<8.8;
-  for(let i=-13;i<=13;i++){
-    for(let j=-4;j<=4;j++)box(j*2,-.28,i*2,1.995,.56,1.99,i%2?0xb7afa4:0xc6bbab,mats.stone);
-    if(i%3===0)box(0,-1.3,i*2,19,1.7,1.2,0x807569,mats.stone);
-  }
+  stoneDeck(s);
   for(const side of [-1,1]){
     box(0,-1,side*27.4,256,1.98,.8,0x948576,mats.stone);
     for(let k=-13;k<=13;k++){
@@ -95,6 +92,38 @@ function build(s){
   s.ticks.push(swifts(root,s.wind,0,18,4,1.7),swifts(root,s.wind,4,15,120,1.12));
 }
 
+// One continuous deck lets the joints, damp edges and two worn tracks
+// cross the supporting piers without a visible texture reset at each span.
+function stoneDeck(s){
+  const surface=s.mats.stone.clone();
+  surface.color.setHex(0xd0baa0);
+  const stone=s.mats.stone.map.clone();
+  stone.repeat.set(8,24);stone.anisotropy=6;
+  surface.map=surface.bumpMap=stone;surface.bumpScale=.032;
+  surface.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+      #include <map_fragment>
+      vec2 deck=(vMapUv-vec2(4.,12.))*2.25;
+      float row=floor(deck.y/.75);
+      vec2 cell=vec2(deck.x/1.8+.5*mod(row,2.),deck.y/.75);
+      float seed=fract(sin(dot(floor(cell),vec2(53.79,17.31)))*5327.2);
+      float grain=texture2D(map,deck*.26+seed*.16).r;
+      vec2 bevel=(.5-abs(fract(cell)-.5))*vec2(1.8,.75);
+      float joint=min(bevel.x,bevel.y);
+      float aa=max(fwidth(deck.x),fwidth(deck.y));
+      float grout=1.-smoothstep(.004,.016+aa*.4,joint);
+      float rail=smoothstep(6.8,9.,abs(deck.x)+grain*.17);
+      float wear=1.-smoothstep(.065,.29,abs(abs(abs(deck.x)-3.7)-1.03)+.047*sin(deck.y)+grain*.05);
+      diffuseColor.rgb*=.83+seed*.22+grain*.15;
+      diffuseColor.rgb*=1.-.38*rail-.13*wear-.47*grout*min(1.,.057/max(.001,aa));
+      diffuseColor.rgb+=vec3(.048,.036,.021)*smoothstep(.013,.023,joint)*(1.-smoothstep(.023,.05,joint));
+    `);
+  };
+  s.item(new T.PlaneGeometry(18,54).rotateX(-Math.PI/2),surface,0,0,0).castShadow=false;
+  s.box(0,-.3,0,18,.595,54,0x968775,s.mats.stone);
+  for(let i=-4;i<=4;i++)s.box(0,-1.3,i*6,19,1.7,1.2,0x807569,s.mats.stone);
+}
+
 // Canal-side tile edges, timber fretwork and the shadows of the lamp bases.
 function causeway(s,trees){
   const {mats,box}=s,rng=random(88),leaves=[],spills=[];
@@ -103,11 +132,17 @@ function causeway(s,trees){
       const z=k*2;
       box(d*9,1.16,z,.41,.12,.41,0xb7a18c,mats.stone);
       box(d*9,.13,z,.52,.26,.52,0x998777,mats.stone);
-      if(k%4)box(d*9,1.31,z,.29,.23,.29,0xb88a50,s.metal,Math.PI/4);
+      if(k%4){
+        box(d*9,1.31,z,.27,.16,.27,0x9c7443,s.metal,Math.PI/4);
+        s.oval(d*9,1.44,z,.108,.165,.108,0xc79b58,s.metal);
+      }
       if(k===13)continue;
       box(d*9,.98,z+1,.25,.036,1.85,0xdda251,s.metal);
-      for(const a of [-.67,0,.67])box(d*9,.68,z+1+a,.1,.52,.081,0x843725);
-      box(d*8.33,.008,z+1,.09,.018,1.99,0x6f523a);
+      for(const a of [-.67,.67])box(d*9,.68,z+1+a,.1,.52,.081,0x843725);
+      box(d*9,.68,z+1,.106,.353,.353,0x963d21,mats.wood,0,Math.PI/4);
+      box(d*8.94,.68,z+1,.034,.195,.195,0xe0af60,s.metal,0,Math.PI/4);
+      for(const v of [-.42,.42])box(d*9,.68,z+1+v,.088,.066,.53,0x8b3522);
+      box(d*8.43,.038,z+1,.32,.08,1.99,0x8d7861,mats.stone);
     }
     for(let z=-109;z<184;z+=11){
       if(Math.abs(z)<33||z%2===0)continue;

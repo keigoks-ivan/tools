@@ -22,7 +22,8 @@ python3 -m http.server 8768 --bind 127.0.0.1 --directory game
 | 入口 | 內容 |
 | --- | --- |
 | index.html、main.js、journey.css、souls.css | 封面、大地圖、選單、場景生命週期、存讀檔按鈕及 HUD。enter 選擇戰鬥類別，event 接收遊戲事件。 |
-| journey.js、travel-screen.js、chronicle.js | 八站十一條雙向路，二維輿圖用於指路與快速旅行。天下紀事列九個故事節點，含兩次長安。 |
+| controls.js、style.css | 戰場與行旅共用觸控。畫布、搖桿和 data-do 以 Pointer Events 收輸入，攔截瀏覽器的原生連點手勢。選單與行旅按鈕靠 click，須保留捲動和點擊。 |
+| journey.js、travel-screen.js、chronicle.js | 八站十一條雙向路，二維輿圖用於指路與快速旅行。townMark 的城樓剪影對應 landscape.js 的微縮城池。天下紀事列九個故事節點，含兩次長安。 |
 | land.js、land.test.mjs | 城門、驛路、山寺、地形碰撞與路口指引。地表使用輿圖座標減去長安的 (400,244) 再除以二。城門是互動點，forts 是後方的建築中心。 |
 | landscape.js、roaming.js | Three.js 微縮山河、橋面、城牆、植被、角色、敵軍、鏡頭、雷達與鍵鼠觸控。與戰鬥共用 renderer 和 team，切回行旅時用 team.enter 重設。 |
 | regions.js、records.js | 舊檔讀入、型別驗證、三卷手動存檔與長安戰役檢查點。 |
@@ -68,6 +69,7 @@ WASD 或左側搖桿自由移動，R 騎乘，拖曳或方向鍵調整視角，�
 自動存檔使用同一來源的 localStorage 鍵 `changan-demons-v1`。手動三卷使用同鍵後加 `-slot-1` 到 `-slot-3`，內容為日期與完整存檔快照。讀卷確認後取代自動檔並直接接續。新的旅程用獨立物件 fresh，確認人選時才以 `-slot-previous` 備份舊進度。started 表示已選人，onRoad 記錄最近是否在行旅，避免行旅存檔誤回之前的戰役。舊檔用 hasProgress 辨認。正式站和 localhost 不共用存檔。
 
 - 保留原有 story、hero、outfits、cleared、relics、secret、kills、siegeBest、rushTime、reinforcement 及鏡頭選項。
+- 手機橫直向都要檢查連按攻擊、重擊和點地面，推著搖桿同時出招，放開後搖桿應歸位。從大地圖按 ＋／− 只改變行旅鏡頭，前後檢查 visualViewport.scale 維持 1。打開輿圖後測試切換目的地與面板捲動。
 - 新旅程由 openingTrip() 建立，trip.seal 從 approach（城外驛道）到 capital（抵達城門），通關第七戰才清除並指向洛陽。舊檔無 seal，不追加限制。測試開局步行、城外快速旅行限制、進城、讀檔與第七戰通關。切換新旅程時保留 trip 物件參考，既有大地圖會重用它。
 - xp 以四名武將 id 為鍵。trip 的 city 是最後到訪的城鎮。pos 是行旅中的平面位置，mounted、target、visited、shrines 保存坐騎狀態、目的地、驛站和山寺。won、pending 使用 roads 的穩定索引，新增道路時附在尾端。pack 記下敵軍編制，field 區分新世界遭遇與舊版途中遇襲。舊存檔依已完成道路的兩端補登驛站。
 - checkpoint 是長安戰役的旗陣、軍令順序和支援選擇，或守城波次與波初耐久。east、north、hexi 各有 step、support、wins。洛陽 0–9、太原與涼州 0–8，軍令獨立保留，勝利歸零 step。自由戰只保留成長和紀錄，重入驛路從當場開頭再打。行旅位置可保存，戰場內不保存單幀位置、生命、敵軍或倒數時間。

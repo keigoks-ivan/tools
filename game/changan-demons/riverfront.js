@@ -36,7 +36,25 @@ export function innerCourt(s,gate,far,scale){
       for(const y of [4.1,5.49])box(x,y,front,.92,.14,.92,0x5f3320);
       for(const k of sides)box(x+k*.34,4.79,front+.36,.045,1.32,.04,0x864425);
     }
-    box(d*5.38*scale,7.32,front,4.6*scale,.39,.77,0x812d1b);
+    const centre=d*5.38*scale;
+    box(centre,7.32,front,4.6*scale,.39,.77,0x812d1b);
+    // Inset panels beneath the lintel. Keep the passage itself open.
+    for(const y of [1.47,6.92,7.59])box(centre,y,front+.11,4.31*scale,.081,.62,0xbe9159,s.metal);
+    for(const sign of sides){
+      const x=centre+sign*3.21;
+      box(x,4.16,front-.48,2.12,4.84,.24,0x522c29);
+      for(let j=-3;j<=3;j++)box(x+j*.29,4.18,front-.31,.092,4.71,.13,0x9c4226);
+      for(const y of [1.82,2.35,5.86,6.45])box(x,y,front-.26,2.19,.14,.22,0xac492a);
+    }
+    for(let k=-4;k<=4;k++){
+      const x=centre+k*1.08;
+      box(x,7.32,front+.394,.19,.19,.043,0xe2b873,s.metal,0,0,PI/4);
+    }
+    for(let j=-2;j<=2;j++){
+      const x=centre+j*1.91;
+      box(x,.67,front-.11,1.88,1.34,.87,0xa28a73,mats.stone);
+      box(x,1.31,front-.07,1.905,.16,.98,0xc6af8e,mats.stone);
+    }
   }
 }
 
