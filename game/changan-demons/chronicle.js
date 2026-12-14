@@ -26,10 +26,10 @@ export function chronicle(save){
       '</div><p class="note">平定七戰，重開五道驛路。</p><button class="gold" data-link="close">返回</button>';
   }
   return '<p>天下卷　／　失名之人</p><div class="volume-list">'+volumes.map(([city,title,level,boss,story],i)=>{
-    const status=i===0?'七戰 '+save.story+' / 7':i===1?save.east.wins?'已平定':'軍令 '+save.east.step+' / 9':'大關籌備中';
-    return `<details ${i===(save.story<7?0:save.east.wins?2:1)?'open':''}>
+    const status=i===0?'七戰 '+save.story+' / 7':i===2?save.north.wins?'已平定':'軍令 '+save.north.step+' / 8':i===1?save.east.wins?'已平定':'軍令 '+save.east.step+' / 9':'大關籌備中';
+    return `<details ${i===(save.story<7?0:save.north.wins?3:save.east.wins?2:1)?'open':''}>
       <summary><b>${city}　${title}</b>　Lv.${level}　<span>${status}</span></summary>
       <p>${story}</p><div>守關敵將　${boss}</div>
     </details>`;
-  }).join('')+'</div><p class="note">長安七戰與洛陽大戰已開放，後續卷目為故事預告。</p><button class="gold" data-link="journey">回到行旅圖</button>';
+  }).join('')+'</div><p class="note">長安、洛陽與太原三卷已開放，後續卷目為故事預告。</p><button class="gold" data-link="journey">回到行旅圖</button>';
 }

@@ -125,6 +125,11 @@ export function effects(small){
       const m=warnings[count]??=mesh(ring,flat(color));
       m.visible=true;m.position.set(x,y+.09,z);m.scale.setScalar(r);m.material.color.setHex(color);count++;
     }
+    for(const q of a.echoes||[]){
+      const c=q.sign==='東'?0xffc15c:0x74e8ff;
+      warn(q.x,w.floor(q.x,q.z),q.z,4,c);
+      warn(q.x,w.floor(q.x,q.z),q.z,3.5+.25*Math.sin(t*5),c);
+    }
     for(const e of a.wards||[]){
       const q=point(e);
       warn(q.x,q.y,q.z,1.45,0xffcd4e);

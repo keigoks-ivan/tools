@@ -40,7 +40,7 @@ export async function scenery(region,renderer,small){
   let world;
   if(region.id==='market')world=market??=west(mats,renderer,small);
   else{
-    const site=region.capital?(await import('./east-city.js')).site:region.land?(await import('./frontier.js')).frontier(region):(await import('../changan/'+id+'.js')).site;
+    const site=id==='taiyuan'?(await import('./jin-city.js')).site:region.capital?(await import('./east-city.js')).site:region.land?(await import('./frontier.js')).frontier(region):(await import('../changan/'+id+'.js')).site;
     let stage;
     world=buildSite({...site,build(s){
       stage=s;site.build(s);

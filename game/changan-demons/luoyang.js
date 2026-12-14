@@ -3,7 +3,7 @@ import { advance, destination, operation } from './operations.js';
 import { earn, profile, stats } from './growth.js';
 
 export const capital={
-  id:'luoyang',capital:true,rank:12,land:'luoyang',music:'hanyuan',name:'東都洛陽',boss:'斷籍侯',color:0xffb548,hazard:'天罰',
+  id:'luoyang',capital:true,rank:12,land:'luoyang',music:'luoyang',name:'東都洛陽',boss:'斷籍侯',color:0xffb548,hazard:'天罰',
   start:[0,183],flags:[[0,140]],throne:[0,-106],count:0,
   incident:'東都卷　洛水雙簿　／　按 R 騎馬',tale:'從定鼎門北上，沿天街渡洛水，取回端門前的軍糧簿。'
 };
@@ -145,6 +145,7 @@ export class Luoyang extends Battle {
     if(this.boss.hp===0){
       this.done=true;this.state='won';this.boss=null;
       this.save.east={wins:this.save.east.wins+1,step:0,support:null};
+      this.save.trip.target='taiyuan';
       earn(this,1200);
       this._emit('cleared',{});this._emit('save',{});
     }else this.hazardsStep(at);

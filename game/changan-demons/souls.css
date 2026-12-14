@@ -79,3 +79,23 @@
  .choose h2,.choose #choice{margin:1vh 0}
  .choose .gold{padding:8px 20px}
 }
+
+/* Provincial campaign orders */
+#menu[data-screen=east]{--portrait-land:url(views/luoyang.jpg)}
+#menu[data-screen=north]{--portrait-land:url(views/taiyuan.jpg)}
+#menu:is([data-screen=north],[data-screen=east]) .panel{
+  width:min(96vw,1540px);max-height:96dvh;padding:3vh 4vw 4vh;
+  background:linear-gradient(90deg,#030b15ed,#08101bd4 36%,#0a132316 78%),linear-gradient(#0408138f,transparent 24%,#04081386),var(--portrait-land) 64% center/cover;
+  box-shadow:0 15px 80px #050910bd;text-shadow:0 2px 5px #000}
+#menu:is([data-screen=north],[data-screen=east]) #tabs{background:linear-gradient(90deg,transparent,#050c19c2,transparent)}
+#menu:is([data-screen=north],[data-screen=east]) #eyebrow{display:none}
+#menu:is([data-screen=north],[data-screen=east]) #heading{color:#f5cf91;font-size:clamp(18px,2vw,36px);margin:.9em 0 .3em;letter-spacing:.3em}
+#menu:is([data-screen=north],[data-screen=east]) #content{width:min(53%,640px);line-height:1.7;font-size:clamp(14px,1.3vw,21px)}
+#menu:is([data-screen=north],[data-screen=east]) #content h2{font-size:clamp(42px,5vw,84px);margin:.12em 0;line-height:1.25;letter-spacing:.14em}
+#menu:is([data-screen=north],[data-screen=east]) #content p{margin:.65em 0}
+#menu:is([data-screen=north],[data-screen=east]) #content .note:last-child{font-size:12px;opacity:.85}
+@media(max-aspect-ratio:1/1){
+ #menu:is([data-screen=north],[data-screen=east]) .panel{background:linear-gradient(transparent 7%,#08101a44 18%,#09111af5 40%,#050b12),var(--portrait-land) 87% top/auto 46% no-repeat,#08101a;padding-top:2vh}
+ #menu:is([data-screen=north],[data-screen=east]) #content{width:100%}
+ #menu:is([data-screen=north],[data-screen=east]) #heading{margin-top:18vh}
+}

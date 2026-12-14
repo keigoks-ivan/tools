@@ -97,8 +97,26 @@ export function atmosphere(world,mats,id){
   // Preserve the colour of each site's daylight as clouds pass. Only the
   // night watch uses firelight, with rain still visible around the gates.
   const power=night?1.58:sun.intensity;
-  const wet=night?.76:id==='daming'?.42:id==='market'?.19:.09;
+  const wet=night?.76:id==='luoyang'?.63:id==='daming'?.42:id==='market'?.19:.09;
   earth(scene,mats,wet,night);
+  if(id==='taiyuan'){
+    const soil=scene.children.flatMap(o=>o.children).find(o=>o.material?.map?.source===mats.dust.map.source)?.material;
+    if(soil){
+      const surface=soil.onBeforeCompile;
+      soil.customProgramCacheKey=()=> 'jin-ground';
+      soil.onBeforeCompile=shader=>{
+        surface(shader);
+        shader.fragmentShader=shader.fragmentShader.replace('float film=wetness*wet;',`
+          float tracks=abs(abs(street.x+.135*sin(street.y*.33)+.11*grit)-1.23);
+          float groove=1.-smoothstep(.04,.16,tracks);
+          float film=wetness*.51;
+          float edge=smoothstep(4.,9.,abs(street.x)+grit*6.);
+          diffuseColor.rgb*=mix(vec3(1.24,1.17,1.05),vec3(.57,.64,.46),edge*.72);
+          diffuseColor.rgb*=.77+texture2D(map,street*.87).b*.76-groove*.34;
+        `);
+      };
+    }
+  }
   world.cycle=t=>{
     sun.intensity=power*(.965+.055*Math.cos(.11*t)+.024*Math.sin(.23*t));
   };

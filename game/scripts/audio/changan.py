@@ -172,6 +172,18 @@ scores = {
       '3--5 6-8- --65|3--- --21 3---|2--- 5-6- 5-2-|1--- ---- ....',
       '6--- --8- 9-a-|8--- .65- 3---|6--5 3-2- 1-3-|5--- --.. 3-5-|'
       '6--- 9--- 8-6-|5-3- 2--3 5---|6--5 3-2- 3---|1--- ---- ..12'),
+    'luoyang': ('洛水行燈',60,M,105,'flute violin horn soar',
+      'd... .x.. t..d ..x.','1.53 .58. 3.85 .53.',
+      '5--- --32 3-5- 8---|7--- 5--- --.2 3-5-|6--- --8- 9-8- 6-5-|3--- ---- .... 2-3-|'
+      '4--6 8--- .96- 5-4-|3-5- --8- 5--- 3---|2--- 4-6- 5-3- --2-|1--- ---- .... 3-5-',
+      '6--- 8-9- a--- .98-|6--5 4--- 6-8- ----|5--3 5-8- 9--- 8-5-|3--- --.. 5--- 2-3-|'
+      '4--- .68- 9--- 8-6-|5--3 2--- 3-5- 6-8-|9--- 8-6- 5--3 2---|1--- ---- --.. 3-2-'),
+    'taiyuan': ('汾上三鼓',62,m,129,'cello horn viola soar',
+      'D..D ..D. t.dt .xt.','1..5 ..1. 3.15 .851',
+      '1--1 --1- 5--- 3-4-|5--- 3--1 ---- .34-|7--7 --5- 4-5- 7---|8--- ---- 5-3- 1---|'
+      '4--4 --4- 8--- 7-5-|3--- 5-3- 1--- .12-|2-2- 5--4 2--- 3-2-|1--- ---- ..5- 3-1-',
+      '3--5 --8- a--- 8-5-|4--- 7-5- 4--3 2---|1--3 --5- 8--- 9-a-|9--- 7-5- 4--- ..5-|'
+      '8--8 --a- 9-8- 5---|7--7 --9- 8-7- 4---|5--- 4-3- 2--2 --5-|1--- ---- .1-1 --..'),
     'daming': ('丹鳳鳴關',57,m,116,'horn cello violin soar',
       'D.t. d..D .xt. d.t.','1.1. .51. 8.5. 3.5.',
       '1--- 1-5- 4-35 1---|..1- 3--4 5--- --..|7--7 4-5- 7--- 9---|8--- 5--- 3--- ....|'
@@ -223,6 +235,14 @@ changes = {
         'Cmaj7 Dm9 Fadd9 C/E Am7 Em7 Fadd9>G7 C6',
         'Fmaj7 C/E Dm9 Am7 Fadd9 Em7 Dm7>G Cadd9',
         'C6 G/B Am7 C/G Fmaj7 C/E G7sus4>G7 Cadd9'),
+    'luoyang': (
+        'Cadd9 G/B Am7 Em7 Fmaj7 C/E Dm7>G7 C6',
+        'Am7 Fmaj7 C/G C/E Dm9 Em7 G7sus4>G7 Cadd9',
+        'C6 G Am7 Em7/G Fadd9 C/G Dm7>G7 Cadd9'),
+    'taiyuan': (
+        'Dm Dm/F Cadd9 Dm Gm7 Bbmaj7 A7sus4>A7 Dm',
+        'Bbmaj7 Cadd9 Dm9 Am7 F/A Cadd9 Gm7>A7 Dm',
+        'Dm9 F/A Cadd9 Dm Gm9 Bbmaj7 A7sus4>A7 Dmadd9'),
     'daming': (
         'Dm Dm/F Cadd9 Dm Bbmaj7 F/A Am7>A7 Dm',
         'F C/E Dm Am7 Dm/A Cadd9 Gm7>A7 Dm',
@@ -314,8 +334,8 @@ def compose(key):
     bar = beat*steps
     bus = Hall(bar*bars,742+base+bpm)
     quiet = key in ('title','pingkang','qujiang')
-    martial = key in ('daming','siege','thousand')
-    grand = key in ('title','hanyuan','siege','daming','thousand')
+    martial = key in ('taiyuan','daming','siege','thousand')
+    grand = key in ('luoyang','taiyuan','title','hanyuan','siege','daming','thousand')
     for row in changes[key]:
         assert len(row.split())==8 and all(token in parts for token in row.replace('>', ' ').split()), key
     for phrase in (a,b):

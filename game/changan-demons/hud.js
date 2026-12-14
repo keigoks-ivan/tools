@@ -36,6 +36,7 @@ export function display($){
     dot({x:p.x,z:p.z-500},'#fff6dc',14,'北');
     for(const e of a.enemies)dot(point(e),e.role==='boss'?'#fc85ff':'#ff6751',e.role==='boss'?14:5,e.role==='boss'?'王':'');
     for(const f of a.posts)dot(f,f.alert?'#ff694a':f.taken?'#80f1e3':'#ffdb82',13,f.label[0]);
+    for(const q of a.echoes||[])dot(q,q.sign==='東'?'#ffc15c':'#74e8ff',17,q.sign);
     for(const e of a.wards||[])dot(point(e),'#ffe276',16,'印');
     if(a.relic)dot(a.relic,'#ffe8bb',13,'月');
     if(a.mission){
@@ -83,6 +84,7 @@ export function display($){
       set('task',a.done?'城門守住了':a.nextWave?'下一波　'+Math.ceil(a.nextWave-a.time)+' 秒':'第 '+a.waveIndex+' / '+a.waveCount+' 波　妖兵 '+a.enemies.length);
     }else if(a.road)set('task','伏擊 '+a.round+' / '+a.rounds+'　餘 '+a.enemies.length);
     else if(a.mission)set('task',assignment(a));
+    else if(a.command)set('task',a.command);
     else if(a.area.capital)set('task',a.done?'東都已復':a.wards.length?'先破掌印使 × '+a.wards.length:a.boss?'斷籍侯　第 '+(a.phase+1)+' 勢':'前往端門');
     else set('task',a.arriving?'靠近旗陣或出招迎敵':a.done?(a.chapter?'妖王伏誅':'已鎮守　自由討伐'):a.chapter&&a.posts.every(f=>f.taken)?'討伐'+a.area.boss:'奪旗 '+a.posts.filter(f=>f.taken).length+' / 2　妖兵 '+a.enemies.length);
     set('hits',a.streak>1?a.streak:'');set('combo',a.streak>1?'連擊':'');

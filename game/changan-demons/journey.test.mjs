@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { Battle } from './director.js';
 import { regions, readSave } from './regions.js';
 import { Ambush, roadside } from './ambush.js';
+import { Taiyuan } from './taiyuan.js';
 import { Luoyang } from './luoyang.js';
 import { links, depart, other, roads, cities } from './journey.js';
 import { chapters, restore, startChapter } from './campaign.js';
@@ -144,7 +145,47 @@ test('Luoyang resumes each order, protects both seals and awards a single victor
   }
   wipe(b);b.step(.1,{});
   assert.equal(b.save.east.wins,1);assert.equal(b.save.east.step,0);
+  assert.equal(decode(b.save).trip.target,'taiyuan');
   assert.equal(b.state,'won');assert.equal(b.save.story,0);
+});
+
+test('Jinyang saves either opening, makes both echoes mandatory, then points west',()=>{
+  for(const support of ['hold','hunt']){
+    let b=new Taiyuan(world,readSave(),true);
+    for(let i=0;i<8;i++){
+      travel(b,!i&&support==='hunt'?b.alternate:b.mission);
+      for(let n=0;n<1100&&b.orderIndex===i;n++)wipe(b);
+      assert.equal(b.orderIndex,i+1);
+      b=new Taiyuan(world,decode(b.save),true);
+      assert.equal(b.orderIndex,i+1);
+      assert.equal(b.support,support);
+    }
+    travel(b,b.throne);
+    const signs=[];
+    for(const hp of [640,320]){
+      wipe(b);
+      assert.equal(b.boss.hp,hp);
+      assert.equal(b.echoes.length,2);
+      b._damageEnemy(b.boss,99999,'heavy');
+      assert.equal(b.boss.hp,hp);
+      const real=b.echoes.find(q=>q.name==='石頭');
+      signs.push(real.sign);
+      travel(b,b.throne);
+      travel(b,b.echoes.find(q=>q!==real));
+      assert.equal(b.echoes.length,1);
+      assert.ok(b.enemies.length>1);
+      travel(b,real);
+      assert.equal(b.echoes.length,0);
+    }
+    assert.notEqual(...signs);
+    wipe(b);b.step(.1,{});
+    assert.equal(b.state,'won');
+    assert.deepEqual(decode(b.save).north,{wins:1,support:null,step:0});
+    assert.equal(b.save.trip.target,'liangzhou');
+  }
+  for(const north of [{step:9,support:'hunt'},{step:2,support:'bad'},{}]){
+    assert.deepEqual(decode({north}).north,{wins:0,support:null,step:0});
+  }
 });
 
 test('later armies press faster and out-levelled heroes hit less without scaling old roads up',()=>{

@@ -84,5 +84,21 @@ export const score = {
     "loopStart": 0.5,
     "loopEnd": 63.6578912,
     "hash": "3a58b5c2b7"
+  },
+  "luoyang": {
+    "file": "./score/luoyang.mp3",
+    "loop": true,
+    "title": "洛水行燈",
+    "loopStart": 0.5,
+    "loopEnd": 73.6428571,
+    "hash": "df3ff9d34c"
+  },
+  "taiyuan": {
+    "file": "./score/taiyuan.mp3",
+    "loop": true,
+    "title": "汾上三鼓",
+    "loopStart": 0.5,
+    "loopEnd": 60.0348753,
+    "hash": "bdc7c36239"
   }
 };

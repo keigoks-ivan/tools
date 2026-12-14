@@ -27,11 +27,11 @@ function summary(s){
   const p=profile(s),t=s.trip,c=s.checkpoint;
   const road=t.pending===null?'':'・'+roads[t.pending][2]+'遇襲';
   const at=c?'　'+chapters.find(ch=>ch.id===c.id).title+(c.wave?' 第'+c.wave+'波':' 軍令 '+c.index):'';
-  return '<b>'+cities[t.city][0]+road+'　'+p.name+' Lv.'+p.level+'</b><br>戰役 '+s.story+' / 7　擊破 '+s.kills+at+(s.east.step?'　東都 '+s.east.step+'/9':'');
+  return '<b>'+cities[t.city][0]+road+'　'+p.name+' Lv.'+p.level+'</b><br>戰役 '+s.story+' / 7　擊破 '+s.kills+at+(s.north.step?'　晉陽 '+s.north.step+'/8':'')+(s.east.step?'　東都 '+s.east.step+'/9':'');
 }
 export function hasProgress(s){
   return !!(s.started||s.story||s.checkpoint||s.trip.pos||s.trip.pending!==null||s.trip.visited.length>1||
-    s.kills||s.cleared.length||s.relics.length||s.rushTime||s.siegeBest||s.east.step||s.east.wins||Object.values(s.xp).some(Boolean));
+    s.kills||s.cleared.length||s.relics.length||s.rushTime||s.siegeBest||s.east.step||s.east.wins||s.north.step||s.north.wins||Object.values(s.xp).some(Boolean));
 }
 export function records(storage,save,message,loadOnly=false){
   const c=save.checkpoint;
