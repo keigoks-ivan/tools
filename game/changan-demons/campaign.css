@@ -1,39 +1,54 @@
-#menu[data-screen=briefing]{background:#0d151a;backdrop-filter:none}
-#menu[data-screen=briefing] .panel{width:100%;height:100dvh;max-height:none;border:0;box-shadow:none;padding:0;background:none}
+body:has(#menu[data-screen=briefing]:not([hidden])) :is(#hud,#cover){visibility:hidden}
+#menu[data-screen=briefing]{background:none;backdrop-filter:none}
+#menu[data-screen=briefing] .panel{width:100%;height:100dvh;max-height:none;padding:0;border:0;box-shadow:none;background:none}
 #menu[data-screen=briefing] :is(#heading,#eyebrow){display:none}
-#menu[data-screen=briefing] #close{z-index:2;top:3.4vh;right:2.6vw;font:28px/1 Georgia;padding:8px 12px}
-.war-room{
-  min-height:100dvh;display:grid;grid-template-columns:45fr 55fr;grid-template-rows:auto 1fr auto;
-  align-items:center;column-gap:6vw;row-gap:3vh;padding:4vh 6vw 5.5vh;
-  font-size:clamp(15px,min(1.36vw,2.2vh),25px);text-shadow:0 2px 5px #04090e;
-  background:linear-gradient(90deg,#070e15f7,#0c161ee3 28%,#0b13184a 72%),
-    linear-gradient(#081018c9,transparent 36%,#08121bb3 69%,#040b10 98%),var(--land) center/cover
-}
-.war-room header,.war-room footer,.war-aid{grid-column:1/-1;display:flex;align-items:center;gap:2vw}
-.war-room header{padding-bottom:2vh;border-bottom:1px solid #f2ce805e;letter-spacing:.16em;color:var(--gold)}
-.war-room header strong,.war-aid strong{font:400 1.7em Brush,"Kaiti TC",serif;color:#ffe6ae}
-.war-room header strong:before,.war-room figcaption:before{content:"";width:.38em;height:.38em;display:inline-block;background:#f3d395;transform:rotate(45deg);outline:1px solid #dcae68;outline-offset:3px;vertical-align:middle;margin:0 .86em 0 .25em}
-.war-room header>span{font-size:.8em}
-.commander{display:flex;align-items:center;margin:0 1.7vw 0 auto;font-size:.82em}
-.commander b{font-size:1.28em;color:#fff4d6}
+#menu[data-screen=briefing] #close{position:fixed;z-index:3;top:2vh;right:2vw;font:28px/1 Georgia;padding:7px 13px;color:#ffebbd;text-shadow:0 1px 3px #000}
+.sortie{height:100dvh;background:linear-gradient(#04091962,#04070f94),var(--land) center/cover;letter-spacing:.07em;font-size:clamp(15px,min(1.42vw,2.27vh),26px);text-shadow:0 2px 6px #05070c}
+.sortie.live{background:none}
+.sortie button{white-space:nowrap}
+.curtain,.reel,.orders,.sheet{position:absolute;inset:0}
+.curtain{background:#050507;pointer-events:none}
+.reel{box-shadow:inset 0 0 13vmin #0703078c;border-block:8.8vh solid #040506;display:grid;align-content:end;text-align:center}
+.location{position:absolute;top:10%;left:6%;color:#ffe1ad;text-shadow:0 1px 3px #000,0 1px 10px #000;font-size:.81em;letter-spacing:.23em;text-align:left}
+.location b{display:block;font:normal 2.85em Brush,"Kaiti TC",serif;color:#fff5d9;border-bottom:1px solid #e8c27b91;padding-bottom:.2em;margin-bottom:.25em}
+.caption{background:linear-gradient(transparent,#050508bb);padding:2em 5vw 3vh;color:#fff8e7;font-size:1.23em;font-weight:bold;text-shadow:0 1px 2px black,0 2px 10px #000;letter-spacing:.13em;line-height:1.7}
+.transport{position:absolute;bottom:-8.5vh;height:8.4vh;right:3vw;display:flex;align-items:center;font-size:.84em;color:var(--gold)}
+.running{position:absolute;bottom:-2px;height:2px;width:100%;transform-origin:left;background:linear-gradient(90deg,#624726,#fce4a2);transform:scaleX(0)}
+.sortie:not([data-mode=orders]) .orders,.sortie[data-mode=orders] :is(.reel,.curtain),.sortie:not([data-shot="0"]) .location,.sortie[data-mode=loading] [data-film=hold],.sortie:not(.live) [data-film=replay]{display:none}
+.sortie[data-mode=loading] .reel:before{content:"序　幕";align-self:center;position:absolute;width:100%;font:400 2.6em Brush,serif;color:var(--gold)}
+.orders{background:linear-gradient(90deg,#050911f5 0%,#080f16ce 27%,#0c12188a 44%,transparent 64%),linear-gradient(0deg,#05070d 1%,#0c0b1096 14%,transparent 33% 75%,#0d0a1059);display:grid;grid-template-rows:1fr auto;padding:5vh 6.6vw 4.4vh}
+.sortie:not(.live) .orders:before{content:"";position:absolute;inset:0 0 0 50%;background:var(--foe) center/contain no-repeat;mask-image:radial-gradient(ellipse,#000 37%,transparent 70%)}
+.edict{align-self:center;width:min(43vw,33em);position:relative}
+.era{font-size:.85em;color:var(--gold);font-weight:bold;letter-spacing:.19em}
+.era:before{content:"";display:inline-block;width:3em;height:2px;vertical-align:middle;background:#e57242;margin-right:1em}
+.edict h3{font:400 min(7.4vw,12.8vh)/1.29 Brush,"Kaiti TC",serif;letter-spacing:-.025em;color:#fff5d8;margin:.13em 0 .05em -.03em;text-shadow:0 6px 8px #0d0804}
+.edict p{line-height:1.9;margin:1.6vh 0 4vh;text-wrap:pretty;max-width:29em}
+.charge{display:flex;align-items:center;gap:1em;line-height:1.67;background:linear-gradient(90deg,#91361762,transparent);border-image:linear-gradient(90deg,#c89c62aa,transparent) 1;border-block:1px solid #caa36880;color:#ffe1a6;padding:.75em .5em}
+.charge strong{font:inherit;font-weight:bold}
+.charge b,.rival span{display:inline-block;border:1px solid #f0b38a;box-shadow:0 0 0 2px #932e1c;flex:none;background:#a6301ee3;color:#ffe8bc;font:normal 1.13em Brush,serif;letter-spacing:.12em;padding:.14em .3em}
+.loss{font-size:.78em;margin:.9em .55em;color:#eedac0}
+.rival{position:absolute;right:6.4vw;top:19%;writing-mode:vertical-rl;font:normal min(4vw,7.5vh) Brush,"Kaiti TC",serif;letter-spacing:.11em;text-shadow:0 2px 6px #000,0 3px 15px #1b0304;color:#fff0cc;isolation:isolate}
+.rival:before{content:"";position:absolute;inset:-12% -12% -13%;z-index:-1;background:linear-gradient(transparent,#1a0d0bd9 17% 79%,transparent);clip-path:polygon(3% 1%,80% 0,99% 68%,83% 65%,96% 98%,57% 92%,22% 100%,1% 27%,10% 40%)}
+.rival span{font-size:.41em;align-self:center;margin:0 .62em 1em 0;padding:.27em .15em}
+.orders footer{position:relative;display:flex;align-items:center;gap:1.5vw;padding-top:2.4vh;border-top:1px solid #ecc28463;color:#fae0b6}
+.orders footer button{padding:.75em .5em;letter-spacing:.15em}
+.commander{margin-right:auto;display:flex;align-items:center;font-size:.77em;color:var(--gold)}
+.commander b{display:block;font:normal 1.96em Brush,serif;color:#ffefd1}
 .commander:before,#dispatch i{content:"";width:3.2em;aspect-ratio:1;margin-right:1em;border-radius:50%;border:1px solid #edc482;background:url(../assets/violet/portraits.webp) var(--portrait) var(--crop,33%)/400% auto no-repeat}
-.brief-title{display:flex;align-items:center;gap:.95em}
-.brief-title span{writing-mode:vertical-rl;color:#ffe7be;border:1px solid #df9667;box-shadow:0 0 0 2px #89251d;background:#912b20;font:400 1.08em Brush,serif;padding:.24em .1em;letter-spacing:.13em;transform:rotate(-3deg)}
-.brief-title h3{margin:0;font:400 clamp(41px,min(5.45vw,9.7vh),112px)/1.24 Brush,"Kaiti TC",serif;letter-spacing:.015em;text-shadow:0 4px 9px #080908}
-.brief-info p{margin:2.6vh 0 3vh;line-height:1.93;text-align:justify}
-.adversary{display:flex;align-items:center;gap:1em;padding:1.65vh 0;border-block:1px solid #d3b78466;font-size:.91em;line-height:1.6;letter-spacing:.06em;background:linear-gradient(90deg,#481d1869,transparent)}
-.adversary img{width:4.25em;aspect-ratio:1;border:1px solid #b57752;object-fit:cover}
-.adversary b{display:block;color:#ffb690;font-size:1.12em;letter-spacing:.13em}
-.brief-info dl{display:grid;grid-template-columns:max-content auto;margin:2.6vh 0 0;gap:.66em 1.25em;font-size:.93em;line-height:1.65;letter-spacing:.05em}
-.brief-info dt{color:#91ebda;font-weight:bold;letter-spacing:.15em}
-.brief-info dt:before{content:"◆";margin-right:.6em;font-size:.8em}
-.brief-info dt:last-of-type{color:#f9a78a}
-.brief-info dd{margin:0}
-.war-room figure{margin:0 auto;width:min(100%,79vh);min-width:0;filter:drop-shadow(0 8px 22px #0008)}
-.war-room figcaption,.map-key{display:flex;align-items:center;background:linear-gradient(90deg,#071319e6,#0c1c24d1,#071319e6);letter-spacing:.15em;color:#f1d39e;padding:.7em 1.26em}
-.war-room figcaption{border-top:1px solid #dbb77a}
-.war-room figcaption b{font:400 1.48em Brush,"Kaiti TC",serif;color:#ffe4ae}
-.war-room figcaption span{margin-left:auto;font-size:.79em}
+.commander:before{width:4.35em}
+.orders .deploy{position:relative;color:#fff0c7;font:normal 1.85em Brush,"Kaiti TC",serif;letter-spacing:.12em;padding:.38em 1.85em;text-shadow:0 2px 3px #390902;background:linear-gradient(105deg,transparent,#821c0c 15%,#c03e1b 48%,#892214 87%,transparent);border-block:1px solid #ecbc7c}
+.orders .deploy:hover,.orders .deploy:focus-visible{filter:brightness(1.25);color:white}
+.deploy i{position:absolute;top:42%;right:12%;width:.38em;height:.38em;transform:rotate(45deg);border-top:2px solid var(--gold);border-right:2px solid var(--gold)}
+.war-aid{display:flex;gap:1em;margin-top:2vh}
+.war-aid button{font-size:.76em;width:50%;border-bottom:1px solid #d1b47f;line-height:1.7;white-space:normal;text-align:left;background:#0811259c;padding:.6em 1em}
+.war-aid button[aria-pressed=true]{background:linear-gradient(90deg,#a42e18c9,#73231870);opacity:1}
+.war-aid button[aria-pressed=true] b:after{content:"　✓"}
+.war-aid b{display:block;font-size:1.23em;color:#ffdf9f}
+.sheet{z-index:1;background:#060d15ed;overflow:auto;touch-action:pan-y;padding:5vh 5vw;text-align:center}
+.sheet h4{font:400 2em Brush,serif;margin:0 0 2vh}
+.sheet>button{color:#ffd98d;border-bottom:1px solid #dace9575}
+.chart,.missions{width:min(90vw,87vh);margin:0 auto}
+.map-key{display:flex}
 .field-map{display:block;width:100%;border-block:1px solid #af956b}
 .map-seal text{font-family:Brush,"Kaiti TC",serif}
 .map-seal{filter:drop-shadow(0 3px 3px #090705)}
@@ -41,24 +56,13 @@
 .map-key span{white-space:nowrap}
 .map-key span:before{content:"▲";color:#89fff4;margin-right:.45em}
 .map-key span:nth-child(2):before{content:"◆";color:#ff9a72}
-.war-room:has(.war-aid) .map-key span:nth-child(2):before{color:#8bcdb5}
+.sortie:has(.war-aid) .map-key span:nth-child(2):before{color:#8bcdb5}
 .map-key span:nth-child(3):before{content:"王";color:#ffc29e;border:1px solid #eab97d;background:#84253c;font-size:.85em;padding:.04em .1em}
 .map-key span:nth-child(4):before{content:"";display:inline-block;border-bottom:2px dashed #fce29a;width:1.6em;vertical-align:middle}
-.war-room footer{border-top:1px solid #edc37e6e;padding-top:3vh;gap:5vw}
-.war-stages{flex:1;display:flex;justify-content:space-between;background:linear-gradient(#a887537d,#a887537d) center 1.1em/88% 1px no-repeat}
-.war-stages button{position:relative;padding:0;width:14%;display:grid;justify-items:center;gap:.6em;color:#e8d0a4}
-.war-stages button:disabled{opacity:.65}
-.war-stages i{font:400 1.18em Brush,serif;width:1.91em;line-height:1.85em;background:#101b21;border:1px solid #b89b6b;border-radius:50%}
-.war-stages span{font-size:.82em}
-.war-stages em{position:absolute;left:61%;top:0;font-style:normal;color:#9eedcf}
-.war-stages [aria-current]{color:#ffe2a4;text-shadow:0 0 .7em #ffa456}
-.war-stages [aria-current] i,.war-stages button:enabled:hover i{outline:1px solid #ffd797;outline-offset:3px;background:#952f21;color:#fff3c6;box-shadow:0 0 21px #f868354d}
-.war-room .gold{margin:4px;min-width:10em;font:700 1.17em "Songti TC",serif;padding:.72em 1.3em;text-shadow:none}
-.war-aid strong{flex-shrink:0;font-size:1.3em}
-.war-aid button{align-self:stretch;flex:1;font-size:.79em;text-align:left;border:1px solid #957b56;background:#0e1b24db;padding:.85em 1em;line-height:1.6}
-.war-aid b{color:var(--gold);font-size:1.17em;margin-right:1em;white-space:nowrap}
-.war-aid button[aria-pressed=true]{border-color:#ffce77;background:#5b281bd6;opacity:1}
-.war-aid button[aria-pressed=true] b:before{content:"✓ "}
+.missions button{display:flex;width:100%;align-items:center;gap:1.5em;text-align:left;border-bottom:1px solid #ccb58b57;font-size:1.16em;padding:.64em 1em}
+.missions [aria-current],.missions button:enabled:hover{color:var(--gold);background:linear-gradient(90deg,#7d261c,transparent)}
+.missions span{font-size:.83em;margin-left:auto}
+.missions i{font:normal 1.15em Brush,serif;color:#f9cf87}
 .afterword{white-space:pre-line}
 .war-record{font-size:.94em;line-height:1.6;padding:.6em 0;border-block:1px solid #f2ce803d}
 .war-record summary{cursor:pointer;width:fit-content;color:var(--gold);letter-spacing:.12em}
@@ -70,95 +74,56 @@
 #dispatch:not([data-cast=violet],[data-cast=azure],[data-cast=amber],[data-cast=jade]) i{display:none}
 @media(prefers-reduced-motion:no-preference){
   .map-path{animation:march 1.3s linear infinite}
-  .camp-ring{animation:camp 1.3s ease-in-out infinite alternate}
-  .brief-info,.war-room figure,#dispatch{animation:unfold .48s ease-out}
+  .orders{animation:reveal .45s ease-out}
+  @keyframes reveal{from{background-color:#0a0806}}
+  .edict,.rival,.location,#dispatch{animation:unfold .53s ease-out both}
+  .rival{animation-delay:.26s}
   @keyframes march{to{stroke-dashoffset:-38}}
-  @keyframes camp{to{r:37px;opacity:.06}}
-  @keyframes unfold{from{opacity:0;transform:translateY(9px)}}
-}
-@media(orientation:landscape){
-  .war-room:has(.war-aid){row-gap:1.8vh;padding-block:2.5vh 3vh}
-  .war-room:has(.war-aid) figure{width:min(100%,68vh)}
-  .war-room:has(.war-aid) footer{padding-top:2vh}
-}
-@media(max-height:670px) and (orientation:landscape){
-  .war-room{font-size:clamp(12px,2.52vh,15px);padding:2vh 5vw 3vh;gap:2vh 4vw}
-  .war-room header{padding-bottom:1vh}
-  .war-room footer{padding-top:2vh}
-  .brief-info p{line-height:1.57;margin:1.5vh 0}
-  .brief-info dl{margin-top:1.5vh;gap:.3em 1em;line-height:1.38}
-  .adversary{padding:.75vh 0}
-  .adversary img{width:3.2em}
-  .brief-title h3{font-size:8.3vh}
-  .brief-title span{font-size:.85em}
-  .war-room figcaption,.map-key{padding:.5em .65em;letter-spacing:.04em}
-  .war-aid button{padding:.5em}
-  .war-room figure{width:min(100%,75vh)}
-  .war-room:has(.war-aid){padding-block:1vh 2vh;row-gap:1vh}
-  .war-room:has(.war-aid) figure{width:min(100%,65vh)}
-  .war-room:has(.war-aid) footer{padding-top:1vh}
-  #menu[data-screen=briefing] #close{top:0;right:.2vw}
+  @keyframes unfold{from{opacity:0;transform:translateY(12px)}}
 }
 @media(max-width:960px),(pointer:coarse){
   #dispatch{bottom:26%;left:50%;transform:translateX(-50%);font-size:12px;width:53%;max-width:none;gap:.6em;padding:.35em .65em;background:#080f19d9;animation:none}
   #dispatch i{display:none}
 }
-@media(orientation:portrait),(max-width:690px) and (min-height:525px){
-  .war-room{display:flex;flex-direction:column;gap:2.4vh;font-size:clamp(14px,2.4vw,19px);padding:2.6vh 5vw 2vh;align-items:stretch;background:linear-gradient(#051018b8,#051018df 43%,#051018f5 90%),var(--land) center top/auto 80% no-repeat}
-  .war-room header{padding:0 9vw 1.4vh 0;gap:0}
-  .war-room header strong{font-size:1.34em}
-  .war-room header span span{display:none}
-  .war-room header>span{margin-left:1em;letter-spacing:.05em}
+@media(orientation:landscape) and (max-height:600px){
+  .orders{padding:2.2vh 4vw 2.5vh}
+  .sortie{font-size:clamp(11px,3.05vh,15px)}
+  .edict{width:48vw}
+  .edict h3{font-size:10.5vh}
+  .edict p{margin:1.25vh 0 2vh;line-height:1.53}
+  .charge{line-height:1.4;padding:.44em}
+  .war-aid{margin-top:.5vh}
+  .war-aid button{font-size:.87em;padding:.34em .5em;line-height:1.37}
+  .orders footer{padding-top:1.8vh}
+  .orders .deploy{font-size:1.48em}
+  .map-key{font-size:10px;gap:.2em;padding:.6em 0}
+  .chart{width:min(92vw,97vh)}
+  .sheet{padding:2vh}
+  .sheet h4{font-size:1.55em}
+  .sheet p{margin:.4em 0}
+  .sortie .missions button{padding:.4em}
+  #menu[data-screen=briefing] #close{top:.5vh;right:.3vw}
+}
+@media(orientation:portrait){
+  .reel{border-block-width:12vh}
+  .sortie{font-size:clamp(13px,1.78vh,19px)}
+  .rival{right:8vw;top:11%;font-size:4.15vh}
+  .orders{background:linear-gradient(0deg,#03080e 18%,#070e17ef 48%,transparent 72%);padding:0 5vw 2.5vh}
+  .edict{align-self:end;width:100%;padding-bottom:1vh}
+  .edict h3{font-size:min(12vw,7vh)}
+  .edict p{line-height:1.57;margin:.5em 0 1em}
+  .charge{padding:.4em}
+  .war-aid{margin-top:0}
+  .war-aid button{font-size:.83em;padding:.25em .48em;line-height:1.38}
+  .orders footer{flex-wrap:wrap;justify-content:space-between;gap:.25em;padding-top:1vh}
+  .orders footer button{letter-spacing:.06em}
   .commander{margin-right:0}
-  .commander:before{width:2.5em}
-  #menu[data-screen=briefing] #close{top:1.7vh;right:1vw}
-  .brief-title h3{font-size:clamp(36px,10vw,72px)}
-  .brief-title span{font-size:.85em}
-  .brief-info p{margin:1.4vh 0;line-height:1.7}
-  .adversary{padding:1vh 0}
-  .adversary img{width:3.5em}
-  .brief-info dl{margin-top:1.25vh;gap:.3em .6em}
-  .war-room figure{width:min(100%,50vh)}
-  .war-room figcaption,.map-key{padding:.55em .85em}
-  .war-room:has(.war-aid){padding-block:2vh;gap:1.35vh;font-size:clamp(13px,2.1vw,18px)}
-  .war-room:has(.war-aid) figure{width:min(100%,36vh)}
-  .war-aid strong{font-size:1.05em;writing-mode:vertical-rl}
-  .war-aid button{font-size:.88em;padding:.4em .66em}
-  .war-aid b{display:block}
-  .war-room footer{flex-direction:column;padding:1.9vh 0 0;gap:1.6vh;margin-top:auto}
-  .war-stages{width:100%}
-  .war-stages button{letter-spacing:0}
-  .war-stages span{font-size:.76em}
-  .war-room .gold{padding:.65em;width:80%}
+  .commander:before{width:3.6em;margin-right:.54em}
+  .commander b{font-size:1.54em}
+  .orders .deploy{flex:1 0 100%;font-size:1.5em;padding:.47em}
+  .map-key{font-size:.78em;padding:.75em 0;gap:.25em}
+  .missions button{font-size:1em;gap:.3em}
+  .missions span{font-size:.9em}
+  .sortie:not(.live) .orders:before{inset:0 0 48%}
   #dispatch{width:92%;bottom:37%;font-size:13px}
-}
-@media(orientation:portrait) and (max-height:770px){
-  .war-room,.war-room:has(.war-aid){font-size:13px;padding-block:1.5vh;gap:1.3vh}
-  .war-room figure,.war-room:has(.war-aid) figure{width:min(100%,38vh)}
-  .war-room:has(.war-aid) figure{width:min(100%,34vh)}
-  .war-room:has(.war-aid){gap:.8vh}
-  .war-room:has(.war-aid) figcaption{font-size:.88em}
-  .war-room:has(.war-aid) .war-stages span{display:none}
-  .war-room figcaption,.map-key{padding:.5em .45em;gap:.35em;letter-spacing:0}
-  .war-room .map-key span:before{margin-right:.24em}
-  .war-room .map-key span:last-child:before{width:.8em}
-  .brief-info p{line-height:1.57;margin:1vh 0}
-  .brief-title h3{font-size:32px}
-  .war-room footer{padding-top:1vh}
-}
-@media(orientation:landscape) and (max-width:760px) and (max-height:470px){
-  .war-room,.war-room:has(.war-aid){padding:1vh 4vw 2vh;gap:1vh 3vw}
-  .war-room header{padding-right:4vw}
-  .war-room .war-stages span{display:none}
-  .war-room .gold{font-size:1em;padding:.52em .8em}
-  .war-room .adversary{line-height:1.35}
-  .war-aid button{padding:.25em .45em}
-  .war-aid b{margin-right:.36em}
-  .war-room:has(.war-aid) .brief-info p{margin:.75vh 0}
-  .war-room:has(.war-aid) .brief-info dl{margin-top:.75vh}
-  .war-room:has(.war-aid) figcaption{font-size:.84em}
-  .war-room:has(.war-aid) figure{width:min(100%,62vh)}
-  .war-room .map-key{gap:.22em;padding:.55em .36em;letter-spacing:0}
-  .war-room .map-key span:before{margin-right:.23em}
-  .war-room .map-key span:last-child:before{width:.85em}
 }

@@ -101,30 +101,45 @@ export function briefing(c,save,review){
   const r=c.region,pic=r.defense?9:regions.indexOf(r);
   const stages=chapters.map(ch=>{
     const done=ch.index<save.story,locked=ch.index>save.story;
-    return `<button data-brief="${ch.index}" ${locked||review&&ch!==c?'disabled':''} ${ch===c?'aria-current="step"':''} aria-label="第${ch.number}戰 ${ch.region.name}${locked?' 尚未開放':done?' 已過關':''}">
-      <i>${ch.number}</i><span>${ch.id==='siege'?'守城戰':ch.region.name}</span>${done?'<em>✓</em>':''}</button>`;
+    return `<button data-brief="${ch.index}" ${locked?'disabled':''} ${ch===c?'aria-current="step"':''}>
+      <i>${ch.number}</i>${ch.region.name}<span>${locked?'未解鎖':ch.title}</span>${done?'✓':''}</button>`;
   }).join('');
   const aid=Object.entries(reinforcements).map(([key,[label,desc]])=>
     `<button data-aid="${key}" aria-pressed="${save.reinforcement===key}" ${review?'disabled':''}><b>${label}</b>${desc}</button>`).join('');
-  return `<article class="war-room" style="--land:url(views/${c.id}.jpg?v=2)">
-    <header><strong>軍情簡介</strong><span><span>大唐　天寶元年　／　</span>${c.hour}</span>
-      <div class="commander" data-cast="${save.hero}">出戰　<b>${roster[save.hero].name}</b></div>
-    </header>
-    <div class="brief-info">
-      <div class="brief-title"><span>第${c.number}戰</span><h3>${c.title}</h3></div>
-      <p>${c.dispatch}</p>
-      <div class="adversary"><img src="codex/beast${pic}.webp?v=3" alt=""><div><b>敵將　${r.boss}</b>${c.threat}</div></div>
-      <dl><dt>勝利</dt><dd>${c.order}</dd><dt>敗北</dt><dd>出戰武將力竭${r.defense?'，或城門耐久歸零':''}。</dd></dl>
+  return `<article class="sortie" data-mode="${review?'orders':'loading'}" style="--land:url(views/${c.id}.jpg?v=2);--foe:url(codex/figure${pic}.webp?v=3)">
+    <div class="curtain"></div>
+    <div class="reel">
+      <div class="location"><b>${r.defense?'丹鳳門':r.name}</b>天寶元年　${c.hour}</div>
+      <span class="caption" role="status"></span>
+      <div class="transport"><button data-film="hold">暫停</button><button data-film="skip">略過  〉</button></div>
+      <div class="running"></div>
     </div>
-    <figure>
-      <figcaption><b>${r.defense?'丹鳳門':r.name}</b><span>${c.landmark}　／　布陣圖</span></figcaption>
-      ${fieldMap(c)}
-      <div class="map-key"><span>我軍起點</span><span>${r.defense?'守門據點':'敵軍旗陣'}</span><span>敵將</span><span>${r.defense?'敵軍攻勢':'建議路線'}</span></div>
-    </figure>
-    ${r.defense?'<div class="war-aid" role="group" aria-label="守城部署"><strong>援軍部署</strong>'+aid+'</div>':''}
-    <footer><div class="war-stages" role="group" aria-label="戰役進度">${stages}</div>
-      ${review?'<button class="gold" data-link="close">返回戰場</button>':'<button class="gold" data-march="'+c.index+'">出　陣</button>'}
-    </footer>
+    <div class="orders">
+      <div class="edict">
+        <div class="era">第${c.number}戰　／　${r.name}　 ·　${c.hour}</div>
+        <h3>${c.title}</h3>
+        <p>${c.dispatch}</p>
+        <div class="charge"><b>${r.defense?'守城':'軍令'}</b><strong>${c.order}</strong></div>
+        <div class="loss">敗北條件　武將力竭${r.defense?'或城門耐久歸零':''}</div>
+        ${r.defense?'<div class="war-aid" role="group" aria-label="援軍部署">'+aid+'</div>':''}
+      </div>
+      <div class="rival"><span>敵將</span>${r.boss}</div>
+      <footer>
+        <div class="commander" data-cast="${save.hero}"><span>出戰武將<b>${roster[save.hero].name}</b></span></div>
+        <button data-layer="chart">布陣圖</button>
+        ${review?'':'<button data-layer="missions">選戰役</button><button data-film="replay">重映</button>'}
+        <button class="deploy" ${review?'data-link="close"':'data-march="'+c.index+'"'}>${review?'返回戰場':'出　陣'}<i></i></button>
+      </footer>
+      <div class="sheet" hidden>
+        <div class="chart" hidden>
+          <h4>${r.name}　布陣圖</h4>${fieldMap(c)}
+          <div class="map-key"><span>我軍起點</span><span>${r.defense?'守門據點':'敵軍旗陣'}</span><span>敵將</span><span>${r.defense?'敵軍攻勢':'建議路線'}</span></div>
+          <p>${r.boss}　／　${c.threat}</p>
+        </div>
+        <div class="missions" hidden><h4>長安七戰</h4>${stages}</div>
+        <button data-layer="back">‹　返回軍情</button>
+      </div>
+    </div>
   </article>`;
 }
 

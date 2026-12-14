@@ -1,4 +1,5 @@
 import { chapters, startChapter, completeChapter, fieldReport, reinforcements } from './campaign.js';
+import { prologue } from './prologue.js?v=1';
 import { briefing, debrief } from './briefing.js';
 import { bestiary } from './bestiary.js';
 import * as T from 'three';
@@ -158,8 +159,55 @@ const keys=controls($,{playing,recenter,follow,lock,
   ride:()=>a.ride(),switch:i=>swap(ids[i]),
   pause:()=>mode==='play'?menu('help'):close(),
   map:()=>['cover','play'].includes(mode)?menu('places'):close()});
+function prepareRenderer(){
+  if(!renderer){
+    renderer=new T.WebGLRenderer({canvas:$('field'),antialias:!small,powerPreference:'high-performance'});
+    resize();
+    renderer.shadowMap.enabled=true;
+    renderer.shadowMap.type=T.PCFSoftShadowMap;
+    renderer.toneMapping=T.ACESFilmicToneMapping;
+    renderer.toneMappingExposure=1.03;
+    fx=effects(small);
+    pending=Promise.all([atlas(),actors(renderer,small,camera)]).then(([,units])=>units);
+  }
+}
+
+let preview;
+function dismissPreview(keep=false){
+  if(!preview)return;
+  const {show,world}=preview;
+  preview=null;
+  show?.dispose();
+  if(!keep&&world&&world!==a?.world)world.dispose();
+  if(keep)return world;
+}
+async function screenChapter(chapter){
+  const el=$('content').querySelector('.sortie');
+  const job=preview={el};
+  try{
+    prepareRenderer();
+    const [units,world]=await Promise.all([pending,scenery(chapter.region,renderer,small)]);
+    if(job!==preview){
+      if(world!==a?.world)world.dispose();
+      return;
+    }
+    job.world=world;
+    fx.root.removeFromParent();
+    team=units;
+    job.show=prologue(el,chapter,save,world,team,renderer,small,audio);
+    el.classList.add('live');
+  }catch(error){
+    if(job!==preview)return;
+    console.error(error);
+    el.dataset.mode='orders';
+    el.querySelector('[data-film=replay]').hidden=true;
+  }
+}
 function close(){
   if(mode!=='menu')return;
+  const layer=$('content').querySelector('.sheet:not([hidden])');
+  if(layer){layer.hidden=true;return}
+  dismissPreview();
   if(a?.state==='dead'){menu('dead');return}
   if(a?.state==='won'&&!show?.active){menu('clear');return}
   $('menu').hidden=true;keys.reset();
@@ -169,6 +217,7 @@ function close(){
   last=performance.now();
 }
 function menu(tab,index=0,full=false){
+  dismissPreview();
   mode='menu';keys.reset();
   if(!a&&tab!=='briefing')titleTheme();
   audio.setPaused(!!a&&!['sound','clear','dead'].includes(tab));
@@ -186,6 +235,7 @@ function menu(tab,index=0,full=false){
     if(!audio.state().unlocked)audio.unlock();
     audio.setPaused(false);
     audio.playMusic(chapter.id,{fadeIn:.68});
+    if(!review)screenChapter(chapter);
   }else if(tab==='sound'){
     heading.textContent='音樂與音效';
     soundMenu(content,audio,[...regions,siege,thousand],a?.area.id||'title');
@@ -249,7 +299,20 @@ $('content').onclick=e=>{
   const b=e.target.closest('button');
   if(!b)return;
   const {hero,travel,link,dye}=b.dataset;
-  const {brief,march,aid}=b.dataset;
+  const {brief,march,aid,film,layer}=b.dataset;
+  if(film){
+    if(preview?.show)preview.show.action(film);
+    else if(film==='skip'&&preview)preview.el.dataset.mode='orders';
+    return;
+  }
+  if(layer){
+    const sheet=$('content').querySelector('.sheet');
+    sheet.hidden=layer==='back';
+    sheet.querySelector('.chart').hidden=layer!=='chart';
+    sheet.querySelector('.missions').hidden=layer!=='missions';
+    sheet.scrollTop=0;
+    audio.ui();return;
+  }
   if(brief!==undefined&&chapters[brief]&&Number(brief)<=save.story)return menu('briefing',Number(brief));
   if(march!==undefined&&chapters[march]&&Number(march)<=save.story)return enter(chapters[march].id,chapters[march]);
   if(aid&&reinforcements[aid]&&!b.disabled){
@@ -297,6 +360,7 @@ addEventListener('pagehide',persist);
 
 async function enter(id,chapter=null){
   if(mode==='loading')return;
+  const ready=dismissPreview(!!chapter);
   mode='loading';keys.reset();queuedHero=null;
   const region=id===thousand.id?thousand:id===siege.id?siege:regions.find(r=>r.id===id);
   const site=region.rush?regions.find(r=>r.id==='daming'):region;
@@ -310,17 +374,8 @@ async function enter(id,chapter=null){
   audio.playMusic(region.id,{fadeIn:.66});
   try{
     await new Promise(requestAnimationFrame);
-    if(!renderer){
-      renderer=new T.WebGLRenderer({canvas:$('field'),antialias:!small,powerPreference:'high-performance'});
-      resize();
-      renderer.shadowMap.enabled=true;
-      renderer.shadowMap.type=T.PCFSoftShadowMap;
-      renderer.toneMapping=T.ACESFilmicToneMapping;
-      renderer.toneMappingExposure=1.03;
-      fx=effects(small);
-      pending=Promise.all([atlas(),actors(renderer,small,camera)]).then(([,units])=>units);
-    }
-    const [units,world]=await Promise.all([pending,scenery(site,renderer,small)]);
+    prepareRenderer();
+    const [units,world]=await Promise.all([pending,ready||scenery(site,renderer,small)]);
     team=units;
     if(a){
       team.root.removeFromParent();fx.root.removeFromParent();
@@ -333,7 +388,7 @@ async function enter(id,chapter=null){
     persist();
     $('hud').classList.toggle('rushing',!!region.rush);
     $('hud').classList.toggle('defending',!!region.defense);
-    flyover=region.defense&&!matchMedia('(prefers-reduced-motion: reduce)').matches?3.6:0;
+    flyover=region.defense&&!chapter&&!matchMedia('(prefers-reduced-motion: reduce)').matches?3.6:0;
     world.scene.add(fx.root);
     fx.clear();team.enter(a);
     document.documentElement.style.setProperty('--tint',a.heroProfile.color);

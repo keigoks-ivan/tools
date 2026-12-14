@@ -57,6 +57,9 @@ test('all seven briefings lead to a playable battle and on to the next report',(
   for(const c of chapters){
     const html=briefing(c,save,false);
     assert.ok(html.includes(c.region.boss)&&html.includes(c.order));
+    assert.ok(html.includes('data-mode="loading"'));
+    for(const action of ['hold','skip','replay'])assert.ok(html.includes('data-film="'+action+'"'));
+    assert.ok(html.includes('data-layer="chart"')&&html.includes('data-layer="missions"'));
     assert.ok(html.includes('data-march="'+c.index+'"'));
     assert.equal((html.match(/data-brief="\d+" disabled/g)||[]).length,chapters.length-c.index-1);
     const result=debrief(play(c,save));
@@ -137,6 +140,7 @@ test('siege orders affect new waves, with no repeat repairs during a pause',()=>
   }
   assert.ok(a.boss);
   const review=briefing(c,save,true);
+  assert.ok(review.includes('data-mode="orders"')&&!review.includes('data-film="replay"'));
   assert.ok(review.includes('返回戰場')&&!review.includes('data-march'));
   assert.equal((review.match(/data-aid="\w+" aria-pressed="\w+" disabled/g)||[]).length,2);
 });
