@@ -178,6 +178,12 @@ scores = {
       '4--6 8--- .96- 5-4-|3-5- --8- 5--- 3---|2--- 4-6- 5-3- --2-|1--- ---- .... 3-5-',
       '6--- 8-9- a--- .98-|6--5 4--- 6-8- ----|5--3 5-8- 9--- 8-5-|3--- --.. 5--- 2-3-|'
       '4--- .68- 9--- 8-6-|5--3 2--- 3-5- 6-8-|9--- 8-6- 5--3 2---|1--- ---- --.. 3-2-'),
+    'liangzhou': ('祁連過鈴',60,m,112,'flute viola horn violin soar',
+      'D..t ..d. x.d. t..d','1..5 .83. 1.58 ..53',
+      '5--- 3-1- 2--3 5---|7--5 4--- .32- 1---|3-45 8--- 7-5- 4---|5--- ---- ..3- 2-1-|'
+      '4--- --35 7-8- 7---|5-34 5--- 8--- .75-|4--3 2-4- 3-2- ..5-|1--- ---- .... 1-3-',
+      '8--- 7-5- 8--9 a---|9--- 7-4- 5--- 7---|8--5 3--- ..4- 5-8-|7--- ---- 5-3- .45-|'
+      '8-9- a--- 9--8 5---|4--- --5- 7--- .87-|5-4- 3--- 2-32 4-2-|1--- ---- 5--- ..3-'),
     'taiyuan': ('汾上三鼓',62,m,129,'cello horn viola soar',
       'D..D ..D. t.dt .xt.','1..5 ..1. 3.15 .851',
       '1--1 --1- 5--- 3-4-|5--- 3--1 ---- .34-|7--7 --5- 4-5- 7---|8--- ---- 5-3- 1---|'
@@ -239,6 +245,10 @@ changes = {
         'Cadd9 G/B Am7 Em7 Fmaj7 C/E Dm7>G7 C6',
         'Am7 Fmaj7 C/G C/E Dm9 Em7 G7sus4>G7 Cadd9',
         'C6 G Am7 Em7/G Fadd9 C/G Dm7>G7 Cadd9'),
+    'liangzhou': (
+        'Dmadd9 Cadd9 Bbmaj7 Am7 Gm9 Dm/F A7sus4>A7 Dm',
+        'Bbmaj7 Cadd9 Dm9 Am7 F/A Gm7 Am7>A7 Dmadd9',
+        'Dm9 F/C Bbmaj7 Dm/A Gm9 Dm/F Gm7>A7 Dm'),
     'taiyuan': (
         'Dm Dm/F Cadd9 Dm Gm7 Bbmaj7 A7sus4>A7 Dm',
         'Bbmaj7 Cadd9 Dm9 Am7 F/A Cadd9 Gm7>A7 Dm',
@@ -335,7 +345,7 @@ def compose(key):
     bus = Hall(bar*bars,742+base+bpm)
     quiet = key in ('title','pingkang','qujiang')
     martial = key in ('taiyuan','daming','siege','thousand')
-    grand = key in ('luoyang','taiyuan','title','hanyuan','siege','daming','thousand')
+    grand = key in ('liangzhou','luoyang','taiyuan','title','hanyuan','siege','daming','thousand')
     for row in changes[key]:
         assert len(row.split())==8 and all(token in parts for token in row.replace('>', ' ').split()), key
     for phrase in (a,b):

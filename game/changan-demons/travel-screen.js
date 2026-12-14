@@ -42,7 +42,7 @@ export function travelScreen(save,selected){
     <button data-track="${id}">指引方向</button>
     </aside></div>
     <div class="itinerary"><b>${p.name}</b>　${stats(p)}</div>
-    <div class="legend">${t.seal?'京畿戒嚴，外地驛站暫閉。可在城郊行旅，平定長安七戰後驛路重開。':'選城設定方向，親自抵達後可快速旅行。每區首次太平 100% 獎勵 200 經驗。長安、洛陽、太原開放城戰，其餘為驛站。地形與距離經過縮編。'}</div>`;
+    <div class="legend">${t.seal?'京畿戒嚴，外地驛站暫閉。可在城郊行旅，平定長安七戰後驛路重開。':'選城設定方向，親自抵達後可快速旅行。每區首次太平 100% 獎勵 200 經驗。長安、洛陽、太原、涼州開放城戰，其餘為驛站。地形與距離經過縮編。'}</div>`;
 }
 
 export function encounterScreen(t){

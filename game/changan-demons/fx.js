@@ -125,6 +125,10 @@ export function effects(small){
       const m=warnings[count]??=mesh(ring,flat(color));
       m.visible=true;m.position.set(x,y+.09,z);m.scale.setScalar(r);m.material.color.setHex(color);count++;
     }
+    for(const q of a.bells||[]){
+      warn(q.x,0,q.z,4,q.color);
+      if(q.sign===a.sequence[0])warn(q.x,0,q.z,3+.6*Math.sin(t*6),0xfff3ba);
+    }
     for(const q of a.echoes||[]){
       const c=q.sign==='東'?0xffc15c:0x74e8ff;
       warn(q.x,w.floor(q.x,q.z),q.z,4,c);
@@ -137,7 +141,7 @@ export function effects(small){
     if(a.mission)for(const m of [a.mission,a.alternate]){
       if(!m)continue;
       const y=w.floor(m.x,m.z);
-      if(!m.active||m.kind==='hold')warn(m.x,y,m.z,m.radius,0x58ffe0);
+      if(!m.active||m.kind==='hold'||m.kind==='escort')warn(m.x,y,m.z,m.radius,0x58ffe0);
       if(m.active&&m.kind==='hold')warn(m.x,y,m.z,m.radius*m.progress/m.goal,0xffdc8b);
       if(m.captain){
         const q=point(m.captain);

@@ -30,12 +30,11 @@ export function readSave(storage){
         checkpoint={id:c.id,index:c.index,flags,support:c.index?c.support:null};
     }
   }
-  const east=raw?.east;
-  const step=Number.isInteger(east?.step)&&east.step>=1&&east.step<=9&&['hold','hunt'].includes(east.support)?east.step:0;
-  const n=raw?.north;
-  const saved=Number.isInteger(n?.step)&&n.step>=1&&n.step<=8&&['hold','hunt'].includes(n.support);
-  const north={step:saved?n.step:0,support:saved?n.support:null,wins:Number.isSafeInteger(n?.wins)&&n.wins>0?n.wins:0};
-  return {north,started:raw?.started===true,onRoad:raw?.onRoad===true,east:{step,support:step?east.support:null,wins:Number.isSafeInteger(east?.wins)&&east.wins>0?east.wins:0},checkpoint,trip:journey(raw?.trip),follow:raw?.follow!==false,wide:raw?.wide!==false,hero:['violet','azure','amber','jade'].includes(raw?.hero)?raw.hero:'violet',
+  function province(record,count){
+    const step=Number.isInteger(record?.step)&&record.step>=1&&record.step<=count&&['hold','hunt'].includes(record.support)?record.step:0;
+    return {step,support:step?record.support:null,wins:Number.isSafeInteger(record?.wins)&&record.wins>0?record.wins:0};
+  }
+  return {hexi:province(raw?.hexi,8),north:province(raw?.north,8),started:raw?.started===true,onRoad:raw?.onRoad===true,east:province(raw?.east,9),checkpoint,trip:journey(raw?.trip),follow:raw?.follow!==false,wide:raw?.wide!==false,hero:['violet','azure','amber','jade'].includes(raw?.hero)?raw.hero:'violet',
     xp:Object.fromEntries(['violet','azure','amber','jade'].map(k=>{
       const n=raw?.xp?.[k];
       return [k,Number.isSafeInteger(n)&&n>0?Math.min(cap,n):0];

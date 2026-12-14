@@ -28,7 +28,7 @@ function watchSky(scene,mats){
 
 // Mix the coarse wetness pattern in metres and the close grain in the
 // original road UVs. The avenues keep their drainage slopes and wheel ruts.
-function earth(scene,mats,wet,night){
+function earth(scene,mats,wet,night,id){
   const visited=new Set();
   scene.traverse(o=>{
     const m=o.material;
@@ -62,6 +62,21 @@ function earth(scene,mats,wet,night){
           #include <opaque_fragment>`);
     };
     m.customProgramCacheKey=()=> 'changan-rain';
+    if(id==='liangzhou'){
+      const soil=m.onBeforeCompile;
+      m.customProgramCacheKey=()=> 'hexi-dust';
+      m.onBeforeCompile=shader=>{
+        soil(shader);
+        shader.fragmentShader=shader.fragmentShader.replace('float film=wetness*wet;',`
+          float film=wetness*.035;
+          float road=min(abs(street.x),abs(abs(street.x)-20.));
+          float rut=abs(road+.17*sin(street.y*.28)+grit*.16-1.04);
+          float grain=texture2D(map,street*.52).r;
+          diffuseColor.rgb*=.72+.74*grain+.32*bed-.28*(1.-smoothstep(.06,.17,rut));
+          diffuseColor.rgb*=mix(vec3(1.1,1.05,1.),vec3(.69,.71,.46),smoothstep(3.,9.,road+grain*3.));
+        `);
+      };
+    }
   });
 }
 
@@ -98,7 +113,7 @@ export function atmosphere(world,mats,id){
   // night watch uses firelight, with rain still visible around the gates.
   const power=night?1.58:sun.intensity;
   const wet=night?.76:id==='luoyang'?.63:id==='daming'?.42:id==='market'?.19:.09;
-  earth(scene,mats,wet,night);
+  earth(scene,mats,wet,night,id);
   if(id==='taiyuan'){
     const soil=scene.children.flatMap(o=>o.children).find(o=>o.material?.map?.source===mats.dust.map.source)?.material;
     if(soil){

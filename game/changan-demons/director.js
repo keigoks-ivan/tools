@@ -121,7 +121,7 @@ export class Battle extends Arena {
     }
     if(boss.cast>this.time||this.riposte?.owner===boss||distance(point(boss),p)>13)return;
     const type=boss.secret?'天罰':this.area.hazard;
-    const number=({火陣:3,錢雨:6,幻影:2,暗潮:1,軍令:2,天罰:5})[type];
+    const number=({火陣:3,錢雨:6,幻影:2,暗潮:1,軍令:2,天罰:5,沙暴:4})[type];
     boss.cast=this.time+(boss.rage?3.5:5);
     if(type==='幻影'||type==='軍令')this.squad(point(boss),3);
     for(let i=0;i<number;i++){

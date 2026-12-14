@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { createRiggedOni } from '../3d-next/oni.js?v=20261213d';
-import { sculpt, BLACK, RED, SILVER, GILT, gold, ink, thread, sample, tau } from './sculpt.js';
+import { sculpt, BLACK, RED, MANE, SILVER, GILT, gold, ink, thread, sample, tau } from './sculpt.js';
 import { humanHead } from './heads.js';
 import { guardian } from './guardian.js';
 
@@ -13,9 +13,46 @@ export function lineage(enemy,area){
   if(enemy.role==='elite'||enemy.secret)return 'lion';
   if(enemy.role==='runner')return 'fox';
   if(enemy.role!=='boss')return 'ghost';
-  if(['market','daming','taiyuan','luoyang'].includes(area.id))return 'ghost';
+  if(['market','daming','taiyuan','luoyang','liangzhou'].includes(area.id))return 'ghost';
   if(['pingkang','qujiang'].includes(area.id))return 'fox';
   return 'lion';
+}
+
+function caravanKing({oval,tube,patch}){
+  const head='Head',chest='Spine2',fur=0x7c492b;
+  oval(head,fur,0,1.86,.097,.185,.223,.191,0,0,MANE,32);
+  oval(head,0x936041,0,1.793,.257,.139,.136,.205,0,.4,MANE,28);
+  oval(head,0xb5855d,0,1.724,.377,.123,.086,.108,0,.2,MANE,22);
+  oval(head,0x583326,0,1.674,.354,.107,.049,.105,0,0,MANE,20);
+  for(let i=0;i<40;i++){
+    const a=tau*i/40,x=.182*sin(a),y=1.851+.21*cos(a);
+    tube(head,i%3?0x562d20:fur,[[x*.72,y,.052,.057],[x,y-.02,.086,.046],
+      [x*1.32,y-.094+.047*sin(i*4),-.018,.003]],MANE,6,7);
+  }
+  for(const d of [-1,1]){
+    oval(head,fur,d*.174,2.014,.05,.074,.139,.055,-d*.74,0,MANE,16);
+    oval(head,0x522c20,d*.185,2.023,.09,.042,.098,.028,-d*.74,0,MANE,16);
+    oval(head,ink,d*.055,1.751,.467,.031,.013,.01,-d*.41);
+    oval(head,ink,d*.129,1.869,.219,.048,.034,.032,-d*.28);
+    oval(head,0xffaf23,d*.132,1.868,.244,.025,.019,.012);
+    oval(head,ink,d*.132,1.87,.254,.008,.015,.006);
+    tube(head,gold,[[0,2.03,.194,.035],[d*.092,1.973,.241,.034],[d*.158,1.917,.228,.02],
+      [d*.183,1.831,.156,.011],[d*.177,1.763,.15,.021]],GILT,10,18);
+    tube(head,gold,[[0,1.936,.304,.034],[d*.077,1.904,.283,.02],[d*.107,1.839,.307,.013],
+      [d*.084,1.796,.397,.009]],GILT,8,13);
+    for(let j=0;j<5;j++)oval(head,j===2?0x32d4ca:gold,d*.182,1.787-j*.032,.145,.015,.023,.014,0,0,GILT);
+    tube(chest,0xaa2920,[[d*.34,1.603,0,.062],[d*.21,1.66,.082,.096],
+      [d*.124,1.6,.166,.063],[0,1.55,.172,.044]],RED,10,14);
+    tube(chest,gold,[[d*.239,1.636,.123,.011],[d*.127,1.556,.214,.011],[0,1.525,.221,.014]],GILT,7,12);
+  }
+  oval(head,gold,0,1.964,.265,.066,.085,.034,0,0,GILT,22);
+  oval(head,0x27cfc3,0,1.966,.292,.039,.053,.027,0,0,0,20);
+  patch(chest,gold,GILT,32,16,(u,v)=>{
+    const a=u*tau,r=.126*(.45+.43*Math.sqrt(v)+.12*v**7);
+    return [r*sin(a),1.531-v*.207,.217+r*cos(a),u,v];
+  });
+  tube(chest,ink,[[.01,1.524,.29,.005],[-.015,1.455,.319,.005],[.008,1.403,.329,.005],[-.023,1.324,.343,.005]]);
+  oval(chest,gold,0,1.319,.21,.035,.043,.035,0,0,GILT);
 }
 
 function faceless({oval,tube,patch}){
@@ -69,11 +106,12 @@ function costume(template,fox,royal,variant){
   const pale=fox&&variant===1;
   const river=pale&&royal;
   const cloth=river?SILVER:fox?RED:BLACK,trim=fox?gold:0x93754f;
-  const color=river?0x429fc1:fox?white:[0xf6eade,0xcaccff,0xefb598,0x64b5b6][variant];
+  const color=river?0x429fc1:fox?white:[0xf6eade,0xcaccff,0xefb598,0x64b5b6,0x4983a6][variant];
   const skin=fox?0xd09f87:0x8e6853;
   const mantle=pale?0x9eaec8:fox?0xfcdec8:0x251f25;
   const torso=['Spine2','Hips'];
-  if(royal&&variant===2)faceless(g);
+  if(royal&&variant===4)caravanKing(g);
+  else if(royal&&variant===2)faceless(g);
   else humanHead(g,fox,royal);
   tube('Neck',skin,[[0,1.567,.008,.088],[0,1.643,.081,.059],[0,1.755,.111,.061]],0,12,6);
   function gown(bone,rows,c,tile,pleat,hem){
@@ -163,7 +201,7 @@ function costume(template,fox,royal,variant){
         [dx*.815*scale,1.118+dy*.62*scale,-.829,.161*scale],[dx*1.086*scale,1.271+dy*.938*scale,-.856,.119*scale],
         [dx*1.16*scale,1.431+dy*1.122*scale,-.716,.051],[dx*1.08*scale,1.507+dy*1.165*scale,-.595,.002]],SILVER,royal?10:7,18,1.65);
     }
-  }else if(royal&&variant!==2){
+  }else if(royal&&variant!==2&&variant!==4){
     // The money spirit wears a halo of pierced cash, the gate spirit a veil of ribbons.
     for(let i=0;i<14;i++){
       const a=tau*i/14,x=.52*sin(a),y=1.717+.52*cos(a);
@@ -189,7 +227,7 @@ export function createDemon(shared,assets,e,area){
   const type=lineage(e,area),boss=e.role==='boss';
   if(type==='lion')return guardian(assets,e,area);
   const fox=type==='fox';
-  const variant=boss&&area.id==='taiyuan'?2:boss&&area.id==='luoyang'?3:boss?Number(['qujiang','daming'].includes(area.id)):e.id%(fox?2:3);
+  const variant=boss&&area.id==='liangzhou'?4:boss&&area.id==='taiyuan'?2:boss&&area.id==='luoyang'?3:boss?Number(['qujiang','daming'].includes(area.id)):e.id%(fox?2:3);
   const mesh=costume(shared.templates[boss?'oni_boss':'oni_grunt'],fox,boss,variant);
   const shape=()=>mesh;
   // Use the quieter idle take so the high sleeves frame the face.

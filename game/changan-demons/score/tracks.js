@@ -100,5 +100,13 @@ export const score = {
     "loopStart": 0.5,
     "loopEnd": 60.0348753,
     "hash": "bdc7c36239"
+  },
+  "liangzhou": {
+    "file": "./score/liangzhou.mp3",
+    "loop": true,
+    "title": "祁連過鈴",
+    "loopStart": 0.5,
+    "loopEnd": 86.2142857,
+    "hash": "bc9af4142e"
   }
 };

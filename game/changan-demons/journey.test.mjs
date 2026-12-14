@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { Battle } from './director.js';
 import { regions, readSave } from './regions.js';
 import { Ambush, roadside } from './ambush.js';
+import { Liangzhou, caravan } from './liangzhou.js';
 import { Taiyuan } from './taiyuan.js';
 import { Luoyang } from './luoyang.js';
 import { links, depart, other, roads, cities } from './journey.js';
@@ -185,6 +186,100 @@ test('Jinyang saves either opening, makes both echoes mandatory, then points wes
   }
   for(const north of [{step:9,support:'hunt'},{step:2,support:'bad'},{}]){
     assert.deepEqual(decode({north}).north,{wins:0,support:null,step:0});
+  }
+});
+
+test('the second convoy can be reached by the nearer bridge and resumed from a manual save',()=>{
+  const save=decode({hexi:{step:3,support:'hold',wins:1},trip:{city:'liangzhou'}});
+  const slots=new Map(),storage={getItem:k=>slots.get(k),setItem:(k,v)=>slots.set(k,v)};
+  record(storage,1,save);
+  const restored=loadRecord(storage,1).save;
+  assert.deepEqual(restored.hexi,save.hexi);
+  assert.match(caravan(restored),/低於建議等級/);
+  restored.xp.violet=16000;
+  assert.doesNotMatch(caravan(restored),/低於建議等級/);
+  const b=new Liangzhou(world,restored,true);
+  travel(b,{x:-20,z:24});
+  assert.deepEqual(b.objective(),{x:-20,z:72,label:'沿橋過渠'});
+  travel(b,b.objective());
+  assert.equal(b.objective().x,20);
+  assert.equal(b.objective().z,113);
+});
+
+test('Liangzhou casts visible sand hazards and requires re-entry when standing on the first seal',()=>{
+  const b=new Liangzhou(world,decode({hexi:{step:8,support:'hold'}}),true);
+  travel(b,b.throne);
+  b.boss.cast=0;b.step(.05,{});
+  assert.equal(b.hazards.length,4);
+  const sun={x:-15,z:-99};
+  travel(b,sun);wipe(b);
+  assert.equal(b.sequence.length,2);
+  travel(b,b.throne);travel(b,sun);
+  assert.deepEqual(b.sequence,['月']);
+  travel(b,b.objective());
+  assert.equal(b.drainEvents().filter(e=>e.type==='chime').length,2);
+  wipe(b);
+  for(let i=0;i<3;i++)travel(b,b.objective());
+  assert.equal(b.drainEvents().filter(e=>e.type==='chime').length,0);
+  assert.equal(b.sequence.length,0);
+});
+
+test('both Liangzhou convoys stop at ambushes, cross the canal and restore their own orders',()=>{
+  for(const support of ['hold','hunt']){
+    let b=new Liangzhou(world,decode({north:{step:7,support:'hold'},east:{wins:2}}),true);
+    for(let i=0;i<8;i++){
+      const m=i===0&&support==='hunt'?b.alternate:b.mission;
+      if(i===2||i===3){
+        assert.equal(m.x,(support==='hunt'?20:-20)*(i===2?1:-1));
+        assert.equal(b.caravans.filter(q=>q.z===24).length,i-2);
+        travel(b,m);
+        assert.ok(m.captain);
+        b.step(.05,{});
+        assert.equal(m.progress,0);
+        wipe(b);
+        assert.ok(m.progress>0);
+        const before=m.progress;
+        travel(b,{x:0,z:m.z});
+        assert.equal(m.progress,before);
+        b=new Liangzhou(world,decode(b.save),true);
+        assert.equal(b.mission.progress,0);
+        for(let j=0;j<1000&&b.orderIndex===i;j++){
+          travel(b,b.mission);
+          wipe(b);
+        }
+        assert.equal(b.caravans.find(q=>q.x===m.x).z,24);
+      }else{
+        travel(b,m);
+        for(let j=0;j<1100&&b.orderIndex===i;j++)wipe(b);
+      }
+      assert.equal(b.orderIndex,i+1);
+      if(support==='hunt'&&i===0)assert.equal(b.mission.kind,'hold');
+      if(support==='hold')b=new Liangzhou(world,decode(b.save),true);
+      assert.equal(b.support,support);
+    }
+    travel(b,b.throne);
+    for(const hp of [800,400]){
+      wipe(b);
+      assert.equal(b.boss.hp,hp);
+      const count=b.sequence.length;
+      assert.equal(count,hp===800?2:3);
+      travel(b,b.bells.find(q=>q.sign!==b.sequence[0]));
+      wipe(b);
+      assert.equal(b.boss.hp,hp);
+      assert.equal(b.sequence.length,count);
+      for(let j=0;j<count;j++)travel(b,b.objective());
+      assert.equal(b.bells.length,0);
+    }
+    wipe(b);b.step(.1,{});
+    assert.equal(b.state,'won');
+    const saved=decode(b.save);
+    assert.deepEqual(saved.hexi,{wins:1,step:0,support:null});
+    assert.equal(saved.north.step,7);assert.equal(saved.east.wins,2);
+    assert.equal(saved.trip.target,'dunhuang');
+    assert.equal(new Liangzhou(world,saved,true).mission.kind,'hold');
+  }
+  for(const hexi of [{step:9,support:'hold'},{step:2,support:'bad'},{wins:-1},null]){
+    assert.deepEqual(decode({hexi}).hexi,{wins:0,support:null,step:0});
   }
 });
 

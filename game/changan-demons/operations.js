@@ -55,6 +55,10 @@ export function advance(b,at){
   }
   let m=b.mission;
   if(!m)return;
+  if(m.kind==='escort'){
+    b.escort(m,at);
+    if(m.progress<m.goal)return;
+  }
   if(b.alternate&&distance(at,b.alternate)<distance(at,m)){
     [b.currentOrder,b.alternate]=[b.alternate,m];
     [b.orders[0],b.orders[1]]=[b.orders[1],b.orders[0]];
@@ -119,6 +123,7 @@ export function assignment(b){
   const m=b.mission,n=Math.floor(m.progress)+' / '+m.goal;
   const stage=(b.orderIndex+1)+'/'+b.orders.length+'　';
   if(b.alternate)return '先守可回血・先斬加攻擊';
+  if(m.kind==='escort')return stage+(m.crowded?'清除周圍妖軍':m.captain?'擊破金印・駝隊受阻':(m.inside?'隨隊前進 ':'回到駝隊 ')+n+' 步');
   if(!m.active)return stage+'前往青圈';
   if(m.kind==='hold')return stage+(m.inside?'守陣 ':'返回青圈 ')+n+' 秒';
   return stage+(m.kind==='hunt'?'斬將 ':'擊破 ')+n;

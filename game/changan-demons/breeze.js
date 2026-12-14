@@ -9,6 +9,7 @@ const drift={
   daming:[0xbe9957,0xd1b486,.61],
   hanyuan:[0xe3ce96,0xddc694,.56],
   luoyang:[0xd1e7e8,0xffdc94,.46],
+  liangzhou:[0xf9bd59,0xffde95,.92],
   taiyuan:[0xe3a253,0xffbe5d,.83],
   siege:[0xff6535,0xffce68,1.84]
 };

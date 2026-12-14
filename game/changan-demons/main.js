@@ -4,6 +4,7 @@ import { cities, relocate, peace, openingTrip } from './journey.js';
 import { travelScreen, encounterScreen } from './travel-screen.js';
 import { record, loadRecord, records, checkpoint, hasProgress } from './records.js';
 import { Ambush, roadside } from './ambush.js';
+import { Liangzhou, liang, caravan } from './liangzhou.js';
 import { Taiyuan, jin, muster } from './taiyuan.js';
 import { Luoyang, capital, mandate } from './luoyang.js';
 import { chapters, restore, startChapter, completeChapter, fieldReport, reinforcements } from './campaign.js';
@@ -12,8 +13,8 @@ import { briefing, debrief } from './briefing.js';
 import { bestiary } from './bestiary.js';
 import * as T from 'three';
 import { createAudio } from '../3d-next/audio.js?v=20261214b';
-import { score } from './score/tracks.js?v=5';
-import { soundMenu } from './sound-menu.js?v=5';
+import { score } from './score/tracks.js?v=6';
+import { soundMenu } from './sound-menu.js?v=6';
 import { Thousand, thousand, elapsed } from './thousand.js';
 import { honoursShow } from './honours.js?v=2';
 import { Siege, siege } from './siege.js';
@@ -363,7 +364,7 @@ function menu(tab,index=0,full=false){
   $('eyebrow').textContent='鎮守 '+save.cleared.length+' / 6　月印 '+save.relics.length+' / 6　擊破 '+save.kills;
   const tabs=$('tabs');
   tabs.hidden=!(a||inWorld)||['briefing','clear','dead','encounter','journey'].includes(tab);
-  const current=({places:'atlas',help:'system',records:'system',sound:'system',city:'volumes',garrison:'volumes',east:'volumes',north:'volumes',station:'volumes'})[tab]||tab;
+  const current=({places:'atlas',help:'system',records:'system',sound:'system',city:'volumes',garrison:'volumes',east:'volumes',hexi:'volumes',north:'volumes',station:'volumes'})[tab]||tab;
   tabs.innerHTML=Object.entries(sections).map(([id,name])=>'<button data-tab="'+(id==='atlas'&&a?'places':id)+'" aria-pressed="'+(id===current)+'">'+name+'</button>').join('');
   const content=$('content');
   const heading=$('heading');
@@ -404,6 +405,9 @@ function menu(tab,index=0,full=false){
     if(!loadOnly)persist();
     content.innerHTML=records(storage,save,status,loadOnly);
     status='';
+  }else if(tab==='hexi'){
+    heading.textContent=liang.name;
+    content.innerHTML=caravan(save);
   }else if(tab==='north'){
     heading.textContent='太原晉陽';
     content.innerHTML=muster(save);
@@ -422,7 +426,7 @@ function menu(tab,index=0,full=false){
     if(content.querySelector('.reel'))screenChapter(chapter);
   }else if(tab==='sound'){
     heading.textContent='遊戲設定';
-    soundMenu(content,audio,[...regions,siege,thousand,capital,jin],a?.area.music||a?.area.id||'title');
+    soundMenu(content,audio,[...regions,siege,thousand,capital,jin,liang],a?.area.music||a?.area.id||'title');
   }else if(tab==='book'){
     heading.textContent='大唐異聞錄';
     content.innerHTML=bestiary(index,full);
@@ -455,8 +459,12 @@ function menu(tab,index=0,full=false){
       '<div class="choices"><button data-link="follow" aria-pressed="'+save.follow+'">自動跟隨　'+(save.follow?'開':'關')+'</button><button data-link="wide" aria-pressed="'+save.wide+'">開闊視野　'+(save.wide?'開':'關')+'</button></div>';
   }else if(tab==='help'){
     heading.textContent='鎮妖要訣';
-    const tips=a?.area===jin?'循青圈完成三營軍令。首戰先守戰鼓可恢復生命，先截斥候增加攻擊。都尉借名時，查看雷達的東、西旗，進入喊「石頭」的一側破咒。':a?.road?a.area.tale:a?.area.capital?'依雷達軍令收復天街、渡過洛水。金圈標出妖將，青圈內可守陣。每道軍令完成後自動存檔。':a?.chapter&&!a.area.defense?'破兩旗後，按小地圖上的「守」或「斬」方向進入青圈。先守陣每八秒回復 8 生命，先斬將增加 15 攻擊。軍令全成後再取王旗。':a?.area.rush?'迎擊九百九十九名妖兵，再擊敗萬軍妖帥。每三斬回復 1 點體力。百人斬、五百人斬各回復 40 點體力與全部靈力。換將不會中斷計數。':a?.area.defense?'攔下'+a.waveCount+'波妖潮，守住丹鳳門。三門共用耐久，紅色門號代表敵軍逼近。按 Q 或點「轉向急援」轉向威脅，騎馬可快速換路。每波結束恢復 25 點體力與全部靈力。':'可先遊覽。靠近旗陣、出招或鎖定會引出妖兵。擊破兩旗守軍，再靠近王旗迎戰妖王。金色月印能恢復體力。紅圈亮起時，跳躍或閃避。';
+    const tips=a?.area===liang?'西救藥隊獲得回血，東救絹隊增加攻擊。兩隊都要救，先救的先過渠。靠近青圈隨隊移動，金印妖將會攔路。駝王封聲時照雷達上的日月星順序跑進旗陣。':a?.area===jin?'循青圈完成三營軍令。首戰先守戰鼓可恢復生命，先截斥候增加攻擊。都尉借名時，查看雷達的東、西旗，進入喊「石頭」的一側破咒。':a?.road?a.area.tale:a?.area.capital?'依雷達軍令收復天街、渡過洛水。金圈標出妖將，青圈內可守陣。每道軍令完成後自動存檔。':a?.chapter&&!a.area.defense?'破兩旗後，按小地圖上的「守」或「斬」方向進入青圈。先守陣每八秒回復 8 生命，先斬將增加 15 攻擊。軍令全成後再取王旗。':a?.area.rush?'迎擊九百九十九名妖兵，再擊敗萬軍妖帥。每三斬回復 1 點體力。百人斬、五百人斬各回復 40 點體力與全部靈力。換將不會中斷計數。':a?.area.defense?'攔下'+a.waveCount+'波妖潮，守住丹鳳門。三門共用耐久，紅色門號代表敵軍逼近。按 Q 或點「轉向急援」轉向威脅，騎馬可快速換路。每波結束恢復 25 點體力與全部靈力。':'可先遊覽。靠近旗陣、出招或鎖定會引出妖兵。擊破兩旗守軍，再靠近王旗迎戰妖王。金色月印能恢復體力。紅圈亮起時，跳躍或閃避。';
     content.innerHTML='<p>'+tips+'</p><p>妖將與妖王會反制連續普攻。看見金圈，按 K 重擊破招回復 12 點靈力，或按 Shift 閃出紅圈。手機點「重」或「閃」。</p><p>WASD 移動，拖曳畫面或方向鍵轉動視角。Tab 鎖定或解除，E 換敵，C 解除鎖定並回正，V 切換自動跟隨，H 切換遠近視野。按住 J 連擊，中途接 K 變招，L 施放絕技。Shift 閃避後接 J 反擊。<br>R 上下馬。空白鍵跳躍，空中按 K 俯衝，在西市面向屋簷跳躍能攀上鋪頂。手機用左側搖桿，右手滑動畫面轉向。</p><p class="note">架空唐代奇譚　人物與妖變為虛構。進度只存於此瀏覽器。</p><div class="choices">'+button('繼續','close')+(a?.chapter?'<button data-brief="'+a.chapter.index+'">軍情簡介</button>':'')+'</div>';
+  }else if(a?.area===liang){
+    heading.textContent=a.done?'一鈴西去':'商道未通';
+    content.innerHTML='<p>'+(a.done?'兩隊平安入城。燕飛紅搖了搖駝鈴，鈴裡掉出一小片壁畫。畫中女子牽著她，正把她的手按在一面石壁上。她想叫出娘的名字，嘴唇動了幾回，只說得出畫上的地名。敦煌。':'兩路商旅還在等你。已完成的軍令保留，護送從這一隊的出發處重來。')+'</p><div class="choices">'+
+      (a.done?'':button('再戰','retry'))+button('回封面','home')+'</div>';
   }else if(a?.area===jin){
     heading.textContent=a.done?'三百人歸隊':'鼓聲未歇';
     content.innerHTML='<p>'+(a.done?'面具落地，三座營裡傳來三百聲「到」。裴行川在最後一雙軍靴裡摸到一枚駝鈴。燕飛紅接過去搖了兩下，臉色忽然變了。「這是我娘的鈴，怎麼沒了聲音？」鈴底只刻著兩個字。涼州。':'已完成的軍令會保留，從上一處營地重整。')+'</p><div class="choices">'+
@@ -613,7 +621,7 @@ addEventListener('pagehide',persist);
 
 async function enter(id,chapter=null,resume=null){
   if(id==='ambush'&&save.trip.pending===null)return menu('journey');
-  if((id==='luoyang'||id==='taiyuan')&&(save.trip.seal||save.trip.city!==id||save.trip.pending!==null))return menu('journey');
+  if((id==='luoyang'||id==='taiyuan'||id==='liangzhou')&&(save.trip.seal||save.trip.city!==id||save.trip.pending!==null))return menu('journey');
   if(mode==='loading')return;
   const ready=dismissPreview(!!chapter);
   if(inWorld){
@@ -622,7 +630,7 @@ async function enter(id,chapter=null,resume=null){
     inWorld=false;
   }
   mode='loading';keys.reset();queuedHero=null;
-  const region=id==='taiyuan'?jin:id==='luoyang'?capital:id==='ambush'?roadside(save.trip):id===thousand.id?thousand:id===siege.id?siege:regions.find(r=>r.id===id);
+  const region=id==='liangzhou'?liang:id==='taiyuan'?jin:id==='luoyang'?capital:id==='ambush'?roadside(save.trip):id===thousand.id?thousand:id===siege.id?siege:regions.find(r=>r.id===id);
   const site=region.rush?regions.find(r=>r.id==='daming'):region;
   show?.clear();
   if(fx)fx.stage.visible=true;
@@ -643,7 +651,7 @@ async function enter(id,chapter=null,resume=null){
     }
     if(region.rush&&!show)show=honoursShow($('honour'),audio,small);
     if(show)fx.root.add(show.root);
-    a=id==='taiyuan'?new Taiyuan(world,save,small):id==='luoyang'?new Luoyang(world,save,small):id==='ambush'?new Ambush(region,world,save,small):chapter?startChapter(chapter,world,save,small):region.rush?new Thousand(world,save,small):region.defense?new Siege(world,save,small):new Battle(region,world,save,small);
+    a=id==='liangzhou'?new Liangzhou(world,save,small):id==='taiyuan'?new Taiyuan(world,save,small):id==='luoyang'?new Luoyang(world,save,small):id==='ambush'?new Ambush(region,world,save,small):chapter?startChapter(chapter,world,save,small):region.rush?new Thousand(world,save,small):region.defense?new Siege(world,save,small):new Battle(region,world,save,small);
     save.started=true;save.onRoad=false;
     if(chapter){
       save.checkpoint=null;
@@ -667,7 +675,7 @@ async function enter(id,chapter=null,resume=null){
     draw(0);
     $('hud').hidden=false;$('cover').hidden=true;$('wait').hidden=true;
     audio.preload('victory');audio.preload('defeat');
-    toast(region.rush?'千軍壓境　斬將破陣':region.defense?'丹鳳門　守住'+a.waveCount+'波妖潮':region.incident,3);
+    toast(region.rush?'千軍壓境　斬將破陣':region.defense?'丹鳳門　守住'+a.waveCount+'波妖潮':region===liang&&a.orderIndex?'涼州續戰　'+(a.mission?.label||liang.boss):region.incident,3);
     mode='play';last=performance.now();
   }catch(err){
     console.error(err);
@@ -684,6 +692,7 @@ function event(e){
     show.update(0,point(a.hero),yaw,a.mounted);
     return;
   }
+  if(e.type==='chime')audio.play('pickup_crystal');
   team.event(e,a);fx.event(e,a);audio.onEvent(e);
   if(e.type==='cleared'){
     if(a.area.capital)selection=undefined;
@@ -703,7 +712,7 @@ function event(e){
 const focus=new T.Vector3(),eye=new T.Vector3();
 function draw(dt){
   const h=a.hero,p=point(h),w=a.world;
-  w.update(a.time,{step:0,posts:a.posts,gate:a.gate},p);w.cycle(a.area.defense?a.time*.42:a.time);
+  w.update(a.time,{step:0,posts:a.posts,gate:a.gate,caravans:a.caravans,bells:a.bells},p);w.cycle(a.area.defense?a.time*.42:a.time);
   if(dt)team.update(a,dt);
   fx.stage.visible=!show?.active;
   if(dt||!show?.active)fx.update(a,dt,p,yaw);
