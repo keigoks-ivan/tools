@@ -6,7 +6,7 @@ import { Ambush, roadside } from './ambush.js';
 import { Luoyang } from './luoyang.js';
 import { links, depart, other, roads, cities } from './journey.js';
 import { chapters, restore, startChapter } from './campaign.js';
-import { record, loadRecord, checkpoint } from './records.js';
+import { record, loadRecord, checkpoint, hasProgress, records } from './records.js';
 import { profile, earn, cap } from './growth.js';
 import { roster } from './roster.js';
 
@@ -168,4 +168,23 @@ test('later armies press faster and out-levelled heroes hit less without scaling
     return [a.enemies[0].hp,a.enemies[0].damage,a.maxAttackersOverride];
   });
   assert.deepEqual(road[0],road[1]);
+});
+
+test('cover distinguishes untouched saves from old progress and new hero selections',()=>{
+  assert.equal(hasProgress(decode(readSave())),false);
+  for(const raw of [{story:1},{xp:{jade:220}},{trip:{pos:{x:0,z:0}}},{started:true},{trip:{pending:0}}])
+    assert.equal(hasProgress(decode(raw)),true);
+});
+
+test('the previous journey stays separate from manual slots and the cover cannot write them',()=>{
+  const store=new Map(),storage={getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)};
+  const save=decode({story:3,hero:'jade',started:true,onRoad:true,trip:{city:'luoyang',mounted:true}});
+  record(storage,1,readSave());
+  record(storage,'previous',save);
+  assert.deepEqual(loadRecord(storage,'previous').save,save);
+  assert.equal(loadRecord(storage,1).save.story,0);
+  const cover=records(storage,save,'',true);
+  assert.match(cover,/data-read="previous"/);
+  assert.doesNotMatch(cover,/data-write/);
+  assert.equal(records(storage,save,'').match(/data-write/g).length,3);
 });

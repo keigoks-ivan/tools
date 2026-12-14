@@ -1,0 +1,81 @@
+@font-face{font-family:Moon;src:url(title.woff2)}
+@font-face{font-family:Tang;src:url(cities.woff2)}
+#cover{padding:5vh 0 8vh 6vw;background:linear-gradient(90deg,#02081275,transparent 56%),url(souls.jpg) 70% center/cover}
+#cover:before{background:linear-gradient(0deg,#040713c4,transparent 25%)}
+.masthead{position:relative;text-align:center;width:min(43vw,90vh);text-shadow:0 2px 8px #010516}
+.masthead .en{font:normal clamp(10px,1vw,18px) Georgia;letter-spacing:.6em;margin-left:.6em}
+#cover h1{font:normal min(8.4vw,17.6vh)/1.24 Moon,serif;letter-spacing:-.07em;margin:.08em 0;color:#ffebc5;-webkit-text-stroke:.023em currentColor;filter:drop-shadow(0 1px 10px #dc984f44);white-space:nowrap}
+#cover h1:after{content:'天寶';font:.165em/1 Moon,serif;letter-spacing:.05em;margin:.7em 0 0 .27em;border-radius:2px;-webkit-text-stroke:.04em currentColor}
+.volume{color:#efd6a6;letter-spacing:.42em;font:normal clamp(18px,2.1vw,32px) Tang,serif;display:flex;align-items:center;justify-content:center}
+.volume:before,.volume:after{content:"";width:21%;height:1px;margin-right:1em;background:linear-gradient(90deg,transparent,#d2a95e)}
+.volume:after{transform:scaleX(-1);margin:0 0 0 .52em}
+#titles{margin-top:7vh;display:grid;justify-items:center;gap:.52vh}
+#titles button{position:relative;padding:.48em 2.1em .48em 2.43em;letter-spacing:.33em;font:normal clamp(16px,min(1.9vw,3.6vh),32px)/1.2 Tang,serif;min-height:38px;text-shadow:0 1px 6px #080814}
+#titles button:disabled{opacity:.4;cursor:default;color:#ecdfce}
+#titles button.current,#titles button:enabled:hover{color:#ffe3a1;background:linear-gradient(90deg,transparent,#bf884042 40% 60%,transparent);border-image:linear-gradient(90deg,transparent,#efd591,transparent) 1;border-block:1px solid;filter:drop-shadow(0 0 8px #e8883f66)}
+#titles button.current:before,#titles button.current:after{content:"";position:absolute;top:42%;left:9%;width:.34em;height:.34em;transform:rotate(45deg);background:#ffe9a8;outline:1px solid #e8ca84;outline-offset:3px}
+#titles button.current:after{left:auto;right:9%}
+#resume{min-height:1.6em;color:#e7c38e;margin-top:3vh}
+.vapour,#embers{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+@media(prefers-reduced-motion:no-preference){
+ .vapour{background:radial-gradient(ellipse 38% 13% at 42% 47%,#cabed91c,transparent),radial-gradient(ellipse 28% 10% at 26% 73%,#9bbbd622,transparent);animation:fog-flow 21s ease-in-out infinite alternate}
+ #embers i{position:absolute;bottom:0;width:3px;height:3px;border-radius:50%;background:#ffebaa;box-shadow:0 0 7px 2px #ff7d39;animation:spark-rise linear infinite}
+ #embers i:nth-child(4n){width:9px;height:5px;border-radius:90% 0;background:#f1b2a1;box-shadow:none}
+ @keyframes fog-flow{from{transform:translateX(-18%)}to{transform:translateX(25%)}}
+ @keyframes spark-rise{0%{opacity:0}16%{opacity:.82}100%{transform:translate(-15vw,-60vh) rotate(500deg);opacity:0}}
+}
+.sortie:not([data-mode=orders]) .choose,.sortie.choosing .orders{display:none}
+.choose{position:absolute;inset:0;display:grid;place-items:safe center;text-align:center;padding:6vh 3vw;background:linear-gradient(0deg,#060e19f7,#091626cc 60%,#0409149c),url(souls.jpg) center/cover;overflow:auto;touch-action:pan-y}
+.choose h2{font-size:clamp(29px,4vw,72px);letter-spacing:.23em;margin:1.7vh 0 4vh}
+.choose #roster{justify-content:center}
+.choose #roster button{--size:min(19vw,26vh);font:clamp(15px,2vw,33px) Tang,serif;text-shadow:0 2px 4px #000}
+.choose #choice{font-size:clamp(14px,1.35vw,24px);margin:3vh 0;line-height:1.7}
+#tabs{display:flex;gap:1vw;justify-content:center;border-bottom:1px solid #d1ad684d;margin:0 30px 20px 0}
+#tabs button{padding:.65em .72em;white-space:nowrap;font-size:clamp(14px,1.33vw,23px)}
+#tabs button[aria-pressed=true]{color:#ffdf98;border-bottom:2px solid #ecc37a;background:linear-gradient(transparent,#dfac5430)}
+#menu[data-screen=sound]:has(#tabs:not([hidden])) .panel{width:min(94vw,900px)}
+#menu[data-screen=atlas] .panel{width:min(96vw,1550px);background:linear-gradient(112deg,#06151bf5,#10161cf5),url(mountains.jpg) center/cover;max-height:96dvh}
+#menu[data-screen=atlas] h2{font-family:Tang,serif}
+#menu[data-screen=atlas] #eyebrow{display:none}
+.scroll{background:linear-gradient(#04152326,#05142342),url(mountains.jpg) center/cover;box-shadow:inset 0 0 34px #061721bd}
+.scroll:before{display:none}
+.scroll .town{font-family:Tang,serif;background:linear-gradient(0deg,#041016ca 0 45%,transparent 55%);border-bottom:1px solid #ebc5798c;line-height:1.16;transform:translate(-50%,-27%)}
+.scroll .town i{filter:drop-shadow(0 1px 3px #000);background:#ffe0a6}
+.scroll .here i{visibility:visible}
+.scroll .town[aria-pressed=true]{outline:1px solid #ffd995;outline-offset:3px;background-color:#27181478}
+.scroll .town.here{color:#ffeda1;border-color:#ffe2a1}
+.scroll .town.here i{background:#ce4932}
+.voyage h3,#pins .town,#wanderer{font-family:Tang,serif}
+#compass{background:linear-gradient(#031722bb,#061923c9),url(mountains.jpg) center/cover}
+#roam{box-shadow:inset 0 0 10vmin #1e161140}
+#pins .town{border-bottom:1px solid #f8dca4}
+#pins .garrison{background:linear-gradient(90deg,transparent,#143951d6 20% 80%,transparent);color:#fff2c9}
+@media(max-width:800px){
+ #tabs{gap:0;margin:0 27px 10px 0;justify-content:space-between}
+ #tabs button{font-size:clamp(12px,3.6vw,16px);padding:.7em 0;letter-spacing:0}
+ #close{padding:5px 7px;right:1px}
+ #menu[data-screen=atlas] h2{margin-bottom:10px}
+ .scroll .town{padding:0 2px;min-height:32px}
+ .scroll .town i{width:20px;height:13px}
+}
+@media(max-aspect-ratio:4/5){
+ #cover{padding:0 0 6vh;align-items:flex-end;justify-content:center;background:linear-gradient(0deg,#060c1a 1%,#070d1ec4 39%,transparent 68%),url(souls.jpg) 80% top/auto 75% no-repeat,#060c1a}
+ .masthead{width:95vw}
+ #cover h1{font-size:17vw}
+ #titles{margin-top:3vh}
+ #titles button{font-size:clamp(16px,2.55vh,25px)}
+ #resume{margin:1vh 0 0}
+ .choose #roster{display:grid;grid-template-columns:auto auto}
+ .choose #roster button{--size:min(37vw,20vh)}
+}
+@media(max-height:520px){
+ #cover{padding-block:2vh}
+ #cover h1{font-size:min(8.4vw,14vh)}
+ #titles{margin-top:3vh}
+ #titles button{min-height:32px;padding-block:.3em}
+ #cover #resume{margin-top:1vh;min-height:0}
+ .choose{padding:3vh 3vw}
+ .choose #roster{margin:1vh 0}
+ .choose h2,.choose #choice{margin:1vh 0}
+ .choose .gold{padding:8px 20px}
+}

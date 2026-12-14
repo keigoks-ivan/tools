@@ -22,7 +22,7 @@ export function overworld($,save,mats,team,renderer,small,hooks){
     $('pins').append(el);
     return {el,site};
   });
-  let p,yaw=0,tilt=.5,zoom=23,notice=0,sinceSave=0,changed=false,walking=false;
+  let p,yaw=0,tilt=.46,zoom=22,notice=0,sinceSave=0,changed=false,walking=false;
   function label(text){
     caption($('trail-news'),text);notice=party.time+3.4;
   }
@@ -42,16 +42,16 @@ export function overworld($,save,mats,team,renderer,small,hooks){
     else yaw=hero.facing+PI/2;
   }
   function show(){
-    p=start(t);t.pos=p;
+    p=start(t);t.pos=p;notice=0;changed=false;
     party.mounted=t.mounted;
-    yaw=-forts.find(c=>c.id===t.city).yaw+.76;
+    yaw=-forts.find(c=>c.id===t.city).yaw+.69;
     if(t.target)aim(guide(p,gate(t.target)).via);
     hero.facing=yaw-PI/2;hero.action='idle';
     updatePosition();
     team.enter(party);
     dress();
     caption($('saddle'),t.mounted?'下馬':'騎馬');
-    if(!t.target&&t.city==='changan'&&!t.visited.includes('luoyang'))t.target='luoyang';
+    if(!t.target&&t.city==='changan'&&save.story>=7&&!t.visited.includes('luoyang'))t.target='luoyang';
     draw();
   }
   function use(){
@@ -61,8 +61,9 @@ export function overworld($,save,mats,team,renderer,small,hooks){
       else hooks.menu('atlas');
       return;
     }
+    if(site.type==='garrison')return hooks.menu('garrison');
     if(site.type==='town'){
-      if(site.id==='changan')return hooks.menu('briefing',min(save.story,6));
+      if(site.id==='changan')return hooks.menu('city');
       return hooks.menu(site.id==='luoyang'?'east':'station');
     }
     if(site.type==='shrine'){
@@ -147,8 +148,8 @@ export function overworld($,save,mats,team,renderer,small,hooks){
     const arrow=q=>directions[(Math.round((atan2(q.x-p.x,p.z-q.z)-yaw)*4/PI)%8+8)%8];
     caption($('province'),cities[t.city][0]+'　太平 '+peace(t,t.city)+'%');
     const nav=guide(p,goal);
-    caption($('bearing'),goal?arrow(nav.via)+'　'+goal.name+'　'+Math.ceil(nav.remaining)+' 步':'探訪八方　'+t.visited.length+' / 8');
-    caption($('interact'),!near?goal?'轉向'+goal.name:'展開輿圖':near.type==='town'?'進入'+near.name:
+    caption($('bearing'),goal?arrow(nav.via)+'　'+goal.name+'　'+Math.ceil(nav.remaining)+' 步':t.city==='changan'&&save.story<7?'長安主線　'+save.story+' / 7':'探訪八方　'+t.visited.length+' / 8');
+    caption($('interact'),!near?goal?'轉向'+goal.name:'展開輿圖':near.type==='town'||near.type==='garrison'?'進入'+near.name:
       near.type==='camp'?(t.won[near.i]?'再戰':'討伐')+near.name+'　Lv.'+roads[near.i][4]:
       (t.shrines.includes(near.i)?'重讀':'探訪')+near.name);
     $('trail-news').hidden=party.time>=notice;
@@ -156,7 +157,7 @@ export function overworld($,save,mats,team,renderer,small,hooks){
     for(const {el,site:s} of pins){
       const city=s.type==='town',camp=s.type==='camp',d=dist(s,p);
       const loc=city?forts.find(c=>c.id===s.id):s;
-      v.set(loc.x,city?5.75:camp?4.35:7.5,loc.z).project(camera);
+      v.set(loc.x,city?7.1:camp?4.35:s.type==='garrison'?3.7:7.5,loc.z).project(camera);
       const x=(v.x+1)*innerWidth/2,y=(1-v.y)*innerHeight/2;
       el.hidden=d>(city?108:camp?48:23)||v.z>=1||v.z<=-1||x<45||x>innerWidth-45||y<(innerWidth<580?155:88)||y>innerHeight-65||y<162&&(x<225||x>innerWidth-175)||
         occupied.some(a=>Math.abs(a.x-x)<100&&Math.abs(a.y-y)<34);

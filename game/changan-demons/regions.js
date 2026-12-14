@@ -32,7 +32,7 @@ export function readSave(storage){
   }
   const east=raw?.east;
   const step=Number.isInteger(east?.step)&&east.step>=1&&east.step<=9&&['hold','hunt'].includes(east.support)?east.step:0;
-  return {east:{step,support:step?east.support:null,wins:Number.isSafeInteger(east?.wins)&&east.wins>0?east.wins:0},checkpoint,trip:journey(raw?.trip),follow:raw?.follow!==false,wide:raw?.wide!==false,hero:['violet','azure','amber','jade'].includes(raw?.hero)?raw.hero:'violet',
+  return {started:raw?.started===true,onRoad:raw?.onRoad===true,east:{step,support:step?east.support:null,wins:Number.isSafeInteger(east?.wins)&&east.wins>0?east.wins:0},checkpoint,trip:journey(raw?.trip),follow:raw?.follow!==false,wide:raw?.wide!==false,hero:['violet','azure','amber','jade'].includes(raw?.hero)?raw.hero:'violet',
     xp:Object.fromEntries(['violet','azure','amber','jade'].map(k=>{
       const n=raw?.xp?.[k];
       return [k,Number.isSafeInteger(n)&&n>0?Math.min(cap,n):0];

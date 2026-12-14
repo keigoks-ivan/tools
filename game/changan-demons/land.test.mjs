@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readSave } from './regions.js';
 import { journey, peace, relocate, arrive, depart } from './journey.js';
-import { towns, camps, shrines, along, gate, tracks, step, guide, start, dist, walkable, discover, nearby, challenge } from './land.js';
+import { towns, camps, shrines, garrison, along, gate, tracks, step, guide, start, dist, walkable, discover, nearby, challenge } from './land.js';
 import { Ambush, roadside } from './ambush.js';
 
 test('every gate pair has a walkable course over the actual relief and bridges',()=>{
@@ -88,4 +88,11 @@ test('legacy arrivals still reach their destination and unlock previously travel
   assert.equal(restored.city,'changan');
   assert.equal(restored.won[0],2);
   assert.equal(journey({field:true,pending:500}).pending,null);
+});
+
+test('the training camp is reachable on foot without triggering the Chang’an gate',()=>{
+  const p=start(journey());
+  step(p,garrison.x-p.x,garrison.z-p.z);
+  assert.equal(nearby(p),garrison);
+  assert.equal(challenge(journey(),p),false);
 });

@@ -150,7 +150,7 @@ export function debrief(a){
   const letter=!next&&!a.save.east.wins?'\n\n三天後，洛陽寄來一張領糧憑單。落款是阿七，日期是昨天。':'';
   const story=a.done?c.end+letter:a.gate===0?'門印已碎。下回可調軍匠補門，留意兩翼的疾妖。':c.threat;
   const action=!a.done?'<button class="gold" data-link="retry">再戰</button><button data-brief="'+c.index+'">重閱軍情</button>':
-    next?'<button class="gold" data-brief="'+next.index+'">下戰軍情　'+next.region.name+' ›</button>':
+    next?(c.index===0?'<button class="gold" data-link="journey">展開大唐行旅</button>':'')+'<button '+(c.index?'class="gold"':'')+' data-brief="'+next.index+'">下戰軍情　'+next.region.name+' ›</button>':
     '<button class="gold" data-link="journey">長安卷終　展開行旅圖</button><button data-brief="0">戰役回顧</button>';
   const recap=a.done?'<details class="war-record"><summary>戰場對話回顧</summary>'+
     c.voices.map(([id,line])=>'<p><b>'+(roster[id]?.name||id)+'</b>'+line+'</p>').join('')+'</details>':'';

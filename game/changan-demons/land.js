@@ -36,7 +36,8 @@ export function roadDistance(x,z){
   return Math.sqrt(nearest);
 }
 export const camps=tracks.map((r,i)=>({...along(r,i===1?.65:i===2?.36:i===4?.65:i===10?.72:.53),i,type:'camp',name:roads[i][3]}));
-export const sites=[...towns,...shrines,...camps];
+export const garrison={x:-10,z:0,name:'長安軍營',type:'garrison'};
+export const sites=[...towns,...shrines,...camps,garrison];
 
 // River channels are cut into the same elevation field used by the walker.
 // The road deck stays at the height of both banks.
@@ -61,12 +62,15 @@ export function relief(x,z){
   for(const c of forts)town=min(town,hypot(x-c.x,z-c.z)-8.4);
   for(const c of towns)town=min(town,hypot(x-c.x,z-c.z)-6);
   for(const s of shrines)town=min(town,max(abs(x-s.x),abs(z-s.z))-3);
+  town=min(town,hypot(x-garrison.x,z-garrison.z)-3);
   const clearing=blend(0,6,town)*blend(1.4,13,road);
   const low=noise(x*.041+13,z*.041-8),rough=noise(x*.29,z*.29),b=noise(x*.13,z*.13);
-  const ridge=abs(noise(x*.077,z*.072)-.5)*2;
+  const fold=noise(x*.16,z*.19);
+  const ridge=1-abs(noise(x*.068+fold*.22,z*.081+rough*.16)-.5)*2;
+  const spine=1-abs(noise(x*.245+ridge*.4,z*.19)-.5)*2;
   const desert=blend(-49,-134,x)*blend(18,-28,z);
   const size=(2+19*blend(.34,.78,low)+9*blend(7,28,road))*(1-.52*desert);
-  const rise=blend(7,21,hypot(x,z-4))*size*(.12+.64*ridge+.23*b+.17*rough)*clearing;
+  const rise=blend(7,21,hypot(x,z-4))*size*(.08+.68*ridge**2+.16*spine+.18*rough+.13*b)*clearing;
   const h=.48+rise*blend(.5,6,water)-1.85*(1-blend(-1.25,.9,water));
   return {h,road,water,town,desert,rough,b};
 }
