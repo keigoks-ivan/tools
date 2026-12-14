@@ -168,3 +168,54 @@ test('the last wave requires clearing the boss and its escorts; record is separa
   }
   assert.equal(readSave({getItem:()=>'{"siegeBest":105}'}).siegeBest,0);
 });
+
+test('lock prioritises a visible commander, cycles and respects cover and range',()=>{
+  const world={...open};
+  const a=new Battle(regions[0],world,readSave());
+  a.lock(0);
+  assert.equal(a.locked.role,'elite');
+  const first=a.locked;
+  a.lock(0,true);
+  assert.notEqual(a.locked,first);
+  a.lock(0);
+  assert.equal(a.locked,null);
+  const boss=a.spawn('boss',a.hero.x,a.hero.y-600,{hp:100,ground:0});
+  a.lock(0);
+  assert.equal(a.locked,boss);
+  boss.y-=2000;
+  a.step(.016,{});
+  assert.equal(a.locked,null);
+  a.lock(0);
+  assert.ok(a.locked);
+  world.visible=()=>false;
+  a.step(.016,{});
+  assert.equal(a.locked,null);
+  a.lock(0);
+  assert.equal(a.locked,null);
+});
+
+test('locked attacks stay on the chosen opponent and a defeat releases the lock',()=>{
+  for(const id of Object.keys(roster)){
+    const a=new Battle(regions[0],open,readSave());
+    a.change(id);
+    a.lock(0);
+    const e=a.locked;
+    const facing=Math.atan2(e.y-a.hero.y,e.x-a.hero.x);
+    a.step(.016,{x:1,attack:true});
+    assert.ok(Math.abs(a.hero.facing-facing)<.01,id);
+    if(id==='jade')assert.equal(a.attack.targetId,e.id);
+    defeat(a,enemy=>enemy===e);
+    assert.equal(a.locked,null);
+  }
+});
+
+test('a mounted lock leaves the enemy within reach without riding into its centre',()=>{
+  const a=new Battle(regions[0],open,readSave());
+  const e=a.spawn('boss',a.hero.x,a.hero.y-115,{hp:500,range:139,ground:0,armor:true});
+  a.ride();
+  a.lock(0);
+  assert.equal(a.locked,e);
+  a.step(.016,{attack:true});
+  const gap=distance(point(a.hero),point(e))*60;
+  assert.ok(gap>115&&gap<e.range);
+});

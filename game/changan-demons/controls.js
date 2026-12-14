@@ -12,11 +12,16 @@ export function controls($,actions){
   }
   addEventListener('keydown',e=>{
     const k=e.code;
-    if(e.repeat||e.ctrlKey||e.altKey||e.metaKey)return;
+    if(e.ctrlKey||e.altKey||e.metaKey)return;
+    if(k==='Tab'&&actions.playing())e.preventDefault();
+    if(e.repeat)return;
     if(k==='Escape')return actions.pause();
     if(k==='KeyM')return actions.map();
     if(!actions.playing())return;
     e.preventDefault();
+    if(k==='Tab'||k==='KeyE')return actions.lock(k==='KeyE');
+    if(k==='KeyC')return actions.recenter();
+    if(k==='KeyV')return actions.follow();
     if(/^Digit[1-4]$/.test(k))return actions.switch(Number(k[5])-1);
     keys.add(k);
     if(map[k])press(map[k]);
@@ -61,12 +66,13 @@ export function controls($,actions){
   function read(yaw,dt){
     const down=k=>Number(keys.has(k));
     const dx=sx+down('KeyD')-down('KeyA'),dz=sy+down('KeyS')-down('KeyW');
-    const c=Math.cos(yaw),s=Math.sin(yaw);
     actions.rotate((down('ArrowRight')-down('ArrowLeft'))*dt*2.7,(down('ArrowDown')-down('ArrowUp'))*dt);
+    const move=actions.heading(yaw,dx,dz);
+    const c=Math.cos(move),s=Math.sin(move);
     const data={x:dx*c-dz*s,y:dx*s+dz*c,attack:keys.has('KeyJ')||held.has('attack')};
     for(const name of tap)data[name]=true;
     tap.clear();
     return data;
   }
-  return {read,reset};
+  return {read,reset,dragging:()=>!!drag&&drag.d>=7};
 }

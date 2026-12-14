@@ -10,7 +10,8 @@ import { roster, heroFor } from './roster.js';
 import { atlas, scenery } from './scenery.js';
 import { actors } from './actors.js';
 import { effects } from './fx.js';
-import { controls } from './controls.js';
+import { controls } from './controls.js?v=2';
+import { chaseCamera } from './camera.js';
 import { display } from './hud.js';
 
 const $=id=>document.getElementById(id);
@@ -77,7 +78,59 @@ function swap(id){
   outfit();
   if(a)toast(a.heroProfile.name+'　'+a.heroProfile.style);
 }
-const keys=controls($,{playing,rotate:(x,y)=>{yaw+=x;pitch=T.MathUtils.clamp(pitch+y,-.08,.86)},
+const marker=$('mark'),markPoint=new T.Vector3();
+let tracked=null,shoulder=0;
+function markEnemy(){
+  const e=a.locked;
+  if(tracked!==e){
+    $('hud').classList.toggle('locked',!!e);
+    tracked=e;
+    $('lock').firstElementChild.textContent=e?'解鎖':'鎖定';
+    $('lock').setAttribute('aria-pressed',String(!!e));
+    $('cycle').hidden=!e;
+    if(e)marker.firstElementChild.textContent=e.label||({elite:'妖將',runner:'疾妖'})[e.role]||'妖兵';
+  }
+  marker.hidden=!e;
+  if(!e)return;
+  const p=point(e);
+  markPoint.set(p.x,p.y+(e.lift||0)+(e.role==='boss'?3.24:e.role==='elite'?2.38:1.96),p.z).project(camera);
+  marker.hidden=Math.abs(markPoint.z)>1||Math.abs(markPoint.x)>1||Math.abs(markPoint.y)>1;
+  marker.style.left=(50+markPoint.x*50)+'%';
+  marker.style.top=(50-markPoint.y*50)+'%';
+  marker.lastElementChild.style.transform='scaleX('+e.hp/e.maxHp+')';
+}
+function lock(cycle=false){
+  if(!playing())return;
+  flyover=0;
+  const previous=a.locked;
+  const halfView=Math.atan(Math.tan(T.MathUtils.degToRad(camera.fov*.5))*camera.aspect);
+  a.lock(yaw,cycle,halfView);
+  view.look(0);
+  if(!a.locked&&!previous)toast('附近沒有可鎖定的對手',1.1);
+}
+$('lock').onclick=()=>lock();
+$('cycle').onclick=()=>lock(true);
+const view=chaseCamera();
+function recenter(){
+  if(!playing())return;
+  a.locked=null;flyover=0;view.recenter();
+}
+function follow(){
+  save.follow=!save.follow;
+  persist();
+  if(save.follow)view.recenter();
+  else view.look(0);
+  if(playing())toast(save.follow?'視角自動跟隨':'視角自由轉動',1.1);
+}
+$('recenter').onclick=recenter;
+const keys=controls($,{playing,recenter,follow,lock,
+  heading:(yaw,x,z)=>a.locked?yaw:view.heading(yaw,x,z,save.follow),
+  rotate:(x,y)=>{
+    if(!x&&!y)return;
+    if(a.locked)return;
+    view.look();
+    yaw+=x;pitch=T.MathUtils.clamp(pitch+y,-.08,.86);
+  },
   ride:()=>a.ride(),switch:i=>swap(ids[i]),
   pause:()=>mode==='play'?menu('help'):close(),
   map:()=>['cover','play'].includes(mode)?menu('places'):close()});
@@ -128,7 +181,7 @@ function menu(tab,index=0,full=false){
   }else if(tab==='help'){
     heading.textContent='鎮妖要訣';
     const tips=a?.area.defense?'攔下三波妖潮，守住丹鳳門。三門共用耐久，紅色門號代表敵軍逼近。按 Q 或點「轉向急援」轉向威脅，騎馬可快速換路。每波結束恢復 25 點體力與全部靈力。':'先擊破兩旗守軍，再靠近王旗迎戰妖王。金色月印能恢復體力。紅圈亮起時，跳躍或閃避。';
-    content.innerHTML='<p>'+tips+'</p><p>WASD 移動，拖曳畫面或方向鍵轉動視角。按住 J 連擊，中途接 K 變招，L 施放絕技。Shift 閃避後接 J 反擊。<br>R 上下馬。空白鍵跳躍，空中按 K 俯衝，在西市面向屋簷跳躍能攀上鋪頂。手機用左側搖桿，右手滑動畫面轉向。</p><p class="note">架空唐代奇譚　人物與妖變為虛構。進度只存於此瀏覽器。</p><div class="choices">'+button('繼續','close')+button('戰場','places')+button('換將','heroes')+button('異聞錄','book')+button('音樂與音效','sound')+button('回封面','home')+'</div>';
+    content.innerHTML='<p>'+tips+'</p><p>WASD 移動，拖曳畫面或方向鍵轉動視角。Tab 鎖定或解除，E 換敵，C 解除鎖定並回正，V 切換自動跟隨。按住 J 連擊，中途接 K 變招，L 施放絕技。Shift 閃避後接 J 反擊。<br>R 上下馬。空白鍵跳躍，空中按 K 俯衝，在西市面向屋簷跳躍能攀上鋪頂。手機用左側搖桿，右手滑動畫面轉向。</p><p class="note">架空唐代奇譚　人物與妖變為虛構。進度只存於此瀏覽器。</p><div class="choices">'+button('繼續','close')+button('戰場','places')+button('換將','heroes')+button('異聞錄','book')+'<button data-link="follow" aria-pressed="'+save.follow+'">自動跟隨　'+(save.follow?'開':'關')+'</button>'+button('音樂與音效','sound')+button('回封面','home')+'</div>';
   }else{
     if(a.area.defense){
       heading.textContent=a.done?'長安無恙':a.gate?'守將力竭':'丹鳳門失守';
@@ -157,13 +210,17 @@ $('content').onclick=e=>{
   if(link==='close')close();
   else if(link==='home')location.reload();
   else if(link==='retry')enter(a.area.id);
-  else if(link)menu(link);
+  else if(link==='follow'){
+    follow();
+    b.textContent='自動跟隨　'+(save.follow?'開':'關');
+    b.setAttribute('aria-pressed',String(save.follow));
+  }else if(link)menu(link);
 };
 $('siege').onclick=()=>enter(siege.id);
 function faceThreat(){
   if(!playing()||!a.area.defense)return;
   const goal=a.objective(),p=point(a.hero);
-  if(goal)yaw=Math.atan2(goal.x-p.x,p.z-goal.z);
+  if(goal){a.locked=null;view.look(2);yaw=Math.atan2(goal.x-p.x,p.z-goal.z)}
 }
 $('turn').onclick=faceThreat;
 addEventListener('keydown',e=>{
@@ -213,8 +270,9 @@ async function enter(id){
     world.scene.add(fx.root);
     fx.clear();team.enter(a);
     document.documentElement.style.setProperty('--tint',a.heroProfile.color);
-    yaw=({qujiang:.28,hanyuan:-.14,pingkang:-.14})[id]??a.hero.facing+Math.PI/2;
+    yaw=save.follow?a.hero.facing+Math.PI/2:({qujiang:.28,hanyuan:-.14,pingkang:-.14})[id]??a.hero.facing+Math.PI/2;
     pitch=({pingkang:.44,daming:.112,hanyuan:.112})[id]??.17;
+    shoulder=0;view.reset(pitch);
     clock=freeze=shake=ending=titleEnd=0;
     $('ultimate').textContent='';
     draw(0);
@@ -255,17 +313,24 @@ function draw(dt){
   const height=p.y+1.28+(h.height||0)*.64+(a.mounted?.74:0);
   focus.set(p.x,height,p.z);
   eye.set(p.x-r*Math.sin(angle)*Math.cos(pitch),Math.max(p.y+.48,height+r*Math.sin(pitch)+.36+shot.lift),p.z+r*Math.cos(angle)*Math.cos(pitch));
+  // Stay below the rows of hanging lanterns during mounted shots on the market street.
+  if(a.area.id==='market'&&p.y<.35&&Math.abs(p.x)<7)eye.y=Math.min(eye.y,4.36);
+  shoulder=T.MathUtils.damp(shoulder,a.locked?1.48:0,9,dt);
+  eye.x+=shoulder*Math.cos(angle);eye.z+=shoulder*Math.sin(angle);
   while(!w.visible(focus,eye)&&eye.distanceToSquared(focus)>1.3)eye.lerp(focus,.16);
   camera.position.copy(eye);
   camera.position.y+=shake*(Math.random()-.5);
   camera.position.x+=shake*(Math.random()-.5);
   const clearance=T.MathUtils.smoothstep(Math.hypot(eye.x-p.x,eye.z-p.z),1.7,4.24);
   focus.x+=Math.sin(angle)*1.7*clearance;focus.z-=Math.cos(angle)*1.7*clearance;
+  focus.x+=shoulder*Math.cos(angle)*clearance*.56;
+  focus.z+=shoulder*Math.sin(angle)*clearance*.56;
   focus.y+=.16-.38*(1-clearance);
   focus.y+=intro*4.1+shot.aim;
   camera.lookAt(focus);
   renderer.render(w.scene,camera);
   hud.update(a,p,angle);
+  markEnemy();
 }
 function frame(now){
   requestAnimationFrame(frame);
@@ -289,6 +354,7 @@ function frame(now){
   if(input.special&&a.hero.energy<100)toast('靈力不足　連擊蓄力');
   a.step(dt,input);
   for(const e of a.drainEvents())event(e);
+  ({yaw,pitch}=view.update(yaw,pitch,a.hero.facing,real,save.follow,keys.dragging(),a.locked&&point(a.locked),a.locked&&point(a.hero)));
   audio.update(real,dt/real,a.hero);
   draw(dt);
 }

@@ -13,9 +13,9 @@ import { createBattleLight } from '../3d-next/battle-light.js';
 import { X,Z,point } from './director.js';
 import { createDemon } from './demons.js';
 import { surfaces } from './sculpt.js';
-import { steed } from './steed.js';
+import { steed } from './steed.js?v=2';
 
-function warrior(gltf,root){
+function warrior(gltf,root,assets){
   const heroModel=gltf.scene,hero=new THREE.Group();
   const look=toonVroidHero(heroModel);
   const edge={value:new THREE.Color()};
@@ -74,7 +74,7 @@ function warrior(gltf,root){
   }
   play('idle');
   const equipment=createHeroEquipment(THREE,heroModel,heroModel.getObjectByName('Hero_sword'),true);
-  const mount=steed(root,heroModel);
+  const mount=steed(root,heroModel,assets.material);
   const dyes=[null,[0x111527,0xe6b35f],[0xb02624,0xffbf70],[0xe9eeff,0x6cb1cf]];
   const originals=new Map(),panels=new Map();
   function recolor(panel,outfit){
@@ -144,6 +144,7 @@ function warrior(gltf,root){
     const action=a.mounted&&h.action==='run'?'idle':h.action;
     if(!a.climbing&&['idle','run'].includes(action))play(['azure','jade'].includes(id)?id+(action==='run'?'Run':'Idle'):action);
     hero.position.set(X(h.x),h.ground+(h.height||0),Z(h.y));
+    mount.restore();
     moveHero(h,Math.PI/2-h.facing,dt,currentAction,a.heroProfile,reset);
     mount.update(a,hero,dt);
     hero.updateMatrixWorld(true);
@@ -161,7 +162,7 @@ export async function actors(renderer,small,camera){
   ]);
   const shared=prepareRiggedOni(THREE,oni),root=new THREE.Group();
   const environment=createHeroEnvironment(THREE,renderer);
-  const player=warrior(human,root);
+  const player=warrior(human,root,assets);
   const units=new Map(),fallen=[];
   let area;
   const ground=(x,z)=>area.world.floor(x,z);

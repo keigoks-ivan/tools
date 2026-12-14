@@ -312,3 +312,21 @@ h2{font-size:26px;margin:3px 0 8px}
   #cover .opening p{display:none}
   #roster{margin-top:3vh}
 }
+#lock[aria-pressed=true],.choices [data-link=follow][aria-pressed=true]{color:#ffdfa2;border-color:#edb655;background:#55361dd9}
+#mark{position:absolute;transform:translate(-50%,-100%);text-align:center;min-width:58px;color:#fff2cd;font-size:13px;background:linear-gradient(90deg,transparent,#1a101be8 15% 85%,transparent);padding:2px 10px 0;white-space:nowrap}
+#mark i{display:block;height:3px;transform-origin:left;background:linear-gradient(90deg,#ff4333,#ffcf75);box-shadow:0 0 3px #2c0a09;margin-top:3px}
+#mark:after{content:"";position:absolute;width:9px;height:9px;bottom:-14px;left:50%;transform:translateX(-50%) rotate(45deg);background:#cb2819;border:2px solid #ffe0a2;box-shadow:0 0 6px #440707}
+@media(pointer:coarse),(max-width:900px){
+  #mark{font-size:11px;min-width:46px}
+  nav{white-space:nowrap}
+}
+@media(max-width:740px) and (orientation:landscape){
+  nav{left:51%;transform:translateX(-50%)}
+  nav button{margin-inline:1px;padding-inline:4px}
+}
+@media(max-width:380px) and (orientation:portrait){
+  nav button{margin-inline:1px;padding-inline:3px}
+}
+@media(max-height:540px) and (orientation:landscape){
+  #hud.locked #toast{top:49%;left:2.5%;transform:none;font-size:12px;padding-inline:8px}
+}

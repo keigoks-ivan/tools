@@ -24,6 +24,7 @@ export class Battle extends Arena {
     this.limit=small?32:64;
     this.size=Math.min(region.count,this.limit-6);
     this.mounted=false;
+    this.locked=null;
     this.hazards=[];
     this.allies=[];
     this.patrol=12;
@@ -197,6 +198,49 @@ export class Battle extends Arena {
     unit.ground=floor;
   }
 
+  canLock(e){
+    return e.hp>0&&e.action!=='dead'&&!e.intangible&&!e.prop&&
+      distance(point(e),point(this.hero))<=30&&this.clear(this.hero,e);
+  }
+
+  lock(yaw,cycle=false,halfView=1.15){
+    if(this.locked&&!cycle){this.locked=null;return}
+    const visible=this.enemies.filter(e=>this.canLock(e));
+    if(!visible.length){this.locked=null;return}
+    if(cycle&&this.locked){
+      const i=visible.indexOf(this.locked);
+      this.locked=visible[(i+1)%visible.length]||null;
+      return;
+    }
+    const h=this.hero;
+    let best=Infinity;
+    this.locked=null;
+    for(const e of visible){
+      const x=(e.x-h.x)/60,z=(e.y-h.y)/60;
+      const angle=Math.atan2(x,-z)-yaw;
+      const offset=Math.abs(Math.atan2(Math.sin(angle),Math.cos(angle)));
+      const rank=e.role==='boss'?0:e.role==='elite'?1:2;
+      const score=(offset>halfView?180:0)+rank*48+Math.hypot(x,z)+offset*6;
+      if(score<best){best=score;this.locked=e}
+    }
+  }
+
+  // Let the shared combat engine handle movement, cancels and dodge direction.
+  // Redirect the wind-up only. Released projectiles and hit ranges stay unchanged.
+  _readInput(input){
+    super._readInput(input);
+    const e=this.locked,h=this.hero;
+    if(!e||this.climbing||this.air)return;
+    const attack=h.action==='attack'||h.action==='heavy';
+    if(attack||h.action==='idle'||h.action==='run'&&!this.mounted){
+      h.facing=Math.atan2(e.y-h.y,e.x-h.x);
+    }
+    if(attack){
+      this.moveInput.x=this.moveInput.y=0;
+      if(this.attack?.projectile)this.attack.targetId=e.id;
+    }
+  }
+
   ride(){
     if(!['idle','run'].includes(this.hero.action)||this.climbing||this.hero.ground>1&&this.world.roof)return;
     this.mounted=!this.mounted;
@@ -213,6 +257,7 @@ export class Battle extends Arena {
       if(target){h.facing=facing;this.climbing={from:p,target,t:0};h.invulnerable=1;this._emit('jump',{duration:.84})}
     }
     const old=new Map(this.enemies.map(e=>[e,point(e)]));
+    if(this.locked&&!this.canLock(this.locked))this.locked=null;
     super.update(dt,this.climbing?{}:input);
     if(this.climbing){
       const c=this.climbing,to=c.target;
@@ -225,9 +270,20 @@ export class Battle extends Arena {
       if(this.mounted&&h.action==='run'){
         h.x+=1.25*(h.x-u(p.x));h.y+=1.25*(h.y-v(p.z));
       }
+      // Leave space for the two silhouettes when a locked combo advances.
+      // Keep inside the opponent's reach and still resolve against the street.
+      if(this.locked?.hp>0&&['attack','heavy','run'].includes(h.action)){
+        const e=this.locked,dx=h.x-e.x,dy=h.y-e.y,d=Math.hypot(dx,dy);
+        const gap=Math.min(.88*e.range,this.mounted?122:78);
+        if(d<gap){
+          const angle=d>.01?Math.atan2(dy,dx):h.facing+Math.PI;
+          h.x=e.x+gap*Math.cos(angle);h.y=e.y+gap*Math.sin(angle);
+        }
+      }
       this.resolve(h,p,dt);
     }
     for(const e of this.enemies)this.resolve(e,old.get(e),dt);
+    if(this.locked&&(this.state!=='play'||!this.enemies.includes(this.locked)||!this.canLock(this.locked)))this.locked=null;
     const at=point(h);
     if(this.time-this.lastHit>2.3)this.streak=0;
     const fallen=this.kills-(this.lastKills||0);

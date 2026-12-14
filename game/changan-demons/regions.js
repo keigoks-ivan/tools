@@ -14,7 +14,7 @@ export function readSave(storage){
   try{raw=JSON.parse(storage.getItem(saveKey))}catch{}
   const valid=id=>regions.some(r=>r.id===id);
   const list=value=>Array.isArray(value)?[...new Set(value.filter(valid))]:[];
-  return {hero:['violet','azure','amber','jade'].includes(raw?.hero)?raw.hero:'violet',
+  return {follow:raw?.follow!==false,hero:['violet','azure','amber','jade'].includes(raw?.hero)?raw.hero:'violet',
     outfits:Object.fromEntries(['violet','azure','amber','jade'].map(k=>[k,[1,2,3].includes(raw?.outfits?.[k])?raw.outfits[k]:0])),
     place:valid(raw?.place)?raw.place:regions[0].id, cleared:list(raw?.cleared), relics:list(raw?.relics),
     siegeBest:Number.isInteger(raw?.siegeBest)&&raw.siegeBest>=0&&raw.siegeBest<=100?raw.siegeBest:0,
