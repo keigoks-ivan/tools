@@ -1,5 +1,5 @@
 import { DEFAULT_SETTINGS } from '../3d-next/audio.js?v=20261214a';
-import { score } from './score/tracks.js';
+import { score } from './score/tracks.js?v=2';
 
 export function soundMenu(content,audio,places,current){
   const list=[{id:'title',name:'序曲'},...places];

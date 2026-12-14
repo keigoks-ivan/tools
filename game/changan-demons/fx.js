@@ -1,3 +1,4 @@
+import { armyLimit } from './thousand.js';
 import { breeze } from './breeze.js';
 import { brocade } from './festival.js';
 import { X,Z } from './director.js';
@@ -15,7 +16,8 @@ function cloth(label,blue=false){
 
 export function effects(small){
   const root=new T.Group(),flags=[],effects=[],warnings=[];
-  const techniques=arts(root,small);
+  const stage=new T.Group();root.add(stage);
+  const techniques=arts(stage,small);
   const mesh=(geo,mat,parent=root)=>{
     const m=new T.Mesh(geo,mat);parent.add(m);return m;
   };
@@ -65,7 +67,7 @@ export function effects(small){
   const contact=new T.InstancedMesh(new T.PlaneGeometry(2,2).rotateX(-Math.PI/2),new T.ShaderMaterial({
     transparent:true,depthWrite:false,
     vertexShader:'varying vec2 q;void main(){q=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}',
-    fragmentShader:'varying vec2 q;void main(){gl_FragColor=vec4(.035,.018,.054,.6*pow(max(0.,1.-dot(q,q)),2.));}'}),70);
+    fragmentShader:'varying vec2 q;void main(){gl_FragColor=vec4(.035,.018,.054,.6*pow(max(0.,1.-dot(q,q)),2.));}'}),armyLimit+1);
   contact.frustumCulled=false;root.add(contact);
   const wind=breeze(root,small);
   const sparks=new T.InstancedMesh(star,flat(0xffcf76),400);
@@ -94,6 +96,7 @@ export function effects(small){
     techniques.update(a,dt,p,yaw);
     const t=a.time,w=a.world;
     flags.forEach(({group,flag,foot,circle,map},i)=>{
+      if(a.area.rush){group.visible=false;return}
       const f=a.posts[i]||a.throne;
       flag.material.map=i===2&&a.area.defense?third:f.taken?safe:map;
       group.visible=a.area.defense||i!==2||a.posts.every(post=>post.taken)&&!a.done;
@@ -148,12 +151,12 @@ export function effects(small){
       dummy.lookAt(b.x+b.vx,b.y+b.vy,b.z+b.vz);dummy.updateMatrix();sparks.setMatrixAt(sparks.count++,dummy.matrix);
     }
     sparks.instanceMatrix.needsUpdate=true;
-    wind(a.area.id,t,p);
+    wind(a.area.rush?'daming':a.area.id,t,p);
   }
   function clear(){
     techniques.clear();
     for(const {m} of effects){root.remove(m);m.material.dispose()}
     trail.length=effects.length=0;
   }
-  return {root,update,event,clear,shot:techniques.shot};
+  return {root,stage,update,event,clear,shot:techniques.shot};
 }

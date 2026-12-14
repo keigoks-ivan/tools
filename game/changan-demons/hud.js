@@ -1,3 +1,4 @@
+import { honours,elapsed } from './thousand.js';
 import { point,distance } from './director.js';
 
 export function display($){
@@ -35,7 +36,7 @@ export function display($){
     for(const e of a.enemies)dot(point(e),e.role==='boss'?'#fc85ff':'#ff6751',e.role==='boss'?14:5,e.role==='boss'?'王':'');
     for(const f of a.posts)dot(f,f.alert?'#ff694a':f.taken?'#80f1e3':'#ffdb82',13,f.label[0]);
     if(a.relic)dot(a.relic,'#ffe8bb',13,'月');
-    if(!a.started&&a.posts.every(f=>f.taken))dot(a.throne,'#ef84ff',16,'王');
+    if(!a.area.rush&&!a.started&&a.posts.every(f=>f.taken))dot(a.throne,'#ef84ff',16,'王');
     c.restore();c.fillStyle='#fff5c9';c.beginPath();c.moveTo(160,145);c.lineTo(171,174);c.lineTo(160,168);c.lineTo(149,174);c.fill();
   }
   const set=(id,v)=>{if($(id).textContent!==String(v))$(id).textContent=v};
@@ -49,7 +50,15 @@ export function display($){
     set('area',a.area.name);
     const defense=!!a.area.defense;
     $('gate').hidden=!defense;
-    if(defense){
+    const progress=$('advance');
+    progress.hidden=!a.area.rush;
+    if(a.area.rush){
+      const next=honours[a.battalion];
+      set('task',a.done?'妖帥伏誅':a.boss?'決戰妖帥':'在陣 '+a.enemies.length+'　／　'+elapsed(a.time));
+      set('milestone',next?'目標　'+next.title:'天下無雙');
+      progress.querySelector('i').style.transform='scaleX('+a.kills/1000+')';
+      set('progress',a.kills+' / 1,000');
+    }else if(defense){
       set('integrity','丹鳳門　'+a.gate+'%');
       $('seal').style.transform='scaleX('+a.gate/100+')';
       $('gate').classList.toggle('alert',a.gate<=25||a.time-a.damagedAt<.42);
@@ -70,7 +79,7 @@ export function display($){
     }
     const goal=a.objective();
     $('turn').hidden=!defense||!goal;
-    if(goal){
+    if(goal&&(!a.area.rush||distance(goal,p)>9)){
       const next=a.routes.toward(p,goal,true);
       const theta=Math.atan2(next.x-p.x,p.z-next.z)-yaw;
       const arrow='↑↗→↘↓↙←↖'[(Math.round(theta*4/Math.PI)%8+8)%8];

@@ -1,8 +1,10 @@
 import { bestiary } from './bestiary.js';
 import * as T from 'three';
 import { createAudio } from '../3d-next/audio.js?v=20261214a';
-import { score } from './score/tracks.js';
-import { soundMenu } from './sound-menu.js';
+import { score } from './score/tracks.js?v=2';
+import { soundMenu } from './sound-menu.js?v=2';
+import { Thousand, thousand, elapsed } from './thousand.js';
+import { honoursShow } from './honours.js';
 import { Siege, siege } from './siege.js';
 import { Battle, point } from './director.js';
 import { regions, readSave, saveKey, styles } from './regions.js';
@@ -24,9 +26,9 @@ const audio=createAudio({slashWhoosh:true,soundtrack:score,storage:{
 }});
 const camera=new T.PerspectiveCamera(54,1,.07,650);
 let renderer,team,fx,a,mode='cover',yaw=0,pitch=.31,last=0,freeze=0,shake=0,clock=0;
-let flyover=0;
+let flyover=0,show;
 let pending,toastEnd=0,titleEnd=0,ending=0,queuedHero;
-const playing=()=>mode==='play';
+const playing=()=>mode==='play'&&!show?.active;
 function persist(){
   try{storage.setItem(saveKey,JSON.stringify(save))}catch{$('resume').textContent='暫時無法儲存進度'}
 }
@@ -126,7 +128,7 @@ $('recenter').onclick=recenter;
 const keys=controls($,{playing,recenter,follow,lock,
   heading:(yaw,x,z)=>a.locked?yaw:view.heading(yaw,x,z,save.follow),
   rotate:(x,y)=>{
-    if(!x&&!y)return;
+    if(show?.active||!x&&!y)return;
     if(a.locked)return;
     view.look();
     yaw+=x;pitch=T.MathUtils.clamp(pitch+y,-.08,.86);
@@ -137,11 +139,11 @@ const keys=controls($,{playing,recenter,follow,lock,
 function close(){
   if(mode!=='menu')return;
   if(a?.state==='dead'){menu('dead');return}
-  if(a?.state==='won'){menu('clear');return}
+  if(a?.state==='won'&&!show?.active){menu('clear');return}
   $('menu').hidden=true;keys.reset();
   mode=a?'play':'cover';
   audio.setPaused(false);
-  audio.playMusic(a?.area.id||'title',{fadeIn:.42});
+  audio.playMusic(a?.state==='won'?'victory':a?.area.id||'title',{fadeIn:.42});
   last=performance.now();
 }
 function menu(tab,index=0,full=false){
@@ -150,14 +152,14 @@ function menu(tab,index=0,full=false){
   audio.setPaused(!!a&&!['sound','clear','dead'].includes(tab));
   $('menu').hidden=false;
   $('menu').dataset.screen=tab;
-  $('close').hidden=tab==='dead'||tab==='clear'&&a?.area.defense;
+  $('close').hidden=tab==='dead'||tab==='clear'&&a?.state==='won';
   $('eyebrow').textContent='鎮守 '+save.cleared.length+' / 6　月印 '+save.relics.length+' / 6　擊破 '+save.kills;
   const content=$('content');
   const heading=$('heading');
   const button=(text,key)=>'<button data-link="'+key+'">'+text+'</button>';
   if(tab==='sound'){
     heading.textContent='音樂與音效';
-    soundMenu(content,audio,[...regions,siege],a?.area.id||'title');
+    soundMenu(content,audio,[...regions,siege,thousand],a?.area.id||'title');
   }else if(tab==='book'){
     heading.textContent='長安異聞錄';
     content.innerHTML=bestiary(index,full);
@@ -167,7 +169,9 @@ function menu(tab,index=0,full=false){
       const file='views/'+r.id+'.jpg';
       return '<button class="'+(r.id===save.place?'selected':'')+'" data-travel="'+r.id+'" style="--place:url('+file+')"><b>'+r.name+'</b><span>'+(save.cleared.includes(r.id)?'已鎮守 · ':r.id===a?.area.id?'重開 · ':'')+r.boss+'</span></button>';
     }).join('')+'</div><button class="defense" data-travel="siege"><b>長安守城戰</b><span>丹鳳門　／　三路守禦 · 三波妖潮'+
-      (save.siegeBest?'　最佳耐久 '+save.siegeBest+'%':'')+'　↗</span></button><p class="note">可直接前往任一境。進入戰場會重置當地戰鬥，保留鎮守紀錄和月印。每枚月印增加 4% 傷害。'+
+      (save.siegeBest?'　最佳耐久 '+save.siegeBest+'%':'')+'　↗</span></button>'+
+      '<button class="defense" data-travel="thousand"><b>千人斬</b><span>丹鳳門外　／　大軍壓境 · 擊破一千'+
+      (save.rushTime?'　最快 '+elapsed(save.rushTime):'')+'　↗</span></button><p class="note">可直接前往任一境。進入戰場會重置當地戰鬥，保留鎮守紀錄和月印。每枚月印增加 4% 傷害。'+
       (save.relics.length===6&&!save.secret?'蝕月獸未滅，可回西市再戰。':'')+'</p>';
   }else if(tab==='heroes'){
     heading.textContent='四方鎮妖使';
@@ -180,9 +184,17 @@ function menu(tab,index=0,full=false){
       }).join('')+'</div><p class="note">戰鬥中按 1 至 4 可隨時換將，出招中會等動作結束。'+(queuedHero?'回到戰場後換將。':'')+'</p><button class="gold" data-link="close">'+(a?'回到戰場':'確認人選')+'</button>';
   }else if(tab==='help'){
     heading.textContent='鎮妖要訣';
-    const tips=a?.area.defense?'攔下三波妖潮，守住丹鳳門。三門共用耐久，紅色門號代表敵軍逼近。按 Q 或點「轉向急援」轉向威脅，騎馬可快速換路。每波結束恢復 25 點體力與全部靈力。':'先擊破兩旗守軍，再靠近王旗迎戰妖王。金色月印能恢復體力。紅圈亮起時，跳躍或閃避。';
+    const tips=a?.area.rush?'迎擊九百九十九名妖兵，再擊敗萬軍妖帥。百人斬、五百人斬各回復 40 點體力與全部靈力。換將不會中斷計數。':a?.area.defense?'攔下三波妖潮，守住丹鳳門。三門共用耐久，紅色門號代表敵軍逼近。按 Q 或點「轉向急援」轉向威脅，騎馬可快速換路。每波結束恢復 25 點體力與全部靈力。':'先擊破兩旗守軍，再靠近王旗迎戰妖王。金色月印能恢復體力。紅圈亮起時，跳躍或閃避。';
     content.innerHTML='<p>'+tips+'</p><p>WASD 移動，拖曳畫面或方向鍵轉動視角。Tab 鎖定或解除，E 換敵，C 解除鎖定並回正，V 切換自動跟隨。按住 J 連擊，中途接 K 變招，L 施放絕技。Shift 閃避後接 J 反擊。<br>R 上下馬。空白鍵跳躍，空中按 K 俯衝，在西市面向屋簷跳躍能攀上鋪頂。手機用左側搖桿，右手滑動畫面轉向。</p><p class="note">架空唐代奇譚　人物與妖變為虛構。進度只存於此瀏覽器。</p><div class="choices">'+button('繼續','close')+button('戰場','places')+button('換將','heroes')+button('異聞錄','book')+'<button data-link="follow" aria-pressed="'+save.follow+'">自動跟隨　'+(save.follow?'開':'關')+'</button>'+button('音樂與音效','sound')+button('回封面','home')+'</div>';
   }else{
+    if(a.area.rush){
+      heading.textContent=a.done?'千人斬　天下無雙':'再整旗鼓';
+      content.innerHTML='<p>'+a.heroProfile.name+'　／　擊破 '+a.kills+' / 1,000　／　戰場時間 '+elapsed(a.time)+'</p>'+
+        '<p class="note">'+(a.done?'萬軍妖帥伏誅，丹鳳門前重見天光。':'妖軍合圍時，試試騎馬突圍。靈力蓄滿就能施放絕技。')+
+        (save.rushTime?'　最快紀錄 '+elapsed(save.rushTime):'')+'</p><div class="choices">'+button('再戰千軍','retry')+button('其他戰場','places')+button('回封面','home')+'</div>';
+      $('menu').querySelector('.panel').scrollTop=0;
+      return;
+    }
     if(a.area.defense){
       heading.textContent=a.done?'長安無恙':a.gate?'守將力竭':'丹鳳門失守';
       const tale=a.done?'晨鼓響過三通，群妖盡退。丹鳳門前，三面軍旗仍在風中。':a.gate?'城門猶在。妖兵合圍時，閃避後接反擊。':'門印已碎。紅色門號亮起時，轉向急援，先清門前妖兵。';
@@ -216,6 +228,7 @@ $('content').onclick=e=>{
     b.setAttribute('aria-pressed',String(save.follow));
   }else if(link)menu(link);
 };
+$('thousand').onclick=()=>enter(thousand.id);
 $('siege').onclick=()=>enter(siege.id);
 function faceThreat(){
   if(!playing()||!a.area.defense)return;
@@ -230,15 +243,18 @@ addEventListener('keydown',e=>{
 });
 addEventListener('pointerdown',()=>{if(playing())flyover=0},true);
 $('start').onclick=()=>enter(save.place);
-addEventListener('blur',()=>{if(playing())menu('help')});
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing())menu('help')});
+addEventListener('blur',()=>{if(mode==='play')menu('help')});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='play')menu('help')});
 addEventListener('pagehide',persist);
 
 async function enter(id){
   if(mode==='loading')return;
   mode='loading';keys.reset();queuedHero=null;
-  const region=id===siege.id?siege:regions.find(r=>r.id===id);
-  document.documentElement.style.setProperty('--vista','url("views/'+id+'.jpg")');
+  const region=id===thousand.id?thousand:id===siege.id?siege:regions.find(r=>r.id===id);
+  const site=region.rush?regions.find(r=>r.id==='daming'):region;
+  show?.clear();
+  if(fx)fx.stage.visible=true;
+  document.documentElement.style.setProperty('--vista','url("views/'+site.id+'.jpg")');
   $('loading').textContent=region.name;
   $('lore').textContent=region.tale;
   $('wait').hidden=false;$('menu').hidden=true;
@@ -256,15 +272,18 @@ async function enter(id){
       fx=effects(small);
       pending=Promise.all([atlas(),actors(renderer,small,camera)]).then(([,units])=>units);
     }
-    const [units,world]=await Promise.all([pending,scenery(region,renderer,small)]);
+    const [units,world]=await Promise.all([pending,scenery(site,renderer,small)]);
     team=units;
     if(a){
       team.root.removeFromParent();fx.root.removeFromParent();
       if(a.world!==world)a.world.dispose();
     }
-    a=region.defense?new Siege(world,save,small):new Battle(region,world,save,small);
-    if(!region.defense)save.place=id;
+    if(region.rush&&!show)show=honoursShow($('honour'),audio,small);
+    if(show)fx.root.add(show.root);
+    a=region.rush?new Thousand(world,save,small):region.defense?new Siege(world,save,small):new Battle(region,world,save,small);
+    if(!region.defense&&!region.rush)save.place=id;
     persist();
+    $('hud').classList.toggle('rushing',!!region.rush);
     $('hud').classList.toggle('defending',!!region.defense);
     flyover=region.defense&&!matchMedia('(prefers-reduced-motion: reduce)').matches?3.6:0;
     world.scene.add(fx.root);
@@ -278,7 +297,7 @@ async function enter(id){
     draw(0);
     $('hud').hidden=false;$('cover').hidden=true;$('wait').hidden=true;
     audio.preload('victory');audio.preload('defeat');
-    toast(region.defense?'丹鳳門　守住三波妖潮':'奪下兩陣　引出'+region.boss,3);
+    toast(region.rush?'千軍壓境　斬將破陣':region.defense?'丹鳳門　守住三波妖潮':'奪下兩陣　引出'+region.boss,3);
     mode='play';last=performance.now();
   }catch(err){
     console.error(err);
@@ -288,6 +307,13 @@ async function enter(id){
   }
 }
 function event(e){
+  if(e.type==='honour'){
+    freeze=shake=0;
+    $('honour').firstElementChild.setAttribute('aria-label',e.medal.title+'　'+e.medal.name);
+    show.start(e.medal);
+    show.update(0,point(a.hero),yaw,a.mounted);
+    return;
+  }
   team.event(e,a);fx.event(e,a);audio.onEvent(e);
   if(e.type==='cleared')audio.playMusic('victory');
   if(e.type==='dead'||e.type==='breached')audio.playMusic('defeat');
@@ -304,8 +330,9 @@ function draw(dt){
   const h=a.hero,p=point(h),w=a.world;
   w.update(a.time,{step:0,posts:a.posts,gate:a.gate},p);w.cycle(a.area.defense?a.time*.42:a.time);
   if(dt)team.update(a,dt);
-  fx.update(a,dt,p,yaw);
-  const shot=fx.shot;
+  fx.stage.visible=!show?.active;
+  if(dt||!show?.active)fx.update(a,dt,p,yaw);
+  const shot=show?.active?show.shot:fx.shot;
   renderer.toneMappingExposure=1.03-shot.shade;
   const intro=T.MathUtils.smootherstep(flyover,0,3.6);
   const angle=yaw+shot.turn-Math.PI*intro;
@@ -334,12 +361,19 @@ function draw(dt){
 }
 function frame(now){
   requestAnimationFrame(frame);
-  if(!playing())return;
+  if(mode!=='play')return;
   const real=Math.max(0,Math.min(.1,(now-last)/1000));
   last=now;clock+=real;
   if(clock>=toastEnd)$('toast').textContent='';
   if(clock>=titleEnd)$('ultimate').textContent='';
   if(ending&&clock>ending){ending=0;menu(a.state==='dead'?'dead':'clear');return}
+  if(show?.active){
+    if(show.update(real,point(a.hero),yaw,a.mounted)){
+      draw(0);
+      return;
+    }
+    if(a.done){menu('clear');return}
+  }
   if(freeze>0){freeze-=real;return}
   const dt=real*a.timeScale()*(ending ? .54 : 1);
   if(dt<=0)return;

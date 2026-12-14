@@ -4,10 +4,11 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { regions } from './regions.js';
 import { siege } from './siege.js';
+import { thousand } from './thousand.js';
 import { score } from './score/tracks.js';
 
 test('the opening and each battlefield have a distinct loop and both endings play once', () => {
-  const loops = ['title', ...regions.map(r => r.id), siege.id];
+  const loops = ['title', ...regions.map(r => r.id), siege.id, thousand.id];
   const hashes = new Set();
   for (const id of [...loops, 'victory', 'defeat']) {
     const track = score[id];

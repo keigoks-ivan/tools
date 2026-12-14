@@ -40,7 +40,7 @@ export class Battle extends Arena {
     this.relic=!region.relic||save.relics.includes(region.id)?null:{...this.near(...region.relic),label:'月印'};
     this.hero.facing=Math.atan2(this.posts[0].z-origin.z,this.posts[0].x-origin.x);
     this.routes.update(origin);
-    if(!region.defense)this.begin(this.posts[0]);
+    if(!region.defense&&!region.rush)this.begin(this.posts[0]);
     this.drainEvents();
   }
 

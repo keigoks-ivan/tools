@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#100e1b">
 <title>長安鎮妖錄｜天寶元年</title>
-<meta name="description" content="血月壓城，四名鎮妖使奔走於唐代長安六境。騎馬穿街、奪旗破陣，迎戰六位妖王，或在丹鳳門抵禦三波妖潮。">
-<link rel="stylesheet" href="./style.css?v=7">
-<script type="importmap">{"imports":{"three":"../lib/three.module.js","three/addons/":"../lib/addons/","./scenery.js":"./scenery.js?v=5","./regions.js":"./regions.js?v=4","./director.js":"./director.js?v=4","./demons.js":"./demons.js?v=3","./actors.js":"./actors.js?v=6","./fx.js":"./fx.js?v=5","./hud.js":"./hud.js?v=5","./sculpt.js":"./sculpt.js?v=5","./bestiary.js":"./bestiary.js?v=3"}}</script>
+<meta name="description" content="血月壓城，四名鎮妖使奔走於唐代長安六境。騎馬穿街、奪旗破陣，迎戰六位妖王，或在丹鳳門抵禦三波妖潮、挑戰千人斬。">
+<link rel="stylesheet" href="./style.css?v=8">
+<script type="importmap">{"imports":{"three":"../lib/three.module.js","three/addons/":"../lib/addons/","./scenery.js":"./scenery.js?v=5","./regions.js":"./regions.js?v=5","./director.js":"./director.js?v=5","./demons.js":"./demons.js?v=3","./actors.js":"./actors.js?v=7","./fx.js":"./fx.js?v=6","./hud.js":"./hud.js?v=6","./sculpt.js":"./sculpt.js?v=5","./bestiary.js":"./bestiary.js?v=3"}}</script>
 </head>
 <body>
 <canvas id="field"></canvas>
@@ -20,8 +20,9 @@
     <div id="roster" role="group" aria-label="選擇出戰角色"></div>
     <div id="choice" aria-live="polite"></div>
     <button id="start" class="gold">踏入長安</button>
+    <button id="thousand">千人斬</button>
     <button id="siege">長安守城戰</button>
-    <button data-menu="places">選擇戰場</button>
+    <br class="break"><button data-menu="places">選擇戰場</button>
     <button data-menu="heroes">鎮妖使</button>
     <button data-menu="book">異聞錄</button>
     <div id="resume"></div>
@@ -43,6 +44,7 @@
     <button id="map" data-menu="places" aria-label="戰場與地圖"><canvas id="radar" width="320" height="320"></canvas></button>
     <div id="area"></div><span id="task"></span>
   </div>
+  <div id="advance" hidden><b id="milestone"></b><div><i></i></div><span id="progress"></span></div>
   <div id="stack"><strong id="hits"></strong><small id="combo"></small></div>
   <div id="tally"><strong id="kills"></strong> 擊破</div>
   <div id="toast" role="status"></div>
@@ -59,6 +61,7 @@
     <button data-do="attack">攻</button><button data-do="special">絕</button>
   </div>
 </section>
+<div id="honour" hidden><canvas width="1400" height="420" role="img"></canvas></div>
 <section id="menu" hidden>
   <div class="panel">
     <button id="close" aria-label="關閉">×</button>
@@ -67,6 +70,6 @@
   </div>
 </section>
 <section id="wait" hidden><div><h2 id="loading"></h2><p id="lore"></p><div class="loading"></div></div></section>
-<script type="module" src="./main.js?v=7"></script>
+<script type="module" src="./main.js?v=8"></script>
 </body>
 </html>

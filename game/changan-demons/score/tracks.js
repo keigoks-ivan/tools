@@ -76,5 +76,13 @@ export const score = {
     "title": "殘月",
     "duration": 6.6,
     "hash": "8638cf1182"
+  },
+  "thousand": {
+    "file": "./score/thousand.mp3",
+    "loop": true,
+    "title": "萬騎破曉",
+    "loopStart": 0.5,
+    "loopEnd": 63.6578912,
+    "hash": "049fb299ce"
   }
 };

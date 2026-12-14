@@ -212,6 +212,12 @@ scores = {
       '4--- 6-8- 6--- 5--3|1-2- 3--- 5--- --6-|9--- 8-6- 5--- 3-2-|1--- ---- ---- ....',
       'a--- c--- a--9 8-6-|8--6 4--- --.6 8---|5-6- 8--- a--- 8---|9--- --a9 5--- ....|'
       '6--- 5-3- 6--- 8-6-|4--- 6-9- 8--- 6---|5--6 98-- 6-5- 3-2-|1--- ---- .... 3-5-'),
+    'thousand': ('萬騎破曉',62,m,152,'14651751 67143551','horn trem cello violin soar',
+      'D.tt d.D. Dtd. t.Dt','151. 3.51 858. 315.',
+      '1--1 5-4- 3--1 5---|4--5 8-7- 5-4- 3---|6--6 8-9- a--- 8-6-|5..5 45-- 3-2- 1---|'
+      '8--- 7-58 a-98 5---|7-57 9--- 8--7 5-4-|3--5 4-3- 2-13 2---|1--- ---- 5-4- 3-2-',
+      '6-58 a--- 9-8- 6-5-|7--- 97-- 5--7 8---|8-13 5--3 8--- a---|9-87 5-45 6--- 4---|'
+      '3--3 5-8- a--9 8-5-|5--- 7-9- b--- 9-7-|8-75 4--3 2-32 5---|1--- ..1. 3-4- 5---'),
     'siege': ('三更烽火',59,m,141,'16174571 43716511','cello horn silk trem soar',
       'D.dt .Dt. D..d t.tt','1.51 .18. 51.5 .813',
       '1.15 4-31 ..1. 5---|3--1 3-5- 8-75 3-1-|1.15 4-31 ..3. 5-8-|7-7- 45-- 7-8- 9---|'
@@ -255,8 +261,8 @@ def compose(key):
     bar = beat*steps
     bus = Hall(bar*bars,742+base+bpm)
     quiet = key in ('title','pingkang','qujiang')
-    martial = key in ('daming','siege')
-    grand = key in ('title','hanyuan','siege','daming')
+    martial = key in ('daming','siege','thousand')
+    grand = key in ('title','hanyuan','siege','daming','thousand')
     for phrase in (a,b):
         assert len(phrase.split('|'))==8
         assert all(len(x.replace(' ',''))==steps for x in phrase.split('|')), key
@@ -294,7 +300,7 @@ def compose(key):
         # Fanfare in long notes across the shorter tune. Keep a wide register
         # between the paired brass and the basses, including on phone speakers.
         if grand and (strong or (j < 4 and key!='title')):
-            fan = {'title':'1534','siege':'1154','hanyuan':'3515','daming':'1531'}[key]
+            fan = {'title':'1534','siege':'1154','thousand':'5153','hanyuan':'3515','daming':'1531'}[key]
             call = move(triad[(int(fan[k%4])-1)//2],49)
             bus.note(t,'horn',call,bar+.14,-16.7+gain,-.28,.36,.17)
             bus.note(t+.028,'cello',call-12,bar*.93,-19+gain,.17,.27)
@@ -311,7 +317,7 @@ def compose(key):
                 bus.note(t+beat*q,'cello',degree,beat*2.27,-24+gain,-.39,.19)
                 if martial and strong:
                     bus.note(t+beat*q,'viola',degree+12,beat*1.96,-26+gain,.34,.22)
-            if k in (3,6,7) or key=='siege':
+            if k in (3,6,7) or key in ('siege','thousand'):
                 bus.note(t,'trem',top,bar+.27,-26+gain,.28,.42)
         # Broken chords, with a different right-hand pattern in each city district.
         for q,sym,_ in line(arp):

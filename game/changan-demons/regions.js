@@ -17,6 +17,7 @@ export function readSave(storage){
   return {follow:raw?.follow!==false,hero:['violet','azure','amber','jade'].includes(raw?.hero)?raw.hero:'violet',
     outfits:Object.fromEntries(['violet','azure','amber','jade'].map(k=>[k,[1,2,3].includes(raw?.outfits?.[k])?raw.outfits[k]:0])),
     place:valid(raw?.place)?raw.place:regions[0].id, cleared:list(raw?.cleared), relics:list(raw?.relics),
+    rushTime:Number.isFinite(raw?.rushTime)&&raw.rushTime>0?raw.rushTime:0,
     siegeBest:Number.isInteger(raw?.siegeBest)&&raw.siegeBest>=0&&raw.siegeBest<=100?raw.siegeBest:0,
     kills:Number.isSafeInteger(raw?.kills)&&raw.kills>0?raw.kills:0, secret:raw?.secret===true};
 }

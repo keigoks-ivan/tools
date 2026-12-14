@@ -13,6 +13,7 @@ import { createBattleLight } from '../3d-next/battle-light.js';
 import { X,Z,point } from './director.js';
 import { createDemon } from './demons.js';
 import { surfaces } from './sculpt.js';
+import { formation } from './formation.js';
 import { steed } from './steed.js?v=2';
 
 function warrior(gltf,root,assets){
@@ -164,7 +165,7 @@ export async function actors(renderer,small,camera){
   const environment=createHeroEnvironment(THREE,renderer);
   const player=warrior(human,root,assets);
   const units=new Map(),fallen=[];
-  let area;
+  let area,ranks;
   const ground=(x,z)=>area.world.floor(x,z);
   const arrows=createArrowFx(THREE,root,ground);
   // The arena already controls slow motion. Only borrow hit reactions,
@@ -183,6 +184,7 @@ export async function actors(renderer,small,camera){
   }
   function enter(a){
     area=a;
+    if(a.area.rush&&!ranks)ranks=formation(root,assets,small);
     for(const actor of [...units.values(),...fallen])actor.dispose();
     units.clear();fallen.length=0;
     a.world.scene.add(root);
@@ -230,7 +232,12 @@ export async function actors(renderer,small,camera){
     assets.time.value=a.time;
     player.update(a,dt,reset);
     const live=new Set();
-    for(const e of a.enemies){live.add(e.id);renderUnit(a,e,e.id,dt)}
+    const near=ranks?.(a,units);
+    for(const e of a.enemies){
+      live.add(e.id);
+      if(!near||near.has(e.id))renderUnit(a,e,e.id,dt);
+      else if(units.has(e.id)){units.get(e.id).dispose();units.delete(e.id)}
+    }
     for(const ally of a.allies){live.add(ally);renderUnit(a,ally,ally,dt,true)}
     for(const [id,actor] of units)if(!live.has(id)){
       units.delete(id);actor.onKill();fallen.push(actor);
