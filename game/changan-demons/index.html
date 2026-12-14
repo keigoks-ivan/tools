@@ -8,7 +8,8 @@
 <meta name="description" content="長安市井突生異象，四名鎮妖使奔走於唐代長安六境。騎馬穿街、奪旗破陣，迎戰六位妖王，或在丹鳳門抵禦三波妖潮、挑戰千人斬。">
 <link rel="stylesheet" href="./style.css?v=10">
 <link rel="stylesheet" href="./campaign.css?v=2">
-<script type="importmap">{"imports":{"three":"../lib/three.module.js","three/addons/":"../lib/addons/","./scenery.js":"./scenery.js?v=6","./camera.js":"./camera.js?v=2","./district-art.js":"./district-art.js?v=2","./atmosphere.js":"./atmosphere.js?v=2","./breeze.js":"./breeze.js?v=2","./regions.js":"./regions.js?v=7","./director.js":"./director.js?v=8","./demons.js":"./demons.js?v=3","./actors.js":"./actors.js?v=7","./fx.js":"./fx.js?v=8","./hud.js":"./hud.js?v=9","./siege.js":"./siege.js?v=2","./campaign.js":"./campaign.js?v=1","./briefing.js":"./briefing.js?v=2","./sculpt.js":"./sculpt.js?v=5","./bestiary.js":"./bestiary.js?v=4"}}</script>
+<link rel="stylesheet" href="./journey.css?v=1">
+<script type="importmap">{"imports":{"three":"../lib/three.module.js","three/addons/":"../lib/addons/","./scenery.js":"./scenery.js?v=7","./camera.js":"./camera.js?v=2","./district-art.js":"./district-art.js?v=2","./atmosphere.js":"./atmosphere.js?v=2","./breeze.js":"./breeze.js?v=2","./regions.js":"./regions.js?v=8","./director.js":"./director.js?v=9","./demons.js":"./demons.js?v=3","./actors.js":"./actors.js?v=7","./fx.js":"./fx.js?v=9","./hud.js":"./hud.js?v=10","./siege.js":"./siege.js?v=3","./campaign.js":"./campaign.js?v=2","./briefing.js":"./briefing.js?v=3","./sculpt.js":"./sculpt.js?v=5","./bestiary.js":"./bestiary.js?v=5"}}</script>
 </head>
 <body>
 <canvas id="field"></canvas>
@@ -20,12 +21,14 @@
     <p>西市開門，第一車綢緞才過街。<br>日頭正高，車下卻多了一道影子。</p>
     <div id="roster" role="group" aria-label="選擇出戰角色"></div>
     <div id="choice" aria-live="polite"></div>
+    <button id="journey" data-menu="journey">大唐行旅</button>
     <button id="start" class="gold">劇情戰役</button>
     <button id="thousand">千人斬</button>
     <button id="siege">長安守城戰</button>
     <br class="break"><button data-menu="places">自由討伐</button>
     <button data-menu="heroes">鎮妖使</button>
     <button data-menu="book">異聞錄</button>
+    <button data-menu="records">存檔／讀檔</button>
     <div id="resume"></div>
   </div>
   <button id="mix" data-menu="sound"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M3 7v6M8 3v14M13 6v8M18 8v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>音樂與音效</button>
@@ -34,7 +37,7 @@
 <section id="hud" hidden>
   <div class="vitals"><b id="name"></b><span id="weapon"></span>
     <div class="bar"><i id="hp"></i></div><div class="bar power"><i id="energy"></i></div>
-    <div id="skill"></div>
+    <div class="bar training" aria-label="升級進度"><i id="experience"></i></div><div id="skill"></div>
     <div id="gate" hidden><b id="integrity"></b>
       <div class="bar"><i id="seal"></i></div>
       <div id="lanes"><span></span><span></span><span></span></div>
@@ -50,6 +53,7 @@
   <div id="tally"><strong id="kills"></strong> 擊破</div>
   <div id="danger" hidden><b></b>　重擊破招 · 閃避<i></i></div>
   <div id="toast" role="status"></div>
+  <div id="promotion" role="status"></div>
   <div id="ultimate"></div>
   <div id="target"></div>
   <button id="turn" hidden>轉向急援 <kbd>Q</kbd></button>
@@ -73,6 +77,6 @@
   </div>
 </section>
 <section id="wait" hidden><div><h2 id="loading"></h2><p id="lore"></p><div class="loading"></div></div></section>
-<script type="module" src="./main.js?v=12"></script>
+<script type="module" src="./main.js?v=13"></script>
 </body>
 </html>

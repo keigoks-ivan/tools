@@ -1,0 +1,70 @@
+#cover{overflow:auto;touch-action:pan-y;align-items:safe center}
+#cover .opening{max-width:660px}
+#journey{color:#ffdf9c;border:1px solid #f6d79194;background:#102826bf;margin-right:10px}
+#menu[data-screen=journey] .panel{width:min(1160px,97vw);padding:clamp(14px,3vh,42px) 3vw;background:linear-gradient(112deg,#101f23fa,#0b141cee),url(twilight.jpg) center/cover}
+#menu[data-screen=journey] h2{font-size:clamp(25px,4vw,47px);margin:8px 0 15px;letter-spacing:.15em}
+.voyage{display:grid;grid-template-columns:minmax(0,1fr) 255px;gap:24px;align-items:center}
+.scroll{position:relative;isolation:isolate;aspect-ratio:9/5;background:radial-gradient(ellipse at 43% 40%,#5c5b43,#233e39 66%,#101f24);outline:1px solid #b89f72;outline-offset:3px;overflow:hidden}
+.scroll:before{content:"";position:absolute;inset:0;background:url(loess.jpg) center/cover;mix-blend-mode:overlay;opacity:.55}
+.scroll svg{width:100%;display:block;position:relative}
+.traveller{transform:translate(var(--x),var(--y));filter:drop-shadow(0 0 7px #ffcb68)}
+@media(prefers-reduced-motion:no-preference){
+  .traveller{animation:ride-road .82s ease-out}
+  @keyframes ride-road{from{transform:translate(0,0)}}
+}
+.scroll .town{position:absolute;transform:translate(-50%,-48%);padding:0 6px;color:#ffedc5;font:clamp(14px,1.72vw,22px) Brush,serif;letter-spacing:.04em;min-height:42px;text-shadow:0 2px 2px black,0 0 6px black;white-space:nowrap}
+.town i{display:block;margin:0 auto 4px;background:#c4a368;width:28px;height:18px;clip-path:polygon(0 22%,30% 14%,50% 0,70% 14%,100% 22%,88% 38%,78% 38%,100% 54%,88% 68%,88% 100%,58% 100%,58% 72%,42% 72%,42% 100%,12% 100%,12% 68%,0 54%,22% 38%,12% 38%)}
+.town:disabled{cursor:default;opacity:.68}
+.town.here{opacity:1;color:white}
+.town.here i{visibility:hidden}
+.town.chosen i,.town:hover:not(:disabled) i{background:#fff0a4}
+.town.chosen{color:#ffe378;filter:drop-shadow(0 0 5px #ee7622)}
+.voyage h3{font:normal 30px Brush,serif;margin:10px 0}
+.voyage p,.route-title,.itinerary{font-size:14px;line-height:1.8}
+.voyage .gold{padding:10px 20px;margin-right:7px}
+.route-title,.itinerary b,.record strong,.learned{color:var(--gold)}
+.exits{display:flex;flex-wrap:wrap;margin-top:14px;gap:4px}
+.exits button{font-size:14px;padding:7px 9px;border:1px solid #776a46}
+.exits button[aria-pressed=true]{background:#83412c;color:#ffedb5}
+.itinerary{margin-top:20px;border-top:1px solid #ffe7b533;padding-top:11px}
+.legend,.record time{color:#bdb6a2;font-size:12px;line-height:1.6;margin-top:13px}
+.record{border-block-start:1px solid #fada9544;padding:14px 0;display:flex;align-items:center;gap:16px;font-size:14px;line-height:1.7}
+.record div{flex:1}
+.record button{border:1px solid #af9565;padding:9px}
+#promotion{position:absolute;inset:28% 0 auto;text-align:center;letter-spacing:.09em;font-size:clamp(13px,1.4vw,23px);color:#fff4b2;text-shadow:0 2px 6px #441300;background:linear-gradient(90deg,transparent,#5e310be6,transparent);line-height:2}
+#skill{font-variant-numeric:tabular-nums}
+@media(max-width:800px){
+  .voyage{grid-template-columns:1fr;gap:15px}
+  .voyage h3{display:inline;margin-right:12px;font-size:23px}
+  .voyage aside small{display:block;margin-bottom:8px}
+  .route-title{display:inline}
+  .voyage p{margin:6px 0}
+  .scroll .town{font-size:clamp(13px,3.3vw,18px);letter-spacing:0}
+  .town i{width:18px;height:12px}
+  .record{gap:6px;font-size:12px}
+  .record button{padding:5px}
+  .itinerary{margin-top:8px}
+}
+
+.volume-list details{border-top:1px solid #f7d7994d;padding:13px 0}
+.volume-list summary{cursor:pointer;font-size:14px}
+.volume-list summary b{font-size:18px;color:#fee6b0}
+.volume-list summary span{float:right;color:#d6bc89}
+.volume-list details div{color:#ffaf90;font-size:14px}
+#cover .opening{padding-bottom:28px}
+#cover #resume{margin-top:10px}
+#cover a{bottom:1%;padding:5px}
+#menu[data-screen=journey] .panel{padding-block:16px}
+#menu[data-screen=journey] .choices button{margin:0;padding:8px 11px}
+@media(max-width:560px){
+  #cover #choice{white-space:normal;line-height:1.7}
+  #cover .opening{max-width:86vw}
+  #cover .opening>button{padding:9px 6px;margin-right:4px}
+  .volume-list summary b{font-size:15px}
+  .volume-list summary span{font-size:11px;float:none}
+}
+
+#content .record strong{font-size:22px}
+.training{height:5px;width:68%;margin-left:-6px;border-color:#ffc77188}
+.training i{background:#ffcf72}
+@media(max-width:500px){.itinerary{font-size:12px}}

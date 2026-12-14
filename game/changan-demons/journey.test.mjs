@@ -1,0 +1,171 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Battle } from './director.js';
+import { regions, readSave } from './regions.js';
+import { Ambush, roadside } from './ambush.js';
+import { Luoyang } from './luoyang.js';
+import { links, depart, other, roads, cities } from './journey.js';
+import { chapters, restore, startChapter } from './campaign.js';
+import { record, loadRecord, checkpoint } from './records.js';
+import { profile, earn, cap } from './growth.js';
+import { roster } from './roster.js';
+
+const world={bounds:[-65,65,-120,190],floor:()=>0,pass:()=>true,visible:()=>true,
+  move(p,x,z){p.x+=x;p.z+=z}};
+const decode=value=>readSave({getItem:()=>JSON.stringify(value)});
+function travel(a,p){
+  a.hero.x=640+60*p.x;a.hero.y=500+60*p.z;
+  a.step(.05,{});
+}
+function wipe(a){
+  for(const e of a.enemies)a._damageEnemy(e,9999,'heavy');
+  a.step(.1,{});
+}
+
+test('every route can be fought both ways, saved mid-trip and patrolled again',()=>{
+  const visited=new Set(['changan']);
+  for(const [i,[from,to]] of roads.entries()){
+    const save=readSave();
+    save.trip.city=from;
+    assert.ok(links(from).includes(i));
+    assert.equal(other(from,i),to);
+    for(const dest of [to,from]){
+      depart(save.trip,i,()=>.95);
+      save.trip=decode(save).trip;
+      const a=new Ambush(roadside(save.trip),world,save,true);
+      for(let j=0;j<8&&a.state==='play';j++)wipe(a);
+      assert.equal(a.state,'won');
+      assert.equal(save.trip.city,dest);
+      assert.equal(save.trip.pending,null);
+      assert.deepEqual(save.cleared,[]);
+      assert.equal(save.story,0);
+      assert.ok(a.earned>100);
+      visited.add(dest);
+    }
+    assert.equal(save.trip.won[i],2);
+    depart(save.trip,i,()=>0);
+    assert.equal(save.trip.city,to);
+    depart(save.trip,i,()=>0,true);
+    assert.equal(save.trip.pending,i);
+  }
+  assert.equal(visited.size,Object.keys(cities).length);
+});
+
+test('corrupt or legacy save stays playable and manual slots are separate snapshots',()=>{
+  const s=decode({story:4,relics:['market'],xp:{jade:-5,amber:1e5},trip:{city:'constructor',pending:8},east:{step:99}});
+  assert.equal(s.story,4);
+  assert.deepEqual(s.relics,['market']);
+  assert.equal(s.trip.city,'changan');assert.equal(s.trip.pending,null);
+  assert.equal(s.east.step,0);assert.equal(s.xp.jade,0);assert.equal(s.xp.amber,cap);
+  const data=new Map(),storage={setItem:(k,v)=>data.set(k,v),getItem:k=>data.get(k)};
+  record(storage,1,s);
+  s.story=7;s.trip.city='luoyang';
+  record(storage,2,s);
+  assert.equal(loadRecord(storage,1).save.story,4);
+  assert.equal(loadRecord(storage,2).save.trip.city,'luoyang');
+  assert.equal(loadRecord(storage,3),undefined);
+});
+
+test('kills grant XP once, changing heroes preserves learned attacks and HP ratio',()=>{
+  const s=readSave(),a=new Battle(regions[0],world,s);
+  a.squad(a.posts[0],1);
+  const e=a.enemies[0];
+  a._damageEnemy(e,1000,'heavy');a._damageEnemy(e,1000,'heavy');
+  assert.equal(s.xp.violet,16);
+  earn(a,109);
+  assert.equal(a.heroProfile.level,2);
+  assert.equal(a.hero.maxHp,105);
+  assert.equal(a.heroProfile.attack,103);
+  a.change('azure');assert.equal(a.heroProfile.level,1);
+  a.change('violet');assert.equal(a.heroProfile.level,2);
+  earn(a,cap);
+  const hp=a.hero.hp;
+  a._hurtHero({damage:20});
+  assert.ok(hp-a.hero.hp<20);
+  assert.equal(profile(decode(s)).level,60);
+});
+
+test('all twelve learned branches can be entered through light and heavy input',()=>{
+  for(const id of Object.keys(roster)){
+    for(const art of profile(decode({hero:id,xp:{[id]:cap}})).arts){
+      const s=decode({hero:id,xp:{[id]:cap}}),a=new Battle(regions[0],world,s);
+      a.arriving=false;
+      for(let n=0;n<art.lights;n++){
+        a.step(.016,{attack:true});
+        if(n>=roster[id].chain.length)assert.ok(a.attack.clip);
+        assert.equal(a.hero.combo,n+1);
+        for(let j=0;j<120&&a.attack&&a.hero.actionTime<a.attack.cancel;j++)a.step(.016,{});
+      }
+      a.step(.016,{heavy:true});
+      assert.equal(a.attack?.name,art.name);
+      assert.equal(a.attack.charge,art.lights+1);
+    }
+  }
+});
+
+test('story saves restore the selected support and siege wave',()=>{
+  const s=readSave(),a=startChapter(chapters[0],world,s,true);
+  for(const p of a.posts){travel(a,p);wipe(a)}
+  travel(a,a.alternate);
+  for(let i=0;i<220&&!a.support;i++)wipe(a);
+  assert.equal(a.support,'hunt');
+  checkpoint(a);
+  const b=startChapter(chapters[0],world,s,true);
+  restore(b,decode(s).checkpoint);
+  assert.equal(b.support,'hunt');assert.equal(b.mission.kind,'hold');
+  const siege=startChapter(chapters[5],world,s,true);
+  s.story=5;
+  wipe(siege);siege.time=siege.nextWave;siege.step(.02,{});
+  checkpoint(siege);
+  const loaded=startChapter(chapters[5],world,s,true);
+  restore(loaded,decode(s).checkpoint);
+  assert.equal(loaded.waveIndex,2);
+  assert.equal(loaded.enemies.length,siege.enemies.length);
+});
+
+test('Luoyang resumes each order, protects both seals and awards a single victory',()=>{
+  let b=new Luoyang(world,readSave(),true);
+  for(let i=0;i<9;i++){
+    travel(b,b.mission);
+    for(let n=0;n<750&&b.orderIndex===i;n++)wipe(b);
+    assert.equal(b.orderIndex,i+1);
+    b=new Luoyang(world,decode(b.save),true);
+    assert.equal(b.orderIndex,i+1);
+  }
+  travel(b,b.throne);
+  for(const threshold of [480,240]){
+    wipe(b);
+    assert.equal(b.boss.hp,threshold);
+    assert.equal(b.wards.length,2);
+    b._damageEnemy(b.boss,99999,'heavy');
+    assert.equal(b.boss.hp,threshold);
+    wipe(b);
+    assert.equal(b.wards.length,0);
+  }
+  wipe(b);b.step(.1,{});
+  assert.equal(b.save.east.wins,1);assert.equal(b.save.east.step,0);
+  assert.equal(b.state,'won');assert.equal(b.save.story,0);
+});
+
+test('later armies press faster and out-levelled heroes hit less without scaling old roads up',()=>{
+  const first=startChapter(chapters[0],world,readSave(),true);
+  const last=startChapter(chapters[6],world,readSave(),true);
+  for(const battle of [first,last])travel(battle,battle.posts[0]);
+  assert.ok(first.maxAttackersOverride<last.maxAttackersOverride);
+  assert.ok(first.enemies[0].telegraphTime>last.enemies[0].telegraphTime);
+  assert.ok(first.enemies[0].recover>last.enemies[0].recover);
+  const trained=decode({xp:{violet:4400}}),novice=readSave();
+  const amounts=[novice,trained].map(save=>{
+    const a=new Luoyang(world,save,true);
+    const e=a.enemies[0],before=e.hp;
+    a._damageEnemy(e,12,'heavy');
+    return before-e.hp;
+  });
+  assert.ok(amounts[0]<amounts[1]);
+  const road=[novice,trained].map(save=>{
+    depart(save.trip,0,()=>.1);
+    const a=new Ambush(roadside(save.trip),world,save,true);
+    return [a.enemies[0].hp,a.enemies[0].damage,a.maxAttackersOverride];
+  });
+  assert.deepEqual(road[0],road[1]);
+});

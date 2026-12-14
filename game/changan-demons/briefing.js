@@ -1,3 +1,4 @@
+import { routes } from './operations.js';
 import { chapters, reinforcements } from './campaign.js';
 import { regions } from './regions.js';
 import { roster } from './roster.js';
@@ -134,6 +135,7 @@ export function briefing(c,save,review){
         <div class="chart" hidden>
           <h4>${r.name}　布陣圖</h4>${fieldMap(c)}
           <div class="map-key"><span>我軍起點</span><span>${r.defense?'守門據點':'敵軍旗陣'}</span><span>敵將</span><span>${r.defense?'敵軍攻勢':'建議路線'}</span></div>
+          ${r.defense?'':'<p>兩旗收復後，先守陣得軍醫，先斬將增攻擊。<br>'+routes[c.id].map(row=>row[0]).join('　·　')+'</p>'}
           <p>${r.boss}　／　${c.threat}</p>
         </div>
         <div class="missions" hidden><h4>長安七戰</h4>${stages}</div>
@@ -145,10 +147,11 @@ export function briefing(c,save,review){
 
 export function debrief(a){
   const c=a.chapter,next=chapters[c.index+1];
-  const story=a.done?c.end:a.gate===0?'門印已碎。下回可調軍匠補門，留意兩翼的疾妖。':c.threat;
+  const letter=!next&&!a.save.east.wins?'\n\n三天後，洛陽寄來一張領糧憑單。落款是阿七，日期是昨天。':'';
+  const story=a.done?c.end+letter:a.gate===0?'門印已碎。下回可調軍匠補門，留意兩翼的疾妖。':c.threat;
   const action=!a.done?'<button class="gold" data-link="retry">再戰</button><button data-brief="'+c.index+'">重閱軍情</button>':
     next?'<button class="gold" data-brief="'+next.index+'">下戰軍情　'+next.region.name+' ›</button>':
-    '<button class="gold" data-link="home">全劇終　回封面</button><button data-brief="0">戰役回顧</button>';
+    '<button class="gold" data-link="journey">長安卷終　展開行旅圖</button><button data-brief="0">戰役回顧</button>';
   const recap=a.done?'<details class="war-record"><summary>戰場對話回顧</summary>'+
     c.voices.map(([id,line])=>'<p><b>'+(roster[id]?.name||id)+'</b>'+line+'</p>').join('')+'</details>':'';
   return '<p class="afterword">'+story+'</p>'+recap+'<p class="note">'+a.heroProfile.name+'　／　擊破 '+a.kills+(a.area.defense?'　／　城門耐久 '+a.gate+'%':'')+'</p>'+

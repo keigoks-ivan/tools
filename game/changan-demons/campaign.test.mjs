@@ -23,13 +23,14 @@ function play(c,save){
   assert.deepEqual(fieldReport(a),c.voices[0]);
   assert.equal(fieldReport(a),null);
   if(c.region.defense){
-    for(let i=1;i<=3;i++){
+    assert.equal(a.waveCount,6);
+    for(let i=1;i<=a.waveCount;i++){
       assert.equal(a.waveIndex,i);
       clearWave(a);
-      if(i<3){
+      if(i<a.waveCount){
         a.time=a.nextWave;
         a.step(.016,{});
-        assert.deepEqual(fieldReport(a),c.voices[i]);
+        assert.deepEqual(fieldReport(a),i===2?c.voices[1]:i===5?c.voices[2]:null);
       }
     }
   }else{
@@ -39,6 +40,15 @@ function play(c,save){
       travel(a,post);
       clearWave(a);
     }
+    travel(a,a.throne);
+    assert.ok(!a.boss&&a.mission);
+    for(let tick=0;a.mission&&tick<2400;tick++){
+      const m=a.mission;
+      if(!m.active)travel(a,m);
+      for(const e of a.enemies)a._damageEnemy(e,2000,'special');
+      a.step(.1,{});
+    }
+    assert.equal(a.orderIndex,a.orders.length);
     travel(a,a.throne);
     assert.equal(a.boss.label,c.region.boss);
     for(const voice of c.voices.slice(1))assert.deepEqual(fieldReport(a),voice);
@@ -66,7 +76,7 @@ test('all seven briefings lead to a playable battle and on to the next report',(
     assert.equal(save.story,c.index+1);
     assert.ok(result.includes(c.end));
     assert.ok(c.voices.every(([,line])=>result.includes(line)));
-    assert.ok(result.includes(c.index<6?'data-brief="'+(c.index+1)+'"':'全劇終'));
+    assert.ok(result.includes(c.index<6?'data-brief="'+(c.index+1)+'"':'長安卷終'));
   }
   assert.equal(save.cleared.length,6);
   assert.equal(save.siegeBest,63);
@@ -130,9 +140,9 @@ test('siege orders affect new waves, with no repeat repairs during a pause',()=>
   save.reinforcement='intercept';
   const a=startChapter(c,open,save);
   a.gate=60;
-  for(let i=0;i<3;i++){
+  for(let i=0;i<a.waveCount;i++){
     for(const e of a.enemies)assert.equal(e.hp,e.maxHp*(e.role==='boss'?1:.75));
-    if(i===2)break;
+    if(i===a.waveCount-1)break;
     clearWave(a);
     a.time=a.nextWave;
     a.step(.016,{});

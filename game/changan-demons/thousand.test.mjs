@@ -106,5 +106,5 @@ test('granted health counts batches of three across separate hits and preserves 
   assert.equal(a.hero.hp,12);
   defeat(93);
   assert.equal(a.kills,100);
-  assert.equal(a.hero.hp,83);
+  assert.equal(a.hero.hp,83+(a.hero.maxHp-100));
 });

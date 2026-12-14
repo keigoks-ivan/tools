@@ -1,3 +1,6 @@
+import { journey } from './journey.js';
+import { cap } from './growth.js';
+
 // Points are in the original city models' local metres. No mission order is imposed.
 export const regions = [
   {id:'zhuque', name:'朱雀大街', boss:'朱鬣鎮獸', color:0xff653a, incident:'橋頭的車停了，啄食的鳥群忽然騰空。', tale:'槐蔭下，送貨的車停在橋頭。循著御道上的車轍，找出兩處妖陣。', start:[-56.8,19], flags:[[-59,9],[14,-12]], throne:[1,23], relic:[57,35], count:28, hazard:'火陣'},
@@ -14,7 +17,26 @@ export function readSave(storage){
   try{raw=JSON.parse(storage.getItem(saveKey))}catch{}
   const valid=id=>regions.some(r=>r.id===id);
   const list=value=>Array.isArray(value)?[...new Set(value.filter(valid))]:[];
-  return {follow:raw?.follow!==false,wide:raw?.wide!==false,hero:['violet','azure','amber','jade'].includes(raw?.hero)?raw.hero:'violet',
+  const c=raw?.checkpoint;
+  const order=['market','zhuque','pingkang','qujiang','daming','siege','hanyuan'];
+  let checkpoint=null;
+  if(c&&order.includes(c.id)&&order.indexOf(c.id)<=(raw.story||0)){
+    if(c.id==='siege'){
+      if(Number.isInteger(c.wave)&&c.wave>=1&&c.wave<=6&&Number.isInteger(c.gate)&&c.gate>0&&c.gate<=100)
+        checkpoint={id:c.id,gate:c.gate,wave:c.wave};
+    }else if(Array.isArray(c.flags)&&c.flags.length===2&&Number.isInteger(c.index)&&c.index>=0&&c.index<=5){
+      const flags=c.flags.map(f=>f===true);
+      if(!c.index||flags.every(Boolean)&&['hunt','hold'].includes(c.support))
+        checkpoint={id:c.id,index:c.index,flags,support:c.index?c.support:null};
+    }
+  }
+  const east=raw?.east;
+  const step=Number.isInteger(east?.step)&&east.step>=1&&east.step<=9&&['hold','hunt'].includes(east.support)?east.step:0;
+  return {east:{step,support:step?east.support:null,wins:Number.isSafeInteger(east?.wins)&&east.wins>0?east.wins:0},checkpoint,trip:journey(raw?.trip),follow:raw?.follow!==false,wide:raw?.wide!==false,hero:['violet','azure','amber','jade'].includes(raw?.hero)?raw.hero:'violet',
+    xp:Object.fromEntries(['violet','azure','amber','jade'].map(k=>{
+      const n=raw?.xp?.[k];
+      return [k,Number.isSafeInteger(n)&&n>0?Math.min(cap,n):0];
+    })),
     outfits:Object.fromEntries(['violet','azure','amber','jade'].map(k=>[k,[1,2,3].includes(raw?.outfits?.[k])?raw.outfits[k]:0])),
     place:valid(raw?.place)?raw.place:regions[0].id, cleared:list(raw?.cleared), relics:list(raw?.relics),
     story:Number.isInteger(raw?.story)&&raw.story>=0&&raw.story<=regions.length+1?raw.story:0,

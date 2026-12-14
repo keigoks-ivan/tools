@@ -1,6 +1,6 @@
 import { streets } from './streets.js';
 import { Arena } from '../2d/combat.js?v=20261002j';
-import { heroFor } from './roster.js';
+import { profile as trained, earn } from './growth.js';
 import { regions } from './regions.js';
 
 export const X=x=>(x-640)/60, Z=y=>(y-500)/60;
@@ -14,13 +14,14 @@ export class Battle extends Arena {
   constructor(region,world,save,small=false){
     const [w,e,n,s]=world.bounds;
     super({director:true,warriorMode:true,musou:true,jump:true,musouFlurry:true,
-      maxAttackers:3,heroProfile:heroFor(save.hero),
+      maxAttackers:3,heroProfile:trained(save),
       bounds:{minX:u(w),maxX:u(e),minY:v(n),maxY:v(s)}});
     this.area=region;
     this.world=world;
     this.routes=streets(world,region.id==='pingkang'?.38:region.id==='market'?.63:1);
     this.routeAt=0;
     this.save=save;
+    this.earned=0;
     this.limit=small?32:64;
     this.size=Math.min(region.count,this.limit-6);
     this.mounted=false;
@@ -59,7 +60,7 @@ export class Battle extends Arena {
   message(text){this._emit('message',{text})}
 
   change(id){
-    const h=this.hero,profile=heroFor(id);
+    const h=this.hero,profile=trained(this.save,id);
     if(h.action==='dead'||this.air||this.attack||this.climbing)return false;
     h.hp=Math.ceil(h.hp*profile.maxHp/h.maxHp);
     h.maxHp=profile.maxHp;
@@ -149,7 +150,8 @@ export class Battle extends Arena {
   }
   _hurtHero(e){
     if(e.x!==undefined&&!this.clear(e,this.hero))return;
-    super._hurtHero(e);
+    const damage=e.damage??(e.role==='boss'?18:e.role==='elite'?12:e.role==='runner'?7:9);
+    super._hurtHero({...e,damage:Math.max(1,Math.round(damage*(1-this.heroProfile.defense/100)))});
   }
 
   // A single commander can read two consecutive light hits. Commit to the
@@ -222,9 +224,12 @@ export class Battle extends Arena {
       }
     }
     const before=e.hp;
-    const bonus=1+.04*this.save.relics.length+(this.mounted?.18:0);
-    super._damageEnemy(e,Math.ceil(damage*bonus),source,push);
+    const bonus=this.heroProfile.attack/100+(this.support==='hunt'?.15:0)+.04*this.save.relics.length+(this.mounted?.18:0);
+    const gap=Math.max(0,(this.area.rank||1)-this.heroProfile.level);
+    const power=Math.ceil(damage*bonus/(1+gap*(e.role==='boss'?.16:.06)));
+    super._damageEnemy(e,e.hpFloor?Math.min(power,before-e.hpFloor):power,source,push);
     if(e.hp<before){
+      if(e.hp===0&&!e.prop)earn(this,e.role==='boss'?100:e.role==='elite'?16:4);
       this.streak=this.time-this.lastHit>2.3?1:this.streak+1;
       this.lastHit=this.time;
     }
@@ -391,6 +396,17 @@ export class Battle extends Arena {
     if(this.state==='play')this.encounter(at);
   }
 
+  hazardsStep(at){
+    for(const e of this.enemies)if(e.role==='boss')this.curse(e,at);
+    this.hazards=this.hazards.filter(zone=>{
+      if(zone.owner.hp<=0)return false;
+      if(zone.until>this.time)return true;
+      if(distance(at,zone)<zone.radius)this.hurtHero(zone.owner.damage,{ground:true});
+      this._emit('blast',{...zone});
+      return false;
+    });
+  }
+
   encounter(at){
     const h=this.hero,w=this.world;
     const reach=this.area.id==='pingkang'?4.3:this.area.id==='qujiang'?5:7;
@@ -398,12 +414,13 @@ export class Battle extends Arena {
       if(!post.active&&distance(at,post)<reach)this.begin(post);
       if(post.active&&!post.taken&&!this.enemies.some(e=>e.post===post)){
         post.taken=true;
+        if(this.chapter)this._emit('save',{});
         h.energy=100;
         this.allies.push({...post,y:w.floor(post.x,post.z),cast:this.time});
         this.message(post.label+'已收復　援軍抵達');
       }
     }
-    if(this.posts.every(f=>f.taken)&&!this.started&&distance(at,this.throne)<14)this.summon();
+    if(this.posts.every(f=>f.taken)&&!this.mission&&!this.started&&distance(at,this.throne)<14)this.summon();
     if(!this.chapter&&this.save.relics.length===regions.length&&!this.save.secret&&!this.secret&&!this.relic&&this.area.id==='market'){
       this.relic={...this.near(...this.area.relic),label:'蝕月獸'};
     }
@@ -424,14 +441,7 @@ export class Battle extends Arena {
         this._emit('aid',{ally,target:point(target)});
       }
     }
-    for(const e of this.enemies)if(e.role==='boss')this.curse(e,at);
-    this.hazards=this.hazards.filter(zone=>{
-      if(zone.owner.hp<=0)return false;
-      if(zone.until>this.time)return true;
-      if(distance(at,zone)<zone.radius)this.hurtHero(zone.owner.damage,{ground:true});
-      this._emit('blast',{...zone});
-      return false;
-    });
+    this.hazardsStep(at);
     if(this.boss?.hp===0){
       this.done=true;
       this.boss=null;
@@ -440,7 +450,7 @@ export class Battle extends Arena {
       this._emit('cleared',{});
     }
     if(this.secret?.hp===0){this.save.secret=true;this.secret=null;this.message('蝕月獸伏誅　月白流雲解鎖');this._emit('save',{})}
-    if(!this.arriving&&this.time>this.patrol){
+    if(!this.arriving&&!this.mission&&this.time>this.patrol){
       this.patrol=this.time+16;
       if(this.enemies.length<12){
         const a=h.facing+this._rand()-.5;

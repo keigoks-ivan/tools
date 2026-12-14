@@ -96,10 +96,10 @@ export function effects(small){
     techniques.update(a,dt,p,yaw);
     const t=a.time,w=a.world;
     flags.forEach(({group,flag,foot,circle,map},i)=>{
-      if(a.area.rush){group.visible=false;return}
+      if(a.road||a.area.capital||a.area.rush){group.visible=false;return}
       const f=a.posts[i]||a.throne;
       flag.material.map=i===2&&a.area.defense?third:f.taken?safe:map;
-      group.visible=a.area.defense||i!==2||a.posts.every(post=>post.taken)&&!a.done;
+      group.visible=a.area.defense||i!==2||a.posts.every(post=>post.taken)&&!a.mission&&!a.done;
       const local=!a.area.defense&&i<2;
       group.scale.setScalar(local?f.active?.69:.48:1);
       foot.visible=!local||f.active;
@@ -124,6 +124,20 @@ export function effects(small){
     function warn(x,y,z,r,color){
       const m=warnings[count]??=mesh(ring,flat(color));
       m.visible=true;m.position.set(x,y+.09,z);m.scale.setScalar(r);m.material.color.setHex(color);count++;
+    }
+    for(const e of a.wards||[]){
+      const q=point(e);
+      warn(q.x,q.y,q.z,1.45,0xffcd4e);
+    }
+    if(a.mission)for(const m of [a.mission,a.alternate]){
+      if(!m)continue;
+      const y=w.floor(m.x,m.z);
+      if(!m.active||m.kind==='hold')warn(m.x,y,m.z,m.radius,0x58ffe0);
+      if(m.active&&m.kind==='hold')warn(m.x,y,m.z,m.radius*m.progress/m.goal,0xffdc8b);
+      if(m.captain){
+        const q=point(m.captain);
+        warn(q.x,q.y,q.z,1.3,0xffcf46);
+      }
     }
     for(const zone of a.hazards){
       const {x,z,radius}=zone;
@@ -160,7 +174,7 @@ export function effects(small){
       dummy.lookAt(b.x+b.vx,b.y+b.vy,b.z+b.vz);dummy.updateMatrix();sparks.setMatrixAt(sparks.count++,dummy.matrix);
     }
     sparks.instanceMatrix.needsUpdate=true;
-    wind(a.area.rush?'daming':a.area.id,t,p);
+    wind(a.area.rush?'daming':a.area.music||a.area.id,t,p);
   }
   // Fade just the banner between the lens and the hero. The ground
   // marker stays readable while fighting directly beneath a post.

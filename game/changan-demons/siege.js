@@ -13,6 +13,10 @@ const waves=[
   {title:'流火襲門',lines:['rrggggb','gggg','rrggggb']},
   {title:'巨獸破關',lines:['ggggrb','gggggggg','ggggrb']}
 ];
+const campaignWaves=[waves[0],
+  {title:'夜襲西門',lines:['ggbggbrr','gggg','gggr']},waves[1],
+  {title:'聲東擊西',lines:['rrrggg','ggbggb','gggbggggrr']},
+  {title:'三門告急',lines:['gggrrggb','ggbggbgg','gggrrggb']},waves[2]];
 const troops={
   g:{role:'grunt',hp:7,damage:6,speed:84,breach:2},
   r:{role:'runner',hp:8,damage:5,speed:143,breach:2,evade:.16},
@@ -21,12 +25,13 @@ const troops={
 };
 
 export class Siege extends Battle {
-  constructor(world,save,small=false){
+  constructor(world,save,small=false,story=false){
     super(siege,world,save,small);
     this.hero.facing=Math.PI/2;
     this.gate=100;
     this.waveIndex=0;
-    this.waveCount=waves.length;
+    this.waves=story?campaignWaves:waves;
+    this.waveCount=this.waves.length;
     this.nextWave=0;
     for(const f of this.posts)f.label=f.label[0]+'門';
     this.deploy();
@@ -34,7 +39,7 @@ export class Siege extends Battle {
   }
 
   deploy(){
-    const wave=waves[this.waveIndex++];
+    const wave=this.waves[this.waveIndex++];
     this.nextWave=0;
     this.posts.forEach((post,i)=>{
       [...wave.lines[i]].forEach((key,n)=>{
@@ -49,6 +54,7 @@ export class Siege extends Battle {
     }
     this.message('第'+this.waveIndex+'波　'+wave.title);
     this._emit('segment',{index:this.waveIndex});
+    if(this.chapter)this._emit('save',{});
   }
 
   send(key,post,offset,z){

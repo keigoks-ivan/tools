@@ -1,3 +1,4 @@
+import { routes, operation, advance, destination } from './operations.js';
 import { Battle } from './director.js';
 import { Siege, siege } from './siege.js';
 import { regions } from './regions.js';
@@ -8,7 +9,7 @@ export const chapters=[
   {
     id:'market',title:'車下多一影',hour:'午時',landmark:'十字街',
     dispatch:'西市方開，一車綢緞停在十字街。車下的黑影一個接一個站起來，排成了軍陣。最後一個，喊了沈照月一聲「阿姊」。',
-    threat:'市鬼會灑下錢雨，留意腳下紅圈。',order:'奪回兩處旗陣，追至北街，擊敗百相市鬼。',
+    threat:'市鬼會灑下錢雨，留意腳下紅圈。',order:'奪回兩處旗陣，護車、斬將、清北街，擊敗百相市鬼。',
     voices:[
       ['violet','那是阿七的聲音。可我弟弟，三年前就戰死了。'],
       ['jade','貨箱裡只有一本軍籍。每張紙上都印滿了手印。'],
@@ -20,7 +21,7 @@ export const chapters=[
   {
     id:'zhuque',title:'逆行的車轍',hour:'未時',landmark:'御道',
     dispatch:'貨車在槐樹下翻了，車轍卻還在向北延伸。朱鬣鎮獸正把兩路影兵趕向街心，要燒掉軍籍的末頁。',
-    threat:'首陣一破，另一陣就會立即出兵。',order:'截住兩路影兵，再折返南側擊敗鎮獸。按 R 可騎馬。',
+    threat:'首陣一破，另一陣就會立即出兵。',order:'截住兩路影兵，護車斬將、破伏兵，再擊敗鎮獸。按 R 可騎馬。',
     voices:[
       ['azure','我認得那列隊法。後排全是當年的守門軍。'],
       ['amber','另一隊動了！別追車，先截住他們！'],
@@ -32,7 +33,7 @@ export const chapters=[
   {
     id:'pingkang',title:'簾後故人',hour:'申時',landmark:'琴院',
     dispatch:'琴聲一響，窗紙上映出阿七回家的模樣。照月踏進院子，所有的影子卻同時轉頭。九尾狐君正在等她。',
-    threat:'狐君將兩處伏兵一起喚醒，院門狹窄。',order:'衝過院門，破兩陣合圍，在庭中逼出九尾狐君。',
+    threat:'狐君將兩處伏兵一起喚醒，院門狹窄。',order:'衝過院門，破兩陣合圍，守琴臺、護家書，逼出九尾狐君。',
     voices:[
       ['amber','簾子後面一個人也沒有。看地上！'],
       ['violet','你知道這支曲子，卻不知道阿七總彈錯哪個音。'],
@@ -44,7 +45,7 @@ export const chapters=[
   {
     id:'qujiang',title:'水底點名',hour:'酉時',landmark:'柳岸',
     dispatch:'曲江的船都繫在岸邊，水底卻傳來點名聲。每應一聲，岸上便少一道影子。龍女守著兩處水陣，名冊已翻到最後一頁。',
-    threat:'水陣未破時，暗潮會追著腳步湧起。',order:'閃開暗潮，破除沿岸兩陣，擊敗曲江龍女。',
+    threat:'水陣未破時，暗潮會追著腳步湧起。',order:'閃開暗潮，破除沿岸兩陣，奪槳守岸，擊敗曲江龍女。',
     voices:[
       ['jade','水裡倒映的是丹鳳門。有人在那裡擂鼓。'],
       ['azure','水底那些人，連盔甲上的傷痕都一模一樣。'],
@@ -56,7 +57,7 @@ export const chapters=[
   {
     id:'daming',title:'不肯散的軍',hour:'次日清晨',landmark:'門前街',
     dispatch:'丹鳳門外，一名早已戰死的都尉正點兵。他想借全城生人的影子，換回當年留在城外的部下。裴行川獨自走到了陣前。',
-    threat:'都尉的守軍持盾列陣，號令一出便有援兵。',order:'破前陣與西翼，進至門下擊敗鬼門都尉。',
+    threat:'都尉的守軍持盾列陣，號令一出便有援兵。',order:'破前陣與西翼，守東翼、破督軍，擊敗鬼門都尉。',
     voices:[
       ['azure','父親。當年是你教我，開城門是為了讓人回家。'],
       ['鬼門都尉','可我親手關上了門。他們在外面喊了一夜。'],
@@ -68,7 +69,7 @@ export const chapters=[
   {
     id:'siege',title:'三更守門',hour:'次夜三更',landmark:'三門防線',
     dispatch:'影兵已到丹鳳門外。一旦破門，蝕日獸尊就能把全城的影子編入麾下。援軍正等你發令。',
-    threat:'第二波分襲兩翼，第三波巨獸直取中門。',order:'守住三道門，擊退三波妖潮。按 Q 轉向急援。',
+    threat:'第三波分襲兩翼，第六波巨獸直取中門。',order:'守住三道門，擊退六波妖潮。按 Q 轉向急援。',
     voices:[
       ['azure','中門交給我。你們盯住兩翼，別讓它們繞過去！'],
       ['amber','左右兩邊都有腳步聲。騎馬還來得及！'],
@@ -79,7 +80,7 @@ export const chapters=[
   {
     id:'hanyuan',title:'長安有影',hour:'破曉',landmark:'龍尾道',
     dispatch:'含元殿前，蝕日獸尊仍握著亡者的名字。阿七把軍旗插在殿下，要姐姐替他做最後一件事。把這本軍籍，從頭念到尾。',
-    threat:'獸尊震怒時天罰連落，避開重疊的紅圈。',order:'收回兩旗，沿東側龍尾道登殿，擊敗蝕日獸尊。',
+    threat:'獸尊震怒時天罰連落，避開重疊的紅圈。',order:'收回兩旗，救亡軍、護名冊，擊敗蝕日獸尊。',
     voices:[
       ['violet','我來點名。聽見自己名字的，就回家吧。'],
       ['amber','每念一個名字，獸尊身上的甲就裂開一道。'],
@@ -97,6 +98,33 @@ export const reinforcements={
 };
 
 class StoryBattle extends Battle {
+  squad(center,count,post){
+    const first=this.enemies.length;
+    super.squad(center,count,post);
+    const tier=this.chapter.index;
+    for(const e of this.enemies.slice(first)){
+      e.recover=(e.role==='elite'?1.95:2.25)-tier*.12;
+      e.telegraphTime=(e.role==='elite'?.98:.9)-tier*.045;
+      e.speed*=.9+tier*.045;
+      e.damage+=Math.floor(tier/2);
+    }
+  }
+
+  summon(){
+    super.summon();
+    const tier=this.chapter.index;
+    this.boss.hp+=tier*22;
+    this.boss.maxHp=this.boss.hp;
+    this.boss.recover=1.55-tier*.095;
+    this.boss.telegraphTime=1.08-tier*.045;
+  }
+
+  get mission(){return this.posts.every(f=>f.taken)?this.currentOrder:null}
+
+  objective(){
+    return this.mission?destination(this.mission):super.objective();
+  }
+
   begin(post){
     if(post.active)return;
     super.begin(post);
@@ -110,6 +138,7 @@ class StoryBattle extends Battle {
   encounter(at){
     super.encounter(at);
     if(this.done){this.state='won';return}
+    advance(this,at);
     if(this.area.id==='zhuque'&&this.posts.some(f=>f.taken)){
       const flank=this.posts.find(f=>!f.active);
       if(flank){
@@ -145,21 +174,55 @@ class StorySiege extends Siege {
 
 export function startChapter(chapter,world,save,small){
   const area=chapter.region;
-  const battle=area.defense?new StorySiege(world,save,small):new StoryBattle(area,world,save,small);
+  const battle=area.defense?new StorySiege(world,save,small,true):new StoryBattle(area,world,save,small);
   battle.chapter=chapter;
+  if(!area.defense){
+    battle.maxAttackersOverride=chapter.index<2?2:chapter.index>=4?4:3;
+  }
+  if(!area.defense){
+    battle.orders=routes[chapter.id].slice();
+    battle.orderIndex=0;
+    battle.currentOrder=operation(battle);
+    battle.alternate=operation(battle,1);
+  }
   battle.speech=0;
   return battle;
 }
 
+export function restore(b,c){
+  if(!c||c.id!==b.chapter.id)return;
+  if(b.area.defense){
+    b.enemies.length=0;
+    b.waveIndex=c.wave-1;
+    b.gate=c.gate;
+    b.deploy();
+    return;
+  }
+  for(const [i,post] of b.posts.entries())if(c.flags[i]){
+    post.taken=post.active=true;
+    b.arriving=false;
+    b.allies.push({...post,y:b.world.floor(post.x,post.z),cast:0});
+  }
+  if(c.index){
+    if(b.orders[0][3]!==c.support)[b.orders[0],b.orders[1]]=[b.orders[1],b.orders[0]];
+    b.orderIndex=Math.min(c.index,b.orders.length);
+    b.currentOrder=operation(b);
+    b.alternate=null;
+    b.support=c.support;
+    b.recover=8;
+  }
+}
+
 export function completeChapter(battle){
   if(!battle.chapter||!battle.done||battle.state!=='won')return;
+  battle.save.checkpoint=null;
   battle.save.story=Math.max(battle.save.story,battle.chapter.index+1);
 }
 
 // Keep the lines on a separate clock so a chain of attack names cannot erase
 // a field report. Deliver both lines even when two flags fall in one strike.
 export function fieldReport(battle){
-  const beat=battle.area.defense?battle.waveIndex:
+  const beat=battle.area.defense?1+Number(battle.waveIndex>=3)+Number(battle.waveIndex===battle.waveCount):
     battle.boss?4:1+battle.posts.filter(f=>f.taken).length;
   if(beat<=battle.speech||battle.state!=='play')return null;
   return battle.chapter.voices[battle.speech++];
