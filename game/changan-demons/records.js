@@ -1,6 +1,7 @@
 import { saveKey, readSave } from './regions.js';
 import { profile, stats } from './growth.js';
 import { cities, roads } from './journey.js';
+import { requiredHero } from './deployment.js';
 import { chapters } from './campaign.js';
 
 const slot=i=>saveKey+'-slot-'+i;
@@ -23,8 +24,12 @@ export function checkpoint(b){
       b.save.checkpoint={id,wave:b.waveIndex,gate:b.gate};
   }else b.save.checkpoint={id,flags:b.posts.map(f=>f.taken),index:b.orderIndex,support:b.support||null};
 }
+export function resumeProfile(s){
+  const chapter=!s.onRoad&&s.trip.pending===null&&s.checkpoint&&chapters.find(c=>c.id===s.checkpoint.id);
+  return profile(s,(chapter&&requiredHero(s,chapter))||s.hero);
+}
 function summary(s){
-  const p=profile(s),t=s.trip,c=s.checkpoint;
+  const p=resumeProfile(s),t=s.trip,c=s.checkpoint;
   const road=t.pending===null?'':'・'+roads[t.pending][2]+'遇襲';
   const at=c?'　'+chapters.find(ch=>ch.id===c.id).title+(c.wave?' 第'+c.wave+'波':' 軍令 '+c.index):'';
   return '<b>'+cities[t.city][0]+road+'　'+p.name+' Lv.'+p.level+'</b><br>戰役 '+s.story+' / 7　擊破 '+s.kills+at+(s.hexi.step?'　涼州 '+s.hexi.step+'/8':'')+(s.north.step?'　晉陽 '+s.north.step+'/8':'')+(s.east.step?'　東都 '+s.east.step+'/9':'');
@@ -33,12 +38,12 @@ export function hasProgress(s){
   return !!(s.started||s.story||s.checkpoint||s.trip.pos||s.trip.pending!==null||s.trip.visited.length>1||
     s.kills||s.cleared.length||s.relics.length||s.rushTime||s.siegeBest||s.east.step||s.east.wins||s.north.step||s.north.wins||s.hexi.step||s.hexi.wins||Object.values(s.xp).some(Boolean));
 }
-export function records(storage,save,message,loadOnly=false){
+export function records(storage,save,message,loadOnly=false,active=resumeProfile(save)){
   const c=save.checkpoint;
   return (loadOnly?'':'<p>'+summary(save)+'</p><div class="choices">'+
     (c?'<button data-continue>接續戰役存檔</button>':'')+
     '<button data-link="close">返回</button></div>')+
-    '<p class="note" role="status">'+(message||(loadOnly?'選擇要接續的旅程':stats(profile(save))))+'</p>'+
+    '<p class="note" role="status">'+(message||(loadOnly?'選擇要接續的旅程':stats(active)))+'</p>'+
     [1,2,3,'previous'].map(i=>{
       const r=loadRecord(storage,i);
       const previous=i==='previous';

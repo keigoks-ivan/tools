@@ -61,7 +61,7 @@ const hues={
 // simulation. The live roster, siege clock and save stay outside this scene.
 export function prologue(el,c,save,world,team,renderer,small,audio){
   const r=c.region,plan=sequences[r.id],night=r.defense;
-  const stage=new Battle(r,world,save,small),cam=new T.PerspectiveCamera(45,1,.07,650);
+  const stage=new Battle(r,world,{...save},small,c),cam=new T.PerspectiveCamera(45,1,.07,650);
   const lens=cinemaLens(renderer,small),fx=new T.Group(),cast=[];
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const beast=['zhuque','siege','hanyuan'].includes(r.id);
@@ -90,6 +90,8 @@ export function prologue(el,c,save,world,team,renderer,small,audio){
   place(stage.hero,-.35,7.5);
   for(const {e,x,z} of cast)place(e,x,z,-3);
   team.enter(stage);
+  const chosen=el.querySelector('[data-deploy]');
+  if(chosen&&chosen.value!==stage.heroProfile.id&&stage.change(chosen.value))team.dress(stage);
   world.scene.add(fx);
   const edge=new T.PointLight(r.color,night?32:14,9);
   edge.position.set(ox-dir,origin+2,oz-dir*1.5);
@@ -176,7 +178,7 @@ export function prologue(el,c,save,world,team,renderer,small,audio){
     }
     if(shot===3){
       if(['market','pingkang','daming'].includes(r.id)){
-        const side=save.hero==='violet'||r.id==='pingkang'?-1:1;
+        const side=stage.heroProfile.id==='violet'||r.id==='pingkang'?-1:1;
         local(-.35+side*(1.68-move*.54),1.41,heroZ-1.21,-.35,1.48,heroZ,27);blur=13;
       }else{
         local(-1.05-move*.65,1.6,heroZ+1.3+move*.45,-.19,1.42,heroZ-1,38);blur=4;
@@ -232,7 +234,9 @@ export function prologue(el,c,save,world,team,renderer,small,audio){
   action(reduced||el.dataset.mode==='orders'?'skip':'replay');
   frame=requestAnimationFrame(tick);
   addEventListener('resize',resize);
-  return {action,dispose(){
+  return {action,select(id){
+    if(stage.change(id)){team.dress(stage);draw(0)}
+  },dispose(){
     dead=true;cancelAnimationFrame(frame);removeEventListener('resize',resize);
     sound(t,true);signs.dispose();fx.removeFromParent();team.root.visible=true;team.root.removeFromParent();
     dust.dispose();motes.material.dispose();lens.dispose();

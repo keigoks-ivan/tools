@@ -42,19 +42,19 @@ export function profile(save,id=save.hero){
     exp:xp-required(level),need:level===60?0:required(level+1)-required(level)};
 }
 
-export function grant(save,amount){
-  const xp=save.xp[save.hero];
-  save.xp[save.hero]=Math.min(cap,xp+amount);
-  return save.xp[save.hero]-xp;
+export function grant(save,amount,id=save.hero){
+  const xp=save.xp[id];
+  save.xp[id]=Math.min(cap,xp+amount);
+  return save.xp[id]-xp;
 }
 
 export function earn(battle,amount){
   const {heroProfile:old,save,hero}=battle;
-  const gained=grant(save,amount);
+  const gained=grant(save,amount,old.id);
   battle.earned+=gained;
   old.exp+=gained;
   if(!old.need||old.exp<old.need)return;
-  const next=battle.heroProfile=profile(save);
+  const next=battle.heroProfile=profile(save,old.id);
   hero.hp+=next.maxHp-hero.maxHp;
   hero.maxHp=next.maxHp;
   const skill=next.arts.find(a=>a.level>old.level&&a.unlocked);

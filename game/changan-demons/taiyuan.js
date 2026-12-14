@@ -1,9 +1,10 @@
 import { Battle, point, distance } from './director.js';
 import { advance, destination, operation } from './operations.js';
-import { earn, profile, stats } from './growth.js';
+import { earn } from './growth.js';
+import { cityRoster } from './deployment.js';
 
 export const jin={
-  id:'taiyuan',capital:true,rank:18,land:'taiyuan',music:'taiyuan',name:'太原晉陽',boss:'無面都尉',color:0xff924b,hazard:'軍令',
+  id:'taiyuan',lead:'azure',record:'north',capital:true,rank:18,land:'taiyuan',music:'taiyuan',name:'太原晉陽',boss:'無面都尉',color:0xff924b,hazard:'軍令',
   start:[0,131],flags:[[0,103]],throne:[0,-88],count:0,
   incident:'晉陽三營　／　循鼓聲入營',tale:'西營尋驛使，東營取兵符，北營救回被奪名的守軍。'
 };
@@ -35,7 +36,7 @@ export function muster(save){
     <p>「三百人到齊了。」</p>
     <p>汾河西岸，三座空營隔著暮色依次報數。裴行川翻開洛陽帶來的糧簿，聽到一個熟悉的聲音。三年前，他親手葬了那個人。</p>
     <p class="note">${jin.tale} 都尉舉旗時，走進記得裴行川綽號「石頭」的那道回聲。認錯便會招來伏兵。</p>
-    <p>${stats(profile(save))}<br>軍令　${step} / ${orders.length}　・　${wins?'已鎮守 '+wins+' 次':'尚未鎮守'}</p>
+    ${cityRoster(save,jin)}<p>軍令　${step} / ${orders.length}　・　${wins?'已鎮守 '+wins+' 次':'尚未鎮守'}</p>
     <button class="gold" data-travel="taiyuan">${step?'續戰':'出陣'}</button><button data-link="journey">回驛站</button>
     <p class="note">取景自晉陽古城西山與汾河之間。軍營、城樓形制及妖異為劇情創作。</p>`;
 }

@@ -4,11 +4,11 @@ import { Battle } from './director.js';
 import { regions, readSave } from './regions.js';
 import { Ambush, roadside } from './ambush.js';
 import { Liangzhou, caravan } from './liangzhou.js';
-import { Taiyuan } from './taiyuan.js';
-import { Luoyang } from './luoyang.js';
+import { Taiyuan, muster } from './taiyuan.js';
+import { Luoyang, mandate } from './luoyang.js';
 import { links, depart, other, roads, cities } from './journey.js';
 import { chapters, restore, startChapter } from './campaign.js';
-import { record, loadRecord, checkpoint, hasProgress, records } from './records.js';
+import { record, loadRecord, checkpoint, hasProgress, records, resumeProfile } from './records.js';
 import { profile, earn, cap } from './growth.js';
 import { roster } from './roster.js';
 
@@ -119,10 +119,40 @@ test('story saves restore the selected support and siege wave',()=>{
   s.story=5;
   wipe(siege);siege.time=siege.nextWave;siege.step(.02,{});
   checkpoint(siege);
+  assert.equal(resumeProfile(decode(s)).id,'azure');
+  assert.equal(resumeProfile(decode({...s,onRoad:true})).id,s.hero);
   const loaded=startChapter(chapters[5],world,s,true);
   restore(loaded,decode(s).checkpoint);
+  assert.equal(loaded.heroProfile.id,'azure');
+  assert.equal(loaded.change('violet'),false);
   assert.equal(loaded.waveIndex,2);
   assert.equal(loaded.enemies.length,siege.enemies.length);
+});
+
+test('a provincial checkpoint keeps its lead and awards that hero XP until the boss falls',()=>{
+  for(const [City,screen,key,id,last] of [[Luoyang,mandate,'east','violet',9],
+    [Taiyuan,muster,'north','azure',8],[Liangzhou,caravan,'hexi','amber',8]]){
+    const save=decode({story:7,hero:'jade',xp:{jade:cap},east:{wins:1},north:{wins:1},hexi:{wins:1},
+      [key]:{step:last,support:'hold',wins:0}});
+    assert.match(screen(save),/低於建議等級/);
+    assert.ok(screen(save).includes('data-cast="'+id+'"'));
+    assert.doesNotMatch(screen(save),/data-deploy=/);
+    const first=new City(world,save,true);
+    assert.equal(first.heroProfile.id,id);
+    assert.equal(first.change('jade'),false);
+    earn(first,125);
+    assert.equal(first.heroProfile.level,2);
+    assert.equal(first.heroProfile.id,id);
+    assert.equal(save.xp[id],125);
+    assert.equal(save.hero,'jade');
+    assert.equal(new City(world,decode(save),true).fixedHero,id);
+    save[key].wins++;
+    const replay=new City(world,decode(save),true);
+    assert.equal(replay.heroProfile.id,'jade');
+    assert.equal(replay.change('amber'),true);
+    assert.match(screen(save),/data-deploy=/);
+    assert.doesNotMatch(screen(save),/低於建議等級/);
+  }
 });
 
 test('Luoyang resumes each order, protects both seals and awards a single victory',()=>{

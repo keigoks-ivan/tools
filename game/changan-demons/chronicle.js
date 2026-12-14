@@ -1,3 +1,8 @@
+import { roster } from './roster.js';
+import { capital } from './luoyang.js';
+import { jin } from './taiyuan.js';
+import { liang } from './liangzhou.js';
+import { requiredHero } from './deployment.js';
 import { chapters } from './campaign.js';
 
 // Future cities have roads only.
@@ -21,15 +26,17 @@ export function chronicle(save){
     const lead=approach?'驛卒不知去向。循著橋上的車轍往西，抵達長安後按 F 或點「進入長安」。':next.dispatch;
     return '<p>長安卷　／　萬影歸城</p><h3>'+(approach?'序　驛路無人':'第'+next.number+'戰　'+next.title)+'</h3><p>'+lead+'</p>'+
       '<div class="volume-list">'+chapters.map(c=>'<details><summary><b>'+c.region.name+'　'+c.title+'</b>　<span>'+
-        (c.index<save.story?'已平定':c.index===save.story?'進行中':'未解鎖')+'</span></summary><p>'+
+        (c.index<save.story?'自由選將':(c.index===save.story?'進行中':'未解鎖')+' · '+roster[c.lead].name)+'</span></summary><p>'+
         (c.index<save.story?c.end:c===next&&!approach?c.order:'隨長安主線推進開放。')+'</p></details>').join('')+
       '</div><p class="note">平定七戰，重開五道驛路。</p><button class="gold" data-link="close">返回</button>';
   }
   return '<p>天下卷　／　失名之人</p><div class="volume-list">'+volumes.map(([city,title,level,boss,story],i)=>{
+    const stage=[null,capital,jin,liang][i];
+    const lead=stage&&requiredHero(save,stage);
     const status=i===0?'七戰 '+save.story+' / 7':i===3?save.hexi.wins?'已平定':'軍令 '+save.hexi.step+' / 8':i===2?save.north.wins?'已平定':'軍令 '+save.north.step+' / 8':i===1?save.east.wins?'已平定':'軍令 '+save.east.step+' / 9':'大關籌備中';
     return `<details ${i===(save.story<7?0:save.hexi.wins?4:save.north.wins?3:save.east.wins?2:1)?'open':''}>
       <summary><b>${city}　${title}</b>　Lv.${level}　<span>${status}</span></summary>
-      <p>${story}</p><div>守關敵將　${boss}</div>
+      <p>${story}</p><div>守關敵將　${boss}${stage?'　／　'+(lead?'首通武將　'+roster[lead].name:'自由選將'):''}</div>
     </details>`;
   }).join('')+'</div><p class="note">長安、洛陽、太原與涼州四卷已開放，後續卷目為故事預告。</p><button class="gold" data-link="journey">回到行旅圖</button>';
 }

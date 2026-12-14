@@ -1,14 +1,15 @@
+import { commander, readiness, requiredHero } from './deployment.js';
 import { chronicle } from './chronicle.js';
 import { profile, stats } from './growth.js';
 import { cities, relocate, peace, openingTrip } from './journey.js';
 import { travelScreen, encounterScreen } from './travel-screen.js';
-import { record, loadRecord, records, checkpoint, hasProgress } from './records.js';
+import { record, loadRecord, records, checkpoint, hasProgress, resumeProfile } from './records.js';
 import { Ambush, roadside } from './ambush.js';
 import { Liangzhou, liang, caravan } from './liangzhou.js';
 import { Taiyuan, jin, muster } from './taiyuan.js';
 import { Luoyang, capital, mandate } from './luoyang.js';
 import { chapters, restore, startChapter, completeChapter, fieldReport, reinforcements } from './campaign.js';
-import { prologue } from './prologue.js?v=1';
+import { prologue } from './prologue.js?v=2';
 import { briefing, debrief } from './briefing.js';
 import { bestiary } from './bestiary.js';
 import * as T from 'three';
@@ -51,9 +52,9 @@ function persist(){
 let fresh;
 const titles=$('titles');
 function intro(){
-  const active=hasProgress(save);
+  const active=hasProgress(save),p=resumeProfile(save);
   $('start').disabled=!active;
-  $('resume').textContent=status||(active?cities[save.trip.city][0]+'　／　'+heroFor(save.hero).name+'　Lv.'+profile(save).level:'');
+  $('resume').textContent=status||(active?cities[save.trip.city][0]+'　／　'+p.name+'　Lv.'+p.level:'');
   for(const b of titles.children)b.classList.toggle('current',b===$(active?'start':'fresh'));
 }
 intro();
@@ -90,9 +91,9 @@ $('fresh').onclick=()=>{
   menu('pick');
 };
 function chooseHero(el){
-  el.innerHTML='<div class="choose"><div><small>失名之人　／　驛路無人</small><h2>選擇出戰武將</h2>'+
+  el.innerHTML='<div class="choose"><div><small>失名之人　／　驛路無人</small><h2>選擇行旅武將</h2>'+
     '<div id="roster">'+ids.map(id=>'<button data-pick="'+id+'" data-cast="'+id+'" style="--tint:'+roster[id].color+'" aria-pressed="'+(id===fresh.hero)+'">'+roster[id].name+'</button>').join('')+
-    '</div><p id="choice" role="status"></p><button class="gold" data-accept>踏上驛道</button></div></div>';
+    '</div><small>每關首次通關前由劇情指定武將，過關後可自由選將。</small><p id="choice" role="status"></p><button class="gold" data-accept>踏上驛道</button></div></div>';
   pick(fresh.hero);
 }
 function pick(id){
@@ -139,13 +140,21 @@ function resize(){
 }
 addEventListener('resize',resize);
 
+function activeHero(){
+  return queuedHero||a?.heroProfile.id||save.hero;
+}
 function outfit(){
-  document.documentElement.style.setProperty('--tint',heroFor(save.hero).color);
+  document.documentElement.style.setProperty('--tint',heroFor(activeHero()).color);
   if(a){team.dress(a);hud.portrait(a.heroProfile.id)}
   if(inWorld)roam.dress();
   persist();intro();
 }
 function swap(id){
+  if(a?.fixedHero){
+    queuedHero=null;
+    toast('本戰由'+a.heroProfile.name+'出陣，勝利後可自由選將。');
+    return;
+  }
   if(a&&!a.change(id)){
     queuedHero=id;toast('收招後換將　'+heroFor(id).name);return;
   }
@@ -403,7 +412,7 @@ function menu(tab,index=0,full=false){
     const loadOnly=!a&&!inWorld;
     heading.textContent=loadOnly?'讀取存檔':'行旅存檔';
     if(!loadOnly)persist();
-    content.innerHTML=records(storage,save,status,loadOnly);
+    content.innerHTML=records(storage,save,status,loadOnly,a?.heroProfile);
     status='';
   }else if(tab==='hexi'){
     heading.textContent=liang.name;
@@ -439,12 +448,14 @@ function menu(tab,index=0,full=false){
       (save.relics.length===6&&!save.secret?'蝕月獸未滅，可回西市再戰。':'')+'</p>';
   }else if(tab==='heroes'){
     heading.textContent='四方鎮妖使';
-    const chosen=queuedHero||save.hero;
+    const chosen=activeHero();
     content.innerHTML='<div class="grid heroes">'+Object.values(roster).map((p,i)=>
-      '<button data-hero="'+p.id+'" class="'+(chosen===p.id?'selected':'')+'" aria-pressed="'+(chosen===p.id)+'" style="--tint:'+p.color+'"><b><kbd>'+(i+1)+'</kbd>'+p.name+' Lv.'+profile(save,p.id).level+'</b>'+p.weapon+' · '+p.special+'<span>'+p.description+'</span></button>').join('')+
-      '</div><p class="note">'+stats(profile(save,chosen))+'</p><p class="note">按 1 至 4 可隨時換將。'+(queuedHero?'回到戰場收招後換將。':'')+'</p>'+button('確認人選','close');
+      '<button data-hero="'+p.id+'" '+(a?.fixedHero&&p.id!==chosen?'disabled':'')+' class="'+(chosen===p.id?'selected':'')+'" aria-pressed="'+(chosen===p.id)+'" style="--tint:'+p.color+'"><b><kbd>'+(i+1)+'</kbd>'+p.name+' Lv.'+profile(save,p.id).level+'</b>'+p.weapon+' · '+p.special+'<span>'+p.description+'</span></button>').join('')+
+      '</div><p class="note">'+stats(profile(save,chosen))+'</p><p class="note">'+
+      (a?.fixedHero?'本戰由'+a.heroProfile.name+'出陣。勝利後重戰可自由選將。':'按 1 至 4 換將。'+(queuedHero?'回到戰場收招後換將。':''))+
+      '</p>'+button(a?.fixedHero?'返回戰場':'確認人選','close');
   }else if(tab==='gear'||tab==='skills'){
-    const chosen=queuedHero||save.hero,p=profile(save,chosen);
+    const chosen=activeHero(),p=profile(save,chosen);
     heading.textContent=p.name+'　／　'+sections[tab];
     content.innerHTML='<p>'+p.weapon+'　・　'+p.special+'</p><p class="note">'+stats(p)+'</p>'+
       (tab==='skills'?p.arts.map(m=>'<p class="'+(m.unlocked?'learned':'note')+'">Lv.'+m.level+'　'+m.name+'　／　攻 × '+m.lights+' 接重　'+(m.unlocked?'已習得':'未解鎖')+'</p>').join(''):
@@ -501,6 +512,11 @@ function menu(tab,index=0,full=false){
     content.innerHTML='<p>'+(dead?'旗火猶在，整軍後可再入戰場。':complete?'六境的更鼓依次響起。含元殿上，血色從月輪退去。坊門重開時，四人的名字已寫入鎮妖錄。':a.area.boss+'伏誅。長安還有 '+(6-save.cleared.length)+' 道封印等待修復。')+'</p><p>此戰擊破　'+a.kills+'　／　'+a.heroProfile.name+'</p><div class="choices">'+button(dead?'再戰':'自由討伐',dead?'retry':'close')+button('其他戰場','places')+button('大唐行旅','journey')+button('回封面','home')+'</div>';
   }
   if(tab==='clear'||tab==='dead'){
+    if(a.done&&(a.chapter||a.area.capital)){
+      const choices=content.querySelector('.choices');
+      choices.insertAdjacentHTML('beforebegin',(a.fixedHero?'<p class="note">本戰已解鎖自由選將</p>':'')+commander(save,a.chapter||a.area));
+      if(a.area.capital)choices.insertAdjacentHTML('afterbegin',button('重戰此役','retry'));
+    }
     const travel=content.querySelector('[data-link=journey]')?'':button('大唐行旅','journey');
     content.insertAdjacentHTML('beforeend','<p class="note">本戰經驗 +'+a.earned+'　'+a.heroProfile.name+'　'+stats(a.heroProfile)+'</p>'+travel+button('存檔／讀檔','records'));
   }
@@ -508,6 +524,20 @@ function menu(tab,index=0,full=false){
 }
 $('close').onclick=close;
 for(const b of document.querySelectorAll('[data-menu]'))b.onclick=()=>menu(b.dataset.menu);
+$('content').onchange=e=>{
+  const select=e.target;
+  if(!select.dataset.deploy||!ids.includes(select.value))return;
+  const card=select.closest('.commander');
+  card.dataset.cast=select.value;
+  card.querySelector('b').textContent=roster[select.value].name;
+  const info=$('content').querySelector('[data-readiness]');
+  if(info){
+    const city=[capital,jin,liang].find(c=>c.id===select.dataset.deploy);
+    info.innerHTML=readiness(save,city,select.value);
+  }
+  preview?.show?.select(select.value);
+  audio.ui();
+};
 $('content').onclick=e=>{
   const b=e.target.closest('button');
   if(!b)return;
@@ -588,7 +618,7 @@ $('content').onclick=e=>{
     return enter(travel);
   }
   if(hero){swap(hero);menu('heroes');return}
-  if(dye!==undefined){save.outfits[queuedHero||save.hero]=Number(dye);outfit();menu('gear');return}
+  if(dye!==undefined){save.outfits[activeHero()]=Number(dye);outfit();menu('gear');return}
   if(link==='close')close();
   else if(link==='home')location.reload();
   else if(link==='retry')enter(a.road?'ambush':a.area.id,a.chapter,a.chapter?save.checkpoint:null);
@@ -651,6 +681,9 @@ async function enter(id,chapter=null,resume=null){
     }
     if(region.rush&&!show)show=honoursShow($('honour'),audio,small);
     if(show)fx.root.add(show.root);
+    const chosen=$('content').querySelector('[data-deploy]');
+    if(chosen?.dataset.deploy===id&&ids.includes(chosen.value)&&!requiredHero(save,chapter||region))
+      save.hero=chosen.value;
     a=id==='liangzhou'?new Liangzhou(world,save,small):id==='taiyuan'?new Taiyuan(world,save,small):id==='luoyang'?new Luoyang(world,save,small):id==='ambush'?new Ambush(region,world,save,small):chapter?startChapter(chapter,world,save,small):region.rush?new Thousand(world,save,small):region.defense?new Siege(world,save,small):new Battle(region,world,save,small);
     save.started=true;save.onRoad=false;
     if(chapter){

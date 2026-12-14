@@ -93,6 +93,35 @@ test('all seven briefings lead to a playable battle and on to the next report',(
   assert.equal(save.story,7);
 });
 
+test('each first victory frees just that battle, independently of travel and free hunts',()=>{
+  const save=readSave();
+  save.cleared=regions.map(r=>r.id);
+  save.siegeBest=100;
+  const leads=['violet','azure','amber','jade','azure','azure','violet'];
+  for(const c of chapters){
+    const lead=leads[c.index],other=lead==='jade'?'amber':'jade';
+    save.hero=other;
+    const html=briefing(c,save,false);
+    assert.ok(html.includes('data-cast="'+lead+'"')&&!html.includes('data-deploy='));
+    const first=startChapter(c,open,save);
+    assert.equal(first.heroProfile.id,lead);
+    assert.equal(first.change(other),false);
+    first.hurtHero(9999);
+    completeChapter(first);
+    assert.equal(startChapter(c,open,save).fixedHero,lead);
+    const xp=save.xp[other];
+    play(c,save);
+    assert.equal(save.hero,other);
+    assert.equal(save.xp[other],xp);
+    const loaded=readSave({getItem:()=>JSON.stringify(save)});
+    const replay=startChapter(c,open,loaded);
+    assert.equal(replay.heroProfile.id,other);
+    assert.ok(replay.change(lead));
+    assert.ok(briefing(c,loaded,false).includes('data-deploy="'+c.id+'"'));
+    assert.doesNotMatch(briefing(c,loaded,true),/data-deploy=/);
+  }
+});
+
 test('free clears, failed missions and old saves cannot unlock chapters',()=>{
   const load=story=>readSave({getItem:()=>JSON.stringify({story,cleared:['market'],reinforcement:'invalid'})});
   for(const value of [undefined,NaN,-1,1.5,8,'2'])assert.equal(load(value).story,0);

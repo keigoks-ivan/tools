@@ -1,9 +1,10 @@
 import { Battle, point, distance } from './director.js';
 import { advance, destination, operation } from './operations.js';
-import { earn, profile, stats } from './growth.js';
+import { earn } from './growth.js';
+import { cityRoster } from './deployment.js';
 
 export const capital={
-  id:'luoyang',capital:true,rank:12,land:'luoyang',music:'luoyang',name:'東都洛陽',boss:'斷籍侯',color:0xffb548,hazard:'天罰',
+  id:'luoyang',lead:'violet',record:'east',capital:true,rank:12,land:'luoyang',music:'luoyang',name:'東都洛陽',boss:'斷籍侯',color:0xffb548,hazard:'天罰',
   start:[0,183],flags:[[0,140]],throne:[0,-106],count:0,
   incident:'東都卷　洛水雙簿　／　按 R 騎馬',tale:'從定鼎門北上，沿天街渡洛水，取回端門前的軍糧簿。'
 };
@@ -26,7 +27,7 @@ export function mandate(save){
     <p>洛陽驛丞送來一張軍糧簿。阿七死後的第三年，每月仍有人代他畫押。最後一筆旁邊，抄著那句只有姐姐讀過的家書。</p>
     <p>沈照月把紙翻過來。背面是數百個名字，每個名字旁，都畫著一匹小小的竹馬。</p>
     <p class="note">${capital.tale} 先守糧車可得軍醫，先截驛使增攻擊。斷籍侯以兩重封印護身，先破金圈中的掌印使。</p>
-    <p>${stats(profile(save))}<br>軍令　${step} / ${orders.length}　・　${save.east.wins?'已鎮守 '+save.east.wins+' 次':'尚未鎮守'}</p>
+    ${cityRoster(save,capital)}<p>軍令　${step} / ${orders.length}　・　${save.east.wins?'已鎮守 '+save.east.wins+' 次':'尚未鎮守'}</p>
     <button class="gold" data-travel="luoyang">${step?'續戰':'出陣'}</button><button data-link="journey">回驛站</button>
     <p class="note">城門與洛水方位依隋唐洛陽中軸，城距壓縮，樓閣、軍營及妖異為創作。</p>`;
 }

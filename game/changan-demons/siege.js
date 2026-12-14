@@ -25,12 +25,12 @@ const troops={
 };
 
 export class Siege extends Battle {
-  constructor(world,save,small=false,story=false){
-    super(siege,world,save,small);
+  constructor(world,save,small=false,chapter=null){
+    super(siege,world,save,small,chapter||siege);
     this.hero.facing=Math.PI/2;
     this.gate=100;
     this.waveIndex=0;
-    this.waves=story?campaignWaves:waves;
+    this.waves=chapter?campaignWaves:waves;
     this.waveCount=this.waves.length;
     this.nextWave=0;
     for(const f of this.posts)f.label=f.label[0]+'門';

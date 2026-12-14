@@ -1,6 +1,7 @@
 import { routes } from './operations.js';
 import { chapters, reinforcements } from './campaign.js';
 import { regions } from './regions.js';
+import { commander, requiredHero } from './deployment.js';
 import { roster } from './roster.js';
 
 // Project each district's local metres onto a 620 × 390 field. The drawing is
@@ -104,7 +105,7 @@ export function briefing(c,save,review){
   const stages=chapters.map(ch=>{
     const done=ch.index<save.story,locked=ch.index>save.story;
     return `<button data-brief="${ch.index}" ${locked?'disabled':''} ${ch===c?'aria-current="step"':''}>
-      <i>${ch.number}</i>${ch.region.name}<span>${locked?'未解鎖':ch.title}</span>${done?'✓':''}</button>`;
+      <i>${ch.number}</i>${ch.region.name}<span>${locked?'未解鎖':ch.title+' · '+(done?'自由選將':roster[ch.lead].name)}</span>${done?'✓':''}</button>`;
   }).join('');
   const aid=Object.entries(reinforcements).map(([key,[label,desc]])=>
     `<button data-aid="${key}" aria-pressed="${save.reinforcement===key}" ${review?'disabled':''}><b>${label}</b>${desc}</button>`).join('');
@@ -122,12 +123,12 @@ export function briefing(c,save,review){
         <h3>${c.title}</h3>
         <p>${c.dispatch}</p>
         <div class="charge"><b>${r.defense?'守城':'軍令'}</b><strong>${c.order}</strong></div>
-        <div class="loss">敗北條件　武將力竭${r.defense?'或城門耐久歸零':''}</div>
+        <div class="loss">敗北條件　武將力竭${r.defense?'或城門耐久歸零':''}${requiredHero(save,c)?'　／　勝利後可自由選將':''}</div>
         ${r.defense?'<div class="war-aid" role="group" aria-label="援軍部署">'+aid+'</div>':''}
       </div>
       <div class="rival"><span>敵將</span>${r.boss}</div>
       <footer>
-        <div class="commander" data-cast="${save.hero}"><span>出戰武將<b>${roster[save.hero].name}</b></span></div>
+        ${commander(save,c,review)}
         <button data-layer="chart">布陣圖</button>
         ${review?'':'<button data-layer="missions">選戰役</button>'}
         ${film?'<button data-film="replay">重映</button>':''}

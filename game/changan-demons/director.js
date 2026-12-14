@@ -1,3 +1,4 @@
+import { requiredHero } from './deployment.js';
 import { streets } from './streets.js';
 import { Arena } from '../2d/combat.js?v=20261002j';
 import { profile as trained, earn } from './growth.js';
@@ -11,11 +12,13 @@ const moveTo=(unit,p)=>{unit.x=u(p.x);unit.y=v(p.z)};
 export const point=unit=>({x:X(unit.x),z:Z(unit.y),y:unit.ground||0});
 
 export class Battle extends Arena {
-  constructor(region,world,save,small=false){
+  constructor(region,world,save,small=false,stage=region){
+    const fixed=requiredHero(save,stage);
     const [w,e,n,s]=world.bounds;
     super({director:true,warriorMode:true,musou:true,jump:true,musouFlurry:true,
-      maxAttackers:3,heroProfile:trained(save),
+      maxAttackers:3,heroProfile:trained(save,fixed||save.hero),
       bounds:{minX:u(w),maxX:u(e),minY:v(n),maxY:v(s)}});
+    this.fixedHero=fixed;
     this.area=region;
     this.world=world;
     this.routes=streets(world,region.id==='pingkang'?.38:region.id==='market'?.63:1);
@@ -60,6 +63,7 @@ export class Battle extends Arena {
   message(text){this._emit('message',{text})}
 
   change(id){
+    if(this.fixedHero)return false;
     const h=this.hero,profile=trained(this.save,id);
     if(h.action==='dead'||this.air||this.attack||this.climbing)return false;
     h.hp=Math.ceil(h.hp*profile.maxHp/h.maxHp);

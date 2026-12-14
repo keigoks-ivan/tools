@@ -1,9 +1,10 @@
 import { Battle, point, distance } from './director.js';
 import { advance, destination, operation } from './operations.js';
-import { earn, profile, stats } from './growth.js';
+import { earn } from './growth.js';
+import { cityRoster } from './deployment.js';
 
 export const liang={
-  id:'liangzhou',capital:true,land:'liangzhou',music:'liangzhou',name:'涼州商道',rank:24,
+  id:'liangzhou',lead:'amber',record:'hexi',capital:true,land:'liangzhou',music:'liangzhou',name:'涼州商道',rank:24,
   boss:'噤聲駝王',color:0xfac76a,hazard:'沙暴',start:[0,151],flags:[[0,121]],throne:[0,-94],count:0,
   incident:'涼州卷　百里無鈴　／　先救一隊',tale:'西路護藥得醫援，東路斬將增攻勢。兩隊皆須護送過渠。'
 };
@@ -28,14 +29,13 @@ const lines={
   '關城':'噤聲駝王　「把你最想喚的那個名字留下。」'
 };
 export function caravan(save){
-  const {step,wins}=save.hexi,hero=profile(save);
+  const {step,wins}=save.hexi;
   return `<small>涼州卷　／　建議 Lv.24</small>
     <h2>百里無鈴</h2>
     <p>「娘說，天黑前聽見鈴，就知道她回來了。」</p>
     <p>燕飛紅把軍靴裡那枚駝鈴繫上行囊。過了涼州界，整條商道忽然安靜下來。藥商和絹商都在朝她揮手，兩座橋上卻只有一串腳印。</p>
     <p class="note">${liang.tale} 隨駝隊的青圈前進，遇阻先破金印。城下按順序踏入旗陣，留意雷達上的日、月、星。</p>
-    <p>${stats(hero)}<br>軍令　${step} / ${orders.length}　・　${wins?'已鎮守 '+wins+' 次':'尚未鎮守'}</p>
-    ${hero.level<liang.rank?'<p class="note">目前低於建議等級，可在「武將」換將，或回驛路討伐妖軍練等。</p>':''}
+    ${cityRoster(save,liang)}<p>軍令　${step} / ${orders.length}　・　${wins?'已鎮守 '+wins+' 次':'尚未鎮守'}</p>
     <button class="gold" data-travel="liangzhou">${step?'續戰':'出陣'}</button><button data-link="journey">回驛站</button>
     <p class="note">取景參照河西綠洲與唐代雙峰駝俑。橋市、城樓與妖異為創作。</p>`;
 }

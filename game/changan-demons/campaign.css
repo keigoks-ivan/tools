@@ -32,10 +32,15 @@ body:has(#menu:is([data-screen=briefing],[data-screen=pick]):not([hidden])) :is(
 .rival span{font-size:.41em;align-self:center;margin:0 .62em 1em 0;padding:.27em .15em}
 .orders footer{position:relative;display:flex;align-items:center;gap:1.5vw;padding-top:2.4vh;border-top:1px solid #ecc28463;color:#fae0b6}
 .orders footer button{padding:.75em .5em;letter-spacing:.15em}
-.commander{margin-right:auto;display:flex;align-items:center;font-size:.77em;color:var(--gold)}
+.commander{position:relative;width:fit-content;margin-right:auto;display:flex;align-items:center;font-size:.77em;color:var(--gold)}
 .commander b{display:block;font:normal 1.96em Brush,serif;color:#ffefd1}
 .commander:before,#dispatch i{content:"";width:3.2em;aspect-ratio:1;margin-right:1em;border-radius:50%;border:1px solid #edc482;background:url(../assets/violet/portraits.webp) var(--portrait) var(--crop,33%)/400% auto no-repeat}
 .commander:before{width:4.35em}
+.commander:has(select){padding:.34em .8em;border:1px solid #d7b07291;background:#1e192696}
+.commander:has(select):is(:focus-within,:hover){outline:1px solid #ffda93;background:#473127}
+.commander select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px}
+#content>.commander{margin-block:.75em;font-size:.9em;line-height:1.35}
+#content>[data-readiness]{font-size:.89em;margin:.2em 0;color:#ffebc9}
 .orders .deploy{position:relative;color:#fff0c7;font:normal 1.85em Brush,"Kaiti TC",serif;letter-spacing:.12em;padding:.38em 1.85em;text-shadow:0 2px 3px #390902;background:linear-gradient(105deg,transparent,#821c0c 15%,#c03e1b 48%,#892214 87%,transparent);border-block:1px solid #ecbc7c}
 .orders .deploy:hover,.orders .deploy:focus-visible{filter:brightness(1.25);color:white}
 .deploy i{position:absolute;top:42%;right:12%;width:.38em;height:.38em;transform:rotate(45deg);border-top:2px solid var(--gold);border-right:2px solid var(--gold)}
