@@ -2,31 +2,21 @@ import * as T from 'three';
 import { createArchitecture } from '../changan/architecture.js';
 import { createMarket } from '../changan/market.js';
 import { foliage, instances, paint, swifts } from '../changan/environment.js';
+import { backdrop, canal, trail, banks, outskirts, tradeRow } from './hexi.js';
 import { haze } from './breeze.js';
 
 const {sin,cos,PI}=Math,sides=[-1,1],gold=0xeabb65,red=0x9b3021,blue=0x1f536a,wood=0x76442e;
 
 export async function oasis(){
-  const peaks=await new T.TextureLoader().loadAsync('./views/qilian.jpg');
-  peaks.colorSpace=T.SRGBColorSpace;
-  return {bounds:[-62,62,-116,163],sky:{fog:0xe1bd93,density:.0051,
-    sun:0xffd5a3,power:3.75,ambient:1.83,hemisphere:0xb9e1fc,earth:0xb98661,angle:[51,25,-16]},
+  const loader=new T.TextureLoader();
+  const [peaks,gravel]=await Promise.all(['hexi','trail'].map(key=>loader.loadAsync('./views/'+key+'.jpg')));
+  peaks.colorSpace=gravel.colorSpace=T.SRGBColorSpace;
+  return {bounds:[-62,62,-116,163],sky:{fog:0xdab18e,density:.0048,
+    sun:0xffcf98,power:4.34,ambient:1.61,hemisphere:0xb6d3ff,earth:0xaf8067,angle:[48,19,-24]},
     build(s){
-      const {sky}=s;
-      sky.position.y=0;
-      sky.material.map=peaks;
-      sky.material.onBeforeCompile=shader=>{
-        shader.vertexShader='varying vec3 vista;\n'+shader.vertexShader.replace('#include <begin_vertex>',
-          '#include <begin_vertex>\n vista=position;');
-        shader.fragmentShader='varying vec3 vista;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
-          vec3 dir=normalize(vista);
-          float u=acos(clamp(dir.x,-1.,1.))/3.14159;
-          float v=.168+dir.y*1.28;
-          vec3 skyColor=texture2D(map,vec2(u,v)).rgb;
-          skyColor=mix(vec3(.747,.51,.29),skyColor,smoothstep(.13,.29,v));
-          diffuseColor.rgb=mix(skyColor,vec3(.01,.115,.19),smoothstep(.82,1.36,v));`);
-      };
+      backdrop(s,peaks);canal(s,peaks);
       channel(s);bazaar(s);banners(s);forecourt(s);
+      trail(s,gravel);banks(s);
       for(const d of sides)for(let i=0;i<3;i++)packCamel(s,d,i);
       haze(s,'liangzhou',s.small);
       s.ticks.push(swifts(s.root,s.wind,0,16,51,1.5));
@@ -34,34 +24,22 @@ export async function oasis(){
 }
 
 function channel(s){
-  const {mats,box,rod,item,wind,solid}=s;
-  for(const [z,length] of [[157,176],[-72,238]]){
-    const soil=mats.dust.clone();
-    soil.map=soil.bumpMap=mats.dust.map.clone();
-    soil.map.repeat.set(87,length/3.6);soil.color.setHex(0xffe0ab);
-    item(new T.PlaneGeometry(330,length).rotateX(-PI/2),soil,0,0,z);
-  }
-  const water=new T.ShaderMaterial({uniforms:{clock:wind},vertexShader:`
-    varying vec3 p;
-    void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
-    fragmentShader:`varying vec3 p;uniform float clock;
-    void main(){
-      float t=clock*1.24;
-      float w=sin(4.*p.z+1.3*sin(1.7*p.x-t)+t)+.37*cos(p.x*3.+p.z*13.-t);
-      float path=exp(-.12*abs(p.x-11.+w*2.));
-      float bank=smoothstep(7.,11.,abs(p.z));
-      vec3 c=mix(vec3(.024,.19,.208),vec3(.34,.51,.48),.38+.23*w);
-      c=mix(c,vec3(.125,.16,.132),bank*.76);
-      c+=vec3(1.3,.72,.23)*path*smoothstep(.62,1.38,w);
-      gl_FragColor=vec4(c,1.);
-      #include <tonemapping_fragment>
-      #include <colorspace_fragment>
-    }`});
-  item(new T.PlaneGeometry(320,22).rotateX(-PI/2),water,0,-.75,58).castShadow=false;
+  const {mats,box,rod,solid}=s;
+  const deck=mats.wood.clone();
+  deck.color.setHex(0xbcbab6);
+  deck.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+      vec2 woodUV=vec2(vMapUv.x*3.,vMapUv.y*.3);
+      vec3 grain=texture2D(map,woodUV).rgb;
+      float worn=smoothstep(.1,.35,texture2D(map,woodUV*.4).r);
+      vec3 plank=mix(grain,vec3(dot(grain,vec3(.39,.46,.15))),.57);
+      diffuseColor.rgb*=plank*(.93+.37*worn);
+    `);
+  };
   s.canWalk=(x,z)=>z<=47||z>=69||Math.abs(Math.abs(x)-20)<5.76;
   for(const d of sides){
     box(0,-.74,58+d*11.2,320,1.46,.46,0x9d947b,mats.stone);
-    for(let j=0;j<44;j++)box(d*20,-.15,47.25+j*.5,12,.3,.486,j%2?0xc38a54:0xb88250);
+    for(let j=0;j<44;j++)box(d*20,-.15,47.25+j*.5,12,.3,.486,j%2?0xfde3c4:0xdbc8ae,deck);
     for(const k of sides){
       const x=d*20+k*6;
       for(let i=0;i<=6;i++){
@@ -78,12 +56,11 @@ function channel(s){
 function bazaar(s){
   const {mats,box,rod,solid,root,rng}=s;
   const town=createArchitecture(T,root,mats),goods=createMarket(T,root,mats);
-  const trees=[],grass=[];
+  const trees=[];
   for(const d of sides){
     for(let j=0;j<7;j++){
       const z=25-j*18;
       town.shop(d*69,z,17,7,-d*PI/2,j%5);
-      if(j%2===0)town.tower(d*88,z);
     }
     for(const z of [-58,-3,34,83,117,145]){
       const x=d*(z>60?35:49);
@@ -110,16 +87,11 @@ function bazaar(s){
         town.shop(d*72,z,17,8,-d*PI/2,2);
       }
     }
-    for(let j=0;j<1200;j++){
-      const z=j%2?58+d*(11.6+3*rng()):rng()*252-98,x=(rng()-.5)*119;
-      if(Math.abs(Math.abs(x)-20)<7||Math.abs(x)<9||j%2===0&&Math.abs(x)<40)continue;
-      grass.push([x,.1,z,.043,.15+rng()*.56,.05,j%3?0xbc983c:0x89934c,0,.26*rng(),rng()-.5]);
-    }
     box(d*71,4.6,-129,116,9.2,10,0xd2a36b,mats.plaster);
     for(let k=0;k<43;k++)box(d*(14+k*2.6),9.73,-124.8,1.55,1.15,1.61,0xc99559,mats.plaster);
     for(let k=0;k<3;k++)box(d*(30+36*k),4.8,-123,8,9.6,5,0xb98654,mats.plaster);
   }
-  instances(root,new T.ConeGeometry(1,1,4),new T.MeshLambertMaterial(),grass,false);
+  outskirts(s,town,trees);tradeRow(s,goods);
   town.finish();goods.finish();
   const gate=createArchitecture(T,root,mats);
   gate.gate(0,0);
@@ -127,9 +99,12 @@ function bazaar(s){
   const g=gate.finish();g.scale.setScalar(1.92);g.position.z=-128;
   const grove=new T.Group();root.add(grove);
   foliage(grove,mats,trees,s.wind);
-  for(const o of grove.children)if(o.material.alphaTest){
-    o.material.color.setHex(0xffae43);
-    for(let i=0;i<o.count;i++)o.setColorAt(i,new T.Color(i%4===0?0xdf853a:0xffdb6a));
+  for(const o of grove.children)if(o.geometry.type==='CylinderGeometry'){
+    o.geometry.dispose();
+    o.geometry=new T.CylinderGeometry(.65,1,1,s.small?4:6,1,true);
+  }else if(o.material.alphaTest){
+    o.material.color.setHex(0xffd26e);
+    for(let i=0;i<o.count;i++)o.setColorAt(i,new T.Color(i%4===0?0xc58441:i%5?0xc99a45:0xb2a949));
   }
 }
 
@@ -137,13 +112,28 @@ function forecourt(s){
   const {root,mats,box,rng}=s,slabs=[],pebbles=[];
   for(let x=-16;x<=16;x++)for(let j=-6;j<=6;j++)
     slabs.push([x*3,.0,-95+j*3,2.978,.032,2.977,rng()>.4?0x9f8571:0xaa9179]);
-  instances(root,new T.BoxGeometry(),mats.stone,slabs,false);
+  const paving=mats.stone.clone();
+  paving.map=paving.bumpMap=mats.stone.map.clone();
+  paving.map.repeat.setScalar(.65);paving.bumpScale=.064;
+  paving.onBeforeCompile=shader=>{
+    shader.vertexShader='varying vec2 joint;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      joint=uv;`);
+    shader.fragmentShader='varying vec2 joint;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+      #include <map_fragment>
+      vec2 d=min(joint,1.-joint);
+      float edge=min(d.x,d.y);
+      float wear=texture2D(map,joint*.47).r;
+      diffuseColor.rgb*=.83+wear*.37+.073*sin(wear*38.);
+      diffuseColor.rgb*=.54+.46*smoothstep(.0,.015+wear*.024,edge);`);
+  };
+  instances(root,new T.BoxGeometry(),paving,slabs,false);
   for(let j=0;j<2400;j++){
     const x=110*rng()-55,z=239*rng()-76,r=.022+.126*rng();
     if(z>46&&z<70)continue;
     pebbles.push([x,-r*.08,z,r,r*.4,r*.73,j%3?0xa38465:0xcba776,rng()*6]);
   }
-  instances(root,new T.IcosahedronGeometry(1,0),new T.MeshStandardMaterial(),pebbles,false);
+  instances(root,new T.OctahedronGeometry(1),new T.MeshStandardMaterial(),pebbles,false);
   const textile=paint(512,512,c=>{
     c.fillStyle='#762d22';c.fillRect(0,0,512,512);
     c.fillStyle='#293f48';c.fillRect(12,0,61,512);c.fillRect(439,0,61,512);
@@ -203,25 +193,52 @@ function forecourt(s){
 function banners(s){
   const {box,rod,solid,root,wind}=s;
   const pennants=[],markers=[];
-  const map=paint(128,256,c=>{
-    c.fillStyle='white';c.fillRect(0,0,128,256);
-    c.strokeStyle='#e3aa25';c.lineWidth=4;c.strokeRect(6,6,116,244);
-    c.translate(64,113);
-    for(let i=0;i<8;i++){
-      c.rotate(PI/4);c.beginPath();c.ellipse(0,19,8,26,0,0,2*PI);c.stroke();
+  const map=paint(256,512,c=>{
+    c.fillStyle='#fff';c.fillRect(0,0,256,512);
+    c.strokeStyle=c.fillStyle='#bd8921';
+    for(const [n,width] of [[7,6],[14,2],[32,3],[37,1]]){
+      c.lineWidth=width;c.strokeRect(n,n,256-n*2,512-n*2);
     }
+    for(const x of [23,233])for(let y=22;y<500;y+=13){
+      c.save();c.translate(x,y);c.rotate(PI/4);c.fillRect(-3,-3,6,6);c.restore();
+    }
+    c.translate(128,248);
+    for(const r of [74,81,86]){
+      c.lineWidth=r===81?1.5:3;c.beginPath();c.arc(0,0,r,0,2*PI);c.stroke();
+    }
+    for(let j=0;j<32;j++){
+      c.rotate(PI/16);c.beginPath();c.arc(0,77.5,2,0,2*PI);c.fill();
+    }
+    for(let j=0;j<8;j++){
+      c.rotate(PI/4);c.beginPath();c.moveTo(0,12);
+      c.bezierCurveTo(-21,24,-17,51,0,66);c.bezierCurveTo(17,51,21,24,0,12);c.stroke();
+      c.beginPath();c.ellipse(0,35,6,18,0,0,2*PI);c.fill();
+      c.beginPath();c.arc(24,57,3.8,0,2*PI);c.fill();
+    }
+    for(const sign of sides){
+      c.save();c.scale(1,sign);
+      for(let j=0;j<4;j++){
+        c.beginPath();c.moveTo(0,92+j*18);c.bezierCurveTo(24,125+j*15,70,100+j*11,75,147+j*12);
+        c.stroke();
+        c.scale(-1,1);
+      }
+      c.restore();
+    }
+    for(let y=-247;y<262;y+=3){c.fillStyle='#76543128';c.fillRect(-128,y,256,1)}
   });
+  map.anisotropy=4;
   const mat=new T.MeshStandardMaterial({map,side:T.DoubleSide});
   mat.onBeforeCompile=shader=>{
     shader.uniforms.time=wind;
     shader.vertexShader='uniform float time;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
-      float flutter=sin(time*3.6+instanceMatrix[3].z+position.y*3.+position.x*.24);
-      transformed.x+=position.y*(.24+.059*flutter);
-      transformed.z-=position.y*(.17+.11*flutter);`);
+      float flutter=sin(time*3.6+instanceMatrix[3].z+position.y*2.07+position.x*.39);
+      transformed.x+=position.y*(.146+.045*flutter);
+      transformed.z-=position.y*(.09+.082*flutter);`);
     shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>','').replace('#include <color_fragment>',`
       #include <color_fragment>
-      diffuseColor.rgb=mix(vec3(1.,.61,.21),diffuseColor.rgb,texture2D(map,vMapUv).b);`);
+      diffuseColor.rgb=mix(vec3(.95,.49,.13),diffuseColor.rgb,texture2D(map,vMapUv).b);
+      diffuseColor.rgb*=.88+.13*sin(vMapUv.x*29.+vMapUv.y*5.)+.06*cos(vMapUv.y*52.);`);
   };
   for(const d of sides)for(const z of [143,118,89,71,45,18,-12,-43,-70,-106]){
     const x=d*(z>40?8.3:z<-65?27:14);

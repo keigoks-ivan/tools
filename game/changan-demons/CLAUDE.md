@@ -32,7 +32,7 @@ python3 -m http.server 8768 --bind 127.0.0.1 --directory game
 | ambush.js、frontier.js | 驛路遭遇，林道、山隘、沙地。三種敵軍編制，三或四輪後擊破首領。新遭遇勝利回原地，舊版行旅存檔中的伏擊仍送到目的地。 |
 | luoyang.js、east-city.js | 洛陽九令、軍情、斷籍侯與連續戰場。洛陽使用獨立 east 存檔，不能寫入長安六境 cleared。 |
 | taiyuan.js、jin-city.js | 太原八令、晉陽三營、無面都尉與旗陣。獨立 north 存檔。 |
-| liangzhou.js、liang-city.js | 涼州八令、雙路商隊、渠橋、噤聲駝王。hexi 保存進度。operations.js 的 escort 交給戰役推進。main.js 將 caravans、bells 傳給場景。 |
+| liangzhou.js、liang-city.js、hexi.js | 涼州八令、雙路商隊、渠橋、噤聲駝王。hexi 保存進度。hexi.js 負責遠景、地表、渠水及商市佈景，僅在涼州載入。operations.js 的 escort 交給戰役推進。main.js 將 caravans、bells 傳給場景。 |
 | scenery.js、actors.js、fx.js、hud.js | 建立與釋放 3D 場景、角色動作、目標環與雷達。新城市需有音樂和 wind 對應。洛陽、太原、涼州的曲目與渲染方式見 score/CREDITS.md。 |
 
 ## 行旅操作與狀態
@@ -68,7 +68,7 @@ WASD 或左側搖桿自由移動，R 騎乘，拖曳或方向鍵調整視角，�
 
 ## 主視覺與網站
 
-網站大廳使用 `games/index.html`，遊戲及分享預覽沿用 `/game/changan-demons/`。涼州遠景 `views/qilian.jpg`、軍情圖 `views/liangzhou.jpg`、`views/luoyang.jpg`、`views/taiyuan.jpg`、原創封面 `souls.jpg` 與輿圖背景 `mountains.jpg` 由內建 ImageGen 生成，城鎮位置、路線、主角和標記由程式繪製。輿圖為遊戲示意，河道不作史實依據。標題字 `title.woff2` 使用辰宇落雁子集並改名 Tang Moon Ink（[授權](../changan/assets/OFL-signature.txt)），城名與選單 `cities.woff2` 使用 LXGW WenKai TC Medium 子集（[授權](../changan/assets/OFL-journey-ink.txt)）。
+網站大廳使用 `games/index.html`，遊戲及分享預覽沿用 `/game/changan-demons/`。涼州遠景 `views/hexi.jpg`、商道地表 `views/trail.jpg`、軍情圖 `views/liangzhou.jpg`、`views/luoyang.jpg`、`views/taiyuan.jpg`、原創封面 `souls.jpg` 與輿圖背景 `mountains.jpg` 由內建 ImageGen 生成，城鎮位置、路線、主角和標記由程式繪製。輿圖為遊戲示意，河道不作史實依據。涼州城景為藝術想像，舊遠景 `views/qilian.jpg` 已停用。標題字 `title.woff2` 使用辰宇落雁子集並改名 Tang Moon Ink（[授權](../changan/assets/OFL-signature.txt)），城名與選單 `cities.woff2` 使用 LXGW WenKai TC Medium 子集（[授權](../changan/assets/OFL-journey-ink.txt)）。
 
 ## 驗證與資產
 
