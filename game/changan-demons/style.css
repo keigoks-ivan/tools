@@ -4,7 +4,9 @@
 @font-face{font-family:MarketBrush;src:url(../changan/assets/brush.ttf)}
 *{box-sizing:border-box}
 :root{--gold:#f0ce8f;--tint:#dfbaff;color:#fff5db;background:#0c0c15;font:16px "Songti TC","Noto Serif TC",serif;color-scheme:dark}
-body{margin:0;user-select:none;overflow:hidden;touch-action:none;-webkit-touch-callout:none}
+html,button,a{touch-action:manipulation}
+#field,#hud,#roam,#honour{touch-action:none}
+body{margin:0;-webkit-user-select:none;user-select:none;overflow:hidden;touch-action:none;-webkit-touch-callout:none}
 section,#field{position:fixed;inset:0;width:100%;height:100%}
 [hidden]{display:none!important}
 button,a{cursor:pointer;color:inherit;font:inherit;letter-spacing:.09em;background:transparent;border:none;padding:10px 15px;text-decoration:none}

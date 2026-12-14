@@ -25,7 +25,7 @@ import { roster, heroFor } from './roster.js';
 import { atlas, scenery } from './scenery.js';
 import { actors } from './actors.js';
 import { effects } from './fx.js';
-import { controls } from './controls.js?v=2';
+import { controls } from './controls.js?v=3';
 import { chaseCamera, framing } from './camera.js';
 import { display } from './hud.js';
 

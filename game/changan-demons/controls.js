@@ -1,4 +1,14 @@
 export function controls($,actions){
+  // These surfaces are driven by pointer events. Suppress WebKit's native
+  // tap gestures here, leaving click-driven menus and scroll panels alone.
+  const suppress=e=>{if(e.cancelable)e.preventDefault()};
+  for(const el of document.querySelectorAll('#field,#stick,[data-do]')){
+    el.addEventListener('touchstart',suppress,{passive:false});
+    el.addEventListener('touchend',suppress,{passive:false});
+  }
+  for(const el of [$('field'),$('hud'),$('roam')]){
+    el.addEventListener('gesturestart',suppress,{passive:false});
+  }
   const keys=new Set(),held=new Set(),tap=new Set();
   let drag,stick,sx=0,sy=0;
   const map={KeyJ:'attack',KeyK:'heavy',KeyL:'special',ShiftLeft:'dodge',ShiftRight:'dodge',Space:'jump',KeyR:'ride'};
