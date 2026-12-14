@@ -1,6 +1,6 @@
 import { chronicle } from './chronicle.js';
 import { profile, stats } from './growth.js';
-import { cities, relocate, peace } from './journey.js';
+import { cities, relocate, peace, openingTrip } from './journey.js';
 import { travelScreen, encounterScreen } from './travel-screen.js';
 import { record, loadRecord, records, checkpoint, hasProgress } from './records.js';
 import { Ambush, roadside } from './ambush.js';
@@ -79,20 +79,18 @@ function resumeGame(){
   const c=save.checkpoint;
   if(save.trip.pending!==null||save.onRoad)return menu('journey');
   if(c)return enter(c.id,chapters.find(ch=>ch.id===c.id),c);
-  if(save.started&&!save.story&&!save.trip.pos)return menu('briefing',0);
   menu('journey');
 }
 $('start').onclick=resumeGame;
 $('fresh').onclick=()=>{
-  fresh=readSave();
+  fresh=readSave();fresh.trip=openingTrip();
   fresh.follow=save.follow;fresh.wide=save.wide;
-  menu('briefing',0);
+  menu('pick');
 };
 function chooseHero(el){
-  el.classList.add('choosing');
-  el.insertAdjacentHTML('beforeend','<div class="choose"><div><small>失名之人　／　序章</small><h2>選擇出戰武將</h2>'+
+  el.innerHTML='<div class="choose"><div><small>失名之人　／　驛路無人</small><h2>選擇出戰武將</h2>'+
     '<div id="roster">'+ids.map(id=>'<button data-pick="'+id+'" data-cast="'+id+'" style="--tint:'+roster[id].color+'" aria-pressed="'+(id===fresh.hero)+'">'+roster[id].name+'</button>').join('')+
-    '</div><p id="choice" role="status"></p><button class="gold" data-accept>確認人選</button></div></div>');
+    '</div><p id="choice" role="status"></p><button class="gold" data-accept>踏上驛道</button></div></div>';
   pick(fresh.hero);
 }
 function pick(id){
@@ -109,10 +107,8 @@ function acceptHero(){
   }
   Object.assign(save.trip,fresh.trip);
   Object.assign(save,fresh,{trip:save.trip,started:true});fresh=null;
-  const el=$('content').querySelector('.sortie'),chief=el.querySelector('.commander');
-  chief.dataset.cast=save.hero;chief.querySelector('b').textContent=roster[save.hero].name;
-  el.classList.remove('choosing');el.querySelector('.choose').remove();
   persist();intro();audio.ui();
+  menu('journey');
 }
 function toast(s,seconds=2){
   $('toast').textContent=s;
@@ -253,7 +249,7 @@ async function screenChapter(chapter){
     job.world=world;
     fx.root.removeFromParent();
     team=units;
-    job.show=prologue(el,chapter,fresh||save,world,team,renderer,small,audio);
+    job.show=prologue(el,chapter,save,world,team,renderer,small,audio);
     el.classList.add('live');
   }catch(error){
     if(job!==preview)return;
@@ -282,7 +278,7 @@ async function walkWorld(){
   mode='loading';keys.reset();queuedHero=null;
   $('menu').hidden=true;$('wait').hidden=false;
   $('loading').textContent='大唐行旅';
-  $('lore').textContent='循驛道訪城，遇妖軍可接戰或繞行。按 R 騎馬，M 展開輿圖。';
+  $('lore').textContent=save.trip.seal==='approach'?'序　驛路無人　／　循著車轍前往長安，抵達城門後按 F 或點「進入長安」。':'循驛道訪城，遇妖軍可接戰或繞行。按 R 騎馬，M 展開輿圖。';
   titleTheme();
   try{
     await new Promise(requestAnimationFrame);
@@ -350,7 +346,7 @@ $('tabs').onclick=e=>{
 };
 function menu(tab,index=0,full=false){
   if(mode==='loading')return;
-  if(tab!=='briefing')fresh=null;
+  if(tab!=='pick')fresh=null;
   dismissPreview();
   if(tab==='journey'&&a?.state!=='play'){
     if(save.trip.pending===null)return walkWorld();
@@ -381,7 +377,7 @@ function menu(tab,index=0,full=false){
     heading.textContent='驛路遇妖';
     content.innerHTML=encounterScreen(save.trip);
   }else if(tab==='city'){
-    heading.textContent='長安　／　明德門';
+    heading.textContent='長安卷　／　萬影歸城';
     const next=chapters[Math.min(save.story,chapters.length-1)];
     content.innerHTML='<p>'+next.dispatch+'</p><div class="choices">'+
       (save.checkpoint?'<button data-continue>接續軍令</button>':'')+
@@ -410,15 +406,16 @@ function menu(tab,index=0,full=false){
   }else if(tab==='east'){
     heading.textContent='東都洛陽';
     content.innerHTML=mandate(save);
+  }else if(tab==='pick'){
+    chooseHero(content);
   }else if(tab==='briefing'){
     const chapter=chapters[index],review=a?.state==='play'&&a.chapter===chapter;
     heading.textContent='軍情簡介';
-    content.innerHTML=briefing(chapter,fresh||save,review);
-    if(fresh)chooseHero(content.querySelector('.sortie'));
+    content.innerHTML=briefing(chapter,save,review);
     if(!audio.state().unlocked)audio.unlock();
     audio.setPaused(false);
     audio.playMusic(chapter.id,{fadeIn:.68});
-    if(!review)screenChapter(chapter);
+    if(content.querySelector('.reel'))screenChapter(chapter);
   }else if(tab==='sound'){
     heading.textContent='遊戲設定';
     soundMenu(content,audio,[...regions,siege,thousand],a?.area.music||a?.area.id||'title');
@@ -503,6 +500,7 @@ $('content').onclick=e=>{
   const {hero,travel,link,dye}=b.dataset;
   const {brief,march,aid,film,layer}=b.dataset;
   const {city,trip,write,read,jump,track}=b.dataset;
+  if(save.trip.seal&&(city||jump||track)&&(city||jump||track)!=='changan')return;
   if(city){selection=city;audio.ui();return menu('atlas')}
   if(jump||track){
     if(jump&&!relocate(save.trip,jump))return;
@@ -607,7 +605,7 @@ addEventListener('pagehide',persist);
 
 async function enter(id,chapter=null,resume=null){
   if(id==='ambush'&&save.trip.pending===null)return menu('journey');
-  if(id==='luoyang'&&(save.trip.city!=='luoyang'||save.trip.pending!==null))return menu('journey');
+  if(id==='luoyang'&&(save.trip.seal||save.trip.city!=='luoyang'||save.trip.pending!==null))return menu('journey');
   if(mode==='loading')return;
   const ready=dismissPreview(!!chapter);
   if(inWorld){
@@ -621,7 +619,7 @@ async function enter(id,chapter=null,resume=null){
   show?.clear();
   if(fx)fx.stage.visible=true;
   document.documentElement.style.setProperty('--vista','url("views/'+(site.music||site.id)+'.jpg?v=2")');
-  $('loading').textContent=region.name;
+  $('loading').textContent=chapter?region.name+'　·　'+chapter.title:region.name;
   $('lore').textContent=chapter?.order||region.tale;
   $('wait').hidden=false;$('menu').hidden=true;
   audio.unlock();audio.reset();audio.setPaused(false);

@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readSave } from './regions.js';
-import { journey, peace, relocate, arrive, depart } from './journey.js';
-import { towns, camps, shrines, garrison, along, gate, tracks, step, guide, start, dist, walkable, discover, nearby, challenge } from './land.js';
+import { journey, openingTrip, peace, relocate, arrive, depart } from './journey.js';
+import { towns, camps, shrines, garrison, cordon, along, gate, tracks, step, guide, start, dist, walkable, discover, nearby, challenge } from './land.js';
+import { chronicle } from './chronicle.js';
+import { travelScreen } from './travel-screen.js';
 import { Ambush, roadside } from './ambush.js';
 
 test('every gate pair has a walkable course over the actual relief and bridges',()=>{
@@ -95,4 +97,34 @@ test('the training camp is reachable on foot without triggering the Chang’an g
   step(p,garrison.x-p.x,garrison.z-p.z);
   assert.equal(nearby(p),garrison);
   assert.equal(challenge(journey(),p),false);
+});
+
+test('new travellers walk in from the bridge and cannot skip the Chang’an approach',()=>{
+  const save=readSave(),t=save.trip=openingTrip(),p=start(t);
+  assert.ok(walkable(p.x,p.z));
+  assert.equal(nearby(p),undefined);
+  assert.equal(relocate(t,'changan'),false);
+  assert.equal(journey({...t,target:'luoyang'}).target,'changan');
+  assert.match(chronicle(save),/驛路無人/);
+  assert.doesNotMatch(chronicle(save),/洛水雙簿/);
+  const html=travelScreen(save);
+  assert.equal((html.match(/disabled title=/g)||[]).length,7);
+  assert.doesNotMatch(html,/data-jump|data-track="luoyang"/);
+  step(p,-p.x,-p.z,cordon);
+  assert.equal(discover(t,p),gate('changan'));
+  assert.equal(journey(t).seal,'capital');
+  assert.match(chronicle(save),/第一戰　白日百鬼行/);
+  assert.equal(relocate(t,'changan'),true);
+  assert.equal(relocate(t,'luoyang'),false);
+  for(const town of towns){
+    if(town.id==='changan')continue;
+    const q=start(t);
+    step(q,town.x,town.z,cordon);
+    assert.ok(Math.hypot(q.x,q.z)<=cordon);
+    assert.notEqual(nearby(q),town);
+    assert.equal(discover(t,town),undefined);
+  }
+  assert.deepEqual(t.visited,['changan']);
+  const old=journey({visited:['changan','luoyang']});
+  assert.equal(relocate(old,'luoyang'),true);
 });

@@ -24,7 +24,6 @@
  @keyframes fog-flow{from{transform:translateX(-18%)}to{transform:translateX(25%)}}
  @keyframes spark-rise{0%{opacity:0}16%{opacity:.82}100%{transform:translate(-15vw,-60vh) rotate(500deg);opacity:0}}
 }
-.sortie:not([data-mode=orders]) .choose,.sortie.choosing .orders{display:none}
 .choose{position:absolute;inset:0;display:grid;place-items:safe center;text-align:center;padding:6vh 3vw;background:linear-gradient(0deg,#060e19f7,#091626cc 60%,#0409149c),url(souls.jpg) center/cover;overflow:auto;touch-action:pan-y}
 .choose h2{font-size:clamp(29px,4vw,72px);letter-spacing:.23em;margin:1.7vh 0 4vh}
 .choose #roster{justify-content:center}
@@ -43,6 +42,7 @@
 .scroll .town i{filter:drop-shadow(0 1px 3px #000);background:#ffe0a6}
 .scroll .here i{visibility:visible}
 .scroll .town[aria-pressed=true]{outline:1px solid #ffd995;outline-offset:3px;background-color:#27181478}
+.scroll .town:disabled{opacity:.52;filter:grayscale(1);cursor:default}
 .scroll .town.here{color:#ffeda1;border-color:#ffe2a1}
 .scroll .town.here i{background:#ce4932}
 .voyage h3,#pins .town,#wanderer{font-family:Tang,serif}

@@ -1,8 +1,9 @@
 import * as T from 'three';
 import { roads, cities, peace } from './journey.js';
 import { profile, grant } from './growth.js';
-import { sites, guide, camps, forts, tracks, dist, relief, start, step, nearby, discover, challenge, gate } from './land.js';
+import { sites, guide, cordon, camps, forts, tracks, dist, relief, start, step, nearby, discover, challenge, gate } from './land.js';
 import { landscape } from './landscape.js';
+import { chapters } from './campaign.js';
 
 const {PI,cos,sin,atan2,hypot,max,min}=Math;
 const directions='↑↗→↘↓↙←↖';
@@ -52,6 +53,7 @@ export function overworld($,save,mats,team,renderer,small,hooks){
     dress();
     caption($('saddle'),t.mounted?'下馬':'騎馬');
     if(!t.target&&t.city==='changan'&&save.story>=7&&!t.visited.includes('luoyang'))t.target='luoyang';
+    if(t.seal==='approach')label('序　驛路無人　／　循車轍前往長安');
     draw();
   }
   function use(){
@@ -63,7 +65,8 @@ export function overworld($,save,mats,team,renderer,small,hooks){
     }
     if(site.type==='garrison')return hooks.menu('garrison');
     if(site.type==='town'){
-      if(site.id==='changan')return hooks.menu('city');
+      if(site.id==='changan')return hooks.menu(save.story===0&&t.seal&&!save.checkpoint?'briefing':'city');
+      if(t.seal)return;
       return hooks.menu(site.id==='luoyang'?'east':'station');
     }
     if(site.type==='shrine'){
@@ -98,7 +101,9 @@ export function overworld($,save,mats,team,renderer,small,hooks){
   function update(dt,input){
     const speed=(t.mounted?11:5.2)*dt/max(1,hypot(input.x,input.y));
     const x=p.x,z=p.z;
-    step(p,input.x*speed,input.y*speed);
+    step(p,input.x*speed,input.y*speed,t.seal?cordon:Infinity);
+    if(t.seal&&hypot(p.x,p.z)>cordon-2&&party.time>=notice)
+      label('五道封驛　／　平定長安七戰後，驛路重開');
     const moving=hypot(p.x-x,p.z-z)>.0001;
     if(moving){
       hero.facing=atan2(p.z-z,p.x-x);
@@ -106,7 +111,7 @@ export function overworld($,save,mats,team,renderer,small,hooks){
       const town=discover(t,p);
       if(town){
         t.pos=p;
-        label(town.name+'　抵達驛站　・　可快速旅行');
+        label(t.seal?'長安　／　西市傳來急報，入城查探':town.name+'　抵達驛站　・　可快速旅行');
         hooks.persist();
       }
     }
@@ -146,9 +151,9 @@ export function overworld($,save,mats,team,renderer,small,hooks){
   function display(){
     const near=nearby(p),goal=t.target&&gate(t.target);
     const arrow=q=>directions[(Math.round((atan2(q.x-p.x,p.z-q.z)-yaw)*4/PI)%8+8)%8];
-    caption($('province'),cities[t.city][0]+'　太平 '+peace(t,t.city)+'%');
+    caption($('province'),t.seal==='approach'?'京畿　／　驛路無人':cities[t.city][0]+'　太平 '+peace(t,t.city)+'%');
     const nav=guide(p,goal);
-    caption($('bearing'),goal?arrow(nav.via)+'　'+goal.name+'　'+Math.ceil(nav.remaining)+' 步':t.city==='changan'&&save.story<7?'長安主線　'+save.story+' / 7':'探訪八方　'+t.visited.length+' / 8');
+    caption($('bearing'),goal?arrow(nav.via)+'　'+goal.name+'　'+Math.ceil(nav.remaining)+' 步':t.city==='changan'&&save.story<chapters.length?'第'+chapters[save.story].number+'戰　'+chapters[save.story].title:'探訪八方　'+t.visited.length+' / 8');
     caption($('interact'),!near?goal?'轉向'+goal.name:'展開輿圖':near.type==='town'||near.type==='garrison'?'進入'+near.name:
       near.type==='camp'?(t.won[near.i]?'再戰':'討伐')+near.name+'　Lv.'+roads[near.i][4]:
       (t.shrines.includes(near.i)?'重讀':'探訪')+near.name);
@@ -159,7 +164,7 @@ export function overworld($,save,mats,team,renderer,small,hooks){
       const loc=city?forts.find(c=>c.id===s.id):s;
       v.set(loc.x,city?7.1:camp?4.35:s.type==='garrison'?3.7:7.5,loc.z).project(camera);
       const x=(v.x+1)*innerWidth/2,y=(1-v.y)*innerHeight/2;
-      el.hidden=d>(city?108:camp?48:23)||v.z>=1||v.z<=-1||x<45||x>innerWidth-45||y<(innerWidth<580?155:88)||y>innerHeight-65||y<162&&(x<225||x>innerWidth-175)||
+      el.hidden=!!t.seal&&city&&s.id!=='changan'||d>(city?108:camp?48:23)||v.z>=1||v.z<=-1||x<45||x>innerWidth-45||y<(innerWidth<580?155:88)||y>innerHeight-65||y<162&&(x<225||x>innerWidth-175)||
         occupied.some(a=>Math.abs(a.x-x)<100&&Math.abs(a.y-y)<34);
       if(el.hidden)continue;
       occupied.push({x,y});
@@ -179,6 +184,7 @@ export function overworld($,save,mats,team,renderer,small,hooks){
     c.stroke();
     for(const s of sites){
       const d=dist(p,s);
+      if(t.seal&&s.type==='town'&&s.id!=='changan')continue;
       if(d>68&&s!==goal)continue;
       if(s.type==='shrine'&&!t.shrines.includes(s.i)&&d>23)continue;
       const r=min(scale,101/max(d,.1));

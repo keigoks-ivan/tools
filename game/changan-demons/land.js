@@ -85,18 +85,21 @@ export function walkable(x,z){
   if(g.water<.44||g.h>3.65)return false;
   return true;
 }
+export const cordon=68;
 export function start(t){
-  if(t.pos&&walkable(t.pos.x,t.pos.z))return {...t.pos};
+  if(t.pos&&(!t.seal||hypot(t.pos.x,t.pos.z)<=cordon)&&walkable(t.pos.x,t.pos.z))return {...t.pos};
+  if(t.seal==='approach')return along(tracks[0],.32);
   const town=gate(t.city);
   return {x:town.x,z:town.z};
 }
-export function step(p,dx,dz){
+export function step(p,dx,dz,limit=Infinity){
+  const pass=(x,z)=>hypot(x,z)<=limit&&walkable(x,z);
   const n=max(1,Math.ceil(hypot(dx,dz)/.24));
   for(let i=0;i<n;i++){
     const x=p.x+dx/n,z=p.z+dz/n;
-    if(walkable(x,z)){p.x=x;p.z=z}
-    else if(dx&&walkable(x,p.z))p.x=x;
-    else if(dz&&walkable(p.x,z))p.z=z;
+    if(pass(x,z)){p.x=x;p.z=z}
+    else if(dx&&pass(x,p.z))p.x=x;
+    else if(dz&&pass(p.x,z))p.z=z;
   }
 }
 export function nearby(p){
@@ -104,7 +107,9 @@ export function nearby(p){
 }
 export function discover(t,p){
   const city=towns.find(c=>dist(c,p)<8);
+  if(t.seal&&city?.id!=='changan')return;
   if(city&&(t.city!==city.id||t.target===city.id)){
+    if(t.seal==='approach')t.seal='capital';
     visit(t,city.id);
     t.pos={...p};
     return city;

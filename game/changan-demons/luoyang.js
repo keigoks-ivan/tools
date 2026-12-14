@@ -5,7 +5,7 @@ import { earn, profile, stats } from './growth.js';
 export const capital={
   id:'luoyang',capital:true,rank:12,land:'luoyang',music:'hanyuan',name:'東都洛陽',boss:'斷籍侯',color:0xffb548,hazard:'天罰',
   start:[0,183],flags:[[0,140]],throne:[0,-106],count:0,
-  incident:'東都卷　死人領糧　／　按 R 騎馬',tale:'從定鼎門北上，沿天街渡洛水，取回端門前的軍糧簿。'
+  incident:'東都卷　洛水雙簿　／　按 R 騎馬',tale:'從定鼎門北上，沿天街渡洛水，取回端門前的軍糧簿。'
 };
 const orders=[
   ['天街西・守護糧車',-26,145,'hold',35],
@@ -20,8 +20,8 @@ const orders=[
 ];
 export function mandate(save){
   const step=save.east.step;
-  return `<small>天下卷　第一章　／　建議 Lv.12</small>
-    <h2>死人領糧</h2>
+  return `<small>洛陽卷　／　建議 Lv.12</small>
+    <h2>洛水雙簿</h2>
     <p>「阿姊，我把竹馬修好了。」</p>
     <p>洛陽驛丞送來一張軍糧簿。阿七死後的第三年，每月仍有人代他畫押。最後一筆旁邊，抄著那句只有姐姐讀過的家書。</p>
     <p>沈照月把紙翻過來。背面是數百個名字，每個名字旁，都畫著一匹小小的竹馬。</p>

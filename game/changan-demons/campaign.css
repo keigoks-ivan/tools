@@ -1,8 +1,8 @@
-body:has(#menu[data-screen=briefing]:not([hidden])) :is(#hud,#cover){visibility:hidden}
-#menu[data-screen=briefing]{background:none;backdrop-filter:none}
-#menu[data-screen=briefing] .panel{width:100%;height:100dvh;max-height:none;padding:0;border:0;box-shadow:none;background:none}
-#menu[data-screen=briefing] :is(#heading,#eyebrow){display:none}
-#menu[data-screen=briefing] #close{position:fixed;z-index:3;top:2vh;right:2vw;font:28px/1 Georgia;padding:7px 13px;color:#ffebbd;text-shadow:0 1px 3px #000}
+body:has(#menu:is([data-screen=briefing],[data-screen=pick]):not([hidden])) :is(#hud,#cover){visibility:hidden}
+#menu:is([data-screen=briefing],[data-screen=pick]){background:none;backdrop-filter:none}
+#menu:is([data-screen=briefing],[data-screen=pick]) .panel{width:100%;height:100dvh;max-height:none;padding:0;border:0;box-shadow:none;background:none}
+#menu:is([data-screen=briefing],[data-screen=pick]) :is(#heading,#eyebrow){display:none}
+#menu:is([data-screen=briefing],[data-screen=pick]) #close{position:fixed;z-index:3;top:2vh;right:2vw;font:28px/1 Georgia;padding:7px 13px;color:#ffebbd;text-shadow:0 1px 3px #000}
 .sortie{height:100dvh;background:linear-gradient(#04091962,#04070f94),var(--land) center/cover;letter-spacing:.07em;font-size:clamp(15px,min(1.42vw,2.27vh),26px);text-shadow:0 2px 6px #05070c}
 .sortie.live{background:none}
 .sortie button{white-space:nowrap}
@@ -102,7 +102,7 @@ body:has(#menu[data-screen=briefing]:not([hidden])) :is(#hud,#cover){visibility:
   .sheet h4{font-size:1.55em}
   .sheet p{margin:.4em 0}
   .sortie .missions button{padding:.4em}
-  #menu[data-screen=briefing] #close{top:.5vh;right:.3vw}
+  #menu:is([data-screen=briefing],[data-screen=pick]) #close{top:.5vh;right:.3vw}
 }
 @media(orientation:portrait){
   .reel{border-block-width:12vh}

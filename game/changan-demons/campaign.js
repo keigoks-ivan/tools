@@ -7,9 +7,9 @@ import { regions } from './regions.js';
 // starting point used on the command map come from that same region.
 export const chapters=[
   {
-    id:'market',title:'車下多一影',hour:'午時',landmark:'十字街',
-    dispatch:'西市方開，一車綢緞停在十字街。車下的黑影一個接一個站起來，排成了軍陣。最後一個，喊了沈照月一聲「阿姊」。',
-    threat:'市鬼會灑下錢雨，留意腳下紅圈。',order:'奪回兩處旗陣，護車、斬將、清北街，擊敗百相市鬼。',
+    id:'market',title:'白日百鬼行',hour:'午時',landmark:'十字街',
+    dispatch:'城外那兩行車轍，在西市十字街斷了。車上不見驛卒，車底卻走出一隊披甲的影子。最後一個回過頭，朝沈照月喊了一聲「阿姊」。',
+    threat:'市鬼會灑下錢雨，留意腳下紅圈。',order:'奪下兩旗，保住驛車上的軍籍。截殺奪冊妖將，掃清北街，追出百相市鬼。',
     voices:[
       ['violet','那是阿七的聲音。可我弟弟，三年前就戰死了。'],
       ['jade','貨箱裡只有一本軍籍。每張紙上都印滿了手印。'],
@@ -19,9 +19,9 @@ export const chapters=[
     end:'市鬼倒下，帳上只剩半枚指印。照月記得，阿七幼時替她削竹馬，削掉了半截左拇指。那輛車已經過了坊門。'
   },
   {
-    id:'zhuque',title:'逆行的車轍',hour:'未時',landmark:'御道',
-    dispatch:'貨車在槐樹下翻了，車轍卻還在向北延伸。朱鬣鎮獸正把兩路影兵趕向街心，要燒掉軍籍的末頁。',
-    threat:'首陣一破，另一陣就會立即出兵。',order:'截住兩路影兵，護車斬將、破伏兵，再擊敗鎮獸。按 R 可騎馬。',
+    id:'zhuque',title:'御道焚書',hour:'未時',landmark:'御道',
+    dispatch:'朱雀大街上，第二輛車翻在槐樹下。朱鬣鎮獸銜著軍籍末頁奔向火陣，街邊的守軍竟紛紛轉身，替牠開道。',
+    threat:'首陣一破，另一陣就會立即出兵。',order:'截住焚冊使，掩護東側車隊。擊潰御道伏兵，從鎮獸口中搶回殘頁。',
     voices:[
       ['azure','我認得那列隊法。後排全是當年的守門軍。'],
       ['amber','另一隊動了！別追車，先截住他們！'],
@@ -31,8 +31,8 @@ export const chapters=[
     end:'飛紅從焦紙上認出了平康坊的曲子。三年前，阿七從軍前一晚，就是在那座小院裡學會了最後兩句。'
   },
   {
-    id:'pingkang',title:'簾後故人',hour:'申時',landmark:'琴院',
-    dispatch:'琴聲一響，窗紙上映出阿七回家的模樣。照月踏進院子，所有的影子卻同時轉頭。九尾狐君正在等她。',
+    id:'pingkang',title:'一曲喚故人',hour:'申時',landmark:'琴院',
+    dispatch:'平康坊深處，有人接著焦紙上的半支曲子彈了下去。隔著簾子，阿七低頭調弦。照月剛喚了他的名字，滿院的影子都應了一聲。',
     threat:'狐君將兩處伏兵一起喚醒，院門狹窄。',order:'衝過院門，破兩陣合圍，守琴臺、護家書，逼出九尾狐君。',
     voices:[
       ['amber','簾子後面一個人也沒有。看地上！'],
@@ -43,8 +43,8 @@ export const chapters=[
     end:'斷弦下壓著一封沒能送出的家書，紙角留著曲江舟戶的記號。信封上歪歪扭扭地寫著「阿姊親啟」。'
   },
   {
-    id:'qujiang',title:'水底點名',hour:'酉時',landmark:'柳岸',
-    dispatch:'曲江的船都繫在岸邊，水底卻傳來點名聲。每應一聲，岸上便少一道影子。龍女守著兩處水陣，名冊已翻到最後一頁。',
+    id:'qujiang',title:'曲江沉兵',hour:'酉時',landmark:'柳岸',
+    dispatch:'循著信封上的舟印，四人追到曲江。船家指著水底，數百名披甲軍士正沿河床走向宮門。岸上一聲點名，便又有一道影子下水。',
     threat:'水陣未破時，暗潮會追著腳步湧起。',order:'閃開暗潮，破除沿岸兩陣，奪槳守岸，擊敗曲江龍女。',
     voices:[
       ['jade','水裡倒映的是丹鳳門。有人在那裡擂鼓。'],
@@ -55,8 +55,8 @@ export const chapters=[
     end:'龍女放開了纏住船槳的水草。水中浮起一枚舊令牌，牌上刻著「裴」。行川一眼便認出，那是父親的軍令。'
   },
   {
-    id:'daming',title:'不肯散的軍',hour:'次日清晨',landmark:'門前街',
-    dispatch:'丹鳳門外，一名早已戰死的都尉正點兵。他想借全城生人的影子，換回當年留在城外的部下。裴行川獨自走到了陣前。',
+    id:'daming',title:'父子陣前逢',hour:'次日清晨',landmark:'門前街',
+    dispatch:'丹鳳門外，裴行川舉起令牌。對面那人也舉起一枚，一樣的缺口，一樣的「裴」字。三年前死守宮門的父親，今日竟領兵回來攻城。',
     threat:'都尉的守軍持盾列陣，號令一出便有援兵。',order:'破前陣與西翼，守東翼、破督軍，擊敗鬼門都尉。',
     voices:[
       ['azure','父親。當年是你教我，開城門是為了讓人回家。'],
@@ -67,8 +67,8 @@ export const chapters=[
     end:'都尉把令牌交給行川，終於下了遲到三年的散兵令。入夜後，宮牆上卻又響起同一通鼓。這一次，城外的影子都沒有臉。'
   },
   {
-    id:'siege',title:'三更守門',hour:'次夜三更',landmark:'三門防線',
-    dispatch:'影兵已到丹鳳門外。一旦破門，蝕日獸尊就能把全城的影子編入麾下。援軍正等你發令。',
+    id:'siege',title:'血戰丹鳳門',hour:'次夜三更',landmark:'三門防線',
+    dispatch:'都尉已下散兵令，牆頭的戰鼓卻又響了。無面的影兵湧向三道宮門。這一夜，裴行川要守住父親當年關上的那扇門。',
     threat:'第三波分襲兩翼，第六波巨獸直取中門。',order:'守住三道門，擊退六波妖潮。按 Q 轉向急援。',
     voices:[
       ['azure','中門交給我。你們盯住兩翼，別讓它們繞過去！'],
@@ -78,8 +78,8 @@ export const chapters=[
     end:'東方發白時，城門還在。門後的影子一個個朝家走去，只有阿七逆著人流，沿龍尾道拾級而上。他手裡還攥著最後一面軍旗。'
   },
   {
-    id:'hanyuan',title:'長安有影',hour:'破曉',landmark:'龍尾道',
-    dispatch:'含元殿前，蝕日獸尊仍握著亡者的名字。阿七把軍旗插在殿下，要姐姐替他做最後一件事。把這本軍籍，從頭念到尾。',
+    id:'hanyuan',title:'破曉歸名',hour:'破曉',landmark:'龍尾道',
+    dispatch:'龍尾道盡頭，阿七把殘旗插在石階上。含元殿前，亡軍列隊，無人敢出聲。「阿姊，替我們點最後一次名。」第一縷日光落在軍籍上。',
     threat:'獸尊震怒時天罰連落，避開重疊的紅圈。',order:'收回兩旗，救亡軍、護名冊，擊敗蝕日獸尊。',
     voices:[
       ['violet','我來點名。聽見自己名字的，就回家吧。'],
@@ -217,6 +217,10 @@ export function completeChapter(battle){
   if(!battle.chapter||!battle.done||battle.state!=='won')return;
   battle.save.checkpoint=null;
   battle.save.story=Math.max(battle.save.story,battle.chapter.index+1);
+  if(battle.save.story===chapters.length&&battle.save.trip.seal){
+    battle.save.trip.seal=null;
+    battle.save.trip.target='luoyang';
+  }
 }
 
 // Keep the lines on a separate clock so a chain of attack names cannot erase

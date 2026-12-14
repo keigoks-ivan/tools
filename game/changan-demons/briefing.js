@@ -99,6 +99,7 @@ function fieldMap(c){
 }
 
 export function briefing(c,save,review){
+  const film=!review&&c.id!=='market';
   const r=c.region,pic=r.defense?9:regions.indexOf(r);
   const stages=chapters.map(ch=>{
     const done=ch.index<save.story,locked=ch.index>save.story;
@@ -107,14 +108,14 @@ export function briefing(c,save,review){
   }).join('');
   const aid=Object.entries(reinforcements).map(([key,[label,desc]])=>
     `<button data-aid="${key}" aria-pressed="${save.reinforcement===key}" ${review?'disabled':''}><b>${label}</b>${desc}</button>`).join('');
-  return `<article class="sortie" data-mode="${review?'orders':'loading'}" style="--land:url(views/${c.id}.jpg?v=2);--foe:url(codex/figure${pic}.webp?v=3)">
-    <div class="curtain"></div>
+  return `<article class="sortie" data-mode="${film?'loading':'orders'}" style="--land:url(views/${c.id}.jpg?v=2);--foe:url(codex/figure${pic}.webp?v=3)">
+    ${film?`<div class="curtain"></div>
     <div class="reel">
       <div class="location"><b>${r.defense?'丹鳳門':r.name}</b>天寶元年　${c.hour}</div>
       <span class="caption" role="status"></span>
       <div class="transport"><button data-film="hold">暫停</button><button data-film="skip">略過  〉</button></div>
       <div class="running"></div>
-    </div>
+    </div>`:''}
     <div class="orders">
       <div class="edict">
         <div class="era">第${c.number}戰　／　${r.name}　 ·　${c.hour}</div>
@@ -128,7 +129,8 @@ export function briefing(c,save,review){
       <footer>
         <div class="commander" data-cast="${save.hero}"><span>出戰武將<b>${roster[save.hero].name}</b></span></div>
         <button data-layer="chart">布陣圖</button>
-        ${review?'':'<button data-layer="missions">選戰役</button><button data-film="replay">重映</button>'}
+        ${review?'':'<button data-layer="missions">選戰役</button>'}
+        ${film?'<button data-film="replay">重映</button>':''}
         <button class="deploy" ${review?'data-link="close"':'data-march="'+c.index+'"'}>${review?'返回戰場':'出　陣'}<i></i></button>
       </footer>
       <div class="sheet" hidden>
@@ -138,7 +140,7 @@ export function briefing(c,save,review){
           ${r.defense?'':'<p>兩旗收復後，先守陣得軍醫，先斬將增攻擊。<br>'+routes[c.id].map(row=>row[0]).join('　·　')+'</p>'}
           <p>${r.boss}　／　${c.threat}</p>
         </div>
-        <div class="missions" hidden><h4>長安七戰</h4>${stages}</div>
+        <div class="missions" hidden><h4>長安卷　萬影歸城</h4>${stages}</div>
         <button data-layer="back">‹　返回軍情</button>
       </div>
     </div>
@@ -150,8 +152,8 @@ export function debrief(a){
   const letter=!next&&!a.save.east.wins?'\n\n三天後，洛陽寄來一張領糧憑單。落款是阿七，日期是昨天。':'';
   const story=a.done?c.end+letter:a.gate===0?'門印已碎。下回可調軍匠補門，留意兩翼的疾妖。':c.threat;
   const action=!a.done?'<button class="gold" data-link="retry">再戰</button><button data-brief="'+c.index+'">重閱軍情</button>':
-    next?(c.index===0?'<button class="gold" data-link="journey">展開大唐行旅</button>':'')+'<button '+(c.index?'class="gold"':'')+' data-brief="'+next.index+'">下戰軍情　'+next.region.name+' ›</button>':
-    '<button class="gold" data-link="journey">長安卷終　展開行旅圖</button><button data-brief="0">戰役回顧</button>';
+    next?(c.index===0?'<button class="gold" data-link="journey">返回長安城外</button>':'')+'<button '+(c.index?'class="gold"':'')+' data-brief="'+next.index+'">下戰　'+next.title+' ›</button>':
+    '<button class="gold" data-link="journey">長安卷終　啟程洛陽</button><button data-brief="0">戰役回顧</button>';
   const recap=a.done?'<details class="war-record"><summary>戰場對話回顧</summary>'+
     c.voices.map(([id,line])=>'<p><b>'+(roster[id]?.name||id)+'</b>'+line+'</p>').join('')+'</details>':'';
   return '<p class="afterword">'+story+'</p>'+recap+'<p class="note">'+a.heroProfile.name+'　／　擊破 '+a.kills+(a.area.defense?'　／　城門耐久 '+a.gate+'%':'')+'</p>'+

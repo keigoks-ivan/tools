@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { regions, readSave } from './regions.js';
 import { Battle } from './director.js';
 import { chapters, startChapter, completeChapter, fieldReport } from './campaign.js';
+import { openingTrip } from './journey.js';
 import { briefing, debrief } from './briefing.js';
 
 const open={
@@ -63,17 +64,25 @@ function play(c,save){
 
 test('all seven briefings lead to a playable battle and on to the next report',()=>{
   const save=readSave();
+  save.trip=openingTrip();save.trip.seal='capital';save.trip.target=null;
   save.siegeBest=63;
   for(const c of chapters){
     const html=briefing(c,save,false);
     assert.ok(html.includes(c.region.boss)&&html.includes(c.order));
-    assert.ok(html.includes('data-mode="loading"'));
-    for(const action of ['hold','skip','replay'])assert.ok(html.includes('data-film="'+action+'"'));
+    if(c.index===0){
+      assert.match(html,/data-mode="orders"/);
+      assert.doesNotMatch(html,/data-film|class="reel"/);
+    }else{
+      assert.ok(html.includes('data-mode="loading"'));
+      for(const action of ['hold','skip','replay'])assert.ok(html.includes('data-film="'+action+'"'));
+    }
     assert.ok(html.includes('data-layer="chart"')&&html.includes('data-layer="missions"'));
     assert.ok(html.includes('data-march="'+c.index+'"'));
     assert.equal((html.match(/data-brief="\d+" disabled/g)||[]).length,chapters.length-c.index-1);
     const result=debrief(play(c,save));
     assert.equal(save.story,c.index+1);
+    assert.equal(save.trip.seal,c.index===6?null:'capital');
+    assert.equal(save.trip.target,c.index===6?'luoyang':null);
     assert.ok(result.includes(c.end));
     assert.ok(c.voices.every(([,line])=>result.includes(line)));
     assert.ok(result.includes(c.index<6?'data-brief="'+(c.index+1)+'"':'長安卷終'));

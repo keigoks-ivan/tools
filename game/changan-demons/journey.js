@@ -19,6 +19,9 @@ export const roads=[
 ];
 export const links=city=>roads.flatMap(([a,b],i)=>a===city||b===city?[i]:[]);
 export const other=(city,i)=>roads[i][0]===city?roads[i][1]:roads[i][0];
+export function openingTrip(){
+  return journey({seal:'approach',target:'changan'});
+}
 export function journey(raw){
   const city=Object.hasOwn(cities,raw?.city)&&typeof raw.city==='string'?raw.city:'changan';
   const won=roads.map((_,i)=>Number.isSafeInteger(raw?.won?.[i])&&raw.won[i]>0?raw.won[i]:0);
@@ -29,15 +32,17 @@ export function journey(raw){
   if(!Array.isArray(raw?.visited))won.forEach((n,i)=>{if(n)known.push(...roads[i].slice(0,2))});
   const visited=[...new Set(['changan',city,...known])];
   const pos=raw?.pos;
-  return {city,won,pending,field,visited,pack:pending!==null&&[0,1,2].includes(raw.pack)?raw.pack:0,
+  // Only new campaigns have a cordon. Older travellers retain their routes.
+  const seal=city==='changan'&&['approach','capital'].includes(raw?.seal)?raw.seal:null;
+  return {city,won,pending,field,visited,seal,pack:pending!==null&&[0,1,2].includes(raw.pack)?raw.pack:0,
     pos:Number.isFinite(pos?.x)&&Number.isFinite(pos.z)?{x:pos.x,z:pos.z}:null,
-    mounted:raw?.mounted===true,target:typeof raw?.target==='string'&&Object.hasOwn(cities,raw.target)?raw.target:null,
+    mounted:raw?.mounted===true,target:seal?(seal==='approach'||raw.target==='changan'?'changan':null):typeof raw?.target==='string'&&Object.hasOwn(cities,raw.target)?raw.target:null,
     shrines:Array.isArray(raw?.shrines)?[...new Set(raw.shrines.filter(n=>[0,1,2].includes(n)))]:[]};
 }
 
 export const packs=['百鬼伏道','疾妖奔襲','妖將列陣'];
 export function depart(trip,i,random=Math.random,patrol=false){
-  if(trip.pending!==null||!links(trip.city).includes(i))return;
+  if(trip.seal||trip.pending!==null||!links(trip.city).includes(i))return;
   // Always meet the local host on first passage. A pacified road can reopen.
   if(!patrol&&trip.won[i]&&random()<.45)visit(trip,other(trip.city,i));
   else{
@@ -61,6 +66,7 @@ export function visit(t,id){
 }
 
 export function relocate(t,id){
+  if(t.seal&&(t.seal==='approach'||id!=='changan'))return false;
   if(t.pending!==null||!t.visited.includes(id))return false;
   visit(t,id);
   return true;

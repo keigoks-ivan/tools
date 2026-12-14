@@ -8,12 +8,13 @@ function scroll(trip,selected){
     const line='M'+x+' '+y+'L'+u+' '+v;
     const chosen=a===selected||b===selected;
     const ink=chosen?'#ffe788':won[i]?'#75dbb7':lit?'#ffa073':'#be9967';
-    return '<g opacity="'+(lit||won[i]?1:.54)+'"><path d="'+line+'" stroke="#151415" stroke-width="7"/>'+
+    return '<g opacity="'+(trip.seal?(lit?.52:.12):lit||won[i]?1:.54)+'"><path d="'+line+'" stroke="#151415" stroke-width="7"/>'+
       '<path d="'+line+'" stroke="'+ink+'" stroke-width="'+(chosen?4:2.5)+'" stroke-dasharray="'+(won[i]?'none':'7 5')+'"/>'+
       (lit&&!won[i]?'<path transform="translate('+(x+u)/2+' '+(y+v)/2+')" d="M0 -10L9 0L0 10L-9 0Z" fill="#ab392a" stroke="#ffd799" stroke-width="2"/>':'')+'</g>';
   }).join('');
   const nodes=Object.entries(cities).map(([id,[name,x,y]])=>{
-    return '<button aria-pressed="'+(selected===id)+'" class="town '+(city===id?'here':id===selected?'chosen':'')+'" style="left:'+x/9+'%;top:'+y/5+'%" data-city="'+id+'"><i></i>'+name+'</button>';
+    const locked=trip.seal&&id!=='changan';
+    return '<button '+(locked?'disabled title="長安卷後開放"':'')+' aria-pressed="'+(selected===id)+'" class="town '+(city===id?'here':id===selected?'chosen':'')+'" style="left:'+x/9+'%;top:'+y/5+'%" data-city="'+id+'"><i></i>'+name+'</button>';
   }).join('');
   const [,x,y]=cities[city];
   const dx=pos?pos.x*2+400-x:0,dy=pos?pos.z*2+244-y:0;
@@ -29,19 +30,19 @@ function scroll(trip,selected){
 
 export function travelScreen(save,selected){
   const t=save.trip,p=profile(save);
-  const id=selected||t.target||t.city,name=cities[id][0],known=t.visited.includes(id);
-  const around=links(id);
+  const id=t.seal?'changan':selected||t.target||t.city,name=cities[id][0],known=t.visited.includes(id);
+  const around=links(id),arrival=t.seal==='approach';
   return `<div class="voyage">
     ${scroll(t,id)}
-    <aside><small>驛站　${t.visited.length} / 8　・　古寺　${t.shrines.length} / 3</small>
-    <h3>${name}　${known?'已抵達':'未探訪'}</h3>
+    <aside><small>${t.seal?'長安卷　・　'+save.story+' / 7':'驛站　'+t.visited.length+' / 8　・　古寺　'+t.shrines.length+' / 3'}</small>
+    <h3>${name}　${arrival?'前往城門':known?'已抵達':'未探訪'}</h3>
     <div class="route-title">太平 ${peace(t,id)}%　／　妖氣 ${100-peace(t,id)}%</div>
-    <p>${around.map(i=>roads[i][2]+'　'+(t.won[i]?'已平定':'Lv.'+roads[i][4])).join('<br>')}</p>
-    ${known?'<button class="gold" data-jump="'+id+'">快速旅行</button>':''}
+    <p>${arrival?'驛卒不見了。道上只剩兩行新鮮的車轍，一直通往長安。':around.map(i=>roads[i][2]+'　'+(t.won[i]?'已平定':'Lv.'+roads[i][4])).join('<br>')}</p>
+    ${known&&!arrival?'<button class="gold" data-jump="'+id+'">快速旅行</button>':''}
     <button data-track="${id}">指引方向</button>
     </aside></div>
     <div class="itinerary"><b>${p.name}</b>　${stats(p)}</div>
-    <div class="legend">選城設定方向，親自抵達後可快速旅行。每區首次太平 100% 獎勵 200 經驗。長安、洛陽開放城戰，其餘為驛站。地形與距離經過縮編。</div>`;
+    <div class="legend">${t.seal?'京畿戒嚴，外地驛站暫閉。可在城郊行旅，平定長安七戰後驛路重開。':'選城設定方向，親自抵達後可快速旅行。每區首次太平 100% 獎勵 200 經驗。長安、洛陽開放城戰，其餘為驛站。地形與距離經過縮編。'}</div>`;
 }
 
 export function encounterScreen(t){
