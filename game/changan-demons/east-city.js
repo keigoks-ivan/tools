@@ -94,6 +94,7 @@ function build(s){
       }
     }
   }
+  waystations(s,f,goods);
   bridgeLamps(s,f);
   freight(s,lantern);causeway(s,trees);f.finish();
   const flowers=[];
@@ -133,12 +134,129 @@ function build(s){
     }
     const group=gate.finish();group.position.z=z;group.scale.setScalar(size);
   }
+  // Roofs beyond Dingding Gate keep the exit from looking onto the edge of the ground.
+  const suburb=createArchitecture(T,root,mats);
+  for(const d of [-1,1]){
+    suburb.shop(10*d,237,18,6,-d*Math.PI/2,1);
+    for(let k=0;k<4;k++){
+      const z=213+k*9;
+      box(d*6,1.57,z,.21,3.14,.21,0x653523);
+      box(d*6,3.44,z,.79,.92,.79,0xffbd64,s.light);
+      for(const y of [2.95,3.97])box(d*6,y,z,.95,.14,.95,0x392921);
+    }
+  }
+  suburb.tower(0,256);
+  const outskirts=suburb.finish();
+  s.ticks.push((t,r,p)=>{outskirts.visible=p.z>66});
   const hall=createArchitecture(T,root,mats);
   hall.tower(0,0);
   const palace=hall.finish();palace.scale.set(5.4,3.7,3);palace.position.set(0,-20.1,-179);
   innerCourt(s,-134,-179,2.45);
   haze(s,'daming',s.small);
   s.ticks.push(swifts(root,s.wind,0,18,4,1.7),swifts(root,s.wind,4,15,120,1.12));
+}
+
+// Story props sit beside the order circles. The west quay receives grain,
+// while the east quay has dyed cloth and the north camp keeps the ledger.
+function waystations(s,f,goods){
+  const {box,rod,solid,mats,metal}=s;
+  const shades=[],sides=[-1,1];
+  // Schematic of the river crossing displayed at the command tables.
+  const chart=paint(384,224,c=>{
+    c.fillStyle='#edcd90';c.fillRect(0,0,384,224);
+    c.strokeStyle='#a97742';c.lineWidth=1.4;
+    for(let x=12;x<380;x+=24)for(let y=12;y<210;y+=24)c.strokeRect(x,y,24,24);
+    c.strokeStyle='#47716d';c.lineWidth=17;c.beginPath();c.moveTo(0,114);
+    c.bezierCurveTo(130,163,232,60,384,97);c.stroke();
+    c.strokeStyle='#794324';c.lineWidth=6;c.strokeRect(114,23,156,56);
+    for(const x of [181,203]){c.beginPath();c.moveTo(x,80);c.lineTo(x,224);c.stroke()}
+    c.fillStyle='#a21f12';
+    for(const [x,y] of [[91,162],[261,129],[201,52]])c.fillRect(x,y,16,16);
+  });
+  const parchment=new T.MeshLambertMaterial({map:chart,emissive:0x523c19,side:T.DoubleSide});
+  function shelter(x,z,color){
+    shades.push([x,0,z,1,1,1,color]);
+    for(const d of sides){
+      for(const k of sides){
+        const u=x+3.15*d,v=z+1.86*k;
+        rod([u,0,v],[u,3.41,v],.102,0x633224);
+        box(u,.22,v,.38,.44,.38,0x988474,mats.stone);
+        solid(u,v,.38,.38,3.4);
+        rod([u,3.21,v],[u-.72*d,3.21,v],.055,0x693328);
+        f.lamp(u-.65*d,2.83,v,.264,0xffd6a4);
+      }
+      rod([x-3.59,3.34,z+1.86*d],[x+3.59,3.34,z+1.86*d],.089,0x653022);
+      rod([x+d*3.15,3.35,z-1.86],[x+d*3.15,3.35,z+1.86],.082,0x713326);
+      rod([x+d*3.15,3.34,z],[x+d*3.15,4.47,z],.081,0x673621);
+    }
+    rod([x-3.76,4.46,z],[x+3.76,4.46,z],.077,0x623625);
+    box(x,.49,z,4.98,.16,1.4,0x883e22);
+    solid(x,z,5.03,1.49,1.54);
+    for(const d of sides)for(const k of sides)box(x+2.23*d,.22,z+.52*k,.16,.49,.16,0x5e3022);
+    if(z<0){
+      s.item(new T.PlaneGeometry(3.84,2.24),parchment,x,2.04,z-.56);
+      for(const h of [.9,3.18])rod([x-2.07,h,z-.56],[x+2.07,h,z-.56],.065,0x45210d);
+      for(const d of sides){
+        rod([x+d*1.68,3.18,z-.56],[x+d*1.68,4.47,z],.027,0x684627);
+        for(let j=0;j<4;j++)rod([x+1.42*d,.664,z-.33+j*.22],[x+2.14*d,.664,z-.33+j*.22],.092,0xf5db97,mats.cloth);
+        f.standard(x+d*4.41,0,z,5.46,d);solid(x+d*4.41,z,.24,.24,5.46);
+      }
+      for(let i=0;i<5;i++)box(x,.62+i*.107,z+.1,1.26,.1,.61,i%2?0xbd8c44:0xab4422,mats.cloth,i*.026);
+      return;
+    }
+    for(let j=-2;j<=2;j++){
+      const u=x+j*.9;
+      for(let k=0;k<3;k++){
+        const y=.74+(k===2?.34:0),v=z+(k-1)*.32-(k===2?.48:0);
+        if(x<0)s.oval(u,y,v,.49,.23,.33,j%2?0xcd9a60:0xb79369,mats.cloth);
+        else rod([u-.41,y,v],[u+.41,y,v],.162,[0x923626,0xe0bd7f,0x24505a][k],mats.cloth);
+        for(const d of sides)box(u+d*.26,y,v,.046,x<0?.446:.33,x<0?.59:.32,0x78542f);
+      }
+    }
+  }
+  shelter(-31,142,0x9a3824);shelter(32,149,0x365869);
+  shelter(-40,32,0xa15f2d);shelter(41,33,0x294659);
+  shelter(40,-68,0x873328);shelter(-42,-60,0x344555);
+  const shade=new T.PlaneGeometry(7.33,5.3,26,24).rotateX(-Math.PI/2);
+  const p=shade.attributes.position,tones=[];
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),z=p.getZ(i),u=Math.abs(z),v=Math.min(u,2);
+    p.setXYZ(i,x,4.59-v*.55-.18*Math.sin(v*1.57)+.035*Math.cos(11*x)-Math.max(0,u-2)*.91,
+      Math.sign(z)*(v+Math.max(0,u-2)*.15));
+    const stripe=u>2.33&&u<2.61||Math.abs(x)>3.31;
+    tones.push(...(stripe?[2.2,4.3,3.1]:[1,1,1]));
+  }
+  shade.setAttribute('color',new T.Float32BufferAttribute(tones,3));shade.computeVertexNormals();
+  const silk=mats.cloth.clone();silk.vertexColors=true;silk.side=T.DoubleSide;
+  instances(s.root,shade,silk,shades);
+  for(const d of sides){
+    for(const z of [128,151]){
+      const x=d*29;
+      goods.cart(x,z,0);solid(x,z,2.18,4.42,2.1);
+    }
+    for(const z of [97,116,156,174,-47,-69]){
+      f.standard(36*d,0,z,8.2,-d);solid(36*d,z,.2,.2,8.2);
+    }
+    // Landing platforms and mooring bollards stay on the water side.
+    for(const n of [37,59]){
+      const x=n*d;
+      for(let i=-7;i<=7;i++)box(x+i*.4,-.067,25.35,.392,.125,3.55,i%3?0x7d4f35:0x956447);
+      for(const sign of sides){
+        const u=x+sign*2.62;
+        rod([u,-1.73,23.88],[u,1.12,23.88],.18,0x5c3828);
+        for(let i=0;i<5;i++)rod([u,.46+i*.081,23.88],[u,.53+i*.081,23.88],.205,0xad874f,mats.cloth);
+        box(u,1.15,23.88,.39,.09,.39,0xab8051,metal);
+      }
+      for(const k of [-1,0,1]){
+        box(x+k,.42,25.54,.95,.84,1.04,k?0xae8359:0x704722);
+        for(const u of [-.29,.29])box(x+k+u,.43,25.54,.066,.881,1.071,0x533821);
+      }
+    }
+    for(const z of [-112,-100,-88]){
+      f.beacon(12*d,0,z,2.27,.53);
+      solid(12*d,z,.91,.91,2.9);
+    }
+  }
 }
 
 // Paired lantern brackets sit on the existing outer curb, clear of the bridge lane.
