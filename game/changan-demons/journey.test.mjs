@@ -123,12 +123,13 @@ test('story saves restore the selected support and siege wave',()=>{
   s.story=1;
   const road=startChapter(chapters[1],world,s,true);
   for(const p of road.posts){travel(road,p);wipe(road)}
-  travel(road,road.mission);
-  for(let i=0;i<220&&!road.support;i++)wipe(road);
+  assert.ok(road.choosing);
+  road.chooseRoute('hunt');
+  wipe(road);
   checkpoint(road);
   const resumed=startChapter(chapters[1],world,s,true);
   restore(resumed,decode(s).checkpoint);
-  assert.equal(resumed.support,'hunt');assert.equal(resumed.mission.kind,'hold');
+  assert.equal(resumed.support,'hunt');assert.equal(resumed.mission.label,'焚冊火印');
   const siege=startChapter(chapters[5],world,s,true);
   s.story=5;
   wipe(siege);siege.time=siege.nextWave;siege.step(.02,{});

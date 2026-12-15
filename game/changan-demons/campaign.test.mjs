@@ -46,6 +46,7 @@ function play(c,save){
       travel(a,post);
       clearWave(a);
     }
+    if(c.id==='zhuque')assert.ok(a.chooseRoute('hold'));
     travel(a,a.throne);
     assert.ok(!a.boss&&a.mission);
     for(let tick=0;a.mission&&tick<2400;tick++){
@@ -266,4 +267,60 @@ test('neglecting the cart loses the battle and a fleeing courier can call reinfo
   for(let i=0;i<170;i++)b.step(.05,{});
   assert.equal(b.enemies.length,before+10);
   assert.notEqual(b.mission.captain.ai,'external');
+});
+
+test('avenue decisions pause on the second flag, retain each checkpoint and change the final battle',()=>{
+  for(const kind of ['hunt','hold']){
+    const c=chapters[1],save=readSave();
+    save.story=1;
+    let a=startChapter(c,open,save,true);
+    function reload(){
+      checkpoint(a);
+      const loaded=readSave({getItem:()=>JSON.stringify(a.save)});
+      a=startChapter(c,open,loaded,true);
+      restore(a,loaded.checkpoint);
+    }
+    assert.equal(a.chooseRoute(kind),false);
+    for(const post of a.posts){travel(a,post);clearWave(a)}
+    assert.equal(a.choosing,true);
+    reload();
+    const t=a.time;
+    a.step(.1,{attack:true});
+    assert.equal(a.time,t);
+    assert.ok(a.chooseRoute(kind));
+    assert.equal(a.chooseRoute(kind),false);
+    reload();
+    assert.equal(a.support,kind);
+    assert.equal(a.choosing,false);
+    if(kind==='hunt'){
+      const e=a.mission.captain,x=e.x;
+      a.step(.05,{});
+      assert.ok(e.x>x);
+      a._damageEnemy(e,15,'heavy');
+      a.step(.05,{});
+      assert.notEqual(e.ai,'external');
+      clearWave(a);
+    }else{
+      assert.equal(a.mission.label,'北車守軍');
+      travel(a,a.mission);
+      assert.equal(a.mission.captain.label,'縛魂校尉');
+      clearWave(a);
+    }
+    reload();
+    assert.equal(a.orderIndex,2);
+    assert.equal(a.mission.label,kind==='hunt'?'焚冊火印':'南車守軍');
+    a.time+=2.1;a.step(.01,{});
+    assert.equal(a.hazards.filter(h=>h.flame).length,3);
+    travel(a,a.mission);
+    if(kind==='hold')clearWave(a);
+    assert.equal(a.mission,null);
+    reload();
+    travel(a,a.throne);
+    a.time+=4;a.step(.02,{});
+    assert.equal(a.boss.armor,kind==='hold');
+    assert.equal(a.hazards.filter(h=>h.flame).length,kind==='hold'?1:3);
+    clearWave(a);completeChapter(a);
+    assert.equal(a.save.story,2);
+    assert.match(debrief(a),kind==='hunt'?/火印一裂/:/獲救的老卒/);
+  }
 });

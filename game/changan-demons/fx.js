@@ -72,6 +72,8 @@ export function effects(small){
   const wind=breeze(root,small);
   const sparks=new T.InstancedMesh(star,flat(0xffcf76),400);
   sparks.frustumCulled=false;root.add(sparks);
+  const embers=new T.InstancedMesh(star,flat(0xff9a36,.91),192);
+  embers.frustumCulled=false;root.add(embers);
   const trail=[];
   const random=Math.random;
   function burst(x,y,z,n){
@@ -148,11 +150,24 @@ export function effects(small){
         warn(q.x,q.y,q.z,1.3,0xffcf46);
       }
     }
+    embers.count=0;
     for(const zone of a.hazards){
       const {x,z,radius}=zone;
+      if(zone.flame){
+        const n=small?12:24,y=w.floor(x,z);
+        for(let i=0;i<n&&embers.count<192;i++){
+          const u=(i*.618+t*1.35)%1,angle=i*2.4+.23*t,r=radius*(.48+.45*Math.sin(i*13)**2);
+          dummy.position.set(x+r*Math.cos(angle)+u*.22,y+.12+u*u*1.6,z+r*Math.sin(angle));
+          dummy.scale.set(.13*(1-u),(.25+.25*Math.sin(i+t*6)**2)*(1-u),.11*(1-u));
+          dummy.rotation.set(.14*Math.sin(angle),angle,-.22);
+          dummy.updateMatrix();embers.setMatrixAt(embers.count++,dummy.matrix);
+        }
+      }
       warn(x,w.floor(x,z),z,radius,0xff2e15);
       warn(x,w.floor(x,z),z,radius*Math.max(.01,1-(zone.until-t)/1.6),0xffb351);
     }
+    embers.visible=embers.count>0;
+    if(embers.visible)embers.instanceMatrix.needsUpdate=true;
     contact.count=0;
     for(const e of [a.hero,...a.enemies]){
       const x=X(e.x),z=Z(e.y);

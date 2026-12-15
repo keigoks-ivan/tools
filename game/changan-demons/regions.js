@@ -28,7 +28,7 @@ export function readSave(storage){
       const flags=c.flags.map(f=>f===true);
       if(!c.index||flags.every(Boolean)&&['hunt','hold'].includes(c.support))
         checkpoint={id:c.id,index:c.index,flags,support:c.index?c.support:null};
-      if(checkpoint&&c.id==='market'&&!c.index&&c.choosing===true)checkpoint.choosing=true;
+      if(checkpoint&&['market','zhuque'].includes(c.id)&&!c.index&&c.choosing===true)checkpoint.choosing=true;
     }
   }
   function province(record,count){

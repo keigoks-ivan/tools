@@ -21,11 +21,11 @@ export const chapters=[
   {
     id:'zhuque',lead:'azure',title:'御道焚書',hour:'未時',landmark:'御道',
     dispatch:'朱雀大街上，第二輛車翻在槐樹下。朱鬣鎮獸銜著軍籍末頁奔向火陣，街邊的守軍竟紛紛轉身，替牠開道。',
-    threat:'首陣一破，另一陣就會立即出兵。',order:'截住焚冊使，掩護東側車隊。擊潰御道伏兵，從鎮獸口中搶回殘頁。',
+    threat:'首陣一破，另一陣就會出兵。離開火紋，當心鎮獸引燃御道。',order:'破兩陣後臨場決斷。追截焚冊使奪取火印，或救出東側車隊的守軍。',
     voices:[
       ['azure','我認得那列隊法。後排全是當年的守門軍。'],
       ['amber','另一隊動了！別追車，先截住他們！'],
-      ['jade','紙還沒燒透。背面有人寫了半支琴曲。'],
+      ['jade','東街起火了！車上的守軍還在喊救命！'],
       ['azure','讓開火陣！那張紙在牠鬣毛裡！']
     ],
     end:'飛紅從焦紙上認出了平康坊的曲子。三年前，阿七從軍前一晚，就是在那座小院裡學會了最後兩句。'
@@ -156,9 +156,23 @@ class StoryBattle extends Battle {
   }
 }
 
+class DecisionBattle extends StoryBattle {
+  step(dt,input){
+    if(!this.choosing)super.step(dt,input);
+  }
+
+  chooseRoute(kind){
+    if(!this.choosing||!['hold','hunt'].includes(kind))return false;
+    this.choosing=false;
+    this.startRoute(kind);
+    this._emit('save',{});
+    return true;
+  }
+}
+
 // The opening reuses the chapter checkpoint: 0 ambush or decision, 1 chosen route, 2 boss.
 // Keep the district posts for scenery, but do not activate the flag encounters.
-class MarketBattle extends StoryBattle {
+class MarketBattle extends DecisionBattle {
   prepare(index=0,choice=null){
     this.arriving=false;
     this.patrol=Infinity;
@@ -173,18 +187,6 @@ class MarketBattle extends StoryBattle {
     this.currentOrder={...this.near(0,22),kind:'opening',label:'西市影兵',active:true,
       hint:'迎擊影兵　突破南街'};
     this.squad(this.currentOrder,6);
-  }
-
-  step(dt,input){
-    if(!this.choosing)super.step(dt,input);
-  }
-
-  chooseRoute(kind){
-    if(!this.choosing||!['hold','hunt'].includes(kind))return false;
-    this.choosing=false;
-    this.startRoute(kind);
-    this._emit('save',{});
-    return true;
   }
 
   startRoute(kind){
@@ -290,6 +292,134 @@ class MarketBattle extends StoryBattle {
   }
 }
 
+class AvenueBattle extends DecisionBattle {
+  prepare(index=0,choice=null){
+    this.orderIndex=Math.min(index,3);
+    this.support=choice;
+    this.alternate=null;
+    this.choosing=false;
+    this.currentOrder=null;
+    if(this.orderIndex===3)return;
+    if(choice)return this.startRoute(choice,this.orderIndex);
+    // A pending order keeps the boss from spawning on the last flag.
+    this.currentOrder={...this.posts[1],kind:'opening',active:true,label:'御道急報',hint:'兩陣已破'};
+    this.choosing=this.posts.every(p=>p.taken);
+  }
+
+  startRoute(kind,index=1){
+    this.support=kind;
+    this.orderIndex=index;
+    const m=this.currentOrder=operation(this,kind==='hunt'?0:index);
+    this.nextFire=this.time+2;
+    if(kind==='hunt'&&index===1){
+      const p=point(this.hero);
+      this.squad(this.near(Math.min(30,p.x+9),Math.max(-21,Math.min(24,p.z))),1);
+      m.captain=this.enemies.at(-1);
+      Object.assign(m.captain,{hp:112,maxHp:112,guard:false,ai:'external',speed:226,label:'焚冊使'});
+      m.active=true;
+      m.hint='騎馬追將　命中可截停';
+      const lead=point(m.captain);
+      this.squad(this.near(lead.x-4,lead.z+3),9);
+    }else{
+      m.hint=kind==='hunt'?'穿過火線　取回火印':'救援第 '+index+' 輛車　擊破金印';
+    }
+    this.message(m.hint);
+  }
+
+  _advanceEnemies(dt){
+    const runner=this.mission?.captain;
+    if(runner?.ai==='external'&&runner.hp===runner.maxHp){
+      runner.x+=runner.speed*dt;
+      runner.facing=0;
+    }
+    super._advanceEnemies(dt);
+  }
+
+  ignite(p){
+    this.hazards.push({x:p.x,z:p.z,radius:2.75,until:this.time+1.65,owner:{hp:1,damage:10},flame:true});
+  }
+
+  advanceOrders(at){
+    const m=this.mission;
+    if(!m)return;
+    if(!this.orderIndex){
+      this.choosing=true;
+      this._emit('save',{});
+      return;
+    }
+    const chase=this.support==='hunt',c=m.captain;
+    if(chase&&this.orderIndex===1){
+      if(c.hp>0){
+        if(c.ai==='external'&&(c.hp<c.maxHp||point(c).x>=51)){
+          delete c.ai;
+          if(c.hp===c.maxHp){
+            this.squad(point(c),12);
+            this.message('焚冊使點起烽火　伏兵殺到');
+          }
+          m.hint='擊敗焚冊使　奪取火印';
+        }
+        if(this.time>=this.nextFire){
+          this.ignite(c.ai==='external'?point(c):at);
+          this.nextFire=this.time+1.25;
+        }
+        return;
+      }
+    }else{
+      if(this.time>=this.nextFire){
+        for(const dx of [-5,0,5])this.ignite({x:at.x+dx,z:at.z});
+        this.nextFire=this.time+4.5;
+      }
+      if(!m.active){
+        if(distance(at,m)>m.radius)return;
+        if(chase){
+          this._emit('aid',{target:{...m,y:this.world.floor(m.x,m.z)}});
+        }else{
+          const first=this.enemies.length;
+          this.squad(m,13);
+          m.captain=this.enemies[first];
+          Object.assign(m.captain,{label:'縛魂校尉',hp:92,maxHp:92});
+          m.active=true;
+          m.hint='擊破縛魂校尉　解救守軍';
+          return;
+        }
+      }else if(c.hp>0)return;
+      if(!chase){
+        this.allies.push({x:m.x,z:m.z,y:this.world.floor(m.x,m.z),cast:this.time});
+        this.hero.hp=Math.min(this.hero.maxHp,this.hero.hp+20);
+      }
+    }
+    if(this.orderIndex===1)this.startRoute(this.support,2);
+    else{
+      this.currentOrder=null;
+      this.orderIndex=3;
+      this.hero.energy=100;
+      this.message(chase?'火印到手　鎮獸失去護甲':'守軍已脫困　合力壓制火陣');
+    }
+    this._emit('save',{});
+  }
+
+  summon(){
+    super.summon();
+    if(this.support==='hunt'){
+      this.boss.armor=false;
+      this.message('火印破甲　可打斷鎮獸攻勢');
+    }else{
+      for(const dx of [-3,3]){
+        const p=this.near(this.throne.x+dx,this.throne.z);
+        this.allies.push({...p,y:this.world.floor(p.x,p.z),cast:this.time});
+      }
+      this.message('守軍列陣　鎮獸每次僅能引燃一處');
+    }
+  }
+
+  curse(boss,at){
+    const before=this.hazards.length;
+    super.curse(boss,at);
+    if(this.support==='hold')this.hazards.splice(before+1);
+    for(let i=before;i<this.hazards.length;i++)this.hazards[i].flame=true;
+  }
+}
+
 class StorySiege extends Siege {
   deploy(){
     super.deploy();
@@ -310,14 +440,14 @@ class StorySiege extends Siege {
 
 export function startChapter(chapter,world,save,small){
   const area=chapter.region;
-  const Stage=chapter.id==='market'?MarketBattle:StoryBattle;
+  const Stage=chapter.id==='market'?MarketBattle:chapter.id==='zhuque'?AvenueBattle:StoryBattle;
   const battle=area.defense?new StorySiege(world,save,small,chapter):new Stage(area,world,save,small,chapter);
   battle.chapter=chapter;
   if(!area.defense){
     battle.maxAttackersOverride=chapter.index<2?2:chapter.index>=4?4:3;
     battle.orders=routes[chapter.id].slice();
     battle.orderIndex=0;
-    if(chapter.id==='market')battle.prepare();
+    if(battle instanceof DecisionBattle)battle.prepare();
     else{
       battle.currentOrder=operation(battle);
       battle.alternate=operation(battle,1);
@@ -345,6 +475,15 @@ export function restore(b,c){
     post.taken=post.active=true;
     b.arriving=false;
     b.allies.push({...post,y:b.world.floor(post.x,post.z),cast:0});
+  }
+  if(b.chapter.id==='zhuque'){
+    if(c.flags.every(Boolean)){
+      const p=b.posts[1];
+      b.hero.x=640+p.x*60;b.hero.y=500+p.z*60;
+      b.hero.ground=b.world.floor(p.x,p.z);
+      b.routes.update(p);
+    }
+    return b.prepare(c.index,c.index?c.support:null);
   }
   if(c.index){
     if(b.orders[0][3]!==c.support)[b.orders[0],b.orders[1]]=[b.orders[1],b.orders[0]];
