@@ -36,8 +36,8 @@ function play(c,save){
       }
     }
   }else{
-    assert.equal(a.enemies.length,{market:6,pingkang:7,qujiang:8}[c.id]||0);
-    if(['market','pingkang','qujiang'].includes(c.id)){
+    assert.equal(a.enemies.length,{market:6,pingkang:7,qujiang:8,daming:8}[c.id]||0);
+    if(['market','pingkang','qujiang','daming'].includes(c.id)){
       clearWave(a);
       assert.ok(a.chooseRoute('hold'));
     }
@@ -52,7 +52,7 @@ function play(c,save){
     for(let tick=0;a.mission&&tick<2400;tick++){
       const m=a.mission;
       if(a.lost?.length){a.hero.invulnerable=9;travel(a,a.lost.find(s=>s.state==='wait')||m)}
-      else if(!m.active)travel(a,m);
+      else if(!m.active||a.company)travel(a,m);
       for(const e of a.enemies)a._damageEnemy(e,2000,'special');
       a.step(.1,{});
     }
@@ -459,7 +459,7 @@ test('pingkang checkpoints from the four-order version resume without losing gro
 });
 
 test('a redesigned chapter pays its lead once, on the first victory',()=>{
-  for(const [index,hero,prize] of [[2,'amber',480],[3,'jade',290]]){
+  for(const [index,hero,prize] of [[2,'amber',480],[3,'jade',290],[4,'azure',380]]){
     const save=readSave();save.story=index;
     const won=()=>{const a=startChapter(chapters[index],open,save,true);a.done=true;a.state='won';completeChapter(a);return a.earned};
     assert.equal(won(),prize);
@@ -571,6 +571,112 @@ test('qujiang checkpoints from the four-order version resume without losing grou
   for(const support of ['hold','hunt'])for(let index=0;index<=4;index++){
     const save=readSave({getItem:()=>JSON.stringify({story:3,checkpoint:{id:'qujiang',flags:[true,true],index,support:index?support:null}})});
     const a=startChapter(chapters[3],open,save,true);
+    restore(a,save.checkpoint);
+    assert.equal(a.orderIndex,Math.min(index,2));
+    if(index>=2){travel(a,a.throne);assert.ok(a.boss)}
+    else assert.ok(a.mission);
+  }
+});
+
+function gateway(kind){
+  const save=readSave();save.story=4;
+  const a=startChapter(chapters[4],open,save,true);
+  travel(a,a.mission);
+  assert.ok(a.choosing);
+  if(kind)assert.ok(a.chooseRoute(kind));
+  return a;
+}
+const place=(a,x,z)=>{a.hero.x=640+60*x;a.hero.y=500+60*z};
+
+test('the shield wall turns every frontal blow, opens from behind and falls with its drum',()=>{
+  let a=reopen(gateway(),chapters[4]);
+  assert.ok(a.choosing);
+  a.chooseRoute('hunt');
+  for(let n=0;n<3;n++){
+    a.hero.invulnerable=9;
+    const w=a.wall,[drummer]=a.wards,man=w.men.find(e=>e.file===0);
+    assert.equal(a.mission.captain,drummer);
+    const p={x:(man.x-640)/60,z:(man.y-500)/60},c=Math.cos(man.facing),s=Math.sin(man.facing);
+    place(a,p.x+1.5*c,p.z+1.5*s);
+    for(const hit of ['attack','heavy','special'])a._damageEnemy(man,50,hit);
+    assert.equal(man.hp,14);
+    place(a,p.x-1.5*c,p.z-1.5*s);
+    a._damageEnemy(man,50,'attack');
+    assert.equal(man.hp,0);
+    a._damageEnemy(drummer,2000,'special');
+    a.step(.016,{});
+    assert.ok(w.men.filter(e=>e.hp).every(e=>!e.wall&&!e.ai&&e.staggerUntil>a.time));
+    for(const e of w.men)if(e.hp)a._damageEnemy(e,2000,'special');
+  }
+  assert.equal(a.orderIndex,2);
+  assert.equal(a.drum,null);
+  a=reopen(a,chapters[4]);
+  travel(a,a.throne);
+  const before=a.enemies.length;
+  assert.ok(before>1);
+  a.hero.invulnerable=9;a.boss.cast=0;
+  a.step(.016,{});
+  assert.equal(a.enemies.length,before);
+  assert.ok(a.boss.staggerUntil>a.time+1.5);
+  clearWave(a);completeChapter(a);
+  assert.equal(a.save.story,5);
+  assert.match(debrief(a),/卯時開門/);
+});
+
+test('the wall is slow to turn and stays close to the drum it guards',()=>{
+  const a=gateway('hunt'),w=a.wall,d=a.drum,from=w.facing;
+  place(a,d.x-12*Math.cos(from),d.z-12*Math.sin(from));
+  for(let i=0;i<20;i++){a.hero.invulnerable=9;a.step(.05,{})}
+  const turned=Math.abs(Math.atan2(Math.sin(w.facing-from),Math.cos(w.facing-from)));
+  assert.ok(turned>.25&&turned<.35);
+  place(a,d.x+30,d.z);
+  for(let i=0;i<600;i++){a.hero.invulnerable=9;a.hero.hp=a.hero.maxHp;a.step(.05,{});assert.ok(Math.hypot(w.x-d.x,w.z-d.z)<9.1)}
+});
+
+test('raising the token needs a still sword, slips when struck and turns reinforcements',()=>{
+  let a=gateway('hold');
+  const still=()=>{for(const e of a.enemies)e.ai='external';a.hero.invulnerable=0};
+  for(let n=0;n<3;n++){
+    const m=a.mission,count=a.enemies.length;
+    assert.equal(m.done,n);
+    still();place(a,m.x,m.z);
+    for(let i=0;i<40;i++)a.step(.05,{});
+    assert.ok(m.progress>1.8);
+    assert.ok(a.token);
+    const held=m.progress;
+    a.step(.05,{attack:true});a.step(.05,{});
+    assert.ok(m.progress-held<.06);
+    assert.equal(a.token,false);
+    a.hero.invulnerable=0;
+    const now=m.progress;
+    a._hurtHero({damage:5});
+    assert.ok(Math.abs(now-m.progress-1.5)<.001);
+    place(a,m.x+8,m.z);
+    const out=m.progress;a.step(.05,{});
+    assert.equal(m.progress,out);
+    place(a,m.x,m.z);
+    for(let i=0;i<300&&a.mission===m&&m.done===n;i++){for(const e of a.enemies)e.ai='external';a.step(.05,{})}
+    assert.ok(a.enemies.length<count+9);
+    if(a.mission)assert.equal(a.allies.length,n+1);
+  }
+  assert.equal(a.orderIndex,2);
+  a=reopen(a,chapters[4]);
+  travel(a,a.throne);
+  const before=a.enemies.length;
+  a.hero.invulnerable=9;a.boss.cast=0;
+  a.step(.016,{});
+  assert.equal(a.enemies.length,before);
+  assert.equal(a.allies.length,2);
+  for(let i=0;i<4;i++){a.boss.cast=0;a.hero.invulnerable=9;a.step(.016,{})}
+  assert.equal(a.allies.length,4);
+  clearWave(a);completeChapter(a);
+  assert.match(debrief(a),/可以回家了嗎/);
+});
+
+test('danfeng gate checkpoints from the four-order version still open',()=>{
+  for(const support of ['hold','hunt'])for(let index=0;index<=4;index++){
+    const save=readSave({getItem:()=>JSON.stringify({story:4,checkpoint:{id:'daming',flags:[true,true],index,support:index?support:null}})});
+    const a=startChapter(chapters[4],open,save,true);
     restore(a,save.checkpoint);
     assert.equal(a.orderIndex,Math.min(index,2));
     if(index>=2){travel(a,a.throne);assert.ok(a.boss)}

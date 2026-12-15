@@ -111,6 +111,37 @@ export function effects(small){
     reach.material.color.setHex(s.warn?0xff5a2e:0x8fe9ff);
     reach.material.opacity=s.warn?.95:.5;
   }
+  // The war drum that drives the shield wall.
+  const drum=new T.Group(),hide=new T.MeshStandardMaterial({color:0xe8cf9f,roughness:.8});
+  const shell=new T.Mesh(new T.CylinderGeometry(.62,.62,.8,20).rotateX(Math.PI/2),new T.MeshStandardMaterial({color:0x9c2a1c,roughness:.55}));
+  shell.position.y=1.35;drum.add(shell);
+  for(const k of [-1,1]){
+    const skin=new T.Mesh(new T.CircleGeometry(.6,20),hide);
+    skin.position.set(0,1.35,k*.405);if(k<0)skin.rotation.y=Math.PI;
+    const leg=new T.Mesh(new T.BoxGeometry(.11,1.9,.11),new T.MeshStandardMaterial({color:0x56301d}));
+    leg.position.set(k*.68,.95,0);drum.add(skin,leg);
+  }
+  drum.traverse(o=>{if(o.isMesh)o.castShadow=true});
+  drum.visible=false;root.add(drum);
+  // The same token in a son's hand and a father's.
+  const painted=(w,h,draw)=>{
+    const page=document.createElement('canvas');page.width=w;page.height=h;
+    draw(page.getContext('2d'));
+    const map=new T.CanvasTexture(page);map.colorSpace=T.SRGBColorSpace;return map;
+  };
+  const token=new T.Mesh(new T.BoxGeometry(.4,.62,.05),new T.MeshBasicMaterial({map:painted(128,200,c=>{
+    c.fillStyle='#e9b85c';c.fillRect(0,0,128,200);c.strokeStyle='#6f3414';c.lineWidth=8;c.strokeRect(9,9,110,182);
+    c.fillStyle='#5a2110';c.font='92px serif';c.textAlign='center';c.textBaseline='middle';c.fillText('令',64,106);
+  })}));
+  // Tall lacquered shields. They show at a glance which side of the rank is closed.
+  const shields=new T.InstancedMesh(new T.BoxGeometry(1.02,1.62,.08),new T.MeshStandardMaterial({roughness:.6,map:painted(128,204,c=>{
+    c.fillStyle='#7f2319';c.fillRect(0,0,128,204);c.strokeStyle='#e0ad5b';c.lineWidth=9;c.strokeRect(7,7,114,190);
+    c.lineWidth=4;c.strokeRect(20,20,88,164);c.fillStyle='#e0ad5b';
+    c.beginPath();c.arc(64,102,25,0,7);c.fill();c.fillStyle='#3c1a12';c.beginPath();c.arc(64,102,12,0,7);c.fill();
+    for(const y of [46,158])for(const x of [38,64,90]){c.fillStyle='#e0ad5b';c.beginPath();c.arc(x,y,4,0,7);c.fill()}
+  })}),7);
+  shields.castShadow=true;shields.frustumCulled=false;root.add(shields);
+  token.visible=false;root.add(token);
   // Pingkang's one honest clue: the true player's shadow has fox ears.
   const shade=mesh(new T.PlaneGeometry(1.9,3.1).translate(0,1.4,0).rotateX(-Math.PI/2),
     new T.MeshBasicMaterial({map:foxShadow(),transparent:true,opacity:.82,depthWrite:false}));
@@ -213,6 +244,27 @@ export function effects(small){
       warn(q.x,q.y,q.z,1.45,0xffcd4e);
     }
     water(a,t,w);
+    drum.visible=!!a.drum;
+    if(a.drum){
+      const {x,z,beat}=a.drum,f=a.wall.facing,near=Math.max(0,1-(beat-t)/.5),px=x-1.2*Math.sin(f),pz=z+1.2*Math.cos(f);
+      drum.position.set(px,w.floor(px,pz),pz);
+      drum.rotation.y=Math.PI/2-f;
+      drum.scale.setScalar(1+.07*near);
+    }
+    shields.count=0;
+    for(const e of a.wall?.men||[])if(e.hp>0){
+      const q=point(e);
+      dummy.position.set(q.x+.62*Math.cos(e.facing),q.y+.87,q.z+.62*Math.sin(e.facing));
+      dummy.rotation.set(-.07,Math.PI/2-e.facing,0,'YXZ');dummy.scale.setScalar(1);
+      dummy.updateMatrix();shields.setMatrixAt(shields.count++,dummy.matrix);
+    }
+    shields.instanceMatrix.needsUpdate=true;
+    token.visible=!!a.token;
+    if(a.token){
+      const q=point(a.hero);
+      token.position.set(q.x,q.y+2.35+.05*Math.sin(t*4),q.z);
+      token.rotation.y=t*1.6;
+    }
     for(const s of a.lost||[])if(s.state==='wait')warn(s.x,s.y,s.z,1.1+.1*Math.sin(t*4),0xbdf3ff);
     shade.visible=false;
     for(const e of a.guises||[]){

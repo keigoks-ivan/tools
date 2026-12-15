@@ -56,9 +56,9 @@ export const chapters=[
     end:'龍女放開了纏住船槳的水草。水中浮起一枚舊令牌，牌上刻著「裴」。行川一眼便認出，那是父親的軍令。'
   },
   {
-    id:'daming',lead:'azure',title:'父子陣前逢',hour:'次日清晨',landmark:'門前街',
+    id:'daming',lead:'azure',prize:380,title:'父子陣前逢',hour:'次日清晨',landmark:'門前街',
     dispatch:'丹鳳門外，裴行川舉起令牌。對面那人也舉起一枚，一樣的缺口，一樣的「裴」字。三年前死守宮門的父親，今日竟領兵回來攻城。',
-    threat:'都尉的守軍持盾列陣，號令一出便有援兵。',order:'破前陣與西翼，守東翼、破督軍，擊敗鬼門都尉。',
+    threat:'盾陣正面打不動，鼓聲一響就往前壓。都尉號令一出便有援兵。',order:'往宮門推進。急報傳來時，決定要繞過盾陣斬鼓，還是舉起父親的令牌叫守軍散去。',
     voices:[
       ['azure','父親。當年是你教我，開城門是為了讓人回家。'],
       ['鬼門都尉','可我親手關上了門。他們在外面喊了一夜。'],
@@ -791,6 +791,220 @@ class LakeBattle extends DecisionBattle {
   }
 }
 
+// The wall follows its drum. It turns slowly, so the way past it is around the end.
+const drums=[[-20,8],[21,-1],[0,-13]];
+const stands=[[-21,5,'西臺'],[21,-3,'東臺'],[0,-12,'門前']];
+const turnTo=(from,to)=>Math.atan2(Math.sin(to-from),Math.cos(to-from));
+class PalaceBattle extends DecisionBattle {
+  prepare(index=0,choice=null){
+    this.arriving=false;
+    this.patrol=Infinity;
+    for(const post of this.posts)Object.assign(post,{active:true,taken:true,hidden:true,alarm:0});
+    this.orderIndex=Math.min(index,2);
+    this.support=choice;
+    this.enemies.length=0;
+    this.wards=[];
+    this.wall=this.drum=this.currentOrder=null;
+    this.choosing=this.mute=false;
+    if(this.orderIndex===2)return;
+    if(choice)return this.startRoute(choice);
+    this.currentOrder={...this.near(0,20),kind:'opening',label:'門前守軍',active:true,hint:'往宮門推進　迎擊守軍'};
+    this.squad(this.currentOrder,8);
+  }
+
+  startRoute(kind){
+    this.support=kind;
+    this.orderIndex=1;
+    const m=this.currentOrder=operation(this,kind==='hunt'?0:1);
+    m.active=true;
+    if(kind==='hunt')m.color=0xffbd57;
+    else Object.assign(m,{mark:'令',radius:3,goal:8,done:0});
+    this.next(m);
+    this.message(kind==='hunt'?'盾陣正面打不動　繞過去斬鼓手':'進圈舉令　可以閃避　出招會中斷');
+  }
+
+  next(m){
+    if(this.support==='hunt')return this.array(m);
+    const [x,z,label]=stands[m.done];
+    Object.assign(m,this.near(x,z),{label:label+'舉令',progress:0});
+    const first=this.enemies.length;
+    this.squad({x:m.x,z:m.z-4},7+m.done);
+    this.company=this.enemies.slice(first);
+    m.relief=false;
+  }
+
+  array(m){
+    const [x,z]=drums[m.progress],p=this.near(x,z),h=point(this.hero);
+    const facing=Math.atan2(h.z-p.z,h.x-p.x);
+    const drummer=this.spawn('elite',640+p.x*60,500+p.z*60,{ai:'external',fixed:true,hp:58,damage:11,facing,ground:this.world.floor(p.x,p.z)});
+    Object.assign(drummer,{label:'鼓手',mark:'鼓',maxHp:58});
+    this.wards=[drummer];
+    m.captain=drummer;
+    this.drum={x:p.x,z:p.z,beat:this.time+2.5};
+    const wall=this.wall={x:p.x+5*Math.cos(facing),z:p.z+5*Math.sin(facing),facing,men:[],shove:0};
+    for(let i=-3;i<=3;i++){
+      const e=this.spawn('grunt',640,500,{ai:'external',fixed:true,hp:14,damage:6,speed:88,facing,ground:0});
+      Object.assign(e,{wall:true,file:i,label:'盾兵'});
+      wall.men.push(e);
+    }
+    this.dress(wall);
+    this.temper([drummer,...wall.men]);
+    this.squad(p,2+m.progress);
+  }
+
+  // Keep the rank straight. A man whose place is inside masonry waits where he stands.
+  dress(wall){
+    for(const e of wall.men){
+      if(!e.hp||!e.wall)continue;
+      const x=wall.x-Math.sin(wall.facing)*e.file*1.25,z=wall.z+Math.cos(wall.facing)*e.file*1.25;
+      e.facing=wall.facing;
+      if(!this.world.pass(x,z)&&e.placed)continue;
+      const p=e.placed?{x,z}:this.near(x,z);
+      e.placed=true;
+      e.x=640+p.x*60;e.y=500+p.z*60;e.ground=this.world.floor(p.x,p.z);
+    }
+  }
+
+  _advanceEnemies(dt){
+    const w=this.wall,d=this.drum;
+    if(w&&d){
+      const h=point(this.hero),to=Math.atan2(h.z-w.z,h.x-w.x),surge=this.time<d.beat+.9-3.6&&this.time>d.beat-3.6;
+      w.facing+=Math.max(-.3*dt,Math.min(.3*dt,turnTo(w.facing,to)));
+      const x=w.x+Math.cos(w.facing)*dt*(surge?3.4:.9),z=w.z+Math.sin(w.facing)*dt*(surge?3.4:.9);
+      // The rank never leaves its drum uncovered for long.
+      const r=Math.hypot(x-d.x,z-d.z),reach=Math.min(1,9/r);
+      if(distance(w,h)>1.4){w.x=d.x+(x-d.x)*reach;w.z=d.z+(z-d.z)*reach}
+      this.dress(w);
+    }
+    super._advanceEnemies(dt);
+  }
+
+  shielded(e){
+    const to=Math.atan2(this.hero.y-e.y,this.hero.x-e.x);
+    return e.wall&&Math.abs(turnTo(e.facing,to))<1.75;
+  }
+
+  _damageEnemy(e,damage,hit,push){
+    if(e.action==='dead'||!this.shielded(e))return super._damageEnemy(e,damage,hit,push);
+    this._emit('guard',{x:e.x,y:e.y,enemyId:e.id,damage:0,source:typeof hit==='string'?hit:hit.source,hp:e.hp});
+  }
+
+  pierce(m,at){
+    const w=this.wall,d=this.drum,live=w.men.filter(e=>e.hp>0);
+    if(m.captain.hp>0){
+      if(this.time>=d.beat){
+        d.beat=this.time+3.6;
+        this._emit('blast',{x:d.x,z:d.z,radius:2.4});
+      }
+      if(this.time>=w.shove&&(this.hero.height||0)<.6){
+        const e=live.find(e=>distance(point(e),at)<1.15&&this.shielded(e));
+        if(e){
+          w.shove=this.time+1.3;
+          this.hurtHero(8,{id:e.id,x:e.x,y:e.y});
+        }
+      }
+      m.hint='鼓手 '+(m.progress+1)+'/3　繞到盾陣背後';
+      return;
+    }
+    for(const e of live){
+      delete e.ai;
+      Object.assign(e,{wall:false,fixed:false,hp:Math.min(e.hp,9)});
+      this.stagger(e,3);
+    }
+    this.wards=[];
+    this.wall=this.drum=m.captain=null;
+    this.hero.hp=Math.min(this.hero.maxHp,this.hero.hp+12);
+    this.hero.energy=Math.min(100,this.hero.energy+25);
+    if(++m.progress===m.goal)return this.finishRoute();
+    this.message('鼓破陣散　下一面鼓在'+['','東側','門前'][m.progress]);
+    this.array(m);
+  }
+
+  _hurtHero(e){
+    const before=this.hero.hp,m=this.mission;
+    super._hurtHero(e);
+    if(m&&this.support==='hold'&&m.progress&&this.hero.hp<before){
+      m.progress=Math.max(0,m.progress-1.5);
+      this.message('令牌被打落　再舉起來');
+    }
+  }
+
+  raise(m,at){
+    // A blow that is knocked aside leaves its record behind, so read the pose instead.
+    const busy=['attack','heavy','special','airSlash','plunge'].includes(this.hero.action);
+    this.token=distance(at,m)<=m.radius&&!busy;
+    if(this.token)m.progress=Math.min(m.goal,m.progress+this.stepDt);
+    // The gate sends one more file before the order carries.
+    if(!m.relief&&m.progress>=m.goal/2){
+      m.relief=true;
+      const first=this.enemies.length;
+      this.squad({x:m.x+(m.done===1?-7:7),z:m.z-5},4+m.done);
+      this.company.push(...this.enemies.slice(first));
+    }
+    const count='散兵令 '+(m.done+1)+'/3　';
+    m.hint=count+(distance(at,m)>m.radius?'前往'+m.label.slice(0,2):busy?'出招中　令牌放下':'舉令 '+Math.floor(100*m.progress/m.goal)+'%');
+    if(m.progress<m.goal)return;
+    this.token=false;
+    this.enlist(this.company,1);
+    this._emit('blast',{x:m.x,z:m.z,radius:6});
+    this.hero.hp=Math.min(this.hero.maxHp,this.hero.hp+15);
+    this.hero.energy=Math.min(100,this.hero.energy+25);
+    if(++m.done===3)return this.finishRoute();
+    this.next(m);
+    this.message('守軍放下兵器　下一處'+stands[m.done][2]);
+  }
+
+  // Men who hear the order leave the fight. A few stay beside their captain's son.
+  enlist(men,stay){
+    const live=men.filter(e=>e.hp>0&&this.enemies.includes(e));
+    this.enemies=this.enemies.filter(e=>!live.includes(e));
+    for(const e of live.slice(0,Math.min(stay,4-this.allies.length))){
+      const p=point(e);
+      this.allies.push({x:p.x,z:p.z,y:this.world.floor(p.x,p.z),cast:this.time});
+    }
+    return live.length;
+  }
+
+  advanceOrders(at){
+    const m=this.mission;
+    if(!m)return;
+    if(m.kind==='opening'){
+      if(this.kills>=4||at.z<=m.z){
+        this.choosing=true;
+        this._emit('save',{});
+      }
+    }else if(this.support==='hunt')this.pierce(m,at);
+    else this.raise(m,at);
+  }
+
+  finishRoute(){
+    this.orderIndex=2;
+    this.currentOrder=null;
+    this.token=false;
+    this.allies.length=0;
+    this.hero.energy=100;
+    this.message(this.support==='hunt'?'三面鼓都破了　都尉的軍令沒人聽見':'守軍散了　都尉再下令　來的人會站到你這邊');
+    this._emit('save',{});
+  }
+
+  squad(center,count,post){
+    if(!this.mute)super.squad(center,count,post);
+  }
+
+  curse(boss,at){
+    const cast=boss.cast,first=this.enemies.length;
+    this.mute=this.support==='hunt';
+    super.curse(boss,at);
+    this.mute=false;
+    if(this.support==='hold'&&this.enemies.length>first&&this.enlist(this.enemies.slice(first),2))
+      this.message('散兵令已到　援兵站到你身邊');
+    if(this.support==='hunt'&&boss.cast!==cast){
+      this.stagger(boss,1.7);
+      this.message('鼓聲不響　都尉軍令落空');
+    }
+  }
+}
+
 class StorySiege extends Siege {
   deploy(){
     super.deploy();
@@ -811,7 +1025,7 @@ class StorySiege extends Siege {
 
 export function startChapter(chapter,world,save,small){
   const area=chapter.region;
-  const Stage={market:MarketBattle,zhuque:AvenueBattle,pingkang:CourtBattle,qujiang:LakeBattle}[chapter.id]||StoryBattle;
+  const Stage={market:MarketBattle,zhuque:AvenueBattle,pingkang:CourtBattle,qujiang:LakeBattle,daming:PalaceBattle}[chapter.id]||StoryBattle;
   const battle=area.defense?new StorySiege(world,save,small,chapter):new Stage(area,world,save,small,chapter);
   battle.chapter=chapter;
   if(!area.defense){
@@ -830,7 +1044,7 @@ export function startChapter(chapter,world,save,small){
 
 export function restore(b,c){
   if(!c||c.id!==b.chapter.id)return;
-  if(['market','pingkang','qujiang'].includes(b.chapter.id)){
+  if(['market','pingkang','qujiang','daming'].includes(b.chapter.id)){
     b.prepare(c.index,c.index?c.support:null,c.strings);
     b.choosing=!!c.choosing&&!c.index;
     return;
@@ -882,7 +1096,7 @@ export function completeChapter(battle){
 // a field report. Deliver both lines even when two flags fall in one strike.
 export function fieldReport(battle){
   const beat=battle.area.defense?1+Number(battle.waveIndex>=3)+Number(battle.waveIndex===battle.waveCount):
-    battle.boss?4:['market','qujiang'].includes(battle.chapter.id)?1+battle.orderIndex:battle.chapter.id==='pingkang'?1+Math.min(2,battle.orderIndex):1+battle.posts.filter(f=>f.taken).length;
+    battle.boss?4:['market','qujiang','daming'].includes(battle.chapter.id)?1+battle.orderIndex:battle.chapter.id==='pingkang'?1+Math.min(2,battle.orderIndex):1+battle.posts.filter(f=>f.taken).length;
   if(beat<=battle.speech||battle.state!=='play')return null;
   return battle.chapter.voices[battle.speech++];
 }
