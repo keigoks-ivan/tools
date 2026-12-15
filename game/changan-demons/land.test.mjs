@@ -128,3 +128,28 @@ test('new travellers walk in from the bridge and cannot skip the Chang’an appr
   const old=journey({visited:['changan','luoyang']});
   assert.equal(relocate(old,'luoyang'),true);
 });
+
+test('atlas previews follow the same roads as walking without changing the tracked city',()=>{
+  const save=readSave();
+  save.trip=journey({target:'luoyang',pos:along(tracks[0],.32)});
+  const p=start(save.trip),goal=gate('dunhuang');
+  const {path,remaining}=guide(p,goal,true);
+  assert.deepEqual(path,[p,gate('changan'),gate('liangzhou'),goal]);
+  const html=travelScreen(save,'dunhuang');
+  assert.ok(html.includes(Math.ceil(remaining)+' 步'));
+  assert.match(html,/此處 › 長安 › 涼州 › 敦煌/);
+  assert.match(html,/追蹤中 · 洛陽/);
+  assert.doesNotMatch(html,/data-jump="dunhuang"/);
+  assert.equal(save.trip.target,'luoyang');
+  assert.match(travelScreen(save),/data-track="luoyang"/);
+});
+
+test('all atlas routes end at the requested gate with matching travel distances',()=>{
+  for(const from of towns)for(const to of towns){
+    const {path,remaining}=guide(from,to,true);
+    assert.equal(path[0],from);
+    assert.equal(path.at(-1),to);
+    const length=path.slice(1).reduce((sum,p,i)=>sum+dist(p,path[i]),0);
+    assert.ok(Math.abs(length-remaining)<.001);
+  }
+});

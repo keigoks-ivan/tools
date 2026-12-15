@@ -2,7 +2,7 @@ import { commander, readiness, requiredHero } from './deployment.js';
 import { chronicle } from './chronicle.js';
 import { profile, stats, costs, required } from './growth.js';
 import { cities, relocate, peace, openingTrip } from './journey.js';
-import { travelScreen, encounterScreen } from './travel-screen.js';
+import { travelScreen, bindAtlas, encounterScreen } from './travel-screen.js';
 import { record, loadRecord, records, checkpoint, hasProgress, resumeProfile } from './records.js';
 import { Ambush, roadside } from './ambush.js';
 import { Liangzhou, liang, caravan } from './liangzhou.js';
@@ -43,7 +43,7 @@ let renderer,team,fx,a,mode='cover',yaw=0,pitch=.31,last=0,freeze=0,shake=0,cloc
 let flyover=0,show;
 let pending,toastEnd=0,titleEnd=0,ending=0,queuedHero;
 const playing=()=>mode==='play'&&!show?.active;
-let status='',selection;
+let status='';
 function persist(){
   if(!a&&!inWorld&&!hasProgress(save))return;
   checkpoint(a);
@@ -352,6 +352,15 @@ function leaveBattle(){
   audio.setPaused(false);titleTheme();
 }
 const sections={atlas:'輿圖',volumes:'任務',heroes:'武將',gear:'行裝',skills:'技能',book:'異聞錄',system:'系統'};
+const emblems={
+  atlas:'M2 6l7-3 6 3 7-3v15l-7 3-6-3-7 3ZM9 3v15M15 6v15',
+  volumes:'M5 22V2m0 3c6-6 9 4 16-1l-3 5 3 5c-7 5-10-5-16 1',
+  heroes:'M4 21v-2l6-4v-2L7 9l1-5 4-2 4 2 1 5-3 4v2l6 4v2ZM7 7h10',
+  gear:'M3 9h18v11H3ZM2 5h20v4H2Zm8 4v4h4V9M8 5V3h8v2',
+  skills:'M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3ZM5 5l2 2m12-2-2 2m2 12-2-2M5 19l2-2',
+  book:'M2 4q6-1 10 2 4-3 10-2v15q-6-1-10 2-4-3-10-2ZM12 6v15M5 8l4 1m6 0 4-1',
+  system:'M2 6h4m4 0h12M2 12h12m4 0h4M2 18h4m4 0h12M6 4h4v4H6ZM14 10h4v4h-4ZM6 16h4v4H6Z'
+};
 $('tabs').onclick=e=>{
   const id=e.target.closest('button')?.dataset.tab;
   if(id)menu(id);
@@ -384,7 +393,7 @@ function menu(tab,index=0,full=false){
   const tabs=$('tabs');
   tabs.hidden=!(a||inWorld)||['briefing','clear','dead','encounter','journey'].includes(tab);
   const current=({places:'atlas',help:'system',records:'system',sound:'system',city:'volumes',garrison:'volumes',east:'volumes',hexi:'volumes',north:'volumes',station:'volumes'})[tab]||tab;
-  tabs.innerHTML=Object.entries(sections).map(([id,name])=>'<button data-tab="'+(id==='atlas'&&a?'places':id)+'" aria-pressed="'+(id===current)+'">'+name+'</button>').join('');
+  tabs.innerHTML=Object.entries(sections).map(([id,name])=>'<button data-tab="'+(id==='atlas'&&a?'places':id)+'" aria-pressed="'+(id===current)+'"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+emblems[id]+'"/></svg>'+name+'</button>').join('');
   const content=$('content');
   const heading=$('heading');
   const button=(text,key)=>'<button data-link="'+key+'">'+text+'</button>';
@@ -393,7 +402,8 @@ function menu(tab,index=0,full=false){
     content.innerHTML='<p>離開會結束本場戰鬥，保留已得經驗與戰役檢查點。</p><div class="choices">'+button('繼續戰鬥','close')+button('離開戰場','retreat')+'</div>';
   }else if(tab==='atlas'){
     heading.textContent='大唐輿圖';
-    content.innerHTML=travelScreen(save,selection);
+    content.innerHTML=travelScreen(save);
+    bindAtlas(content,save,()=>audio.ui());
   }else if(tab==='encounter'){
     heading.textContent='驛路遇妖';
     content.innerHTML=encounterScreen(save.trip);
@@ -561,13 +571,11 @@ $('content').onclick=e=>{
   if(b.hasAttribute('data-accept'))return acceptHero();
   const {hero,travel,link,dye}=b.dataset;
   const {brief,march,aid,film,layer}=b.dataset;
-  const {city,trip,write,read,jump,track}=b.dataset;
-  if(save.trip.seal&&(city||jump||track)&&(city||jump||track)!=='changan')return;
-  if(city){selection=city;audio.ui();return menu('atlas')}
+  const {trip,write,read,jump,track}=b.dataset;
+  if(save.trip.seal&&(jump||track)&&(jump||track)!=='changan')return;
   if(jump||track){
     if(jump&&!relocate(save.trip,jump))return;
     save.trip.target=track||null;
-    selection=undefined;
     persist();audio.ui();return menu('journey');
   }
   if(trip!==undefined){
@@ -587,7 +595,7 @@ $('content').onclick=e=>{
     try{storage.setItem(saveKey,JSON.stringify(data.save))}
     catch{status='讀檔失敗，目前進度未變。';return menu('records')}
     if(a)leaveBattle();
-    inWorld=false;selection=undefined;queuedHero=null;
+    inWorld=false;queuedHero=null;
     $('cover').hidden=false;$('touch').prepend($('stick'));
     // The cached landscape and its party keep a reference to this trip.
     Object.assign(save.trip,data.save.trip);
@@ -745,8 +753,7 @@ function event(e){
   if(e.type==='chime')audio.play('pickup_crystal');
   team.event(e,a);fx.event(e,a);audio.onEvent(e);
   if(e.type==='cleared'){
-    if(a.area.capital)selection=undefined;
-    if(a.chapter){completeChapter(a);selection=undefined;persist()}
+    if(a.chapter){completeChapter(a);persist()}
     audio.playMusic('victory');
   }
   if(e.type==='dead'||e.type==='breached')audio.playMusic('defeat');

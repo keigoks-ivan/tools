@@ -137,7 +137,12 @@ function distancesTo(goal){
   return cost;
 }
 const routeCosts=new Map(towns.map(c=>[c,distancesTo(c)]));
-export function guide(p,goal){
+function nextGate(town,cost){
+  const r=tracks.find(r=>r.start===town&&cost.get(r.end)+r.d<=cost.get(town)+.001||
+    r.end===town&&cost.get(r.start)+r.d<=cost.get(town)+.001);
+  return r.start===town?r.end:r.start;
+}
+export function guide(p,goal,trace=false){
   if(!goal)return null;
   const cost=routeCosts.get(goal);
   let nearest=Infinity,at,road;
@@ -151,9 +156,15 @@ export function guide(p,goal){
   const town=forward?b:a;
   let via=town;
   if(town!==goal&&dist(town,p)<1.1){
-    const r=tracks.find(r=>r.start===town&&cost.get(r.end)+r.d<=cost.get(town)+.001||
-      r.end===town&&cost.get(r.start)+r.d<=cost.get(town)+.001);
-    via=r.start===town?r.end:r.start;
+    via=nextGate(town,cost);
   }else if(nearest>1)via=along(road,clamp(at+(forward?1:-1)*min(nearest,3)/d));
-  return {via,remaining:nearest+abs(at-(forward?1:0))*d+cost.get(town)};
+  const result={via,remaining:nearest+abs(at-(forward?1:0))*d+cost.get(town)};
+  if(trace){
+    const path=[p];
+    if(nearest>1&&via!==town&&!via.id)path.push(via);
+    for(let node=town;node!==goal;node=nextGate(node,cost))path.push(node);
+    path.push(goal);
+    result.path=path;
+  }
+  return result;
 }
