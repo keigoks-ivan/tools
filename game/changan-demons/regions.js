@@ -1,5 +1,6 @@
 import { journey } from './journey.js';
 import { restoreXP } from './growth.js';
+import { readForms } from './forms.js';
 
 // Points are in the original city models' local metres. No mission order is imposed.
 export const regions = [
@@ -44,7 +45,7 @@ export function readSave(storage){
     return {...base,picks:picks.every(p=>['hold','hunt'].includes(p))?picks:[],saved:count>1?saved:0};
   }
   return {hexi:acts(raw?.hexi,5,8),north:acts(raw?.north,4,8),started:raw?.started===true,onRoad:raw?.onRoad===true,east:acts(raw?.east,2),checkpoint,trip:journey(raw?.trip),follow:raw?.follow!==false,wide:raw?.wide!==false,hero:['violet','azure','amber','jade'].includes(raw?.hero)?raw.hero:'violet',
-    xpVersion:2,
+    xpVersion:2,forms:readForms(raw?.forms),
     xp:Object.fromEntries(['violet','azure','amber','jade'].map(k=>[k,restoreXP(raw?.xp?.[k],raw?.xpVersion)])),
     outfits:Object.fromEntries(['violet','azure','amber','jade'].map(k=>[k,[1,2,3].includes(raw?.outfits?.[k])?raw.outfits[k]:0])),
     place:valid(raw?.place)?raw.place:regions[0].id, cleared:list(raw?.cleared), relics:list(raw?.relics),

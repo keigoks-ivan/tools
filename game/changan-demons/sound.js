@@ -42,7 +42,7 @@ const near=(scene,x,y)=>{
 
 // A frame's worth of events becomes a handful of layered cues.
 export function arrange(events,scene={},roles=new Map(),rand=random){
-  const cues=[];let duck=null,hits=0,kills=0,strong=false,arrows=0,x=0,y=0,props=0;
+  const cues=[];let duck=null,hits=0,kills=0,strong=false,arrows=0,burning=0,x=0,y=0,props=0;
   const add=(id,gain=1,delay=0,rate=1,at)=>cues.push({id,gain:gain*(at?at.gain:1),delay,rate,pan:at?at.pan:0});
   const metres=e=>near(scene,640+e.x*60,500+e.z*60),px=e=>near(scene,e.x,e.y);
   const bow=scene.hero?.character==='jade'||scene.bow;
@@ -111,6 +111,25 @@ export function arrange(events,scene={},roles=new Map(),rand=random){
         break;
       case 'wave':case 'segment':add('horn',.6);add('charge',.75,.3);break;
       case 'aid':add('bell',.6);break;
+      // Forms: each has its own voice, so a player can tell which one answered.
+      case 'form':{
+        const at=metres(e);
+        switch(e.form){
+          case 'echo':add('swing_heavy',.7,0,1.15,at);add('bell',.4,0,1.5,at);break;
+          case 'moonReady':add('bell',.7,0,1.35);break;
+          case 'moon':add('taiko',.9);add('bell',.6,.03,.9);duck||={level:.7,hold:.2,release:.5};break;
+          case 'rebound':add('gong',.6,0,1.2);add('boom',.8);add('clash',.7);break;
+          case 'rift':add('stone',.6,0,1,at);add('boom',.45,0,1.1,at);break;
+          case 'bind':if(e.hits){add('bell',.7,0,.8);add('gong',.5,.03,1.3)}break;
+          case 'bastionSet':add('gong',.4,0,1.4);break;
+          case 'bastion':if(e.hits)add('thump',.6,0,.8,at);break;
+          case 'wildfire':case 'ember':burning++;if(burning<3){add('fire',.6,.05*burning,1.1,at);add('boom',.35,.05*burning,1.2,at)}break;
+          case 'flock':add('arrow',.6,0,.9,at);add('thump',.5,.03,1,at);break;
+          case 'decoySet':add('wood',.5,0,1.2,at);break;
+          case 'decoy':add('boom',.7,0,1.1,at);add('wood',.6,.02,.9,at);break;
+        }
+        break;
+      }
       case 'chime':add('bell',.95);break;
       case 'drumbeat':add(e.soft?'drum':'taiko',e.soft?.55:1);break;
       case 'level':add('pluck',.8,0,1);add('pluck',.8,.1,1.335);add('pluck',.9,.2,2);add('bell',.5,.3);break;

@@ -1,0 +1,35 @@
+/* Three cards before a battle, and the chips that show them at work. */
+.forms{position:relative;margin:.9em 0 1em;--tint:#e8c38a}
+.forms h4{display:flex;align-items:baseline;gap:.9em;margin:0 0 .5em;font:400 1.22em Brush,"Kaiti TC",serif;letter-spacing:.1em;color:#fff0cc}
+.forms h4 small{font:400 13px/1.4 system-ui,"PingFang TC",sans-serif;letter-spacing:.04em;color:#d8c39b}
+.forms>div{display:grid;grid-template-columns:repeat(3,1fr);gap:.7em}
+.forms button{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:.15em .65em;margin:0;padding:.62em .8em;text-align:left;white-space:normal;
+  color:#cfc3ac;background:linear-gradient(120deg,#101a24d9,#0b1119d9);border:1px solid #8d7a5566;border-radius:2px;box-shadow:none;opacity:.82;transition:border-color .15s,opacity .15s}
+.forms button i{grid-row:1/3;display:grid;place-items:center;width:2em;height:2em;border-radius:50%;border:1px solid #a8926a;font:normal 1.05em Brush,serif;color:#e4d1a8;background:#0a1017}
+.forms button b{font:400 1.28em/1.2 Brush,"Kaiti TC",serif;letter-spacing:.1em;color:#f4e4c1}
+.forms button span{font-size:13.5px;line-height:1.5;letter-spacing:.01em}
+.forms button:hover,.forms button:focus-visible{opacity:1;border-color:#e0bd7d}
+.forms button[aria-pressed=true]{opacity:1;color:#f6ead1;border-color:var(--tint);background:linear-gradient(120deg,color-mix(in srgb,var(--tint) 34%,#0c121b),#0c121be6);box-shadow:inset 3px 0 var(--tint),0 0 16px color-mix(in srgb,var(--tint) 30%,transparent)}
+.forms button[aria-pressed=true] i{color:#fff;border-color:var(--tint);background:color-mix(in srgb,var(--tint) 46%,#0a1017)}
+.orders{grid-template-rows:1fr auto auto}
+.orders .forms{max-width:min(66vw,62em);margin:0 0 1.8vh}
+#arts{display:flex;gap:6px;margin-top:6px}
+#arts span{position:relative;overflow:hidden;padding:2px 9px 3px;border:1px solid #ffffff3d;background:#0b0f18b0;font-size:13px;line-height:1.4;color:#d9cfbb}
+#arts i{position:absolute;inset:0;background:var(--tint);opacity:.34;transform-origin:left;transform:scaleX(0)}
+#arts b{position:relative;font-weight:600;letter-spacing:.08em}
+#arts .ready{color:#fff;border-color:var(--tint)}
+@media(max-height:520px){
+  .forms h4{font-size:15px;margin-bottom:.25em}
+  .forms h4 small,.forms button span{font-size:11.5px;line-height:1.35}
+  .forms button{padding:.3em .55em;gap:0 .5em}.forms button i{width:1.7em;height:1.7em;font-size:13px}.forms button b{font-size:15px}
+  .orders .forms{max-width:none;margin-bottom:1.2vh}
+  #arts{margin-top:3px}#arts span{font-size:11px;padding:0 6px 1px}
+}
+@media(max-aspect-ratio:3/4){
+  .forms>div{grid-template-columns:1fr;gap:.35em}
+  .forms button{padding:.4em .65em}
+  .orders .forms{max-width:none}
+  .orders .era,.orders .edict p{padding-right:19vw}
+  #arts span{font-size:11px;padding:0 6px 1px}
+  #hud:not(.defending) nav{top:17.6%}
+}

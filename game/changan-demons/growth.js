@@ -83,8 +83,9 @@ export function earn(battle,amount){
   const next=battle.heroProfile=profile(save,old.id);
   hero.hp+=next.maxHp-hero.maxHp;
   hero.maxHp=next.maxHp;
+  const form=battle.mastery?.refit();
   const skill=next.arts.find(a=>a.level>old.level&&a.unlocked);
-  battle._emit('level',{text:next.name+'　Lv.'+next.level+(skill?'　習得'+skill.name+'　攻×'+skill.lights+' 接重':'　生命・攻擊・防禦提升')});
+  battle._emit('level',{text:next.name+'　Lv.'+next.level+(skill?'　習得'+skill.name+'　攻×'+skill.lights+' 接重':form?'':'　生命・攻擊・防禦提升')+(form?'　可再帶一種心法「'+form.name+'」':'')});
 }
 
 // Story battles fix the hero, so a first victory also teaches the three who waited.

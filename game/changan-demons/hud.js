@@ -57,6 +57,18 @@ export function display($){
     }else if(!a.road&&!a.area.rush&&!a.started&&a.posts.every(f=>f.taken))dot(a.throne,'#ef84ff',16,'王');
     c.restore();c.fillStyle='#fff5c9';c.beginPath();c.moveTo(160,145);c.lineTo(171,174);c.lineTo(160,168);c.lineTo(149,174);c.fill();
   }
+  let worn='';
+  const refit=()=>{worn=''};
+  // One chip per form. It fills as the next strike comes near.
+  function formsRow(a){
+    const box=$('arts'),list=a.mastery?.list||[],key=a.heroProfile.id+list.map(f=>f.id);
+    if(worn!==key){worn=key;box.innerHTML=list.map(f=>'<span title="'+f.line+'"><i></i><b>'+f.name+'</b></span>').join('')}
+    list.forEach((f,i)=>{
+      const v=Math.max(0,Math.min(1,a.mastery.status(f))),el=box.children[i];
+      el.firstElementChild.style.transform='scaleX('+v.toFixed(2)+')';
+      el.classList.toggle('ready',v===1);
+    });
+  }
   const set=(id,v)=>{if($(id).textContent!==String(v))$(id).textContent=v};
   function update(a,p,yaw){
     const h=a.hero,boss=a.secret||a.boss;
@@ -73,6 +85,7 @@ export function display($){
     $('energy').style.transform='scaleX('+h.energy/100+')';
     $('experience').style.transform='scaleX('+(a.heroProfile.need?a.heroProfile.exp/a.heroProfile.need:1)+')';
     set('skill',a.heroProfile.special+'　'+(h.energy>=100?'絕技就緒':Math.floor(h.energy)+'%'));
+    formsRow(a);
     set('area',(a.chapter?'第'+a.chapter.number+'戰　':'')+a.area.name);
     const defense=!!a.area.defense;
     $('gate').hidden=!defense;
@@ -118,5 +131,5 @@ export function display($){
     }else set('target','');
     radar(a,p,yaw);
   }
-  return {update,portrait};
+  return {update,portrait,refit};
 }

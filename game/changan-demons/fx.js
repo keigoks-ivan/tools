@@ -7,6 +7,7 @@ import { arts } from './arts.js';
 import { luoArt } from './luo-art.js';
 import { jinArt } from './jin-art.js';
 import { liangArt } from './liang-art.js';
+import { formArt } from './forms-art.js';
 
 function cloth(label,blue=false){
   const canvas=document.createElement('canvas');
@@ -225,9 +226,12 @@ export function effects(small){
     m.material.blending=T.AdditiveBlending;
     effects.push({m,r,t:0,life});
   }
+  const masterwork=formArt(small,seal,techniques.brush,burst,wave);
+  root.add(masterwork.root);
   function event(e,a){
     if(e.type==='blast'){wave(e.x,a.world.floor(e.x,e.z)+.14,e.z,e.radius,a.area.color,.45);burst(e.x,1,e.z,32);return}
     if(e.type==='aid'){burst(e.target.x,e.target.y+.9,e.target.z,14);return}
+    if(e.type==='form'){masterwork.event(e,a);return}
     techniques.event(e,a);
   }
   function update(a,dt,p,yaw){
@@ -394,6 +398,7 @@ export function effects(small){
     }
     contact.instanceMatrix.needsUpdate=true;
     for(const part of props)part.update(a,t,w,warn,dt,yaw);
+    masterwork.update(a,t,w,warn,yaw);
     for(let i=count;i<warnings.length;i++)warnings[i].visible=false;
     for(let i=effects.length-1;i>=0;i--){
       const f=effects[i],v=(f.t+=dt)/f.life,m=f.m;

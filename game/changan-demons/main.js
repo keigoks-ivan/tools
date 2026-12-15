@@ -13,6 +13,7 @@ import { Luoyang, capital, mandate } from './luoyang.js';
 import { chapters, restore, startChapter, completeChapter, fieldReport, reinforcements } from './campaign.js';
 import { prologue } from './prologue.js?v=2';
 import { briefing, debrief } from './briefing.js';
+import { choose, formPicker } from './forms.js';
 import { bestiary } from './bestiary.js';
 import * as T from 'three';
 import { score } from './score/tracks.js?v=7';
@@ -205,11 +206,11 @@ const spell=n=>n<11?numerals[n]:n<20?'十'+numerals[n-10]:numerals[Math.floor(n/
 function weigh(events){
   let hits=0,kills=0,heavy=false;
   for(const e of events){
-    if(e.type==='hit'){hits++;heavy||=e.source!=='attack'}
+    if(e.type==='hit'&&e.source!=='art'){hits++;heavy||=e.source!=='attack'}
     if(e.type==='kill')kills++;
   }
-  if(!hits)return;
-  freeze=Math.max(freeze,Math.min(heavy?.12:.07,.03+kills*.006+hits*.002));
+  if(!hits&&!kills)return;
+  if(hits)freeze=Math.max(freeze,Math.min(heavy?.12:.07,.03+kills*.006+hits*.002));
   shake=Math.max(shake,reduced.matches?.03:Math.min(heavy?.26:.1,.035+kills*.013+hits*.004));
   if(!reduced.matches)punch=Math.max(punch,Math.min(1.05,kills*.085));
   if(!kills)return;
@@ -465,6 +466,7 @@ function menu(tab,index=0,full=false){
     content.innerHTML='<p>城外烽煙再起，千軍已至丹鳳門。守到最後，迎戰萬軍妖帥。</p>'+
       '<p class="note">只在達標時給當前武將經驗。'+honours.map(m=>m.title+' +'+m.xp).join('　')+
       (save.rushTime?'　首勝獎勵已領取':'　首次通關再加 '+firstBonus)+'</p>'+
+      formPicker(save,save.hero,profile(save).level)+
       '<button class="defense" data-travel="thousand"><b>千人斬</b><span>擊破一千'+
       (save.rushTime?'　最快 '+elapsed(save.rushTime):'')+'　↗</span></button>';
   }else if(tab==='station'){
@@ -522,7 +524,7 @@ function menu(tab,index=0,full=false){
   }else if(tab==='gear'||tab==='skills'){
     const chosen=activeHero(),p=profile(save,chosen);
     heading.textContent=p.name+'　／　'+sections[tab];
-    content.innerHTML='<p>'+p.weapon+'　・　'+p.special+'</p><p class="note">'+stats(p)+'</p>'+
+    content.innerHTML='<p>'+p.weapon+'　・　'+p.special+'</p><p class="note">'+stats(p)+'</p>'+(tab==='skills'?formPicker(save,chosen,p.level):'')+
       (tab==='skills'?promotionTable(p)+'<p class="note">一般戰役每場前 40 斬給全額經驗，41 至 100 斬減半，之後為四分之一。頭目不受斬數影響。自由出戰高出戰場 4 級或 8 級時，擊破經驗再降至一半或四分之一。長安以 Lv.6 計。</p>':'')+
       (tab==='skills'?p.arts.map(m=>'<p class="'+(m.unlocked?'learned':'note')+'">Lv.'+m.level+'　'+m.name+'　／　攻 × '+m.lights+' 接重　'+(m.unlocked?'已習得':'未解鎖')+'</p>').join(''):
         '<div class="choices">'+styles.map((s,i)=>{
@@ -598,9 +600,9 @@ function menu(tab,index=0,full=false){
 }
 // The victory page shows the hero, the verdict and the way on. The rest folds away.
 function crown(content){
-  const story=content.querySelector('p'),ahead=content.querySelector('.ahead'),gain=content.querySelector('.gain'),choices=content.querySelector('.choices');
+  const story=content.querySelector('p'),ahead=content.querySelector('.ahead'),gain=content.querySelectorAll('.gain'),choices=content.querySelector('.choices');
   story.classList.add('afterword');
-  const keep=[story,ahead,gain,choices].filter(Boolean);
+  const keep=[story,ahead,...gain,choices].filter(Boolean);
   const more=document.createElement('details');
   more.className='more';more.innerHTML='<summary>換武將重戰、存檔、戰場對話</summary>';
   const extra=document.createElement('div');extra.className='choices';
@@ -633,11 +635,26 @@ $('content').onchange=e=>{
     info.innerHTML=readiness(save,city,select.value);
   }
   preview?.show?.select(select.value);
+  refitted(select.value);
   audio.ui();
 };
+// Redraw only the cards, so a page around them keeps its place.
+function refitted(id){
+  const box=$('content').querySelector('[data-forms]');
+  if(box)box.outerHTML=formPicker(save,id,profile(save,id).level);
+}
 $('content').onclick=e=>{
   const b=e.target.closest('button');
   if(!b)return;
+  if(b.dataset.form){
+    const id=b.closest('[data-forms]').dataset.forms;
+    if(choose(save,id,b.dataset.form,profile(save,id).level)){
+      refitted(id);persist();audio.ui();
+      $('content').querySelector('[data-form="'+b.dataset.form+'"]').focus();
+      if(a?.state==='play'&&a.heroProfile.id===id){a.mastery.refit();hud.refit()}
+    }
+    return;
+  }
   if(b.dataset.pick){pick(b.dataset.pick);audio.ui();return}
   if(b.hasAttribute('data-accept'))return acceptHero();
   const {hero,travel,link,dye}=b.dataset;
@@ -855,7 +872,7 @@ function event(e){
     $('cutin').lastElementChild.textContent=a.heroProfile.special;
     $('cutin').hidden=false;cutEnd=clock+.95;freeze=Math.max(freeze,.1)}
   if(e.type==='hitstop'||e.type==='musouFreeze')freeze=Math.max(freeze,e.real||e.duration);
-  if(e.type==='hit'||e.type==='hurt'||e.type==='musouFinish')shake=Math.max(shake,e.type==='hit'?.042:.14);
+  if(e.type==='hit'&&e.source!=='art'||e.type==='hurt'||e.type==='musouFinish')shake=Math.max(shake,e.type==='hit'?.042:.14);
   if(e.type==='slash'&&e.name)toast(e.name,.7);
   if(e.type==='dead'||e.type==='breached'||e.type==='cleared')ending=clock+1.05;
 }

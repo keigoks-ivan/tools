@@ -197,6 +197,10 @@ export function lanterns(s,id){
           transformed.z+=tail*(.28*sin(k)+.13*cos(k*1.8));
           transformed.x+=tail*(.17+.087*cos(k));
           transformed.y+=tail*(.02+.02*sin(k));`);
+        shader.fragmentShader=shader.fragmentShader.replace('#include <clipping_planes_fragment>',`
+          #include <clipping_planes_fragment>
+          float near=smoothstep(2.6,5.2,vViewPosition.z);
+          if(near<fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))))discard;`);
       };
       instances(s.root,new T.PlaneGeometry(1,1,5,10),silk,banners,false,true);
     }

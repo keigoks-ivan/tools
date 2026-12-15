@@ -56,7 +56,7 @@ export function surround(b,waiting,dt){
 
 // Metres per second, outward and up.
 const throwOf={attack:[2.4,2.3],heavy:[6.6,6.4],special:[4.2,5.2],finish:[11,8.2],assault:[12.5,8.8]};
-export function toss(b,e,kind){
+export function toss(b,e,kind,from){
   if(e.prop||e.fixed||e.ai==='external'&&e.hp>0)return;
   const dead=!e.hp,big=officer(e);
   let [out,up]=throwOf[kind];
@@ -66,7 +66,8 @@ export function toss(b,e,kind){
     else if(kind==='attack'){up=0;out=1.5}
   }else if(big){out*=.75;up*=.85}
   const v=.78+b._rand()*.5,spread=(b._rand()-.5)*.7;
-  const a=atan2(e.y-b.hero.y,e.x-b.hero.x)+spread;
+  const ox=from?640+from.x*60:b.hero.x,oy=from?500+from.z*60:b.hero.y;
+  const a=atan2(e.y-oy,e.x-ox)+spread;
   const body={vx:cos(a)*out*v,vz:sin(a)*out*v,vy:up*v};
   if(dead){b._emit('toss',{enemyId:e.id,x:e.x,y:e.y,ground:e.ground||0,lift:e.lift||0,dead,role:e.role,facing:e.facing,...body});return}
   e.shove={vx:body.vx,vz:body.vz};

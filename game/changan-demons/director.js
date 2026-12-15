@@ -3,6 +3,7 @@ import { streets } from './streets.js';
 import { Arena } from '../2d/combat.js?v=20261002j';
 import { profile as trained, earn } from './growth.js';
 import { regions } from './regions.js';
+import { Mastery } from './mastery.js';
 import { separate, surround, toss, flight, strain, chipOf, recoverStance, exposed, assault, daunt } from './melee.js';
 
 export const X=x=>(x-640)/60, Z=y=>(y-500)/60;
@@ -43,6 +44,7 @@ export class Battle extends Arena {
     this.riposte=null;
     this.nextRiposte=0;
     this.started=false;
+    this.mastery=new Mastery(this);
     const origin=this.near(...region.start);
     moveTo(this.hero,origin);
     this.hero.ground=world.floor(origin.x,origin.z);
@@ -78,6 +80,7 @@ export class Battle extends Arena {
     this.inputBuffer=null;
     this.heroProfile=profile;
     this.save.hero=profile.id;
+    this.mastery.refit();
     return true;
   }
 
@@ -202,7 +205,7 @@ export class Battle extends Arena {
   _hurtHero(e){
     if(e.x!==undefined&&!this.clear(e,this.hero))return;
     const damage=e.damage??(e.role==='boss'?18:e.role==='elite'?12:e.role==='runner'?7:9);
-    super._hurtHero({...e,damage:Math.max(1,Math.round(damage*(1-this.heroProfile.defense/100)))});
+    super._hurtHero({...e,damage:Math.max(1,Math.round(damage*(1-this.heroProfile.defense/100)*this.mastery.guard))});
   }
 
   // A single commander can read two consecutive light hits. Commit to the
@@ -243,6 +246,17 @@ export class Battle extends Arena {
     }
   }
 
+  _startDodge(x,y){
+    const from=point(this.hero);
+    super._startDodge(x,y);
+    if(this.hero.action==='dodge')this.mastery.dodge(from);
+  }
+
+  _startAttack(kind,branch){
+    super._startAttack(kind,branch);
+    this.mastery.attack(this.attack);
+  }
+
   _fireArrows(attack,damage,source,index){
     // Preserve which input released a finisher even if another move is
     // active when the projectile lands.
@@ -263,7 +277,8 @@ export class Battle extends Arena {
     if(e.action==='dead'||!this.clear(e,this.hero))return;
     const move=typeof hit==='string'?this.attack:hit;
     let source=typeof hit==='string'?hit:hit.source;
-    if(e.role==='elite'||e.role==='boss'){
+    const art=source==='art';
+    if(!art&&(e.role==='elite'||e.role==='boss')){
       // The last hit of a held light chain also carries the engine's heavy
       // damage tag. A deliberate heavy branch or dodge counter breaks stance.
       const automatic=source==='heavy'&&move?.kind==='attack'&&move.finisher;
@@ -287,15 +302,18 @@ export class Battle extends Arena {
     const bonus=this.heroProfile.attack/100+(this.support==='hunt'?.15:0)+.04*this.save.relics.length+(this.mounted?.18:0);
     // A first visit also fixes the hero, so the level penalty stops at three.
     const gap=Math.min(this.fixedHero?3:60,Math.max(0,(this.area.rank||1)-this.heroProfile.level));
-    let power=Math.ceil(damage*bonus/(1+gap*(e.role==='boss'?.16:.06)));
+    let power=Math.ceil(damage*this.mastery.power(e)*bonus/(1+gap*(e.role==='boss'?.16:.06)));
     if(move?.assault===e)power=Math.max(power,Math.ceil(e.maxHp*(e.role==='boss'?.16:.45)));
+    this.quiet=art;
     super._damageEnemy(e,e.hpFloor?Math.min(power,before-e.hpFloor):power,source,push);
+    this.quiet=false;
     if(e.hp<before){
       if(e.hp===0&&!e.prop)this.rewardKill(e.role);
       this.streak=this.time-this.lastHit>2.3?1:this.streak+1;
       this.lastHit=this.time;
       if(!e.hp&&!e.prop)this.falls.push(this.time);
-      if(!e.hp||e.action==='hit')toss(this,e,move?.assault?'assault':finish?'finish':source);
+      if(!e.hp||e.action==='hit')toss(this,e,art?hit.lift:move?.assault?'assault':finish?'finish':source,art?hit.from:null);
+      if(!art)this.mastery.struck(e,source,!e.hp,move);
       if(move?.assault!==e)strain(this,e,chipOf(source,finish));
     }
   }
@@ -329,7 +347,7 @@ export class Battle extends Arena {
         if(d<840)waiting.push({e,x:e.x,y:e.y,d});
       }
     }
-    super._advanceEnemies(dt);
+    this.mastery.lure(dt,()=>super._advanceEnemies(dt));
     surround(this,waiting,dt);
     for(const [i,[e,here]] of flank.entries()){
       if(e.engaged||e.action!=='chase')continue;
@@ -361,6 +379,8 @@ export class Battle extends Arena {
 
   // A crowd struck at once produces far more events than the arena's own cap.
   _emit(type,values={}){
+    // Forms strike often. Only the weapon may stop the clock.
+    if(this.quiet&&type==='hitstop')return;
     if(this.events.length===1400)this.events.shift();
     this.events.push({type,...values});
   }
@@ -489,6 +509,7 @@ export class Battle extends Arena {
     }
     if(this.state!=='play')return;
     this.resolveRiposte(at);
+    this.mastery.step();
     if(this.state==='play')this.encounter(at);
   }
 

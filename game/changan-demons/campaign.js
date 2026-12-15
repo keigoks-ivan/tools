@@ -526,6 +526,7 @@ class CourtBattle extends DecisionBattle {
   // A wide swing can catch two of them. The true body then takes precedence.
   _damageEnemy(e,damage,hit,push){
     if(!e.guise)return super._damageEnemy(e,damage,hit,push);
+    if(hit?.source==='art')return;
     if(!e.intangible&&this.clear(e,this.hero)&&!this.accused?.truth)this.accused=e;
   }
 
@@ -1326,6 +1327,7 @@ export function startChapter(chapter,world,save,small){
   }
   battle.speech=0;
   battle.entryLevel=battle.heroProfile.level;
+  battle.entryStory=save.story;
   return battle;
 }
 

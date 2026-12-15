@@ -144,5 +144,5 @@ export function arts(root,small){
     cast=null;draw=null;kick=0;
     brush.clear();spirit.hide();
   }
-  return {event,update,clear,shot};
+  return {event,update,clear,shot,brush};
 }

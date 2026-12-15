@@ -1,5 +1,6 @@
 import { roster } from './roster.js';
 import { profile, stats } from './growth.js';
+import { formPicker } from './forms.js';
 
 // Chapters use the linear campaign cursor. Provincial orders are checkpoints,
 // so only a recorded victory opens the roster for a city.
@@ -25,5 +26,5 @@ export function readiness(save,stage,id=requiredHero(save,stage)||save.hero){
 
 export function cityRoster(save,stage){
   return commander(save,stage)+(requiredHero(save,stage)?'<small>平定本城後，重戰可自由選將。</small>':'')+
-    '<div data-readiness>'+readiness(save,stage)+'</div>';
+    '<div data-readiness>'+readiness(save,stage)+'</div>'+formPicker(save,requiredHero(save,stage)||save.hero,profile(save,requiredHero(save,stage)||save.hero).level);
 }

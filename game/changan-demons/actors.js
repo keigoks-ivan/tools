@@ -205,7 +205,10 @@ export async function actors(renderer,small,camera){
     }
     const actor=units.get(e.enemyId);
     if(actor&&e.type==='telegraph')actor.onTelegraph(e.duration);
-    if(actor&&e.type==='hit')actor.onHit(e.source==='attack'||e.hp<=0||a.enemies.some(q=>q.id===e.enemyId&&q.rise>0)?e.source:'attack',e.hp>0);
+    if(actor&&e.type==='hit'){
+      const source=e.source==='art'?'heavy':e.source;
+      actor.onHit(source==='attack'||e.hp<=0||a.enemies.some(q=>q.id===e.enemyId&&q.rise>0)?source:'attack',e.hp>0);
+    }
     if(e.type==='toss'){
       units.delete(e.enemyId);
       if(actor)fallen.push(actor);

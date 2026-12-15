@@ -4,6 +4,8 @@ import { regions } from './regions.js';
 import { commander, requiredHero } from './deployment.js';
 import { roster } from './roster.js';
 import { ranks } from './triumph.js';
+import { formPicker, secondSlot } from './forms.js';
+import { profile } from './growth.js';
 
 // Project each district's local metres onto a 620 × 390 field. The drawing is
 // schematic. Spread close objectives apart to keep the seals legible.
@@ -134,6 +136,7 @@ export function briefing(c,save,review){
         ${r.defense?'<div class="war-aid" role="group" aria-label="援軍部署">'+aid+'</div>':''}
       </div>
       <div class="rival"><span>敵將</span>${r.boss}</div>
+      ${review?'':formPicker(save,requiredHero(save,c)||save.hero,profile(save,requiredHero(save,c)||save.hero).level)}
       <footer>
         ${commander(save,c,review)}
         <button data-layer="chart">布陣圖</button>
@@ -170,7 +173,8 @@ export function debrief(a){
   const ahead=a.done&&next?'<div class="ahead" data-cast="'+next.lead+'" style="--tint:'+lead.color+'"><i></i><div><small>下一戰　'+next.region.name+'</small><b>'+lead.name+'　'+lead.weapon+'</b><span>'+lead.style+'　絕技「'+lead.special+'」</span></div></div>'+
     (gained.length?'<p class="gain">升到 Lv.'+p.level+'　學會「'+gained.map(m=>m.name).join('」「')+'」</p>':
     art?'<p class="note">'+p.name+' Lv.'+p.level+'　升到 Lv.'+art.level+' 學會「'+art.name+'」</p>':''):'';
-  return '<p class="afterword">'+story+'</p>'+ahead+recap+'<p class="note">'+a.heroProfile.name+'　／　擊破 '+a.kills+(a.area.defense?'　／　城門耐久 '+a.gate+'%':'')+'</p>'+
+  const opened=a.done&&next?c.index===0&&a.entryStory===0?'<p class="gain">解鎖「心法」　下一戰出陣前，先挑一種打法</p>':a.entryLevel<secondSlot&&p.level>=secondSlot?'<p class="gain">'+p.name+'到了 Lv.'+secondSlot+'，可以同時帶兩種心法</p>':'':'';
+  return '<p class="afterword">'+story+'</p>'+ahead+opened+recap+'<p class="note">'+a.heroProfile.name+'　／　擊破 '+a.kills+(a.area.defense?'　／　城門耐久 '+a.gate+'%':'')+'</p>'+
     '<div class="choices">'+action+(a.done?'<button data-link="retry">重戰此役</button>':'')+'<button data-link="places">自由討伐</button>'+
     (next||!a.done?'<button data-link="home">回封面</button>':'')+'</div>';
 }
