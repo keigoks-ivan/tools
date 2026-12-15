@@ -68,10 +68,11 @@ export class Siege extends Battle {
   _advanceEnemies(dt){
     const p=point(this.hero),march=[];
     for(const e of this.enemies){
-      if(e.action==='hit'||e.action==='dead'){e.battering=false;continue}
+      if(e.action==='hit'||e.action==='dead'){e.battering=false;e.held=0;continue}
       if(!e.battering&&e.action!=='chase')continue;
       const at=point(e),close=distance(at,p)<(e.engaged?4.6:e.role==='runner'?2.1:3.5);
-      if(!e.battering&&close&&distance(at,e.goal)>2.2&&this.clear(e,this.hero))continue;
+      // A captain who only stands there can hold them only so long, then they push on.
+      if(!e.battering&&close&&(e.held=(e.held||0)+dt)<9&&distance(at,e.goal)>2.2&&this.clear(e,this.hero))continue;
       e.ai='external';
       e.engaged=false;
       march.push(e);
@@ -111,7 +112,8 @@ export class Siege extends Battle {
         this.state='dead';
         this._emit('breached',{});
       }
-    }else if(!e.cooldown){
+    }else if(!e.cooldown&&this.enemies.filter(o=>o.battering&&o.post===e.post).length<2){
+      // Only two can swing at one gate, however many are packed behind them.
       e.battering=true;
       e.action='telegraph';e.actionTime=0;e.telegraph=e.role==='boss'?1.4:1;
       this._emit('telegraph',{x:e.x,y:e.y,enemyId:e.id,role:e.role,facing:e.facing,duration:e.telegraph});

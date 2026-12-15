@@ -108,8 +108,7 @@ test('all twelve learned branches can be entered through light and heavy input',
 
 test('story saves restore the selected support and siege wave',()=>{
   const s=readSave(),a=startChapter(chapters[0],world,s,true);
-  for(const e of a.enemies.slice(0,3))a._damageEnemy(e,2000,'special');
-  a.step(.05,{});
+  wipe(a);a.time+=6;a.step(.05,{});wipe(a);a.time+=9;a.step(.05,{});
   assert.ok(a.choosing);
   checkpoint(a);
   const paused=startChapter(chapters[0],world,s,true);
@@ -176,7 +175,7 @@ const put=(a,x,z)=>{a.hero.x=640+60*x;a.hero.y=500+60*z};
 function act(b,kind){
   const at=b.act;
   assert.ok(assignment(b));
-  travel(b,{x:b.mission.x,z:b.mission.line-1});
+  b.routed=()=>true;travel(b,{x:b.mission.x,z:b.mission.line-1});
   assert.ok(b.choosing);
   const frozen=b.time;b.step(.1,{attack:true});assert.equal(b.time,frozen);
   assert.equal(b.chooseRoute('other'),false);
@@ -247,7 +246,7 @@ test('nine-order Luoyang saves reopen the act they were in and damaged choices a
 
 const begun=(step,kind)=>{
   const b=new Luoyang(world,decode({east:{step,support:'hold'}}),true);
-  travel(b,{x:b.mission.x,z:b.mission.line-1});
+  b.routed=()=>true;travel(b,{x:b.mission.x,z:b.mission.line-1});
   b.enemies.length=0;
   b.chooseRoute(kind);
   return b;
@@ -312,7 +311,7 @@ test('the black-armoured general cannot be cut until all three eyes are broken',
 // Plays whichever task Taiyuan has set until the act is over.
 function muddle(b){
   const at=b.act;
-  travel(b,{x:0,z:b.mission.line-1});
+  b.routed=()=>true;travel(b,{x:0,z:b.mission.line-1});
   assert.ok(b.choosing);
   return kind=>{
     assert.ok(b.chooseRoute(kind));
@@ -392,7 +391,7 @@ test('eight-order saves from Taiyuan reopen the same stretch, and a finished lis
 
 const camp=(step,kind)=>{
   const b=new Taiyuan(world,decode({north:{step,support:'hold'}}),true);
-  travel(b,{x:0,z:b.mission.line-1});
+  b.routed=()=>true;travel(b,{x:0,z:b.mission.line-1});
   b.enemies.length=0;b.chooseRoute(kind);
   return b;
 };
@@ -485,7 +484,7 @@ test('a manual save keeps the Liangzhou act, and the guide leads back over the n
 const western=(step,kind,support='hold')=>{
   const b=new Liangzhou(world,decode({hexi:{step,support}}),true);
   if(!kind)return b;
-  travel(b,{x:0,z:b.mission.line-1});
+  b.routed=()=>true;travel(b,{x:0,z:b.mission.line-1});
   assert.ok(b.choosing);
   b.enemies.length=0;assert.ok(b.chooseRoute(kind));
   return b;
@@ -497,7 +496,7 @@ test('Liangzhou plays three acts by either road, then the seals, then points to 
     let b=new Liangzhou(world,decode({north:{step:6,support:'hold'},east:{wins:2}}),true);
     for(let i=0;i<3;i++){
       assert.equal(b.act,i);
-      travel(b,{x:0,z:b.mission.line-1});
+      b.routed=()=>true;travel(b,{x:0,z:b.mission.line-1});
       assert.ok(b.chooseRoute(kind));
       let last=-1;
       for(let n=0;n<6000&&b.act===i&&b.state==='play';n++){

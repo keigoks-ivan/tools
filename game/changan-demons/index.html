@@ -11,12 +11,12 @@
 <meta property="og:image" content="https://tools.investmquest.com/game/changan-demons/souls.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="./souls.jpg" as="image">
-<link rel="stylesheet" href="./style.css?v=11">
-<link rel="stylesheet" href="./campaign.css?v=6">
+<link rel="stylesheet" href="./style.css?v=12">
+<link rel="stylesheet" href="./campaign.css?v=7">
 <link rel="stylesheet" href="./journey.css?v=4">
 <link rel="stylesheet" href="./souls.css?v=5">
 <link rel="stylesheet" href="./atlas.css?v=3">
-<script type="importmap">{"imports":{"../changan/qujiang.js":"../changan/qujiang.js?v=2","./liang-market.js":"./liang-market.js?v=2","./jin-city.js":"./jin-city.js?v=2","./liangzhou.js":"./liangzhou.js?v=4","./taiyuan.js":"./taiyuan.js?v=4","./hexi.js":"./hexi.js?v=2","./liang-city.js":"./liang-city.js?v=3","./operations.js":"./operations.js?v=10","./chronicle.js":"./chronicle.js?v=7","./luoyang.js":"./luoyang.js?v=7","./land.js":"./land.js?v=6","./landscape.js":"./landscape.js?v=7","./roaming.js":"./roaming.js?v=8","./journey.js":"./journey.js?v=4","./tale.js":"./tale.js?v=1","./silk-art.js":"./silk-art.js?v=1","./ambush.js":"./ambush.js?v=2","./frontier.js":"./frontier.js?v=2","./caravan-art.js":"./caravan-art.js?v=2","./travel-screen.js":"./travel-screen.js?v=10","./growth.js":"./growth.js?v=5","./records.js":"./records.js?v=10","three":"../lib/three.module.js","three/addons/":"../lib/addons/","./scenery.js":"./scenery.js?v=10","./camera.js":"./camera.js?v=2","./district-art.js":"./district-art.js?v=3","./riverfront.js":"./riverfront.js?v=4","./east-city.js":"./east-city.js?v=9","./atmosphere.js":"./atmosphere.js?v=7","./breeze.js":"./breeze.js?v=4","./regions.js":"./regions.js?v=20","./director.js":"./director.js?v=16","./thousand.js":"./thousand.js?v=2","./demons.js":"./demons.js?v=6","./actors.js":"./actors.js?v=11","./luo-art.js":"./luo-art.js?v=1","./jin-art.js":"./jin-art.js?v=1","./liang-art.js":"./liang-art.js?v=1","./acts.js":"./acts.js?v=1","./rulings.js":"./rulings.js?v=1","./fx.js":"./fx.js?v=20","./hud.js":"./hud.js?v=19","./siege.js":"./siege.js?v=4","./campaign.js":"./campaign.js?v=12","./briefing.js":"./briefing.js?v=13","./sculpt.js":"./sculpt.js?v=5","./bestiary.js":"./bestiary.js?v=5"}}</script>
+<script type="importmap">{"imports":{"../changan/qujiang.js":"../changan/qujiang.js?v=2","./liang-market.js":"./liang-market.js?v=2","./jin-city.js":"./jin-city.js?v=2","./liangzhou.js":"./liangzhou.js?v=4","./taiyuan.js":"./taiyuan.js?v=4","./hexi.js":"./hexi.js?v=2","./liang-city.js":"./liang-city.js?v=3","./operations.js":"./operations.js?v=10","./chronicle.js":"./chronicle.js?v=7","./luoyang.js":"./luoyang.js?v=7","./land.js":"./land.js?v=6","./landscape.js":"./landscape.js?v=7","./roaming.js":"./roaming.js?v=8","./journey.js":"./journey.js?v=4","./tale.js":"./tale.js?v=1","./silk-art.js":"./silk-art.js?v=1","./ambush.js":"./ambush.js?v=2","./frontier.js":"./frontier.js?v=2","./caravan-art.js":"./caravan-art.js?v=2","./travel-screen.js":"./travel-screen.js?v=10","./growth.js":"./growth.js?v=5","./records.js":"./records.js?v=10","three":"../lib/three.module.js","three/addons/":"../lib/addons/","./scenery.js":"./scenery.js?v=10","./camera.js":"./camera.js?v=2","./district-art.js":"./district-art.js?v=3","./riverfront.js":"./riverfront.js?v=4","./east-city.js":"./east-city.js?v=9","./atmosphere.js":"./atmosphere.js?v=7","./breeze.js":"./breeze.js?v=4","./regions.js":"./regions.js?v=20","./director.js":"./director.js?v=17","./thousand.js":"./thousand.js?v=3","./demons.js":"./demons.js?v=6","./actors.js":"./actors.js?v=12","./luo-art.js":"./luo-art.js?v=1","./jin-art.js":"./jin-art.js?v=1","./liang-art.js":"./liang-art.js?v=1","./acts.js":"./acts.js?v=2","./rulings.js":"./rulings.js?v=1","./fx.js":"./fx.js?v=20","./hud.js":"./hud.js?v=19","./siege.js":"./siege.js?v=5","./campaign.js":"./campaign.js?v=13","./briefing.js":"./briefing.js?v=14","./sculpt.js":"./sculpt.js?v=5","./formation.js":"./formation.js?v=2","./melee.js":"./melee.js?v=1","./corpses.js":"./corpses.js?v=1","./coach.js":"./coach.js?v=1","./bestiary.js":"./bestiary.js?v=5"}}</script>
 </head>
 <body>
 <canvas id="field"></canvas>
@@ -53,10 +53,14 @@
   <div id="advance" hidden><b id="milestone"></b><div><i></i></div><span id="progress"></span></div>
   <div id="stack"><strong id="hits"></strong><small id="combo"></small></div>
   <div id="tally"><strong id="kills"></strong> 擊破</div>
+  <div id="coach" role="status" hidden><span></span><b></b></div>
+  <div id="cleave" aria-hidden="true"></div>
+  <div id="feat" aria-hidden="true"></div>
+  <div id="stances" aria-hidden="true"><div hidden><b>突擊 <kbd>K</kbd></b><i></i></div><div hidden><b>突擊 <kbd>K</kbd></b><i></i></div><div hidden><b>突擊 <kbd>K</kbd></b><i></i></div><div hidden><b>突擊 <kbd>K</kbd></b><i></i></div></div>
+  <div id="cutin" aria-hidden="true" hidden><i></i><b></b></div>
   <div id="danger" hidden><b></b>　重擊破招 · 閃避<i></i></div>
   <div id="toast" role="status"></div>
   <div id="promotion" role="status"></div>
-  <div id="ultimate"></div>
   <div id="target"></div>
   <button id="turn" hidden>轉向急援 <kbd>Q</kbd></button>
   <div id="mark" hidden><b></b><i></i></div>
@@ -107,6 +111,6 @@
   </div>
 </section>
 <section id="wait" hidden><div><h2 id="loading"></h2><p id="lore"></p><div class="loading"></div></div></section>
-<script type="module" src="./main.js?v=33" onerror="document.getElementById('resume').innerHTML='載入不完整，請檢查網路後<button onclick=location.reload()>重新整理</button>'"></script>
+<script type="module" src="./main.js?v=34" onerror="document.getElementById('resume').innerHTML='載入不完整，請檢查網路後<button onclick=location.reload()>重新整理</button>'"></script>
 </body>
 </html>

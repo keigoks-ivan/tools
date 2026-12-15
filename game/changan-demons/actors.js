@@ -14,6 +14,7 @@ import { X,Z,point } from './director.js';
 import { createDemon } from './demons.js';
 import { surfaces } from './sculpt.js';
 import { formation } from './formation.js';
+import { corpses } from './corpses.js';
 import { steed } from './steed.js?v=2';
 
 function warrior(gltf,root,assets){
@@ -165,7 +166,8 @@ export async function actors(renderer,small,camera){
   const environment=createHeroEnvironment(THREE,renderer);
   const player=warrior(human,root,assets);
   const units=new Map(),fallen=[];
-  let area,ranks;
+  const ranks=formation(root,assets,small),bodies=corpses(small);
+  let area;
   const ground=(x,z)=>area.world.floor(x,z);
   const arrows=createArrowFx(THREE,root,ground);
   // The arena already controls slow motion. Only borrow hit reactions,
@@ -184,9 +186,8 @@ export async function actors(renderer,small,camera){
   }
   function enter(a){
     area=a;
-    if(a.area.rush&&!ranks)ranks=formation(root,assets,small);
     for(const actor of [...units.values(),...fallen])actor.dispose();
-    units.clear();fallen.length=0;
+    units.clear();fallen.length=0;bodies.clear();
     a.world.scene.add(root);
     a.world.scene.environment=environment.texture;
     arrows.reset();light.reset();combat.reset();dress(a);
@@ -204,7 +205,12 @@ export async function actors(renderer,small,camera){
     }
     const actor=units.get(e.enemyId);
     if(actor&&e.type==='telegraph')actor.onTelegraph(e.duration);
-    if(actor&&e.type==='hit')actor.onHit(e.source,e.hp>0);
+    if(actor&&e.type==='hit')actor.onHit(e.source==='attack'||e.hp<=0||a.enemies.some(q=>q.id===e.enemyId&&q.rise>0)?e.source:'attack',e.hp>0);
+    if(e.type==='toss'){
+      units.delete(e.enemyId);
+      if(actor)fallen.push(actor);
+      bodies.add(e,actor,ground(x,z));
+    }
   }
   function renderUnit(a,e,k,dt,ally=false){
     let actor=units.get(k);
@@ -229,18 +235,34 @@ export async function actors(renderer,small,camera){
     const yaw=Math.PI/2-e.facing-m.rotation.y;
     m.rotation.y+=Math.atan2(Math.sin(yaw),Math.cos(yaw))*Math.min(1,dt*12);
     m.position.set(p.x,p.y+(e.lift||0),p.z);
-    actor.update(e.action,e.actionTime,dt,e);
+    actor.update(e.action,e.actionTime,dt,e,e.rise===undefined?null:{y:e.lift,vy:e.rise});
   }
   function update(a,dt,reset=false){
     assets.time.value=a.time;
     player.update(a,dt,reset);
+    // A soldier pressed against the lens would hide the whole field.
+    const hx=X(a.hero.x),hz=Z(a.hero.y);
+    let ex=camera.position.x-hx,ez=camera.position.z-hz;
+    const reach=Math.hypot(ex,ez)||1;
+    ex/=reach;ez/=reach;
+    const clear=p=>{
+      const x=p.x-hx,z=p.z-hz,along=x*ex+z*ez;
+      if(along<1.5)return true;
+      if(along>reach+2)return true;
+      return Math.abs(x*ez-z*ex)>.5+.62*along/reach;
+    };
     const live=new Set();
-    const near=ranks?.(a,units);
+    bodies.update(dt,ground,p=>combat.onEvent({type:'sidestep'},pos.copy(p)));
+    const near=ranks(a,units,bodies.loose,clear);
     for(const e of a.enemies){
       // Ritual objects take blows like a foe, but the scene effects draw them.
       if(e.prop||e.hidden)continue;
       live.add(e.id);
-      if(!near||near.has(e.id))renderUnit(a,e,e.id,dt);
+      if(near.has(e.id)){
+        renderUnit(a,e,e.id,dt);
+        const {root}=units.get(e.id);
+        root.visible=e.role==='boss'||clear(root.position);
+      }
       else if(units.has(e.id)){units.get(e.id).dispose();units.delete(e.id)}
     }
     for(const ally of [...a.allies,...(a.lost||[])]){live.add(ally);renderUnit(a,ally,ally,dt,true)}
@@ -249,8 +271,9 @@ export async function actors(renderer,small,camera){
     }
     for(let i=fallen.length-1;i>=0;i--){
       const actor=fallen[i];
-      actor.update('dead',0,dt);
-      if(actor.finished()||fallen.length>14){actor.dispose();fallen.splice(i,1)}
+      if(!bodies.pose(actor,dt))actor.update('dead',0,dt);
+      actor.root.visible=clear(actor.root.position);
+      if(actor.finished()||i<fallen.length-(small?16:38)){bodies.drop(actor);actor.dispose();fallen.splice(i,1)}
     }
     arrows.update(dt,a.projectiles);
     light.update(dt);

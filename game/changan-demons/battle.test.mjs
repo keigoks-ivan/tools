@@ -29,7 +29,7 @@ test('six streets stay quiet until the player approaches a post or engages',()=>
     assert.equal(a.arriving,true);
     a.step(.016,{attack:true});
     assert.equal(a.arriving,false);
-    assert.equal(a.enemies.length,a.size);
+    assert.equal(a.enemies.length,Math.round(a.size*a.horde));
     assert.ok(a.patrol>a.time+11);
   }
 });
@@ -39,10 +39,11 @@ test('six districts can be cleared in reverse order without losing prior seals',
   for(const region of [...regions].reverse()){
     const a=new Battle(region,open,save);
     travel(a,a.posts[1]);
-    assert.equal(a.enemies.length,region.count);
+    const crowd=Math.round(region.count*a.horde);
+    assert.equal(a.enemies.length,crowd);
     assert.equal(a.posts[0].active,false);
     travel(a,a.posts[0]);
-    assert.equal(a.enemies.length,region.count*2);
+    assert.equal(a.enemies.length,Math.min(a.limit,crowd*2));
     defeat(a,e=>e.post===a.posts[1]);
     assert.equal(a.posts[1].taken,true);
     assert.equal(a.started,false);
@@ -127,7 +128,7 @@ test('unattended lanes break the seal even with a living hero; retry resets all 
   const a=new Siege(open,save,true);
   assert.equal(new Set(a.enemies.map(e=>e.post)).size,3);
   assert.equal(a.relic,null);
-  for(let i=0;i<1500&&a.state==='play';i++)a.step(1/30,{});
+  for(let i=0;i<1800&&a.state==='play';i++)a.step(1/30,{});
   assert.equal(a.gate,0);
   assert.ok(a.hero.hp>0);
   assert.equal(a.state,'dead');

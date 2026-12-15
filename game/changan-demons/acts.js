@@ -129,7 +129,7 @@ export class Acts extends Battle {
   encounter(at){
     const m=this.mission;
     if(m?.kind==='opening'){
-      if(this.kills-m.first>=6||at.z<=m.line){
+      if(this.routed(at.z<=m.line)){
         this.choosing=true;
         this._emit('save',{});
       }

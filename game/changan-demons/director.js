@@ -3,6 +3,7 @@ import { streets } from './streets.js';
 import { Arena } from '../2d/combat.js?v=20261002j';
 import { profile as trained, earn } from './growth.js';
 import { regions } from './regions.js';
+import { separate, surround, toss, flight, strain, chipOf, recoverStance, exposed, assault, daunt } from './melee.js';
 
 export const X=x=>(x-640)/60, Z=y=>(y-500)/60;
 const u=x=>640+x*60, v=z=>500+z*60;
@@ -25,8 +26,13 @@ export class Battle extends Arena {
     this.routeAt=0;
     this.save=save;
     this.earned=0;
-    this.limit=small?32:64;
-    this.size=Math.min(region.count,this.limit-6);
+    this.limit=small?52:96;
+    // Story squads are written as patrol sizes. The field fills them out to a crowd.
+    this.horde={pingkang:1.4,qujiang:1.2}[region.id]||1.8;
+    this.size=region.count;
+    this.falls=[];
+    this.nextDaunt=0;
+    this.gainAt=this.gains=0;
     this.mounted=false;
     this.locked=null;
     this.hazards=[];
@@ -77,13 +83,14 @@ export class Battle extends Arena {
 
   squad(center,count,post=null){
     const h=point(this.hero);
+    if(count>3)count=Math.round(count*this.horde);
     for(let i=0;i<count&&this.enemies.length<this.limit;i++){
       const r=1+Math.sqrt(i)*.87,a=2.4*i;
       const p=this.near(center.x+r*Math.sin(a),center.z+r*Math.cos(a));
-      const role=i%10===0?'elite':i%5===1?'runner':'grunt';
+      const role=i%16===0?'elite':i%5===1?'runner':'grunt';
       const captain=role==='elite',fast=role==='runner';
-      const enemy=this.spawn(role,u(p.x),v(p.z),{post,hp:captain?24:fast?9:7,
-        guard:captain||this.area.id==='daming'&&i%5===2,evade:fast?.24:0,
+      const enemy=this.spawn(role,u(p.x),v(p.z),{post,hp:captain?24:fast?7:5,
+        guard:captain||this.area.id==='daming'&&i%5===2,evade:fast?.12:0,
         damage:captain?11:6,speed:fast?145:80+this._rand()*32,
         facing:Math.atan2(h.z-p.z,h.x-p.x),ground:this.world.floor(p.x,p.z)});
       enemy.cooldown+=i*.03;
@@ -269,23 +276,27 @@ export class Battle extends Arena {
         e.checkedAt=undefined;
         if(this.riposte?.owner===e){
           this.riposte=null;
-          this.stagger(e,1.15);
+          this.stagger(e,1.15);strain(this,e,1.2);
           this.hero.energy=Math.min(100,this.hero.energy+12);
           this.message('破招　靈力 +12');
           if(move?.counter)source='heavy';
         }
       }
     }
-    const before=e.hp;
+    const before=e.hp,finish=move?.assault||push?.[0]>20;
     const bonus=this.heroProfile.attack/100+(this.support==='hunt'?.15:0)+.04*this.save.relics.length+(this.mounted?.18:0);
     // A first visit also fixes the hero, so the level penalty stops at three.
     const gap=Math.min(this.fixedHero?3:60,Math.max(0,(this.area.rank||1)-this.heroProfile.level));
-    const power=Math.ceil(damage*bonus/(1+gap*(e.role==='boss'?.16:.06)));
+    let power=Math.ceil(damage*bonus/(1+gap*(e.role==='boss'?.16:.06)));
+    if(move?.assault===e)power=Math.max(power,Math.ceil(e.maxHp*(e.role==='boss'?.16:.45)));
     super._damageEnemy(e,e.hpFloor?Math.min(power,before-e.hpFloor):power,source,push);
     if(e.hp<before){
       if(e.hp===0&&!e.prop)this.rewardKill(e.role);
       this.streak=this.time-this.lastHit>2.3?1:this.streak+1;
       this.lastHit=this.time;
+      if(!e.hp&&!e.prop)this.falls.push(this.time);
+      if(!e.hp||e.action==='hit')toss(this,e,move?.assault?'assault':finish?'finish':source);
+      if(move?.assault!==e)strain(this,e,chipOf(source,finish));
     }
   }
 
@@ -301,18 +312,25 @@ export class Battle extends Arena {
     }
     // Two free runners peel off to the player's shoulders. Once committed
     // they use the same attack slots and warning time as the front line.
-    const flank=[],reroute=[];
+    const flank=[],reroute=[],waiting=[];
     for(const e of this.enemies){
       if(flank.length===2)break;
       if(e.role!=='runner'||e.ai||e.turn||e.engaged||e.action!=='chase')continue;
       const here=point(e),d=distance(here,at);
       if(d>3&&d<10)flank.push([e,here]);
     }
-    for(const e of this.enemies)if(e.ai!=='external'&&e.turn&&e.action==='chase'){
-      reroute.push([e,point(e)]);
-      e.engaged=false;
+    for(const e of this.enemies){
+      if(e.ai==='external'||e.action!=='chase')continue;
+      if(e.turn){
+        reroute.push([e,point(e)]);
+        e.engaged=false;
+      }else if(e.role!=='boss'&&!flank.some(([f])=>f===e)){
+        const d=Math.hypot(e.x-this.hero.x,e.y-this.hero.y);
+        if(d<840)waiting.push({e,x:e.x,y:e.y,d});
+      }
     }
     super._advanceEnemies(dt);
+    surround(this,waiting,dt);
     for(const [i,[e,here]] of flank.entries()){
       if(e.engaged||e.action!=='chase')continue;
       const a=this.hero.facing+(i?2.05:-2.05);
@@ -329,6 +347,22 @@ export class Battle extends Arena {
       e.y=v(here.z+Math.sin(e.facing)*step);
       e.engaged=false;
     }
+    separate(this.enemies);
+  }
+
+  // The base arena spaces duellists far apart. Crowds are packed after they move.
+  _separateEnemies(){}
+
+  // One sweep through a crowd should not refill the whole gauge.
+  _gainEnergy(amount){
+    if(this.gainAt!==this.time){this.gainAt=this.time;this.gains=0}
+    super._gainEnergy(this.gains++<3?amount:amount*.2);
+  }
+
+  // A crowd struck at once produces far more events than the arena's own cap.
+  _emit(type,values={}){
+    if(this.events.length===1400)this.events.shift();
+    this.events.push({type,...values});
   }
 
   // Project the simulation back onto the walkable geometry after each short step.
@@ -408,6 +442,12 @@ export class Battle extends Arena {
     }
     if(this.arriving&&!this.enemies.length&&(input.attack||input.heavy||input.special))this.begin(this.objective());
     const old=new Map(this.enemies.map(e=>[e,point(e)]));
+    recoverStance(this);
+    if(input.heavy&&!this.climbing&&!this.air&&['idle','run','attack','heavy'].includes(h.action)&&!this.attack?.assault){
+      const open=exposed(this);
+      if(open){assault(this,open);input={}}
+    }
+    if(this.attack?.assault)input={};
     if(this.locked&&!this.canLock(this.locked))this.locked=null;
     super.update(dt,this.climbing?{}:input);
     if(this.climbing){
@@ -433,6 +473,8 @@ export class Battle extends Arena {
       }
       this.resolve(h,p,dt);
     }
+    flight(this,dt);
+    daunt(this);
     for(const e of this.enemies)this.resolve(e,old.get(e),dt);
     if(this.locked&&(this.state!=='play'||!this.enemies.includes(this.locked)||!this.canLock(this.locked)))this.locked=null;
     const at=point(h);
@@ -448,6 +490,17 @@ export class Battle extends Arena {
     if(this.state!=='play')return;
     this.resolveRiposte(at);
     if(this.state==='play')this.encounter(at);
+  }
+
+  // A decision waits until the field is won and the last of them has hit the ground.
+  routed(past){
+    const left=this.enemies.filter(e=>e.hp>0&&!e.prop&&!e.hidden).length;
+    // Stragglers behind a wall must not hold up the story for someone who has moved on.
+    this.passed=past?this.passed||this.time:0;
+    if(this.passed&&this.time-this.passed>7){this.passed=0;return true}
+    if(left>(past?6:2)){this.quiet=0;return false}
+    this.quiet||=this.time;
+    return this.time-this.quiet>1.1;
   }
 
   hazardsStep(at){

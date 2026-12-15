@@ -20,9 +20,22 @@ function clearWave(a){
   for(const e of a.enemies)a._damageEnemy(e,2000,'special');
   a.step(.016,{});
 }
+// The market opening runs through two waves and the shadow's call before the decision.
+function hearCall(a){
+  clearWave(a);
+  assert.equal(a.beat,1);
+  assert.ok(a.enemies.length>30);
+  assert.equal(a.choosing,false);
+  a.time+=6;a.step(.016,{});
+  assert.equal(a.hero.energy,100);
+  clearWave(a);
+  assert.equal(a.beat,2);
+  a.time+=9;a.step(.016,{});
+  assert.equal(a.choosing,true);
+}
 function play(c,save){
   const a=startChapter(c,open,save,true);
-  assert.deepEqual(fieldReport(a),c.voices[0]);
+  if(c.id!=='market')assert.deepEqual(fieldReport(a),c.voices[0]);
   assert.equal(fieldReport(a),null);
   if(c.region.defense){
     assert.equal(a.waveCount,6);
@@ -36,9 +49,13 @@ function play(c,save){
       }
     }
   }else{
-    assert.equal(a.enemies.length,{market:6,pingkang:7,qujiang:8,daming:8,hanyuan:8}[c.id]||0);
+    assert.equal(a.enemies.length,Math.round(({market:6,pingkang:7,qujiang:8,daming:8,hanyuan:8}[c.id]||0)*a.horde));
     if(['market','pingkang','qujiang','daming','hanyuan'].includes(c.id)){
-      clearWave(a);
+      if(c.id==='market'){
+        hearCall(a);
+        assert.deepEqual(fieldReport(a),['影兵','阿姊。']);
+        assert.deepEqual(fieldReport(a),c.voices[0]);
+      }else{clearWave(a);assert.equal(a.choosing,false);a.time+=1.2;a.step(.016,{})}
       assert.ok(a.chooseRoute('hold'));
     }
     for(const post of a.posts){
@@ -198,9 +215,11 @@ test('market choices are exclusive and alter the boss fight after a reload',()=>
   for(const kind of ['hold','hunt']){
     const s=readSave(),c=chapters[0],a=startChapter(c,open,s,true);
     a.step(.03,{attack:true});
-    assert.equal(a.enemies.length,6);
+    assert.equal(a.enemies.length,11);
     assert.equal(a.chooseRoute(kind),false);
     travel(a,a.mission);
+    assert.equal(a.choosing,false);
+    hearCall(a);
     assert.ok(a.choosing);
     const before=JSON.stringify([a.time,a.hero,a.enemies]);
     for(let i=0;i<100;i++)a.step(.1,{attack:true});
@@ -247,20 +266,21 @@ test('market choices are exclusive and alter the boss fight after a reload',()=>
 
 test('neglecting the cart loses the battle and a fleeing courier can call reinforcements',()=>{
   const a=startChapter(chapters[0],open,readSave());
-  travel(a,a.mission);
+  hearCall(a);
   a.chooseRoute('hold');
   travel(a,{x:0,z:40});
-  for(let i=0;i<700&&a.state==='play';i++)a.step(.05,{});
+  for(let i=0;i<1400&&a.state==='play';i++)a.step(.05,{});
   assert.equal(a.mission.progress,0);
   assert.equal(a.state,'dead');
   assert.equal(a.save.story,0);
   const b=startChapter(chapters[0],open,readSave());
-  travel(b,b.mission);
+  hearCall(b);
   b.chooseRoute('hunt');
   const before=b.enemies.length;
+  b.hero.invulnerable=99;
   travel(b,{x:0,z:40});
-  for(let i=0;i<170;i++)b.step(.05,{});
-  assert.equal(b.enemies.length,before+10);
+  for(let i=0;i<260;i++)b.step(.05,{});
+  assert.equal(b.enemies.length,before+18);
   assert.notEqual(b.mission.captain.ai,'external');
 });
 
@@ -323,7 +343,7 @@ test('avenue decisions pause on the second flag, retain each checkpoint and chan
 function courtyard(kind){
   const save=readSave();save.story=2;
   const a=startChapter(chapters[2],open,save,true);
-  travel(a,a.mission);
+  a.routed=()=>true;travel(a,a.mission);
   assert.ok(a.choosing);
   if(kind)assert.ok(a.chooseRoute(kind));
   return a;
@@ -473,7 +493,7 @@ test('a redesigned chapter pays its lead once, on the first victory',()=>{
 function lakeside(kind){
   const save=readSave();save.story=3;
   const a=startChapter(chapters[3],open,save,true);
-  travel(a,a.mission);
+  a.routed=()=>true;travel(a,a.mission);
   assert.ok(a.choosing);
   if(kind)assert.ok(a.chooseRoute(kind));
   return a;
@@ -583,7 +603,7 @@ test('qujiang checkpoints from the four-order version resume without losing grou
 function gateway(kind){
   const save=readSave();save.story=4;
   const a=startChapter(chapters[4],open,save,true);
-  travel(a,a.mission);
+  a.routed=()=>true;travel(a,a.mission);
   assert.ok(a.choosing);
   if(kind)assert.ok(a.chooseRoute(kind));
   return a;
@@ -689,7 +709,7 @@ test('danfeng gate checkpoints from the four-order version still open',()=>{
 function hall(kind){
   const save=readSave();save.story=6;
   const a=startChapter(chapters[6],open,save,true);
-  travel(a,a.mission);
+  a.routed=()=>true;travel(a,a.mission);
   assert.ok(a.choosing);
   if(kind)assert.ok(a.chooseRoute(kind));
   return a;
@@ -778,4 +798,17 @@ test('hanyuan checkpoints from the five-order version still open',()=>{
     if(index>=2){travel(a,a.throne);assert.ok(a.boss)}
     else assert.ok(a.mission);
   }
+});
+
+test('a decision waits for the field to be won, then for the dust to settle',()=>{
+  const save=readSave();save.story=4;
+  const a=startChapter(chapters[4],open,save,true),n=a.enemies.length;
+  a.hero.invulnerable=99;
+  for(const e of a.enemies.slice(0,5))a._damageEnemy(e,2000,'special');
+  a.step(.016,{});a.time+=3;a.step(.016,{});
+  assert.ok(n>10&&!a.choosing);
+  clearWave(a);
+  assert.equal(a.choosing,false);
+  a.time+=1.2;a.step(.016,{});
+  assert.ok(a.choosing);
 });

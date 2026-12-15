@@ -100,30 +100,6 @@ export class Thousand extends Battle {
     this.message('萬軍妖帥　決戰丹鳳門');
   }
 
-  // A compact formation leaves room for the back ranks to close. Use a local
-  // neighbourhood instead of testing every pair across the entire plaza.
-  _separateEnemies(){
-    const cells=new Map();
-    for(const e of this.enemies){
-      if(e.action==='dead')continue;
-      const key=Math.floor(e.x/96)+Math.floor(e.y/96)*256;
-      for(const off of [-257,-256,-255,-1,0,1,255,256,257]){
-        const near=cells.get(key+off);
-        if(!near)continue;
-        for(const o of near){
-          const x=e.x-o.x,y=e.y-o.y,square=x*x+y*y;
-          const gap=e.role==='elite'||o.role==='elite'?91:73;
-          if(square>=gap*gap)continue;
-          const d=Math.sqrt(square),scale=(gap-d)*.47/(d||1);
-          const dx=d?x*scale:gap*.47,dy=y*scale;
-          e.x+=dx;e.y+=dy;o.x-=dx;o.y-=dy;
-        }
-      }
-      if(!cells.has(key))cells.set(key,[]);
-      cells.get(key).push(e);
-    }
-  }
-
   _advanceEnemies(dt){
     for(const e of this.enemies){
       if(e.action==='chase'&&Math.hypot(e.x-this.hero.x,e.y-this.hero.y)>370){

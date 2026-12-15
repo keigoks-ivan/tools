@@ -69,23 +69,32 @@ export function formation(root,assets,small){
   };
   const flags=batch(new T.PlaneGeometry(.83,1.84,9,4).translate(.415,2.94,0),banner);
   const all=[foot,scouts,mast,flags];
-  function update(a,units){
-    group.visible=!!a.area.rush;
-    if(!group.visible)return;
+  const plain=e=>(e.role==='grunt'||e.role==='runner')&&!e.label&&!e.guise&&!e.truth&&!e.fixed&&!e.intangible&&!e.prop&&!e.hidden&&e.ai!=='external';
+  function update(a,units,loose,clear){
     for(const m of all)m.count=0;
     const h=a.hero,near=new Set(),close=[];
     for(const e of a.enemies){
       const d=Math.hypot(h.x-e.x,h.y-e.y)/60;
-      if(e.role==='boss'||e.role==='elite'||a.locked===e)near.add(e.id);
+      if(!plain(e)||a.locked===e)near.add(e.id);
       else if(d<12)close.push({e,score:d-(units.has(e.id)?2:0)});
     }
     close.sort((l,r)=>l.score-r.score);
-    for(const {e} of close.slice(0,small?14:32))near.add(e.id);
+    for(const {e} of close.slice(0,small?14:a.area.rush?32:36))near.add(e.id);
+    for(const b of loose){
+      const m=b.role==='runner'?scouts:foot;
+      if(m.count===armyLimit||!clear(b))continue;
+      dummy.position.set(b.x,b.y,b.z);
+      dummy.rotation.set(b.tilt,b.yaw,0,'YXZ');
+      dummy.scale.setScalar(.97);
+      dummy.updateMatrix();m.setMatrixAt(m.count++,dummy.matrix);
+    }
+    dummy.rotation.order='XYZ';
     for(const e of a.enemies){
+      if(e.prop||e.hidden)continue;
       const x=X(e.x),z=Z(e.y);
-      if(!near.has(e.id)){
-        const m=e.role==='runner'?scouts:foot;
-        dummy.position.set(x,e.ground+(e.lift||0),z);
+      const m=e.role==='runner'?scouts:foot;
+      dummy.position.set(x,e.ground+(e.lift||0),z);
+      if(!near.has(e.id)&&m.count<armyLimit&&clear(dummy.position)){
         dummy.rotation.set(0,Math.PI/2-e.facing,e.action==='hit'?.29:0);
         dummy.scale.setScalar(.94+(e.id%7)*.017);
         dummy.updateMatrix();m.setMatrixAt(m.count++,dummy.matrix);
@@ -97,7 +106,7 @@ export function formation(root,assets,small){
         for(const m of [mast,flags])m.setMatrixAt(m.count++,dummy.matrix);
       }
     }
-    for(const m of all)m.instanceMatrix.needsUpdate=true;
+    for(const m of all){m.visible=m.count>0;m.instanceMatrix.needsUpdate=true}
     return near;
   }
   return update;

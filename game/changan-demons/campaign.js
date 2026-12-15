@@ -8,7 +8,7 @@ import { earn, share } from './growth.js';
 // starting point used on the command map come from that same region.
 export const chapters=[
   {
-    id:'market',lead:'violet',title:'白日百鬼行',hour:'午時',landmark:'十字街',
+    id:'market',lead:'violet',prize:75,title:'白日百鬼行',hour:'午時',landmark:'十字街',
     dispatch:'城外那兩行車轍，在西市十字街斷了。車上不見驛卒，車底卻走出一隊披甲的影子。最後一個回過頭，朝沈照月喊了一聲「阿姊」。',
     threat:'市鬼會灑下錢雨，留意腳下紅圈。',order:'迎擊西市影兵。急報傳來時，親自決定要救援驛車，還是追奪軍籍。',
     voices:[
@@ -176,14 +176,68 @@ class MarketBattle extends DecisionBattle {
     if(choice)return this.startRoute(choice);
     this.currentOrder={...this.near(0,22),kind:'opening',label:'西市影兵',active:true,
       hint:'迎擊影兵　突破南街'};
+    this.beat=0;
+    if(!this.save.story)this.hero.energy=0;
     this.squad(this.currentOrder,6);
+  }
+
+  // Three beats before the decision: cut down a patrol, clear a crowd with the
+  // ultimate, then one shadow turns around and calls out.
+  encounter(at){
+    super.encounter(at);
+    if(this.boss?.rage&&!this.save.story&&!this.relief){
+      this.relief=true;
+      this.hero.hp=Math.min(this.hero.maxHp,this.hero.hp+40);
+      this.hero.energy=100;
+      this._emit('lesson',{id:'special'});
+      this.message('市鬼發狂了　金吾衛遞上傷藥　絕技就緒');
+    }
+  }
+
+  openingBeat(at){
+    const left=this.enemies.filter(e=>e.hp>0).length,order=this.currentOrder;
+    if(!this.beat&&left<=3){
+      this.beat=1;this.beatAt=this.time;
+      for(const [x,z] of [[-6,-9],[6,-9],[0,9]])this.squad(this.near(at.x*.3+x,at.z+z),8);
+      this.message('影兵從街口圍上來了');
+      this._emit('lesson',{id:'charge'});
+    }else if(this.beat===1){
+      if(!this.filled&&(this.time>this.beatAt+5||left<24)){
+        this.filled=true;this.hero.energy=100;
+        this._emit('lesson',{id:'special'});
+      }
+      if(left>2||this.time<this.beatAt+3)return;
+      this.beat=2;this.beatAt=this.time;
+      this._emit('lesson',{id:''});
+      for(const e of this.enemies)if(e.hp>0)this._damageEnemy(e,999,'attack');
+      // Somewhere open, just beside the line of sight, with his back turned.
+      const ahead=this.eye===undefined?-Math.PI/2:this.eye+Math.PI;
+      const spots=[.42,-.42,.8,-.8,1.6,-1.6,2.3,-2.3,3.1].map(turn=>({x:at.x+4.6*Math.cos(ahead+turn),z:at.z+4.6*Math.sin(ahead+turn)}));
+      const open=spots.find(q=>distance(q,this.near(q.x,q.z))<.3&&this.world.visible({x:at.x,y:this.world.floor(at.x,at.z)+1.4,z:at.z},{x:q.x,y:this.world.floor(q.x,q.z)+1.4,z:q.z}));
+      const p=open||this.near(at.x,at.z-4.6);
+      const shade=this.spawn('grunt',640+p.x*60,500+p.z*60,{hp:1,label:'回頭的影兵',intangible:true,fixed:true,ai:'external',
+        ground:this.world.floor(p.x,p.z),facing:Math.atan2(p.z-at.z,p.x-at.x)});
+      shade.action='idle';this.caller=shade;
+      this.hero.facing=ahead;
+      Object.assign(order,{x:p.x,z:p.z,label:'有人在喊',hint:'有人在喊她'});
+      this._emit('save',{});
+    }else if(this.beat===2&&this.time<this.beatAt+8.6){
+      const p=point(this.caller);
+      if(this.time>this.beatAt+1.5)this.caller.facing=Math.atan2(at.z-p.z,at.x-p.x);
+    }else if(this.beat===2){
+      this.choosing=true;
+      this._emit('save',{});
+    }
   }
 
   startRoute(kind){
     this.orderIndex=1;
     this.support=kind;
+    // Coming back to a saved decision, the patrol has already been dealt with.
+    this.enemies=this.beat?this.enemies.filter(e=>e!==this.caller):[];
     const m=this.currentOrder=operation(this,kind==='hold'?0:1);
     m.active=true;
+    this._emit('lesson',{id:kind==='hunt'?'ride':'dodge'});
     if(kind==='hunt'){
       this.squad(this.near(-2,Math.max(9,Math.min(21,point(this.hero).z-7))),1);
       m.captain=this.enemies.at(-1);
@@ -195,6 +249,8 @@ class MarketBattle extends DecisionBattle {
     }else{
       m.progress=100;
       m.radius=3.2;
+      // New players first have to find the cart. Give them the time to ride there.
+      if(!this.save.story)m.pull=1;
       this.message('護住驛車　別讓妖兵靠近車旁');
       this.advanceOrders(point(this.hero));
     }
@@ -204,10 +260,7 @@ class MarketBattle extends DecisionBattle {
     const order=this.mission;
     if(!order)return;
     if(order.kind==='opening'){
-      if(this.kills>=3||at.z<=order.z){
-        this.choosing=true;
-        this._emit('save',{});
-      }
+      this.openingBeat(at);
       return;
     }
     if(order.kind==='hold'){
@@ -245,12 +298,19 @@ class MarketBattle extends DecisionBattle {
     this.orderIndex=2;
     this.currentOrder=null;
     this.hero.energy=100;
+    this.hero.hp=Math.min(this.hero.maxHp,this.hero.hp+45);
+    this._emit('lesson',{id:'dodge'});
     this.message(this.support==='hold'?'金吾衛已脫困　往北合擊市鬼':'軍籍到手　市鬼錢雨已破');
     this._emit('save',{});
   }
 
   summon(){
     super.summon();
+    if(!this.save.story){
+      // The first officer of the game should look frightening and forgive mistakes.
+      this.boss.hp=this.boss.maxHp=230;
+      this.boss.damage=Math.round(this.boss.damage*.4);
+    }
     if(this.support==='hunt'){
       this.boss.cast=Infinity;
       this.message('軍籍鎮咒　錢雨已破');
@@ -566,7 +626,7 @@ class CourtBattle extends DecisionBattle {
     const m=this.mission;
     if(!m)return;
     if(m.kind==='opening'){
-      if(this.kills>=4||at.z<=m.z){
+      if(this.routed(at.z<=m.z)){
         this.choosing=true;
         this._emit('save',{});
       }
@@ -753,7 +813,7 @@ class LakeBattle extends DecisionBattle {
     const m=this.mission;
     if(!m)return;
     if(m.kind==='opening'){
-      if(this.kills>=4||at.x>=m.x){
+      if(this.routed(at.x>=m.x)){
         this.choosing=true;
         this._emit('save',{});
       }
@@ -969,7 +1029,7 @@ class PalaceBattle extends DecisionBattle {
     const m=this.mission;
     if(!m)return;
     if(m.kind==='opening'){
-      if(this.kills>=4||at.z<=m.z){
+      if(this.routed(at.z<=m.z)){
         this.choosing=true;
         this._emit('save',{});
       }
@@ -1130,7 +1190,7 @@ class HallBattle extends DecisionBattle {
     const m=this.mission;
     if(!m)return;
     if(m.kind==='opening'){
-      if(this.kills>=4||at.z<=m.z){
+      if(this.routed(at.z<=m.z)){
         this.choosing=true;
         this._emit('save',{});
       }
@@ -1265,6 +1325,7 @@ export function startChapter(chapter,world,save,small){
     }
   }
   battle.speech=0;
+  battle.entryLevel=battle.heroProfile.level;
   return battle;
 }
 
@@ -1324,6 +1385,10 @@ export function completeChapter(battle){
 // Keep the lines on a separate clock so a chain of attack names cannot erase
 // a field report. Deliver both lines even when two flags fall in one strike.
 export function fieldReport(battle){
+  if(battle.mission?.kind==='opening'&&battle.chapter.id==='market'&&battle.state==='play'){
+    if(battle.beat!==2||battle.time<battle.beatAt+1.8)return null;
+    if(!battle.called){battle.called=true;return ['影兵','阿姊。']}
+  }
   const beat=battle.area.defense?1+Number(battle.waveIndex>=3)+Number(battle.waveIndex===battle.waveCount):
     battle.boss?4:['market','qujiang','daming','hanyuan'].includes(battle.chapter.id)?1+battle.orderIndex:battle.chapter.id==='pingkang'?1+Math.min(2,battle.orderIndex):1+battle.posts.filter(f=>f.taken).length;
   if(beat<=battle.speech||battle.state!=='play')return null;

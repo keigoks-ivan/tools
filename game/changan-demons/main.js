@@ -22,6 +22,7 @@ import { Thousand, thousand, elapsed, honours, firstBonus } from './thousand.js'
 import { honoursShow } from './honours.js?v=2';
 import { Siege, siege } from './siege.js';
 import { Battle, point } from './director.js';
+import { poiseOf } from './melee.js';
 import { regions, readSave, saveKey, styles } from './regions.js';
 import { roster, heroFor } from './roster.js';
 import { atlas, scenery } from './scenery.js';
@@ -30,6 +31,7 @@ import { effects } from './fx.js';
 import { controls } from './controls.js?v=3';
 import { chaseCamera, framing } from './camera.js';
 import { display } from './hud.js';
+import { coach } from './coach.js';
 
 const $=id=>document.getElementById(id);
 const small=matchMedia('(pointer:coarse)').matches||innerWidth<900;
@@ -43,7 +45,7 @@ const audio=createAudio({slashWhoosh:true,soundtrack:score,
 const camera=new T.PerspectiveCamera(54,1,.07,650);
 let renderer,team,fx,a,mode='cover',yaw=0,pitch=.31,last=0,freeze=0,shake=0,clock=0;
 let flyover=0,show;
-let pending,toastEnd=0,titleEnd=0,ending=0,queuedHero;
+let pending,toastEnd=0,ending=0,queuedHero;
 const playing=()=>mode==='play'&&!show?.active;
 let status='';
 function persist(){
@@ -51,7 +53,6 @@ function persist(){
   checkpoint(a);
   try{storage.setItem(saveKey,JSON.stringify(save))}catch{status='暫時無法儲存進度';$('resume').textContent=status}
 }
-let fresh;
 const titles=$('titles');
 function intro(){
   const active=hasProgress(save),p=resumeProfile(save);
@@ -87,34 +88,20 @@ function resumeGame(){
   menu('journey');
 }
 $('start').onclick=resumeGame;
+// A new story opens on the battlefield. The road and the map come after the first victory.
 $('fresh').onclick=()=>{
-  fresh=readSave();fresh.trip=openingTrip();
-  fresh.follow=save.follow;fresh.wide=save.wide;
-  menu('pick');
-};
-function chooseHero(el){
-  el.innerHTML='<div class="choose"><div><small>失名之人　／　驛路無人</small><h2>選擇行旅武將</h2>'+
-    '<div id="roster">'+ids.map(id=>'<button data-pick="'+id+'" data-cast="'+id+'" style="--tint:'+roster[id].color+'" aria-pressed="'+(id===fresh.hero)+'">'+roster[id].name+'</button>').join('')+
-    '</div><small>每關首次通關前由劇情指定武將，過關後可自由選將。</small><p id="choice" role="status"></p><button class="gold" data-accept>踏上驛道</button></div></div>';
-  pick(fresh.hero);
-}
-function pick(id){
-  fresh.hero=id;
-  const p=roster[id];
-  for(const b of $('roster').children)b.setAttribute('aria-pressed',String(b.dataset.pick===id));
-  $('choice').textContent=p.weapon+'　・　'+p.style+'　／　'+p.description;
-}
-function acceptHero(){
+  if(mode!=='cover')return;
   if(hasProgress(save)){
     if(!confirm('將目前的自動存檔備份為「上次旅程」並重新開始？原有的「上次旅程」會被取代，三個手動存檔均會保留。'))return;
     try{record(storage,'previous',save)}
-    catch{$('choice').textContent='無法備份，原進度已保留。請先檢查儲存空間。';return}
+    catch{$('resume').textContent='無法備份，原進度已保留。請先檢查儲存空間。';return}
   }
-  Object.assign(save.trip,fresh.trip);
-  Object.assign(save,fresh,{trip:save.trip,started:true});fresh=null;
+  const fresh=readSave(),{trip}=save;
+  Object.assign(trip,openingTrip(),{seal:'capital'});
+  Object.assign(save,fresh,{trip,follow:save.follow,wide:save.wide,started:true});
   persist();intro();audio.ui();
-  menu('journey');
-}
+  enter(chapters[0].id,chapters[0]);
+};
 function toast(s,seconds=2){
   $('toast').textContent=s;
   toastEnd=clock+seconds;
@@ -186,6 +173,57 @@ function markEnemy(){
   marker.style.top=(50-markPoint.y*50)+'%';
   marker.lastElementChild.style.transform='scaleX('+e.hp/e.maxHp+')';
 }
+// Stance bars float over the captains in reach. A broken one becomes the cue to finish it.
+const stances=[...$('stances').children];
+function markStances(){
+  const h=a.hero;
+  const near=a.enemies.filter(e=>(e.role==='elite'||e.role==='boss')&&e.hp>0&&!e.hidden&&!e.prop&&!e.intangible&&(e.poise!==undefined)&&Math.hypot(e.x-h.x,e.y-h.y)<720)
+    .sort((l,r)=>(r.broken>a.time)-(l.broken>a.time)||Math.hypot(l.x-h.x,l.y-h.y)-Math.hypot(r.x-h.x,r.y-h.y));
+  stances.forEach((el,i)=>{
+    const e=near[i];
+    if(e){
+      const p=point(e);
+      markPoint.set(p.x,p.y+(e.lift||0)+(e.role==='boss'?3.5:2.56),p.z).project(camera);
+    }
+    el.hidden=!e||Math.abs(markPoint.z)>1||Math.abs(markPoint.x)>.95||Math.abs(markPoint.y)>.92;
+    if(el.hidden)return;
+    el.style.left=(50+markPoint.x*50)+'%';
+    el.style.top=(50-markPoint.y*50)+'%';
+    el.classList.toggle('broken',e.broken>a.time);
+    el.lastElementChild.style.transform='scaleX('+Math.max(0,e.broken>a.time?1:e.poise/poiseOf(e))+')';
+  });
+}
+const lessons=coach($('coach'),matchMedia('(pointer: coarse)').matches);
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+let loft=0,punch=0,feat=0,cutEnd=0;
+const replay=el=>{el.classList.remove('go');void el.offsetWidth;el.classList.add('go')};
+const numerals=['','一','二','三','四','五','六','七','八','九','十'];
+const spell=n=>n<11?numerals[n]:n<20?'十'+numerals[n-10]:numerals[Math.floor(n/10)]+'十'+numerals[n%10];
+// Weight follows the size of the blow: one man barely registers, a whole rank stops the frame.
+function weigh(events){
+  let hits=0,kills=0,heavy=false;
+  for(const e of events){
+    if(e.type==='hit'){hits++;heavy||=e.source!=='attack'}
+    if(e.type==='kill')kills++;
+  }
+  if(!hits)return;
+  freeze=Math.max(freeze,Math.min(heavy?.12:.07,.03+kills*.006+hits*.002));
+  shake=Math.max(shake,reduced.matches?.03:Math.min(heavy?.26:.1,.035+kills*.013+hits*.004));
+  if(!reduced.matches)punch=Math.max(punch,Math.min(1.05,kills*.085));
+  if(!kills)return;
+  replay($('tally'));
+  if(kills>=5){
+    $('cleave').textContent='一擊'+spell(Math.min(99,kills))+'斬';
+    $('cleave').classList.toggle('great',kills>=10);
+    replay($('cleave'));
+  }
+  const mark=Math.floor(a.kills/50);
+  if(mark>feat&&!a.area.rush){
+    $('feat').textContent=mark*50+' 人斬';
+    replay($('feat'));audio.play('officer_appear',{gain:.55});
+  }
+  feat=Math.max(feat,mark);
+}
 function lock(cycle=false){
   if(!playing())return;
   flyover=0;
@@ -238,6 +276,7 @@ function prepareRenderer(){
     renderer.toneMappingExposure=1.03;
     fx=effects(small);
     pending=Promise.all([atlas(),actors(renderer,small,camera)]).then(([,units])=>units);
+    pending.catch(()=>{});
   }
 }
 
@@ -335,7 +374,6 @@ function close(){
   }
   const layer=$('content').querySelector('.sheet:not([hidden])');
   if(layer){layer.hidden=true;return}
-  fresh=null;
   const hadPreview=!!preview;
   dismissPreview();
   if(inWorld){resumeTravel(hadPreview);return}
@@ -378,7 +416,6 @@ function promotionTable(p){
 }
 function menu(tab,index=0,full=false){
   if(mode==='loading')return;
-  if(tab!=='pick')fresh=null;
   dismissPreview();
   if(tab==='journey'&&a?.state!=='play'){
     if(save.trip.pending===null)return walkWorld();
@@ -451,8 +488,6 @@ function menu(tab,index=0,full=false){
   }else if(tab==='east'){
     heading.textContent='東都洛陽';
     content.innerHTML=mandate(save);
-  }else if(tab==='pick'){
-    chooseHero(content);
   }else if(tab==='briefing'){
     const chapter=chapters[index],review=a?.state==='play'&&a.chapter===chapter;
     heading.textContent='軍情簡介';
@@ -546,7 +581,7 @@ function menu(tab,index=0,full=false){
   if(tab==='clear'||tab==='dead'){
     if(a.done&&(a.chapter||a.area.capital)){
       const choices=content.querySelector('.choices');
-      choices.insertAdjacentHTML('beforebegin',(a.fixedHero?'<p class="note">本戰已解鎖自由選將</p>':'')+commander(save,a.chapter||a.area));
+      choices.insertAdjacentHTML('afterend',(a.fixedHero?'<p class="note">本戰已解鎖自由選將</p>':'')+commander(save,a.chapter||a.area));
       if(a.area.capital)choices.insertAdjacentHTML('afterbegin',button('重戰此役','retry'));
     }
     const travel=content.querySelector('[data-link=journey]')?'':button('大唐行旅','journey');
@@ -704,7 +739,8 @@ async function enter(id,chapter=null,resume=null){
   if(fx)fx.stage.visible=true;
   document.documentElement.style.setProperty('--vista','url("views/'+(site.capital?site.id:site.music||site.id)+'.jpg?v=2")');
   $('loading').textContent=chapter?region.name+'　·　'+chapter.title:region.name;
-  $('lore').textContent=chapter?.order||region.tale;
+  const debut=!!chapter&&!chapter.index&&!save.story&&!resume;
+  $('lore').textContent=debut?'驛路上空無一人。兩行車轍，直通長安西市。':chapter?.order||region.tale;
   $('wait').hidden=false;$('menu').hidden=true;
   audio.unlock();audio.reset();audio.setPaused(false);
   audio.playMusic(region.music||region.id,{fadeIn:.66});
@@ -732,17 +768,21 @@ async function enter(id,chapter=null,resume=null){
     persist();
     $('hud').classList.toggle('rushing',!!region.rush);
     $('hud').classList.toggle('defending',!!region.defense);
-    flyover=region.defense&&!chapter&&!matchMedia('(prefers-reduced-motion: reduce)').matches?3.6:0;
+    flyover=!reduced.matches&&(region.defense&&!chapter||debut)?3.6:0;
+    lessons.start(!!chapter&&!chapter.index&&!save.story);
+    if(debut)lessons.ask('light');
     world.scene.add(fx.root);
     fx.clear();team.enter(a);
     document.documentElement.style.setProperty('--tint',a.heroProfile.color);
     yaw=a.hero.facing+Math.PI/2;
     pitch=({zhuque:.096,qujiang:.086,market:.095,pingkang:.118,daming:.08,hanyuan:.043})[id]??.17;
     shoulder=0;view.reset(pitch);
-    clock=freeze=shake=ending=titleEnd=0;
+    clock=freeze=shake=ending=punch=loft=cutEnd=0;
+    feat=Math.floor(a.kills/50);
+    $('cutin').hidden=true;
+    for(const el of stances)el.hidden=true;
     reportEnd=.7;promotionEnd=0;$('promotion').textContent='';
     $('dispatch').hidden=true;
-    $('ultimate').textContent='';
     draw(0);
     $('hud').hidden=false;$('cover').hidden=true;$('wait').hidden=true;
     audio.preload('victory');audio.preload('defeat');
@@ -766,6 +806,8 @@ function event(e){
   }
   if(e.type==='chime')audio.play('pickup_crystal');
   if(e.type==='drumbeat'){audio.play('plunge',e.soft?{rate:.62,gain:.4}:{rate:.7});if(!e.soft)shake=Math.max(shake,.07)}
+  lessons.event(e,a);
+  if(e.type==='lesson')lessons.ask(e.id);
   team.event(e,a);fx.event(e,a);audio.onEvent(e);
   if(e.type==='cleared'){
     if(a.chapter){completeChapter(a);persist()}
@@ -775,7 +817,10 @@ function event(e){
   if(e.type==='message')toast(e.text);
   if(e.type==='level'){$('promotion').textContent=e.text;promotionEnd=clock+3}
   if(e.type==='save')persist();
-  if(e.type==='special'){$('ultimate').textContent=a.heroProfile.special;titleEnd=clock+1.28}
+  if(e.type==='broken')toast(e.role==='boss'?'妖王外功已破　按 K 突擊':'外功已破　按 K 突擊',1.6);
+  if(e.type==='special'){
+    $('cutin').lastElementChild.textContent=a.heroProfile.special;
+    $('cutin').hidden=false;cutEnd=clock+.95;freeze=Math.max(freeze,.1)}
   if(e.type==='hitstop'||e.type==='musouFreeze')freeze=Math.max(freeze,e.real||e.duration);
   if(e.type==='hit'||e.type==='hurt'||e.type==='musouFinish')shake=Math.max(shake,e.type==='hit'?.042:.14);
   if(e.type==='slash'&&e.name)toast(e.name,.7);
@@ -791,11 +836,19 @@ function draw(dt){
   const shot=show?.active?show.shot:fx.shot;
   renderer.toneMappingExposure=1.03-shot.shade;
   const intro=T.MathUtils.smootherstep(flyover,0,3.6);
-  const angle=yaw+shot.turn-Math.PI*intro;
-  const r=framing(save.wide,camera.aspect<1,a.mounted).radius+shot.pull+intro*33;
+  // The first battle drifts down from above the street. A siege circles the gate.
+  const high=a.area.defense?0:intro;
+  const angle=yaw+shot.turn-Math.PI*(intro-high);
+  const r=framing(save.wide,camera.aspect<1,a.mounted).radius+shot.pull+(intro-high)*33+high*9+loft*1.15-punch;
+  // The view climbs as the crowd closes in, so the hero is never buried in it.
+  // Willows and eaves hang low in two of the wards, so it stays down there.
+  const pressed=show?.active||a.area.defense?0:a.enemies.filter(e=>!e.prop&&Math.hypot(e.x-h.x,e.y-h.y)<400).length;
+  loft=T.MathUtils.damp(loft,T.MathUtils.smoothstep(pressed,4,17)*({qujiang:.1,pingkang:.5}[a.area.id]??1),2.1,dt);
+  const slope=pitch+loft*.2;
+  a.eye=Math.atan2(Math.cos(angle),-Math.sin(angle));
   const height=p.y+1.28+(h.height||0)*.64+(a.mounted?.74:0);
   focus.set(p.x,height,p.z);
-  eye.set(p.x-r*Math.sin(angle)*Math.cos(pitch),Math.max(p.y+.48,height+r*Math.sin(pitch)+.36+shot.lift+(save.wide?.49:0)),p.z+r*Math.cos(angle)*Math.cos(pitch));
+  eye.set(p.x-r*Math.sin(angle)*Math.cos(slope),Math.max(p.y+.48,height+r*Math.sin(slope)+.36+shot.lift+high*6+(save.wide?.49:0)),p.z+r*Math.cos(angle)*Math.cos(slope));
   shoulder=T.MathUtils.damp(shoulder,a.locked?1.48:0,9,dt);
   eye.x+=shoulder*Math.cos(angle);eye.z+=shoulder*Math.sin(angle);
   while(!w.visible(focus,eye)&&eye.distanceToSquared(focus)>1.3)eye.lerp(focus,.16);
@@ -807,12 +860,13 @@ function draw(dt){
   focus.x+=shoulder*Math.cos(angle)*clearance*.56;
   focus.z+=shoulder*Math.sin(angle)*clearance*.56;
   focus.y+=.16-.38*(1-clearance)+(save.wide?.18*clearance:0);
-  focus.y+=intro*4.1+shot.aim;
+  focus.y+=(intro-high)*4.1+shot.aim;
   camera.lookAt(focus);
   fx.sight(eye,p);
   renderer.render(w.scene,camera);
   hud.update(a,p,angle);
   markEnemy();
+  markStances();
 }
 const orders=$('field-order');
 const orderLines=[...orders.querySelectorAll('.order-pause,h2,p,strong,small,em')];
@@ -887,6 +941,9 @@ orders.onclick=e=>{
   audio.setPaused(false);audio.ui();
   mode='play';last=performance.now();
   for(const pending of a.drainEvents())event(pending);
+  // Turn to face the new errand, which may well lie behind.
+  const goal=a.objective(),p=point(a.hero);
+  if(goal&&!a.attack){a.hero.facing=Math.atan2(goal.z-p.z,goal.x-p.x);view.recenter()}
 };
 function frame(now){
   requestAnimationFrame(frame);
@@ -902,7 +959,7 @@ function frame(now){
   last=now;clock+=real;
   if(clock>=promotionEnd)$('promotion').textContent='';
   if(clock>=toastEnd)$('toast').textContent='';
-  if(clock>=titleEnd)$('ultimate').textContent='';
+  if(clock>=cutEnd)$('cutin').hidden=true;
   if(ending&&clock>ending){ending=0;menu(a.state==='dead'?'dead':'clear');return}
   if(show?.active){
     if(show.update(real,point(a.hero),yaw,a.mounted)){
@@ -919,12 +976,15 @@ function frame(now){
     draw(real);
     return;
   }
-  shake*=Math.exp(-11*real);
+  shake*=Math.exp(-11*real);punch*=Math.exp(-6.5*real);
   const input=keys.read(yaw,dt);
   if(queuedHero&&!a.attack&&!a.air&&!a.climbing&&a.state==='play')swap(queuedHero);
   if(input.special&&a.hero.energy<100)toast('靈力不足　連擊蓄力');
   a.step(dt,input);
-  for(const e of a.drainEvents())event(e);
+  const events=a.drainEvents();
+  for(const e of events)event(e);
+  weigh(events);
+  lessons.update(a);
   report();
   ({yaw,pitch}=view.update(yaw,pitch,a.hero.facing,real,save.follow,keys.dragging(),a.locked&&point(a.locked),a.locked&&point(a.hero),save.wide&&!!a.attack));
   audio.update(real,dt/real,a.hero);

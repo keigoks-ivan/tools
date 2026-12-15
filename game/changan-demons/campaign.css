@@ -130,7 +130,7 @@ body:has(#menu:is([data-screen=briefing],[data-screen=pick]):not([hidden])) :is(
   .missions button{font-size:1em;gap:.3em}
   .missions span{font-size:.9em}
   .sortie:not(.live) .orders:before{inset:0 0 48%}
-  #dispatch{width:92%;bottom:37%;font-size:13px}
+  #dispatch{width:92%;top:21.5%;bottom:auto;font-size:13px}
 }
 
 /* West Market: keep the last frame of combat beneath the field order. */
@@ -175,3 +175,9 @@ body:has(#field-order[open]) #hud{visibility:hidden}
 @media(prefers-reduced-motion:no-preference){
   #field-order[open] .order-paths{animation:unfold .26s ease-out both}
 }
+
+.ahead{display:flex;align-items:center;gap:1.1em;margin:.9em 0;padding:.7em 1.1em .7em .8em;max-width:32em;background:linear-gradient(90deg,color-mix(in srgb,var(--tint) 34%,#0a0d16e6),#0a0d16b0 70%,transparent);border-left:3px solid var(--tint)}
+.ahead i{flex:none;width:clamp(58px,6.4vw,104px);aspect-ratio:1;border-radius:50%;border:2px solid #edc482;background:url(../assets/violet/portraits.webp) var(--portrait) var(--crop,33%)/400% auto no-repeat}
+.ahead small,.ahead span{display:block;color:#e9d6b2}
+.ahead b{display:block;font-size:1.35em;color:#fff1cf;letter-spacing:.08em;margin:.12em 0}
+.gain{color:#ffe39c;font-size:1.12em;letter-spacing:.05em;text-shadow:0 0 12px #ff9b3c66}

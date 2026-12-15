@@ -160,11 +160,16 @@ export function debrief(a){
   const outcome=c.id==='hanyuan'?(a.support==='hunt'?'碎石底下壓著一行沒刻完的字。照月認得那個「七」，少了最後一鉤。她用刀尖替他補上。\n':'念到第十二個名字，隊伍裡有人先應了一聲「到」。照月抬頭，日光底下只站著阿七。\n'):c.id==='daming'?(a.support==='hunt'?'行川踢開最後一面破鼓。鼓腔裡刻著父親的字：「卯時開門。」那天的門，到底沒有開。\n\n':'放下兵器的守軍沿著宮牆坐成一排。有人問行川，現在可以回家了嗎。\n\n'):c.id==='qujiang'?(a.support==='hunt'?'點名使手裡的名冊是空白的。他只認得聲音，喊到誰，誰就往前走。\n\n':'五名軍士朝坊門走去。走在最後的那個說，他家就在第三條巷子。\n\n'):c.id==='pingkang'?(a.support==='hunt'?'狐影使倒下，地上留著一截竹馬的韁繩。照月拾起來看，繩結打反了。\n\n':'老琴師接過琴，試了試音。「那孩子最後兩句總彈錯，我教了一晚，也沒改過來。」\n\n'):c.id==='zhuque'?(a.support==='hunt'?'火印一裂，紙灰逆風而起。行川聽見有人在灰裡哼歌。\n\n':'獲救的老卒攤開手，掌心是一角焦紙。「平康坊的琴師，從前也彈這一曲。」\n\n'):c.id!=='market'?'':a.support==='hold'?'金吾衛扶起車夫。「姑娘，方才叫你阿姊的少年，腳下沒有影子。」\n\n':'奪冊使袖中掉出一頁軍籍。阿七的名字旁，墨跡還沒乾。\n\n';
   const story=a.done?outcome+c.end+letter:c.id==='market'&&a.mission?.kind==='hold'&&a.mission.active&&!a.mission.progress?'驛車失守。留意南街的第二波，先清掉車旁妖兵。':c.id==='qujiang'&&a.mission?.names===100?'名冊點滿了。先停掉最近的點名使，按 R 騎馬趕往下一處。':c.id==='pingkang'&&a.strings===0?'七弦全斷。抱琴時先清掉近身的狐妖，到弦位就能定住周圍敵人。':a.gate===0?'門印已碎。下回可調軍匠補門，留意兩翼的疾妖。':c.threat;
   const action=!a.done?'<button class="gold" data-link="retry">再戰</button><button data-brief="'+c.index+'">重閱軍情</button>':
-    next?(c.index===0?'<button class="gold" data-link="journey">返回長安城外</button>':'')+'<button '+(c.index?'class="gold"':'')+' data-brief="'+next.index+'">下戰　'+next.title+' ›</button>':
+    next?'<button class="gold" data-brief="'+next.index+'">下戰　'+next.title+' ›</button>'+(c.index?'':'<button data-link="journey">先去城外走走</button>'):
     '<button class="gold" data-link="journey">長安卷終　啟程洛陽</button><button data-brief="0">戰役回顧</button>';
   const recap=a.done?'<details class="war-record"><summary>戰場對話回顧</summary>'+
     c.voices.map(([id,line])=>'<p><b>'+(roster[id]?.name||id)+'</b>'+line+'</p>').join('')+'</details>':'';
-  return '<p class="afterword">'+story+'</p>'+recap+'<p class="note">'+a.heroProfile.name+'　／　擊破 '+a.kills+(a.area.defense?'　／　城門耐久 '+a.gate+'%':'')+'</p>'+
+  // What the player gains now, and who they get to play next.
+  const p=a.heroProfile,art=p.arts.find(m=>!m.unlocked),gained=p.arts.filter(m=>m.unlocked&&m.level>a.entryLevel),lead=next&&roster[next.lead];
+  const ahead=a.done&&next?'<div class="ahead" data-cast="'+next.lead+'" style="--tint:'+lead.color+'"><i></i><div><small>下一戰　'+next.region.name+'</small><b>'+lead.name+'　'+lead.weapon+'</b><span>'+lead.style+'　絕技「'+lead.special+'」</span></div></div>'+
+    (gained.length?'<p class="gain">升到 Lv.'+p.level+'　學會「'+gained.map(m=>m.name).join('」「')+'」</p>':
+    art?'<p class="note">'+p.name+' Lv.'+p.level+'　升到 Lv.'+art.level+' 學會「'+art.name+'」</p>':''):'';
+  return '<p class="afterword">'+story+'</p>'+ahead+recap+'<p class="note">'+a.heroProfile.name+'　／　擊破 '+a.kills+(a.area.defense?'　／　城門耐久 '+a.gate+'%':'')+'</p>'+
     '<div class="choices">'+action+(a.done?'<button data-link="retry">重戰此役</button>':'')+'<button data-link="places">自由討伐</button>'+
     (next||!a.done?'<button data-link="home">回封面</button>':'')+'</div>';
 }
