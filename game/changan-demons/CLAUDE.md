@@ -49,7 +49,7 @@ python3 -m http.server 8768 --bind 127.0.0.1 --directory game
 | luoyang.js、east-city.js | 洛陽三段抉擇、軍情、斷籍侯與連續戰場。luo-art.js 繪製糧車、渡口烽臺、橋上戰旗、陣眼與名簿，由 fx.js 呼叫，沒有對應欄位時不建立。easternCapital() 進城時載入 luo/ 的地表貼圖。沿街房舍與營地定位後再烘焙接觸陰影。洛陽使用獨立 east 存檔，不能寫入長安六境 cleared。 |
 | taiyuan.js、jin-city.js | 太原三段抉擇、無面都尉與旗陣。獨立 north 存檔。jin-art.js 繪製烽臺、火把、鐵騎、對話紙條、裴字旗與白面，由 fx.js 呼叫。 |
 | liangzhou.js、liang-city.js、hexi.js | 涼州三段抉擇、渠橋、噤聲駝王。hexi 保存進度。liang-art.js 繪製波紋、風沙、石牆、風眼、染缸、攤子與舊鈴。hexi.js 負責遠景、地表、渠水與河岸。liang-market.js 繪製商樓、秋樹與關城掛幡。caravan-art.js 依商隊的 x 座標區分西路藥箱和東路絹卷，以 z 座標與 walking 驅動腳步。洛陽和太原也使用 liang-market.js 的 autumnGrove，樹色由各城指定。main.js 將 caravans、bells 傳給場景。 |
-| scenery.js、actors.js、fx.js、hud.js | 建立與釋放 3D 場景、角色動作、目標環與雷達。新城市需有音樂和 wind 對應。洛陽、太原、涼州的曲目與渲染方式見 score/CREDITS.md。 |
+| scenery.js、actors.js、fx.js、hud.js | 建立與釋放 3D 場景、角色動作、目標環與雷達。新城市需有音樂和 wind 對應。聲音見下方「聲音」一節。 |
 
 ## 人海戰鬥
 
@@ -65,6 +65,20 @@ python3 -m http.server 8768 --bind 127.0.0.1 --directory game
 - 守城：一座門最多 2 名敵人同時破門，武將擋路最多 9 秒。
 - 效能：formation.js 用在所有戰場，遠處小兵共用實例，近處才有骨架（桌機 36、手機 14）。桌機 1600×900 在 50 至 60 名敵人時維持 60 張，與改版前相同。
 - 教學：coach.js 只在 story 為 0 的西市出現，做到就打勾，13 秒沒做會收起。
+
+## 聲音
+
+- `sound.js` 是本作專用的聲音引擎，只借用 `../3d-next/audio.js` 的純函式，不改那個共用檔。一幀內的事件由 `arrange()` 合成幾層聲音：砍中越多人，刀、布甲、身體和低頻疊得越厚，不會一敵一聲。新增事件在 `arrange()` 加 case，具名時刻放 `moments`，每種聲音的同時上限在 `rules`。
+- `main.js` 每幀用 `surround()` 傳地點、附近敵數、速度和騎乘，環境聲（戰場人聲、馬蹄、風、水、火、蟲鳴）據此淡入淡出。附近沒有敵人時配樂會悶住，交鋒後打開。選單聲走 `MENU` 路徑，暫停時仍聽得到。
+- 配樂 17 首，來源、作者和授權見 `score/CREDITS.md`。CC BY 要署名，設定頁「配樂與音效作者」由 `tracks.js` 的 work、by、licence 自動列出，換曲時必須一起更新。`tracks.js` 的 `boss` 指定該戰場魔王現身後換上的曲目。
+- 音效全部是 CC0 錄音，來源見 `foley/CREDITS.md`，成品由 `game/scripts/audio/tang_foley.py` 依 `tang-foley.json` 產生；配樂剪輯用 `tang_loops.py` 依 `tang-score.json`。原始檔沒有進 repo，要重做得依連結重新下載。
+- 選用錄音前要逐段試聽。這批素材曾混入汽車喇叭、現代舞曲和英語喊聲，檔名與說明都看不出來。使用者不要 AI 生成的配樂。
+
+## 勝利評價與魔王亮相
+
+- `triumph.js` 的 `scorecard()` 記錄一擊最多、最高連擊、受傷比例和每分鐘擊破，各 0 至 3 顆，合計 11 以上「無雙」、8 以上「驍勇」、4 以上「善戰」，其餘「得勝」。最佳評價存在 `save.marks`，舊存檔沒有這欄視為未評價。長安七戰與洛陽、太原、涼州有評價，守城戰、千人斬和驛路沿用原結算。
+- 魔王首次出現時 `announce()` 播放 2.5 秒亮相，期間戰鬥不前進，按攻擊可跳過；守城戰、千人斬和「減少動態效果」只出現字卡。`a.portrait` 讓擋在鏡頭前的小兵暫時不畫。新魔王要在 `triumph.js` 的 `foes` 補一句話。
+- 標題字型是 `type/yuji-boku.woff2`（OFL），只收遊戲用到的字。新增地名、人名或標題後執行 `python3 game/scripts/fonts/tang_brush.py <YujiBoku-Regular.ttf>` 重新產生，並把 `style.css` 內的字型版本號加一。
 
 ## 行旅操作與狀態
 

@@ -1,29 +1,31 @@
 # 大唐鎮魂錄　遊戲配樂
 
-《長安夜引》是封面曲。六境、守城戰、千人斬、洛陽、太原、涼州和兩段結局各有獨立配樂。全套採用唐代奇幻題材的原創管弦編曲，未嘗試復原唐代樂曲或古樂器的實際音色。
+封面、大地圖、各戰場、魔王和兩段結局共 17 首。曲江、太原、守城戰三首是本作原創編曲，其餘採用可商用的授權音樂，依各作者要求標示姓名。
 
-《洛水行燈》由長笛領奏，弦樂和圓號接過旋律，豎琴伴隨船燈起伏。《汾上三鼓》用三次錯落的重鼓引出大提琴，隨後換圓號、中提琴與高音弦樂，速度從洛陽的每分鐘 105 拍加快至 129 拍。
+| 場景 | 曲名 | 原作 | 作者 | 授權 |
+| --- | --- | --- | --- | --- |
+| 封面 | 長安夜引 | [Imperial China Cinematic](https://www.silvermansound.com/free-music/imperial-china-cinematic) | Shane Ivers (Silverman Sound Studios) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| 大地圖 | 驛路 | [Eastern Thought](https://incompetech.com/music/royalty-free/music.html) | Kevin MacLeod | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| 朱雀大街 | 朱雀踏火 | [Passage Of Arms](https://www.silvermansound.com/free-music/passage-of-arms) | Shane Ivers (Silverman Sound Studios) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| 西市 | 百戲燈市 | [Views From Atop the Jade Kings Throne](https://opengameart.org/content/views-from-atop-the-jade-kings-throne) | HitCtrl | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+| 平康坊 | 簾下狐燈 | [All The Tea In China](https://www.silvermansound.com/free-music/all-the-tea-in-china) | Shane Ivers (Silverman Sound Studios) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| 曲江池 | 曲水聽蘆 | 原創編曲 | 大唐鎮魂錄 | 本作自用 |
+| 丹鳳門 | 丹鳳鳴關 | [Mountain Emperor](https://incompetech.com/music/royalty-free/music.html) | Kevin MacLeod | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| 含元殿 | 含元凌霄 | [The Fury](https://www.scottbuckley.com.au/library/the-fury/) | Scott Buckley | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| 長安守城戰 | 三更烽火 | 原創編曲 | 大唐鎮魂錄 | 本作自用 |
+| 千人斬 | 萬騎破曉 | [Goliath](https://www.scottbuckley.com.au/library/goliath/) | Scott Buckley | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| 洛陽 | 洛水雙簿 | [The Victory Of Heroes](https://www.silvermansound.com/free-music/the-victory-of-heroes) | Shane Ivers (Silverman Sound Studios) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| 太原 | 汾上三鼓 | 原創編曲 | 大唐鎮魂錄 | 本作自用 |
+| 涼州 | 祁連過鈴 | [Tabuk](https://incompetech.com/music/royalty-free/music.html) | Kevin MacLeod | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| 西市、朱雀、平康、曲江、丹鳳、涼州的魔王 | 坊中之主 | [March of Midnight](https://www.scottbuckley.com.au/library/march-of-midnight/) | Scott Buckley | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| 含元殿、洛陽、太原的魔王 | 吞日 | [The Fury](https://www.scottbuckley.com.au/library/the-fury/) | Scott Buckley | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| 勝利 | 長安無恙 | [Imperial China Cinematic](https://www.silvermansound.com/free-music/imperial-china-cinematic) | Shane Ivers (Silverman Sound Studios) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| 戰敗 | 殘月 | [Death of a Ninja (Game Over)](https://opengameart.org/content/death-of-a-ninja-game-over) | Joth | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
 
-《祁連過鈴》以長笛起句，五段旋律交由中提琴、圓號與高音弦樂接力，撥弦和錯落的低鼓跟隨商隊步伐。
+授權音樂都有改動：剪出其中一段，接成循環或加上淡入淡出，並統一音量。勝利曲與封面曲取自同一首作品的不同段落。
 
-《萬騎破曉》以 D 小調為主，低音提琴、大提琴、中提琴與兩部小提琴分奏和弦，圓號在句尾對答。勝利曲《長安無恙》以 D 大調收束，戰敗曲《殘月》則回到 D 小調。
+剪輯程式是 `game/scripts/audio/tang_loops.py`，每首的起訖秒數記在 `game/scripts/audio/tang-score.json`。需要 NumPy、SciPy 和 FFmpeg：
 
-| 場景 | 曲名 |
-| --- | --- |
-| 朱雀大街 | 朱雀踏歌 |
-| 西市 | 百戲燈市 |
-| 平康坊 | 簾下狐燈 |
-| 曲江池 | 曲水聽蘆 |
-| 丹鳳門 | 丹鳳鳴關 |
-| 含元殿 | 含元凌霄 |
-| 長安守城戰 | 三更烽火 |
-| 千人斬 | 萬騎破曉 |
-| 洛陽 | 洛水行燈 |
-| 太原 | 汾上三鼓 |
-| 涼州 | 祁連過鈴 |
-| 勝利 | 長安無恙 |
-| 戰敗 | 殘月 |
+    python3 game/scripts/audio/tang_loops.py <放原始檔的資料夾> [曲目代號]
 
-管弦及打擊樂取樣來自 Versilian Studios 的 [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e)（CC0）。小提琴與大提琴交替運用長弓和跳弓，中提琴撥弦和豎琴在街市與庭院樂段回應主題。圓號、鼓面、鼓邊各採用多次演奏的錄音。聲部以程式編排、混響與混音。
-
-在專案根目錄執行 `python3 game/scripts/audio/changan.py /path/to/VSCO-2-CE` 可重新輸出。需要 NumPy、SciPy、FFmpeg 和 LAME。取樣對照表在 `game/scripts/audio/changan-kit.json`。循環曲首尾各保留半秒供遊戲銜接，播放範圍記錄在 `tracks.js`。
+原創三首的管弦及打擊樂取樣來自 Versilian Studios 的 [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e)（CC0），由 `game/scripts/audio/changan.py` 輸出，取樣對照表在 `game/scripts/audio/changan-kit.json`。循環曲首尾各保留半秒供遊戲銜接，播放範圍記錄在 `tracks.js`。

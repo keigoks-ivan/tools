@@ -50,6 +50,7 @@ export function readSave(storage){
     place:valid(raw?.place)?raw.place:regions[0].id, cleared:list(raw?.cleared), relics:list(raw?.relics),
     story:Number.isInteger(raw?.story)&&raw.story>=0&&raw.story<=regions.length+1?raw.story:0,
     reinforcement:raw?.reinforcement==='intercept'?'intercept':'repair',
+    marks:Object.fromEntries([...order,'luoyang','taiyuan','liangzhou','thousand'].flatMap(k=>[0,1,2,3].includes(raw?.marks?.[k])?[[k,raw.marks[k]]]:[])),
     rushTime:Number.isFinite(raw?.rushTime)&&raw.rushTime>0?raw.rushTime:0,
     siegeBest:Number.isInteger(raw?.siegeBest)&&raw.siegeBest>=0&&raw.siegeBest<=100?raw.siegeBest:0,
     kills:Number.isSafeInteger(raw?.kills)&&raw.kills>0?raw.kills:0, secret:raw?.secret===true};

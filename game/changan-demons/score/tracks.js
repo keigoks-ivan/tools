@@ -2,34 +2,65 @@ export const score = {
   "title": {
     "file": "./score/title.mp3",
     "loop": true,
+    "loopStart": 0.5,
+    "loopEnd": 108.5,
+    "hash": "24c4cb7e0e",
     "title": "長安夜引",
-    "loopStart": 0.5,
-    "loopEnd": 89.8023356,
-    "hash": "c9576f28e5"
+    "work": "Imperial China Cinematic",
+    "by": "Shane Ivers (Silverman Sound Studios)",
+    "page": "https://www.silvermansound.com/free-music/imperial-china-cinematic",
+    "licence": "CC BY 4.0"
   },
-  "zhuque": {
-    "file": "./score/zhuque.mp3",
+  "roam": {
+    "file": "./score/roam.mp3",
     "loop": true,
-    "title": "朱雀踏歌",
     "loopStart": 0.5,
-    "loopEnd": 68.4646032,
-    "hash": "53545ae3a4"
+    "loopEnd": 110.2184127,
+    "hash": "02f9add259",
+    "title": "驛路",
+    "work": "Eastern Thought",
+    "by": "Kevin MacLeod",
+    "page": "https://incompetech.com/music/royalty-free/music.html",
+    "licence": "CC BY 4.0"
   },
   "market": {
     "file": "./score/market.mp3",
     "loop": true,
-    "title": "百戲燈市",
     "loopStart": 0.5,
-    "loopEnd": 71.0882313,
-    "hash": "029d9cccd4"
+    "loopEnd": 83.978254,
+    "hash": "386388f848",
+    "title": "百戲燈市",
+    "boss": "lord",
+    "work": "Views From Atop the Jade Kings Throne",
+    "by": "HitCtrl",
+    "page": "https://opengameart.org/content/views-from-atop-the-jade-kings-throne",
+    "licence": "CC BY 3.0"
+  },
+  "zhuque": {
+    "file": "./score/zhuque.mp3",
+    "loop": true,
+    "loopStart": 0.5,
+    "loopEnd": 56.6078458,
+    "hash": "239410453d",
+    "title": "朱雀踏火",
+    "boss": "lord",
+    "work": "Passage Of Arms",
+    "by": "Shane Ivers (Silverman Sound Studios)",
+    "page": "https://www.silvermansound.com/free-music/passage-of-arms",
+    "licence": "CC BY 4.0"
   },
   "pingkang": {
     "file": "./score/pingkang.mp3",
     "loop": true,
-    "title": "簾下狐燈",
     "loopStart": 0.5,
-    "loopEnd": 68.2647166,
-    "hash": "5739b1aedb"
+    "loopEnd": 61.1982086,
+    "hash": "40432f341a",
+    "title": "簾下狐燈",
+    "boss": "lord",
+    "work": "All The Tea In China",
+    "by": "Shane Ivers (Silverman Sound Studios)",
+    "page": "https://www.silvermansound.com/free-music/all-the-tea-in-china",
+    "licence": "CC BY 4.0"
   },
   "qujiang": {
     "file": "./score/qujiang.mp3",
@@ -37,23 +68,69 @@ export const score = {
     "title": "曲水聽蘆",
     "loopStart": 0.5,
     "loopEnd": 61.7765986,
-    "hash": "09cb5a3aa2"
+    "hash": "09cb5a3aa2",
+    "boss": "lord"
   },
   "daming": {
     "file": "./score/daming.mp3",
     "loop": true,
-    "title": "丹鳳鳴關",
     "loopStart": 0.5,
-    "loopEnd": 66.7068934,
-    "hash": "9f2d50f887"
+    "loopEnd": 58.0063719,
+    "hash": "d91dbe5562",
+    "title": "丹鳳鳴關",
+    "boss": "lord",
+    "work": "Mountain Emperor",
+    "by": "Kevin MacLeod",
+    "page": "https://incompetech.com/music/royalty-free/music.html",
+    "licence": "CC BY 4.0"
+  },
+  "taiyuan": {
+    "file": "./score/taiyuan.mp3",
+    "loop": true,
+    "title": "汾上三鼓",
+    "loopStart": 0.5,
+    "loopEnd": 60.0348753,
+    "hash": "bdc7c36239",
+    "boss": "throne"
   },
   "hanyuan": {
     "file": "./score/hanyuan.mp3",
     "loop": true,
-    "title": "含元凌霄",
     "loopStart": 0.5,
-    "loopEnd": 78.0757596,
-    "hash": "35484edd4e"
+    "loopEnd": 65.1219728,
+    "hash": "a78c650273",
+    "title": "含元凌霄",
+    "boss": "throne",
+    "work": "The Fury",
+    "by": "Scott Buckley",
+    "page": "https://www.scottbuckley.com.au/library/the-fury/",
+    "licence": "CC BY 4.0"
+  },
+  "luoyang": {
+    "file": "./score/luoyang.mp3",
+    "loop": true,
+    "loopStart": 0.5,
+    "loopEnd": 82.3185034,
+    "hash": "c3e3993cd5",
+    "title": "洛水雙簿",
+    "boss": "throne",
+    "work": "The Victory Of Heroes",
+    "by": "Shane Ivers (Silverman Sound Studios)",
+    "page": "https://www.silvermansound.com/free-music/the-victory-of-heroes",
+    "licence": "CC BY 4.0"
+  },
+  "liangzhou": {
+    "file": "./score/liangzhou.mp3",
+    "loop": true,
+    "loopStart": 0.5,
+    "loopEnd": 109.815941,
+    "hash": "7eb14119b3",
+    "title": "祁連過鈴",
+    "boss": "lord",
+    "work": "Tabuk",
+    "by": "Kevin MacLeod",
+    "page": "https://incompetech.com/music/royalty-free/music.html",
+    "licence": "CC BY 4.0"
   },
   "siege": {
     "file": "./score/siege.mp3",
@@ -63,50 +140,62 @@ export const score = {
     "loopEnd": 68.585102,
     "hash": "75e26ea5cc"
   },
+  "thousand": {
+    "file": "./score/thousand.mp3",
+    "loop": true,
+    "loopStart": 0.5,
+    "loopEnd": 80.2468481,
+    "hash": "f517b83464",
+    "title": "萬騎破曉",
+    "work": "Goliath",
+    "by": "Scott Buckley",
+    "page": "https://www.scottbuckley.com.au/library/goliath/",
+    "licence": "CC BY 4.0"
+  },
+  "lord": {
+    "file": "./score/lord.mp3",
+    "loop": true,
+    "loopStart": 0.5,
+    "loopEnd": 75.4188889,
+    "hash": "0fe7eaec5b",
+    "title": "坊中之主",
+    "work": "March of Midnight",
+    "by": "Scott Buckley",
+    "page": "https://www.scottbuckley.com.au/library/march-of-midnight/",
+    "licence": "CC BY 4.0"
+  },
+  "throne": {
+    "file": "./score/throne.mp3",
+    "loop": true,
+    "loopStart": 0.5,
+    "loopEnd": 106.0668027,
+    "hash": "8880694ebf",
+    "title": "吞日",
+    "work": "The Fury",
+    "by": "Scott Buckley",
+    "page": "https://www.scottbuckley.com.au/library/the-fury/",
+    "licence": "CC BY 4.0"
+  },
   "victory": {
     "file": "./score/victory.mp3",
     "loop": false,
+    "duration": 85.1,
+    "hash": "4cff268d5c",
     "title": "長安無恙",
-    "duration": 7.4,
-    "hash": "e7834e14f8"
+    "work": "Imperial China Cinematic",
+    "by": "Shane Ivers (Silverman Sound Studios)",
+    "page": "https://www.silvermansound.com/free-music/imperial-china-cinematic",
+    "licence": "CC BY 4.0"
   },
   "defeat": {
     "file": "./score/defeat.mp3",
     "loop": false,
+    "duration": 16.0,
+    "hash": "f2a0e600bd",
     "title": "殘月",
-    "duration": 6.6,
-    "hash": "d0fb83e88b"
-  },
-  "thousand": {
-    "file": "./score/thousand.mp3",
-    "loop": true,
-    "title": "萬騎破曉",
-    "loopStart": 0.5,
-    "loopEnd": 63.6578912,
-    "hash": "3a58b5c2b7"
-  },
-  "luoyang": {
-    "file": "./score/luoyang.mp3",
-    "loop": true,
-    "title": "洛水行燈",
-    "loopStart": 0.5,
-    "loopEnd": 73.6428571,
-    "hash": "df3ff9d34c"
-  },
-  "taiyuan": {
-    "file": "./score/taiyuan.mp3",
-    "loop": true,
-    "title": "汾上三鼓",
-    "loopStart": 0.5,
-    "loopEnd": 60.0348753,
-    "hash": "bdc7c36239"
-  },
-  "liangzhou": {
-    "file": "./score/liangzhou.mp3",
-    "loop": true,
-    "title": "祁連過鈴",
-    "loopStart": 0.5,
-    "loopEnd": 86.2142857,
-    "hash": "bc9af4142e"
+    "work": "Death of a Ninja (Game Over)",
+    "by": "Joth",
+    "page": "https://opengameart.org/content/death-of-a-ninja-game-over",
+    "licence": "CC0"
   }
 };

@@ -15,9 +15,8 @@ import { prologue } from './prologue.js?v=2';
 import { briefing, debrief } from './briefing.js';
 import { bestiary } from './bestiary.js';
 import * as T from 'three';
-import { createAudio } from '../3d-next/audio.js?v=20261214b';
-import { score } from './score/tracks.js?v=6';
-import { soundMenu } from './sound-menu.js?v=6';
+import { score } from './score/tracks.js?v=7';
+import { soundMenu } from './sound-menu.js?v=7';
 import { Thousand, thousand, elapsed, honours, firstBonus } from './thousand.js';
 import { honoursShow } from './honours.js?v=2';
 import { Siege, siege } from './siege.js';
@@ -32,19 +31,22 @@ import { controls } from './controls.js?v=3';
 import { chaseCamera, framing } from './camera.js';
 import { display } from './hud.js';
 import { coach } from './coach.js';
+import { createSound } from './sound.js';
+import { kit } from './foley/kit.js';
+import { scorecard, laurel, herald } from './triumph.js';
 
 const $=id=>document.getElementById(id);
 const small=matchMedia('(pointer:coarse)').matches||innerWidth<900;
 let storage;
 try{storage=localStorage}catch{}
 const save=readSave(storage),ids=Object.keys(roster),hud=display($);
-const audio=createAudio({slashWhoosh:true,soundtrack:score,
-  effectLevels:{soul_burst:0,guard:.66,guard_break:.77,musou_start:.72},storage:{
+const scores=scorecard();
+const audio=createSound({kit,score,storage:{
   getItem:k=>storage?.getItem(saveKey+k),setItem:(k,v)=>storage?.setItem(saveKey+k,v)
 }});
 const camera=new T.PerspectiveCamera(54,1,.07,650);
 let renderer,team,fx,a,mode='cover',yaw=0,pitch=.31,last=0,freeze=0,shake=0,clock=0;
-let flyover=0,show;
+let flyover=0,reveal=0,met,card,show;
 let pending,toastEnd=0,ending=0,queuedHero;
 const playing=()=>mode==='play'&&!show?.active;
 let status='';
@@ -318,7 +320,7 @@ function resumeTravel(reset=false){
   $('roam').append($('stick'));
   mode='roam';inWorld=true;save.onRoad=true;
   keys.reset();last=performance.now();
-  audio.setPaused(false);titleTheme();
+  audio.setPaused(false);audio.hush();audio.playMusic('roam',{fadeIn:1.2});
   if(reset){roam.show();persist()}
 }
 async function walkWorld(){
@@ -389,7 +391,7 @@ function close(){
 function leaveBattle(){
   team.root.removeFromParent();fx.root.removeFromParent();a.world.dispose();
   a=null;$('hud').hidden=true;$('cover').hidden=false;intro();
-  audio.setPaused(false);titleTheme();
+  audio.hush();audio.setPaused(false);titleTheme();
 }
 const sections={atlas:'輿圖',volumes:'任務',heroes:'武將',gear:'行裝',skills:'技能',book:'異聞錄',system:'系統'};
 const emblems={
@@ -579,15 +581,43 @@ function menu(tab,index=0,full=false){
     content.innerHTML='<p>'+(dead?'旗火猶在，整軍後可再入戰場。':complete?'六境的更鼓依次響起。含元殿上，血色從月輪退去。坊門重開時，四人的名字已寫入鎮妖錄。':a.area.boss+'伏誅。長安還有 '+(6-save.cleared.length)+' 道封印等待修復。')+'</p><p>此戰擊破　'+a.kills+'　／　'+a.heroProfile.name+'</p><div class="choices">'+button(dead?'再戰':'自由討伐',dead?'retry':'close')+button('其他戰場','places')+button('大唐行旅','journey')+button('回封面','home')+'</div>';
   }
   if(tab==='clear'||tab==='dead'){
+    if(a.done)audio.hush();
     if(a.done&&(a.chapter||a.area.capital)){
       const choices=content.querySelector('.choices');
       choices.insertAdjacentHTML('afterend',(a.fixedHero?'<p class="note">本戰已解鎖自由選將</p>':'')+commander(save,a.chapter||a.area));
-      if(a.area.capital)choices.insertAdjacentHTML('afterbegin',button('重戰此役','retry'));
+      if(a.area.capital){
+        $('eyebrow').textContent=a.area.name+'　／　大捷';
+        choices.insertAdjacentHTML('afterbegin','<button class="gold" data-link="journey">繼續上路 ›</button>'+button('再打一次，拿更高評價','retry'));
+      }
     }
     const travel=content.querySelector('[data-link=journey]')?'':button('大唐行旅','journey');
     content.insertAdjacentHTML('beforeend','<p class="note">本戰經驗 +'+a.earned+(a.shared?'（其餘三將各 +'+a.shared+'）':'')+'　'+a.heroProfile.name+'　'+stats(a.heroProfile)+'</p>'+travel+button('存檔／讀檔','records'));
+    if(a.done&&card&&(a.chapter||a.area.capital))crown(content);
   }
   $('menu').querySelector('.panel').scrollTop=0;
+}
+// The victory page shows the hero, the verdict and the way on. The rest folds away.
+function crown(content){
+  const story=content.querySelector('p'),ahead=content.querySelector('.ahead'),gain=content.querySelector('.gain'),choices=content.querySelector('.choices');
+  story.classList.add('afterword');
+  const keep=[story,ahead,gain,choices].filter(Boolean);
+  const more=document.createElement('details');
+  more.className='more';more.innerHTML='<summary>換武將重戰、存檔、戰場對話</summary>';
+  const extra=document.createElement('div');extra.className='choices';
+  extra.append(...[...choices.children].slice(2));
+  for(const el of [...content.children])if(!keep.includes(el))more.append(el);
+  more.append(extra);
+  content.innerHTML=laurel(a,card,card.previous);
+  content.append(...keep,more);
+  if(reduced.matches)return;
+  audio.play('rank',{delay:.95});
+  const from=performance.now();
+  const counts=[...content.querySelectorAll('[data-count]')];
+  (function roll(now){
+    const t=Math.min(1,(now-from)/950);
+    for(const el of counts)el.textContent=Math.round(el.dataset.count*(1-(1-t)**3));
+    if(t<1&&content.isConnected)requestAnimationFrame(roll);
+  })(from);
 }
 $('close').onclick=close;
 for(const b of document.querySelectorAll('[data-menu]'))b.onclick=()=>menu(b.dataset.menu);
@@ -768,6 +798,7 @@ async function enter(id,chapter=null,resume=null){
     persist();
     $('hud').classList.toggle('rushing',!!region.rush);
     $('hud').classList.toggle('defending',!!region.defense);
+    scores.start();card=null;reveal=0;met=null;$('herald').hidden=true;$('hud').classList.remove('revealing');
     flyover=!reduced.matches&&(region.defense&&!chapter||debut)?3.6:0;
     lessons.start(!!chapter&&!chapter.index&&!save.story);
     if(debut)lessons.ask('light');
@@ -804,13 +835,15 @@ function event(e){
     show.update(0,point(a.hero),yaw,a.mounted);
     return;
   }
-  if(e.type==='chime')audio.play('pickup_crystal');
-  if(e.type==='drumbeat'){audio.play('plunge',e.soft?{rate:.62,gain:.4}:{rate:.7});if(!e.soft)shake=Math.max(shake,.07)}
+  if(e.type==='drumbeat'&&!e.soft)shake=Math.max(shake,.07);
   lessons.event(e,a);
   if(e.type==='lesson')lessons.ask(e.id);
   team.event(e,a);fx.event(e,a);audio.onEvent(e);
   if(e.type==='cleared'){
-    if(a.chapter){completeChapter(a);persist()}
+    card={...scores.result(a),previous:save.marks[a.area.id]??-1};
+    if(a.chapter||a.area.capital)save.marks[a.area.id]=Math.max(card.previous,card.rank);
+    if(a.chapter)completeChapter(a);
+    persist();
     audio.playMusic('victory');
   }
   if(e.type==='dead'||e.type==='breached')audio.playMusic('defeat');
@@ -825,6 +858,23 @@ function event(e){
   if(e.type==='hit'||e.type==='hurt'||e.type==='musouFinish')shake=Math.max(shake,e.type==='hit'?.042:.14);
   if(e.type==='slash'&&e.name)toast(e.name,.7);
   if(e.type==='dead'||e.type==='breached'||e.type==='cleared')ending=clock+1.05;
+}
+let trod={x:0,y:0};
+function surround(real=0){
+  const h=a.hero,speed=real>0?Math.min(14,Math.hypot(h.x-trod.x,h.y-trod.y)/60/real):0,crowd=a.enemies.reduce((n,e)=>n+(!e.prop&&e.hp>0&&Math.hypot(e.x-h.x,e.y-h.y)<900),0);
+  trod={x:h.x,y:h.y};
+  return {eye:a.eye,crowd,calm:!crowd&&!a.boss&&!a.secret,mounted:a.mounted,air:!!a.air,speed,
+    place:a.area.capital?a.area.id:a.area.rush?'thousand':a.area.defense?'siege':a.area.id,hall:a.area.id==='hanyuan',storm:['天罰'].includes(a.area.hazard)};
+}
+function announce(lord){
+  const h=herald(a),box=$('herald');
+  audio.play('boss_intro');
+  if(a.area.boss&&score[a.area.music||a.area.id]?.boss)audio.playMusic(score[a.area.music||a.area.id].boss,{fadeIn:.5});
+  box.querySelector('small').textContent=h.line;box.querySelector('b').textContent=h.name;
+  box.hidden=false;
+  // On a wide field full of soldiers only the name is shown, and nobody loses control.
+  if(a.area.rush||a.area.defense||reduced.matches){setTimeout(()=>{box.hidden=true},2500);return}
+  reveal=2.5;flyover=0;a.locked=null;$('hud').classList.add('revealing');
 }
 const focus=new T.Vector3(),eye=new T.Vector3();
 function draw(dt){
@@ -861,6 +911,15 @@ function draw(dt){
   focus.z+=shoulder*Math.sin(angle)*clearance*.56;
   focus.y+=.16-.38*(1-clearance)+(save.wide?.18*clearance:0);
   focus.y+=(intro-high)*4.1+shot.aim;
+  if(reveal>0&&met){
+    // Low and close, drifting in, with the hero's side of the field at our back.
+    const b=point(met),y=met.ground||0,big=met.scale||1,t=1-reveal/2.5;
+    const way=Math.atan2(p.z-b.z,p.x-b.x)+.42-.16*t,d=(5.6-1.5*t)*big;
+    focus.set(b.x,y+1.75*big,b.z);eye.set(b.x+Math.cos(way)*d,y+.78*big,b.z+Math.sin(way)*d);
+    while(!w.visible(focus,eye)&&eye.distanceToSquared(focus)>6)eye.lerp(focus,.12);
+    camera.position.copy(eye);focus.y+=.35;
+    a.portrait={x:b.x,z:b.z,ex:Math.cos(way),ez:Math.sin(way)};
+  }else a.portrait=null;
   camera.lookAt(focus);
   fx.sight(eye,p);
   renderer.render(w.scene,camera);
@@ -951,7 +1010,7 @@ function frame(now){
     const dt=Math.min(.1,Math.max(0,(now-last)/1000));
     last=now;
     roam.update(dt,keys.read(roam.heading(),dt));
-    audio.update(dt,1);
+    audio.update(dt,1,null,roam.around());
     return;
   }
   if(mode!=='play')return;
@@ -971,6 +1030,14 @@ function frame(now){
   if(freeze>0){freeze-=real;return}
   const dt=real*a.timeScale()*(ending ? .54 : 1);
   if(dt<=0)return;
+  // The lord of the field is seen before the fight goes on.
+  if(reveal>0){
+    reveal-=real;
+    if(reveal<1.3&&keys.read(yaw,0).attack)reveal=0;
+    audio.update(real,1,a.hero,{...surround(),quiet:true});
+    if(reveal<=0){$('herald').hidden=true;$('hud').classList.remove('revealing')}
+    draw(real);return;
+  }
   if(flyover>0){
     flyover=Math.max(0,flyover-real);
     draw(real);
@@ -983,11 +1050,14 @@ function frame(now){
   a.step(dt,input);
   const events=a.drainEvents();
   for(const e of events)event(e);
-  weigh(events);
+  scores.read(events,a);weigh(events);
+  const lord=a.secret||a.boss;
+  if(lord&&lord!==met&&a.state==='play'){met=lord;announce(lord)}
   lessons.update(a);
+  $('hud').classList.toggle('seasoned',a.time>14&&!lessons.busy?.());
   report();
   ({yaw,pitch}=view.update(yaw,pitch,a.hero.facing,real,save.follow,keys.dragging(),a.locked&&point(a.locked),a.locked&&point(a.hero),save.wide&&!!a.attack));
-  audio.update(real,dt/real,a.hero);
+  audio.update(real,dt/real,a.hero,surround(real));
   draw(dt);
   if(a.choosing)askOrder();
 }

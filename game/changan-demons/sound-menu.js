@@ -1,8 +1,8 @@
 import { DEFAULT_SETTINGS } from '../3d-next/audio.js?v=20261214b';
-import { score } from './score/tracks.js?v=6';
+import { score } from './score/tracks.js?v=7';
 
 export function soundMenu(content,audio,places,current){
-  const list=[{id:'title',name:'序曲'},...places];
+  const list=[{id:'title',name:'序曲'},{id:'roam',name:'大地圖'},...places,{id:'lord',name:'坊中魔王'},{id:'throne',name:'城主與獸尊'}];
   const slider=(key,name)=>'<label class="level">'+name+
     '<input aria-label="'+name+'" type="range" min="0" max="100" step="1" id="'+key+'">'+
     '<output for="'+key+'"></output></label>';
@@ -12,7 +12,10 @@ export function soundMenu(content,audio,places,current){
     '<label class="audition">試聽配樂<select id="songs">'+list.map(p=>
       '<option value="'+p.id+'">'+p.name+'　・　'+score[p.id].title+'</option>').join('')+
     '</select></label><p class="note">音量調整立即生效。離開試聽後會回到'+
-    (current==='title'?'封面':'戰場')+'配樂。</p><button class="gold" data-link="close">完成</button>';
+    (current==='title'?'封面':'戰場')+'配樂。</p><details class="credits"><summary>配樂與音效作者</summary><ul>'+
+    [...new Map(Object.values(score).filter(t=>t.work).map(t=>[t.work,t])).values()].map(t=>
+      '<li><a href="'+t.page+'" target="_blank" rel="noopener">'+t.work+'</a>　'+t.by+'　'+t.licence+'　經剪輯</li>').join('')+
+    '</ul><p>音效採用 CC0 錄音，來自 OpenGameArt、Kenney、Freesound 與 Versilian Studios 的作者。</p></details><button class="gold" data-link="close">完成</button>';
 
   const get=id=>content.querySelector('#'+id);
   const songs=get('songs'),mute=get('silence'),listen=get('listen');

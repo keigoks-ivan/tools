@@ -217,7 +217,13 @@ export function overworld($,save,mats,team,renderer,small,hooks){
     c.fillText('北',0,-91);c.restore();
     c.fillStyle='#fff';c.beginPath();c.moveTo(120,104);c.lineTo(131,134);c.lineTo(120,129);c.lineTo(109,134);c.fill();
   }
-  return {show,update,dress,ride,use,heading:()=>yaw,recenter:()=>aim(guide(p,gate(t.target))?.via),
+  let was={x:p?.x||0,z:p?.z||0,at:0},pace=0;
+  function around(){
+    const dt=party.time-was.at;
+    if(dt>.05){pace=Math.min(14,Math.hypot(p.x-was.x,p.z-was.z)/dt);was={x:p.x,z:p.z,at:party.time}}
+    return {place:'road',mounted:t.mounted,speed:pace};
+  }
+  return {around,show,update,dress,ride,use,heading:()=>yaw,recenter:()=>aim(guide(p,gate(t.target))?.via),
     rotate:(x,y)=>{yaw+=x;tilt=T.MathUtils.clamp(tilt+y,.31,1.17)},
     zoom:d=>{zoom=T.MathUtils.clamp(zoom+d,10,40)}};
 }

@@ -668,7 +668,7 @@ function valley(scene,floor,clock,small){
   instances(scene,new T.BoxGeometry(),timber,boats);
   instances(scene,new T.CylinderGeometry(.5,.6,1,5),timber,spars);
   instances(scene,sail,new T.MeshStandardMaterial({side:T.DoubleSide,emissive:0x59331a}),sails);
-  const birds=swifts(scene,clock,0,6,-9,.48);
+  const birds=swifts(scene,clock,0,27,-34,1.7);
   const veil=paint(256,96,c=>{
     for(let i=0;i<150;i++){
       const x=25+rng()*206,y=34+rng()*28;

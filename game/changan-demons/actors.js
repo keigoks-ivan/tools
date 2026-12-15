@@ -246,6 +246,11 @@ export async function actors(renderer,small,camera){
     const reach=Math.hypot(ex,ez)||1;
     ex/=reach;ez/=reach;
     const clear=p=>{
+      // While a lord is presented, the guards in front step out of the picture.
+      if(a.portrait){
+        const q=a.portrait,x=p.x-q.x,z=p.z-q.z,along=x*q.ex+z*q.ez;
+        return along<.6||Math.abs(x*q.ez-z*q.ex)>1.5-.1*along;
+      }
       const x=p.x-hx,z=p.z-hz,along=x*ex+z*ez;
       if(along<1.5)return true;
       if(along>reach+2)return true;
