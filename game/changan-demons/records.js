@@ -36,7 +36,7 @@ function summary(s){
   const p=resumeProfile(s),t=s.trip,c=s.checkpoint;
   const road=t.pending===null?'':'・'+roads[t.pending][2]+'遇襲';
   const at=c?'　'+chapters.find(ch=>ch.id===c.id).title+(c.wave?' 第'+c.wave+'波':' 軍令 '+c.index):'';
-  return '<b>'+cities[t.city][0]+road+'　'+p.name+' Lv.'+p.level+'</b><br>戰役 '+s.story+' / 7　擊破 '+s.kills+at+(s.hexi.step?'　涼州 '+s.hexi.step+'/8':'')+(s.north.step?'　晉陽 '+s.north.step+'/8':'')+(s.east.step?'　東都 '+s.east.step+'/9':'');
+  return '<b>'+cities[t.city][0]+road+'　'+p.name+' Lv.'+p.level+'</b><br>戰役 '+s.story+' / 7　擊破 '+s.kills+at+(s.hexi.step?'　涼州 '+s.hexi.step+'/8':'')+(s.north.step?'　晉陽 '+s.north.step+'/8':'')+(s.east.step?'　東都 '+Math.floor(s.east.step/3)+'/3':'');
 }
 export function hasProgress(s){
   return !!(s.started||s.story||s.checkpoint||s.trip.pos||s.trip.pending!==null||s.trip.visited.length>1||

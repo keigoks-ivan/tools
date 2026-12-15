@@ -132,7 +132,8 @@ export class Battle extends Arena {
     const nearby=this.enemies.filter(e=>e.hp>0&&distance(point(e),cart)<cart.radius);
     if(!nearby.length||this.time<cart.next)return true;
     cart.next=this.time+1.5;
-    cart.progress=Math.max(0,cart.progress-Math.min(12,3*nearby.length));
+    const pull=cart.pull||3;
+    cart.progress=Math.max(0,cart.progress-Math.min(4*pull,pull*nearby.length));
     this._emit('blast',{x:cart.x,z:cart.z,radius:cart.radius});
     if(cart.progress)return true;
     this.state='dead';this._emit('breached',{});
@@ -277,8 +278,8 @@ export class Battle extends Arena {
     }
     const before=e.hp;
     const bonus=this.heroProfile.attack/100+(this.support==='hunt'?.15:0)+.04*this.save.relics.length+(this.mounted?.18:0);
-    // A first visit also fixes the hero, so the level penalty stops at five.
-    const gap=Math.min(this.fixedHero?5:60,Math.max(0,(this.area.rank||1)-this.heroProfile.level));
+    // A first visit also fixes the hero, so the level penalty stops at three.
+    const gap=Math.min(this.fixedHero?3:60,Math.max(0,(this.area.rank||1)-this.heroProfile.level));
     const power=Math.ceil(damage*bonus/(1+gap*(e.role==='boss'?.16:.06)));
     super._damageEnemy(e,e.hpFloor?Math.min(power,before-e.hpFloor):power,source,push);
     if(e.hp<before){

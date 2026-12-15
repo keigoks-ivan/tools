@@ -5,6 +5,7 @@ import { regions, readSave } from './regions.js';
 import { Ambush, roadside } from './ambush.js';
 import { Liangzhou, caravan } from './liangzhou.js';
 import { Taiyuan, muster } from './taiyuan.js';
+import { assignment } from './operations.js';
 import { Luoyang, mandate } from './luoyang.js';
 import { links, depart, other, roads, cities } from './journey.js';
 import { chapters, restore, startChapter } from './campaign.js';
@@ -170,29 +171,142 @@ test('a provincial checkpoint keeps its lead and awards that hero XP until the b
   }
 });
 
-test('Luoyang resumes each order, protects both seals and awards a single victory',()=>{
-  let b=new Luoyang(world,readSave(),true);
-  for(let i=0;i<9;i++){
-    travel(b,b.mission);
-    for(let n=0;n<750&&b.orderIndex===i;n++)wipe(b);
-    assert.equal(b.orderIndex,i+1);
-    b=new Luoyang(world,decode(b.save),true);
-    assert.equal(b.orderIndex,i+1);
+const put=(a,x,z)=>{a.hero.x=640+60*x;a.hero.y=500+60*z};
+// Walks one act the way a player would, without testing any blow along the way.
+function act(b,kind){
+  const at=b.act;
+  assert.ok(assignment(b));
+  travel(b,{x:b.mission.x,z:b.mission.line-1});
+  assert.ok(b.choosing);
+  const frozen=b.time;b.step(.1,{attack:true});assert.equal(b.time,frozen);
+  assert.equal(b.chooseRoute('other'),false);
+  assert.ok(b.chooseRoute(kind));
+  assert.equal(b.chooseRoute(kind),false);
+  for(let n=0;n<4000&&b.act===at;n++){
+    b.hero.invulnerable=9;b.hero.hp=b.hero.maxHp;
+    const m=b.mission;
+    if(b.company&&m.mark==='簿'){for(const e of b.enemies)e.ai='external';put(b,m.x,m.z)}
+    else{
+      for(const e of [...b.enemies])b._damageEnemy(e,99999,'special');
+      if(b.cart&&!b.cart.safe)put(b,b.cart.x+2,b.cart.z);
+    }
+    b.step(.05,{});
+    if(b.mission)assert.ok(assignment(b));
   }
-  travel(b,b.throne);
-  for(const threshold of [480,240]){
-    wipe(b);
-    assert.equal(b.boss.hp,threshold);
-    assert.equal(b.wards.length,2);
-    b._damageEnemy(b.boss,99999,'heavy');
-    assert.equal(b.boss.hp,threshold);
-    wipe(b);
-    assert.equal(b.wards.length,0);
+  assert.equal(b.act,at+1);
+}
+
+test('Luoyang plays three acts by either road, resumes each one and awards a single victory',()=>{
+  for(const route of [['hunt','hunt','hunt'],['hold','hold','hold']]){
+    let b=new Luoyang(world,readSave(),true);
+    route.forEach((kind,i)=>{
+      act(b,kind);
+      assert.equal(b.save.east.step,3*i+3);
+      b=new Luoyang(world,decode(b.save),true);
+      assert.equal(b.act,i+1);
+      assert.deepEqual(b.picks,route.slice(0,i+1));
+      assert.equal(b.support,route[0]);
+    });
+    assert.equal(b.mission,null);
+    travel(b,b.throne);
+    const bold=route[0]==='hunt';
+    assert.equal(b.boss.hp,bold?340:420);
+    assert.equal(b.allies.length,bold?0:4);
+    assert.equal(b.enemies.length>1,!bold);
+    for(const threshold of [280,140]){
+      wipe(b);
+      assert.equal(b.boss.hp,threshold);
+      assert.equal(b.wards.length,bold?1:2);
+      b._damageEnemy(b.boss,99999,'heavy');
+      assert.equal(b.boss.hp,threshold);
+      wipe(b);
+      assert.equal(b.wards.length,0);
+      b.hazards.length=0;b.boss.cast=Infinity;b.surge=0;b.hero.invulnerable=9;
+      b.step(.016,{});
+      assert.equal(b.hazards.length>0,bold);
+    }
+    wipe(b);b.step(.1,{});
+    assert.equal(b.save.east.wins,1);assert.equal(b.save.east.step,0);
+    assert.deepEqual(b.save.east.picks,[]);
+    assert.equal(decode(b.save).trip.target,'taiyuan');
+    assert.equal(b.state,'won');assert.equal(b.save.story,0);
   }
-  wipe(b);b.step(.1,{});
-  assert.equal(b.save.east.wins,1);assert.equal(b.save.east.step,0);
-  assert.equal(decode(b.save).trip.target,'taiyuan');
-  assert.equal(b.state,'won');assert.equal(b.save.story,0);
+});
+
+test('nine-order Luoyang saves reopen the act they were in and damaged choices are dropped',()=>{
+  for(let step=1;step<=9;step++)for(const support of ['hold','hunt']){
+    const save=decode({east:{step,support,wins:2}}),b=new Luoyang(world,save,true);
+    assert.equal(b.act,Math.floor(step/3));
+    assert.deepEqual(b.picks,Array(b.act).fill(support));
+    assert.equal(save.east.wins,2);
+  }
+  assert.deepEqual(decode({east:{step:6,support:'hold',picks:['hold','nope']}}).east.picks,[]);
+  assert.deepEqual(decode({east:{step:3,support:'hold',picks:['hold','hunt'],saved:2}}).east,{step:3,support:'hold',wins:0,picks:['hold'],saved:0});
+  assert.deepEqual(decode({}).east,{step:0,support:null,wins:0,picks:[],saved:0});
+});
+
+const begun=(step,kind)=>{
+  const b=new Luoyang(world,decode({east:{step,support:'hold'}}),true);
+  travel(b,{x:b.mission.x,z:b.mission.line-1});
+  b.enemies.length=0;
+  b.chooseRoute(kind);
+  return b;
+};
+
+test('the false courier can be cut off, and gathers an ambush if he reaches the bridge',()=>{
+  let b=begun(0,'hunt'),c=b.mission.captain;
+  b._damageEnemy(c,5,'attack');b.step(.016,{});
+  assert.equal(c.ai,undefined);
+  const few=b.enemies.length;
+  b=begun(0,'hunt');c=b.mission.captain;
+  for(let i=0;i<600&&c.ai;i++){b.hero.invulnerable=9;b.step(.05,{})}
+  assert.ok((c.y-500)/60<43);
+  assert.ok(b.enemies.length>few+20);
+});
+
+test('the grain cart waits for company, loses cargo to raiders and can be lost',()=>{
+  const b=begun(0,'hold'),c=b.cart,start=c.z;
+  put(b,c.x+20,c.z);b.enemies.length=0;c.raids.length=0;b.step(.1,{});
+  assert.equal(c.z,start);
+  put(b,c.x+2,c.z);b.step(.1,{});
+  assert.ok(c.z<start);
+  b.hero.invulnerable=999;
+  for(let i=0;i<5;i++)b.spawn('grunt',640+(c.x+Math.sin(i))*60,500+(c.z+Math.cos(i))*60,{ai:'external',hp:999});
+  const held=c.z;
+  for(let i=0;i<20;i++)b.step(.1,{});
+  assert.equal(c.z,held);
+  assert.ok(c.progress<100);c.pull=3;
+  for(let i=0;i<900&&b.state==='play';i++){b.hero.invulnerable=9;b.step(.1,{})}
+  assert.equal(b.state,'dead');
+});
+
+test('one landing may fall, two may not, and the survivors decide how many guards march',()=>{
+  let b=begun(3,'hold');
+  assert.equal(b.allies.length,4);
+  b.quays[0].hp=.01;
+  b.spawn('grunt',640+b.quays[0].x*60,500+b.quays[0].z*60,{ai:'external',hp:999});
+  b.step(.05,{});
+  assert.ok(b.quays[0].lost);
+  assert.equal(b.allies.length,2);
+  assert.equal(b.state,'play');
+  for(let i=0;i<3000&&b.act===1;i++){b.hero.invulnerable=9;for(const e of [...b.enemies])b._damageEnemy(e,99999,'special');b.step(.05,{})}
+  assert.equal(decode(b.save).east.saved,1);
+  b=begun(3,'hold');
+  for(const q of b.quays){q.hp=.01;b.spawn('grunt',640+q.x*60,500+q.z*60,{ai:'external',hp:999})}
+  b.step(.05,{});
+  assert.equal(b.state,'dead');
+});
+
+test('the black-armoured general cannot be cut until all three eyes are broken',()=>{
+  const b=begun(6,'hunt'),g=b.warden;
+  b._damageEnemy(g,500,'special');
+  assert.equal(g.hp,g.maxHp);
+  for(const e of [...b.wards]){assert.ok(e.prop);b._damageEnemy(e,999,'attack')}
+  b.step(.016,{});
+  assert.ok(b.eyes.every(e=>e.down));
+  assert.ok(g.staggerUntil>b.time+2);
+  b._damageEnemy(g,50,'special');
+  assert.ok(g.hp<g.maxHp);
 });
 
 test('Jinyang saves either opening, makes both echoes mandatory, then points west',()=>{
@@ -423,7 +537,7 @@ test('all 59 promotions have distinct costs and legacy slots retain level and pr
   assert.equal(required(60),cap);
 });
 
-test('first city victories teach the other three, and a fixed hero is never held back more than five levels',()=>{
+test('first city victories teach the other three, and a fixed hero is never held back more than three levels',()=>{
   const save=readSave();save.east.step=9;
   const a=new Luoyang(world,save,true);
   travel(a,a.throne);
@@ -439,7 +553,7 @@ test('first city victories teach the other three, and a fixed hero is never held
     b._damageEnemy(e,1000,'special');
     return (99999-e.hp)/b.heroProfile.attack;
   };
-  assert.ok(Math.abs(hit(0)-hit(required(7)))<.1);
-  assert.ok(hit(required(12))>hit(0)*1.25);
+  assert.ok(Math.abs(hit(0)-hit(required(9)))<.1);
+  assert.ok(hit(required(12))>hit(0)*1.15);
   assert.equal(save.xp.jade,before);
 });

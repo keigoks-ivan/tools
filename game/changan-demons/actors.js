@@ -237,6 +237,8 @@ export async function actors(renderer,small,camera){
     const live=new Set();
     const near=ranks?.(a,units);
     for(const e of a.enemies){
+      // Ritual objects take blows like a foe, but the scene effects draw them.
+      if(e.prop)continue;
       live.add(e.id);
       if(!near||near.has(e.id))renderUnit(a,e,e.id,dt);
       else if(units.has(e.id)){units.get(e.id).dispose();units.delete(e.id)}

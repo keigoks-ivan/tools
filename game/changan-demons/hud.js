@@ -45,6 +45,7 @@ export function display($){
     if(a.light&&!a.mission)dot(a.light,'#ffe7a0',16,'光');
     if(a.relic)dot(a.relic,'#ffe8bb',13,'月');
     if(a.cart)dot(a.cart,'#78ffe2',17,'車');
+    for(const q of a.quays||[])dot(q,q.lost?'#6d6a72':q.alarm?'#ff694a':'#78ffe2',17,q.name[0]);
     if(a.mission){
       for(const m of [a.mission,a.alternate])if(m)dot(m.captain?point(m.captain):m,m.color===0xffbd57?'#ffbd57':'#78ffe2',17,m.mark||({opening:'敵',hunt:'斬',hold:'守',break:'破',escort:'駝'})[m.kind]);
     }else if(!a.road&&!a.area.rush&&!a.started&&a.posts.every(f=>f.taken))dot(a.throne,'#ef84ff',16,'王');

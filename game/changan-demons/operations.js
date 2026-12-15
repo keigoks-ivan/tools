@@ -111,9 +111,9 @@ export function advance(b,at){
 }
 
 export function assignment(b){
-  const m=b.mission,n=Math.floor(m.progress)+' / '+m.goal;
-  const stage=(b.orderIndex+1)+'/'+b.orders.length+'　';
+  const m=b.mission;
   if(m.hint)return m.hint;
+  const n=Math.floor(m.progress)+' / '+m.goal,stage=(b.orderIndex+1)+'/'+b.orders.length+'　';
   if(b.alternate)return '先守可回血・先斬加攻擊';
   if(m.kind==='escort')return stage+(m.crowded?'清除周圍妖軍':m.captain?'擊破金印・駝隊受阻':(m.inside?'隨隊前進 ':'回到駝隊 ')+n+' 步');
   if(!m.active)return stage+'前往青圈';

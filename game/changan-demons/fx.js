@@ -4,6 +4,7 @@ import { brocade } from './festival.js';
 import { X,Z,point } from './director.js';
 import * as T from 'three';
 import { arts } from './arts.js';
+import { luoArt } from './luo-art.js';
 
 function cloth(label,blue=false){
   const canvas=document.createElement('canvas');
@@ -18,6 +19,7 @@ export function effects(small){
   const root=new T.Group(),flags=[],effects=[],warnings=[];
   const stage=new T.Group();root.add(stage);
   const techniques=arts(stage,small);
+  const luo=luoArt(small);root.add(luo.root);
   const mesh=(geo,mat,parent=root)=>{
     const m=new T.Mesh(geo,mat);parent.add(m);return m;
   };
@@ -350,8 +352,9 @@ export function effects(small){
       }
     }
     if(a.cart&&!a.cart.safe){
-      warn(0,w.floor(0,0),0,a.cart.radius,0x58ffe0);
-      warn(0,w.floor(0,0),0,a.cart.radius*a.cart.progress/100,0xffdc8b);
+      const {x:cx=0,z:cz=0}=a.cart,cy=w.floor(cx,cz);
+      warn(cx,cy,cz,a.cart.radius,0x58ffe0);
+      warn(cx,cy,cz,a.cart.radius*a.cart.progress/100,0xffdc8b);
     }
     embers.count=0;
     for(const zone of a.hazards){
@@ -386,6 +389,7 @@ export function effects(small){
       warn(x,y+.02,z,radius*Math.max(.01,(until-t)/duration),0xffdf69);
     }
     contact.instanceMatrix.needsUpdate=true;
+    luo.update(a,t,w,warn,dt,yaw);
     for(let i=count;i<warnings.length;i++)warnings[i].visible=false;
     for(let i=effects.length-1;i>=0;i--){
       const f=effects[i],v=(f.t+=dt)/f.life,m=f.m;

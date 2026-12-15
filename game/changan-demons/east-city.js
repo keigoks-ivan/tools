@@ -193,6 +193,7 @@ function build(s,earth,rock){
   instances(s.root,new T.PlaneGeometry(),new T.MeshLambertMaterial({map:petals,alphaTest:.42,side:T.DoubleSide,emissive:0x41161d}),sprays,false);
   autumnGrove(s,trees,[0x506336,0x9a973f,0x6c7942,0x718050,0x819054]);
   avenue(s,earth,rock);
+  acts(s);
   town.finish();goods.finish();
   for(const [z,size] of [[201,1.9],[-134,2.45]]){
     const gate=createArchitecture(T,root,mats);
@@ -225,6 +226,41 @@ function build(s,earth,rock){
   innerCourt(s,-134,-179,2.45);
   haze(s,'daming',s.small);
   s.ticks.push(swifts(root,s.wind,0,18,4,1.7),swifts(root,s.wind,4,15,120,1.12));
+}
+
+// Props that make the acts read differently. Nothing here stands on the avenue
+// (|x|<10), the bridge, the landings or the ritual courtyard; spilled rice is a scatter of grains.
+function acts(s){
+  const {box,oval,solid,mats}=s,r=random(918);
+  // Act one: grain that did not reach the granary, piled and spilled beside the carter's road.
+  for(const d of [-1,1])for(let k=0;k<5;k++){
+    const x=d*(12.9+.5*r()),z=94.5+k*11.4;
+    for(const [u,v,lift] of [[-.4,-.25,0],[.4,-.2,0],[0,.45,0],[0,0,.4]]){
+      oval(x+u,.2+lift,z+v+.1*r(),.42,.23,.3,[0xd6c08e,0xc4ac78,0xe0cf9f][(k+(u>0?1:0))%3],mats.cloth);
+    }
+    solid(x,z,1.7,1.3,.9);
+  }
+  for(let i=0;i<9;i++){
+    const x=(i%2?-1:1)*(1.5+4.5*r()),z=88+i*6.4+2*r(),w=.5+.7*r();
+    for(let j=0;j<34;j++){
+      const a=r()*6.28,q=w*(.2+1.3*r());
+      oval(x+q*Math.cos(a),.02,z+q*Math.sin(a)*.8,.045+.02*r(),.025,.035,j%3?0xe2c98a:0xf0dca4,s.plain);
+    }
+  }
+  // Act three: black lacquered armour on stands before the palace gate.
+  const K=1.4;
+  for(const d of [-1,1])for(const n of [13.5,20.5,27.5]){
+    const x=d*n,z=-123;
+    const bx=(u,y,v,w,h,e,c,m,a=0,b=0,g=0)=>box(x+u*K,y*K,z+v*K,w*K,h*K,e*K,c,m,a,b,g);
+    const bo=(u,y,v,w,h,e,c,m)=>oval(x+u*K,y*K,z+v*K,w*K,h*K,e*K,c,m);
+    for(const k of [-1,1]){bx(k*.72,1.05,0,.09,2.1,.1,0x1b1613,mats.wood);bx(k*.72,.04,0,.12,.08,.9,0x1b1613,mats.wood)}
+    bx(0,2.02,0,1.6,.08,.1,0x1b1613,mats.wood);bx(0,1.0,0,1.5,.06,.08,0x1b1613,mats.wood);
+    for(let i=0;i<5;i++)bx(0,.82+i*.2,0,.7,.17,.28,i%2?0x2b282e:0x201e23,mats.stone);
+    for(const k of [-1,1]){bx(k*.46,1.52,0,.3,.2,.3,0x2b282e,mats.stone,0,0,-k*.35);bx(k*.4,1.0,.2,.12,.5,.12,0x2b282e,mats.stone)}
+    for(const y of [.9,1.1,1.3])bx(0,y,.15,.5,.03,.02,0x8a2c20,mats.cloth);
+    bo(0,1.82,0,.2,.18,.2,0x2b282e,mats.stone);bx(0,2.04,0,.05,.2,.05,0x9a2d20,mats.cloth);
+    solid(x,z,2.2,1.2,2.9);
+  }
 }
 
 function shopfront(s,goods,x,z,d,type){

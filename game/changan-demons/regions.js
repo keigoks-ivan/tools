@@ -36,7 +36,13 @@ export function readSave(storage){
     const step=Number.isInteger(record?.step)&&record.step>=1&&record.step<=count&&['hold','hunt'].includes(record.support)?record.step:0;
     return {step,support:step?record.support:null,wins:Number.isSafeInteger(record?.wins)&&record.wins>0?record.wins:0};
   }
-  return {hexi:province(raw?.hexi,8),north:province(raw?.north,8),started:raw?.started===true,onRoad:raw?.onRoad===true,east:province(raw?.east,9),checkpoint,trip:journey(raw?.trip),follow:raw?.follow!==false,wide:raw?.wide!==false,hero:['violet','azure','amber','jade'].includes(raw?.hero)?raw.hero:'violet',
+  // Luoyang also remembers each act's choice and how many landings held.
+  function capitalActs(record){
+    const base=province(record,9),count=Math.floor(base.step/3);
+    const picks=(Array.isArray(record?.picks)?record.picks:[]).slice(0,count);
+    return {...base,picks:picks.every(p=>['hold','hunt'].includes(p))?picks:[],saved:count>1&&[1,2].includes(record?.saved)?record.saved:0};
+  }
+  return {hexi:province(raw?.hexi,8),north:province(raw?.north,8),started:raw?.started===true,onRoad:raw?.onRoad===true,east:capitalActs(raw?.east),checkpoint,trip:journey(raw?.trip),follow:raw?.follow!==false,wide:raw?.wide!==false,hero:['violet','azure','amber','jade'].includes(raw?.hero)?raw.hero:'violet',
     xpVersion:2,
     xp:Object.fromEntries(['violet','azure','amber','jade'].map(k=>[k,restoreXP(raw?.xp?.[k],raw?.xpVersion)])),
     outfits:Object.fromEntries(['violet','azure','amber','jade'].map(k=>[k,[1,2,3].includes(raw?.outfits?.[k])?raw.outfits[k]:0])),
