@@ -277,7 +277,8 @@ export class Battle extends Arena {
     }
     const before=e.hp;
     const bonus=this.heroProfile.attack/100+(this.support==='hunt'?.15:0)+.04*this.save.relics.length+(this.mounted?.18:0);
-    const gap=Math.max(0,(this.area.rank||1)-this.heroProfile.level);
+    // A first visit also fixes the hero, so the level penalty stops at five.
+    const gap=Math.min(this.fixedHero?5:60,Math.max(0,(this.area.rank||1)-this.heroProfile.level));
     const power=Math.ceil(damage*bonus/(1+gap*(e.role==='boss'?.16:.06)));
     super._damageEnemy(e,e.hpFloor?Math.min(power,before-e.hpFloor):power,source,push);
     if(e.hp<before){

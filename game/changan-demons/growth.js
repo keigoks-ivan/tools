@@ -87,6 +87,13 @@ export function earn(battle,amount){
   battle._emit('level',{text:next.name+'　Lv.'+next.level+(skill?'　習得'+skill.name+'　攻×'+skill.lights+' 接重':'　生命・攻擊・防禦提升')});
 }
 
+// Story battles fix the hero, so a first victory also teaches the three who waited.
+export function share(battle){
+  if(!battle.fixedHero)return;
+  battle.shared=Math.floor(battle.earned/2);
+  for(const id in skills)if(id!==battle.fixedHero)grant(battle.save,battle.shared,id);
+}
+
 export function stats(p){
   return 'Lv.'+p.level+'　生命 '+p.maxHp+'　攻擊 '+p.attack+'　防禦 '+p.defense+'%'+
     (p.need?'　經驗 '+p.exp+' / '+p.need:'　滿級');

@@ -118,9 +118,10 @@ test('each first victory frees just that battle, independently of travel and fre
     completeChapter(first);
     assert.equal(startChapter(c,open,save).fixedHero,lead);
     const xp=save.xp[other];
-    play(c,save);
+    const won=play(c,save);
     assert.equal(save.hero,other);
-    assert.equal(save.xp[other],xp);
+    assert.ok(won.shared>0);
+    assert.equal(save.xp[other]-xp,Math.floor(won.earned/2));
     const loaded=readSave({getItem:()=>JSON.stringify(save)});
     const replay=startChapter(c,open,loaded);
     assert.equal(replay.heroProfile.id,other);

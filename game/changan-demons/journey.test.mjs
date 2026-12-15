@@ -422,3 +422,24 @@ test('all 59 promotions have distinct costs and legacy slots retain level and pr
   assert.equal(required(3),1075);
   assert.equal(required(60),cap);
 });
+
+test('first city victories teach the other three, and a fixed hero is never held back more than five levels',()=>{
+  const save=readSave();save.east.step=9;
+  const a=new Luoyang(world,save,true);
+  travel(a,a.throne);
+  for(let i=0;i<8&&!a.done;i++)wipe(a);
+  assert.ok(a.done);
+  assert.equal(save.xp.violet,a.earned);
+  for(const id of ['azure','amber','jade'])assert.equal(save.xp[id],Math.floor(a.earned/2));
+  const again=new Luoyang(world,save,true),before=save.xp.jade;
+  again.save.east.step=0;
+  assert.equal(again.fixedHero,null);
+  const hit=xp=>{
+    const b=new Luoyang(world,decode({xpVersion:2,xp:{violet:xp}}),true),e=b.spawn('elite',b.hero.x+60,b.hero.y,{hp:99999});
+    b._damageEnemy(e,1000,'special');
+    return (99999-e.hp)/b.heroProfile.attack;
+  };
+  assert.ok(Math.abs(hit(0)-hit(required(7)))<.1);
+  assert.ok(hit(required(12))>hit(0)*1.25);
+  assert.equal(save.xp.jade,before);
+});

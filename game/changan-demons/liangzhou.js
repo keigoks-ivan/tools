@@ -1,6 +1,6 @@
 import { Battle, point, distance } from './director.js';
 import { advance, destination, operation } from './operations.js';
-import { earn } from './growth.js';
+import { earn, share } from './growth.js';
 import { cityRoster } from './deployment.js';
 
 export const liang={
@@ -155,7 +155,7 @@ export class Liangzhou extends Battle {
       this.done=true;this.state='won';this.boss=null;
       this.save.hexi={step:0,support:null,wins:this.save.hexi.wins+1};
       this.save.trip.target='dunhuang';
-      earn(this,2400);
+      earn(this,2400);share(this);
       this._emit('cleared',{});this._emit('save',{});return;
     }
     const q=this.bells.find(b=>b.sign===this.sequence[0]);

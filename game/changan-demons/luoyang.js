@@ -1,6 +1,6 @@
 import { Battle, point, distance } from './director.js';
 import { advance, destination, operation } from './operations.js';
-import { earn } from './growth.js';
+import { earn, share } from './growth.js';
 import { cityRoster } from './deployment.js';
 
 export const capital={
@@ -147,7 +147,7 @@ export class Luoyang extends Battle {
       this.done=true;this.state='won';this.boss=null;
       this.save.east={wins:this.save.east.wins+1,step:0,support:null};
       this.save.trip.target='taiyuan';
-      earn(this,1200);
+      earn(this,1200);share(this);
       this._emit('cleared',{});this._emit('save',{});
     }else this.hazardsStep(at);
   }

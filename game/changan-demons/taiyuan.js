@@ -1,6 +1,6 @@
 import { Battle, point, distance } from './director.js';
 import { advance, destination, operation } from './operations.js';
-import { earn } from './growth.js';
+import { earn, share } from './growth.js';
 import { cityRoster } from './deployment.js';
 
 export const jin={
@@ -120,7 +120,7 @@ export class Taiyuan extends Battle {
       this.done=true;this.state='won';this.boss=null;
       this.save.north={step:0,support:null,wins:this.save.north.wins+1};
       this.save.trip.target='liangzhou';
-      earn(this,1800);
+      earn(this,1800);share(this);
       this._emit('cleared',{});this._emit('save',{});return;
     }
     for(const e of this.echoes)if(distance(at,e)>=4)e.occupied=false;

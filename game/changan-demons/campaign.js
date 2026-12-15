@@ -2,7 +2,7 @@ import { routes, operation, advance, destination } from './operations.js';
 import { Battle, point, distance } from './director.js';
 import { Siege, siege } from './siege.js';
 import { regions } from './regions.js';
-import { earn } from './growth.js';
+import { earn, share } from './growth.js';
 
 // Each report points to the playable district. The posts, boss position and
 // starting point used on the command map come from that same region.
@@ -1310,7 +1310,10 @@ export function completeChapter(battle){
   if(!battle.chapter||!battle.done||battle.state!=='won')return;
   battle.save.checkpoint=null;
   // Fewer kills than the old four orders, so the first victory makes up the difference.
-  if(battle.chapter.prize&&battle.save.story<=battle.chapter.index)earn(battle,battle.chapter.prize);
+  if(battle.save.story<=battle.chapter.index){
+    if(battle.chapter.prize)earn(battle,battle.chapter.prize);
+    share(battle);
+  }
   battle.save.story=Math.max(battle.save.story,battle.chapter.index+1);
   if(battle.save.story===chapters.length&&battle.save.trip.seal){
     battle.save.trip.seal=null;

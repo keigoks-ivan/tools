@@ -549,7 +549,7 @@ function menu(tab,index=0,full=false){
       if(a.area.capital)choices.insertAdjacentHTML('afterbegin',button('重戰此役','retry'));
     }
     const travel=content.querySelector('[data-link=journey]')?'':button('大唐行旅','journey');
-    content.insertAdjacentHTML('beforeend','<p class="note">本戰經驗 +'+a.earned+'　'+a.heroProfile.name+'　'+stats(a.heroProfile)+'</p>'+travel+button('存檔／讀檔','records'));
+    content.insertAdjacentHTML('beforeend','<p class="note">本戰經驗 +'+a.earned+(a.shared?'（其餘三將各 +'+a.shared+'）':'')+'　'+a.heroProfile.name+'　'+stats(a.heroProfile)+'</p>'+travel+button('存檔／讀檔','records'));
   }
   $('menu').querySelector('.panel').scrollTop=0;
 }
