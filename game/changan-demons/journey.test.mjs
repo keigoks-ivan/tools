@@ -107,14 +107,21 @@ test('all twelve learned branches can be entered through light and heavy input',
 
 test('story saves restore the selected support and siege wave',()=>{
   const s=readSave(),a=startChapter(chapters[0],world,s,true);
-  for(const p of a.posts){travel(a,p);wipe(a)}
   travel(a,a.alternate);
-  for(let i=0;i<220&&!a.support;i++)wipe(a);
   assert.equal(a.support,'hunt');
   checkpoint(a);
   const b=startChapter(chapters[0],world,s,true);
   restore(b,decode(s).checkpoint);
-  assert.equal(b.support,'hunt');assert.equal(b.mission.kind,'hold');
+  assert.equal(b.support,'hunt');assert.equal(b.mission.kind,'hunt');assert.equal(b.alternate,null);
+  s.story=1;
+  const road=startChapter(chapters[1],world,s,true);
+  for(const p of road.posts){travel(road,p);wipe(road)}
+  travel(road,road.mission);
+  for(let i=0;i<220&&!road.support;i++)wipe(road);
+  checkpoint(road);
+  const resumed=startChapter(chapters[1],world,s,true);
+  restore(resumed,decode(s).checkpoint);
+  assert.equal(resumed.support,'hunt');assert.equal(resumed.mission.kind,'hold');
   const siege=startChapter(chapters[5],world,s,true);
   s.story=5;
   wipe(siege);siege.time=siege.nextWave;siege.step(.02,{});
@@ -316,7 +323,8 @@ test('both Liangzhou convoys stop at ambushes, cross the canal and restore their
 test('later armies press faster and out-levelled heroes hit less without scaling old roads up',()=>{
   const first=startChapter(chapters[0],world,readSave(),true);
   const last=startChapter(chapters[6],world,readSave(),true);
-  for(const battle of [first,last])travel(battle,battle.posts[0]);
+  travel(first,first.mission);
+  travel(last,last.posts[0]);
   assert.ok(first.maxAttackersOverride<last.maxAttackersOverride);
   assert.ok(first.enemies[0].telegraphTime>last.enemies[0].telegraphTime);
   assert.ok(first.enemies[0].recover>last.enemies[0].recover);

@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { regions, readSave } from './regions.js';
 import { Battle } from './director.js';
-import { chapters, startChapter, completeChapter, fieldReport } from './campaign.js';
+import { chapters, startChapter, restore, completeChapter, fieldReport } from './campaign.js';
 import { openingTrip } from './journey.js';
+import { checkpoint } from './records.js';
 import { briefing, debrief } from './briefing.js';
 
 const open={
@@ -35,7 +36,7 @@ function play(c,save){
       }
     }
   }else{
-    assert.equal(a.enemies.length,0);
+    assert.equal(a.enemies.length,c.id==='market'?6:0);
     for(const post of a.posts){
       if(post.taken)continue;
       travel(a,post);
@@ -191,4 +192,65 @@ test('siege orders affect new waves, with no repeat repairs during a pause',()=>
   assert.ok(review.includes('data-mode="orders"')&&!review.includes('data-film="replay"'));
   assert.ok(review.includes('返回戰場')&&!review.includes('data-march'));
   assert.equal((review.match(/data-aid="\w+" aria-pressed="\w+" disabled/g)||[]).length,2);
+});
+
+test('market choices are exclusive and alter the boss fight after a reload',()=>{
+  for(const kind of ['hold','hunt']){
+    const s=readSave(),c=chapters[0],a=startChapter(c,open,s,true);
+    a.step(.03,{attack:true});
+    assert.equal(a.enemies.length,6);
+    assert.ok(a.alternate);
+    travel(a,kind==='hold'?a.mission:a.alternate);
+    assert.equal(a.support,kind);
+    assert.equal(a.alternate,null);
+    if(kind==='hold'){
+      for(let wave=1;wave<=3;wave++){
+        assert.equal(a.mission.wave,wave);
+        clearWave(a);
+      }
+    }else{
+      const runner=a.mission.captain,y=runner.y;
+      a.step(.05,{});
+      assert.ok(runner.y<y);
+      a._damageEnemy(runner,12,'heavy');
+      a.step(.05,{});
+      assert.notEqual(runner.ai,'external');
+      a._damageEnemy(runner,2000,'special');
+      a.step(.05,{});
+      assert.ok(a.enemies.length>0);
+    }
+    assert.equal(a.mission,null);
+    checkpoint(a);
+    const save=readSave({getItem:()=>JSON.stringify(s)});
+    const b=startChapter(c,open,save,true);
+    restore(b,save.checkpoint);
+    assert.equal(b.mission,null);
+    travel(b,b.throne);
+    b.time+=4;b.step(.02,{});
+    assert.equal(b.allies.length,kind==='hold'?2:0);
+    assert.equal(b.hazards.length,kind==='hold'?6:0);
+    clearWave(b);
+    completeChapter(b);
+    assert.equal(save.story,1);
+    assert.equal(save.checkpoint,null);
+    assert.match(debrief(b),kind==='hold'?/金吾衛扶起車夫/:/墨跡還沒乾/);
+    assert.ok(startChapter(c,open,save).alternate);
+  }
+});
+
+test('neglecting the cart loses the battle and a fleeing courier can call reinforcements',()=>{
+  const a=startChapter(chapters[0],open,readSave());
+  travel(a,a.mission);
+  travel(a,{x:0,z:40});
+  for(let i=0;i<700&&a.state==='play';i++)a.step(.05,{});
+  assert.equal(a.mission.progress,0);
+  assert.equal(a.state,'dead');
+  assert.equal(a.save.story,0);
+  const b=startChapter(chapters[0],open,readSave());
+  travel(b,b.alternate);
+  const before=b.enemies.length;
+  travel(b,{x:0,z:40});
+  for(let i=0;i<170;i++)b.step(.05,{});
+  assert.equal(b.enemies.length,before+10);
+  assert.notEqual(b.mission.captain.ai,'external');
 });

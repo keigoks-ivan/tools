@@ -99,7 +99,7 @@ export function effects(small){
       if(a.road||a.area.capital||a.area.rush){group.visible=false;return}
       const f=a.posts[i]||a.throne;
       flag.material.map=i===2&&a.area.defense?third:f.taken?safe:map;
-      group.visible=a.area.defense||i!==2||a.posts.every(post=>post.taken)&&!a.mission&&!a.done;
+      group.visible=a.area.defense||(i!==2?!f.hidden:a.posts.every(post=>post.taken)&&!a.mission&&!a.done);
       const local=!a.area.defense&&i<2;
       group.scale.setScalar(local?f.active?.69:.48:1);
       foot.visible=!local||f.active;
@@ -141,7 +141,7 @@ export function effects(small){
     if(a.mission)for(const m of [a.mission,a.alternate]){
       if(!m)continue;
       const y=w.floor(m.x,m.z);
-      if(!m.active||m.kind==='hold'||m.kind==='escort')warn(m.x,y,m.z,m.radius,0x58ffe0);
+      if(!m.active||m.kind==='hold'||m.kind==='escort')warn(m.x,y,m.z,m.radius,m.color||0x58ffe0);
       if(m.active&&m.kind==='hold')warn(m.x,y,m.z,m.radius*m.progress/m.goal,0xffdc8b);
       if(m.captain){
         const q=point(m.captain);

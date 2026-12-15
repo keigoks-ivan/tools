@@ -4,9 +4,8 @@ import { distance, point } from './director.js';
 // leaving the circle to dodge or finish a commander never resets it.
 export const routes={
   market:[
-    ['十字街護車',0,0,'hold',26],
-    ['截下奪冊妖將',-28,0,'hunt',4],
-    ['清剿北街影兵',0,-28,'break',42]
+    ['護住驛車',3,18,'hold',100],
+    ['追奪冊使',-3,18,'hunt',1]
   ],
   zhuque:[
     ['追截焚冊使',46,-12,'hunt',5],
@@ -122,6 +121,7 @@ export function advance(b,at){
 export function assignment(b){
   const m=b.mission,n=Math.floor(m.progress)+' / '+m.goal;
   const stage=(b.orderIndex+1)+'/'+b.orders.length+'　';
+  if(m.hint)return m.hint;
   if(b.alternate)return '先守可回血・先斬加攻擊';
   if(m.kind==='escort')return stage+(m.crowded?'清除周圍妖軍':m.captain?'擊破金印・駝隊受阻':(m.inside?'隨隊前進 ':'回到駝隊 ')+n+' 步');
   if(!m.active)return stage+'前往青圈';
@@ -130,5 +130,5 @@ export function assignment(b){
 }
 
 export function destination(m){
-  return m.captain?{...point(m.captain),label:'金印妖將'}:m;
+  return m.captain?{...point(m.captain),label:m.captain.label||'金印妖將'}:m;
 }

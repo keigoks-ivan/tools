@@ -49,12 +49,13 @@ function fieldMap(c){
   const {region:r,id}=c,[cx,cy,sx,sy]=survey[id];
   const project=([x,z])=>[Math.round(cx+x*sx),Math.round(cy+z*sy)];
   const start=project(r.start),posts=r.flags.map(project),boss=project(r.throne);
+  if(id==='market')posts.splice(0,2,[390,248],[210,248]);
   if(id==='pingkang')posts[0][1]+=49;
   if(id==='hanyuan'||id==='daming')posts[0][1]-=20;
   if(id==='zhuque')posts[0][1]-=18;
   const [one,two]=posts;
   const via={
-    market:'V174H'+two[0]+'M300 174V'+boss[1],
+    market:'L'+boss+'M'+start+'L'+two+'L'+boss,
     zhuque:'V165H350L'+two+'L'+boss,
     hanyuan:'L'+two[0]+' 251L'+two+'L'+boss
   };
@@ -92,7 +93,7 @@ function fieldMap(c){
     <path d="${route}" fill="none" stroke="#020909" stroke-width="8" opacity=".55"/>
     <path class="map-path" d="${route}" fill="none" stroke="${r.defense?'#ffa47e':'#fce29a'}" stroke-width="4" stroke-dasharray="11 8"/>
     ${r.defense?posts.map(([x])=>'<path transform="translate('+x+' 215)" d="M-14 9L0 -14L14 9L0 3Z" fill="#ff9571"/>').join(''):''}
-    ${posts.map((p,i)=>seal(p,'壹貳參'[i],r.defense?'#1d625b':'#953325')).join('')}
+    ${posts.map((p,i)=>seal(p,id==='market'?'守追'[i]:'壹貳參'[i],id==='market'?(i?'#995725':'#1d625b'):r.defense?'#1d625b':'#953325')).join('')}
     ${seal(boss,'王','#80213a',true)}
     <g transform="translate(${start})"><circle class="camp-ring" r="27" fill="#6affeb" opacity=".22"/>
     <circle r="21" stroke="#9affea" stroke-width="2" fill="#0c524f"/><path d="M0 -15L12 11L0 5L-12 11Z" fill="#c6fff6" transform="rotate(${r.defense?180:0})"/></g>
@@ -137,8 +138,8 @@ export function briefing(c,save,review){
       <div class="sheet" hidden>
         <div class="chart" hidden>
           <h4>${r.name}　布陣圖</h4>${fieldMap(c)}
-          <div class="map-key"><span>我軍起點</span><span>${r.defense?'守門據點':'敵軍旗陣'}</span><span>敵將</span><span>${r.defense?'敵軍攻勢':'建議路線'}</span></div>
-          ${r.defense?'':'<p>兩旗收復後，先守陣得軍醫，先斬將增攻擊。<br>'+routes[c.id].map(row=>row[0]).join('　·　')+'</p>'}
+          <div class="map-key"><span>我軍起點</span><span>${r.defense?'守門據點':c.id==='market'?'救援或追擊':'敵軍旗陣'}</span><span>敵將</span><span>${r.defense?'敵軍攻勢':'建議路線'}</span></div>
+          ${r.defense?'':c.id==='market'?'<p>右側青圈護車，擋下三波妖兵。左側金圈追將，及早截停可阻止援兵。擇一完成，往北迎戰市鬼。</p>':'<p>兩旗收復後，先守陣得軍醫，先斬將增攻擊。<br>'+routes[c.id].map(row=>row[0]).join('　·　')+'</p>'}
           <p>${r.boss}　／　${c.threat}</p>
         </div>
         <div class="missions" hidden><h4>長安卷　萬影歸城</h4>${stages}</div>
@@ -151,7 +152,8 @@ export function briefing(c,save,review){
 export function debrief(a){
   const c=a.chapter,next=chapters[c.index+1];
   const letter=!next&&!a.save.east.wins?'\n\n三天後，洛陽寄來一張領糧憑單。落款是阿七，日期是昨天。':'';
-  const story=a.done?c.end+letter:a.gate===0?'門印已碎。下回可調軍匠補門，留意兩翼的疾妖。':c.threat;
+  const outcome=c.id!=='market'?'':a.support==='hold'?'金吾衛扶起車夫。「姑娘，方才叫你阿姊的少年，腳下沒有影子。」\n\n':'奪冊使袖中掉出一頁軍籍。阿七的名字旁，墨跡還沒乾。\n\n';
+  const story=a.done?outcome+c.end+letter:a.mission?.kind==='hold'&&a.mission.active&&!a.mission.progress?'驛車失守。留意南街的第二波，先清掉車旁妖兵。':a.gate===0?'門印已碎。下回可調軍匠補門，留意兩翼的疾妖。':c.threat;
   const action=!a.done?'<button class="gold" data-link="retry">再戰</button><button data-brief="'+c.index+'">重閱軍情</button>':
     next?(c.index===0?'<button class="gold" data-link="journey">返回長安城外</button>':'')+'<button '+(c.index?'class="gold"':'')+' data-brief="'+next.index+'">下戰　'+next.title+' ›</button>':
     '<button class="gold" data-link="journey">長安卷終　啟程洛陽</button><button data-brief="0">戰役回顧</button>';

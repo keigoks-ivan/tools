@@ -1,5 +1,5 @@
 import { routes, operation, advance, destination } from './operations.js';
-import { Battle } from './director.js';
+import { Battle, point, distance } from './director.js';
 import { Siege, siege } from './siege.js';
 import { regions } from './regions.js';
 
@@ -9,7 +9,7 @@ export const chapters=[
   {
     id:'market',lead:'violet',title:'白日百鬼行',hour:'午時',landmark:'十字街',
     dispatch:'城外那兩行車轍，在西市十字街斷了。車上不見驛卒，車底卻走出一隊披甲的影子。最後一個回過頭，朝沈照月喊了一聲「阿姊」。',
-    threat:'市鬼會灑下錢雨，留意腳下紅圈。',order:'奪下兩旗，保住驛車上的軍籍。截殺奪冊妖將，掃清北街，追出百相市鬼。',
+    threat:'市鬼會灑下錢雨，留意腳下紅圈。',order:'入街二選一。右護驛車，救下金吾衛助戰。左追奪冊使，破市鬼錢雨。',
     voices:[
       ['violet','那是阿七的聲音。可我弟弟，三年前就戰死了。'],
       ['jade','貨箱裡只有一本軍籍。每張紙上都印滿了手印。'],
@@ -119,6 +119,8 @@ class StoryBattle extends Battle {
     this.boss.telegraphTime=1.08-tier*.045;
   }
 
+  advanceOrders(at){advance(this,at)}
+
   get mission(){return this.posts.every(f=>f.taken)?this.currentOrder:null}
 
   objective(){
@@ -138,7 +140,7 @@ class StoryBattle extends Battle {
   encounter(at){
     super.encounter(at);
     if(this.done){this.state='won';return}
-    advance(this,at);
+    this.advanceOrders(at);
     if(this.area.id==='zhuque'&&this.posts.some(f=>f.taken)){
       const flank=this.posts.find(f=>!f.active);
       if(flank){
@@ -150,6 +152,134 @@ class StoryBattle extends Battle {
       this.nextTide=this.time+4.6;
       this.hazards.push({x:at.x,z:at.z,radius:2.7,until:this.time+1.55,owner:{hp:1,damage:9}});
       this.message('暗潮　跳躍或閃避');
+    }
+  }
+}
+
+// The opening reuses the chapter checkpoint: 0 fork, 1 chosen route, 2 boss.
+// Keep the district posts for scenery, but do not activate the flag encounters.
+class MarketBattle extends StoryBattle {
+  prepare(index=0,choice=null){
+    this.arriving=false;
+    this.patrol=Infinity;
+    for(const post of this.posts)Object.assign(post,{active:true,taken:true,hidden:true,alarm:0});
+    this.orderIndex=Math.min(index,2);
+    this.support=choice;
+    this.enemies.length=0;
+    this.alternate=null;
+    this.currentOrder=null;
+    if(this.orderIndex===2)return;
+    const route=kind=>({...operation(this,kind==='hold'?0:1),radius:2.8,
+      color:kind==='hold'?0x58ffe0:0xffbd57});
+    this.currentOrder=route(choice||'hold');
+    if(!choice){
+      this.alternate=route('hunt');
+      this.squad(this.near(-1,22),6);
+    }
+    this.currentOrder.hint=choice?'返回'+this.currentOrder.label+'的起點':'左金追將　右青護車　擇一';
+  }
+
+  objective(){
+    if(this.alternate){
+      const p=point(this.hero);
+      return distance(p,this.alternate)<distance(p,this.mission)?this.alternate:this.mission;
+    }
+    return super.objective();
+  }
+
+  advanceOrders(at){
+    if(!this.mission)return;
+    if(!this.mission.active){
+      const m=this.objective();
+      if(distance(at,m)>m.radius||Math.abs(at.y-this.world.floor(m.x,m.z))>1.8)return;
+      this.alternate=null;
+      this.currentOrder=m;
+      m.active=true;
+      this.orderIndex=1;
+      this.support=m.kind;
+      this._emit('save',{});
+      if(m.kind==='hunt'){
+        this.squad(this.near(-2,10),1);
+        m.captain=this.enemies.at(-1);
+        this.squad(this.near(0,14),8);
+        Object.assign(m.captain,{label:'奪冊使',hp:85,maxHp:85,guard:false,ai:'external',speed:166});
+        m.hint='追上金印奪冊使　擊中截停';
+        this.message('奪冊使往北逃了！');
+      }else{
+        m.progress=100;
+        m.radius=3.2;
+        this.message('護住驛車　別讓妖兵靠近車旁');
+      }
+    }
+    const order=this.mission;
+    if(order.kind==='hold'){
+      if(!order.wave||!this.enemies.some(e=>e.hp>0)){
+        if(order.wave===3)return this.finishRoute();
+        this.squad(this.near(1,order.wave===1?29:6),8+order.wave*4);
+        order.wave++;
+      }
+      const nearby=this.enemies.filter(e=>e.hp>0&&distance(point(e),order)<order.radius);
+      if(nearby.length&&this.time>=order.next){
+        order.next=this.time+1.5;
+        order.progress=Math.max(0,order.progress-Math.min(12,3*nearby.length));
+        this._emit('blast',{x:order.x,z:order.z,radius:order.radius});
+        if(!order.progress){
+          this.state='dead';this._emit('breached',{});return;
+        }
+      }
+      order.hint='驛車 '+order.progress+'%　敵襲 '+order.wave+'/3　餘 '+this.enemies.length;
+      return;
+    }
+    const c=order.captain;
+    if(!c.hp)return this.finishRoute();
+    if(c.ai==='external'&&(c.hp<c.maxHp||point(c).z<=-5)){
+      delete c.ai;
+      if(c.hp===c.maxHp){
+        this.squad(this.near(0,-8),10);
+        this.message('奪冊使已召來援兵');
+      }else this.message('截住了！奪回軍籍');
+      order.hint='擊敗奪冊使　破除錢雨';
+    }
+  }
+
+  _advanceEnemies(dt){
+    const m=this.mission,c=m?.captain;
+    if(c?.ai==='external'&&c.hp===c.maxHp){
+      c.facing=-Math.PI/2;c.y-=c.speed*dt;
+    }
+    const march=[],hero=point(this.hero);
+    if(m?.active&&m.kind==='hold')for(const e of this.enemies){
+      if(e.action!=='chase'||e.engaged||distance(point(e),m)<2.4||distance(point(e),hero)<3)continue;
+      e.ai='external';march.push(e);
+    }
+    super._advanceEnemies(dt);
+    for(const e of march){
+      delete e.ai;
+      const p=point(e);
+      e.facing=Math.atan2(m.z-p.z,m.x-p.x);
+      e.x+=Math.cos(e.facing)*e.speed*dt;e.y+=Math.sin(e.facing)*e.speed*dt;
+    }
+  }
+
+  finishRoute(){
+    this.orderIndex=2;
+    this.currentOrder=null;
+    this.hero.energy=100;
+    this.message(this.support==='hold'?'金吾衛已脫困　往北合擊市鬼':'軍籍到手　市鬼錢雨已破');
+    this._emit('save',{});
+  }
+
+  summon(){
+    super.summon();
+    if(this.support==='hunt'){
+      this.boss.cast=Infinity;
+      this.message('軍籍鎮咒　錢雨已破');
+    }else{
+      for(const side of [-1,1]){
+        const p=this.near(this.throne.x+side*2.5,this.throne.z+1);
+        this.allies.push({...p,y:this.world.floor(p.x,p.z),cast:this.time});
+      }
+      this.message('金吾衛馳援　引市鬼靠近守軍');
     }
   }
 }
@@ -174,16 +304,18 @@ class StorySiege extends Siege {
 
 export function startChapter(chapter,world,save,small){
   const area=chapter.region;
-  const battle=area.defense?new StorySiege(world,save,small,chapter):new StoryBattle(area,world,save,small,chapter);
+  const Stage=chapter.id==='market'?MarketBattle:StoryBattle;
+  const battle=area.defense?new StorySiege(world,save,small,chapter):new Stage(area,world,save,small,chapter);
   battle.chapter=chapter;
   if(!area.defense){
     battle.maxAttackersOverride=chapter.index<2?2:chapter.index>=4?4:3;
-  }
-  if(!area.defense){
     battle.orders=routes[chapter.id].slice();
     battle.orderIndex=0;
-    battle.currentOrder=operation(battle);
-    battle.alternate=operation(battle,1);
+    if(chapter.id==='market')battle.prepare();
+    else{
+      battle.currentOrder=operation(battle);
+      battle.alternate=operation(battle,1);
+    }
   }
   battle.speech=0;
   return battle;
@@ -191,6 +323,7 @@ export function startChapter(chapter,world,save,small){
 
 export function restore(b,c){
   if(!c||c.id!==b.chapter.id)return;
+  if(b.chapter.id==='market')return b.prepare(c.index,c.index?c.support:null);
   if(b.area.defense){
     b.enemies.length=0;
     b.waveIndex=c.wave-1;
@@ -227,7 +360,7 @@ export function completeChapter(battle){
 // a field report. Deliver both lines even when two flags fall in one strike.
 export function fieldReport(battle){
   const beat=battle.area.defense?1+Number(battle.waveIndex>=3)+Number(battle.waveIndex===battle.waveCount):
-    battle.boss?4:1+battle.posts.filter(f=>f.taken).length;
+    battle.boss?4:battle.chapter.id==='market'?1+battle.orderIndex:1+battle.posts.filter(f=>f.taken).length;
   if(beat<=battle.speech||battle.state!=='play')return null;
   return battle.chapter.voices[battle.speech++];
 }
