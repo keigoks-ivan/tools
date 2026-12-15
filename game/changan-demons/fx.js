@@ -142,6 +142,34 @@ export function effects(small){
   })}),7);
   shields.castShadow=true;shields.frustumCulled=false;root.add(shields);
   token.visible=false;root.add(token);
+  // Daybreak: a column that thins as its time runs out.
+  const beam=new T.Mesh(new T.CylinderGeometry(.86,1,11,40,1,true).translate(0,5.5,0),new T.ShaderMaterial({
+    transparent:true,depthWrite:false,side:T.BackSide,blending:T.AdditiveBlending,uniforms:{power:{value:0}},
+    vertexShader:'varying vec2 q;varying vec3 n,e;void main(){q=uv;vec4 p=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;e=-p.xyz;gl_Position=projectionMatrix*p;}',
+    fragmentShader:'uniform float power;varying vec2 q;varying vec3 n,e;void main(){float edge=abs(dot(normalize(n),normalize(e)));gl_FragColor=vec4(1.,.8,.44,power*.3*edge*pow(1.-q.y,1.5));}'}));
+  const pool=new T.Mesh(new T.CircleGeometry(1,48).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:0xffd684,transparent:true,opacity:.24,depthWrite:false,blending:T.AdditiveBlending}));
+  beam.frustumCulled=false;beam.visible=pool.visible=false;root.add(beam,pool);
+  // Stones that hold a company's names. Each blow of the beast's own lightning opens them further.
+  const slabs=[0,1,2].map(n=>new T.MeshStandardMaterial({roughness:.85,map:painted(192,384,c=>{
+    c.fillStyle='#57575c';c.fillRect(0,0,192,384);
+    for(let i=0;i<900;i++){c.fillStyle=i%2?'#66666a44':'#3d3d4444';c.fillRect(i*71%192,i*127%384,3,3)}
+    c.strokeStyle='#2d2b30';c.lineWidth=7;c.strokeRect(10,10,172,364);
+    c.fillStyle='#d8b978';c.font='46px serif';c.textAlign='center';c.fillText('鎖名',96,66);
+    c.font='21px serif';c.fillStyle='#c3b69a';
+    const names='張王李趙陳劉裴沈崔盧鄭韋杜柳薛';
+    for(let x=0;x<5;x++)for(let y=0;y<11;y++)c.fillText(names[(x*4+y*7)%15],34+x*31,106+y*24);
+    for(let k=0;k<n;k++){
+      const line=[[k?150:40,0]];for(let i=1;i<9;i++)line.push([96+(k?-1:1)*(i*13-56)+(i%2?17:-13),i*48]);
+      for(const [w,color] of [[13,'#ff9a3c'],[5,'#fff0b4']]){c.strokeStyle=color;c.lineWidth=w;c.beginPath();line.forEach(([x,y])=>c.lineTo(x,y));c.stroke()}
+    }
+  })}));
+  const block=new T.MeshStandardMaterial({color:0x4b4a4e,roughness:.95});
+  const steles=[0,1,2].map(()=>{
+    const g=new T.Group(),slab=new T.Mesh(new T.BoxGeometry(1.25,2.5,.34).translate(0,1.25,0),slabs[0]),base=new T.Mesh(new T.BoxGeometry(1.75,.42,.95),block);
+    slab.position.y=.4;base.position.y=.2;slab.castShadow=base.castShadow=true;
+    const chips=[0,1,2,3,4].map(i=>{const m=new T.Mesh(new T.BoxGeometry(.5+.1*(i%3),.26,.36),block);m.position.set(1.3*Math.cos(i*1.3),.14,1.1*Math.sin(i*1.3));m.rotation.set(.2*i,i,.15);g.add(m);return m});
+    g.add(slab,base);g.visible=false;root.add(g);return {g,slab,chips};
+  });
   // Pingkang's one honest clue: the true player's shadow has fox ears.
   const shade=mesh(new T.PlaneGeometry(1.9,3.1).translate(0,1.4,0).rotateX(-Math.PI/2),
     new T.MeshBasicMaterial({map:foxShadow(),transparent:true,opacity:.82,depthWrite:false}));
@@ -259,6 +287,26 @@ export function effects(small){
       dummy.updateMatrix();shields.setMatrixAt(shields.count++,dummy.matrix);
     }
     shields.instanceMatrix.needsUpdate=true;
+    const l=a.light;
+    beam.visible=pool.visible=!!l;
+    if(l){
+      const k=Math.min(1,(t-l.from)/.5,(l.until-t)/.8);
+      beam.position.set(l.x,l.y,l.z);beam.scale.set(l.radius,1,l.radius);beam.material.uniforms.power.value=Math.max(0,k);
+      pool.position.set(l.x,l.y+.06,l.z);pool.scale.setScalar(l.radius);pool.material.opacity=.24*Math.max(0,k);
+      if(!a.mission)warn(l.x,l.y,l.z,l.radius,0xffe7a0);
+      // Where it will break through next, shown just before it moves.
+      if(l.next&&l.until-t<2)warn(l.next.x,l.next.y,l.next.z,l.radius*(.8+.2*Math.sin(t*9)),0xffe7a0);
+    }
+    steles.forEach(({g,slab,chips},i)=>{
+      const s=a.steles?.[i];
+      g.visible=!!s;
+      if(!s)return;
+      const gone=s.cracks>2;
+      g.position.set(s.x,w.floor(s.x,s.z),s.z);
+      slab.material=slabs[Math.min(2,s.cracks)];
+      slab.scale.y=gone?.22:1;slab.rotation.z=gone?.12:.03*s.cracks;
+      for(const m of chips)m.visible=gone;
+    });
     token.visible=!!a.token;
     if(a.token){
       const q=point(a.hero);

@@ -36,8 +36,8 @@ function play(c,save){
       }
     }
   }else{
-    assert.equal(a.enemies.length,{market:6,pingkang:7,qujiang:8,daming:8}[c.id]||0);
-    if(['market','pingkang','qujiang','daming'].includes(c.id)){
+    assert.equal(a.enemies.length,{market:6,pingkang:7,qujiang:8,daming:8,hanyuan:8}[c.id]||0);
+    if(['market','pingkang','qujiang','daming','hanyuan'].includes(c.id)){
       clearWave(a);
       assert.ok(a.chooseRoute('hold'));
     }
@@ -51,7 +51,8 @@ function play(c,save){
     assert.ok(!a.boss&&a.mission);
     for(let tick=0;a.mission&&tick<2400;tick++){
       const m=a.mission;
-      if(a.lost?.length){a.hero.invulnerable=9;travel(a,a.lost.find(s=>s.state==='wait')||m)}
+      if(a.light){a.hero.invulnerable=9;travel(a,a.light)}
+      else if(a.lost?.length){a.hero.invulnerable=9;travel(a,a.lost.find(s=>s.state==='wait')||m)}
       else if(!m.active||a.company)travel(a,m);
       for(const e of a.enemies)a._damageEnemy(e,2000,'special');
       a.step(.1,{});
@@ -459,7 +460,7 @@ test('pingkang checkpoints from the four-order version resume without losing gro
 });
 
 test('a redesigned chapter pays its lead once, on the first victory',()=>{
-  for(const [index,hero,prize] of [[2,'amber',480],[3,'jade',290],[4,'azure',380]]){
+  for(const [index,hero,prize] of [[2,'amber',480],[3,'jade',290],[4,'azure',380],[6,'violet',510]]){
     const save=readSave();save.story=index;
     const won=()=>{const a=startChapter(chapters[index],open,save,true);a.done=true;a.state='won';completeChapter(a);return a.earned};
     assert.equal(won(),prize);
@@ -677,6 +678,100 @@ test('danfeng gate checkpoints from the four-order version still open',()=>{
   for(const support of ['hold','hunt'])for(let index=0;index<=4;index++){
     const save=readSave({getItem:()=>JSON.stringify({story:4,checkpoint:{id:'daming',flags:[true,true],index,support:index?support:null}})});
     const a=startChapter(chapters[4],open,save,true);
+    restore(a,save.checkpoint);
+    assert.equal(a.orderIndex,Math.min(index,2));
+    if(index>=2){travel(a,a.throne);assert.ok(a.boss)}
+    else assert.ok(a.mission);
+  }
+});
+
+function hall(kind){
+  const save=readSave();save.story=6;
+  const a=startChapter(chapters[6],open,save,true);
+  travel(a,a.mission);
+  assert.ok(a.choosing);
+  if(kind)assert.ok(a.chooseRoute(kind));
+  return a;
+}
+
+test('only lightning drawn onto a stone can crack it, once for each volley',()=>{
+  let a=reopen(hall(),chapters[6]);
+  assert.ok(a.choosing);
+  a.chooseRoute('hunt');
+  assert.equal(a.steles.length,3);
+  for(let n=0;n<3;n++){
+    const s=a.stele;
+    assert.equal(a.mission.progress,n);
+    const quiet=()=>{a.hero.invulnerable=9;a.hero.hp=a.hero.maxHp;for(const e of a.enemies)e.ai='external'};
+    // Out of reach the bolts fall wide.
+    a.hazards.length=0;a.nextBolt=0;
+    place(a,s.x+9,s.z);quiet();
+    for(let i=0;i<40;i++){place(a,s.x+9,s.z);quiet();a.step(.05,{})}
+    assert.equal(s.cracks,0);
+    for(let hit=1;hit<=3;hit++){
+      a.hazards.length=0;a.nextBolt=0;
+      place(a,s.x+1.5,s.z);quiet();a.step(.05,{});
+      assert.equal(a.hazards.length,3);
+      a.nextBolt=Infinity;
+      for(let i=0;i<40;i++){quiet();a.step(.05,{})}
+      assert.equal(s.cracks,hit);
+    }
+  }
+  assert.ok(a.kills>0);
+  assert.equal(a.orderIndex,2);
+  a=reopen(a,chapters[6]);
+  travel(a,a.throne);
+  assert.ok(Math.abs(a.boss.hp/a.boss.maxHp-.6)<.01);
+  a.hero.invulnerable=9;a.hazards.length=0;a.boss.cast=0;
+  a.step(.016,{});
+  assert.equal(a.hazards.length,1);
+  a.hero.hp=20;a.boss.hp=Math.floor(a.boss.maxHp*.5);
+  a.step(.016,{});
+  assert.ok(a.boss.rage);
+  assert.equal(a.hero.hp,75);
+  assert.equal(a.allies.length,1);
+  a.hero.hp=20;a.step(.016,{});
+  assert.equal(a.hero.hp,20);
+  clearWave(a);completeChapter(a);
+  assert.equal(a.save.story,7);
+  assert.match(debrief(a),/最後一鉤/);
+});
+
+test('names are read only in the light, which moves on and slows the shadows inside it',()=>{
+  let a=hall('hold');
+  const first=a.light,quiet=()=>{a.hero.invulnerable=9;for(const e of a.enemies)e.ai='external'};
+  place(a,first.x+9,first.z);
+  for(let i=0;i<60;i++){quiet();a.step(.05,{})}
+  assert.equal(a.mission.progress,0);
+  place(a,first.x,first.z);
+  for(let i=0;i<50;i++){quiet();a.step(.05,{})}
+  assert.equal(a.mission.progress,1);
+  assert.equal(a.lost.filter(s=>s.state==='home').length,1);
+  for(let i=0;i<60;i++){quiet();a.step(.05,{})}
+  assert.notEqual(a.light,first);
+  assert.ok(Math.hypot(a.light.x-first.x,a.light.z-first.z)>10);
+  for(let i=0;i<3000&&a.mission;i++){quiet();place(a,a.light.x,a.light.z);a.step(.05,{})}
+  assert.equal(a.orderIndex,2);
+  assert.equal(a.light,null);
+  a=reopen(a,chapters[6]);
+  travel(a,a.throne);
+  const boss=a.boss;
+  quiet();a.dawn=0;a.step(.016,{});
+  assert.ok(a.light);
+  const before=boss.hp;
+  boss.x=640+a.light.x*60;boss.y=500+a.light.z*60;
+  quiet();delete boss.ai;a.step(.016,{});
+  assert.equal(before-boss.hp,32);
+  assert.ok(boss.staggerUntil>a.time+2);
+  assert.equal(a.light,null);
+  clearWave(a);completeChapter(a);
+  assert.match(debrief(a),/應了一聲/);
+});
+
+test('hanyuan checkpoints from the five-order version still open',()=>{
+  for(const support of ['hold','hunt'])for(let index=0;index<=5;index++){
+    const save=readSave({getItem:()=>JSON.stringify({story:6,checkpoint:{id:'hanyuan',flags:[true,index>0],index,support:index?support:null}})});
+    const a=startChapter(chapters[6],open,save,true);
     restore(a,save.checkpoint);
     assert.equal(a.orderIndex,Math.min(index,2));
     if(index>=2){travel(a,a.throne);assert.ok(a.boss)}

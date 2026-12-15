@@ -41,6 +41,8 @@ export function display($){
     for(const q of a.echoes||[])dot(q,q.sign==='東'?'#ffc15c':'#74e8ff',17,q.sign);
     for(const e of a.wards||[])dot(point(e),'#ffe276',16,e.mark||'印');
     for(const s of a.lost||[])if(s.state!=='home')dot(s,s.state==='follow'?'#bff5df':'#a9f0ff',14,'兵');
+    for(const s of a.mission&&a.steles||[])if(s.cracks<3)dot(s,'#ffbd57',15,'碑');
+    if(a.light&&!a.mission)dot(a.light,'#ffe7a0',16,'光');
     if(a.relic)dot(a.relic,'#ffe8bb',13,'月');
     if(a.cart)dot(a.cart,'#78ffe2',17,'車');
     if(a.mission){

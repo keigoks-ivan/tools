@@ -79,9 +79,9 @@ export const chapters=[
     end:'東方發白時，城門還在。門後的影子一個個朝家走去，只有阿七逆著人流，沿龍尾道拾級而上。他手裡還攥著最後一面軍旗。'
   },
   {
-    id:'hanyuan',lead:'violet',title:'破曉歸名',hour:'破曉',landmark:'龍尾道',
+    id:'hanyuan',lead:'violet',prize:510,title:'破曉歸名',hour:'破曉',landmark:'龍尾道',
     dispatch:'龍尾道盡頭，阿七把殘旗插在石階上。含元殿前，亡軍列隊，無人敢出聲。「阿姊，替我們點最後一次名。」第一縷日光落在軍籍上。',
-    threat:'獸尊震怒時天罰連落，避開重疊的紅圈。',order:'收回兩旗，救亡軍、護名冊，擊敗蝕日獸尊。',
+    threat:'獸尊震怒時天罰連落，避開重疊的紅圈。',order:'沿御道往大殿走。急報傳來時，決定要引天罰砸碎鎖名碑，還是追著日光替亡軍點名。',
     voices:[
       ['violet','我來點名。聽見自己名字的，就回家吧。'],
       ['amber','每念一個名字，獸尊身上的甲就裂開一道。'],
@@ -1005,6 +1005,232 @@ class PalaceBattle extends DecisionBattle {
   }
 }
 
+// Sunlight breaks through in one place at a time. It never waits, so the roll is read on the run.
+const breaks=[[0,52],[-14,40],[3,28],[18,38],[32,26],[14,22]];
+const stones=[[-18,48],[4,30],[34,27]];
+class HallBattle extends DecisionBattle {
+  prepare(index=0,choice=null){
+    this.arriving=false;
+    this.patrol=Infinity;
+    for(const post of this.posts)Object.assign(post,{active:true,taken:true,hidden:true,alarm:0});
+    this.orderIndex=Math.min(index,2);
+    this.support=choice;
+    this.enemies.length=0;
+    this.lost=[];
+    this.steles=[];
+    this.light=this.currentOrder=null;
+    this.choosing=false;
+    if(this.orderIndex===2)return;
+    if(choice)return this.startRoute(choice);
+    this.currentOrder={...this.near(-3,63),kind:'opening',label:'殿前影兵',active:true,hint:'沿御道往大殿　迎擊影兵'};
+    this.squad(this.currentOrder,8);
+  }
+
+  startRoute(kind){
+    this.support=kind;
+    this.orderIndex=1;
+    const m=this.currentOrder=operation(this,kind==='hunt'?0:1);
+    m.active=true;
+    if(kind==='hunt'){
+      Object.assign(m,{color:0xffbd57,mark:'碑'});
+      this.steles=stones.map(([x,z])=>({...this.near(x,z),cracks:0}));
+      this.nextBolt=this.time+2.5;
+      this.face(m,this.steles[0]);
+    }else{
+      Object.assign(m,{mark:'光',color:0xffe7a0,called:0});
+      this.shine(m,0);
+    }
+    this.message(kind==='hunt'?'刀砍不動石碑　站到碑旁引天罰　再閃開':'跟著日光跑　站在光裡念名字');
+  }
+
+  face(m,stele){
+    this.stele=stele;
+    Object.assign(m,{x:stele.x,z:stele.z,label:'鎖名碑',radius:2.6});
+    this.guard=this.time+9;
+    this.squad(this.near(stele.x,stele.z-3),5+m.progress);
+  }
+
+  // Nothing but the beast's own punishment can break what it wrote.
+  bait(m,at){
+    const s=this.stele,d=distance(at,s);
+    if(d<.95){
+      const push=(.95-d)*60,a=Math.atan2(at.z-s.z,at.x-s.x);
+      this.hero.x+=Math.cos(a)*push;this.hero.y+=Math.sin(a)*push;
+    }
+    if(d<13&&this.time>=this.nextBolt){
+      this.nextBolt=this.time+3.4;
+      const spin=this._rand()*6.28;
+      for(let i=0;i<3;i++){
+        const a=spin+i*Math.PI,r=i?5:0;
+        this.hazards.push({x:at.x+Math.cos(a)*r,z:at.z+Math.sin(a)*r,radius:2.15,until:this.time+1.35+i*.1,bolt:true,owner:{hp:1,damage:7}});
+      }
+    }
+    if(this.time>=this.guard){
+      this.guard=this.time+9;
+      if(this.enemies.length<7)this.squad(this.near(s.x+(this._rand()<.5?-8:8),s.z-3),3);
+    }
+    m.hint='碎碑 '+m.progress+'/3　裂痕 '+s.cracks+'/3'+(d>m.radius?'　站到碑旁引天罰':'　紅圈一亮就閃開');
+  }
+
+  crack(){
+    const s=this.stele,m=this.mission;
+    s.cracks++;
+    this._emit('blast',{x:s.x,z:s.z,radius:2.8});
+    this.hero.hp=Math.min(this.hero.maxHp,this.hero.hp+5);
+    if(s.cracks<3)return this.message(s.cracks===1?'碑裂了一道　再引兩次':'再引一次　石碑就碎');
+    this.hero.hp=Math.min(this.hero.maxHp,this.hero.hp+15);
+    this.hero.energy=Math.min(100,this.hero.energy+30);
+    for(const e of this.enemies)if(distance(point(e),s)<7)this.stagger(e,2.5);
+    this._emit('blast',{x:s.x,z:s.z,radius:6});
+    if(++m.progress===m.goal)return this.finishRoute();
+    this.message('碑碎了　一隊亡軍得回名字');
+    this.face(m,this.steles[m.progress]);
+  }
+
+  shine(m,turn){
+    const p=this.near(...breaks[turn%breaks.length]),next=this.near(...breaks[(turn+1)%breaks.length]);
+    this.light={...p,y:this.world.floor(p.x,p.z),radius:4.4,from:this.time,until:this.time+7,turn,next:{...next,y:this.world.floor(next.x,next.z)}};
+    Object.assign(m,{x:p.x,z:p.z,label:'日光',radius:4.4});
+    this.lost=this.lost.filter(s=>s.state==='home');
+    for(let i=0;i<3;i++){
+      const a=i*2.1+turn,q=this.near(p.x+2.9*Math.cos(a),p.z+2.9*Math.sin(a));
+      this.lost.push({...q,y:this.world.floor(q.x,q.z),cast:Infinity,state:null});
+    }
+    if(this.enemies.length<12)this.squad(this.near(p.x+(turn%2?7:-7),p.z-4),5+Math.min(3,turn));
+    this.dazzle(this.light);
+  }
+
+  dazzle(l){
+    for(const e of this.enemies)if(e.role!=='boss'&&distance(point(e),l)<l.radius)this.stagger(e,1.2);
+    this._emit('blast',{x:l.x,z:l.z,radius:l.radius});
+  }
+
+  call(m,at){
+    const l=this.light,inside=distance(at,l)<l.radius;
+    if(inside)m.called+=this.stepDt;
+    if(m.called>=1.9){
+      m.called=0;
+      m.progress++;
+      const s=this.lost.find(q=>!q.state);
+      if(s){s.state='home';s.left=this.time;this._emit('aid',{target:{...s}})}
+      this.hero.hp=Math.min(this.hero.maxHp,this.hero.hp+3);
+      this.hero.energy=Math.min(100,this.hero.energy+6);
+      if(m.progress===m.goal)return this.finishRoute();
+    }
+    if(this.time>=l.until){
+      this.shine(m,l.turn+1);
+      this.message('日光移開了　快跟上');
+    }
+    m.hint='點名 '+m.progress+'/12　'+(distance(at,this.light)<this.light.radius?'光裡　繼續念':'追上日光');
+  }
+
+  advanceOrders(at){
+    for(const s of this.lost)if(s.state==='home'){s.z+=4.5*this.stepDt;s.y=this.world.floor(s.x,s.z)}
+    this.lost=this.lost.filter(s=>s.state!=='home'||this.time<s.left+6);
+    const m=this.mission;
+    if(!m)return;
+    if(m.kind==='opening'){
+      if(this.kills>=4||at.z<=m.z){
+        this.choosing=true;
+        this._emit('save',{});
+      }
+    }else if(this.support==='hunt')this.bait(m,at);
+    else this.call(m,at);
+  }
+
+  // Shadows wade through daylight at half pace.
+  _advanceEnemies(dt){
+    const l=this.light,slow=[];
+    if(l)for(const e of this.enemies)if(e.role!=='boss'&&distance(point(e),l)<l.radius){slow.push([e,e.speed]);e.speed*=.5}
+    super._advanceEnemies(dt);
+    for(const [e,speed] of slow)e.speed=speed;
+  }
+
+  finishRoute(){
+    this.orderIndex=2;
+    this.currentOrder=this.light=null;
+    this.lost=this.lost.filter(s=>s.state==='home');
+    // The last duel starts fresh. The road here has already taken its toll.
+    this.hero.hp=this.hero.maxHp;
+    this.hero.energy=100;
+    this.message(this.support==='hunt'?'三塊碑都碎了　天罰只剩一道':'名字念完了　把獸尊引進日光');
+    this._emit('save',{});
+  }
+
+  summon(){
+    super.summon();
+    if(this.support==='hunt'){
+      this.boss.hp=Math.round(this.boss.hp*.6);
+      this.message('碑碎名歸　獸尊少了四成體力');
+    }else{
+      this.dawn=this.time+3;
+      this.message('日光落下時　把獸尊引進光裡');
+    }
+  }
+
+  curse(boss,at){
+    const before=this.hazards.length,calm=!boss.rage;
+    super.curse(boss,at);
+    // The beast rages at half strength. That is when the boy lifts the banner.
+    if(calm&&boss.rage&&!boss.secret){
+      const b=point(boss),p=this.near(b.x-3,b.z+3);
+      this.allies.push({...p,y:this.world.floor(p.x,p.z),cast:this.time});
+      this.hero.hp=Math.min(this.hero.maxHp,this.hero.hp+55);
+      this.hero.energy=100;
+      this._emit('aid',{target:point(this.hero)});
+      this.message('阿七舉起殘旗　生命回復　絕技就緒');
+    }
+    if(this.support==='hunt'&&!boss.secret&&this.hazards.length>before)this.hazards.length=before+1;
+  }
+
+  hazardsStep(at){
+    const s=this.mission&&this.stele;
+    const bolts=s?this.hazards.filter(h=>h.bolt&&h.until<=this.time):[];
+    const hit=bolts.some(h=>distance(h,s)<h.radius+.5);
+    super.hazardsStep(at);
+    if(this.state!=='play')return;
+    // The punishment does not spare its own side.
+    for(const h of bolts)for(const e of [...this.enemies])if(e.hp>0&&distance(point(e),h)<h.radius){
+      this._damageEnemy(e,16,'special');
+      if(e.hp>0)this.stagger(e,1.5);
+    }
+    // Three bolts fall a beat apart. One volley leaves one crack.
+    if(hit&&this.support==='hunt'&&this.time>(this.struck||0)){
+      this.struck=this.time+1;
+      this.crack();
+    }
+    const boss=this.boss;
+    if(this.support==='hold'&&boss?.hp>0)this.daybreak(boss,at);
+  }
+
+  daybreak(boss,at){
+    const l=this.light,b=point(boss);
+    if(l){
+      if(distance(b,l)<l.radius){
+        boss.hp=Math.max(1,boss.hp-32);
+        this.hero.hp=Math.min(this.hero.maxHp,this.hero.hp+8);
+        this.stagger(boss,2.4);
+        this._emit('blast',{x:l.x,z:l.z,radius:l.radius});
+        this.light=null;
+        this.dawn=this.time+7;
+        this.message('日光照破蝕甲　快攻');
+      }else if(this.time>=l.until){this.light=null;this.dawn=this.time+3}
+      return;
+    }
+    if(this.time<this.dawn)return;
+    // Beyond the hero, so drawing the beast through it is a matter of where to stand.
+    const a=Math.atan2(at.z-b.z,at.x-b.x)+(this._rand()-.5)*1.6;
+    for(const turn of [0,1.6,-1.6,3.1]){
+      const p=this.near(b.x+6*Math.cos(a+turn),b.z+6*Math.sin(a+turn)),y=this.world.floor(p.x,p.z);
+      if(Math.abs(y-b.y)>.8||distance(p,b)<4)continue;
+      this.light={...p,y,radius:3.2,from:this.time,until:this.time+7};
+      this.message('日光落下　把獸尊引進光裡');
+      return;
+    }
+    this.dawn=this.time+1;
+  }
+}
+
 class StorySiege extends Siege {
   deploy(){
     super.deploy();
@@ -1025,7 +1251,7 @@ class StorySiege extends Siege {
 
 export function startChapter(chapter,world,save,small){
   const area=chapter.region;
-  const Stage={market:MarketBattle,zhuque:AvenueBattle,pingkang:CourtBattle,qujiang:LakeBattle,daming:PalaceBattle}[chapter.id]||StoryBattle;
+  const Stage={market:MarketBattle,zhuque:AvenueBattle,pingkang:CourtBattle,qujiang:LakeBattle,daming:PalaceBattle,hanyuan:HallBattle}[chapter.id]||StoryBattle;
   const battle=area.defense?new StorySiege(world,save,small,chapter):new Stage(area,world,save,small,chapter);
   battle.chapter=chapter;
   if(!area.defense){
@@ -1044,7 +1270,7 @@ export function startChapter(chapter,world,save,small){
 
 export function restore(b,c){
   if(!c||c.id!==b.chapter.id)return;
-  if(['market','pingkang','qujiang','daming'].includes(b.chapter.id)){
+  if(['market','pingkang','qujiang','daming','hanyuan'].includes(b.chapter.id)){
     b.prepare(c.index,c.index?c.support:null,c.strings);
     b.choosing=!!c.choosing&&!c.index;
     return;
@@ -1096,7 +1322,7 @@ export function completeChapter(battle){
 // a field report. Deliver both lines even when two flags fall in one strike.
 export function fieldReport(battle){
   const beat=battle.area.defense?1+Number(battle.waveIndex>=3)+Number(battle.waveIndex===battle.waveCount):
-    battle.boss?4:['market','qujiang','daming'].includes(battle.chapter.id)?1+battle.orderIndex:battle.chapter.id==='pingkang'?1+Math.min(2,battle.orderIndex):1+battle.posts.filter(f=>f.taken).length;
+    battle.boss?4:['market','qujiang','daming','hanyuan'].includes(battle.chapter.id)?1+battle.orderIndex:battle.chapter.id==='pingkang'?1+Math.min(2,battle.orderIndex):1+battle.posts.filter(f=>f.taken).length;
   if(beat<=battle.speech||battle.state!=='play')return null;
   return battle.chapter.voices[battle.speech++];
 }
