@@ -9,7 +9,7 @@ export const chapters=[
   {
     id:'market',lead:'violet',title:'白日百鬼行',hour:'午時',landmark:'十字街',
     dispatch:'城外那兩行車轍，在西市十字街斷了。車上不見驛卒，車底卻走出一隊披甲的影子。最後一個回過頭，朝沈照月喊了一聲「阿姊」。',
-    threat:'市鬼會灑下錢雨，留意腳下紅圈。',order:'入街二選一。右護驛車，救下金吾衛助戰。左追奪冊使，破市鬼錢雨。',
+    threat:'市鬼會灑下錢雨，留意腳下紅圈。',order:'迎擊西市影兵。急報傳來時，親自決定要救援驛車，還是追奪軍籍。',
     voices:[
       ['violet','那是阿七的聲音。可我弟弟，三年前就戰死了。'],
       ['jade','貨箱裡只有一本軍籍。每張紙上都印滿了手印。'],
@@ -156,7 +156,7 @@ class StoryBattle extends Battle {
   }
 }
 
-// The opening reuses the chapter checkpoint: 0 fork, 1 chosen route, 2 boss.
+// The opening reuses the chapter checkpoint: 0 ambush or decision, 1 chosen route, 2 boss.
 // Keep the district posts for scenery, but do not activate the flag encounters.
 class MarketBattle extends StoryBattle {
   prepare(index=0,choice=null){
@@ -166,52 +166,58 @@ class MarketBattle extends StoryBattle {
     this.orderIndex=Math.min(index,2);
     this.support=choice;
     this.enemies.length=0;
-    this.alternate=null;
+    this.choosing=false;
     this.currentOrder=null;
     if(this.orderIndex===2)return;
-    const route=kind=>({...operation(this,kind==='hold'?0:1),radius:2.8,
-      color:kind==='hold'?0x58ffe0:0xffbd57});
-    this.currentOrder=route(choice||'hold');
-    if(!choice){
-      this.alternate=route('hunt');
-      this.squad(this.near(-1,22),6);
-    }
-    this.currentOrder.hint=choice?'返回'+this.currentOrder.label+'的起點':'左金追將　右青護車　擇一';
+    if(choice)return this.startRoute(choice);
+    this.currentOrder={...this.near(0,22),kind:'opening',label:'西市影兵',active:true,
+      hint:'迎擊影兵　突破南街'};
+    this.squad(this.currentOrder,6);
   }
 
-  objective(){
-    if(this.alternate){
-      const p=point(this.hero);
-      return distance(p,this.alternate)<distance(p,this.mission)?this.alternate:this.mission;
+  step(dt,input){
+    if(!this.choosing)super.step(dt,input);
+  }
+
+  chooseRoute(kind){
+    if(!this.choosing||!['hold','hunt'].includes(kind))return false;
+    this.choosing=false;
+    this.startRoute(kind);
+    this._emit('save',{});
+    return true;
+  }
+
+  startRoute(kind){
+    this.orderIndex=1;
+    this.support=kind;
+    const m=this.currentOrder=operation(this,kind==='hold'?0:1);
+    m.active=true;
+    if(kind==='hunt'){
+      this.squad(this.near(-2,Math.max(9,Math.min(21,point(this.hero).z-7))),1);
+      m.captain=this.enemies.at(-1);
+      this.squad(this.near(0,14),8);
+      Object.assign(m.captain,{label:'奪冊使',hp:85,maxHp:85,guard:false,ai:'external',speed:166});
+      m.color=0xffbd57;
+      m.hint='追上金印奪冊使　擊中截停';
+      this.message('奪冊使往北逃了！');
+    }else{
+      m.progress=100;
+      m.radius=3.2;
+      this.message('護住驛車　別讓妖兵靠近車旁');
+      this.advanceOrders(point(this.hero));
     }
-    return super.objective();
   }
 
   advanceOrders(at){
-    if(!this.mission)return;
-    if(!this.mission.active){
-      const m=this.objective();
-      if(distance(at,m)>m.radius||Math.abs(at.y-this.world.floor(m.x,m.z))>1.8)return;
-      this.alternate=null;
-      this.currentOrder=m;
-      m.active=true;
-      this.orderIndex=1;
-      this.support=m.kind;
-      this._emit('save',{});
-      if(m.kind==='hunt'){
-        this.squad(this.near(-2,10),1);
-        m.captain=this.enemies.at(-1);
-        this.squad(this.near(0,14),8);
-        Object.assign(m.captain,{label:'奪冊使',hp:85,maxHp:85,guard:false,ai:'external',speed:166});
-        m.hint='追上金印奪冊使　擊中截停';
-        this.message('奪冊使往北逃了！');
-      }else{
-        m.progress=100;
-        m.radius=3.2;
-        this.message('護住驛車　別讓妖兵靠近車旁');
-      }
-    }
     const order=this.mission;
+    if(!order)return;
+    if(order.kind==='opening'){
+      if(this.kills>=3||at.z<=order.z){
+        this.choosing=true;
+        this._emit('save',{});
+      }
+      return;
+    }
     if(order.kind==='hold'){
       if(!order.wave||!this.enemies.some(e=>e.hp>0)){
         if(order.wave===3)return this.finishRoute();
@@ -323,7 +329,11 @@ export function startChapter(chapter,world,save,small){
 
 export function restore(b,c){
   if(!c||c.id!==b.chapter.id)return;
-  if(b.chapter.id==='market')return b.prepare(c.index,c.index?c.support:null);
+  if(b.chapter.id==='market'){
+    b.prepare(c.index,c.index?c.support:null);
+    b.choosing=!!c.choosing&&!c.index;
+    return;
+  }
   if(b.area.defense){
     b.enemies.length=0;
     b.waveIndex=c.wave-1;

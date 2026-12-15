@@ -107,12 +107,19 @@ test('all twelve learned branches can be entered through light and heavy input',
 
 test('story saves restore the selected support and siege wave',()=>{
   const s=readSave(),a=startChapter(chapters[0],world,s,true);
-  travel(a,a.alternate);
-  assert.equal(a.support,'hunt');
+  for(const e of a.enemies.slice(0,3))a._damageEnemy(e,2000,'special');
+  a.step(.05,{});
+  assert.ok(a.choosing);
   checkpoint(a);
+  const paused=startChapter(chapters[0],world,s,true);
+  restore(paused,decode(s).checkpoint);
+  assert.ok(paused.choosing);
+  paused.chooseRoute('hunt');
+  assert.equal(paused.support,'hunt');
+  checkpoint(paused);
   const b=startChapter(chapters[0],world,s,true);
   restore(b,decode(s).checkpoint);
-  assert.equal(b.support,'hunt');assert.equal(b.mission.kind,'hunt');assert.equal(b.alternate,null);
+  assert.equal(b.support,'hunt');assert.equal(b.mission.kind,'hunt');assert.ok(b.mission.captain);assert.equal(b.choosing,false);
   s.story=1;
   const road=startChapter(chapters[1],world,s,true);
   for(const p of road.posts){travel(road,p);wipe(road)}

@@ -132,3 +132,46 @@ body:has(#menu:is([data-screen=briefing],[data-screen=pick]):not([hidden])) :is(
   .sortie:not(.live) .orders:before{inset:0 0 48%}
   #dispatch{width:92%;bottom:37%;font-size:13px}
 }
+
+/* West Market: keep the last frame of combat beneath the field order. */
+body:has(#field-order[open]) #hud{visibility:hidden}
+#field-order::backdrop{background:linear-gradient(#080e19ab,transparent 36%,#040911c9 62%,#03070eef);backdrop-filter:saturate(.54)}
+#field-order{width:100%;max-width:none;max-height:100dvh;inset:auto 0 0;margin:0;padding:3vh 4vw 6vh;text-align:center;background:none;color:#fff0cf;border:0;text-shadow:0 2px 6px #000,0 0 14px #080a0f;font-size:clamp(14px,min(1.44vw,2.4vh),24px)}
+.order-pause{white-space:nowrap;display:flex;align-items:center;justify-content:center;gap:1.4em;color:#ffdc99;font-size:.88em;letter-spacing:.28em}
+.order-pause:before,.order-pause:after{content:"";width:9em;height:1px;background:linear-gradient(90deg,transparent,#efbf7e)}
+.order-pause:after{transform:rotate(180deg)}
+#order-title{font:400 4em/1.18 Brush,serif;outline:0;margin:.05em 0;letter-spacing:.12em}
+#order-report{margin:.4em auto 1.6em;letter-spacing:.1em;line-height:1.55;text-wrap:balance}
+.order-paths{display:flex;justify-content:center;gap:1.65em}
+.order-paths button{--edge:#ffd893;--wash:#783a19;display:flex;align-items:center;gap:1.3em;width:min(42vw,23em);text-align:left;padding:1.2em 1.6em;color:#fff2d6;position:relative;background:linear-gradient(107deg,var(--wash),#121117e8 82%);border-block:1px solid var(--edge);box-shadow:inset 0 0 0 4px #07090e77;transition:transform .18s,filter .18s}
+.order-paths button[data-order=hold]{--edge:#9decd9;--wash:#104c50}
+.order-paths button:before,.order-paths button:after{content:"";position:absolute;top:50%;left:0;width:.55em;height:.55em;background:var(--edge);transform:translate(-50%,-50%) rotate(45deg);box-shadow:0 0 10px var(--edge)}
+.order-paths button:after{left:100%}
+.order-paths svg{width:3.6em;flex:none;fill:none;stroke:var(--edge);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.order-paths small{letter-spacing:.06em;color:#ffecd1;font-weight:400}
+.order-paths small:before{display:none}
+.order-paths strong{font:400 1.98em/1.2 Brush,serif;letter-spacing:.07em}
+.order-paths small,.order-paths em{display:block;font-size:.83em;line-height:1.55;font-style:normal}
+.order-paths em{margin-top:.55em;color:var(--edge);font-weight:bold}
+.order-paths button:is(:hover,:focus-visible){outline:2px solid var(--edge);outline-offset:4px;filter:brightness(1.24);transform:translateY(-3px)}
+.order-hint{margin-top:2em;color:#ecd9b6;font-size:.8em;letter-spacing:.16em}
+@media(pointer:coarse){.order-hint span{display:none}}
+@media(max-width:760px) and (orientation:portrait){
+  #field-order{padding-bottom:max(5vh,env(safe-area-inset-bottom))}
+  #order-title{font-size:3em}
+  .order-paths{flex-direction:column;align-items:center;gap:1em}
+  .order-paths button{width:min(86vw,25em);padding:.78em 1.15em;gap:1em}
+  .order-paths small,.order-paths em{font-size:.92em}
+  .order-paths em{margin-top:.15em}
+  .order-hint{margin-top:1.2em}
+}
+@media(orientation:landscape) and (max-height:520px){
+  #field-order{padding-bottom:3vh;font-size:clamp(12px,3.4vh,16px)}
+  #order-title{font-size:2.6em}
+  #order-report,.order-hint{margin:.5em auto 1em}
+  .order-paths button{padding:.65em 1em;gap:.8em}
+  .order-paths svg{width:3em}
+}
+@media(prefers-reduced-motion:no-preference){
+  #field-order[open] .order-paths{animation:unfold .26s ease-out both}
+}

@@ -53,7 +53,7 @@ WASD 或左側搖桿自由移動，R 騎乘，拖曳或方向鍵調整視角，�
 `deployment.js` 的 requiredHero 讀取長安各戰的 lead 與 story 進度，外地各卷用 lead 和 record 所指的 wins。首次勝利前固定武將，重戰開放四人。驛路、自由討伐、單場守城、千人斬可自由選將。新增主線大關時設定 lead 和 record，並同步更新天下紀事。
 行旅偏好保留於 save.hero。固定出戰時由 Battle.heroProfile 決定經驗、招式與行裝，讀檔不另存解鎖旗標。
 
-西市首戰用 campaign.js 的 MarketBattle，入街右青護車、左金追將，完成其中一路即可北上市鬼戰。沿用 checkpoint 的 index 0 未選、1 重開已選支線、2 進王戰，舊西市第 3 令也接王戰。support 用 hold 或 hunt，僅本戰生效。兩旗只供場景定位，其餘長安戰役仍用原流程。
+西市首戰用 campaign.js 的 MarketBattle，擊敗 3 名影兵或突進至南街 z ≤ 22 時凍結戰場，點選追將或護車後才繼續。checkpoint.choosing 記錄未決的急報，完成其中一路即可北上市鬼戰。沿用 checkpoint 的 index 0 未選、1 重開已選支線、2 進王戰，舊西市第 3 令也接王戰。support 用 hold 或 hunt，僅本戰生效。兩旗只供場景定位，其餘長安戰役仍用原流程。
 
 ## 成長與敵軍
 

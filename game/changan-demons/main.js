@@ -137,6 +137,7 @@ function resize(){
   camera.updateProjectionMatrix();
   renderer.setPixelRatio(Math.min(devicePixelRatio,Math.sqrt((small?810000:1950000)/(innerWidth*innerHeight))));
   renderer.setSize(innerWidth,innerHeight,false);
+  if(mode==='decision')draw(0);
 }
 addEventListener('resize',resize);
 
@@ -482,7 +483,7 @@ function menu(tab,index=0,full=false){
       '<div class="choices"><button data-link="follow" aria-pressed="'+save.follow+'">自動跟隨　'+(save.follow?'開':'關')+'</button><button data-link="wide" aria-pressed="'+save.wide+'">開闊視野　'+(save.wide?'開':'關')+'</button></div>';
   }else if(tab==='help'){
     heading.textContent='鎮妖要訣';
-    const tips=a?.area===liang?'西救藥隊獲得回血，東救絹隊增加攻擊。兩隊都要救，先救的先過渠。靠近青圈隨隊移動，金印妖將會攔路。駝王封聲時照雷達上的日月星順序跑進旗陣。':a?.area===jin?'循青圈完成三營軍令。首戰先守戰鼓可恢復生命，先截斥候增加攻擊。都尉借名時，查看雷達的東、西旗，進入喊「石頭」的一側破咒。':a?.road?a.area.tale:a?.area.capital?'依雷達軍令收復天街、渡過洛水。金圈標出妖將，青圈內可守陣。每道軍令完成後自動存檔。':a?.chapter?.id==='market'?'右側青圈護車，擊退三波妖兵可獲金吾衛助戰。左側金圈追擊，擊中奪冊使能截停他，擊敗他可封住市鬼錢雨。兩路擇一，完成後往北迎戰市鬼。':a?.chapter&&!a.area.defense?'破兩旗後，按小地圖上的「守」或「斬」方向進入青圈。先守陣每八秒回復 8 生命，先斬將增加 15 攻擊。軍令全成後再取王旗。':a?.area.rush?'迎擊九百九十九名妖兵，再擊敗萬軍妖帥。每三斬回復 1 點體力。百人斬、五百人斬各回復 40 點體力與全部靈力。換將不會中斷計數。只在百斬、五百斬與千斬時給當前武將經驗。':a?.area.defense?'攔下'+a.waveCount+'波妖潮，守住丹鳳門。三門共用耐久，紅色門號代表敵軍逼近。按 Q 或點「轉向急援」轉向威脅，騎馬可快速換路。每波結束恢復 25 點體力與全部靈力。':'可先遊覽。靠近旗陣、出招或鎖定會引出妖兵。擊破兩旗守軍，再靠近王旗迎戰妖王。金色月印能恢復體力。紅圈亮起時，跳躍或閃避。';
+    const tips=a?.area===liang?'西救藥隊獲得回血，東救絹隊增加攻擊。兩隊都要救，先救的先過渠。靠近青圈隨隊移動，金印妖將會攔路。駝王封聲時照雷達上的日月星順序跑進旗陣。':a?.area===jin?'循青圈完成三營軍令。首戰先守戰鼓可恢復生命，先截斥候增加攻擊。都尉借名時，查看雷達的東、西旗，進入喊「石頭」的一側破咒。':a?.road?a.area.tale:a?.area.capital?'依雷達軍令收復天街、渡過洛水。金圈標出妖將，青圈內可守陣。每道軍令完成後自動存檔。':a?.chapter?.id==='market'?'突圍時戰場會暫停，點選軍令或用方向鍵選擇、Enter 確認。護車守三波可獲金吾衛助戰。追擊時命中奪冊使能截停他，擊敗他可封住市鬼錢雨。':a?.chapter&&!a.area.defense?'破兩旗後，按小地圖上的「守」或「斬」方向進入青圈。先守陣每八秒回復 8 生命，先斬將增加 15 攻擊。軍令全成後再取王旗。':a?.area.rush?'迎擊九百九十九名妖兵，再擊敗萬軍妖帥。每三斬回復 1 點體力。百人斬、五百人斬各回復 40 點體力與全部靈力。換將不會中斷計數。只在百斬、五百斬與千斬時給當前武將經驗。':a?.area.defense?'攔下'+a.waveCount+'波妖潮，守住丹鳳門。三門共用耐久，紅色門號代表敵軍逼近。按 Q 或點「轉向急援」轉向威脅，騎馬可快速換路。每波結束恢復 25 點體力與全部靈力。':'可先遊覽。靠近旗陣、出招或鎖定會引出妖兵。擊破兩旗守軍，再靠近王旗迎戰妖王。金色月印能恢復體力。紅圈亮起時，跳躍或閃避。';
     content.innerHTML='<p>'+tips+'</p><p>妖將與妖王會反制連續普攻。看見金圈，按 K 重擊破招回復 12 點靈力，或按 Shift 閃出紅圈。手機點「重」或「閃」。</p><p>WASD 移動，拖曳畫面或方向鍵轉動視角。Tab 鎖定或解除，E 換敵，C 解除鎖定並回正，V 切換自動跟隨，H 切換遠近視野。按住 J 連擊，中途接 K 變招，L 施放絕技。Shift 閃避後接 J 反擊。<br>R 上下馬。空白鍵跳躍，空中按 K 俯衝，在西市面向屋簷跳躍能攀上鋪頂。手機用左側搖桿，右手滑動畫面轉向。</p><p class="note">架空唐代奇譚　人物與妖變為虛構。進度只存於此瀏覽器。</p><div class="choices">'+button('繼續','close')+(a?.chapter?'<button data-brief="'+a.chapter.index+'">軍情簡介</button>':'')+'</div>';
   }else if(a?.area===liang){
     heading.textContent=a.done?'一鈴西去':'商道未通';
@@ -725,6 +726,7 @@ async function enter(id,chapter=null,resume=null){
     audio.preload('victory');audio.preload('defeat');
     toast(chapter?.id==='market'?(a.orderIndex===2?'往北迎戰百相市鬼':a.mission.hint):region.rush?'千軍壓境　斬將破陣':region.defense?'丹鳳門　守住'+a.waveCount+'波妖潮':region===liang&&a.orderIndex?'涼州續戰　'+(a.mission?.label||liang.boss):region.incident,3);
     mode='play';last=performance.now();
+    if(a.choosing)askOrder();
   }catch(err){
     console.error(err);
     $('lore').textContent='無法載入戰場，請確認網路與 WebGL 2 支援。';
@@ -790,6 +792,30 @@ function draw(dt){
   hud.update(a,p,angle);
   markEnemy();
 }
+const orders=$('field-order');
+function askOrder(){
+  mode='decision';
+  keys.reset();
+  audio.setPaused(true);
+  orders.showModal();
+}
+orders.oncancel=e=>e.preventDefault();
+orders.onkeydown=e=>{
+  if(e.repeat){e.preventDefault();return}
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+    e.preventDefault();
+    orders.querySelector(e.key==='ArrowLeft'?'[data-order=hunt]':'[data-order=hold]').focus();
+  }
+};
+orders.onclick=e=>{
+  const choice=e.target.closest('[data-order]');
+  if(!choice||mode!=='decision'||!a.chooseRoute(choice.dataset.order))return;
+  orders.close();
+  keys.reset();
+  audio.setPaused(false);audio.ui();
+  mode='play';last=performance.now();
+  for(const pending of a.drainEvents())event(pending);
+};
 function frame(now){
   requestAnimationFrame(frame);
   if(mode==='roam'){
@@ -831,5 +857,6 @@ function frame(now){
   ({yaw,pitch}=view.update(yaw,pitch,a.hero.facing,real,save.follow,keys.dragging(),a.locked&&point(a.locked),a.locked&&point(a.hero),save.wide&&!!a.attack));
   audio.update(real,dt/real,a.hero);
   draw(dt);
+  if(a.choosing)askOrder();
 }
 requestAnimationFrame(frame);

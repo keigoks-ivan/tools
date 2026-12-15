@@ -139,7 +139,7 @@ export function briefing(c,save,review){
         <div class="chart" hidden>
           <h4>${r.name}　布陣圖</h4>${fieldMap(c)}
           <div class="map-key"><span>我軍起點</span><span>${r.defense?'守門據點':c.id==='market'?'救援或追擊':'敵軍旗陣'}</span><span>敵將</span><span>${r.defense?'敵軍攻勢':'建議路線'}</span></div>
-          ${r.defense?'':c.id==='market'?'<p>右側青圈護車，擋下三波妖兵。左側金圈追將，及早截停可阻止援兵。擇一完成，往北迎戰市鬼。</p>':'<p>兩旗收復後，先守陣得軍醫，先斬將增攻擊。<br>'+routes[c.id].map(row=>row[0]).join('　·　')+'</p>'}
+          ${r.defense?'':c.id==='market'?'<p>突圍時戰場會暫停。護車可獲金吾衛助戰，追將可封住錢雨。擇一完成，往北迎戰市鬼。</p>':'<p>兩旗收復後，先守陣得軍醫，先斬將增攻擊。<br>'+routes[c.id].map(row=>row[0]).join('　·　')+'</p>'}
           <p>${r.boss}　／　${c.threat}</p>
         </div>
         <div class="missions" hidden><h4>長安卷　萬影歸城</h4>${stages}</div>

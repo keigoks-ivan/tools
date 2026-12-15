@@ -37,6 +37,10 @@ function play(c,save){
     }
   }else{
     assert.equal(a.enemies.length,c.id==='market'?6:0);
+    if(c.id==='market'){
+      clearWave(a);
+      assert.ok(a.chooseRoute('hold'));
+    }
     for(const post of a.posts){
       if(post.taken)continue;
       travel(a,post);
@@ -199,10 +203,17 @@ test('market choices are exclusive and alter the boss fight after a reload',()=>
     const s=readSave(),c=chapters[0],a=startChapter(c,open,s,true);
     a.step(.03,{attack:true});
     assert.equal(a.enemies.length,6);
-    assert.ok(a.alternate);
-    travel(a,kind==='hold'?a.mission:a.alternate);
+    assert.equal(a.chooseRoute(kind),false);
+    travel(a,a.mission);
+    assert.ok(a.choosing);
+    const before=JSON.stringify([a.time,a.hero,a.enemies]);
+    for(let i=0;i<100;i++)a.step(.1,{attack:true});
+    assert.equal(JSON.stringify([a.time,a.hero,a.enemies]),before);
+    assert.equal(a.chooseRoute('invalid'),false);
+    assert.ok(a.chooseRoute(kind));
+    assert.equal(a.chooseRoute(kind),false);
     assert.equal(a.support,kind);
-    assert.equal(a.alternate,null);
+    assert.equal(a.choosing,false);
     if(kind==='hold'){
       for(let wave=1;wave<=3;wave++){
         assert.equal(a.mission.wave,wave);
@@ -234,20 +245,22 @@ test('market choices are exclusive and alter the boss fight after a reload',()=>
     assert.equal(save.story,1);
     assert.equal(save.checkpoint,null);
     assert.match(debrief(b),kind==='hold'?/金吾衛扶起車夫/:/墨跡還沒乾/);
-    assert.ok(startChapter(c,open,save).alternate);
+    assert.equal(startChapter(c,open,save).mission.kind,'opening');
   }
 });
 
 test('neglecting the cart loses the battle and a fleeing courier can call reinforcements',()=>{
   const a=startChapter(chapters[0],open,readSave());
   travel(a,a.mission);
+  a.chooseRoute('hold');
   travel(a,{x:0,z:40});
   for(let i=0;i<700&&a.state==='play';i++)a.step(.05,{});
   assert.equal(a.mission.progress,0);
   assert.equal(a.state,'dead');
   assert.equal(a.save.story,0);
   const b=startChapter(chapters[0],open,readSave());
-  travel(b,b.alternate);
+  travel(b,b.mission);
+  b.chooseRoute('hunt');
   const before=b.enemies.length;
   travel(b,{x:0,z:40});
   for(let i=0;i<170;i++)b.step(.05,{});

@@ -12,10 +12,10 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="./souls.jpg" as="image">
 <link rel="stylesheet" href="./style.css?v=11">
-<link rel="stylesheet" href="./campaign.css?v=4">
+<link rel="stylesheet" href="./campaign.css?v=5">
 <link rel="stylesheet" href="./journey.css?v=3">
 <link rel="stylesheet" href="./souls.css?v=5">
-<script type="importmap">{"imports":{"../changan/qujiang.js":"../changan/qujiang.js?v=2","./liang-market.js":"./liang-market.js?v=2","./jin-city.js":"./jin-city.js?v=2","./liangzhou.js":"./liangzhou.js?v=2","./taiyuan.js":"./taiyuan.js?v=2","./hexi.js":"./hexi.js?v=2","./liang-city.js":"./liang-city.js?v=3","./operations.js":"./operations.js?v=3","./chronicle.js":"./chronicle.js?v=5","./luoyang.js":"./luoyang.js?v=4","./land.js":"./land.js?v=4","./landscape.js":"./landscape.js?v=6","./roaming.js":"./roaming.js?v=7","./journey.js":"./journey.js?v=3","./travel-screen.js":"./travel-screen.js?v=7","./growth.js":"./growth.js?v=4","./records.js":"./records.js?v=6","three":"../lib/three.module.js","three/addons/":"../lib/addons/","./scenery.js":"./scenery.js?v=10","./camera.js":"./camera.js?v=2","./district-art.js":"./district-art.js?v=3","./riverfront.js":"./riverfront.js?v=4","./east-city.js":"./east-city.js?v=8","./atmosphere.js":"./atmosphere.js?v=7","./breeze.js":"./breeze.js?v=4","./regions.js":"./regions.js?v=12","./director.js":"./director.js?v=12","./thousand.js":"./thousand.js?v=2","./demons.js":"./demons.js?v=5","./actors.js":"./actors.js?v=7","./fx.js":"./fx.js?v=13","./hud.js":"./hud.js?v=13","./siege.js":"./siege.js?v=4","./campaign.js":"./campaign.js?v=5","./briefing.js":"./briefing.js?v=7","./sculpt.js":"./sculpt.js?v=5","./bestiary.js":"./bestiary.js?v=5"}}</script>
+<script type="importmap">{"imports":{"../changan/qujiang.js":"../changan/qujiang.js?v=2","./liang-market.js":"./liang-market.js?v=2","./jin-city.js":"./jin-city.js?v=2","./liangzhou.js":"./liangzhou.js?v=2","./taiyuan.js":"./taiyuan.js?v=2","./hexi.js":"./hexi.js?v=2","./liang-city.js":"./liang-city.js?v=3","./operations.js":"./operations.js?v=3","./chronicle.js":"./chronicle.js?v=5","./luoyang.js":"./luoyang.js?v=4","./land.js":"./land.js?v=4","./landscape.js":"./landscape.js?v=6","./roaming.js":"./roaming.js?v=7","./journey.js":"./journey.js?v=3","./travel-screen.js":"./travel-screen.js?v=7","./growth.js":"./growth.js?v=4","./records.js":"./records.js?v=7","three":"../lib/three.module.js","three/addons/":"../lib/addons/","./scenery.js":"./scenery.js?v=10","./camera.js":"./camera.js?v=2","./district-art.js":"./district-art.js?v=3","./riverfront.js":"./riverfront.js?v=4","./east-city.js":"./east-city.js?v=8","./atmosphere.js":"./atmosphere.js?v=7","./breeze.js":"./breeze.js?v=4","./regions.js":"./regions.js?v=13","./director.js":"./director.js?v=12","./thousand.js":"./thousand.js?v=2","./demons.js":"./demons.js?v=5","./actors.js":"./actors.js?v=7","./fx.js":"./fx.js?v=13","./hud.js":"./hud.js?v=14","./siege.js":"./siege.js?v=4","./campaign.js":"./campaign.js?v=6","./briefing.js":"./briefing.js?v=8","./sculpt.js":"./sculpt.js?v=5","./bestiary.js":"./bestiary.js?v=5"}}</script>
 </head>
 <body>
 <canvas id="field"></canvas>
@@ -81,6 +81,22 @@
   <div id="ways"><button data-world="ride"><span id="saddle">騎馬</span> <kbd>R</kbd></button><button data-world="interact"><span id="interact"></span> <kbd>F</kbd></button></div>
   <div id="trail-hint">WASD 移動　拖曳轉向　滾輪遠近　C 看向目標　靠近城鎮或妖軍按 F</div>
 </section>
+<dialog id="field-order" aria-labelledby="order-title" aria-describedby="order-report">
+  <div class="order-pause">西市急報　／　戰鬥暫停</div>
+  <h2 id="order-title" tabindex="-1" autofocus>一念之間</h2>
+  <p id="order-report">「驛車快守不住了！奪冊使正帶著軍籍往北逃！」</p>
+  <div class="order-paths">
+    <button data-order="hunt">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M20 13h33v33H20zM20 13a5 5 0 1 0-10 0v33a5 5 0 1 0 10 0M10 46a5 5 0 0 1 10 0M27 21h18m-18 7h12m-12 7h8M34 55l22-22m-13 1 14-2-2 14"/></svg>
+      <span><strong>追截妖將</strong><small>追上奪冊使，搶回軍籍</small><em>破咒　封住市鬼錢雨</em></span>
+    </button>
+    <button data-order="hold">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M8 22h48L44 10H20zM13 22v15h38V22M7 37h50M21 22v15m22-15v15M5 42h54M32 27v6M14 49h12m-6-6v12m18-6h12m-6-6v12"/><circle cx="20" cy="49" r="8"/><circle cx="44" cy="49" r="8"/></svg>
+      <span><strong>護住驛車</strong><small>守住驛車，擊退三波妖兵</small><em>援軍　金吾衛並肩作戰</em></span>
+    </button>
+  </div>
+  <div class="order-hint">點選軍令繼續戰鬥<span>　　← → 選擇　 Enter 確認</span></div>
+</dialog>
 <section id="menu" hidden>
   <div class="panel">
     <button id="close" aria-label="關閉">×</button>
@@ -90,6 +106,6 @@
   </div>
 </section>
 <section id="wait" hidden><div><h2 id="loading"></h2><p id="lore"></p><div class="loading"></div></div></section>
-<script type="module" src="./main.js?v=23"></script>
+<script type="module" src="./main.js?v=24"></script>
 </body>
 </html>

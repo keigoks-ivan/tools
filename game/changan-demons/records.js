@@ -22,7 +22,10 @@ export function checkpoint(b){
   if(b.area.defense){
     if(!b.save.checkpoint||b.save.checkpoint.id!==id||b.save.checkpoint.wave!==b.waveIndex)
       b.save.checkpoint={id,wave:b.waveIndex,gate:b.gate};
-  }else b.save.checkpoint={id,flags:b.posts.map(f=>f.taken),index:b.orderIndex,support:b.support||null};
+  }else{
+    b.save.checkpoint={id,flags:b.posts.map(f=>f.taken),index:b.orderIndex,support:b.support||null};
+    if(b.choosing)b.save.checkpoint.choosing=true;
+  }
 }
 export function resumeProfile(s){
   const chapter=!s.onRoad&&s.trip.pending===null&&s.checkpoint&&chapters.find(c=>c.id===s.checkpoint.id);
