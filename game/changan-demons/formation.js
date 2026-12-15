@@ -2,6 +2,7 @@ import * as T from 'three';
 import { armyLimit } from './thousand.js';
 import { X, Z } from './director.js';
 import { brocade } from './festival.js';
+import { distantHead } from './heads.js';
 import { sculpt, BLACK, RED, GILT, gold, ink } from './sculpt.js';
 
 // Only the front ranks need a full skeleton. The remaining actors share
@@ -13,18 +14,14 @@ function uniform(fox){
   };
   robe(.714,.902,.204,.408,0xffffff,tile);
   robe(.306,.055,.391,.405,gold,GILT);
-  robe(1.276,.491,.303,.185,0xffffff,tile);
+  robe(1.3,.54,.235,.185,0xffffff,tile);
   robe(1.074,.127,.23,.215,gold,GILT);
-  g.oval(b,ink,0,1.675,0,.218,.269,.202);
-  g.oval(b,fox?0xffeed4:0x9d6640,0,1.64,.13,.167,.188,.132);
+  distantHead(g,b,fox);
   for(const s of [-1,1]){
     g.tube(b,ink,[[s*.125,.67,0,.088],[s*.15,.043,.036,.09]],0,5,2);
-    g.tube(b,0xffffff,[[s*.237,1.409,0,.136],[s*.362,1.191,0,.137],[s*.417,.941,.21,.165]],tile,6,3);
-    g.oval(b,fox?0xf9dfce:0x514548,s*.27,1.426,0,.211,.15,.22);
-    g.oval(b,gold,s*.282,1.38,0,.214,.043,.218,0,0,GILT);
-    g.oval(b,0xff3710,s*.077,1.69,.249,.045,.019,.019,-s*.24,0,GILT);
-    g.tube(b,fox?0xf9efce:gold,[[s*.129,1.812,.036,.079],[s*.216,1.941,0,.052],
-      [s*.233,2.079,-.073,.003]],fox?0:GILT,5,3);
+    g.tube(b,0xffffff,[[s*.2,1.5,0,.092],[s*.31,1.26,0,.1],[s*.35,1.0,.18,.125]],tile,6,3);
+    g.oval(b,fox?0xf9dfce:0x514548,s*.205,1.515,0,.135,.1,.15);
+    g.oval(b,gold,s*.225,1.475,0,.135,.026,.15,0,0,GILT);
     if(fox)g.tube(b,0xffe0be,[[0,.75,-.13,.08],[s*.31,1.02,-.375,.13],[s*.48,1.48,-.38,.004]],0,6,5);
   }
   return g.finish();

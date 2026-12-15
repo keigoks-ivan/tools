@@ -102,6 +102,34 @@ export function humanHead(g,fox,royal){
   }
 }
 
+// The same portraits on a handful of triangles, for soldiers too far off to need a skeleton.
+export function distantHead(g,b,fox){
+  const {patch,oval,tube}=g;
+  const rows=fox?queen:warden;
+  tube(b,fox?0xd09f87:0x8e6853,[[0,1.5,0,.085],[0,1.72,.08,.06]],0,6,1);
+  patch(b,white,SKIN,12,9,(u,v)=>{
+    const [y,w,front,back,row,cx,d]=sample(rows,v);
+    const a=(u-.5)*tau,l=sin(a),z=cos(a);
+    const px=cx+d*l,py=row-(fox?.018:.118)*d*l;
+    return [w*l,y,(front+back)*.5+(front-back)*.5*pow(abs(z),z>0?.7:1)*Math.sign(z),px/1672,1-py/941,0,z<0?.52:1];
+  });
+  oval(b,hair,0,1.835,.055,.112,.133,.1,0,0,MANE,8);
+  if(fox){
+    oval(b,hair,0,1.93,.09,.13,.085,.122,0,0,MANE,9);
+    oval(b,hair,0,2.005,.06,.1,.085,.085,0,0,MANE,8);
+    tube(b,gold,[[-.17,1.985,.1,.011],[.17,2.0,.1,.011]],GILT,4,1);
+    for(const s of [-1,1])tube(b,hair,[[s*.09,1.9,.02,.06],[s*.12,1.64,-.03,.04],[s*.16,1.38,-.11,.004]],0,5,3);
+    return;
+  }
+  patch(b,white,SKIN,12,5,(u,v)=>{
+    const [y,w,d,row]=sample([[2.032,.005,.005,4],[2.013,.077,.091,32],[1.953,.101,.113,94],
+      [1.924,.113,.136,151],[1.864,.117,.141,265],[1.842,.115,.14,316]],v);
+    const a=(u-.5)*tau;
+    return [w*sin(a),y,.109+d*cos(a),(269+208*sin(a))/1672,1-row/941];
+  });
+  for(const s of [-1,1])tube(b,0x26232b,[[s*.03,1.94,-.02,.018],[s*.22,1.9,-.14,.024],[s*.32,1.74,-.24,.004]],0,4,4);
+}
+
 export function guardianHead(g,royal,light){
   const {patch,oval,tube}=g;
   const coat=light?SILVER:MANE;
