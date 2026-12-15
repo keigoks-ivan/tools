@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Thousand,armyLimit,elapsed } from './thousand.js';
+import { cap } from './growth.js';
 import { readSave } from './regions.js';
 
 const open={
@@ -47,6 +48,7 @@ test('multi-kills cross each threshold once and only the last commander awards 1
       assert.equal(a.state,'play');
     }
     assert.equal(a.kills,999);
+    assert.equal(a.earned,40);
     assert.equal(a.sent,1000);
     assert.equal(a.enemies.length,1);
     assert.equal(a.enemies[0],a.boss);
@@ -59,6 +61,9 @@ test('multi-kills cross each threshold once and only the last commander awards 1
     assert.equal(a.state,'won');
     assert.equal(a.done,true);
     assert.equal(a.kills,1000);
+    assert.deepEqual(a.rewards.map(r=>r.xp),[10,30,best?60:100]);
+    assert.equal(a.earned,best?100:140);
+    assert.equal(a.heroProfile.level,2);
     assert.equal(save.kills,prior+1000);
     assert.equal(save.place,'market');
     assert.deepEqual(save.cleared,['daming']);
@@ -107,4 +112,28 @@ test('granted health counts batches of three across separate hits and preserves 
   defeat(93);
   assert.equal(a.kills,100);
   assert.equal(a.hero.hp,83+(a.hero.maxHp-100));
+});
+
+test('rush milestones pay the active hero, survive reload and never exceed the cap',()=>{
+  const save=readSave();
+  const a=new Thousand(open,save);
+  for(const e of a.enemies.slice(0,99))a._damageEnemy(e,2000,'special');
+  assert.equal(a.earned,0);
+  assert.equal(save.xp.violet,0);
+  assert.ok(a.change('jade'));
+  sweep(a);
+  assert.equal(save.xp.jade,10);
+  assert.ok(a.change('amber'));
+  for(let i=0;i<900&&!a.done;i++)sweep(a);
+  assert.equal(save.xp.amber,130);
+  assert.equal(a.heroProfile.level,2);
+  const loaded=readSave({getItem:()=>JSON.stringify(save)});
+  loaded.xp.violet=cap-3;
+  loaded.hero='violet';
+  const b=new Thousand(open,loaded,true);
+  for(let i=0;i<900&&!b.done;i++)sweep(b);
+  assert.equal(b.earned,3);
+  assert.deepEqual(b.rewards.map(r=>[r.xp,r.bonus]),[[3,0],[0,0],[0,0]]);
+  assert.equal(loaded.xp.violet,cap);
+  assert.equal(loaded.xp.amber,130);
 });

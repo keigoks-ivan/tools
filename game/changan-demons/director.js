@@ -203,6 +203,15 @@ export class Battle extends Arena {
     super._fireArrows(attack,damage,shot,index);
   }
 
+  rewardKill(role){
+    // The counter belongs to the battle. Changing heroes cannot reset the rates.
+    const base=role==='boss'?100:role==='elite'?16:4;
+    const wave=role==='boss'||this.kills<=40?1:this.kills<=100?2:4;
+    const gap=this.heroProfile.level-(this.area.rank||6);
+    const over=this.fixedHero||gap<4?1:gap<8?2:4;
+    earn(this,Math.max(1,Math.floor(base/(wave*over))));
+  }
+
   _damageEnemy(e,damage,hit,push){
     if(e.action==='dead'||!this.clear(e,this.hero))return;
     const move=typeof hit==='string'?this.attack:hit;
@@ -233,7 +242,7 @@ export class Battle extends Arena {
     const power=Math.ceil(damage*bonus/(1+gap*(e.role==='boss'?.16:.06)));
     super._damageEnemy(e,e.hpFloor?Math.min(power,before-e.hpFloor):power,source,push);
     if(e.hp<before){
-      if(e.hp===0&&!e.prop)earn(this,e.role==='boss'?100:e.role==='elite'?16:4);
+      if(e.hp===0&&!e.prop)this.rewardKill(e.role);
       this.streak=this.time-this.lastHit>2.3?1:this.streak+1;
       this.lastHit=this.time;
     }

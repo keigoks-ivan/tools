@@ -354,3 +354,25 @@ test('the previous journey stays separate from manual slots and the cover cannot
   assert.doesNotMatch(cover,/data-write/);
   assert.equal(records(storage,save,'').match(/data-write/g).length,3);
 });
+
+test('kill rewards taper across swaps while first campaign leads and bosses retain their exemptions',()=>{
+  const save=readSave(),a=new Battle(regions[0],world,save);
+  for(const [kills,role,amount] of [[40,'grunt',4],[41,'grunt',2],[100,'elite',8],[101,'elite',4],[102,'boss',100]]){
+    a.kills=kills;
+    const before=a.earned;
+    a.rewardKill(role);
+    assert.equal(a.earned-before,amount);
+  }
+  assert.ok(a.change('jade'));
+  a.rewardKill('grunt');
+  assert.equal(save.xp.jade,1);
+  for(const [xp,reward] of [[2925,50],[5525,25]]){
+    const trained=decode({xp:{violet:xp}});
+    const free=new Battle(regions[0],world,trained);
+    free.rewardKill('boss');
+    assert.equal(free.earned,reward);
+    const first=startChapter(chapters[0],world,trained,true);
+    first.rewardKill('boss');
+    assert.equal(first.earned,100);
+  }
+});

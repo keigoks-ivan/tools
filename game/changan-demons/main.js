@@ -16,7 +16,7 @@ import * as T from 'three';
 import { createAudio } from '../3d-next/audio.js?v=20261214b';
 import { score } from './score/tracks.js?v=6';
 import { soundMenu } from './sound-menu.js?v=6';
-import { Thousand, thousand, elapsed } from './thousand.js';
+import { Thousand, thousand, elapsed, honours, firstBonus } from './thousand.js';
 import { honoursShow } from './honours.js?v=2';
 import { Siege, siege } from './siege.js';
 import { Battle, point } from './director.js';
@@ -399,6 +399,8 @@ function menu(tab,index=0,full=false){
   }else if(tab==='garrison'){
     heading.textContent='長安軍營';
     content.innerHTML='<p>城外烽煙再起，千軍已至丹鳳門。守到最後，迎戰萬軍妖帥。</p>'+
+      '<p class="note">只在達標時給當前武將經驗。'+honours.map(m=>m.title+' +'+m.xp).join('　')+
+      (save.rushTime?'　首勝獎勵已領取':'　首次通關再加 '+firstBonus)+'</p>'+
       '<button class="defense" data-travel="thousand"><b>千人斬</b><span>擊破一千'+
       (save.rushTime?'　最快 '+elapsed(save.rushTime):'')+'　↗</span></button>';
   }else if(tab==='station'){
@@ -458,6 +460,7 @@ function menu(tab,index=0,full=false){
     const chosen=activeHero(),p=profile(save,chosen);
     heading.textContent=p.name+'　／　'+sections[tab];
     content.innerHTML='<p>'+p.weapon+'　・　'+p.special+'</p><p class="note">'+stats(p)+'</p>'+
+      (tab==='skills'?'<p class="note">一般戰役每場前 40 斬給全額經驗，41 至 100 斬減半，之後為四分之一。頭目不受斬數影響。自由出戰高出戰場 4 級或 8 級時，擊破經驗再降至一半或四分之一。長安以 Lv.6 計。</p>':'')+
       (tab==='skills'?p.arts.map(m=>'<p class="'+(m.unlocked?'learned':'note')+'">Lv.'+m.level+'　'+m.name+'　／　攻 × '+m.lights+' 接重　'+(m.unlocked?'已習得':'未解鎖')+'</p>').join(''):
         '<div class="choices">'+styles.map((s,i)=>{
           const lock=i===2&&!save.cleared.length||i===3&&!save.secret;
@@ -470,7 +473,7 @@ function menu(tab,index=0,full=false){
       '<div class="choices"><button data-link="follow" aria-pressed="'+save.follow+'">自動跟隨　'+(save.follow?'開':'關')+'</button><button data-link="wide" aria-pressed="'+save.wide+'">開闊視野　'+(save.wide?'開':'關')+'</button></div>';
   }else if(tab==='help'){
     heading.textContent='鎮妖要訣';
-    const tips=a?.area===liang?'西救藥隊獲得回血，東救絹隊增加攻擊。兩隊都要救，先救的先過渠。靠近青圈隨隊移動，金印妖將會攔路。駝王封聲時照雷達上的日月星順序跑進旗陣。':a?.area===jin?'循青圈完成三營軍令。首戰先守戰鼓可恢復生命，先截斥候增加攻擊。都尉借名時，查看雷達的東、西旗，進入喊「石頭」的一側破咒。':a?.road?a.area.tale:a?.area.capital?'依雷達軍令收復天街、渡過洛水。金圈標出妖將，青圈內可守陣。每道軍令完成後自動存檔。':a?.chapter&&!a.area.defense?'破兩旗後，按小地圖上的「守」或「斬」方向進入青圈。先守陣每八秒回復 8 生命，先斬將增加 15 攻擊。軍令全成後再取王旗。':a?.area.rush?'迎擊九百九十九名妖兵，再擊敗萬軍妖帥。每三斬回復 1 點體力。百人斬、五百人斬各回復 40 點體力與全部靈力。換將不會中斷計數。':a?.area.defense?'攔下'+a.waveCount+'波妖潮，守住丹鳳門。三門共用耐久，紅色門號代表敵軍逼近。按 Q 或點「轉向急援」轉向威脅，騎馬可快速換路。每波結束恢復 25 點體力與全部靈力。':'可先遊覽。靠近旗陣、出招或鎖定會引出妖兵。擊破兩旗守軍，再靠近王旗迎戰妖王。金色月印能恢復體力。紅圈亮起時，跳躍或閃避。';
+    const tips=a?.area===liang?'西救藥隊獲得回血，東救絹隊增加攻擊。兩隊都要救，先救的先過渠。靠近青圈隨隊移動，金印妖將會攔路。駝王封聲時照雷達上的日月星順序跑進旗陣。':a?.area===jin?'循青圈完成三營軍令。首戰先守戰鼓可恢復生命，先截斥候增加攻擊。都尉借名時，查看雷達的東、西旗，進入喊「石頭」的一側破咒。':a?.road?a.area.tale:a?.area.capital?'依雷達軍令收復天街、渡過洛水。金圈標出妖將，青圈內可守陣。每道軍令完成後自動存檔。':a?.chapter&&!a.area.defense?'破兩旗後，按小地圖上的「守」或「斬」方向進入青圈。先守陣每八秒回復 8 生命，先斬將增加 15 攻擊。軍令全成後再取王旗。':a?.area.rush?'迎擊九百九十九名妖兵，再擊敗萬軍妖帥。每三斬回復 1 點體力。百人斬、五百人斬各回復 40 點體力與全部靈力。換將不會中斷計數。只在百斬、五百斬與千斬時給當前武將經驗。':a?.area.defense?'攔下'+a.waveCount+'波妖潮，守住丹鳳門。三門共用耐久，紅色門號代表敵軍逼近。按 Q 或點「轉向急援」轉向威脅，騎馬可快速換路。每波結束恢復 25 點體力與全部靈力。':'可先遊覽。靠近旗陣、出招或鎖定會引出妖兵。擊破兩旗守軍，再靠近王旗迎戰妖王。金色月印能恢復體力。紅圈亮起時，跳躍或閃避。';
     content.innerHTML='<p>'+tips+'</p><p>妖將與妖王會反制連續普攻。看見金圈，按 K 重擊破招回復 12 點靈力，或按 Shift 閃出紅圈。手機點「重」或「閃」。</p><p>WASD 移動，拖曳畫面或方向鍵轉動視角。Tab 鎖定或解除，E 換敵，C 解除鎖定並回正，V 切換自動跟隨，H 切換遠近視野。按住 J 連擊，中途接 K 變招，L 施放絕技。Shift 閃避後接 J 反擊。<br>R 上下馬。空白鍵跳躍，空中按 K 俯衝，在西市面向屋簷跳躍能攀上鋪頂。手機用左側搖桿，右手滑動畫面轉向。</p><p class="note">架空唐代奇譚　人物與妖變為虛構。進度只存於此瀏覽器。</p><div class="choices">'+button('繼續','close')+(a?.chapter?'<button data-brief="'+a.chapter.index+'">軍情簡介</button>':'')+'</div>';
   }else if(a?.area===liang){
     heading.textContent=a.done?'一鈴西去':'商道未通';
@@ -496,7 +499,10 @@ function menu(tab,index=0,full=false){
       heading.textContent=a.done?'千人斬　天下無雙':'再整旗鼓';
       content.innerHTML='<p>'+a.heroProfile.name+'　／　擊破 '+a.kills+' / 1,000　／　戰場時間 '+elapsed(a.time)+'</p>'+
         '<p class="note">'+(a.done?'萬軍妖帥伏誅，丹鳳門前重歸平靜。':'妖軍合圍時，試試騎馬突圍。靈力蓄滿就能施放絕技。')+
-        (save.rushTime?'　最快紀錄 '+elapsed(save.rushTime):'')+'</p><div class="choices">'+button('再戰千軍','retry')+button('其他戰場','places')+button('大唐行旅','journey')+button('回封面','home')+'</div>';
+        (save.rushTime?'　最快紀錄 '+elapsed(save.rushTime):'')+'</p>'+
+        '<p class="note">本戰經驗 +'+a.earned+'　'+(a.rewards.length?a.rewards.map(r=>
+          r.title+'・'+r.name+' +'+r.xp+(r.bonus?'（含首勝）':'')).join('　'):'達到百斬開始獲得經驗')+'</p>'+
+        '<p class="note">'+a.heroProfile.name+'　'+stats(a.heroProfile)+'</p><div class="choices">'+button('再戰千軍','retry')+button('其他戰場','places')+button('大唐行旅','journey')+button('回封面','home')+'</div>';
       $('menu').querySelector('.panel').scrollTop=0;
       return;
     }

@@ -1,3 +1,4 @@
+import { earn } from './growth.js';
 import { Battle, point, distance } from './director.js';
 
 export const thousand={
@@ -6,10 +7,11 @@ export const thousand={
   start:[0,27],flags:[[0,0]],throne:[0,-18],count:0
 };
 export const honours=[
-  {at:100,title:'百人斬',name:'赤焰破陣',duration:2.45},
-  {at:500,title:'五百人斬',name:'蒼龍震天',duration:3.18},
-  {at:1000,title:'千人斬',name:'天下無雙',duration:4.65}
+  {at:100,xp:10,title:'百人斬',name:'赤焰破陣',duration:2.45},
+  {at:500,xp:30,title:'五百人斬',name:'蒼龍震天',duration:3.18},
+  {at:1000,xp:60,title:'千人斬',name:'天下無雙',duration:4.65}
 ];
+export const firstBonus=40;
 export const armyLimit=144;
 export function elapsed(t){
   const n=Math.floor(t);
@@ -25,9 +27,21 @@ export class Thousand extends Battle {
     this.rank=0;
     this.nextRank=0;
     this.battalion=0;
+    this.rewards=[];
     this.maxAttackersOverride=4;
     while(this.sent<this.limit)this.deploy(true);
     this.drainEvents();
+  }
+
+  // Arena increments kills before this hook, including each hit of a crowd attack.
+  rewardKill(){
+    const medal=honours.find(m=>m.at===this.kills);
+    if(!medal)return;
+    const bonus=medal.at===1000&&!this.save.rushTime?firstBonus:0;
+    const before=this.earned,{name}=this.heroProfile;
+    earn(this,medal.xp+bonus);
+    const xp=this.earned-before;
+    this.rewards.push({title:medal.title,name,xp,bonus:Math.max(0,xp-medal.xp)});
   }
 
   // Sweep towards clear ground when a flank would land in a wall or on
