@@ -7,13 +7,39 @@ const skills={
   jade:['迴風','雁陣','萬羽歸林']
 };
 const thresholds=[2,5,10];
-const required=level=>(level-1)*(75+25*level);
+// Cost of each promotion, grouped by destination level (2–10, 11–20, …).
+export const costs=Object.freeze([
+   500, 575, 650, 725, 800, 875, 950,1025,1100,
+  1200,1300,1400,1500,1600,1700,1800,1900,2000,2100,
+  2225,2350,2475,2600,2725,2850,2975,3100,3225,3350,
+  3500,3650,3800,3950,4100,4250,4400,4550,4700,4850,
+  5025,5200,5375,5550,5725,5900,6075,6250,6425,6600,
+  6800,7000,7200,7400,7600,7800,8000,8200,8400,8600
+]);
+const totals=[0,0];
+for(const cost of costs)totals.push(totals.at(-1)+cost);
+export const required=level=>totals[level];
 export const cap=required(60);
+
+function levelAt(xp,threshold=required){
+  let level=1;
+  while(level<60&&xp>=threshold(level+1))level++;
+  return level;
+}
+
+// Unversioned autosaves and manual slots used the original curve.
+const legacy=level=>(level-1)*(75+25*level);
+export function restoreXP(xp,version){
+  if(!Number.isSafeInteger(xp)||xp<=0)return 0;
+  if(version===2)return Math.min(cap,xp);
+  const level=levelAt(xp,legacy);
+  if(level===60)return cap;
+  return required(level)+Math.floor((xp-legacy(level))*costs[level-1]/(legacy(level+1)-legacy(level)));
+}
 
 export function profile(save,id=save.hero){
   const base=heroFor(id),xp=save.xp[base.id];
-  let level=1;
-  while(level<60&&xp>=required(level+1))level++;
+  const level=levelAt(xp);
   const rank=level-1;
   const chain=base.chain.slice(),charges=base.charges.slice();
   const arts=skills[base.id].map((name,i)=>{

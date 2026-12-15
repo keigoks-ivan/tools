@@ -1,5 +1,5 @@
 import { journey } from './journey.js';
-import { cap } from './growth.js';
+import { restoreXP } from './growth.js';
 
 // Points are in the original city models' local metres. No mission order is imposed.
 export const regions = [
@@ -35,10 +35,8 @@ export function readSave(storage){
     return {step,support:step?record.support:null,wins:Number.isSafeInteger(record?.wins)&&record.wins>0?record.wins:0};
   }
   return {hexi:province(raw?.hexi,8),north:province(raw?.north,8),started:raw?.started===true,onRoad:raw?.onRoad===true,east:province(raw?.east,9),checkpoint,trip:journey(raw?.trip),follow:raw?.follow!==false,wide:raw?.wide!==false,hero:['violet','azure','amber','jade'].includes(raw?.hero)?raw.hero:'violet',
-    xp:Object.fromEntries(['violet','azure','amber','jade'].map(k=>{
-      const n=raw?.xp?.[k];
-      return [k,Number.isSafeInteger(n)&&n>0?Math.min(cap,n):0];
-    })),
+    xpVersion:2,
+    xp:Object.fromEntries(['violet','azure','amber','jade'].map(k=>[k,restoreXP(raw?.xp?.[k],raw?.xpVersion)])),
     outfits:Object.fromEntries(['violet','azure','amber','jade'].map(k=>[k,[1,2,3].includes(raw?.outfits?.[k])?raw.outfits[k]:0])),
     place:valid(raw?.place)?raw.place:regions[0].id, cleared:list(raw?.cleared), relics:list(raw?.relics),
     story:Number.isInteger(raw?.story)&&raw.story>=0&&raw.story<=regions.length+1?raw.story:0,

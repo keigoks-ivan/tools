@@ -9,7 +9,7 @@ import { Luoyang, mandate } from './luoyang.js';
 import { links, depart, other, roads, cities } from './journey.js';
 import { chapters, restore, startChapter } from './campaign.js';
 import { record, loadRecord, checkpoint, hasProgress, records, resumeProfile } from './records.js';
-import { profile, earn, cap } from './growth.js';
+import { profile, earn, cap, required } from './growth.js';
 import { roster } from './roster.js';
 
 const world={bounds:[-65,65,-120,190],floor:()=>0,pass:()=>true,visible:()=>true,
@@ -74,7 +74,7 @@ test('kills grant XP once, changing heroes preserves learned attacks and HP rati
   const e=a.enemies[0];
   a._damageEnemy(e,1000,'heavy');a._damageEnemy(e,1000,'heavy');
   assert.equal(s.xp.violet,16);
-  earn(a,109);
+  earn(a,required(2)-16);
   assert.equal(a.heroProfile.level,2);
   assert.equal(a.hero.maxHp,105);
   assert.equal(a.heroProfile.attack,103);
@@ -140,10 +140,10 @@ test('a provincial checkpoint keeps its lead and awards that hero XP until the b
     const first=new City(world,save,true);
     assert.equal(first.heroProfile.id,id);
     assert.equal(first.change('jade'),false);
-    earn(first,125);
+    earn(first,required(2));
     assert.equal(first.heroProfile.level,2);
     assert.equal(first.heroProfile.id,id);
-    assert.equal(save.xp[id],125);
+    assert.equal(save.xp[id],required(2));
     assert.equal(save.hero,'jade');
     assert.equal(new City(world,decode(save),true).fixedHero,id);
     save[key].wins++;
@@ -226,7 +226,7 @@ test('the second convoy can be reached by the nearer bridge and resumed from a m
   const restored=loadRecord(storage,1).save;
   assert.deepEqual(restored.hexi,save.hexi);
   assert.match(caravan(restored),/低於建議等級/);
-  restored.xp.violet=16000;
+  restored.xp.violet=required(24);
   assert.doesNotMatch(caravan(restored),/低於建議等級/);
   const b=new Liangzhou(world,restored,true);
   travel(b,{x:-20,z:24});
@@ -375,4 +375,34 @@ test('kill rewards taper across swaps while first campaign leads and bosses reta
     first.rewardKill('boss');
     assert.equal(first.earned,100);
   }
+});
+
+test('all 59 promotions have distinct costs and legacy slots retain level and progress exactly once',()=>{
+  const legacy=l=>(l-1)*(75+25*l);
+  let previous=0;
+  const slots=new Map(),storage={getItem:k=>slots.get(k),setItem:(k,v)=>slots.set(k,v)};
+  for(let level=1;level<60;level++){
+    const cost=required(level+1)-required(level);
+    assert.ok(cost>previous);
+    previous=cost;
+    const save=readSave(),a=new Battle(regions[0],world,save);
+    earn(a,required(level+1)-1);
+    assert.equal(a.heroProfile.level,level);
+    assert.equal(a.heroProfile.need,cost);
+    earn(a,1);
+    assert.equal(a.heroProfile.level,level+1);
+    assert.equal(a.heroProfile.exp,0);
+    const old={xp:{violet:legacy(level),azure:legacy(level+1)-1,amber:legacy(60),jade:legacy(10)}};
+    record(storage,1,old);
+    const converted=loadRecord(storage,1).save;
+    assert.equal(profile(converted).level,level);
+    assert.equal(profile(converted,'azure').level,level);
+    assert.equal(profile(converted,'amber').level,60);
+    assert.ok(profile(converted,'jade').arts.every(m=>m.unlocked));
+    assert.deepEqual(decode(converted).xp,converted.xp);
+  }
+  assert.equal(profile(decode({xp:{violet:62}})).exp,248);
+  assert.equal(required(2),500);
+  assert.equal(required(3),1075);
+  assert.equal(required(60),cap);
 });

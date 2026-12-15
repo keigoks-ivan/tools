@@ -1,6 +1,6 @@
 import { commander, readiness, requiredHero } from './deployment.js';
 import { chronicle } from './chronicle.js';
-import { profile, stats } from './growth.js';
+import { profile, stats, costs, required } from './growth.js';
 import { cities, relocate, peace, openingTrip } from './journey.js';
 import { travelScreen, encounterScreen } from './travel-screen.js';
 import { record, loadRecord, records, checkpoint, hasProgress, resumeProfile } from './records.js';
@@ -355,6 +355,15 @@ $('tabs').onclick=e=>{
   const id=e.target.closest('button')?.dataset.tab;
   if(id)menu(id);
 };
+function promotionTable(p){
+  const next=costs[p.level];
+  const progress=p.need?'Lv.'+p.level+' → '+(p.level+1)+'　還差 '+(p.need-p.exp)+' 點'+
+    (next?'　下一階需 '+next+' 點':''):'已達最高等級';
+  return '<details class="promotions"><summary>'+progress+'　｜　各級經驗表</summary>'+
+    '<div><table><thead><tr><th>等級</th><th>本階所需</th><th>累計經驗</th></tr></thead><tbody>'+
+    costs.map((cost,i)=>'<tr'+(p.level===i+1?' aria-current="step"':'')+'><td>'+ (i+1)+' → '+(i+2)+
+      '</td><td>'+cost+'</td><td>'+required(i+2)+'</td></tr>').join('')+'</tbody></table></div></details>';
+}
 function menu(tab,index=0,full=false){
   if(mode==='loading')return;
   if(tab!=='pick')fresh=null;
@@ -460,7 +469,7 @@ function menu(tab,index=0,full=false){
     const chosen=activeHero(),p=profile(save,chosen);
     heading.textContent=p.name+'　／　'+sections[tab];
     content.innerHTML='<p>'+p.weapon+'　・　'+p.special+'</p><p class="note">'+stats(p)+'</p>'+
-      (tab==='skills'?'<p class="note">一般戰役每場前 40 斬給全額經驗，41 至 100 斬減半，之後為四分之一。頭目不受斬數影響。自由出戰高出戰場 4 級或 8 級時，擊破經驗再降至一半或四分之一。長安以 Lv.6 計。</p>':'')+
+      (tab==='skills'?promotionTable(p)+'<p class="note">一般戰役每場前 40 斬給全額經驗，41 至 100 斬減半，之後為四分之一。頭目不受斬數影響。自由出戰高出戰場 4 級或 8 級時，擊破經驗再降至一半或四分之一。長安以 Lv.6 計。</p>':'')+
       (tab==='skills'?p.arts.map(m=>'<p class="'+(m.unlocked?'learned':'note')+'">Lv.'+m.level+'　'+m.name+'　／　攻 × '+m.lights+' 接重　'+(m.unlocked?'已習得':'未解鎖')+'</p>').join(''):
         '<div class="choices">'+styles.map((s,i)=>{
           const lock=i===2&&!save.cleared.length||i===3&&!save.secret;

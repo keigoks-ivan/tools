@@ -63,7 +63,7 @@ test('multi-kills cross each threshold once and only the last commander awards 1
     assert.equal(a.kills,1000);
     assert.deepEqual(a.rewards.map(r=>r.xp),[10,30,best?60:100]);
     assert.equal(a.earned,best?100:140);
-    assert.equal(a.heroProfile.level,2);
+    assert.equal(a.heroProfile.level,1);
     assert.equal(save.kills,prior+1000);
     assert.equal(save.place,'market');
     assert.deepEqual(save.cleared,['daming']);
@@ -126,7 +126,7 @@ test('rush milestones pay the active hero, survive reload and never exceed the c
   assert.ok(a.change('amber'));
   for(let i=0;i<900&&!a.done;i++)sweep(a);
   assert.equal(save.xp.amber,130);
-  assert.equal(a.heroProfile.level,2);
+  assert.equal(a.heroProfile.level,1);
   const loaded=readSave({getItem:()=>JSON.stringify(save)});
   loaded.xp.violet=cap-3;
   loaded.hero='violet';
@@ -136,4 +136,15 @@ test('rush milestones pay the active hero, survive reload and never exceed the c
   assert.deepEqual(b.rewards.map(r=>[r.xp,r.bonus]),[[3,0],[0,0],[0,0]]);
   assert.equal(loaded.xp.violet,cap);
   assert.equal(loaded.xp.amber,130);
+});
+
+test('a fresh hero needs five complete rush runs to earn the first promotion',()=>{
+  let save=readSave();
+  for(let run=1;run<=5;run++){
+    const a=new Thousand(open,save,true);
+    for(let i=0;i<900&&!a.done;i++)sweep(a);
+    assert.equal(a.heroProfile.level,run<5?1:2);
+    assert.equal(save.xp.violet,100*run+40);
+    save=readSave({getItem:()=>JSON.stringify(save)});
+  }
 });

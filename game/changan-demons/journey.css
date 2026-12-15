@@ -23,6 +23,14 @@
 .voyage p,.route-title,.itinerary{font-size:14px;line-height:1.8}
 .voyage .gold{padding:10px 20px;margin-right:7px}
 .route-title,.itinerary b,.record strong,.learned{color:var(--gold)}
+.promotions{color:#e2cfb2;font-size:14px;font-variant-numeric:tabular-nums}
+.promotions summary{color:var(--gold);cursor:pointer;padding:10px 0}
+.promotions div{max-height:36dvh;overflow:auto;touch-action:pan-y}
+.promotions table{width:100%;border-collapse:collapse;text-align:right}
+.promotions :is(th,td){padding:6px 10px;border-bottom:1px solid #f7d79926}
+.promotions tr>:first-child{text-align:left}
+.promotions th{position:sticky;top:0;background:#172127;color:var(--gold)}
+.promotions [aria-current]{color:#ffe7aa;background:#b18b4038}
 .exits{display:flex;flex-wrap:wrap;margin-top:14px;gap:4px}
 .exits button{font-size:14px;padding:7px 9px;border:1px solid #776a46}
 .exits button[aria-pressed=true]{background:#83412c;color:#ffedb5}
