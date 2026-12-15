@@ -8,53 +8,114 @@ import { swifts, instances, random, paint } from '../changan/environment.js';
 import { haze } from './breeze.js';
 
 // Compressed south–north axis. See STORY.md for the archaeological references.
-export const site={bounds:[-61,61,-119,190],sky:{fog:0xc99980,density:.0072,sky:0xd3dbea,
-  sun:0xffcc87,power:4.78,ambient:1.64,hemisphere:0xb0ccff,earth:0x947177,angle:[-18,21,-73]},build};
+const site={bounds:[-61,61,-119,190],sky:{fog:0xc6beb0,density:.0084,sky:0xf7ebdb,
+  sun:0xffe0ad,power:3.56,ambient:1.92,hemisphere:0xbbd2ec,earth:0xb99b86,angle:[53,28,-29]}};
 
-// The disc, bridge highlights and shadow camera share one dawn direction.
-function dawn(s){
-  const sky=s.sky.material;
-  sky.map=s.mats.twilight;
-  s.sky.position.y=0;
-  sky.onBeforeCompile=shader=>{
-    shader.vertexShader='varying vec3 sight;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
-      #include <begin_vertex>
-      sight=(modelMatrix*vec4(position,1.)).xyz-cameraPosition;`);
-    shader.fragmentShader='varying vec3 sight;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
-      vec3 view=normalize(sight);
-      float altitude=max(0.,view.y);
-      vec3 clouds=texture2D(map,vec2(vMapUv.x,.201+.67*altitude)).rgb;
-      float delta=distance(view,normalize(vec3(-18.,21.,-73.)));
-      float halo=exp(-delta*3.7);
-      vec3 horizon=mix(vec3(.57,.318,.226),vec3(1.38,.69,.277),halo);
-      vec3 morning=mix(horizon,clouds*vec3(1.1,.91,1.04),smoothstep(.008,.185,altitude));
-      morning+=vec3(1.62,.74,.21)*halo*halo;
-      morning+=vec3(6.,4.,2.)*(1.-smoothstep(.027,.031,delta));
-      diffuseColor.rgb=mix(morning,vec3(.063,.117,.25),smoothstep(.38,.83,altitude));`);
-  };
+// Load the scanned surfaces only when entering Luoyang. Both banks share
+// one material pair, disposed with this instance of the battlefield.
+export async function easternCapital(){
+  const loader=new T.TextureLoader();
+  const [earth,rock]=await Promise.all(['dirt_floor','grey_stone_path'].map(async name=>{
+    const [map,normalMap]=await Promise.all(['','_normal'].map(async suffix=>{
+      const tex=await loader.loadAsync('./luo/'+name+suffix+'.jpg');
+      tex.wrapS=tex.wrapT=T.RepeatWrapping;
+      tex.anisotropy=4;
+      return tex;
+    }));
+    map.colorSpace=T.SRGBColorSpace;
+    return new T.MeshStandardMaterial({map,normalMap,roughness:.93});
+  }));
+  return {...site,build:s=>build(s,earth,rock)};
 }
 
-function build(s){
-  dawn(s);
+function avenue(s,soil,stone){
+  const rng=random(431),tufts=[],gravel=[];
+  soil.color.setHex(0xd6c9b6);
+  soil.normalScale.setScalar(.64);
+  stone.normalScale.setScalar(.74);
+  stone.color.setHex(0xb3a58e);
+  // Bake local contact shade in world space, after placing the street furniture.
+  soil.aoMap=paint(1024,1024,c=>{
+    c.fillStyle='#fff';c.fillRect(0,0,1024,1024);
+    c.translate(512,512);c.scale(3.2,3.2);c.translate(0,-35);
+    for(const {x,z,hx,hz} of s.blocks){
+      c.save();c.translate(x,z);c.scale(hx+1.52,hz+1.52);
+      const g=c.createRadialGradient(0,0,0,0,0,1);
+      g.addColorStop(0,'#15100bea');g.addColorStop(.42,'#201a145c');g.addColorStop(1,'#34201400');
+      c.fillStyle=g;c.fillRect(-1,-1,2,2);c.restore();
+    }
+  });
+  soil.aoMap.colorSpace=T.NoColorSpace;
+  soil.aoMap.channel=1;
+  soil.onBeforeCompile=shader=>{
+    shader.uniforms.noiseMap={value:s.mats.dust.map};
+    shader.vertexShader='varying vec2 street;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      street=(modelMatrix*vec4(position,1.)).xz;`);
+    shader.fragmentShader='varying vec2 street; uniform sampler2D noiseMap;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+      #include <map_fragment>
+      float soil=texture2D(noiseMap,street*.054).r;
+      float sand=texture2D(noiseMap,street*.43).g;
+      float chips=texture2D(map,street.yx*.39).r;
+      float x=abs(street.x+.17*sin(.31*street.y)+.14*soil);
+      float outer=smoothstep(8.,14.,x+soil*3.);
+      float track=min(abs(abs(x-3.45)-.79),abs(abs(x-6.3+.28*cos(street.y*.14))-.82));
+      float rut=(1.-smoothstep(.038,.158,track+.06*sand))*(.88-.54*soil);
+      float edge=exp(-2.*abs(abs(street.x)-11.65));
+      float verge=1.-smoothstep(1.,6.,abs(x-17.)+1.5*soil);
+      diffuseColor.rgb*=mix(vec3(1.,1.,1.07),vec3(.52,.63,.51),outer);
+      diffuseColor.rgb*=.58+.85*soil+.4*sand+.55*chips;
+      diffuseColor.rgb*=1.-.35*rut-.36*edge-.19*verge;
+    `).replace('#include <roughnessmap_fragment>',`
+      #include <roughnessmap_fragment>
+      roughnessFactor=clamp(.95-.21*soil-.13*rut,.58,1.);`);
+  };
+  for(const [z,length] of [[145,236],[-120,186]]){
+    const plane=new T.PlaneGeometry(256,length).rotateX(-Math.PI/2);
+    const uv=plane.attributes.uv,contact=uv.clone(),pos=plane.attributes.position;
+    for(let i=0;i<uv.count;i++)contact.setXY(i,.5+pos.getX(i)/320,.5-(z+pos.getZ(i)-35)/320);
+    plane.setAttribute('uv1',contact);
+    for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*43,uv.getY(i)*length/6);
+    s.item(plane,soil,0,0,z).castShadow=false;
+  }
+  for(const d of [-1,1])for(const [first,last] of [[-115,-32],[32,190]]){
+    const strip=new T.PlaneGeometry(1.21,last-first).rotateX(-Math.PI/2),uv=strip.attributes.uv;
+    for(let i=0;i<uv.count;i++)uv.setY(i,uv.getY(i)*(last-first)/2.48);
+    s.item(strip,stone,d*11.65,.009,(first+last)/2).castShadow=false;
+    for(let z=first;z<last;z+=1.24){
+      for(const x of [10.95,12.35])s.box(x*d,.015,z,.215,.074+rng()*.039,1.222,0x91846f,s.mats.stone);
+    }
+    for(let i=0;i<(last-first)*(s.small?6:12);i++){
+      const z=first+rng()*(last-first),x=(12.46+7.8*rng()**2)*d;
+      const size=.1+rng()*.33;
+      if(Math.sin(z*.54+x*.74)+rng()>.27)tufts.push([x,-.018,z,size,size,size,
+        i%3?0x8a863e:0xb9995c,rng()*6]);
+      gravel.push([x-d*(.32+4*rng()),0,z,size*.19,size*.065,size*.1,0x886d51,rng()*6]);
+    }
+  }
+  const blades=[];
+  for(let j=0;j<13;j++){
+    const a=j*2.4,x=.42*Math.sin(a),z=.42*Math.cos(a);
+    blades.push(x-.057,0,z,x+.057,0,z,x*1.87,.22+rng()*.68,z*1.6);
+  }
+  const turf=new T.BufferGeometry();
+  turf.setAttribute('position',new T.Float32BufferAttribute(blades,3));turf.computeVertexNormals();
+  instances(s.root,turf,new T.MeshLambertMaterial({side:T.DoubleSide}),tufts,false);
+  instances(s.root,new T.OctahedronGeometry(),s.plain,gravel,false);
+}
+
+function build(s,earth,rock){
   const {root,mats,box,solid,rng}=s;
   const town=createArchitecture(T,root,mats),goods=createMarket(T,root,mats);
   const bank=27,trees=[],f=lanterns(s,'luoyang');
   // The two rows of lamps have separate reflections, broken by the current.
   function lantern(x,z,y){
-    box(x,y+.63,z,.61,1.05,.61,0xffca72,s.light);
-    for(const h of [.09,1.16])box(x,y+h,z,.83,.13,.83,0x532e23);
-    for(const a of [-.3,.3])for(const b of [-.3,.3])box(x+a,y+.63,z+b,.044,1.1,.044,0x77341d);
-    f.glow(x,y+.61,z,4.1);
-    for(const h of [.24,1.03])box(x,y+h,z,.64,.044,.64,0x875027);
+    box(x,y+.63,z,.48,.85,.48,0xc7a779,s.plain);
+    for(const h of [.19,1.06])box(x,y+h,z,.65,.093,.65,0x532e23);
+    for(const a of [-.24,.24])for(const b of [-.24,.24])box(x+a,y+.63,z+b,.04,.88,.04,0x77341d);
+    box(x,y+.094,z,.29,.2,.29,0x482d20);
+    for(const h of [.31,.96])box(x,y+h,z,.51,.032,.51,0x875027);
   }
-  function ground(z,length){
-    const soil=mats.dust.clone();
-    soil.map=soil.bumpMap=mats.dust.map.clone();
-    soil.map.repeat.set(64,length/4);
-    const plane=new T.PlaneGeometry(256,length).rotateX(-Math.PI/2);
-    s.item(plane,soil,0,0,z);
-  }
-  ground(145,236);ground(-120,186);
   river(s,false);
   s.canWalk=(x,z)=>Math.abs(z)>=bank||Math.abs(x)<8.8;
   stoneDeck(s);
@@ -65,10 +126,14 @@ function build(s){
       if(k%4===0)lantern(side*9,k*2,1.19);
     }
     for(const h of [.4,.95])box(side*9,h,0,.23,.15,53,0x9e3922);
-    for(const z of [-105,-81,-55,-36,39,61,91,119,148,176]){
-      town.wall(side*67,z,23,Math.PI/2);
-      town.shop(side*77,z,18,7,-side*Math.PI/2,Math.abs(z)%5);
-      if(Math.abs(z)>60)town.wall(side*101,z,24,Math.PI/2);
+    for(let z=-109;z<199;z+=22){
+      if(Math.abs(z)>36)town.wall(side*67,z,22,Math.PI/2);
+    }
+    // Stand the houses back from the landing, tents and both mission approaches.
+    for(const [width,z] of [[44,-91],[56,-53],[31,51],[31,66],[31,87],[31,102],[31,117],[43,134],[43,164],[43,179]]){
+      const x=side*width;
+      town.shop(x,z,14,7,-side*Math.PI/2,Math.abs(z+side)%7);
+      solid(x,z,7,14,4.5);
     }
     for(const z of [-75,71,161])town.tower(side*67,z);
     for(const z of [-68,-40,43,103,151]){
@@ -78,8 +143,8 @@ function build(s){
     }
     for(let z=-109;z<184;z+=11){
       if(Math.abs(z)<33)continue;
-      const x=side*(19+3*rng());
-      trees.push([x,z,7+rng()*5]);solid(x,z,.55,.55,5);
+      const x=side*(15+4*rng());
+      trees.push([x,z,8+rng()*6]);solid(x,z,.55,.55,5);
       if(z%2===0)trees.push([side*63,z,9+rng()*6]);
       const u=side*14;
       if(z%2!==0){
@@ -87,9 +152,10 @@ function build(s){
         box(post,.31,z,1.06,.62,1.06,0xa09683,mats.stone);
         box(post,1.58,z,.22,2.1,.22,0x6b261c);
         lantern(post,z,2.51);solid(post,z,1,1,3.8);
-        goods.pile(side*32,z+4);solid(side*32,z+4,3.4,3,1.6);
+        const pile=side*(z>34&&z<125?25:32);
+        goods.pile(pile,z+4);solid(pile,z+4,2.1,1.9,1.6);
       }
-      if(Math.abs(z)<80||z%2===0){
+      if((Math.abs(z)<80&&z%2===0)||z===166||z===100){
         f.standard(u,0,z,6.2,side);solid(u,z,.18,.18,5);
       }
     }
@@ -121,7 +187,8 @@ function build(s){
     }
   });
   instances(s.root,new T.PlaneGeometry(),new T.MeshLambertMaterial({map:petals,alphaTest:.42,side:T.DoubleSide,emissive:0x41161d}),sprays,false);
-  autumnGrove(s,trees,[0x607d35,0x9baf42,0x6f913f,0x69904e,0xb6ac51]);
+  autumnGrove(s,trees,[0x506336,0x9a973f,0x6c7942,0x718050,0x819054]);
+  avenue(s,earth,rock);
   town.finish();goods.finish();
   for(const [z,size] of [[201,1.9],[-134,2.45]]){
     const gate=createArchitecture(T,root,mats);
@@ -183,7 +250,7 @@ function waystations(s,f,goods){
         box(u,.22,v,.38,.44,.38,0x988474,mats.stone);
         solid(u,v,.38,.38,3.4);
         rod([u,3.21,v],[u-.72*d,3.21,v],.055,0x693328);
-        f.lamp(u-.65*d,2.83,v,.264,0xffd6a4);
+        f.lamp(u-.65*d,2.83,v,.205,0xb59271);
       }
       rod([x-3.59,3.34,z+1.86*d],[x+3.59,3.34,z+1.86*d],.089,0x653022);
       rod([x+d*3.15,3.35,z-1.86],[x+d*3.15,3.35,z+1.86],.082,0x713326);
@@ -234,7 +301,7 @@ function waystations(s,f,goods){
       const x=d*29;
       goods.cart(x,z,0);solid(x,z,2.18,4.42,2.1);
     }
-    for(const z of [97,116,156,174,-47,-69]){
+    for(const z of [97,116,156,174,-37,-69]){
       f.standard(36*d,0,z,8.2,-d);solid(36*d,z,.2,.2,8.2);
     }
     // Landing platforms and mooring bollards stay on the water side.
@@ -269,7 +336,7 @@ function bridgeLamps(s,f){
       const end=x+d*sign*1.37;
       rod([x,h-1.57,z],[end,h-.38,z],.068,0x81301f);
       rod([end,h-.34,z],[end,h-.84,z],.025,0xad7945,metal);
-      f.lamp(end,h-1.27,z,.364,sign===1?0xffab90:0xffedca);
+      f.lamp(end,h-1.27,z,.32,sign===1?0xbc7e6e:0xc3a580);
       box(x+sign*1.76,h-.24,z,.39,.16,.26,0xd89845,metal,0,0,sign*.42);
     }
     box(x,h-.32,z,3.46,.2,.25,0x68251c);
@@ -305,17 +372,19 @@ function stoneDeck(s){
       float fine=texture2D(dust,world*.46+seed*.1).g;
       float wet=smoothstep(.14,.30,.54*coarse+.34*fine+.125*seed);
       float wear=1.-smoothstep(.065,.29,abs(abs(abs(deck.x)-3.7)-1.03)+.047*sin(deck.y)+grain*.05);
-      diffuseColor.rgb*=(.68+seed*.27+grain*.15+fine*.57)*(1.-.45*wet);
+      float stains=texture2D(dust,world*.155+fine*.069).r;
+      diffuseColor.rgb*=(.52+seed*.34+grain*.15+fine*.79+stains*.35)*(1.-.45*wet);
+      diffuseColor.rgb*=mix(vec3(1.),vec3(.51,.53,.39),smoothstep(.31,.52,stains+.28*rail));
       diffuseColor.rgb*=1.-.38*rail-.13*wear-.47*grout*min(1.,.057/max(.001,aa));
       diffuseColor.rgb+=vec3(.048,.036,.021)*smoothstep(.013,.023,joint)*(1.-smoothstep(.023,.05,joint));
     `).replace('#include <roughnessmap_fragment>',`
       #include <roughnessmap_fragment>
-      roughnessFactor=mix(.82,.485,wet);`).replace('#include <opaque_fragment>',`
+      roughnessFactor=mix(.9,.61,wet);`).replace('#include <opaque_fragment>',`
       vec3 ray=normalize(vec3(world.x,0.,world.y)-cameraPosition);
       vec3 reflected=reflect(ray,normalize(vec3(.072*(fine-.21),1.,.04*(coarse-.22))));
       vec2 post=world+reflected.xz*1.82/max(.025,reflected.y);
       float glow=exp(-1.48*abs(abs(post.x)-9.)-.38*abs(mod(post.y+4.,8.)-4.))*step(abs(post.y),27.);
-      float sunset=pow(max(0.,dot(reflected,normalize(vec3(-18.,21.,-73.)))),69.);
+      float sunset=pow(max(0.,dot(reflected,normalize(vec3(53.,28.,-29.)))),69.);
       vec3 glint=vec3(.26,.23,.27)+vec3(1.29,.58,.19)*sunset+vec3(2.4,1.14,.37)*glow;
       outgoingLight=outgoingLight/(1.+.77*outgoingLight);
       outgoingLight+=glint*pow(1.-abs(ray.y),3.)*(.045+.38*wet)*(1.-grout);

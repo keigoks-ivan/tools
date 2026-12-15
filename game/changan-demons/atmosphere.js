@@ -99,25 +99,6 @@ export function atmosphere(world,mats,id){
   const power=night?1.58:sun.intensity;
   const wet=night?.76:id==='luoyang'?.63:id==='daming'?.42:id==='market'?.19:.09;
   earth(scene,mats,wet,night);
-  if(id==='luoyang'){
-    scene.traverse(o=>{
-      const m=o.material;
-      if(!m?.isMeshStandardMaterial||m.map?.source!==mats.dust.map.source)return;
-      const surface=m.onBeforeCompile;
-      m.customProgramCacheKey=()=> 'luo-ground';
-      m.onBeforeCompile=shader=>{
-        surface(shader);
-        shader.fragmentShader=shader.fragmentShader.replace('float film=wetness*wet;',`
-          float rut=abs(abs(street.x+.11*sin(street.y*.3)+.17*grit)-3.7);
-          float tracks=1.-smoothstep(.058,.17,abs(rut-1.03));
-          float verge=smoothstep(7.,18.,abs(street.x)+2.4*grit);
-          float chips=texture2D(map,street*.74+.16*bed).r;
-          diffuseColor.rgb*=mix(vec3(1.41,1.19,.92),vec3(.71,.78,.58),verge);
-          diffuseColor.rgb*=.74+chips*.83-tracks*.31;
-          float film=wetness*wet*(1.-.7*verge);`);
-      };
-    });
-  }
   if(id==='taiyuan'){
     const soil=scene.children.flatMap(o=>o.children).find(o=>o.material?.map?.source===mats.dust.map.source)?.material;
     if(soil){

@@ -63,7 +63,7 @@ export function innerCourt(s,gate,far,scale){
 // Trace the near walls, bridge and landing lights without rendering a second scene.
 export function river(s,fen){
   const water=new T.ShaderMaterial({
-    uniforms:{time:s.wind,grain:{value:s.mats.dust.map},clouds:{value:s.mats.twilight}},
+    uniforms:{time:s.wind,grain:{value:s.mats.dust.map},clouds:{value:fen?s.mats.twilight:s.mats.sky}},
     vertexShader:`varying vec3 p;
       void main(){
         p=(modelMatrix*vec4(position,1.)).xyz;
@@ -126,13 +126,13 @@ export function river(s,fen){
         vec3 c=mix(bed,mix(sky*.66,land,roof),.16+.6*angle);
         c*=.89+.093*crest+.084*shortWave+.12*rip;
         ${fen?'c*=vec3(1.18,.97,.85);':`
-          c=mix(c,sky*vec3(1.17,.82,.79),(.14+.42*angle)*(1.-roof));
+          c=mix(c,sky*vec3(.83,.87,.9),(.14+.42*angle)*(1.-roof));
           c*=1.-.69*max(bridge,shadow);
           c+=vec3(1.48,.61,.18)*lamp*(.51+2.*rip);
         `}
-        float fire=pow(max(dot(ref,normalize(${fen?'vec3(.97,.27,.18)':'vec3(-18.,21.,-73.)'})),0.),224.);
+        float fire=pow(max(dot(ref,normalize(${fen?'vec3(.97,.27,.18)':'vec3(53.,28.,-29.)'})),0.),224.);
         c+=vec3(1.36,.81,.39)*fire*smoothstep(.44,2.3,crest+shortWave+rip+2.*chop);
-        c=mix(c,${fen?'vec3(.51,.29,.19)':'vec3(.58,.322,.258)'},smoothstep(45.,165.,length(p-cameraPosition)));
+        c=mix(c,${fen?'vec3(.51,.29,.19)':'vec3(.56,.52,.43)'},smoothstep(45.,165.,length(p-cameraPosition)));
         gl_FragColor=vec4(c,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
