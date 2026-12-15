@@ -1,4 +1,5 @@
 import { HEROES } from '../3d-next/heroes.js?v=20261002w';
+import { finales } from './finale.js';
 
 // Keep the original clip timing. Each travel distance and area belongs to this campaign.
 function moves(base,names,adjust){
@@ -28,4 +29,5 @@ export const roster={
     charges:moves(jade.charges,['貫雲','春雨','追星'],pierce),
     heavy:{...jade.heavy,...pierce(jade.heavy),name:'一線天'}}
 };
+for(const id in roster)roster[id].flurry=finales[id];
 export const heroFor=id=>roster[id]||roster.violet;

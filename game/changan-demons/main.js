@@ -205,13 +205,16 @@ const spell=n=>n<11?numerals[n]:n<20?'十'+numerals[n-10]:numerals[Math.floor(n/
 // Weight follows the size of the blow: one man barely registers, a whole rank stops the frame.
 function weigh(events){
   let hits=0,kills=0,heavy=false;
+  // The storm keeps its rhythm. Only the last blow stops the frame.
+  const storm=a.attack?.flurry&&!a.attack.finished;
   for(const e of events){
     if(e.type==='hit'&&e.source!=='art'){hits++;heavy||=e.source!=='attack'}
     if(e.type==='kill')kills++;
   }
   if(!hits&&!kills)return;
-  if(hits)freeze=Math.max(freeze,Math.min(heavy?.12:.07,.03+kills*.006+hits*.002));
-  shake=Math.max(shake,reduced.matches?.03:Math.min(heavy?.26:.1,.035+kills*.013+hits*.004));
+  if(hits&&storm)freeze=Math.max(freeze,.02);
+  else if(hits)freeze=Math.max(freeze,Math.min(heavy?.12:.07,.03+kills*.006+hits*.002));
+  shake=Math.max(shake,reduced.matches?.03:storm?.07:Math.min(heavy?.26:.1,.035+kills*.013+hits*.004));
   if(!reduced.matches)punch=Math.max(punch,Math.min(1.05,kills*.085));
   if(!kills)return;
   replay($('tally'));
@@ -821,13 +824,15 @@ async function enter(id,chapter=null,resume=null){
     if(debut)lessons.ask('light');
     world.scene.add(fx.root);
     fx.clear();team.enter(a);
+    // Effects that wait for their moment are built now, so the first musou does not stutter.
+    renderer.compile(fx.root,camera,world.scene);
     document.documentElement.style.setProperty('--tint',a.heroProfile.color);
     yaw=a.hero.facing+Math.PI/2;
     pitch=({zhuque:.096,qujiang:.086,market:.095,pingkang:.118,daming:.08,hanyuan:.043})[id]??.17;
     shoulder=0;view.reset(pitch);
     clock=freeze=shake=ending=punch=loft=cutEnd=0;
     feat=Math.floor(a.kills/50);
-    $('cutin').hidden=true;
+    $('cutin').hidden=true;$('hud').classList.remove('finale');
     for(const el of stances)el.hidden=true;
     reportEnd=.7;promotionEnd=0;$('promotion').textContent='';
     $('dispatch').hidden=true;
@@ -842,6 +847,20 @@ async function enter(id,chapter=null,resume=null){
     $('lore').textContent='無法載入戰場，請確認網路與 WebGL 2 支援。';
     const retry=document.createElement('button');retry.textContent='重新載入';retry.className='gold';
     retry.onclick=()=>location.reload();$('lore').append(retry);
+  }
+}
+// The stage around a musou: portrait and name first, then nothing but the field.
+function curtain(e){
+  const box=$('cutin'),p=a.heroProfile;
+  if(e.phase==='start'){
+    box.className='';box.hidden=true;void box.offsetWidth;
+    box.querySelector('b').innerHTML=[...(e.true?'真':'')+p.special].map((c,i)=>'<span style="--i:'+i+'">'+c+'</span>').join('');
+    box.querySelector('em').innerHTML='連按'+(small?'「攻」':' J ')+'追擊';
+    box.hidden=false;cutEnd=clock+6;$('hud').classList.add('finale');
+  }else if(e.phase==='hold')box.classList.add('breath');
+  else{
+    box.classList.remove('breath');box.classList.add('struck');cutEnd=clock+1.1;
+    if(!reduced.matches){shake=Math.max(shake,.34);punch=0}
   }
 }
 function event(e){
@@ -868,10 +887,13 @@ function event(e){
   if(e.type==='level'){$('promotion').textContent=e.text;promotionEnd=clock+3}
   if(e.type==='save')persist();
   if(e.type==='broken')toast(e.role==='boss'?'妖王外功已破　按 K 突擊':'外功已破　按 K 突擊',1.6);
-  if(e.type==='special'){
-    $('cutin').lastElementChild.textContent=a.heroProfile.special;
-    $('cutin').hidden=false;cutEnd=clock+.95;freeze=Math.max(freeze,.1)}
-  if(e.type==='hitstop'||e.type==='musouFreeze')freeze=Math.max(freeze,e.real||e.duration);
+  if(e.type==='finale')curtain(e);
+  if(e.type==='swing'&&e.extra){
+    const tally=$('cutin').querySelector('em');
+    tally.innerHTML='追擊 <b>'+a.attack.presses+'</b>';replay(tally);
+  }
+  if(e.type==='musouEnd')cutEnd=Math.min(cutEnd,clock+.55);
+  if(e.type==='hitstop'&&!(a.attack?.flurry&&!a.attack.finished)||e.type==='musouFreeze')freeze=Math.max(freeze,e.real||e.duration);
   if(e.type==='hit'&&e.source!=='art'||e.type==='hurt'||e.type==='musouFinish')shake=Math.max(shake,e.type==='hit'?.042:.14);
   if(e.type==='slash'&&e.name)toast(e.name,.7);
   if(e.type==='dead'||e.type==='breached'||e.type==='cleared')ending=clock+1.05;
@@ -895,7 +917,8 @@ function announce(lord){
 }
 const focus=new T.Vector3(),eye=new T.Vector3();
 function draw(dt){
-  const h=a.hero,p=point(h),w=a.world;
+  const h=a.hero,w=a.world;
+  let p=point(h);
   w.update(a.time,{step:0,posts:a.posts,gate:a.gate,caravans:a.caravans,bells:a.bells},p);w.cycle(a.area.defense?a.time*.42:a.time);
   if(dt)team.update(a,dt);
   fx.stage.visible=!show?.active;
@@ -913,6 +936,8 @@ function draw(dt){
   loft=T.MathUtils.damp(loft,T.MathUtils.smoothstep(pressed,4,17)*({qujiang:.1,pingkang:.5}[a.area.id]??1),2.1,dt);
   const slope=pitch+loft*.2;
   a.eye=Math.atan2(Math.cos(angle),-Math.sin(angle));
+  const home=shot.home;
+  if(home)p={x:home.x,y:home.y,z:home.z};
   const height=p.y+1.28+(h.height||0)*.64+(a.mounted?.74:0);
   focus.set(p.x,height,p.z);
   eye.set(p.x-r*Math.sin(angle)*Math.cos(slope),Math.max(p.y+.48,height+r*Math.sin(slope)+.36+shot.lift+high*6+(save.wide?.49:0)),p.z+r*Math.cos(angle)*Math.cos(slope));
@@ -1035,7 +1060,7 @@ function frame(now){
   last=now;clock+=real;
   if(clock>=promotionEnd)$('promotion').textContent='';
   if(clock>=toastEnd)$('toast').textContent='';
-  if(clock>=cutEnd)$('cutin').hidden=true;
+  if(clock>=cutEnd&&!$('cutin').hidden){$('cutin').hidden=true;$('hud').classList.remove('finale')}
   if(ending&&clock>ending){ending=0;menu(a.state==='dead'?'dead':'clear');return}
   if(show?.active){
     if(show.update(real,point(a.hero),yaw,a.mounted)){

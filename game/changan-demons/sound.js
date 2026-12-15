@@ -58,7 +58,14 @@ export function arrange(events,scene={},roles=new Map(),rand=random){
         break;
       case 'airSlash':add('swing_light',.55,0,1.12);break;
       case 'plunge':add('swing_heavy',.8,0,1.12);break;
-      case 'swing':if(e.kind==='special')add('swing_heavy',.4);break;
+      case 'swing':
+        if(e.extra)add('swing_light',.5,0,1.1+.04*(e.index%8));
+        else if(e.kind==='special'){
+          const id=scene.hero?.character;
+          add('swing_heavy',.7,0,.9+.06*(e.index%6));
+          add(id==='azure'?'stone':id==='amber'?'fire':id==='jade'?'bow':'bell',.5,.02,.9+.07*(e.index%8));
+        }
+        break;
       case 'arrow':arrows++;break;
       case 'arrowImpact':add('arrow',.6,0,1,px(e));break;
       case 'hit':
@@ -101,10 +108,22 @@ export function arrange(events,scene={},roles=new Map(),rand=random){
         break;
       }
       case 'special':
-        add('taiko',1);add('gong',.55,.02);add('swing_heavy',.9,.16,.8);
-        add({violet:'bell',azure:'monster',amber:'fire',jade:'arrow'}[scene.hero?.character]||'fire',.6,.12,.9);
-        duck={level:.42,hold:.9,release:1.1};
+        add('taiko',1);add('clap',.7,.03);add('swing_heavy',.9,.5,.8);
+        add({violet:'bell',azure:'monster',amber:'fire',jade:'bow'}[scene.hero?.character]||'fire',.7,.12,.9);
+        duck={level:.35,hold:1,release:.8};
         break;
+      case 'finale':
+        // A breath of near silence makes the blow after it sound twice the size.
+        if(e.phase==='hold'){add('drum',.5,0,.6);add('bell',.55,.05,.7);duck={level:.06,hold:.75,release:.2}}
+        break;
+      case 'musouFinish':{
+        const id=scene.hero?.character;
+        add('boom',1);add('boom',.9,.09,.7);add('taiko',1);add('taiko',.8,.17,.8);add('gong',.9,.02,.8);add('thunder',.8,.03,.85);
+        add(id==='amber'?'fire':id==='jade'?'arrow':id==='azure'?'monster':'bell',.9,.06,id==='azure'?.8:.7);
+        add(id==='azure'?'stone':'cymbal',.7,.04,.8);
+        duck={level:.2,hold:.35,release:1.6};
+        break;
+      }
       case 'bossIntro':
         add('horn',.9);add('gong',.8,.2);add('monster',.95,.7,.9);add('taiko',1,.2);
         duck={level:.4,hold:1.4,release:1.2};

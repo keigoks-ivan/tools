@@ -406,14 +406,9 @@ body:has(#honour:not([hidden])) #hud{visibility:hidden}
 #stances .broken b{display:block;animation:beckon .4s ease-in-out infinite alternate}
 #stances .broken i{background:linear-gradient(#fff0bb,#ff8a2b);box-shadow:0 0 0 1.5px #200a04cc,0 0 10px #ff7a1c}
 @keyframes beckon{to{transform:scale(1.16)}}
-#cutin{position:absolute;left:0;right:0;top:31%;height:25vmin;pointer-events:none;overflow:hidden;background:linear-gradient(90deg,#0a0710f2,color-mix(in srgb,var(--tint) 38%,#0a0710e6) 46%,transparent 93%);clip-path:polygon(0 13%,100% 0,91% 88%,0 100%);animation:sweep .95s cubic-bezier(.2,.8,.25,1) both}
-#cutin i{position:absolute;left:4%;top:-22%;height:150%;aspect-ratio:1;background:url(../assets/violet/portraits.webp) var(--portrait) var(--crop,33%)/400% auto no-repeat;-webkit-mask:linear-gradient(90deg,transparent,#000 18% 74%,transparent);mask:linear-gradient(90deg,transparent,#000 18% 74%,transparent);animation:glide .95s ease-out both}
-#cutin b{position:absolute;left:calc(6% + 34vmin);top:24%;font:400 clamp(36px,10.5vmin,118px)/1.1 Brush,"Kaiti TC","STKaiti",serif;letter-spacing:.08em;color:#fff6e0;text-shadow:0 0 26px var(--tint),0 3px 7px #0b0714;white-space:nowrap}
-@keyframes sweep{0%{transform:translateX(-100%)}17%,76%{opacity:1;transform:none}100%{opacity:0;transform:translateX(9%)}}
-@keyframes glide{from{transform:translateX(-4%)}to{transform:translateX(5%)}}
-@media(prefers-reduced-motion:reduce){#cleave.go,#feat.go,#cutin,#cutin i,#tally.go strong,#stances .broken b{animation-duration:.01s;animation-iteration-count:1}#cleave.go,#feat.go{animation:hold 1s steps(1)}}
+@media(prefers-reduced-motion:reduce){#cleave.go,#feat.go,#tally.go strong,#stances .broken b{animation-duration:.01s;animation-iteration-count:1}#cleave.go,#feat.go{animation:hold 1s steps(1)}}
 @keyframes hold{0%,90%{opacity:1}100%{opacity:0}}
-@media(max-aspect-ratio:1/1){#cleave{top:34%;right:5%}#feat{top:21%}#cutin{top:24%}#stances>div{width:54px}}
+@media(max-aspect-ratio:1/1){#cleave{top:34%;right:5%}#feat{top:21%}#stances>div{width:54px}}
 
 #coach{position:absolute;left:50%;top:17%;transform:translateX(-50%);display:flex;align-items:center;gap:.8em;padding:.5em 1.3em;white-space:nowrap;pointer-events:none;font-size:clamp(16px,1.6vw,27px);color:#fff3d3;background:linear-gradient(90deg,#1a0d0ae0,#2c140ee8 50%,#1a0d0ae0);border-block:1px solid #d9a862;text-shadow:0 2px 4px #120503;animation:unfold .35s ease-out}
 #coach span{display:flex;gap:.3em}

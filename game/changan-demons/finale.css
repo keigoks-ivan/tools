@@ -1,0 +1,42 @@
+/* The stage of a musou. The portrait owns the first half second, and then leaves the field clear. */
+#cutin{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:3}
+#cutin:before,#cutin:after{content:"";position:absolute;inset:0;pointer-events:none}
+/* Ink closes in from the edges and lets go on the blow. */
+#cutin:before{background:radial-gradient(ellipse 74% 70% at 50% 52%,transparent 55%,color-mix(in srgb,var(--tint) 20%,#05030aee) 130%);animation:closein .3s ease-out both;transition:opacity .25s}
+#cutin.breath:before{background:radial-gradient(ellipse 60% 56% at 50% 50%,transparent 40%,#040208f2 112%)}
+#cutin.struck:before{opacity:0}
+/* One frame of reversed ink on the blow itself. */
+#cutin:after{opacity:0}
+#cutin.struck:after{backdrop-filter:invert(1) grayscale(1) contrast(1.7);-webkit-backdrop-filter:invert(1) grayscale(1) contrast(1.7);animation:inkflash .15s steps(1) both}
+#cutin u{position:absolute;left:-12%;top:-10%;height:120%;width:60%;background:linear-gradient(97deg,#07040c 20%,color-mix(in srgb,var(--tint) 46%,#0b0712) 66%,transparent 88%);clip-path:polygon(0 0,86% 0,79% 12%,83% 24%,73% 41%,78% 56%,67% 73%,72% 84%,60% 100%,0 100%);animation:slab .56s cubic-bezier(.16,.9,.3,1) both}
+#cutin i{position:absolute;left:3%;bottom:-6%;height:112%;aspect-ratio:1/2;background:url(../assets/violet/portraits.webp) var(--portrait) 0/400% 100% no-repeat;-webkit-mask:linear-gradient(90deg,transparent,#000 16% 70%,transparent 99%);mask:linear-gradient(90deg,transparent,#000 16% 70%,transparent 99%);filter:contrast(1.08) saturate(1.1);animation:visage .56s cubic-bezier(.16,.9,.3,1) both}
+#cutin b{position:absolute;right:6.5%;top:21%;display:flex;flex-direction:column;font:400 clamp(38px,11.5vmin,132px)/1.06 Brush,"Kaiti TC","STKaiti",serif;color:#fff8e6;text-shadow:0 0 22px var(--tint),0 0 4px var(--tint),0 4px 9px #07040c}
+#cutin b span{animation:brush .3s cubic-bezier(.2,1.2,.4,1) both;animation-delay:calc(.12s + var(--i)*.085s)}
+#cutin.struck b{animation:parting 1.05s ease-in both}
+#cutin em{position:absolute;left:50%;bottom:15%;transform:translateX(-50%);font:600 clamp(15px,2.3vmin,26px)/1.4 system-ui,"PingFang TC",sans-serif;letter-spacing:.12em;color:#fff0cf;text-shadow:0 0 10px var(--tint),0 2px 4px #000;white-space:nowrap;animation:invite .25s .5s ease-out both}
+#cutin em b{position:static;display:inline;font:400 2.1em/1 Brush,serif;margin-left:.1em;vertical-align:-.12em}
+#cutin em.go{animation:tap .16s ease-out}
+#cutin.breath em,#cutin.struck em{visibility:hidden}
+/* Everything that is not the fight steps aside. */
+#hud :is(.vitals,.corner,#hint,nav,#stack,#stances,#target,#toast,#arts,#coach,#turn,#mark,#dispatch,#touch,#tally){transition:opacity .18s}
+#hud.finale :is(.vitals,.corner,#hint,nav,#stack,#stances,#target,#toast,#coach,#turn,#mark,#dispatch,#promotion){opacity:0!important}
+#hud.finale #touch{opacity:.4}
+@keyframes closein{from{opacity:0}}
+@keyframes inkflash{0%{opacity:1}100%{opacity:0}}
+@keyframes slab{0%{transform:translateX(-100%)}26%,74%{transform:none}100%{transform:translateX(-108%)}}
+@keyframes visage{0%{transform:translateX(-120%)}30%{transform:translateX(0)}78%{transform:translateX(3.5%);opacity:1}100%{transform:translateX(-60%);opacity:0}}
+@keyframes brush{from{opacity:0;transform:scale(2.3) rotate(-9deg);filter:blur(5px)}}
+@keyframes parting{0%{transform:scale(1.28)}12%{transform:scale(1)}62%{opacity:1}100%{opacity:0;transform:translateX(18px)}}
+@keyframes invite{from{opacity:0}}
+@keyframes tap{from{transform:translateX(-50%) scale(1.22)}}
+@media(max-height:500px){#cutin b{top:6%;right:7%;font-size:10.8vmin}#hud.finale [data-do=special]{visibility:hidden}}
+@media(max-aspect-ratio:1/1){
+  #cutin u{width:128%;height:70%;top:13%;clip-path:polygon(0 9%,84% 0,79% 14%,83% 26%,74% 42%,79% 57%,69% 74%,73% 88%,64% 100%,0 91%)}
+  #cutin i{height:62%;bottom:22%;left:-2%;-webkit-mask:linear-gradient(90deg,#000 70%,transparent 99%),linear-gradient(transparent,#000 12% 84%,transparent);-webkit-mask-composite:source-in;mask:linear-gradient(90deg,#000 70%,transparent 99%),linear-gradient(transparent,#000 12% 84%,transparent);mask-composite:intersect}
+  #cutin b{right:5%;top:23%;font-size:13vw}#cutin em{bottom:37%}
+}
+@media(prefers-reduced-motion:reduce){
+  #cutin u,#cutin i{display:none}#cutin b span,#cutin em,#cutin.struck b{animation:none}#cutin.struck:after{animation:none;opacity:0;backdrop-filter:none;-webkit-backdrop-filter:none}
+}
+#hud.finale #cleave{right:auto;left:7%;top:40%;font-size:clamp(34px,6.2vw,108px)}
+@media(max-aspect-ratio:1/1){#hud.finale #cleave{top:62%;font-size:11vw}}

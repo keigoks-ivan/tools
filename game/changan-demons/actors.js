@@ -131,8 +131,8 @@ function warrior(gltf,root,assets){
       case 'slash':play(a.attack?.clip||(e.kind==='heavy'?'charge':'combo'+e.combo),a.attack?.duration||.5);break;
       case 'dodge':play(p.dodge?.clip||'roll',p.dodge?.duration||.42);break;
       case 'special':play(id==='violet'?'charge':id+'Ult',id==='violet'?.72:p.flurry.standard.duration);break;
-      case 'swing':if(e.flurry&&id==='violet')play('slash'+(e.index%3+1),.5);break;
-      case 'musouFinish':if(id==='violet')play('musouFinish',.62);break;
+      case 'swing':if(e.flurry&&!e.extra&&id==='violet')play('slash'+(e.index%3+1),.4);break;
+      case 'finale':if(id==='violet'&&e.phase==='hold')play('musouFinish',.62);break;
       case 'jump':play(id==='jade'?'jadeIdle':'jump',e.duration||.8);break;
       case 'plunge':play(id==='jade'?'jadeIdle':'plunge',.5);break;
       case 'airAttackStart':play(e.clip,e.duration);break;
@@ -237,8 +237,9 @@ export async function actors(renderer,small,camera){
     }
     const yaw=Math.PI/2-e.facing-m.rotation.y;
     m.rotation.y+=Math.atan2(Math.sin(yaw),Math.cos(yaw))*Math.min(1,dt*12);
-    m.position.set(p.x,p.y+(e.lift||0),p.z);
-    actor.update(e.action,e.actionTime,dt,e,e.rise===undefined?null:{y:e.lift,vy:e.rise});
+    m.rotation.x=e.tumble?.x||0;m.rotation.z=e.tumble?.z||0;
+    m.position.set(p.x,p.y+(e.lift||0)+(e.tumble?.35:0),p.z);
+    actor.update(e.action,e.actionTime,dt,e,e.rise!==undefined?{y:e.lift,vy:e.rise}:e.held&&e.lift>.2?{y:e.lift,vy:.4}:null);
   }
   function update(a,dt,reset=false){
     assets.time.value=a.time;

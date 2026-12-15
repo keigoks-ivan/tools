@@ -4,6 +4,7 @@ import { Arena } from '../2d/combat.js?v=20261002j';
 import { profile as trained, earn } from './growth.js';
 import { regions } from './regions.js';
 import { Mastery } from './mastery.js';
+import { begin, advance, press, release, withhold } from './finale.js';
 import { separate, surround, toss, flight, strain, chipOf, recoverStance, exposed, assault, daunt } from './melee.js';
 
 export const X=x=>(x-640)/60, Z=y=>(y-500)/60;
@@ -247,11 +248,20 @@ export class Battle extends Arena {
   }
 
   _startDodge(x,y){
+    // The hero cannot be hurt during a musou, so a dodge would only throw the blow away.
+    if(this.attack?.flurry&&!this.attack.finished)return;
     const from=point(this.hero);
     super._startDodge(x,y);
     if(this.hero.action==='dodge')this.mastery.dodge(from);
   }
 
+  _startSpecial(){
+    // A full gauge in the middle of a musou waits for the blow to land.
+    if(this.attack?.flurry&&!this.attack.finished)return;
+    super._startSpecial();
+    begin(this);
+  }
+  _advanceFlurry(dt){advance(this,dt)}
   _startAttack(kind,branch){
     super._startAttack(kind,branch);
     this.mastery.attack(this.attack);
@@ -304,17 +314,20 @@ export class Battle extends Arena {
     const gap=Math.min(this.fixedHero?3:60,Math.max(0,(this.area.rank||1)-this.heroProfile.level));
     let power=Math.ceil(damage*this.mastery.power(e)*bonus/(1+gap*(e.role==='boss'?.16:.06)));
     if(move?.assault===e)power=Math.max(power,Math.ceil(e.maxHp*(e.role==='boss'?.16:.45)));
+    power+=this.settling||0;
+    const wanted=power,flurry=source==='special'&&this.attack?.flurry&&!this.attack.finished;
+    if(flurry)power=withhold(this,e,power);
     this.quiet=art;
     super._damageEnemy(e,e.hpFloor?Math.min(power,before-e.hpFloor):power,source,push);
     this.quiet=false;
-    if(e.hp<before){
+    if(e.hp<before||power<wanted){
       if(e.hp===0&&!e.prop)this.rewardKill(e.role);
       this.streak=this.time-this.lastHit>2.3?1:this.streak+1;
       this.lastHit=this.time;
       if(!e.hp&&!e.prop)this.falls.push(this.time);
-      if(!e.hp||e.action==='hit')toss(this,e,art?hit.lift:move?.assault?'assault':finish?'finish':source,art?hit.from:null);
+      if(!e.held&&(!e.hp||e.action==='hit'))toss(this,e,art?hit.lift:move?.assault?'assault':finish?'finish':source,art?hit.from:null);
       if(!art)this.mastery.struck(e,source,!e.hp,move);
-      if(move?.assault!==e)strain(this,e,chipOf(source,finish));
+      if(move?.assault!==e)strain(this,e,chipOf(source,finish)*(flurry?3/this.attack.swingTimes.length:1));
     }
   }
 
@@ -468,6 +481,8 @@ export class Battle extends Arena {
       if(open){assault(this,open);input={}}
     }
     if(this.attack?.assault)input={};
+    if(this.attack?.flurry){if(input.attack||input.heavy)press(this)}
+    else if(this.enemies.some(e=>e.held))release(this);
     if(this.locked&&!this.canLock(this.locked))this.locked=null;
     super.update(dt,this.climbing?{}:input);
     if(this.climbing){

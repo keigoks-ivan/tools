@@ -74,13 +74,16 @@ function eclipse(group,u,ring){
         gl_FragColor=vec4(color,alpha*min(1.,max(halo+rim,(1.-smoothstep(.995,1.,r))*(.46+.34*lit))));
       }`
   }),3);
-  return (t,open,burst,alpha)=>{
+  return (t,open,burst,alpha,s)=>{
     frame.rotation.z=t*.4;
     frame.material.opacity=alpha*(.71+.2*sin(t*4));
-    frame.position.set(.39*sin(t*2),2.87+.12*sin(t*2)-burst*.65,-1.29);
+    // It climbs behind the field until it fills the sky, then comes down on it.
+    const up=s.grow,down=s.draw*s.draw;
+    frame.position.set(.3*sin(t*2)*(1-up)-2.4*up*(1-down),2.6+6.2*up-7.1*down,-1.3-8*up+7.6*down);
     disc.position.copy(frame.position);disc.position.z+=.016;
-    frame.scale.setScalar(open*(1+burst*.55));
-    disc.scale.setScalar(open*(1+burst*.18));
+    const size=open*(.8+2.5*up-.9*down);
+    frame.scale.setScalar(size*(1+burst*.9));
+    disc.scale.setScalar(size*(1+burst*.5));
   };
 }
 
@@ -166,7 +169,12 @@ function plumage(group,u,fan,small){
   const feathers=new T.InstancedMesh(geo,material,count);
   feathers.frustumCulled=false;feathers.renderOrder=2;
   group.add(feathers);
-  return (t,open,burst)=>feathers.scale.setScalar((.43+.57*open)*(1-.28*burst));
+  return (t,open,burst,alpha,s)=>{
+    if(fan){feathers.scale.setScalar((.43+.57*open)*(1+.75*s.grow+.5*burst));return}
+    // Wings ride on the back. On the last blow the bird leaves the hero and climbs.
+    feathers.scale.setScalar((.43+.57*open)*(1+.2*s.grow+.45*s.draw+1.5*burst));
+    feathers.position.set(0,s.height*.82+6*burst-.4*s.draw,-1.5*burst);
+  };
 }
 
 // A single coloured mesh for the head, antlers, teeth and whiskers.
@@ -243,13 +251,16 @@ function dragon(group,u){
   const body=mesh(group,new T.PlaneGeometry(1,1,108,22),new T.ShaderMaterial({
     uniforms:u,transparent:true,side:T.FrontSide,depthWrite:false,
     vertexShader:`
-      uniform float clock,unfold,surge;
+      uniform float clock,unfold,surge,coil,dive,course;
       varying vec2 q;
       varying float facing;
       vec3 spine(float v){
         float a=v*7.4+clock*1.78;
-        float r=2.41+.42*sin(v*5.)+surge;
-        return vec3(r*cos(a),.32+v*2.81+.52*sin(a*1.5)+surge*1.13,.7*r*sin(a)-.63);
+        float r=(2.41+.42*sin(v*5.))*(1.+.75*coil)+surge;
+        vec3 ring=vec3(r*cos(a),.32+v*(2.81+3.4*coil)+.52*sin(a*1.5)+surge*1.13,.7*r*sin(a)-.63);
+        float s=clamp(course-(1.-v)*.62,0.,1.);
+        vec3 fall=vec3(2.3*sin(s*5.2)*(1.-s),9.6*pow(max(0.,sin(3.14159*pow(s,.82))),.8)+.25,-7.5*(1.-s)+.4);
+        return mix(ring,fall,dive);
       }
       void main(){
         q=uv;
@@ -257,7 +268,7 @@ function dragon(group,u){
         vec3 p=spine(uv.x);
         vec3 t=normalize(spine(uv.x+.003)-p);
         vec3 n=normalize(cross(t,vec3(0.,1.,0.)));
-        float r=(.024+.37*sqrt(uv.x))*unfold;
+        float r=(.024+.37*sqrt(uv.x))*unfold*(1.+.7*coil);
         float ridge=pow(max(0.,sin(a)),30.)*(.4+.37*cos(uv.x*171.));
         vec3 normalAt=cos(a)*n+sin(a)*cross(n,t);
         p+=r*(1.+ridge)*normalAt;
@@ -283,18 +294,29 @@ function dragon(group,u){
       }`
   }));
   body.frustumCulled=false;
-  return (time,open,burst,alpha)=>{
-    const a=7.4+time*1.78,r=2.41+.42*sin(5)+burst;
-    head.position.set(r*cos(a),3.13+.52*sin(a*1.5)+burst*1.13,.7*r*sin(a)-.63);
+  const ahead=new T.Vector3(),fall=(s,v)=>v.set(2.3*sin(s*5.2)*(1-s),9.6*Math.max(0,Math.sin(PI*s**.82))**.8+.25,-7.5*(1-s)+.4);
+  const drop=new T.Vector3(),turn=new T.Quaternion(),way=new T.Euler(0,0,0,'YXZ');
+  return (time,open,burst,alpha,s)=>{
+    // Coils around the field, rears up behind it, and comes down headfirst.
+    const coil=s.grow,dive=Math.min(1,s.draw*2.4),course=Math.min(1,.42+.58*s.draw**1.7);
+    u.coil.value=coil;u.dive.value=dive;u.course.value=course;
+    const a=7.4+time*1.78,r=(2.41+.42*sin(5))*(1+.75*coil)+burst;
+    head.position.set(r*cos(a),3.13+3.4*coil+.52*sin(a*1.5)+burst*1.13,.7*r*sin(a)-.63);
     head.rotation.set(.36+.19*cos(a),-.95*sin(a)-.33*cos(a),-.13*cos(a),'YXZ');
-    head.scale.setScalar(open*(1+.27*burst));
+    if(dive){
+      fall(Math.min(.995,course),drop);fall(Math.min(1,course+.01),ahead).sub(drop);
+      head.position.lerp(drop,dive);
+      way.set(-Math.atan2(ahead.y,Math.hypot(ahead.x,ahead.z)),Math.atan2(ahead.x,ahead.z),0);
+      head.quaternion.slerp(turn.setFromEuler(way),dive);
+    }
+    head.scale.setScalar(open*(1+.7*coil+.27*burst));
   };
 }
 
 export function spirits(parent,small){
   const root=new T.Group(),sky=new T.Group();
   root.add(sky);parent.add(root);
-  const u={clock:{value:0},alpha:{value:0},unfold:{value:0},surge:{value:0}};
+  const u={clock:{value:0},alpha:{value:0},unfold:{value:0},surge:{value:0},coil:{value:0},dive:{value:0},course:{value:0}};
   const ring=rosette();
   const seal=mesh(root,new T.PlaneGeometry(2,2).rotateX(-PI/2),new T.MeshBasicMaterial({...add,map:ring}),1);
   const glow=mesh(root,new T.PlaneGeometry(2,2).rotateX(-PI/2),new T.MeshBasicMaterial({...add,map:ring}),1);
@@ -345,14 +367,14 @@ export function spirits(parent,small){
   }));
   sparks.frustumCulled=false;sparks.renderOrder=4;root.add(sparks);
   root.visible=false;
-  function show(id,t,open,burst,alpha,p,yaw,mounted,radius,color){
+  function show(id,t,open,burst,alpha,p,yaw,mounted,radius,color,s){
     root.visible=alpha>.01;
     root.position.set(p.x,p.y,p.z);
     sky.rotation.y=-yaw;
     sky.position.y=(mounted?.69:0)+(id==='azure'?.62:0);
     u.clock.value=t;u.unfold.value=open;u.surge.value=burst;u.alpha.value=alpha;
     for(const k in modes)modes[k].group.visible=k===id;
-    modes[id].pose(t,open,burst,alpha);
+    modes[id].pose(t,open,burst,alpha,s);
     seal.material.color.setHex(color);
     seal.material.opacity=alpha*.82;glow.material.opacity=alpha*.44;
     const size=open*(radius*(.5+burst*.52)+.13*sin(t*6));
