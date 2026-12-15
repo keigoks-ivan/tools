@@ -44,9 +44,9 @@ export const chapters=[
     end:'斷弦下壓著一封沒能送出的家書，紙角留著曲江舟戶的記號。信封上歪歪扭扭地寫著「阿姊親啟」。'
   },
   {
-    id:'qujiang',lead:'jade',title:'曲江沉兵',hour:'酉時',landmark:'柳岸',
+    id:'qujiang',lead:'jade',prize:290,title:'曲江沉兵',hour:'酉時',landmark:'柳岸',
     dispatch:'循著信封上的舟印，四人追到曲江。船家指著水底，數百名披甲軍士正沿河床走向宮門。岸上一聲點名，便又有一道影子下水。',
-    threat:'水陣未破時，暗潮會追著腳步湧起。',order:'閃開暗潮，破除沿岸兩陣，奪槳守岸，擊敗曲江龍女。',
+    threat:'龍女會在你腳下引來暗潮，看見水圈就離開。',order:'沿柳岸往東。急報傳來時，決定要截斷岸上的點名聲，還是把水裡的人帶回來。',
     voices:[
       ['jade','水裡倒映的是丹鳳門。有人在那裡擂鼓。'],
       ['azure','水底那些人，連盔甲上的傷痕都一模一樣。'],
@@ -132,12 +132,6 @@ class StoryBattle extends Battle {
     return this.mission?destination(this.mission):super.objective();
   }
 
-  begin(post){
-    if(post.active)return;
-    super.begin(post);
-    if(this.area.id==='qujiang'&&!this.nextTide)this.nextTide=this.time+1.6;
-  }
-
   encounter(at){
     super.encounter(at);
     if(this.done){this.state='won';return}
@@ -148,11 +142,6 @@ class StoryBattle extends Battle {
         this.begin(flank);
         this.message('御道告急　另一隊已出陣');
       }
-    }
-    if(this.nextTide&&this.time>=this.nextTide&&this.posts.some(f=>!f.taken)){
-      this.nextTide=this.time+4.6;
-      this.hazards.push({x:at.x,z:at.z,radius:2.7,until:this.time+1.55,owner:{hp:1,damage:9}});
-      this.message('暗潮　跳躍或閃避');
     }
   }
 }
@@ -227,15 +216,7 @@ class MarketBattle extends DecisionBattle {
         this.squad(this.near(1,order.wave===1?29:6),8+order.wave*4);
         order.wave++;
       }
-      const nearby=this.enemies.filter(e=>e.hp>0&&distance(point(e),order)<order.radius);
-      if(nearby.length&&this.time>=order.next){
-        order.next=this.time+1.5;
-        order.progress=Math.max(0,order.progress-Math.min(12,3*nearby.length));
-        this._emit('blast',{x:order.x,z:order.z,radius:order.radius});
-        if(!order.progress){
-          this.state='dead';this._emit('breached',{});return;
-        }
-      }
+      if(!this.stripCart(order))return;
       order.hint='驛車 '+order.progress+'%　敵襲 '+order.wave+'/3　餘 '+this.enemies.length;
       return;
     }
@@ -256,18 +237,8 @@ class MarketBattle extends DecisionBattle {
     if(c?.ai==='external'&&c.hp===c.maxHp){
       c.facing=-Math.PI/2;c.y-=c.speed*dt;
     }
-    const march=[],hero=point(this.hero);
-    if(m?.active&&m.kind==='hold')for(const e of this.enemies){
-      if(e.action!=='chase'||e.engaged||distance(point(e),m)<2.4||distance(point(e),hero)<3)continue;
-      e.ai='external';march.push(e);
-    }
-    super._advanceEnemies(dt);
-    for(const e of march){
-      delete e.ai;
-      const p=point(e);
-      e.facing=Math.atan2(m.z-p.z,m.x-p.x);
-      e.x+=Math.cos(e.facing)*e.speed*dt;e.y+=Math.sin(e.facing)*e.speed*dt;
-    }
+    if(m?.active&&m.kind==='hold')this.raidCart(m,dt,()=>super._advanceEnemies(dt));
+    else super._advanceEnemies(dt);
   }
 
   finishRoute(){
@@ -637,6 +608,189 @@ class CourtBattle extends DecisionBattle {
   }
 }
 
+const clampTo=(n,min,max)=>Math.max(min,Math.min(max,n));
+
+// Water covers the bank up to this far inland. The line of lost soldiers must be
+// clear of it when the tide lands, so leading more at once takes more nerve.
+const flood=4.6;
+class LakeBattle extends DecisionBattle {
+  prepare(index=0,choice=null){
+    this.arriving=false;
+    this.patrol=Infinity;
+    for(const post of this.posts)Object.assign(post,{active:true,taken:true,hidden:true,alarm:0});
+    this.orderIndex=Math.min(index,2);
+    this.support=choice;
+    this.enemies.length=0;
+    this.lost=[];
+    this.wards=[];
+    this.tide=this.currentOrder=null;
+    this.alone=this.choosing=false;
+    if(this.orderIndex===2)return;
+    if(choice)return this.startRoute(choice);
+    this.currentOrder={...this.near(-5,8),kind:'opening',label:'水中影兵',active:true,hint:'沿柳岸往東　迎擊影兵'};
+    this.squad(this.currentOrder,8);
+  }
+
+  shore(x){
+    const [west,east,north,south]=this.world.bounds;
+    x=clampTo(x,west,east);
+    let z=north;
+    while(z<south&&!this.world.pass(x,z))z+=.25;
+    return z;
+  }
+
+  startRoute(kind){
+    this.support=kind;
+    this.orderIndex=1;
+    const m=this.currentOrder=operation(this,kind==='hunt'?0:1);
+    if(kind==='hunt'){
+      Object.assign(m,{active:true,color:0xffbd57,names:0});
+      [-18,-6,7,19].forEach((x,i)=>{
+        const p=this.near(x,this.shore(x)+3.4),first=this.enemies.length;
+        this.squad(p,4);
+        const e=this.enemies[first];
+        if(!e)return;
+        Object.assign(e,{ai:'external',fixed:true,guard:false,label:'點名使',mark:'號',hp:52,maxHp:52,call:this.time+3+i*1.2});
+        this.wards.push(e);
+      });
+      this.muster(m,point(this.hero));
+    }else{
+      Object.assign(m,{mark:'岸',radius:2.6});
+      this.lost=[-16,-8,0,9,16].map(x=>{
+        const p=this.near(x,this.shore(x)+1.2);
+        return {...p,y:this.world.floor(p.x,p.z),origin:p,state:'wait'};
+      });
+      this.trail=[];
+      const [west,east]=this.world.bounds;
+      this.tide={west,shore:Array.from({length:Math.ceil(east-west)+1},(_,i)=>this.shore(west+i)),
+        depth:flood,level:0,warn:false,start:this.time+5,landed:false};
+      this.nextPack=this.time+3;
+      this.tell(m);
+    }
+    this.message(kind==='hunt'?'四處都在點名　先停掉最近的聲音':'走近水邊的軍士　帶他們回岸上的燈下');
+  }
+
+  // Four voices fill one roll. Silencing any of them slows it at once.
+  muster(m,at){
+    this.wards=this.wards.filter(e=>e.hp>0);
+    m.progress=m.goal-this.wards.length;
+    if(!this.wards.length)return this.finishRoute();
+    m.captain=this.wards.reduce((a,b)=>distance(point(a),at)<distance(point(b),at)?a:b);
+    for(const e of this.wards)if(this.time>=e.call){
+      e.call=this.time+5;
+      m.names=Math.min(100,m.names+3);
+      const p=point(e);
+      this._emit('blast',{x:p.x,z:p.z,radius:2.2});
+      if(this.enemies.length<14)this.squad(p,1);
+    }
+    m.hint='點名 '+m.names+'%　餘 '+this.wards.length+' 名點名使';
+    if(m.names===100){this.state='dead';this._emit('breached',{})}
+  }
+
+  tell(m){
+    const line=this.lost.filter(s=>s.state==='follow').length;
+    m.hint='上岸 '+m.progress+'/5'+(line?'　身後 '+line+' 人':'')+(this.tide.warn?'　漲潮　離開水線':'');
+  }
+
+  wet(p){return p.z<this.shore(p.x)+flood}
+
+  surge(at){
+    const t=this.tide,age=this.time-t.start;
+    t.warn=age>=0&&age<2;
+    t.level=age<2?0:age<2.35?(age-2)/.35:Math.max(0,1-(age-2.35)/1.3);
+    if(age>=2.35&&!t.landed){
+      t.landed=true;
+      if(this.wet(at))this.hurtHero(9,{ground:true});
+      const taken=this.lost.filter(s=>s.state==='follow'&&this.wet(s));
+      for(const s of taken)Object.assign(s,s.origin,{state:'wait',y:this.world.floor(s.origin.x,s.origin.z)});
+      if(taken.length)this.message('潮水捲走 '+taken.length+' 人　回水邊找他們');
+    }
+    if(age>=3.65)Object.assign(t,{start:this.time+4.5,landed:false});
+  }
+
+  lead(m,at){
+    const trail=this.trail,head=trail[0];
+    if(!head||distance(head,at)>.25){trail.unshift({x:at.x,z:at.z});trail.length=Math.min(trail.length,90)}
+    this.surge(at);
+    if(this.state!=='play')return;
+    let place=0;
+    for(const s of this.lost){
+      if(s.state==='wait'&&!this.tide.level&&distance(s,at)<1.8){
+        s.state='follow';
+        s.joined=this.time;
+        this.message('他跟上來了　身後的人不能碰到潮水');
+      }
+    }
+    const line=this.lost.filter(s=>s.state==='follow').sort((a,b)=>a.joined-b.joined);
+    for(const s of line){
+      place+=5;
+      // Once the lantern is in reach the tail of the line need not wait outside.
+      this.walk(s,distance(at,m)<m.radius?m:trail[Math.min(place,trail.length-1)]);
+      if(distance(s,m)<m.radius+1.2){
+        s.state='home';
+        m.progress++;
+        this.hero.hp=Math.min(this.hero.maxHp,this.hero.hp+10);
+        this.hero.energy=Math.min(100,this.hero.energy+15);
+        this._emit('aid',{target:{...s}});
+      }
+    }
+    this.lost.filter(s=>s.state==='home').forEach((s,i)=>this.walk(s,{x:m.x+(i-2)*1.1,z:m.z+1.8}));
+    if(this.time>=this.nextPack){
+      this.nextPack=this.time+11;
+      if(this.enemies.length<6)this.squad(this.near(at.x+(this._rand()<.5?-8:8),at.z+2),3);
+    }
+    if(m.progress===m.goal)return this.finishRoute();
+    this.tell(m);
+  }
+
+  walk(s,to){
+    const d=distance(s,to),step=Math.min(1,6.5*this.stepDt/Math.max(.001,d));
+    s.x+=(to.x-s.x)*step;s.z+=(to.z-s.z)*step;
+    s.y=this.world.floor(s.x,s.z);
+  }
+
+  advanceOrders(at){
+    const m=this.mission;
+    if(!m)return;
+    if(m.kind==='opening'){
+      if(this.kills>=4||at.x>=m.x){
+        this.choosing=true;
+        this._emit('save',{});
+      }
+    }else if(this.support==='hunt')this.muster(m,at);
+    else this.lead(m,at);
+  }
+
+  finishRoute(){
+    this.orderIndex=2;
+    this.currentOrder=this.tide=null;
+    this.hero.energy=100;
+    this.message(this.support==='hunt'?'點名聲停了　龍女沒有援兵':'五人都上岸了　龍女的潮水會反撲自己');
+    this._emit('save',{});
+  }
+
+  squad(center,count,post){
+    if(!this.alone)super.squad(center,count,post);
+  }
+
+  summon(){
+    this.alone=this.support==='hunt';
+    super.summon();
+    this.message(this.alone?'龍女孤身上岸　沒有援兵':'站在龍女身旁引來暗潮　再往外閃');
+  }
+
+  // The returned soldiers turn the undertow. Bait it, then leave her inside.
+  hazardsStep(at){
+    const boss=this.boss;
+    const caught=this.support==='hold'&&boss?.hp>0&&this.hazards.some(h=>h.owner===boss&&h.until<=this.time&&distance(point(boss),h)<h.radius);
+    super.hazardsStep(at);
+    if(!caught||this.state!=='play')return;
+    boss.hp=Math.max(1,boss.hp-16);
+    this.stagger(boss,2);
+    this.message('回潮　龍女被自己的潮水困住');
+  }
+}
+
 class StorySiege extends Siege {
   deploy(){
     super.deploy();
@@ -657,7 +811,7 @@ class StorySiege extends Siege {
 
 export function startChapter(chapter,world,save,small){
   const area=chapter.region;
-  const Stage={market:MarketBattle,zhuque:AvenueBattle,pingkang:CourtBattle}[chapter.id]||StoryBattle;
+  const Stage={market:MarketBattle,zhuque:AvenueBattle,pingkang:CourtBattle,qujiang:LakeBattle}[chapter.id]||StoryBattle;
   const battle=area.defense?new StorySiege(world,save,small,chapter):new Stage(area,world,save,small,chapter);
   battle.chapter=chapter;
   if(!area.defense){
@@ -676,7 +830,7 @@ export function startChapter(chapter,world,save,small){
 
 export function restore(b,c){
   if(!c||c.id!==b.chapter.id)return;
-  if(b.chapter.id==='market'||b.chapter.id==='pingkang'){
+  if(['market','pingkang','qujiang'].includes(b.chapter.id)){
     b.prepare(c.index,c.index?c.support:null,c.strings);
     b.choosing=!!c.choosing&&!c.index;
     return;
@@ -728,7 +882,7 @@ export function completeChapter(battle){
 // a field report. Deliver both lines even when two flags fall in one strike.
 export function fieldReport(battle){
   const beat=battle.area.defense?1+Number(battle.waveIndex>=3)+Number(battle.waveIndex===battle.waveCount):
-    battle.boss?4:battle.chapter.id==='market'?1+battle.orderIndex:battle.chapter.id==='pingkang'?1+Math.min(2,battle.orderIndex):1+battle.posts.filter(f=>f.taken).length;
+    battle.boss?4:['market','qujiang'].includes(battle.chapter.id)?1+battle.orderIndex:battle.chapter.id==='pingkang'?1+Math.min(2,battle.orderIndex):1+battle.posts.filter(f=>f.taken).length;
   if(beat<=battle.speech||battle.state!=='play')return null;
   return battle.chapter.voices[battle.speech++];
 }

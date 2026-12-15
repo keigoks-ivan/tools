@@ -120,6 +120,7 @@ export function challenge(t,p){
   if(t.pending!==null||site?.type!=='camp')return false;
   t.pending=site.i;
   t.field=true;
+  t.quest=false;
   t.pos={...p};
   t.pack=(site.i+t.won[site.i])%3;
   return true;

@@ -220,7 +220,10 @@ export async function actors(renderer,small,camera){
     const m=actor.root;
     if(ally){
       m.rotation.y=Math.atan2(X(a.hero.x)-p.x,Z(a.hero.y)-p.z);
-      actor.update(e.cast-a.time>1.2?'attack':'idle',a.time,dt);
+      // Soldiers still under the spell shake their heads at the water's edge.
+      if(e.state==='wait')m.rotation.y+=.55*Math.sin(a.time*5+e.origin.x);
+      m.position.set(p.x,p.y,p.z);
+      actor.update(e.state?'chase':e.cast-a.time>1.2?'attack':'idle',a.time,dt);
       return;
     }
     const yaw=Math.PI/2-e.facing-m.rotation.y;
@@ -238,7 +241,7 @@ export async function actors(renderer,small,camera){
       if(!near||near.has(e.id))renderUnit(a,e,e.id,dt);
       else if(units.has(e.id)){units.get(e.id).dispose();units.delete(e.id)}
     }
-    for(const ally of a.allies){live.add(ally);renderUnit(a,ally,ally,dt,true)}
+    for(const ally of [...a.allies,...(a.lost||[])]){live.add(ally);renderUnit(a,ally,ally,dt,true)}
     for(const [id,actor] of units)if(!live.has(id)){
       units.delete(id);actor.onKill();fallen.push(actor);
     }

@@ -182,11 +182,11 @@ function fleece(){
   return new T.MeshStandardMaterial({map,bumpMap:map,bumpScale:.016,vertexColors:true,roughness:.94});
 }
 
-export function caravans(s){
+export function caravans(s,files=sides){
   const model=anatomy(),fur=fleece(),pack=new T.MeshStandardMaterial({vertexColors:true,roughness:.8});
   const coats=[fur,fur.clone(),fur.clone()];
   coats[1].color.setHex(0xc9a78b);coats[2].color.setHex(0xffe7b1);
-  for(const d of sides){
+  for(const d of files){
     const cargoMesh=cargo(d);
     for(let i=0;i<3;i++){
       const beast=s.group(d*(20+[0,1.7,.6][i]),0,113+i*4.5);

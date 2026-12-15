@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { foliage, swifts } from '../changan/environment.js';
 import { haze } from './breeze.js';
+import { silkCart } from './silk-art.js';
 
 // Three fictional stretches of the post roads, sharing an open combat footprint.
 export function frontier(region){
@@ -10,6 +11,12 @@ export function frontier(region){
     {fog:0xe0e1c8,angle:[-36,35,45]};
   return {bounds:[-15,15,-21,21],sky:{...sky,density:.013},build(s){
     const {rng,mats,box,rod,oval}=s;
+    if(region.quest){
+      const cart=s.group(0,0,0);
+      cart.rotation.y=.5;
+      silkCart(s,cart);
+      s.solid(0,0,1.9,2.3,1.5,'cart');
+    }
     const g=new T.PlaneGeometry(300,300,240,240).rotateX(-Math.PI/2);
     const pos=g.attributes.position,colors=[],color=new T.Color();
     for(let i=0;i<pos.count;i++){

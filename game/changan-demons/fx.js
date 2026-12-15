@@ -69,6 +69,48 @@ export function effects(small){
     vertexShader:'varying vec2 q;void main(){q=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}',
     fragmentShader:'varying vec2 q;void main(){gl_FragColor=vec4(.035,.018,.054,.6*pow(max(0.,1.-dot(q,q)),2.));}'}),armyLimit+1);
   contact.frustumCulled=false;root.add(contact);
+  // Qujiang's tide: a sheet that climbs the bank and a line showing how far it will reach.
+  const columns=64;
+  function ribbon(rows,color,opacity){
+    const g=new T.BufferGeometry(),index=[];
+    g.setAttribute('position',new T.BufferAttribute(new Float32Array(columns*rows*3),3).setUsage(T.DynamicDrawUsage));
+    for(let r=0;r<rows-1;r++)for(let i=0;i<columns-1;i++){
+      const n=r*columns+i;
+      index.push(n,n+columns,n+1,n+1,n+columns,n+columns+1);
+    }
+    g.setIndex(index);
+    const m=mesh(g,flat(color,opacity));
+    m.frustumCulled=m.visible=false;
+    return m;
+  }
+  const sheet=ribbon(3,0x2f8294,.72),foam=ribbon(2,0xe9fbff,.85),reach=ribbon(2,0x8fe9ff,.4);
+  function water(a,t,w){
+    const s=a.tide;
+    sheet.visible=foam.visible=!!s&&s.level>.01;
+    reach.visible=!!s;
+    if(!s)return;
+    function lay(m,rows){
+      const v=m.geometry.attributes.position;
+      for(let i=0;i<columns;i++){
+        const at=i*(s.shore.length-1)/(columns-1),k=Math.min(s.shore.length-2,Math.floor(at));
+        const x=s.west+at,z=s.shore[k]+(s.shore[k+1]-s.shore[k])*(at-k);
+        rows.forEach(([depth,lift],r)=>{
+          const edge=z+depth;
+          v.setXYZ(r*columns+i,x,w.floor(x,edge)+lift,edge);
+        });
+      }
+      v.needsUpdate=true;
+    }
+    const edge=s.depth*s.level,roll=.05*Math.sin(t*7);
+    if(sheet.visible){
+      lay(sheet,[[-2.5,.3],[edge*.6,.4+roll],[edge,.2]]);
+      lay(foam,[[edge-.5,.34+roll],[edge,.22]]);
+    }
+    const width=s.warn?.3+.1*Math.sin(t*12):.12;
+    lay(reach,[[s.depth-width,.16],[s.depth,.16]]);
+    reach.material.color.setHex(s.warn?0xff5a2e:0x8fe9ff);
+    reach.material.opacity=s.warn?.95:.5;
+  }
   // Pingkang's one honest clue: the true player's shadow has fox ears.
   const shade=mesh(new T.PlaneGeometry(1.9,3.1).translate(0,1.4,0).rotateX(-Math.PI/2),
     new T.MeshBasicMaterial({map:foxShadow(),transparent:true,opacity:.82,depthWrite:false}));
@@ -170,6 +212,8 @@ export function effects(small){
       const q=point(e);
       warn(q.x,q.y,q.z,1.45,0xffcd4e);
     }
+    water(a,t,w);
+    for(const s of a.lost||[])if(s.state==='wait')warn(s.x,s.y,s.z,1.1+.1*Math.sin(t*4),0xbdf3ff);
     shade.visible=false;
     for(const e of a.guises||[]){
       const q=point(e);
@@ -204,6 +248,10 @@ export function effects(small){
         const q=point(m.captain);
         warn(q.x,q.y,q.z,1.3,0xffcf46);
       }
+    }
+    if(a.cart&&!a.cart.safe){
+      warn(0,w.floor(0,0),0,a.cart.radius,0x58ffe0);
+      warn(0,w.floor(0,0),0,a.cart.radius*a.cart.progress/100,0xffdc8b);
     }
     embers.count=0;
     for(const zone of a.hazards){

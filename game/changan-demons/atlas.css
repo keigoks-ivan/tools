@@ -136,3 +136,13 @@
   .atlas-roads div{padding:.1em 0}
   #tabs button{flex-direction:row}
 }
+.atlas-tale{
+  position:absolute;transform:translate(-50%,-50%) scale(var(--inverse)) translate(50%,-70%);z-index:2;pointer-events:none;
+  font:normal 17px/1.5 Brush,serif;width:1.5em;text-align:center;color:#fff2c6;background:#b3291a;border:1px solid #fbe0a4;box-shadow:0 1px 5px #2a0b04
+}
+.atlas-word{
+  position:absolute;left:16px;bottom:16px;z-index:2;display:flex;align-items:center;gap:.6em;text-align:left;
+  font:inherit;color:#33190e;background:#f6e4b8f2;border:1px solid #7a4a26;padding:.35em .7em;max-width:calc(100% - 32px)
+}
+.atlas-word b{font:normal 1.2em Brush,serif;color:#fff2c6;background:#b3291a;padding:.05em .35em;flex:none}
+.atlas-word:is(:hover,:focus-visible){background:#fff3d0}

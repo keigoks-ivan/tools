@@ -1,6 +1,7 @@
 import { inkMap, inkRoad } from './ink-map.js';
 import { cities, roads, links, other, packs, peace } from './journey.js';
 import { towns, gate, start, nearby, dist, guide, shrines, cordon } from './land.js';
+import { silkSite, rumour } from './tale.js';
 import { profile } from './growth.js';
 
 // These silhouettes echo the travel models, with a separate banner for the player.
@@ -45,6 +46,7 @@ export function travelScreen(save,selected){
   }).join('');
   const markers=shrines.filter(s=>!t.seal||dist(s,gate('changan'))<=cordon).map(s=>
     '<i class="temple" style="'+position(s)+'" title="'+s.name+'">'+(t.shrines.includes(s.i)?'◆':'◇')+'</i>').join('');
+  const tale=silkSite(t),word=rumour(t);
   const calm=peace(t,id);
   return `<div class="atlas">
     <div class="atlas-head"><strong>大唐輿圖</strong><span>驛站 ${arrival?0:t.visited.length} / 8　古寺 ${t.shrines.length} / 3</span>
@@ -74,9 +76,11 @@ export function travelScreen(save,selected){
           </g>
         </svg>
         ${markers}${citiesHtml}
+        ${tale?'<i class="atlas-tale" style="'+position(tale)+'" title="'+tale.name+'">急</i>':''}
         <div class="atlas-self" style="${position(p)}" aria-label="目前位置"><b>我</b></div>
       </div>
       <div class="north" aria-hidden="true">北</div>
+      ${word?'<button class="atlas-word" data-city="'+word.town+'"><b>急報</b><span>'+word.text+'</span></button>':''}
     </div>
     <div class="atlas-tools">
       <button data-atlas="self" title="回到我"><b>◎</b> ${locationName(p)}　<span>回到我</span></button>
@@ -92,6 +96,7 @@ export function travelScreen(save,selected){
         <p>${stops.length?'此處 › '+stops.join(' › '):'已在城門'}${t.target&&t.target!==id?' <br>追蹤中 · '+cities[t.target][0]:''}</p>
         <div class="atlas-peace">太平 ${calm}%　妖氣 ${100-calm}%</div>
         <div class="atlas-meter" style="--calm:${calm}%"></div>
+        ${t.silk.step===3&&t.silk.helped?'<p>青絹結　商隊護衛同行</p>':''}
         ${t.seal?'<p>長安七戰　'+save.story+' / 7<br>京畿戒嚴，平定七戰後驛路重開。</p>':
           '<div class="atlas-roads">'+links(id).map(i=>'<div>'+roads[i][2]+'<span>'+(t.won[i]?'已平定':'Lv.'+roads[i][4])+'</span></div>').join('')+'</div>'}
       </div>
@@ -178,6 +183,9 @@ export function bindAtlas(content,save,select,view={x:.5,y:.5,k:1}){
 }
 
 export function encounterScreen(t){
+  if(t.quest)return `<small>崤函古道　・　長安以東</small><h2>護住絹車</h2>
+    <p>三批妖兵加一名首領，建議 Lv.2。妖兵靠近絹車會搬走絹貨，搬空即敗。</p>
+    <button class="gold" data-trip="fight">迎戰</button><button data-trip="back">先離開</button>`;
   const i=t.pending,[a,b,name,boss,rank]=roads[i];
   return `<small>${cities[a][0]}　／　${cities[b][0]}　・　${name}</small>
     <h2>${boss}</h2><p>${packs[t.pack]}　建議 Lv.${rank}<br>擊退伏兵與首領，可得額外經驗 ${50+rank*25}。勝利後${t.field?'回到此處繼續行旅。':'抵達'+cities[other(t.city,i)][0]+'。'}</p>

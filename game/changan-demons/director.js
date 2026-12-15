@@ -100,6 +100,45 @@ export class Battle extends Arena {
     this.message(post.label+'妖兵現身　奪下軍旗');
   }
 
+  alliesStep(){
+    for(const ally of this.allies){
+      const target=this.enemies.find(e=>distance(point(e),ally)<6&&e.hp>1);
+      if(target&&this.time>ally.cast){
+        ally.cast=this.time+1.6;
+        target.hp=Math.max(1,target.hp-4);
+        this.stagger(target,.35);
+        this._emit('aid',{ally,target:point(target)});
+      }
+    }
+  }
+
+  // Raiders make for a cart unless the hero is close. Each pulse they strip some cargo.
+  raidCart(cart,dt,advance){
+    const march=[],hero=point(this.hero);
+    for(const e of this.enemies){
+      if(e.action!=='chase'||e.engaged||distance(point(e),cart)<2.4||distance(point(e),hero)<3)continue;
+      e.ai='external';march.push(e);
+    }
+    advance();
+    for(const e of march){
+      delete e.ai;
+      const p=point(e);
+      e.facing=Math.atan2(cart.z-p.z,cart.x-p.x);
+      e.x+=Math.cos(e.facing)*e.speed*dt;e.y+=Math.sin(e.facing)*e.speed*dt;
+    }
+  }
+
+  stripCart(cart){
+    const nearby=this.enemies.filter(e=>e.hp>0&&distance(point(e),cart)<cart.radius);
+    if(!nearby.length||this.time<cart.next)return true;
+    cart.next=this.time+1.5;
+    cart.progress=Math.max(0,cart.progress-Math.min(12,3*nearby.length));
+    this._emit('blast',{x:cart.x,z:cart.z,radius:cart.radius});
+    if(cart.progress)return true;
+    this.state='dead';this._emit('breached',{});
+    return false;
+  }
+
   summon(secret=false){
     const end=this.area.id==='hanyuan',p=secret?this.relic:this.throne;
     const strength=end?regions.filter(r=>r.id!==this.area.id&&!this.save.cleared.includes(r.id)).length:0;
@@ -445,15 +484,7 @@ export class Battle extends Arena {
       this.relic=null;
       this._emit('save',{});
     }
-    for(const ally of this.allies){
-      const target=this.enemies.find(e=>distance(point(e),ally)<6&&e.hp>1);
-      if(target&&this.time>ally.cast){
-        ally.cast=this.time+1.6;
-        target.hp=Math.max(1,target.hp-4);
-        this.stagger(target,.35);
-        this._emit('aid',{ally,target:point(target)});
-      }
-    }
+    this.alliesStep();
     this.hazardsStep(at);
     if(this.boss?.hp===0){
       this.done=true;

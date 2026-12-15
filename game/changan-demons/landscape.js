@@ -1,6 +1,8 @@
 import * as T from 'three';
 import { createArchitecture } from '../changan/architecture.js';
 import { random, instances, skyRing, paint, swifts } from '../changan/environment.js';
+import { silkRoad } from './silk-art.js';
+import { herd } from './tale.js';
 import { blend, relief, channel, tracks, along, camps, forts, shrines, dist, garrison } from './land.js';
 
 const {sin,cos,min,max,abs,PI}=Math;
@@ -202,6 +204,8 @@ function uplands(scene,mats,small){
       const height=(.81+rng()*2.27)*(conifer?1.17:1),a=tau*rng();
       const list=conifer?pines:deciduous;
       const c=desert>.53?(k%2?0xb4823d:0xc5984d):blossom?(k%2?0xffbcba:0xf18c91):conifer?(k%2?0x325543:0x59704a):leafColors[Math.floor(rng()*leafColors.length)];
+      // Room for the halted camels beside the road.
+      if(x>herd.x-5&&x<herd.x+herd.length+2&&abs(z-herd.z-1)<4)continue;
       if(h<1.2)shadows.push([x,h+.048,z,1.49*height,1,1.14*height]);
       for(let m=0;m<3;m++)list.push([x,h-.24,z,height*.84,height,1,c,a+PI*m/3,m===1?.22:-.18]);
     }
@@ -727,7 +731,9 @@ export function landscape(mats,small){
     root.add(flag,pole);scene.add(root);
     return {flag,root};
   });
+  const silk=silkRoad(scene,floor,mats);
   return {scene,floor,update(p,camera,time,t){
+    silk(t,p,time);
     for(const m of chunks){
       const sphere=m.isInstancedMesh?m.boundingSphere:m.geometry.boundingSphere;
       m.visible=Math.hypot(camera.position.x-m.position.x-sphere.center.x,camera.position.z-m.position.z-sphere.center.z)<(m.userData.ridge?75:135)+sphere.radius;

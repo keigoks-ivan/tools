@@ -39,8 +39,10 @@ export function display($){
     for(const q of a.bells||[])dot(q,'#'+q.color.toString(16),q.sign===a.sequence[0]?21:16,q.sign);
     for(const e of a.guises||[])dot(point(e),'#a9f0ff',15,'影');
     for(const q of a.echoes||[])dot(q,q.sign==='東'?'#ffc15c':'#74e8ff',17,q.sign);
-    for(const e of a.wards||[])dot(point(e),'#ffe276',16,'印');
+    for(const e of a.wards||[])dot(point(e),'#ffe276',16,e.mark||'印');
+    for(const s of a.lost||[])if(s.state!=='home')dot(s,s.state==='follow'?'#bff5df':'#a9f0ff',14,'兵');
     if(a.relic)dot(a.relic,'#ffe8bb',13,'月');
+    if(a.cart)dot(a.cart,'#78ffe2',17,'車');
     if(a.mission){
       for(const m of [a.mission,a.alternate])if(m)dot(m.captain?point(m.captain):m,m.color===0xffbd57?'#ffbd57':'#78ffe2',17,m.mark||({opening:'敵',hunt:'斬',hold:'守',break:'破',escort:'駝'})[m.kind]);
     }else if(!a.road&&!a.area.rush&&!a.started&&a.posts.every(f=>f.taken))dot(a.throne,'#ef84ff',16,'王');
@@ -84,7 +86,7 @@ export function display($){
         el.classList.toggle('alert',!!post.alert);
       });
       set('task',a.done?'城門守住了':a.nextWave?'下一波　'+Math.ceil(a.nextWave-a.time)+' 秒':'第 '+a.waveIndex+' / '+a.waveCount+' 波　妖兵 '+a.enemies.length);
-    }else if(a.road)set('task','伏擊 '+a.round+' / '+a.rounds+'　餘 '+a.enemies.length);
+    }else if(a.road)set('task',a.cart?.safe?(a.done?'商隊得救':'絹車已保住　討伐'+a.area.boss):a.cart?'絹車 '+a.cart.progress+'%　第 '+a.round+' / 3 批　餘 '+a.enemies.length:'伏擊 '+a.round+' / '+a.rounds+'　餘 '+a.enemies.length);
     else if(a.mission)set('task',assignment(a));
     else if(a.command)set('task',a.command);
     else if(a.area.capital)set('task',a.done?'東都已復':a.wards.length?'先破掌印使 × '+a.wards.length:a.boss?'斷籍侯　第 '+(a.phase+1)+' 勢':'前往端門');

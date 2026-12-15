@@ -36,8 +36,8 @@ function play(c,save){
       }
     }
   }else{
-    assert.equal(a.enemies.length,{market:6,pingkang:7}[c.id]||0);
-    if(c.id==='market'||c.id==='pingkang'){
+    assert.equal(a.enemies.length,{market:6,pingkang:7,qujiang:8}[c.id]||0);
+    if(['market','pingkang','qujiang'].includes(c.id)){
       clearWave(a);
       assert.ok(a.chooseRoute('hold'));
     }
@@ -51,7 +51,8 @@ function play(c,save){
     assert.ok(!a.boss&&a.mission);
     for(let tick=0;a.mission&&tick<2400;tick++){
       const m=a.mission;
-      if(!m.active)travel(a,m);
+      if(a.lost?.length){a.hero.invulnerable=9;travel(a,a.lost.find(s=>s.state==='wait')||m)}
+      else if(!m.active)travel(a,m);
       for(const e of a.enemies)a._damageEnemy(e,2000,'special');
       a.step(.1,{});
     }
@@ -158,17 +159,12 @@ test('the free hunt secret cannot interrupt the story or be consumed by it',()=>
   assert.ok(free.secret);
 });
 
-test('story events activate the reserve and qujiang tides',()=>{
+test('the first avenue flag brings out the reserve',()=>{
   const road=startChapter(chapters[1],open,readSave());
   travel(road,road.posts[0]);
   assert.equal(road.posts[1].active,false);
   clearWave(road);
   assert.ok(road.posts[1].active&&road.enemies.length);
-  const lake=startChapter(chapters[3],open,readSave());
-  travel(lake,lake.posts[0]);
-  lake.time+=1.65;
-  lake.step(.016,{});
-  assert.equal(lake.hazards.length,1);
 });
 
 test('siege orders affect new waves, with no repeat repairs during a pause',()=>{
@@ -330,10 +326,10 @@ function courtyard(kind){
   if(kind)assert.ok(a.chooseRoute(kind));
   return a;
 }
-function reopen(a){
+function reopen(a,c=chapters[2]){
   checkpoint(a);
   const save=readSave({getItem:()=>JSON.stringify(a.save)});
-  const b=startChapter(chapters[2],open,save,true);
+  const b=startChapter(c,open,save,true);
   restore(b,save.checkpoint);
   return b;
 }
@@ -462,11 +458,122 @@ test('pingkang checkpoints from the four-order version resume without losing gro
   for(const bad of [0,8,2.5,'4'])assert.equal(load(bad),undefined);
 });
 
-test('the first Pingkang victory pays its lead once',()=>{
-  const save=readSave();save.story=2;
-  const won=()=>{const a=startChapter(chapters[2],open,save,true);a.done=true;a.state='won';completeChapter(a);return a.earned};
-  assert.equal(won(),480);
-  assert.equal(save.xp.amber,480);
-  assert.equal(won(),0);
-  assert.equal(save.xp.amber,480);
+test('a redesigned chapter pays its lead once, on the first victory',()=>{
+  for(const [index,hero,prize] of [[2,'amber',480],[3,'jade',290]]){
+    const save=readSave();save.story=index;
+    const won=()=>{const a=startChapter(chapters[index],open,save,true);a.done=true;a.state='won';completeChapter(a);return a.earned};
+    assert.equal(won(),prize);
+    assert.equal(won(),0);
+    assert.equal(save.xp[hero],prize);
+  }
+});
+
+function lakeside(kind){
+  const save=readSave();save.story=3;
+  const a=startChapter(chapters[3],open,save,true);
+  travel(a,a.mission);
+  assert.ok(a.choosing);
+  if(kind)assert.ok(a.chooseRoute(kind));
+  return a;
+}
+
+test('four callers fill one roll, slow down as they fall and leave the dragon alone',()=>{
+  let a=reopen(lakeside(),chapters[3]);
+  assert.ok(a.choosing);
+  a.chooseRoute('hunt');
+  assert.equal(a.wards.length,4);
+  const rate=()=>{
+    const from=a.mission.names;
+    a.hero.invulnerable=99;
+    for(let i=0;i<200;i++)a.step(.05,{});
+    return a.mission.names-from;
+  };
+  rate();
+  const four=rate();
+  a._damageEnemy(a.wards[0],2000,'special');a._damageEnemy(a.wards[1],2000,'special');
+  a.step(.016,{});
+  assert.equal(a.mission.progress,2);
+  assert.equal(rate(),four/2);
+  assert.ok(a.wards.includes(a.mission.captain));
+  for(const e of a.wards)a._damageEnemy(e,2000,'special');
+  a.step(.016,{});
+  a=reopen(a,chapters[3]);
+  assert.equal(a.orderIndex,2);
+  travel(a,a.throne);
+  assert.deepEqual(a.enemies,[a.boss]);
+  a.boss.hp=a.boss.maxHp*.4;a.boss.cast=0;a.hero.invulnerable=9;
+  a.step(.016,{});
+  assert.ok(a.boss.rage);
+  assert.equal(a.enemies.length,1);
+  clearWave(a);completeChapter(a);
+  assert.equal(a.save.story,4);
+  assert.match(debrief(a),/名冊是空白的/);
+});
+
+test('an ignored roll call loses the battle',()=>{
+  const a=lakeside('hunt');
+  a.hero.hp=a.hero.maxHp=1e6;
+  for(let i=0;i<4000&&a.state==='play';i++)a.step(.05,{});
+  assert.equal(a.mission.names,100);
+  assert.equal(a.state,'dead');
+  assert.equal(a.save.story,3);
+  assert.match(debrief(a),/名冊點滿了/);
+});
+
+test('the tide returns only the soldiers it touches, and the rescued turn it on the dragon',()=>{
+  let a=lakeside('hold');
+  const calm=()=>{a.enemies.length=0;a.nextPack=1e9;a.hero.invulnerable=9};
+  const [one,two]=a.lost;
+  calm();travel(a,one);
+  assert.equal(one.state,'follow');
+  const land=()=>{a.tide.landed=false;a.tide.start=a.time-2.34;calm();a.step(.05,{})};
+  land();
+  assert.equal(one.state,'wait');
+  assert.deepEqual([one.x,one.z],[one.origin.x,one.origin.z]);
+  a.tide.level=0;a.tide.start=a.time+99;
+  calm();travel(a,one);
+  travel(a,{x:one.x,z:one.z+12});
+  for(let i=0;i<120;i++){calm();travel(a,{x:one.origin.x,z:one.origin.z+6+i*.1})}
+  assert.ok(!a.wet(one));
+  land();
+  assert.equal(one.state,'follow');
+  assert.equal(two.state,'wait');
+  a.hero.invulnerable=0;a.hero.hp=50;
+  travel(a,two);a.hero.invulnerable=0;
+  a.tide.landed=false;a.tide.start=a.time-2.34;a.step(.05,{});
+  assert.equal(a.hero.hp,41);
+  a=reopen(a,chapters[3]);
+  assert.deepEqual([a.orderIndex,a.support,a.lost.length],[1,'hold',5]);
+  for(const s of a.lost){
+    a.tide.level=0;a.tide.start=a.time+99;
+    calm();travel(a,s);
+    for(let i=0;i<900&&s.state!=='home';i++){calm();travel(a,a.mission||a.throne)}
+  }
+  assert.equal(a.orderIndex,2);
+  a=reopen(a,chapters[3]);
+  travel(a,a.throne);
+  const hit=(at,hp)=>{
+    const q={x:(a.boss.x-640)/60,z:(a.boss.y-500)/60};
+    a.boss.cast=1e9;a.hero.invulnerable=9;
+    a.hazards=[{x:q.x+at,z:q.z,radius:4.2,until:a.time,owner:a.boss}];
+    const before=a.boss.hp;a.step(.016,{});
+    assert.equal(before-a.boss.hp,hp);
+  };
+  hit(20,0);hit(1,16);
+  assert.ok(a.boss.staggerUntil>a.time+1.5);
+  a.boss.hp=5;hit(1,4);
+  clearWave(a);completeChapter(a);
+  assert.equal(a.save.story,4);
+  assert.match(debrief(a),/第三條巷子/);
+});
+
+test('qujiang checkpoints from the four-order version resume without losing ground',()=>{
+  for(const support of ['hold','hunt'])for(let index=0;index<=4;index++){
+    const save=readSave({getItem:()=>JSON.stringify({story:3,checkpoint:{id:'qujiang',flags:[true,true],index,support:index?support:null}})});
+    const a=startChapter(chapters[3],open,save,true);
+    restore(a,save.checkpoint);
+    assert.equal(a.orderIndex,Math.min(index,2));
+    if(index>=2){travel(a,a.throne);assert.ok(a.boss)}
+    else assert.ok(a.mission);
+  }
 });

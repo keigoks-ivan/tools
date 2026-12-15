@@ -1,10 +1,11 @@
 import { commander, readiness, requiredHero } from './deployment.js';
 import { chronicle } from './chronicle.js';
 import { profile, stats, costs, required } from './growth.js';
-import { cities, relocate, peace, openingTrip } from './journey.js';
+import { cities, relocate, peace, openingTrip, withdraw } from './journey.js';
 import { travelScreen, bindAtlas, encounterScreen } from './travel-screen.js';
 import { record, loadRecord, records, checkpoint, hasProgress, resumeProfile } from './records.js';
 import { Ambush, roadside } from './ambush.js';
+import { taleScreen, taleReport, rescue, passBy, reunite } from './tale.js';
 import { Liangzhou, liang, caravan } from './liangzhou.js';
 import { Taiyuan, jin, muster } from './taiyuan.js';
 import { Luoyang, capital, mandate } from './luoyang.js';
@@ -328,7 +329,7 @@ $('field').addEventListener('wheel',e=>{
 function close(){
   if(mode!=='menu')return;
   if(inWorld&&$('menu').dataset.screen==='encounter'){
-    save.trip.pending=null;save.trip.field=false;
+    withdraw(save.trip);
     persist();
   }
   const layer=$('content').querySelector('.sheet:not([hidden])');
@@ -391,7 +392,7 @@ function menu(tab,index=0,full=false){
   $('close').hidden=tab==='dead'||tab==='clear'&&a?.state==='won';
   $('eyebrow').textContent='鎮守 '+save.cleared.length+' / 6　月印 '+save.relics.length+' / 6　擊破 '+save.kills;
   const tabs=$('tabs');
-  tabs.hidden=!(a||inWorld)||['briefing','clear','dead','encounter','journey'].includes(tab);
+  tabs.hidden=!(a||inWorld)||['briefing','clear','dead','encounter','journey','tale'].includes(tab);
   const current=({places:'atlas',help:'system',records:'system',sound:'system',city:'volumes',garrison:'volumes',east:'volumes',hexi:'volumes',north:'volumes',station:'volumes'})[tab]||tab;
   tabs.innerHTML=Object.entries(sections).map(([id,name])=>'<button data-tab="'+(id==='atlas'&&a?'places':id)+'" aria-pressed="'+(id===current)+'"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+emblems[id]+'"/></svg>'+name+'</button>').join('');
   const content=$('content');
@@ -407,6 +408,9 @@ function menu(tab,index=0,full=false){
   }else if(tab==='encounter'){
     heading.textContent='驛路遇妖';
     content.innerHTML=encounterScreen(save.trip);
+  }else if(tab==='tale'){
+    heading.textContent=save.trip.silk.step===2?'襄陽再會':'商隊遇襲';
+    content.innerHTML=taleScreen(save.trip);
   }else if(tab==='city'){
     heading.textContent='長安卷　／　萬影歸城';
     const next=chapters[Math.min(save.story,chapters.length-1)];
@@ -424,6 +428,7 @@ function menu(tab,index=0,full=false){
       '<button class="defense" data-travel="thousand"><b>千人斬</b><span>擊破一千'+
       (save.rushTime?'　最快 '+elapsed(save.rushTime):'')+'　↗</span></button>';
   }else if(tab==='station'){
+    if(save.trip.city==='xiangyang'&&save.trip.silk.step===2)return menu('tale');
     heading.textContent=cities[save.trip.city][0]+'驛';
     content.innerHTML='<p>已登記驛站，可由輿圖快速返回。此地太平 '+peace(save.trip,save.trip.city)+'%。平定周邊驛路上的妖軍可提高太平值。</p><p class="note">本城主線籌備中，現可自由行旅與討伐。</p><div class="choices">'+button('繼續行旅','close')+button('展開輿圖','atlas')+button('天下紀事','volumes')+'</div>';
   }else if(tab==='volumes'){
@@ -493,7 +498,7 @@ function menu(tab,index=0,full=false){
       '<div class="choices"><button data-link="follow" aria-pressed="'+save.follow+'">自動跟隨　'+(save.follow?'開':'關')+'</button><button data-link="wide" aria-pressed="'+save.wide+'">開闊視野　'+(save.wide?'開':'關')+'</button></div>';
   }else if(tab==='help'){
     heading.textContent='鎮妖要訣';
-    const tips=a?.area===liang?'西救藥隊獲得回血，東救絹隊增加攻擊。兩隊都要救，先救的先過渠。靠近青圈隨隊移動，金印妖將會攔路。駝王封聲時照雷達上的日月星順序跑進旗陣。':a?.area===jin?'循青圈完成三營軍令。首戰先守戰鼓可恢復生命，先截斥候增加攻擊。都尉借名時，查看雷達的東、西旗，進入喊「石頭」的一側破咒。':a?.road?a.area.tale:a?.area.capital?'依雷達軍令收復天街、渡過洛水。金圈標出妖將，青圈內可守陣。每道軍令完成後自動存檔。':a?.chapter?.id==='zhuque'?'破兩陣後戰鬥暫停。追將時按 R 騎馬，提前擊中焚冊使可阻止增援，再取火印破甲。救援時擊敗兩輛車旁的縛魂校尉，守軍會壓制火陣。見到火紋就離開。':a?.chapter?.id==='pingkang'?'進院後戰鬥會暫停。辨影時看腳下，打中有影子的琴師才會現出真身，打錯會引來狐妖。抱琴時每挨一擊，琴就落地並斷一弦，走近可以拾回，七弦全斷即敗。剩下的弦會在狐君戰派上用場。':a?.chapter?.id==='market'?'突圍時戰場會暫停，點選軍令或用方向鍵選擇、Enter 確認。護車守三波可獲金吾衛助戰。追擊時命中奪冊使能截停他，擊敗他可封住市鬼錢雨。':a?.chapter&&!a.area.defense?'破兩旗後，按小地圖上的「守」或「斬」方向進入青圈。先守陣每八秒回復 8 生命，先斬將增加 15 攻擊。軍令全成後再取王旗。':a?.area.rush?'迎擊九百九十九名妖兵，再擊敗萬軍妖帥。每三斬回復 1 點體力。百人斬、五百人斬各回復 40 點體力與全部靈力。換將不會中斷計數。只在百斬、五百斬與千斬時給當前武將經驗。':a?.area.defense?'攔下'+a.waveCount+'波妖潮，守住丹鳳門。三門共用耐久，紅色門號代表敵軍逼近。按 Q 或點「轉向急援」轉向威脅，騎馬可快速換路。每波結束恢復 25 點體力與全部靈力。':'可先遊覽。靠近旗陣、出招或鎖定會引出妖兵。擊破兩旗守軍，再靠近王旗迎戰妖王。金色月印能恢復體力。紅圈亮起時，跳躍或閃避。';
+    const tips=a?.area===liang?'西救藥隊獲得回血，東救絹隊增加攻擊。兩隊都要救，先救的先過渠。靠近青圈隨隊移動，金印妖將會攔路。駝王封聲時照雷達上的日月星順序跑進旗陣。':a?.area===jin?'循青圈完成三營軍令。首戰先守戰鼓可恢復生命，先截斥候增加攻擊。都尉借名時，查看雷達的東、西旗，進入喊「石頭」的一側破咒。':a?.road?a.area.tale:a?.area.capital?'依雷達軍令收復天街、渡過洛水。金圈標出妖將，青圈內可守陣。每道軍令完成後自動存檔。':a?.chapter?.id==='zhuque'?'破兩陣後戰鬥暫停。追將時按 R 騎馬，提前擊中焚冊使可阻止增援，再取火印破甲。救援時擊敗兩輛車旁的縛魂校尉，守軍會壓制火陣。見到火紋就離開。':a?.chapter?.id==='qujiang'?'往東走，戰鬥會暫停。截斷點名時，四名點名使一起喊，停掉一個就慢一些，點滿即敗，可按 R 騎馬趕路。帶人時走近水邊的軍士，他們會排在身後。水線變紅就往岸上退，碰到潮水的人會回到水邊。':a?.chapter?.id==='pingkang'?'進院後戰鬥會暫停。辨影時看腳下，打中有影子的琴師才會現出真身，打錯會引來狐妖。抱琴時每挨一擊，琴就落地並斷一弦，走近可以拾回，七弦全斷即敗。剩下的弦會在狐君戰派上用場。':a?.chapter?.id==='market'?'突圍時戰場會暫停，點選軍令或用方向鍵選擇、Enter 確認。護車守三波可獲金吾衛助戰。追擊時命中奪冊使能截停他，擊敗他可封住市鬼錢雨。':a?.chapter&&!a.area.defense?'破兩旗後，按小地圖上的「守」或「斬」方向進入青圈。先守陣每八秒回復 8 生命，先斬將增加 15 攻擊。軍令全成後再取王旗。':a?.area.rush?'迎擊九百九十九名妖兵，再擊敗萬軍妖帥。每三斬回復 1 點體力。百人斬、五百人斬各回復 40 點體力與全部靈力。換將不會中斷計數。只在百斬、五百斬與千斬時給當前武將經驗。':a?.area.defense?'攔下'+a.waveCount+'波妖潮，守住丹鳳門。三門共用耐久，紅色門號代表敵軍逼近。按 Q 或點「轉向急援」轉向威脅，騎馬可快速換路。每波結束恢復 25 點體力與全部靈力。':'可先遊覽。靠近旗陣、出招或鎖定會引出妖兵。擊破兩旗守軍，再靠近王旗迎戰妖王。金色月印能恢復體力。紅圈亮起時，跳躍或閃避。';
     content.innerHTML='<p>'+tips+'</p><p>妖將與妖王會反制連續普攻。看見金圈，按 K 重擊破招回復 12 點靈力，或按 Shift 閃出紅圈。手機點「重」或「閃」。</p><p>WASD 移動，拖曳畫面或方向鍵轉動視角。Tab 鎖定或解除，E 換敵，C 解除鎖定並回正，V 切換自動跟隨，H 切換遠近視野。按住 J 連擊，中途接 K 變招，L 施放絕技。Shift 閃避後接 J 反擊。<br>R 上下馬。空白鍵跳躍，空中按 K 俯衝，在西市面向屋簷跳躍能攀上鋪頂。手機用左側搖桿，右手滑動畫面轉向。</p><p class="note">架空唐代奇譚　人物與妖變為虛構。進度只存於此瀏覽器。</p><div class="choices">'+button('繼續','close')+(a?.chapter?'<button data-brief="'+a.chapter.index+'">軍情簡介</button>':'')+'</div>';
   }else if(a?.area===liang){
     heading.textContent=a.done?'一鈴西去':'商道未通';
@@ -505,8 +510,8 @@ function menu(tab,index=0,full=false){
       (a.done?'':button('再戰','retry'))+button('回封面','home')+'</div>';
   }else if(a?.road||a?.area.capital){
     const east=a.area.capital;
-    heading.textContent=a.done?(east?'洛水重明':a.field?'驛路重開':'抵達'+cities[save.trip.city][0]):'整軍再戰';
-    content.innerHTML='<p>'+(east?(a.done?'斷籍侯倒下，糧簿上浮出一行小字。「太原，生兵三百，歸營無一。」名冊最末，阿七親手按下的指印還沒有乾。':'已完成的軍令會保留，可從上一段繼續。'):a.done?a.area.boss+'已除，商隊重新上路。'+(a.blessing?'地方太平，百姓相謝。額外經驗 +'+a.blessing+'。':''):'伏兵尚在，已得經驗保留。')+'</p><div class="choices">'+
+    heading.textContent=a.done?(east?'洛水重明':a.tale==='raid'?'商隊得救':a.tale==='den'?'絹貨追回':a.field?'驛路重開':'抵達'+cities[save.trip.city][0]):'整軍再戰';
+    content.innerHTML='<p>'+(east?(a.done?'斷籍侯倒下，糧簿上浮出一行小字。「太原，生兵三百，歸營無一。」名冊最末，阿七親手按下的指印還沒有乾。':'已完成的軍令會保留，可從上一段繼續。'):a.done?(taleReport(a)||a.area.boss+'已除，商隊重新上路。')+(a.blessing?'地方太平，百姓相謝。額外經驗 +'+a.blessing+'。':''):a.cart&&!a.cart.progress?'絹車被搬空了。站在車旁，先打靠近的妖兵。':'伏兵尚在，已得經驗保留。')+'</p><div class="choices">'+
       (a.done?'':button('再戰','retry'))+(save.trip.city==='luoyang'&&!east&&a.done&&!a.field?button('東都大戰','east'):'')+button('回封面','home')+'</div>';
   }else if(a?.chapter){
     audio.playMusic(a.done?'victory':'defeat');
@@ -580,8 +585,16 @@ $('content').onclick=e=>{
   }
   if(trip!==undefined){
     if(trip==='fight')return enter('ambush');
-    save.trip.pending=null;save.trip.field=false;
+    withdraw(save.trip);
     persist();intro();audio.ui();return menu('journey');
+  }
+  if(b.dataset.tale){
+    const t=save.trip,key=b.dataset.tale;
+    audio.ui();
+    if(key==='help')return rescue(t,t.pos)?enter('ambush'):menu('journey');
+    if(key==='skip')passBy(t);
+    if(key==='thanks')reunite(save);
+    persist();return menu('journey');
   }
   if(write){
     if(loadRecord(storage,write)&&!confirm('覆寫卷 '+write+' 的舊存檔？'))return;
@@ -607,7 +620,7 @@ $('content').onclick=e=>{
     return enter(c.id,chapters.find(ch=>ch.id===c.id),c);
   }
   if(link==='retreat'){
-    if(a.road){save.trip.pending=null;save.trip.field=false}
+    if(a.road){withdraw(save.trip)}
     persist();
     leaveBattle();return menu('journey');
   }
@@ -636,7 +649,7 @@ $('content').onclick=e=>{
   if(travel){
     if(a?.state==='play'){
       if(!confirm('切換戰場將結束目前戰鬥，保留成長與主線檢查點。確定離開？'))return;
-      if(a.road){save.trip.pending=null;save.trip.field=false}
+      if(a.road){withdraw(save.trip)}
       persist();
     }
     return enter(travel);
@@ -732,7 +745,7 @@ async function enter(id,chapter=null,resume=null){
     draw(0);
     $('hud').hidden=false;$('cover').hidden=true;$('wait').hidden=true;
     audio.preload('victory');audio.preload('defeat');
-    toast(chapter?.id==='zhuque'&&a.orderIndex?(a.mission?.hint||'迎戰朱鬣鎮獸'):chapter?.id==='market'?(a.orderIndex===2?'往北迎戰百相市鬼':a.mission.hint):chapter?.id==='pingkang'?(a.mission?.hint||'迎戰九尾狐君'):region.rush?'千軍壓境　斬將破陣':region.defense?'丹鳳門　守住'+a.waveCount+'波妖潮':region===liang&&a.orderIndex?'涼州續戰　'+(a.mission?.label||liang.boss):region.incident,3);
+    toast(chapter?.id==='zhuque'&&a.orderIndex?(a.mission?.hint||'迎戰朱鬣鎮獸'):chapter?.id==='market'?(a.orderIndex===2?'往北迎戰百相市鬼':a.mission.hint):chapter?.id==='pingkang'?(a.mission?.hint||'迎戰九尾狐君'):chapter?.id==='qujiang'?(a.mission?.hint||'迎戰曲江龍女'):region.rush?'千軍壓境　斬將破陣':region.defense?'丹鳳門　守住'+a.waveCount+'波妖潮':region===liang&&a.orderIndex?'涼州續戰　'+(a.mission?.label||liang.boss):region.incident,3);
     mode='play';last=performance.now();
     if(a.choosing)askOrder();
   }catch(err){
@@ -808,14 +821,20 @@ const avenueLines=['朱雀大街急報　／　戰鬥暫停','烈火焚書','「
 const courtLines=['平康坊急報　／　戰鬥暫停','曲中有人','「院裡有好幾個阿七在彈琴！狐妖要來砸那張琴了！」',
   '辨影尋狐','看腳下，找出有影子的真身','斷影　狐君不再暴走',
   '抱琴正音','抱琴走三處弦位，別讓琴落地','定影　琴聲定住狐君'];
+const lakeLines=['曲江急報　／　戰鬥暫停','水底有人','「水底的人都在搖頭！岸上還有人在喊他們的名字！」',
+  '截斷點名','擊敗四名點名使，別讓名冊點滿','孤軍　龍女沒有援兵',
+  '帶人回岸','領五名軍士上岸，避開漲潮','回潮　暗潮會困住龍女'];
 const orderIcons=[...orders.querySelectorAll('svg')];
+const lakeIcons=['<path d="M14 26v12h10l18 12V14L24 26zM24 26v12M49 24q6 8 0 16m6-22q11 14 0 28M17 38l3 14h7l-3-12"/>',
+  '<circle cx="17" cy="16" r="5"/><circle cx="34" cy="20" r="5"/><circle cx="50" cy="25" r="5"/><path d="M10 40l2-15q5-5 10 0l2 15M28 42l1-13q5-5 10 0l1 13M45 43l1-9q4-4 8 0l1 9M4 52q7-7 14 0t14 0 14 0 14 0"/>'];
 const roadIcons=orderIcons.map(el=>el.innerHTML);
 const courtIcons=['<path d="M24 12a8 8 0 1 1 16 0a8 8 0 1 1-16 0M17 45l4-19q11-8 22 0l4 19M26 44V30m12 14V30"/><ellipse cx="32" cy="52" rx="23" ry="6" fill="currentColor"/>',
   '<path d="M7 41L50 9q8 0 7 8L14 50q-8 0-7-9zM12 41L52 12m-38 32L54 15M16 47L56 18M22 30l7 10m5-19l7 10"/>'];
 function askOrder(){
-  const court=a.chapter.id==='pingkang';
-  const lines=court?courtLines:a.chapter.id==='zhuque'?avenueLines:marketLines;
-  orderIcons.forEach((el,i)=>el.innerHTML=(court?courtIcons:roadIcons)[i]);
+  const id=a.chapter.id;
+  const lines={pingkang:courtLines,qujiang:lakeLines,zhuque:avenueLines}[id]||marketLines;
+  const icons={pingkang:courtIcons,qujiang:lakeIcons}[id]||roadIcons;
+  orderIcons.forEach((el,i)=>el.innerHTML=icons[i]);
   orderLines.forEach((el,i)=>el.textContent=lines[i]);
   mode='decision';
   keys.reset();

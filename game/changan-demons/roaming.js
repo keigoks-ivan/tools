@@ -2,6 +2,7 @@ import * as T from 'three';
 import { roads, cities, peace } from './journey.js';
 import { profile, grant } from './growth.js';
 import { sites, guide, cordon, camps, forts, tracks, dist, relief, start, step, nearby, discover, challenge, gate } from './land.js';
+import { silkSite } from './tale.js';
 import { landscape } from './landscape.js';
 import { chapters } from './campaign.js';
 
@@ -17,12 +18,15 @@ export function overworld($,save,mats,team,renderer,small,hooks){
     time:0,enemies:[],allies:[],projectiles:[]};
   const v=new T.Vector3(),focus=new T.Vector3();
   const radar=$('compass').getContext('2d');
-  const pins=sites.map(site=>{
+  // The story pin comes first so that it keeps its place when labels crowd.
+  const news={type:'tale',x:0,z:0,name:''};
+  const pins=[news,...sites].map(site=>{
     const el=document.createElement('span');
     el.className=site.type;
     $('pins').append(el);
     return {el,site};
   });
+  let seen=false;
   let p,yaw=0,tilt=.46,zoom=22,notice=0,sinceSave=0,changed=false,walking=false;
   function label(text){
     caption($('trail-news'),text);notice=party.time+3.4;
@@ -56,13 +60,19 @@ export function overworld($,save,mats,team,renderer,small,hooks){
     if(t.seal==='approach')label('序　驛路無人　／　循車轍前往長安');
     draw();
   }
+  // Only the raided convoy is a place of its own. Later steps use a camp and a gate.
+  function here(){
+    const s=silkSite(t);
+    return s&&!t.silk.step&&dist(s,p)<5?s:nearby(p);
+  }
   function use(){
-    const site=nearby(p);
+    const site=here();
     if(!site){
       if(t.target)aim(guide(p,gate(t.target)).via);
       else hooks.menu('atlas');
       return;
     }
+    if(site.type==='tale')return hooks.menu('tale');
     if(site.type==='garrison')return hooks.menu('garrison');
     if(site.type==='town'){
       if(site.id==='changan')return hooks.menu(save.story===0&&t.seal&&!save.checkpoint?'briefing':'city');
@@ -121,6 +131,10 @@ export function overworld($,save,mats,team,renderer,small,hooks){
     sinceSave+=dt;
     if(changed&&(!moving||sinceSave>2)){sinceSave=0;changed=false;hooks.persist()}
     party.time+=dt;
+    if(!seen&&!t.seal&&!t.silk.step&&dist(silkSite(t),p)<32){
+      seen=true;
+      if(party.time>=notice)label('前方有煙　絹匹散了一路');
+    }
     updatePosition();
     team.update(party,dt);
     draw();
@@ -150,29 +164,30 @@ export function overworld($,save,mats,team,renderer,small,hooks){
     display();
   }
   function display(){
-    const near=nearby(p),goal=t.target&&gate(t.target);
+    const near=here(),goal=t.target&&gate(t.target);
     const arrow=q=>directions[(Math.round((atan2(q.x-p.x,p.z-q.z)-yaw)*4/PI)%8+8)%8];
     caption($('province'),t.seal==='approach'?'京畿　／　驛路無人':cities[t.city][0]+'　太平 '+peace(t,t.city)+'%');
     const nav=guide(p,goal);
     caption($('bearing'),goal?arrow(nav.via)+'　'+goal.name+'　'+Math.ceil(nav.remaining)+' 步':t.city==='changan'&&save.story<chapters.length?'第'+chapters[save.story].number+'戰　'+chapters[save.story].title:'探訪八方　'+t.visited.length+' / 8');
-    caption($('interact'),!near?goal?'轉向'+goal.name:'展開輿圖':near.type==='town'||near.type==='garrison'?'進入'+near.name:
+    caption($('interact'),near?.type==='tale'?'查看商隊':!near?goal?'轉向'+goal.name:'展開輿圖':near.type==='town'||near.type==='garrison'?'進入'+near.name:
       near.type==='camp'?(t.won[near.i]?'再戰':'討伐')+near.name+'　Lv.'+roads[near.i][4]:
       (t.shrines.includes(near.i)?'重讀':'探訪')+near.name);
     $('trail-news').hidden=party.time>=notice;
-    const occupied=[];
+    const occupied=[],tale=silkSite(t);
+    Object.assign(news,tale||{x:1e6,z:1e6});
     for(const {el,site:s} of pins){
-      const city=s.type==='town',camp=s.type==='camp',d=dist(s,p);
+      const city=s.type==='town',camp=s.type==='camp',story=s===news,d=dist(s,p);
       const loc=city?forts.find(c=>c.id===s.id):s;
-      v.set(loc.x,city?7.1:camp?4.35:s.type==='garrison'?3.7:7.5,loc.z).project(camera);
+      v.set(loc.x,city?7.1:story?5.4:camp?4.35:s.type==='garrison'?3.7:7.5,loc.z).project(camera);
       const x=(v.x+1)*innerWidth/2,y=(1-v.y)*innerHeight/2;
-      el.hidden=!!t.seal&&city&&s.id!=='changan'||d>(city?108:camp?48:23)||v.z>=1||v.z<=-1||x<45||x>innerWidth-45||y<(innerWidth<580?155:88)||y>innerHeight-65||y<162&&(x<225||x>innerWidth-175)||
+      el.hidden=!!t.seal&&city&&s.id!=='changan'||d>(city?108:story?70:camp?48:23)||v.z>=1||v.z<=-1||x<45||x>innerWidth-45||y<(innerWidth<580?155:88)||y>innerHeight-65||y<162&&(x<225||x>innerWidth-175)||
         occupied.some(a=>Math.abs(a.x-x)<100&&Math.abs(a.y-y)<34);
       if(el.hidden)continue;
       occupied.push({x,y});
       el.style.transform='translate(-50%,-100%) translate('+Math.round(x)+'px,'+Math.round(y)+'px)';
-      const safe=camp?t.won[s.i]:city?t.visited.includes(s.id):t.shrines.includes(s.i);
+      const safe=!story&&(camp?t.won[s.i]:city?t.visited.includes(s.id):t.shrines.includes(s.i));
       el.classList.toggle('safe',!!safe);
-      caption(el,(s===goal?'◆ ':camp&&!safe?'⚑ ':safe?'◇ ':'')+s.name);
+      caption(el,(story?'急　':s===goal?'◆ ':camp&&!safe?'⚑ ':safe?'◇ ':'')+s.name);
     }
     const c=radar;
     c.clearRect(0,0,240,240);c.save();c.translate(120,120);c.rotate(-yaw);
@@ -183,6 +198,11 @@ export function overworld($,save,mats,team,renderer,small,hooks){
       c.lineTo((r.end.x-p.x)*scale,(r.end.z-p.z)*scale);
     }
     c.stroke();
+    if(tale){
+      const r=min(scale,101/max(dist(p,tale),.1));
+      c.fillStyle='#ffae3c';c.beginPath();
+      c.arc((tale.x-p.x)*r,(tale.z-p.z)*r,9,0,2*PI);c.fill();
+    }
     for(const s of sites){
       const d=dist(p,s);
       if(t.seal&&s.type==='town'&&s.id!=='changan')continue;

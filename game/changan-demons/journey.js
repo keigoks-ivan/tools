@@ -34,7 +34,9 @@ export function journey(raw){
   const pos=raw?.pos;
   // Only new campaigns have a cordon. Older travellers retain their routes.
   const seal=city==='changan'&&['approach','capital'].includes(raw?.seal)?raw.seal:null;
-  return {city,won,pending,field,visited,seal,pack:pending!==null&&[0,1,2].includes(raw.pack)?raw.pack:0,
+  const told=raw?.silk,step=[1,2,3].includes(told?.step)?told.step:0;
+  const silk={step,helped:step>0&&told.helped===true};
+  return {city,won,pending,field,visited,seal,silk,quest:raw?.quest===true&&field&&pending===0&&!step&&!seal,pack:pending!==null&&[0,1,2].includes(raw.pack)?raw.pack:0,
     pos:Number.isFinite(pos?.x)&&Number.isFinite(pos.z)?{x:pos.x,z:pos.z}:null,
     mounted:raw?.mounted===true,target:seal?(seal==='approach'||raw.target==='changan'?'changan':null):typeof raw?.target==='string'&&Object.hasOwn(cities,raw.target)?raw.target:null,
     shrines:Array.isArray(raw?.shrines)?[...new Set(raw.shrines.filter(n=>[0,1,2].includes(n)))]:[]};
@@ -52,10 +54,16 @@ export function depart(trip,i,random=Math.random,patrol=false){
 }
 export function arrive(trip,i){
   if(trip.pending!==i||!Number.isInteger(i)||!roads[i]||(!trip.field&&!links(trip.city).includes(i)))return;
-  trip.won[i]++;
+  if(!trip.quest)trip.won[i]++;
   if(!trip.field)visit(trip,other(trip.city,i));
   trip.pending=null;
-  trip.field=false;
+  trip.field=trip.quest=false;
+}
+
+// Turning back from an encounter leaves the road, and any story on it, as it was.
+export function withdraw(t){
+  t.pending=null;
+  t.field=t.quest=false;
 }
 
 export function visit(t,id){

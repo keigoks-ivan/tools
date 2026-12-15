@@ -28,7 +28,7 @@ export function readSave(storage){
       const flags=c.flags.map(f=>f===true);
       if(!c.index||flags.every(Boolean)&&['hunt','hold'].includes(c.support))
         checkpoint={id:c.id,index:c.index,flags,support:c.index?c.support:null};
-      if(checkpoint&&['market','zhuque','pingkang'].includes(c.id)&&!c.index&&c.choosing===true)checkpoint.choosing=true;
+      if(checkpoint&&['market','zhuque','pingkang','qujiang'].includes(c.id)&&!c.index&&c.choosing===true)checkpoint.choosing=true;
       if(checkpoint?.support==='hold'&&c.id==='pingkang'&&Number.isInteger(c.strings)&&c.strings>=1&&c.strings<=7)checkpoint.strings=c.strings;
     }
   }
