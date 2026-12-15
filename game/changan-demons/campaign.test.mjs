@@ -36,8 +36,8 @@ function play(c,save){
       }
     }
   }else{
-    assert.equal(a.enemies.length,c.id==='market'?6:0);
-    if(c.id==='market'){
+    assert.equal(a.enemies.length,{market:6,pingkang:7}[c.id]||0);
+    if(c.id==='market'||c.id==='pingkang'){
       clearWave(a);
       assert.ok(a.chooseRoute('hold'));
     }
@@ -158,15 +158,12 @@ test('the free hunt secret cannot interrupt the story or be consumed by it',()=>
   assert.ok(free.secret);
 });
 
-test('story events activate the reserve, the courtyard ambush and qujiang tides',()=>{
+test('story events activate the reserve and qujiang tides',()=>{
   const road=startChapter(chapters[1],open,readSave());
   travel(road,road.posts[0]);
   assert.equal(road.posts[1].active,false);
   clearWave(road);
   assert.ok(road.posts[1].active&&road.enemies.length);
-  const court=startChapter(chapters[2],open,readSave());
-  travel(court,court.posts[0]);
-  assert.ok(court.posts.every(f=>f.active));
   const lake=startChapter(chapters[3],open,readSave());
   travel(lake,lake.posts[0]);
   lake.time+=1.65;
@@ -323,4 +320,153 @@ test('avenue decisions pause on the second flag, retain each checkpoint and chan
     assert.equal(a.save.story,2);
     assert.match(debrief(a),kind==='hunt'?/火印一裂/:/獲救的老卒/);
   }
+});
+
+function courtyard(kind){
+  const save=readSave();save.story=2;
+  const a=startChapter(chapters[2],open,save,true);
+  travel(a,a.mission);
+  assert.ok(a.choosing);
+  if(kind)assert.ok(a.chooseRoute(kind));
+  return a;
+}
+function reopen(a){
+  checkpoint(a);
+  const save=readSave({getItem:()=>JSON.stringify(a.save)});
+  const b=startChapter(chapters[2],open,save,true);
+  restore(b,save.checkpoint);
+  return b;
+}
+function accuse(a,truth){
+  for(let i=0;i<80&&!a.guises.length;i++)a.step(.05,{});
+  a.time=a.steady;a.step(.016,{});
+  a._damageEnemy(a.guises.find(e=>e.truth===truth),20,'special');
+  a.hero.invulnerable=9;
+  a.step(.016,{});
+}
+
+test('only the apparition with a shadow reveals the fox, and a wrong guess draws an ambush',()=>{
+  let a=reopen(courtyard());
+  assert.ok(a.choosing);
+  a.chooseRoute('hunt');
+  for(const [stage,count] of [[1,3],[2,4]]){
+    assert.equal(a.orderIndex,stage);
+    for(let i=0;i<80&&!a.guises.length;i++)a.step(.05,{});
+    assert.equal(a.guises.length,count);
+    assert.equal(a.guises.filter(e=>e.truth).length,1);
+    assert.deepEqual(a.objective().mark,'辨');
+    const kills=a.kills,xp=a.earned,n=a.enemies.length;
+    accuse(a,false);
+    assert.equal(a.mission.captain,undefined);
+    assert.equal(a.enemies.length,n-count+3);
+    assert.deepEqual([a.kills,a.earned],[kills,xp]);
+    accuse(a,true);
+    assert.equal(a.mission.captain.label,'狐影使');
+    assert.equal(a.enemies.filter(e=>e.guise).length,0);
+    a._damageEnemy(a.mission.captain,2000,'special');
+    a.step(.016,{});
+    a=reopen(a);
+  }
+  assert.equal(a.orderIndex,3);
+  travel(a,a.throne);
+  a.boss.hp=a.boss.maxHp*.4;
+  a.step(.016,{});
+  assert.ok(!a.boss.rage);
+  clearWave(a);completeChapter(a);
+  assert.equal(a.save.story,3);
+  assert.match(debrief(a),/繩結打反了/);
+});
+
+test('one swing over several apparitions always favours the true one',()=>{
+  const a=courtyard('hunt');
+  for(let i=0;i<80&&!a.guises.length;i++)a.step(.05,{});
+  a.time=a.steady;a.step(.016,{});
+  const all=a.guises.slice();
+  for(const e of [...all.filter(e=>!e.truth),...all.filter(e=>e.truth),...all.filter(e=>!e.truth)])a._damageEnemy(e,9,'special');
+  a.step(.016,{});
+  assert.ok(a.mission.captain?.truth);
+});
+
+test('a dropped qin loses a string, keeps the count on reload and spends it on the boss',()=>{
+  let a=courtyard('hold');
+  assert.equal(a.qin.carried,false);
+  a.hurtHero(1);
+  assert.equal(a.strings,7);
+  travel(a,a.mission);
+  assert.equal(a.orderIndex,2);
+  for(let left=6;left>=5;left--){
+    a.enemies.length=0;a.hero.invulnerable=0;
+    a.hurtHero(1);
+    assert.equal(a.strings,left);
+    assert.equal(a.qin.carried,false);
+    a.hero.invulnerable=0;a.hurtHero(1);
+    assert.equal(a.strings,left);
+    travel(a,a.mission);
+    assert.equal(a.qin.carried,false);
+    a.time+=1;travel(a,a.mission);
+    assert.equal(a.qin.carried,true);
+  }
+  a=reopen(a);
+  assert.deepEqual([a.orderIndex,a.strings,a.qin.carried],[2,5,true]);
+  for(let i=0;i<3;i++){
+    a.enemies.length=0;
+    a.squad(a.mission,1);
+    travel(a,a.mission);
+    assert.ok(a.enemies[0].staggerUntil>a.time+2);
+  }
+  assert.equal(a.orderIndex,3);
+  a=reopen(a);
+  travel(a,a.throne);
+  for(let left=4;left>=0;left--){
+    a.boss.cast=0;a.hero.invulnerable=9;
+    a.step(.016,{});
+    assert.equal(a.notes,left);
+    assert.equal(a.hazards.length,0);
+    assert.ok(a.boss.staggerUntil>a.time+1);
+  }
+  a.boss.cast=0;a.step(.016,{});
+  assert.equal(a.hazards.length,2);
+  assert.equal(reopen(a).strings,5);
+  clearWave(a);completeChapter(a);
+  assert.equal(a.save.story,3);
+  assert.match(debrief(a),/總彈錯/);
+});
+
+test('seven dropped strings lose the battle without advancing the story',()=>{
+  const a=courtyard('hold');
+  travel(a,a.mission);
+  for(let i=0;i<7;i++){
+    a.enemies.length=0;a.hero.hp=a.hero.maxHp;a.hero.invulnerable=0;
+    a.hurtHero(1);
+    if(a.state!=='play')break;
+    a.time+=1;travel(a,a.mission);
+  }
+  assert.equal(a.strings,0);
+  assert.equal(a.state,'dead');
+  assert.equal(a.save.story,2);
+  assert.match(debrief(a),/七弦全斷/);
+});
+
+test('pingkang checkpoints from the four-order version resume without losing ground',()=>{
+  for(const support of ['hold','hunt'])for(let index=0;index<=4;index++){
+    const save=readSave({getItem:()=>JSON.stringify({story:2,checkpoint:{id:'pingkang',flags:[true,true],index,support:index?support:null}})});
+    const a=startChapter(chapters[2],open,save,true);
+    restore(a,save.checkpoint);
+    assert.equal(a.orderIndex,Math.min(index,3));
+    assert.equal(a.strings,7);
+    if(index>=3){travel(a,a.throne);assert.ok(a.boss)}
+    else assert.ok(a.mission);
+  }
+  const load=strings=>readSave({getItem:()=>JSON.stringify({story:2,checkpoint:{id:'pingkang',flags:[true,true],index:2,support:'hold',strings}})}).checkpoint.strings;
+  assert.equal(load(3),3);
+  for(const bad of [0,8,2.5,'4'])assert.equal(load(bad),undefined);
+});
+
+test('the first Pingkang victory pays its lead once',()=>{
+  const save=readSave();save.story=2;
+  const won=()=>{const a=startChapter(chapters[2],open,save,true);a.done=true;a.state='won';completeChapter(a);return a.earned};
+  assert.equal(won(),480);
+  assert.equal(save.xp.amber,480);
+  assert.equal(won(),0);
+  assert.equal(save.xp.amber,480);
 });

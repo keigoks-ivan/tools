@@ -37,11 +37,12 @@ export function display($){
     for(const e of a.enemies)dot(point(e),e.role==='boss'?'#fc85ff':'#ff6751',e.role==='boss'?14:5,e.role==='boss'?'王':'');
     for(const f of a.posts)if(!f.hidden)dot(f,f.alert?'#ff694a':f.taken?'#80f1e3':'#ffdb82',13,f.label[0]);
     for(const q of a.bells||[])dot(q,'#'+q.color.toString(16),q.sign===a.sequence[0]?21:16,q.sign);
+    for(const e of a.guises||[])dot(point(e),'#a9f0ff',15,'影');
     for(const q of a.echoes||[])dot(q,q.sign==='東'?'#ffc15c':'#74e8ff',17,q.sign);
     for(const e of a.wards||[])dot(point(e),'#ffe276',16,'印');
     if(a.relic)dot(a.relic,'#ffe8bb',13,'月');
     if(a.mission){
-      for(const m of [a.mission,a.alternate])if(m)dot(m.captain?point(m.captain):m,m.color===0xffbd57?'#ffbd57':'#78ffe2',17,({opening:'敵',hunt:'斬',hold:'守',break:'破',escort:'駝'})[m.kind]);
+      for(const m of [a.mission,a.alternate])if(m)dot(m.captain?point(m.captain):m,m.color===0xffbd57?'#ffbd57':'#78ffe2',17,m.mark||({opening:'敵',hunt:'斬',hold:'守',break:'破',escort:'駝'})[m.kind]);
     }else if(!a.road&&!a.area.rush&&!a.started&&a.posts.every(f=>f.taken))dot(a.throne,'#ef84ff',16,'王');
     c.restore();c.fillStyle='#fff5c9';c.beginPath();c.moveTo(160,145);c.lineTo(171,174);c.lineTo(160,168);c.lineTo(149,174);c.fill();
   }

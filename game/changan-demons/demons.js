@@ -227,13 +227,13 @@ export function createDemon(shared,assets,e,area){
   const type=lineage(e,area),boss=e.role==='boss';
   if(type==='lion')return guardian(assets,e,area);
   const fox=type==='fox';
-  const variant=boss&&area.id==='liangzhou'?4:boss&&area.id==='taiyuan'?2:boss&&area.id==='luoyang'?3:boss?Number(['qujiang','daming'].includes(area.id)):e.id%(fox?2:3);
+  const variant=boss&&area.id==='liangzhou'?4:boss&&area.id==='taiyuan'?2:boss&&area.id==='luoyang'?3:boss?Number(['qujiang','daming'].includes(area.id)):(e.look??e.id)%(fox?2:3);
   const mesh=costume(shared.templates[boss?'oni_boss':'oni_grunt'],fox,boss,variant);
   const shape=()=>mesh;
   // Use the quieter idle take so the high sleeves frame the face.
   const clips=new Map(shared.clips);
   clips.set('idle',clips.get('idle2'));
-  const actor=createRiggedOni(T,{...shared,clips,art:{geometry:shape,corpseGeometry:shape},material:()=>assets.material},e.role,clone,{appearance:e.id});
+  const actor=createRiggedOni(T,{...shared,clips,art:{geometry:shape,corpseGeometry:shape},material:()=>assets.material},e.role,clone,{appearance:e.look??e.id});
   if(boss)actor.onSpawn=()=>actor.update('chase',0,0,e);
   actor.root.traverse(o=>{if(o.material===shared.outline)o.visible=false});
   const model=actor.root.children[0];

@@ -150,7 +150,7 @@ body:has(#field-order[open]) #hud{visibility:hidden}
 .order-paths svg{width:3.6em;flex:none;fill:none;stroke:var(--edge);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
 .order-paths small{letter-spacing:.06em;color:#ffecd1;font-weight:400}
 .order-paths small:before{display:none}
-.order-paths strong{font:400 1.98em/1.2 Brush,serif;letter-spacing:.07em}
+.order-paths strong{font:400 1.98em/1.2 serif;letter-spacing:.07em}
 .order-paths small,.order-paths em{display:block;font-size:.83em;line-height:1.55;font-style:normal}
 .order-paths em{margin-top:.55em;color:var(--edge);font-weight:bold}
 .order-paths button:is(:hover,:focus-visible){outline:2px solid var(--edge);outline-offset:4px;filter:brightness(1.24);transform:translateY(-3px)}

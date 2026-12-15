@@ -25,6 +25,7 @@ export function checkpoint(b){
   }else{
     b.save.checkpoint={id,flags:b.posts.map(f=>f.taken),index:b.orderIndex,support:b.support||null};
     if(b.choosing)b.save.checkpoint.choosing=true;
+    if(b.strings&&b.support==='hold')b.save.checkpoint.strings=b.strings;
   }
 }
 export function resumeProfile(s){

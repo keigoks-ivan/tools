@@ -69,6 +69,36 @@ export function effects(small){
     vertexShader:'varying vec2 q;void main(){q=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}',
     fragmentShader:'varying vec2 q;void main(){gl_FragColor=vec4(.035,.018,.054,.6*pow(max(0.,1.-dot(q,q)),2.));}'}),armyLimit+1);
   contact.frustumCulled=false;root.add(contact);
+  // Pingkang's one honest clue: the true player's shadow has fox ears.
+  const shade=mesh(new T.PlaneGeometry(1.9,3.1).translate(0,1.4,0).rotateX(-Math.PI/2),
+    new T.MeshBasicMaterial({map:foxShadow(),transparent:true,opacity:.82,depthWrite:false}));
+  function foxShadow(){
+    const canvas=document.createElement('canvas');
+    canvas.width=160;canvas.height=256;
+    const c=canvas.getContext('2d');
+    c.filter='blur(2px)';c.fillStyle='#0b0612';
+    c.beginPath();c.moveTo(48,246);c.quadraticCurveTo(50,150,62,104);c.lineTo(98,104);
+    c.quadraticCurveTo(110,150,112,246);c.fill();
+    c.beginPath();c.ellipse(80,76,23,27,0,0,7);c.fill();
+    for(const d of [-1,1]){
+      c.beginPath();c.moveTo(80+d*4,56);c.lineTo(80+d*24,14);c.lineTo(80+d*25,74);c.fill();
+      c.beginPath();c.moveTo(80+d*26,232);c.quadraticCurveTo(80+d*82,190,80+d*60,116);
+      c.quadraticCurveTo(80+d*58,180,80+d*24,200);c.fill();
+    }
+    return new T.CanvasTexture(canvas);
+  }
+  // The seven-string qin of Pingkang: on its stand, on the hero's back or dropped.
+  const qin=new T.Group();root.add(qin);
+  const board=mesh(new T.BoxGeometry(.23,.06,1.18),new T.MeshStandardMaterial({color:0x5b2a1c,roughness:.36}),qin);
+  const tail=mesh(new T.BoxGeometry(.17,.062,.24),board.material,qin);tail.position.z=.66;
+  const silk=new T.MeshBasicMaterial({color:0xffe9bd});
+  const strings=Array.from({length:7},(_,i)=>{
+    const s=mesh(new T.BoxGeometry(.006,.008,1.2),silk,qin);
+    s.position.set((i-3)*.025,.037,.05);
+    return s;
+  });
+  const studs=new T.InstancedMesh(new T.CylinderGeometry(.008,.008,.01,8),silk,13);qin.add(studs);
+  for(let i=0;i<13;i++)studs.setMatrixAt(i,new T.Matrix4().makeTranslation(.1,.034,-.48+i*.08));
   const wind=breeze(root,small);
   const sparks=new T.InstancedMesh(star,flat(0xffcf76),400);
   sparks.frustumCulled=false;root.add(sparks);
@@ -140,6 +170,31 @@ export function effects(small){
       const q=point(e);
       warn(q.x,q.y,q.z,1.45,0xffcd4e);
     }
+    shade.visible=false;
+    for(const e of a.guises||[]){
+      const q=point(e);
+      if(e.truth){
+        shade.visible=true;
+        shade.position.set(q.x,q.y+.07,q.z);
+        shade.rotation.y=-1.12+.05*Math.sin(t*1.7);
+      }
+      warn(q.x,q.y,q.z,1.25,0x8fe6f5);
+    }
+    qin.visible=!!a.qin;
+    if(a.qin){
+      const left=a.mission?a.strings:a.notes??a.strings;
+      strings.forEach((s,i)=>s.visible=i<left);
+      if(a.qin.carried){
+        const back=a.hero.facing+Math.PI,q=point(a.hero);
+        qin.position.set(q.x+.2*Math.cos(back),q.y+(a.hero.height||0)+(a.mounted?1.98:1.2),q.z+.2*Math.sin(back));
+        qin.rotation.set(-1.16,Math.PI/2-a.hero.facing,0,'YXZ');
+      }else{
+        const {x,z}=a.qin,y=w.floor(x,z);
+        qin.position.set(x,y+.38+.04*Math.sin(t*3),z);
+        qin.rotation.set(.12,t*.5,0);
+        warn(x,y,z,1.1+.15*Math.sin(t*6),0xffd98c);
+      }
+    }
     if(a.mission)for(const m of [a.mission,a.alternate]){
       if(!m)continue;
       const y=w.floor(m.x,m.z);
@@ -170,6 +225,7 @@ export function effects(small){
     if(embers.visible)embers.instanceMatrix.needsUpdate=true;
     contact.count=0;
     for(const e of [a.hero,...a.enemies]){
+      if(e.guise&&!e.truth)continue;
       const x=X(e.x),z=Z(e.y);
       dummy.position.set(x,e.ground+.055,z);dummy.scale.set(.84,1,.65);
       dummy.rotation.set(0,0,0);dummy.updateMatrix();contact.setMatrixAt(contact.count++,dummy.matrix);

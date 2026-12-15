@@ -211,7 +211,7 @@ export async function actors(renderer,small,camera){
     const p=ally?e:point(e);
     if(!actor){
       actor=ally?createRiggedOni(THREE,shared,'grunt',clone,{style:'ally'}):createDemon(shared,assets,e,a.area);
-      if(!small)actor.root.traverse(o=>{if(o.isSkinnedMesh&&o.material===assets.material)o.castShadow=true});
+      if(!small&&(!e.guise||e.truth))actor.root.traverse(o=>{if(o.isSkinnedMesh&&o.material===assets.material)o.castShadow=true});
       units.set(k,actor);root.add(actor.root);
       actor.root.rotation.y=ally?0:Math.PI/2-e.facing;
       actor.root.position.set(p.x,p.y,p.z);

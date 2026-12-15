@@ -2,6 +2,7 @@ import { routes, operation, advance, destination } from './operations.js';
 import { Battle, point, distance } from './director.js';
 import { Siege, siege } from './siege.js';
 import { regions } from './regions.js';
+import { earn } from './growth.js';
 
 // Each report points to the playable district. The posts, boss position and
 // starting point used on the command map come from that same region.
@@ -31,9 +32,9 @@ export const chapters=[
     end:'飛紅從焦紙上認出了平康坊的曲子。三年前，阿七從軍前一晚，就是在那座小院裡學會了最後兩句。'
   },
   {
-    id:'pingkang',lead:'amber',title:'一曲喚故人',hour:'申時',landmark:'琴院',
+    id:'pingkang',lead:'amber',prize:480,title:'一曲喚故人',hour:'申時',landmark:'琴院',
     dispatch:'平康坊深處，有人接著焦紙上的半支曲子彈了下去。隔著簾子，阿七低頭調弦。照月剛喚了他的名字，滿院的影子都應了一聲。',
-    threat:'狐君將兩處伏兵一起喚醒，院門狹窄。',order:'衝過院門，破兩陣合圍，守琴臺、護家書，逼出九尾狐君。',
+    threat:'狐君每放一次幻影，就有三名妖兵現身。',order:'衝過院門。急報傳來時，決定要找出狐影的真身，還是抱走那張會彈真曲的琴。',
     voices:[
       ['amber','簾子後面一個人也沒有。看地上！'],
       ['violet','你知道這支曲子，卻不知道阿七總彈錯哪個音。'],
@@ -101,8 +102,12 @@ class StoryBattle extends Battle {
   squad(center,count,post){
     const first=this.enemies.length;
     super.squad(center,count,post);
+    this.temper(this.enemies.slice(first));
+  }
+
+  temper(units){
     const tier=this.chapter.index;
-    for(const e of this.enemies.slice(first)){
+    for(const e of units){
       e.recover=(e.role==='elite'?1.95:2.25)-tier*.12;
       e.telegraphTime=(e.role==='elite'?.98:.9)-tier*.045;
       e.speed*=.9+tier*.045;
@@ -130,10 +135,6 @@ class StoryBattle extends Battle {
   begin(post){
     if(post.active)return;
     super.begin(post);
-    if(this.area.id==='pingkang'){
-      const other=this.posts.find(f=>!f.active);
-      if(other)super.begin(other);
-    }
     if(this.area.id==='qujiang'&&!this.nextTide)this.nextTide=this.time+1.6;
   }
 
@@ -420,6 +421,222 @@ class AvenueBattle extends DecisionBattle {
   }
 }
 
+// Both routes share one courtyard. 0 ambush or decision, 1 and 2 the
+// chosen route, 3 boss. An older checkpoint keeps its support and never moves back.
+const tuning=[[6,-3,'東廊'],[0,-8,'北堂'],[0,10,'院門外']];
+class CourtBattle extends DecisionBattle {
+  prepare(index=0,choice=null,strings=7){
+    this.arriving=false;
+    this.patrol=Infinity;
+    for(const post of this.posts)Object.assign(post,{active:true,taken:true,hidden:true,alarm:0});
+    this.orderIndex=Math.min(index,3);
+    this.support=choice;
+    this.strings=strings;
+    this.enemies.length=0;
+    this.guises=[];
+    this.accused=this.qin=this.currentOrder=null;
+    this.choosing=false;
+    if(this.orderIndex===3)return;
+    if(choice)return this.startRoute(choice,this.orderIndex);
+    this.currentOrder={...this.near(0,-.5),kind:'opening',label:'院中影兵',active:true,hint:'衝過院門　迎擊影兵'};
+    this.squad(this.currentOrder,7);
+  }
+
+  startRoute(kind,index=1){
+    this.support=kind;
+    this.orderIndex=index;
+    const m=this.currentOrder=operation(this,kind==='hunt'?0:index);
+    m.color=kind==='hunt'?0xffbd57:0x58ffe0;
+    if(kind==='hunt'){
+      m.active=true;
+      m.mark='辨';
+      m.hint=(index===1?'':'狐影會走動　')+'看腳下　只有真身有影子';
+      this.nextFoxes=this.time+6;
+    }else{
+      m.mark='琴';
+      m.radius=1.7;
+      if(index===1){
+        this.qin={x:m.x,z:m.z,carried:false,ready:0};
+        m.hint='往西側琴臺取琴';
+      }else{
+        this.qin={carried:true};
+        this.aim(m);
+        this.foxes(m,5);
+      }
+    }
+    this.message(m.hint);
+  }
+
+  foxes(center,count){
+    const pack=[];
+    for(let i=0;i<count&&this.enemies.length<this.limit;i++){
+      const p=this.near(center.x+2.4*Math.sin(i*2.4),center.z+2.4*Math.cos(i*2.4));
+      const e=this.spawn('runner',640+p.x*60,500+p.z*60,{hp:9,evade:.24,damage:6,speed:145,ground:this.world.floor(p.x,p.z)});
+      e.cooldown+=i*.12;
+      pack.push(e);
+    }
+    this.temper(pack);
+  }
+
+  // Every apparition wears the same body. Only the true one casts a shadow.
+  conjure(){
+    const n=this.orderIndex+2,truth=Math.floor(this._rand()*n),turn=this._rand()*Math.PI*2;
+    for(let i=0;i<n;i++){
+      const angle=turn+i*Math.PI*2/n;
+      const p=this.near(5.2*Math.sin(angle),-2+5*Math.cos(angle));
+      const e=this.spawn('grunt',640+p.x*60,500+p.z*60,{ai:'external',fixed:true,intangible:true,hp:60,
+        facing:Math.atan2(-2-p.z,-p.x),ground:this.world.floor(p.x,p.z)});
+      Object.assign(e,{guise:true,truth:i===truth,look:0,angle,label:'撫琴影'});
+      this.guises.push(e);
+    }
+    this.steady=this.time+.8;
+  }
+
+  // A wide swing can catch two of them. The true body then takes precedence.
+  _damageEnemy(e,damage,hit,push){
+    if(!e.guise)return super._damageEnemy(e,damage,hit,push);
+    if(!e.intangible&&this.clear(e,this.hero)&&!this.accused?.truth)this.accused=e;
+  }
+
+  seek(m){
+    const c=m.captain;
+    if(c){
+      if(c.hp>0)return;
+      if(this.orderIndex===1){this.startRoute('hunt',2);this._emit('save',{});return}
+      return this.finishRoute();
+    }
+    if(this.time>=this.nextFoxes){
+      this.nextFoxes=this.time+9;
+      if(this.enemies.length-this.guises.length<6)this.foxes(m,4);
+    }
+    if(!this.guises.length){
+      if(this.time>=m.next)this.conjure();
+      return;
+    }
+    if(this.time>=this.steady)for(const e of this.guises)e.intangible=false;
+    const e=this.accused;
+    if(!e)return;
+    for(const g of this.guises)if(!e.truth||g!==e)this._emit('blast',{...point(g),radius:1.3});
+    this.enemies=this.enemies.filter(g=>!g.guise||e.truth&&g===e);
+    this.guises=[];
+    this.accused=null;
+    if(!e.truth){
+      this.foxes(point(e),3);
+      m.next=this.time+1.6;
+      this.message('假影碎裂　狐妖反撲');
+      return;
+    }
+    delete e.ai;
+    const hp=48+this.orderIndex*16;
+    Object.assign(e,{guise:false,fixed:false,label:'狐影使',hp,maxHp:hp,speed:138,damage:9});
+    this.temper([e]);
+    this.stagger(e,1);
+    m.captain=e;
+    m.hint='真身現形　擊敗狐影使';
+    this.message(m.hint);
+  }
+
+  _advanceEnemies(dt){
+    if(this.orderIndex===2)for(const e of this.guises){
+      e.angle+=.3*dt;
+      const p=point(e),x=5.2*Math.sin(e.angle)-p.x,z=-2+5*Math.cos(e.angle)-p.z;
+      const pace=Math.min(1,2.1*dt/Math.max(.001,Math.hypot(x,z)));
+      e.facing=Math.atan2(z,x);
+      e.x+=x*pace*60;e.y+=z*pace*60;
+    }
+    super._advanceEnemies(dt);
+  }
+
+  aim(m){
+    if(!this.qin.carried){
+      Object.assign(m,{x:this.qin.x,z:this.qin.z,label:'落地的琴'});
+      m.hint='拾回古琴　餘 '+this.strings+' 弦';
+      return;
+    }
+    const [x,z,label]=tuning[m.progress];
+    Object.assign(m,this.near(x,z),{label:label+'弦位'});
+    m.hint='抱琴往'+label+'　'+(m.progress+1)+'/3　餘 '+this.strings+' 弦';
+  }
+
+  _hurtHero(e){
+    const before=this.hero.hp;
+    super._hurtHero(e);
+    if(!this.mission||!this.qin?.carried||this.hero.hp>=before||this.state!=='play')return;
+    const p=point(this.hero);
+    this.qin={x:p.x,z:p.z,carried:false,ready:this.time+.9};
+    this.strings--;
+    this.aim(this.mission);
+    if(!this.strings){this.state='dead';this._emit('breached',{});return}
+    this.message('琴落地　斷了一弦');
+  }
+
+  carry(m,at){
+    const q=this.qin;
+    if(!q.carried){
+      if(this.time<q.ready||distance(at,q)>1.5)return;
+      if(this.orderIndex===1){this.startRoute('hold',2);this._emit('save',{});return}
+      this.qin={carried:true};
+      this.aim(m);
+      return;
+    }
+    if(distance(at,m)>m.radius)return;
+    this._emit('blast',{x:m.x,z:m.z,radius:6.5});
+    for(const e of this.enemies)if(distance(point(e),m)<6.5)this.stagger(e,2.4);
+    this.hero.hp=Math.min(this.hero.maxHp,this.hero.hp+12);
+    this.hero.energy=Math.min(100,this.hero.energy+25);
+    m.progress++;
+    if(m.progress===m.goal)return this.finishRoute();
+    this.aim(m);
+    this.foxes(m,4+m.progress);
+    this.message('琴聲定影　下一處'+m.label);
+  }
+
+  advanceOrders(at){
+    const m=this.mission;
+    if(!m)return;
+    if(m.kind==='opening'){
+      if(this.kills>=4||at.z<=m.z){
+        this.choosing=true;
+        this._emit('save',{});
+      }
+    }else if(this.support==='hunt')this.seek(m);
+    else this.carry(m,at);
+  }
+
+  finishRoute(){
+    this.orderIndex=3;
+    this.currentOrder=null;
+    this.hero.energy=100;
+    this.message(this.support==='hunt'?'狐影已斷　九尾狐君不再暴走':'曲子補全　琴聲能定住幻影');
+    this._emit('save',{});
+  }
+
+  summon(){
+    super.summon();
+    if(this.support==='hunt'){
+      this.boss.calm=true;
+      this.message('狐影已斷　九尾狐君不再暴走');
+    }else{
+      // Strings spent here belong to this attempt. A reload restores the saved count.
+      this.notes=this.strings;
+      this.qin={carried:true};
+      this.message('待狐君放出幻影　琴聲自會定住牠');
+    }
+  }
+
+  curse(boss,at){
+    const cast=boss.cast,before=this.hazards.length;
+    super.curse(boss,at);
+    if(!this.notes||boss.cast===cast)return;
+    this.notes--;
+    this.hazards.length=before;
+    for(const e of this.enemies)if(distance(point(e),point(boss))<7)this.stagger(e,e===boss?1.7:3);
+    this._emit('blast',{...point(boss),radius:5});
+    this.message(this.notes?'琴聲定影　快攻狐君　餘 '+this.notes+' 弦':'最後一弦已斷　當心幻影');
+    if(!this.notes)this.qin=null;
+  }
+}
+
 class StorySiege extends Siege {
   deploy(){
     super.deploy();
@@ -440,7 +657,7 @@ class StorySiege extends Siege {
 
 export function startChapter(chapter,world,save,small){
   const area=chapter.region;
-  const Stage=chapter.id==='market'?MarketBattle:chapter.id==='zhuque'?AvenueBattle:StoryBattle;
+  const Stage={market:MarketBattle,zhuque:AvenueBattle,pingkang:CourtBattle}[chapter.id]||StoryBattle;
   const battle=area.defense?new StorySiege(world,save,small,chapter):new Stage(area,world,save,small,chapter);
   battle.chapter=chapter;
   if(!area.defense){
@@ -459,8 +676,8 @@ export function startChapter(chapter,world,save,small){
 
 export function restore(b,c){
   if(!c||c.id!==b.chapter.id)return;
-  if(b.chapter.id==='market'){
-    b.prepare(c.index,c.index?c.support:null);
+  if(b.chapter.id==='market'||b.chapter.id==='pingkang'){
+    b.prepare(c.index,c.index?c.support:null,c.strings);
     b.choosing=!!c.choosing&&!c.index;
     return;
   }
@@ -498,6 +715,8 @@ export function restore(b,c){
 export function completeChapter(battle){
   if(!battle.chapter||!battle.done||battle.state!=='won')return;
   battle.save.checkpoint=null;
+  // Fewer kills than the old four orders, so the first victory makes up the difference.
+  if(battle.chapter.prize&&battle.save.story<=battle.chapter.index)earn(battle,battle.chapter.prize);
   battle.save.story=Math.max(battle.save.story,battle.chapter.index+1);
   if(battle.save.story===chapters.length&&battle.save.trip.seal){
     battle.save.trip.seal=null;
@@ -509,7 +728,7 @@ export function completeChapter(battle){
 // a field report. Deliver both lines even when two flags fall in one strike.
 export function fieldReport(battle){
   const beat=battle.area.defense?1+Number(battle.waveIndex>=3)+Number(battle.waveIndex===battle.waveCount):
-    battle.boss?4:battle.chapter.id==='market'?1+battle.orderIndex:1+battle.posts.filter(f=>f.taken).length;
+    battle.boss?4:battle.chapter.id==='market'?1+battle.orderIndex:battle.chapter.id==='pingkang'?1+Math.min(2,battle.orderIndex):1+battle.posts.filter(f=>f.taken).length;
   if(beat<=battle.speech||battle.state!=='play')return null;
   return battle.chapter.voices[battle.speech++];
 }

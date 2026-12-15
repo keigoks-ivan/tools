@@ -116,7 +116,7 @@ export class Battle extends Arena {
   }
 
   curse(boss,p){
-    if(boss.hp<boss.maxHp*.52&&!boss.rage){
+    if(boss.hp<boss.maxHp*.52&&!boss.rage&&!boss.calm){
       boss.rage=true;
       boss.speed=155;
       boss.damage+=4;
