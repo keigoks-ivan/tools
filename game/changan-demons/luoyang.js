@@ -1,18 +1,24 @@
-import { Battle, point, distance } from './director.js';
+import { point, distance } from './director.js';
+import { Acts, hunted, held, reached } from './acts.js';
 import { destination } from './operations.js';
-import { earn, share } from './growth.js';
+import { share } from './growth.js';
 import { cityRoster } from './deployment.js';
 
 export const capital={
   id:'luoyang',lead:'violet',record:'east',capital:true,rank:12,land:'luoyang',music:'luoyang',name:'東都洛陽',boss:'斷籍侯',color:0xffb548,hazard:'天罰',
-  start:[0,183],flags:[[0,140]],throne:[0,-106],count:0,
+  start:[0,183],flags:[[0,140]],throne:[0,-106],count:0,share:220,
+  camps:[[0,72],[0,-31],[0,-98]],ways:[['chase','haul'],['bridge','quayside'],['array','reading']],
+  openings:[
+    [160,150,14,'定鼎門伏兵','沿天街往北　迎擊伏兵'],
+    [50,47,12,'洛水南岸','往北到洛水　迎擊伏兵'],
+    [-46,-43,12,'端門前軍','往端門推進　迎擊前軍']
+  ],
   incident:'東都卷　洛水雙簿　／　按 R 騎馬',tale:'從定鼎門北上，沿天街渡洛水，取回端門前的軍糧簿。'
 };
 // Three acts, each with one decision. The save keeps the old nine-step scale,
 // so a step from an earlier version reopens the act that contained it.
 export const acts=['天街','洛水','端門'];
-export const actOf=save=>Math.floor(save.east.step/3);
-const hunted='hunt',held='hold';
+export const actOf=save=>reached(save.east);
 const eyes=[[-30,-62],[30,-62],[0,-44]];
 const readings=[[-24,-56,'西階'],[24,-56,'東階']];
 
@@ -29,70 +35,27 @@ export function mandate(save){
     <p class="note">城門與洛水方位依隋唐洛陽中軸，城距壓縮，樓閣、軍營及妖異為創作。</p>`;
 }
 
-export class Luoyang extends Battle {
+export class Luoyang extends Acts {
   constructor(world,save,small){
     super(capital,world,save,small);
-    this.posts=[];this.arriving=false;
-    this.act=actOf(save);
-    this.picks=(save.east.picks||[]).slice(0,this.act);
-    while(this.picks.length<this.act)this.picks.push(save.east.support||held);
     this.support=this.picks[0]||null;
     this.maxAttackersOverride=4;
-    this.phase=0;
     this.recover=8;
-    this.wards=[];
-    this.choosing=false;
-    if(this.act){
-      const [x,z]=[[],[0,72],[0,-31],[0,-98]][this.act];
-      this.hero.x=640+x*60;this.hero.y=500+z*60;
-      this.hero.ground=world.floor(x,z);
-      this.hero.facing=-Math.PI/2;
-      this.routes.update(point(this.hero));
-    }
-    this.open();
+    this.floors=[280,140];
   }
 
-  // Kept for the menus and the score, which count in the old units.
-  get orderIndex(){return this.act*3}
-  get mission(){return this.currentOrder}
-
-  open(){
-    this.wards=[];
-    this.currentOrder=null;
-    if(this.act>2)return;
-    const [z,line,count,label,hint]=[
-      [160,150,14,'定鼎門伏兵','沿天街往北　迎擊伏兵'],
-      [50,47,12,'洛水南岸','往北到洛水　迎擊伏兵'],
-      [-46,-43,12,'端門前軍','往端門推進　迎擊前軍']
-    ][this.act];
-    this.currentOrder={...this.near(0,z),line,kind:'opening',active:true,radius:5,label,hint,first:this.kills};
-    for(const side of [-1,1])this.squad(this.near(side*6,z),count/2);
-  }
-
-  step(dt,input){
-    if(!this.choosing)super.step(dt,input);
-  }
+  get sealed(){return this.wards.length>0}
 
   chooseRoute(kind){
-    if(!this.choosing||![held,hunted].includes(kind))return false;
-    this.choosing=false;
-    this.picks[this.act]=kind;
-    this.support=this.picks[0];
-    const m=this.currentOrder={kind,active:true,radius:5,progress:0,goal:1,x:0,z:0};
-    this[[['chase','haul'],['bridge','quayside'],['array','reading']][this.act][kind===hunted?0:1]](m,point(this.hero));
-    return true;
+    const chosen=super.chooseRoute(kind);
+    this.support=this.picks[0]||null;
+    return chosen;
   }
 
   objective(){
     if(this.mission)return destination(this.mission);
     if(this.wards.length)return {...point(this.wards[0]),label:this.wards[0].label};
     return super.objective();
-  }
-
-  foe(x,z,more){
-    const p=this.near(x,z),e=this.spawn('elite',640+p.x*60,500+p.z*60,{ground:this.world.floor(p.x,p.z),guard:false,...more});
-    e.maxHp=e.hp;
-    return Object.assign(e,more);
   }
 
   // Act one, hunt. A horse closes the gap that feet cannot.
@@ -207,7 +170,7 @@ export class Luoyang extends Battle {
       }
       this.alliesStep();
       const open=this.quays.filter(q=>!q.lost);
-      if(!open.length){this.state='dead';this._emit('breached',{});return}
+      if(!open.length)return this.fail();
       // Stay with the landing under attack until it is clear, so the marker does not flicker.
       if(!this.called||this.called.lost||!this.called.alarm)this.called=open.sort((a,b)=>(b.alarm||0)-(a.alarm||0)||a.hp-b.hp)[0];
       const call=this.called;
@@ -290,19 +253,9 @@ export class Luoyang extends Battle {
   }
 
   finish(text){
-    this.act++;
-    this.run=null;
     this.ledger=false;
     this.allies=this.allies.filter(a=>!a.quay);
-    this.hero.hp=Math.min(this.hero.maxHp,this.hero.hp+40);
-    this.hero.energy=100;
-    // A whole act used to hand out far more kills, so each one now pays its share.
-    earn(this,220);
-    Object.assign(this.save.east,{step:this.act*3,support:this.picks[0],picks:this.picks.slice(),saved:this.saved||this.save.east.saved||0});
-    this._emit('aid',{target:point(this.hero)});
-    this.open();
-    this.message(text);
-    this._emit('save',{});
+    super.finish(text);
   }
 
   _advanceEnemies(dt){
@@ -343,17 +296,8 @@ export class Luoyang extends Battle {
   }
 
   _damageEnemy(e,damage,hit,push){
-    if(e===this.boss&&(this.wards.length||this.sealing))return;
     if(e===this.warden&&this.wards.length){
       this._emit('guard',{x:e.x,y:e.y,enemyId:e.id,damage:0,source:typeof hit==='string'?hit:hit.source,hp:e.hp});
-      return;
-    }
-    if(e===this.boss&&this.phase<2){
-      // Clamp a phase before the engine can credit a kill, even during a flurry.
-      const threshold=this.phase?140:280;
-      e.hpFloor=threshold;
-      super._damageEnemy(e,damage,hit,push);
-      if(e.hp===threshold)this.sealing=true;
       return;
     }
     super._damageEnemy(e,damage,hit,push);
@@ -388,15 +332,10 @@ export class Luoyang extends Battle {
       this.hero.hp=Math.min(this.hero.maxHp,this.hero.hp+8);
       this.recover=this.time+8;
     }
-    const m=this.mission;
-    if(m?.kind==='opening'){
-      if(this.kills-m.first>=6||at.z<=m.line){
-        this.choosing=true;
-        this._emit('save',{});
-      }
-      return;
-    }
-    if(m)return this.run(at);
+    super.encounter(at);
+  }
+
+  duel(at){
     if(!this.started){
       if(distance(at,this.throne)>13)return;
       this.summon();
@@ -433,18 +372,9 @@ export class Luoyang extends Battle {
       }
     }
     if(this.boss.hp===0){
-      this.done=true;this.state='won';this.boss=null;
-      this.save.east={wins:this.save.east.wins+1,step:0,support:null,picks:[],saved:0};
-      this.save.trip.target='taiyuan';
-      earn(this,1200);share(this);
-      this._emit('cleared',{});this._emit('save',{});
+      this.win('taiyuan',1200,share);
     }else{
-      const shield=this.wards.length||this.sealing,hp=this.boss.hp;
-      this.alliesStep();
-      // Comrades respect the seals exactly as the hero's blows do.
-      const floor=this.phase?140:280;
-      if(shield)this.boss.hp=hp;
-      else if(this.phase<2&&this.boss.hp<=floor){this.boss.hp=floor;this.sealing=true}
+      this.comrades();
       this.hazardsStep(at);
     }
   }

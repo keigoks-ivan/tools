@@ -8,6 +8,7 @@ import { Ambush, roadside } from './ambush.js';
 import { taleScreen, taleReport, rescue, passBy, reunite } from './tale.js';
 import { Liangzhou, liang, caravan } from './liangzhou.js';
 import { Taiyuan, jin, muster } from './taiyuan.js';
+import { rulings, badges } from './rulings.js';
 import { Luoyang, capital, mandate } from './luoyang.js';
 import { chapters, restore, startChapter, completeChapter, fieldReport, reinforcements } from './campaign.js';
 import { prologue } from './prologue.js?v=2';
@@ -498,15 +499,15 @@ function menu(tab,index=0,full=false){
       '<div class="choices"><button data-link="follow" aria-pressed="'+save.follow+'">自動跟隨　'+(save.follow?'開':'關')+'</button><button data-link="wide" aria-pressed="'+save.wide+'">開闊視野　'+(save.wide?'開':'關')+'</button></div>';
   }else if(tab==='help'){
     heading.textContent='鎮妖要訣';
-    const tips=a?.area===liang?'西救藥隊獲得回血，東救絹隊增加攻擊。兩隊都要救，先救的先過渠。靠近青圈隨隊移動，金印妖將會攔路。駝王封聲時照雷達上的日月星順序跑進旗陣。':a?.area===jin?'循青圈完成三營軍令。首戰先守戰鼓可恢復生命，先截斥候增加攻擊。都尉借名時，查看雷達的東、西旗，進入喊「石頭」的一側破咒。':a?.road?a.area.tale:a?.area.capital?'往北走，天街、洛水、端門各會暫停一次讓你選。糧車要有人走在旁邊才動。渡口兩處都會被攻，按 R 騎馬來回。玄甲將砍不動時，先順著地上的光打碎陣眼。念名時站進青圈，別出招。每段完成後自動存檔，斷籍侯腳邊有掌印使時先打掌印使。':a?.chapter?.id==='zhuque'?'破兩陣後戰鬥暫停。追將時按 R 騎馬，提前擊中焚冊使可阻止增援，再取火印破甲。救援時擊敗兩輛車旁的縛魂校尉，守軍會壓制火陣。見到火紋就離開。':a?.chapter?.id==='hanyuan'?'沿御道走，戰鬥會暫停。碎碑時，刀砍不動石碑，站到碑旁，等腳下亮起紅圈再閃開，讓天罰砸中石碑，每塊三次。天罰也會劈到影兵。點名時，站進日光裡就會念名字，光每七秒換一處，要跟著跑，光裡的影兵走得慢。':a?.chapter?.id==='daming'?'往宮門走，戰鬥會暫停。斬鼓時，盾陣正面打不動，它轉身慢，從兩端繞過去砍鼓手，鼓一破盾陣就散。舉令時站進青圈，別出招，用 Shift 閃開攻擊，被打中會退一段。':a?.chapter?.id==='qujiang'?'往東走，戰鬥會暫停。截斷點名時，四名點名使一起喊，停掉一個就慢一些，點滿即敗，可按 R 騎馬趕路。帶人時走近水邊的軍士，他們會排在身後。水線變紅就往岸上退，碰到潮水的人會回到水邊。':a?.chapter?.id==='pingkang'?'進院後戰鬥會暫停。辨影時看腳下，打中有影子的琴師才會現出真身，打錯會引來狐妖。抱琴時每挨一擊，琴就落地並斷一弦，走近可以拾回，七弦全斷即敗。剩下的弦會在狐君戰派上用場。':a?.chapter?.id==='market'?'突圍時戰場會暫停，點選軍令或用方向鍵選擇、Enter 確認。護車守三波可獲金吾衛助戰。追擊時命中奪冊使能截停他，擊敗他可封住市鬼錢雨。':a?.chapter&&!a.area.defense?'破兩旗後，按小地圖上的「守」或「斬」方向進入青圈。先守陣每八秒回復 8 生命，先斬將增加 15 攻擊。軍令全成後再取王旗。':a?.area.rush?'迎擊九百九十九名妖兵，再擊敗萬軍妖帥。每三斬回復 1 點體力。百人斬、五百人斬各回復 40 點體力與全部靈力。換將不會中斷計數。只在百斬、五百斬與千斬時給當前武將經驗。':a?.area.defense?'攔下'+a.waveCount+'波妖潮，守住丹鳳門。三門共用耐久，紅色門號代表敵軍逼近。按 Q 或點「轉向急援」轉向威脅，騎馬可快速換路。每波結束恢復 25 點體力與全部靈力。':'可先遊覽。靠近旗陣、出招或鎖定會引出妖兵。擊破兩旗守軍，再靠近王旗迎戰妖王。金色月印能恢復體力。紅圈亮起時，跳躍或閃避。';
+    const tips=a?.area===liang?'往北走，渠南、驛市、關城各會暫停一次讓你選。收鈴使看不見，地上一圈圈波紋就是他的位置。駝隊不會等人，先去前面清路，聽到起風就跑回駱駝旁。奪聲使要先染上顏色才砍得動。著火的攤子，站過去就能把火收掉。風眼要趁風停時打。記鈴時先看亮的順序，再照著踏。駝王封聲時，照雷達上的日月星順序跑進旗陣。':a?.area===jin?'往北走，南營、中營、北營各會暫停一次讓你選。攔斥候和燒營都要按 R 騎馬。擂鼓時站在鼓前，外圈紅線縮到最小再出招，亂打會斷拍。認人時走近聽他說話，喊「石頭」又不叫將軍的是舊部，站近一會兒他就歸隊，假的要打。三名白面校尉要在幾秒內一起打倒。守旗時，亮線就是鐵騎的來路。都尉借名時，跑進喊「石頭」的那面旗。':a?.road?a.area.tale:a?.area.capital?'往北走，天街、洛水、端門各會暫停一次讓你選。糧車要有人走在旁邊才動。渡口兩處都會被攻，按 R 騎馬來回。玄甲將砍不動時，先順著地上的光打碎陣眼。念名時站進青圈，別出招。每段完成後自動存檔，斷籍侯腳邊有掌印使時先打掌印使。':a?.chapter?.id==='zhuque'?'破兩陣後戰鬥暫停。追將時按 R 騎馬，提前擊中焚冊使可阻止增援，再取火印破甲。救援時擊敗兩輛車旁的縛魂校尉，守軍會壓制火陣。見到火紋就離開。':a?.chapter?.id==='hanyuan'?'沿御道走，戰鬥會暫停。碎碑時，刀砍不動石碑，站到碑旁，等腳下亮起紅圈再閃開，讓天罰砸中石碑，每塊三次。天罰也會劈到影兵。點名時，站進日光裡就會念名字，光每七秒換一處，要跟著跑，光裡的影兵走得慢。':a?.chapter?.id==='daming'?'往宮門走，戰鬥會暫停。斬鼓時，盾陣正面打不動，它轉身慢，從兩端繞過去砍鼓手，鼓一破盾陣就散。舉令時站進青圈，別出招，用 Shift 閃開攻擊，被打中會退一段。':a?.chapter?.id==='qujiang'?'往東走，戰鬥會暫停。截斷點名時，四名點名使一起喊，停掉一個就慢一些，點滿即敗，可按 R 騎馬趕路。帶人時走近水邊的軍士，他們會排在身後。水線變紅就往岸上退，碰到潮水的人會回到水邊。':a?.chapter?.id==='pingkang'?'進院後戰鬥會暫停。辨影時看腳下，打中有影子的琴師才會現出真身，打錯會引來狐妖。抱琴時每挨一擊，琴就落地並斷一弦，走近可以拾回，七弦全斷即敗。剩下的弦會在狐君戰派上用場。':a?.chapter?.id==='market'?'突圍時戰場會暫停，點選軍令或用方向鍵選擇、Enter 確認。護車守三波可獲金吾衛助戰。追擊時命中奪冊使能截停他，擊敗他可封住市鬼錢雨。':a?.chapter&&!a.area.defense?'破兩旗後，按小地圖上的「守」或「斬」方向進入青圈。先守陣每八秒回復 8 生命，先斬將增加 15 攻擊。軍令全成後再取王旗。':a?.area.rush?'迎擊九百九十九名妖兵，再擊敗萬軍妖帥。每三斬回復 1 點體力。百人斬、五百人斬各回復 40 點體力與全部靈力。換將不會中斷計數。只在百斬、五百斬與千斬時給當前武將經驗。':a?.area.defense?'攔下'+a.waveCount+'波妖潮，守住丹鳳門。三門共用耐久，紅色門號代表敵軍逼近。按 Q 或點「轉向急援」轉向威脅，騎馬可快速換路。每波結束恢復 25 點體力與全部靈力。':'可先遊覽。靠近旗陣、出招或鎖定會引出妖兵。擊破兩旗守軍，再靠近王旗迎戰妖王。金色月印能恢復體力。紅圈亮起時，跳躍或閃避。';
     content.innerHTML='<p>'+tips+'</p><p>妖將與妖王會反制連續普攻。看見金圈，按 K 重擊破招回復 12 點靈力，或按 Shift 閃出紅圈。手機點「重」或「閃」。</p><p>WASD 移動，拖曳畫面或方向鍵轉動視角。Tab 鎖定或解除，E 換敵，C 解除鎖定並回正，V 切換自動跟隨，H 切換遠近視野。按住 J 連擊，中途接 K 變招，L 施放絕技。Shift 閃避後接 J 反擊。<br>R 上下馬。空白鍵跳躍，空中按 K 俯衝，在西市面向屋簷跳躍能攀上鋪頂。手機用左側搖桿，右手滑動畫面轉向。</p><p class="note">架空唐代奇譚　人物與妖變為虛構。進度只存於此瀏覽器。</p><div class="choices">'+button('繼續','close')+(a?.chapter?'<button data-brief="'+a.chapter.index+'">軍情簡介</button>':'')+'</div>';
   }else if(a?.area===liang){
     heading.textContent=a.done?'一鈴西去':'商道未通';
-    content.innerHTML='<p>'+(a.done?'兩隊平安入城。燕飛紅搖了搖駝鈴，鈴裡掉出一小片壁畫。畫中女子牽著她，正把她的手按在一面石壁上。她想叫出娘的名字，嘴唇動了幾回，只說得出畫上的地名。敦煌。':'兩路商旅還在等你。已完成的軍令保留，護送從這一隊的出發處重來。')+'</p><div class="choices">'+
+    content.innerHTML='<p>'+(a.done?'兩隊平安入城。燕飛紅搖了搖駝鈴，鈴裡掉出一小片壁畫。畫中女子牽著她，正把她的手按在一面石壁上。她想叫出娘的名字，嘴唇動了幾回，只說得出畫上的地名。敦煌。':'駝鈴還沒響。已完成的戰段會保留，從這一段的開頭再打。')+'</p><div class="choices">'+
       (a.done?'':button('再戰','retry'))+button('回封面','home')+'</div>';
   }else if(a?.area===jin){
     heading.textContent=a.done?'三百人歸隊':'鼓聲未歇';
-    content.innerHTML='<p>'+(a.done?'面具落地，三座營裡傳來三百聲「到」。裴行川在最後一雙軍靴裡摸到一枚駝鈴。燕飛紅接過去搖了兩下，臉色忽然變了。「這是我娘的鈴，怎麼沒了聲音？」鈴底只刻著兩個字。涼州。':'已完成的軍令會保留，從上一處營地重整。')+'</p><div class="choices">'+
+    content.innerHTML='<p>'+(a.done?'面具落地，三座營裡傳來三百聲「到」。裴行川在最後一雙軍靴裡摸到一枚駝鈴。燕飛紅接過去搖了兩下，臉色忽然變了。「這是我娘的鈴，怎麼沒了聲音？」鈴底只刻著兩個字。涼州。':'已完成的戰段會保留，從這一座營的開頭再打。')+'</p><div class="choices">'+
       (a.done?'':button('再戰','retry'))+button('回封面','home')+'</div>';
   }else if(a?.road||a?.area.capital){
     const east=a.area.capital;
@@ -745,7 +746,7 @@ async function enter(id,chapter=null,resume=null){
     draw(0);
     $('hud').hidden=false;$('cover').hidden=true;$('wait').hidden=true;
     audio.preload('victory');audio.preload('defeat');
-    toast(chapter?.id==='zhuque'&&a.orderIndex?(a.mission?.hint||'迎戰朱鬣鎮獸'):chapter?.id==='market'?(a.orderIndex===2?'往北迎戰百相市鬼':a.mission.hint):chapter?.id==='pingkang'?(a.mission?.hint||'迎戰九尾狐君'):chapter?.id==='qujiang'?(a.mission?.hint||'迎戰曲江龍女'):chapter?.id==='daming'?(a.mission?.hint||'迎戰鬼門都尉'):chapter?.id==='hanyuan'?(a.mission?.hint||'迎戰蝕日獸尊'):region.rush?'千軍壓境　斬將破陣':region.defense?'丹鳳門　守住'+a.waveCount+'波妖潮':region===capital&&a.act?'東都續戰　'+(a.mission?.label||capital.boss):region===liang&&a.orderIndex?'涼州續戰　'+(a.mission?.label||liang.boss):region.incident,3);
+    toast(chapter?.id==='zhuque'&&a.orderIndex?(a.mission?.hint||'迎戰朱鬣鎮獸'):chapter?.id==='market'?(a.orderIndex===2?'往北迎戰百相市鬼':a.mission.hint):chapter?.id==='pingkang'?(a.mission?.hint||'迎戰九尾狐君'):chapter?.id==='qujiang'?(a.mission?.hint||'迎戰曲江龍女'):chapter?.id==='daming'?(a.mission?.hint||'迎戰鬼門都尉'):chapter?.id==='hanyuan'?(a.mission?.hint||'迎戰蝕日獸尊'):region.rush?'千軍壓境　斬將破陣':region.defense?'丹鳳門　守住'+a.waveCount+'波妖潮':region.capital&&a.act?{luoyang:'東都',taiyuan:'太原',liangzhou:'涼州'}[id]+'續戰　'+(a.mission?.label||region.boss):region.incident,3);
     mode='play';last=performance.now();
     if(a.choosing)askOrder();
   }catch(err){
@@ -764,6 +765,7 @@ function event(e){
     return;
   }
   if(e.type==='chime')audio.play('pickup_crystal');
+  if(e.type==='drumbeat'){audio.play('plunge',e.soft?{rate:.62,gain:.4}:{rate:.7});if(!e.soft)shake=Math.max(shake,.07)}
   team.event(e,a);fx.event(e,a);audio.onEvent(e);
   if(e.type==='cleared'){
     if(a.chapter){completeChapter(a);persist()}
@@ -860,8 +862,8 @@ const capitalIcons=[
 ];
 function askOrder(){
   const id=a.chapter?.id;
-  const lines=!id?capitalLines[a.act]:{pingkang:courtLines,qujiang:lakeLines,daming:palaceLines,hanyuan:hallLines,zhuque:avenueLines}[id]||marketLines;
-  const icons=!id?capitalIcons[a.act]:{pingkang:courtIcons,qujiang:lakeIcons,daming:palaceIcons,hanyuan:hallIcons}[id]||roadIcons;
+  const lines=!id?(rulings[a.area.id]||capitalLines)[a.act]:{pingkang:courtLines,qujiang:lakeLines,daming:palaceLines,hanyuan:hallLines,zhuque:avenueLines}[id]||marketLines;
+  const icons=!id?(badges[a.area.id]||capitalIcons)[a.act]:{pingkang:courtIcons,qujiang:lakeIcons,daming:palaceIcons,hanyuan:hallIcons}[id]||roadIcons;
   orderIcons.forEach((el,i)=>el.innerHTML=icons[i]);
   orderLines.forEach((el,i)=>el.textContent=lines[i]);
   mode='decision';

@@ -36,13 +36,14 @@ export function readSave(storage){
     const step=Number.isInteger(record?.step)&&record.step>=1&&record.step<=count&&['hold','hunt'].includes(record.support)?record.step:0;
     return {step,support:step?record.support:null,wins:Number.isSafeInteger(record?.wins)&&record.wins>0?record.wins:0};
   }
-  // Luoyang also remembers each act's choice and how many landings held.
-  function capitalActs(record){
-    const base=province(record,9),count=Math.floor(base.step/3);
+  // The three capitals also remember each act's choice and how many people were saved.
+  function acts(record,most,last=9){
+    const base=province(record,9),count=Math.floor((last===8&&base.step===8?base.step=9:base.step)/3);
     const picks=(Array.isArray(record?.picks)?record.picks:[]).slice(0,count);
-    return {...base,picks:picks.every(p=>['hold','hunt'].includes(p))?picks:[],saved:count>1&&[1,2].includes(record?.saved)?record.saved:0};
+    const saved=Number.isInteger(record?.saved)&&record.saved>0&&record.saved<=most?record.saved:0;
+    return {...base,picks:picks.every(p=>['hold','hunt'].includes(p))?picks:[],saved:count>1?saved:0};
   }
-  return {hexi:province(raw?.hexi,8),north:province(raw?.north,8),started:raw?.started===true,onRoad:raw?.onRoad===true,east:capitalActs(raw?.east),checkpoint,trip:journey(raw?.trip),follow:raw?.follow!==false,wide:raw?.wide!==false,hero:['violet','azure','amber','jade'].includes(raw?.hero)?raw.hero:'violet',
+  return {hexi:acts(raw?.hexi,5,8),north:acts(raw?.north,4,8),started:raw?.started===true,onRoad:raw?.onRoad===true,east:acts(raw?.east,2),checkpoint,trip:journey(raw?.trip),follow:raw?.follow!==false,wide:raw?.wide!==false,hero:['violet','azure','amber','jade'].includes(raw?.hero)?raw.hero:'violet',
     xpVersion:2,
     xp:Object.fromEntries(['violet','azure','amber','jade'].map(k=>[k,restoreXP(raw?.xp?.[k],raw?.xpVersion)])),
     outfits:Object.fromEntries(['violet','azure','amber','jade'].map(k=>[k,[1,2,3].includes(raw?.outfits?.[k])?raw.outfits[k]:0])),

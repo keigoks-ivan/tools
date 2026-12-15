@@ -309,46 +309,162 @@ test('the black-armoured general cannot be cut until all three eyes are broken',
   assert.ok(g.hp<g.maxHp);
 });
 
-test('Jinyang saves either opening, makes both echoes mandatory, then points west',()=>{
-  for(const support of ['hold','hunt']){
-    let b=new Taiyuan(world,readSave(),true);
-    for(let i=0;i<8;i++){
-      travel(b,!i&&support==='hunt'?b.alternate:b.mission);
-      for(let n=0;n<1100&&b.orderIndex===i;n++)wipe(b);
-      assert.equal(b.orderIndex,i+1);
-      b=new Taiyuan(world,decode(b.save),true);
-      assert.equal(b.orderIndex,i+1);
-      assert.equal(b.support,support);
+// Plays whichever task Taiyuan has set until the act is over.
+function muddle(b){
+  const at=b.act;
+  travel(b,{x:0,z:b.mission.line-1});
+  assert.ok(b.choosing);
+  return kind=>{
+    assert.ok(b.chooseRoute(kind));
+    for(let n=0;n<5000&&b.act===at&&b.state==='play';n++){
+      const m=b.mission;
+      b.hero.invulnerable=9;
+      if(b.lost?.length){
+        const s=b.lost.reduce((a,c)=>Math.hypot(c.x-m.x,c.z-m.z)<Math.hypot(a.x-m.x,a.z-m.z)?c:a);
+        b.enemies.length=0;put(b,s.x,s.z);b.hero.action='idle';b.attack=null;
+        b.step(.05,{attack:!s.real&&n%2===0});
+        continue;
+      }
+      for(const e of [...b.enemies])b._damageEnemy(e,99999,'special');
+      put(b,m.x,m.z);
+      b.step(.05,{attack:m.mark==='鼓'&&Math.abs(b.time+.05-m.beat)<.06});
+      if(b.mission)assert.ok(assignment(b));
     }
+    assert.equal(b.state,'play');
+    assert.equal(b.act,at+1);
+  };
+}
+
+test('Taiyuan plays three acts by either road, then both echoes, then points west',()=>{
+  for(const kind of ['hunt','hold']){
+    const bold=kind==='hunt';
+    let b=new Taiyuan(world,readSave(),true);
+    for(let i=0;i<3;i++){
+      assert.equal(b.act,i);
+      muddle(b)(kind);
+      b=new Taiyuan(world,decode(b.save),true);
+      assert.deepEqual(b.picks,Array(i+1).fill(kind));
+      assert.equal(b.save.north.step,3*i+3);
+    }
+    assert.equal(b.save.north.saved,bold?0:4);
     travel(b,b.throne);
+    assert.equal(b.boss.hp,bold?580:720);
+    assert.equal(b.allies.length,bold?0:4);
+    assert.equal(b.enemies.length>1,!bold);
     const signs=[];
-    for(const hp of [640,320]){
+    for(const hp of [480,240]){
       wipe(b);
       assert.equal(b.boss.hp,hp);
-      assert.equal(b.echoes.length,2);
+      assert.equal(b.echoes.length,bold?1:2);
       b._damageEnemy(b.boss,99999,'heavy');
       assert.equal(b.boss.hp,hp);
       const real=b.echoes.find(q=>q.name==='石頭');
       signs.push(real.sign);
-      travel(b,b.throne);
-      travel(b,b.echoes.find(q=>q!==real));
-      assert.equal(b.echoes.length,1);
-      assert.ok(b.enemies.length>1);
+      if(!bold){
+        travel(b,{x:0,z:-70});
+        travel(b,b.echoes.find(q=>q!==real));
+        assert.equal(b.echoes.length,1);
+        assert.ok(b.enemies.length>1);
+      }
       travel(b,real);
       assert.equal(b.echoes.length,0);
     }
     assert.notEqual(...signs);
     wipe(b);b.step(.1,{});
     assert.equal(b.state,'won');
-    assert.deepEqual(decode(b.save).north,{wins:1,support:null,step:0});
+    assert.deepEqual(decode(b.save).north,{wins:1,support:null,step:0,picks:[],saved:0});
     assert.equal(b.save.trip.target,'liangzhou');
   }
-  for(const north of [{step:9,support:'hunt'},{step:2,support:'bad'},{}]){
-    assert.deepEqual(decode({north}).north,{wins:0,support:null,step:0});
+  for(const north of [{step:10,support:'hunt'},{step:2,support:'bad'},{}]){
+    assert.deepEqual(decode({north}).north,{wins:0,support:null,step:0,picks:[],saved:0});
   }
 });
 
-test('the second convoy can be reached by the nearer bridge and resumed from a manual save',()=>{
+test('eight-order saves from Taiyuan reopen the same stretch, and a finished list goes to the lord',()=>{
+  for(let step=1;step<=8;step++)for(const support of ['hold','hunt']){
+    const b=new Taiyuan(world,decode({north:{step,support,wins:1}}),true);
+    assert.equal(b.act,step===8?3:Math.floor(step/3));
+    assert.deepEqual(b.picks,Array(b.act).fill(support));
+    assert.equal(b.save.north.wins,1);
+    assert.match(muster(b.save),/戰段/);
+  }
+});
+
+const camp=(step,kind)=>{
+  const b=new Taiyuan(world,decode({north:{step,support:'hold'}}),true);
+  travel(b,{x:0,z:b.mission.line-1});
+  b.enemies.length=0;b.chooseRoute(kind);
+  return b;
+};
+
+test('a scout left alone lights his beacon and calls the camp out',()=>{
+  const b=camp(0,'hunt');
+  b._damageEnemy(b.wards[0],5,'attack');b.step(.016,{});
+  assert.equal(b.wards[0].ai,undefined);
+  put(b,0,140);
+  for(let i=0;i<600&&!b.beacons[1].lit;i++){b.hero.invulnerable=9;b.step(.05,{})}
+  assert.ok(b.beacons[1].lit);
+  assert.ok(!b.beacons[0].lit);
+  assert.ok(b.enemies.length>8);
+});
+
+test('the drum counts blows on the beat, and wild swinging gets nowhere',()=>{
+  const b=camp(0,'hold'),m=b.mission;
+  put(b,m.x,m.z);
+  for(let i=0;i<400;i++){b.hero.invulnerable=9;b.enemies.length=0;put(b,m.x,m.z);b.step(.05,{attack:i%2===0})}
+  assert.ok(m.progress<3);
+  for(let i=0;i<60;i++){b.hero.invulnerable=9;b.enemies.length=0;put(b,m.x,m.z);b.step(.05,{attack:Math.abs(b.time+.05-m.beat)<.04})}
+  assert.ok(m.combo>=1);
+  put(b,0,100);b.step(.05,{});
+  assert.equal(m.combo,0);
+});
+
+test('the torch dies without a tent and is lit again at a brazier',()=>{
+  const b=camp(3,'hunt');
+  put(b,0,-30);
+  for(let i=0;i<340;i++){b.hero.invulnerable=9;b.enemies.length=0;put(b,0,30);b.step(.05,{})}
+  assert.equal(b.torch,0);
+  put(b,-21,43);b.step(.05,{});
+  assert.equal(b.mission.progress,0);
+  put(b,-7.9,51);b.step(.05,{});
+  assert.ok(b.torch>0);
+  put(b,-21,43);b.step(.05,{});b.step(.05,{});
+  assert.equal(b.mission.progress,1);
+});
+
+test('trusting a shadow brings an ambush, and a friend who is struck walks away',()=>{
+  const b=camp(3,'hold');
+  b.enemies.length=0;
+  const bad=b.lost.find(s=>!s.real),good=b.lost.find(s=>s.real);
+  for(let i=0;i<40&&b.lost.includes(bad);i++){put(b,bad.x,bad.z);b.hero.invulnerable=0;b.step(.05,{})}
+  assert.ok(b.enemies.length>=5);
+  assert.equal(b.saved,0);
+  b.enemies.length=0;put(b,good.x,good.z);b.step(.05,{});b.step(.05,{attack:true});
+  assert.ok(!b.lost.includes(good));
+  assert.equal(b.saved,0);
+});
+
+test('the white masks rise again unless all three fall together',()=>{
+  const b=camp(6,'hunt'),[one,two,three]=b.trio;
+  b.hero.invulnerable=999;
+  b._damageEnemy(one,9999,'special');
+  assert.ok(one.down&&one.intangible&&one.hp===1);
+  for(let i=0;i<260;i++){b.hero.invulnerable=9;b.step(.05,{})}
+  assert.ok(!one.down&&one.hp>1);
+  for(const e of [one,two,three])b._damageEnemy(e,9999,'special');
+  b.step(.05,{});
+  assert.equal(b.act,3);
+});
+
+test('riders that reach the colours wear them down until they fall',()=>{
+  const b=camp(6,'hold');
+  put(b,0,-20);
+  for(let i=0;i<3000&&b.state==='play';i++){b.hero.invulnerable=9;for(const e of [...b.enemies])if(!e.rider)b._damageEnemy(e,9999,'special');b.step(.05,{})}
+  assert.equal(b.state,'dead');
+  assert.equal(b.banner.hp,0);
+});
+
+test('a manual save keeps the Liangzhou act, and the guide leads back over the nearer bridge',()=>{
   const save=decode({hexi:{step:3,support:'hold',wins:1},trip:{city:'liangzhou'}});
   const slots=new Map(),storage={getItem:k=>slots.get(k),setItem:(k,v)=>slots.set(k,v)};
   record(storage,1,save);
@@ -358,88 +474,143 @@ test('the second convoy can be reached by the nearer bridge and resumed from a m
   restored.xp.violet=required(24);
   assert.doesNotMatch(caravan(restored),/低於建議等級/);
   const b=new Liangzhou(world,restored,true);
-  travel(b,{x:-20,z:24});
-  assert.deepEqual(b.objective(),{x:-20,z:72,label:'沿橋過渠'});
-  travel(b,b.objective());
-  assert.equal(b.objective().x,20);
-  assert.equal(b.objective().z,113);
+  assert.equal(b.act,1);
+  assert.ok(b.caravans.every(q=>q.z===24));
+  put(b,-20,100);
+  assert.deepEqual(b.objective(),{x:-20,z:44,label:'沿橋過渠'});
+  put(b,9,100);
+  assert.deepEqual(b.objective(),{x:20,z:72,label:'東橋橋頭'});
 });
 
-test('Liangzhou casts visible sand hazards and requires re-entry when standing on the first seal',()=>{
-  const b=new Liangzhou(world,decode({hexi:{step:8,support:'hold'}}),true);
-  travel(b,b.throne);
-  b.boss.cast=0;b.step(.05,{});
-  assert.equal(b.hazards.length,4);
-  const sun={x:-15,z:-99};
-  travel(b,sun);wipe(b);
-  assert.equal(b.sequence.length,2);
-  travel(b,b.throne);travel(b,sun);
-  assert.deepEqual(b.sequence,['月']);
-  travel(b,b.objective());
-  assert.equal(b.drainEvents().filter(e=>e.type==='chime').length,2);
-  wipe(b);
-  for(let i=0;i<3;i++)travel(b,b.objective());
-  assert.equal(b.drainEvents().filter(e=>e.type==='chime').length,0);
-  assert.equal(b.sequence.length,0);
-});
+const western=(step,kind,support='hold')=>{
+  const b=new Liangzhou(world,decode({hexi:{step,support}}),true);
+  if(!kind)return b;
+  travel(b,{x:0,z:b.mission.line-1});
+  assert.ok(b.choosing);
+  b.enemies.length=0;assert.ok(b.chooseRoute(kind));
+  return b;
+};
 
-test('both Liangzhou convoys stop at ambushes, cross the canal and restore their own orders',()=>{
-  for(const support of ['hold','hunt']){
-    let b=new Liangzhou(world,decode({north:{step:7,support:'hold'},east:{wins:2}}),true);
-    for(let i=0;i<8;i++){
-      const m=i===0&&support==='hunt'?b.alternate:b.mission;
-      if(i===2||i===3){
-        assert.equal(m.x,(support==='hunt'?20:-20)*(i===2?1:-1));
-        assert.equal(b.caravans.filter(q=>q.z===24).length,i-2);
-        travel(b,m);
-        assert.ok(m.captain);
-        b.step(.05,{});
-        assert.equal(m.progress,0);
-        wipe(b);
-        assert.ok(m.progress>0);
-        const before=m.progress;
-        travel(b,{x:0,z:m.z});
-        assert.equal(m.progress,before);
-        b=new Liangzhou(world,decode(b.save),true);
-        assert.equal(b.mission.progress,0);
-        for(let j=0;j<1000&&b.orderIndex===i;j++){
-          travel(b,b.mission);
-          wipe(b);
-        }
-        assert.equal(b.caravans.find(q=>q.x===m.x).z,24);
-      }else{
-        travel(b,m);
-        for(let j=0;j<1100&&b.orderIndex===i;j++)wipe(b);
+test('Liangzhou plays three acts by either road, then the seals, then points to Dunhuang',()=>{
+  for(const kind of ['hunt','hold']){
+    const bold=kind==='hunt';
+    let b=new Liangzhou(world,decode({north:{step:6,support:'hold'},east:{wins:2}}),true);
+    for(let i=0;i<3;i++){
+      assert.equal(b.act,i);
+      travel(b,{x:0,z:b.mission.line-1});
+      assert.ok(b.chooseRoute(kind));
+      let last=-1;
+      for(let n=0;n<6000&&b.act===i&&b.state==='play';n++){
+        const m=b.mission;
+        b.hero.invulnerable=9;
+        for(const e of [...b.enemies])b._damageEnemy(e,99999,'special');
+        if(b.train&&!i)put(b,b.train.x,b.train.z);
+        else if(b.chimes){
+          const c=b.chimes[m.tune[m.walked]];
+          if(m.show||last===m.walked)put(b,0,-40);else put(b,c.x,c.z);
+          last=m.show?-1:m.walked;
+        }else if(b.vats){
+          for(const e of b.ghosts)if(e.hp>0){e.x=640+60*m.x;e.y=500+60*m.z}
+          put(b,m.x,m.z);
+        }else put(b,m.x,m.z);
+        b.step(.05,{attack:n%2===0});
+        if(b.mission)assert.ok(assignment(b));
       }
-      assert.equal(b.orderIndex,i+1);
-      if(support==='hunt'&&i===0)assert.equal(b.mission.kind,'hold');
-      if(support==='hold')b=new Liangzhou(world,decode(b.save),true);
-      assert.equal(b.support,support);
+      assert.equal(b.act,i+1);
+      b=new Liangzhou(world,decode(b.save),true);
+      assert.deepEqual(b.picks,Array(i+1).fill(kind));
     }
+    assert.equal(b.save.hexi.saved,bold?0:5);
     travel(b,b.throne);
-    for(const hp of [800,400]){
+    assert.equal(b.boss.hp,570);
+    assert.equal(b.enemies.length>1,!bold);
+    for(const [i,hp] of [380,190].entries()){
+      travel(b,b.throne);
       wipe(b);
       assert.equal(b.boss.hp,hp);
-      const count=b.sequence.length;
-      assert.equal(count,hp===800?2:3);
-      travel(b,b.bells.find(q=>q.sign!==b.sequence[0]));
-      wipe(b);
+      assert.equal(b.sequence.length,2+i-bold);
+      b._damageEnemy(b.boss,99999,'heavy');
       assert.equal(b.boss.hp,hp);
-      assert.equal(b.sequence.length,count);
-      for(let j=0;j<count;j++)travel(b,b.objective());
-      assert.equal(b.bells.length,0);
+      for(let n=0;n<4&&b.sequence.length;n++){travel(b,b.throne);travel(b,b.objective())}
+      assert.equal(b.sequence.length,0);
+      assert.equal(b.boss.staggerUntil>b.time+4,!bold);
     }
     wipe(b);b.step(.1,{});
     assert.equal(b.state,'won');
-    const saved=decode(b.save);
-    assert.deepEqual(saved.hexi,{wins:1,step:0,support:null});
-    assert.equal(saved.north.step,7);assert.equal(saved.east.wins,2);
-    assert.equal(saved.trip.target,'dunhuang');
-    assert.equal(new Liangzhou(world,saved,true).mission.kind,'hold');
+    assert.deepEqual(decode(b.save).hexi,{wins:1,support:null,step:0,picks:[],saved:0});
+    assert.deepEqual([b.save.north.step,b.save.east.wins],[6,2]);
+    assert.equal(b.save.trip.target,'dunhuang');
   }
-  for(const hexi of [{step:9,support:'hold'},{step:2,support:'bad'},{wins:-1},null]){
-    assert.deepEqual(decode({hexi}).hexi,{wins:0,support:null,step:0});
+});
+
+test('eight-order saves from Liangzhou reopen the same stretch',()=>{
+  for(let step=1;step<=8;step++){
+    const b=western(step);
+    assert.equal(b.act,step===8?3:Math.floor(step/3));
+    assert.match(caravan(b.save),/戰段/);
   }
+});
+
+test('hidden thieves are found by their bells and slip away again if left alone',()=>{
+  const b=western(0,'hunt'),e=b.thief[0];
+  assert.ok(e.hidden&&e.intangible);
+  for(let i=0;i<40;i++){b.hero.invulnerable=9;b.step(.05,{})}
+  assert.ok(b.ripples.length);
+  put(b,(e.x-640)/60,(e.y-500)/60);b.step(.02,{attack:true});
+  assert.ok(!e.hidden&&!e.intangible);
+  put(b,0,150);
+  for(let i=0;i<260;i++){b.hero.invulnerable=9;put(b,0,150);b.step(.05,{})}
+  assert.ok(e.hidden&&e.hp>0);
+});
+
+test('the medicine train walks alone, halts for raiders and lies down in the wind',()=>{
+  const b=western(0,'hold'),c=b.train,start=c.z;
+  put(b,0,140);b.step(.1,{});
+  assert.ok(c.z<start);
+  b.wind.phase='blow';b.wind.until=b.time+3;
+  const still=c.z,hp=b.hero.hp,z=b.hero.y;
+  b.step(.1,{});
+  assert.equal(c.z,still);
+  assert.ok(b.hero.hp<hp&&b.hero.y>z);
+  put(b,c.x,c.z);const safe=b.hero.hp;b.wind.bite=0;b.step(.1,{});
+  assert.equal(b.hero.hp,safe);
+  c.progress=.5;c.next=0;
+  b.spawn('grunt',640+c.x*60,500+c.z*60,{ai:'external',hp:999});
+  b.step(.1,{});
+  assert.equal(b.state,'dead');
+});
+
+test('voice thieves shrug off every blow until dye lands on them',()=>{
+  const b=western(3,'hunt'),e=b.ghosts[0],v=b.vats[0];
+  b._damageEnemy(e,500,'special');
+  assert.equal(e.hp,e.maxHp);
+  e.x=640+60*v.x;e.y=500+60*v.z;
+  put(b,v.x,v.z);b.step(.02,{attack:true});
+  assert.ok(e.stain>b.time);
+  b._damageEnemy(e,20,'special');
+  assert.ok(e.hp<e.maxHp);
+});
+
+test('fires feed the hero who stands by them and three lost stalls lose the market',()=>{
+  const b=western(3,'hold'),q=b.stalls[0];
+  q.heat=60;b.hero.energy=0;put(b,q.x,q.z);b.step(.1,{});
+  assert.ok(q.heat<60&&b.hero.energy>1);
+  put(b,0,60);
+  for(let i=0;i<1200&&b.state==='play'&&b.act===1;i++){b.hero.invulnerable=9;b.enemies.length=0;put(b,0,60);b.step(.1,{})}
+  assert.equal(b.state,'dead');
+});
+
+test('a wrong bell replays the same tune, and medicine saves one life only',()=>{
+  let b=western(6,'hold'),m=b.mission,tune=m.tune.slice();
+  for(let i=0;i<200&&m.show;i++){b.hero.invulnerable=9;b.enemies.length=0;put(b,0,-40);b.step(.05,{})}
+  const wrong=b.chimes[(tune[0]+1)%4];
+  put(b,wrong.x,wrong.z);b.step(.05,{});
+  assert.ok(m.show);assert.deepEqual(m.tune,tune);assert.equal(m.round,0);
+  b=western(9);travel(b,b.throne);
+  b.hero.hp=10;b.hero.invulnerable=9;b.step(.02,{});
+  assert.ok(b.hero.hp>60);
+  b.hero.hp=10;b.step(.02,{});
+  assert.ok(b.hero.hp<20);
 });
 
 test('later armies press faster and out-levelled heroes hit less without scaling old roads up',()=>{

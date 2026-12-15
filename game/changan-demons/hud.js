@@ -34,7 +34,7 @@ export function display($){
       }
     }
     dot({x:p.x,z:p.z-500},'#fff6dc',14,'北');
-    for(const e of a.enemies)dot(point(e),e.role==='boss'?'#fc85ff':'#ff6751',e.role==='boss'?14:5,e.role==='boss'?'王':'');
+    for(const e of a.enemies)if(!e.hidden)dot(point(e),e.role==='boss'?'#fc85ff':'#ff6751',e.role==='boss'?14:5,e.role==='boss'?'王':'');
     for(const f of a.posts)if(!f.hidden)dot(f,f.alert?'#ff694a':f.taken?'#80f1e3':'#ffdb82',13,f.label[0]);
     for(const q of a.bells||[])dot(q,'#'+q.color.toString(16),q.sign===a.sequence[0]?21:16,q.sign);
     for(const e of a.guises||[])dot(point(e),'#a9f0ff',15,'影');
@@ -45,9 +45,15 @@ export function display($){
     if(a.light&&!a.mission)dot(a.light,'#ffe7a0',16,'光');
     if(a.relic)dot(a.relic,'#ffe8bb',13,'月');
     if(a.cart)dot(a.cart,'#78ffe2',17,'車');
+    for(const b of a.beacons||[])if(!b.lit)dot(b,'#ff9a3c',13,'臺');
+    for(const q of a.vats||[])dot(q,a.time<q.ready?'#6d6a72':'#'+q.color.toString(16).padStart(6,'0'),14,'染');
+    for(const q of a.stalls||[])dot(q,q.lost?'#6d6a72':q.heat?'#ff694a':'#78ffe2',14,q.heat?'火':'攤');
+    for(const q of a.shelters||[])dot(q,'#bfe9ff',11,'牆');
+    for(const q of a.chimes||[])dot(q,'#'+q.color.toString(16),q.lit>a.time?22:15,q.sign);
+    if(a.banner&&!a.mission)dot(a.banner,'#ffd27a',15,'旗');
     for(const q of a.quays||[])dot(q,q.lost?'#6d6a72':q.alarm?'#ff694a':'#78ffe2',17,q.name[0]);
     if(a.mission){
-      for(const m of [a.mission,a.alternate])if(m)dot(m.captain?point(m.captain):m,m.color===0xffbd57?'#ffbd57':'#78ffe2',17,m.mark||({opening:'敵',hunt:'斬',hold:'守',break:'破',escort:'駝'})[m.kind]);
+      for(const m of [a.mission,a.alternate])if(m)dot(m.captain?point(m.captain):m,m.color===0xffbd57?'#ffbd57':'#78ffe2',17,m.mark||({opening:'敵',hunt:'斬',hold:'守',break:'破'})[m.kind]);
     }else if(!a.road&&!a.area.rush&&!a.started&&a.posts.every(f=>f.taken))dot(a.throne,'#ef84ff',16,'王');
     c.restore();c.fillStyle='#fff5c9';c.beginPath();c.moveTo(160,145);c.lineTo(171,174);c.lineTo(160,168);c.lineTo(149,174);c.fill();
   }

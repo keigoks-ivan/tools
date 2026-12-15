@@ -223,7 +223,7 @@ export async function actors(renderer,small,camera){
       // Soldiers still under the spell shake their heads at the water's edge.
       if(e.state==='wait')m.rotation.y+=.55*Math.sin(a.time*5+e.origin.x);
       m.position.set(p.x,p.y,p.z);
-      actor.update(e.state?'chase':e.cast-a.time>1.2?'attack':'idle',a.time,dt);
+      actor.update(e.state&&e.state!=='stand'?'chase':e.cast-a.time>1.2?'attack':'idle',a.time,dt);
       return;
     }
     const yaw=Math.PI/2-e.facing-m.rotation.y;
@@ -238,7 +238,7 @@ export async function actors(renderer,small,camera){
     const near=ranks?.(a,units);
     for(const e of a.enemies){
       // Ritual objects take blows like a foe, but the scene effects draw them.
-      if(e.prop)continue;
+      if(e.prop||e.hidden)continue;
       live.add(e.id);
       if(!near||near.has(e.id))renderUnit(a,e,e.id,dt);
       else if(units.has(e.id)){units.get(e.id).dispose();units.delete(e.id)}

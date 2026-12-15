@@ -5,6 +5,8 @@ import { X,Z,point } from './director.js';
 import * as T from 'three';
 import { arts } from './arts.js';
 import { luoArt } from './luo-art.js';
+import { jinArt } from './jin-art.js';
+import { liangArt } from './liang-art.js';
 
 function cloth(label,blue=false){
   const canvas=document.createElement('canvas');
@@ -19,7 +21,8 @@ export function effects(small){
   const root=new T.Group(),flags=[],effects=[],warnings=[];
   const stage=new T.Group();root.add(stage);
   const techniques=arts(stage,small);
-  const luo=luoArt(small);root.add(luo.root);
+  const props=[luoArt(small),jinArt(small),liangArt(small)];
+  for(const part of props)root.add(part.root);
   const mesh=(geo,mat,parent=root)=>{
     const m=new T.Mesh(geo,mat);parent.add(m);return m;
   };
@@ -269,6 +272,7 @@ export function effects(small){
       warn(q.x,w.floor(q.x,q.z),q.z,4,c);
       warn(q.x,w.floor(q.x,q.z),q.z,3.5+.25*Math.sin(t*5),c);
     }
+    for(const s of a.spots||[])warn(s.x,w.floor(s.x,s.z),s.z,s.radius,s.color);
     for(const e of a.wards||[]){
       const q=point(e);
       warn(q.x,q.y,q.z,1.45,0xffcd4e);
@@ -344,7 +348,7 @@ export function effects(small){
     if(a.mission)for(const m of [a.mission,a.alternate]){
       if(!m)continue;
       const y=w.floor(m.x,m.z);
-      if(!m.active||m.kind==='hold'||m.kind==='escort')warn(m.x,y,m.z,m.radius,m.color||0x58ffe0);
+      if(!m.active||m.kind==='hold')warn(m.x,y,m.z,m.radius,m.color||0x58ffe0);
       if(m.active&&m.kind==='hold')warn(m.x,y,m.z,m.radius*m.progress/m.goal,0xffdc8b);
       if(m.captain){
         const q=point(m.captain);
@@ -389,7 +393,7 @@ export function effects(small){
       warn(x,y+.02,z,radius*Math.max(.01,(until-t)/duration),0xffdf69);
     }
     contact.instanceMatrix.needsUpdate=true;
-    luo.update(a,t,w,warn,dt,yaw);
+    for(const part of props)part.update(a,t,w,warn,dt,yaw);
     for(let i=count;i<warnings.length;i++)warnings[i].visible=false;
     for(let i=effects.length-1;i>=0;i--){
       const f=effects[i],v=(f.t+=dt)/f.life,m=f.m;
