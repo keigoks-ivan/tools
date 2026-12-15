@@ -107,7 +107,7 @@ function avenue(s,soil,stone){
 function build(s,earth,rock){
   const {root,mats,box,solid,rng}=s;
   const town=createArchitecture(T,root,mats),goods=createMarket(T,root,mats);
-  const bank=27,trees=[],f=lanterns(s,'luoyang');
+  const bank=27,trees=[],posts=[],offset=random(376),f=lanterns(s,'luoyang');
   // The two rows of lamps have separate reflections, broken by the current.
   function lantern(x,z,y){
     box(x,y+.63,z,.48,.85,.48,0xc7a779,s.plain);
@@ -130,10 +130,12 @@ function build(s,earth,rock){
       if(Math.abs(z)>36)town.wall(side*67,z,22,Math.PI/2);
     }
     // Stand the houses back from the landing, tents and both mission approaches.
-    for(const [width,z] of [[44,-91],[56,-53],[31,51],[31,66],[31,87],[31,102],[31,117],[43,134],[43,164],[43,179]]){
-      const x=side*width;
+    for(const [width,z] of [[44,-91],[56,-53],[31,51],[31,66],[31,87],[31,102],[31,117],[43,134],[27,164],[29,179]]){
+      const x=side*width+(z>=164&&side>0?2:0);
       town.shop(x,z,14,7,-side*Math.PI/2,Math.abs(z+side)%7);
       solid(x,z,7,14,4.5);
+      if(z===164)shopfront(s,goods,x,side<0?162:167,side,side<0?0:5);
+      if(z===179)shopfront(s,goods,x,side<0?177:181,side,side<0?1:7);
     }
     for(const z of [-75,71,161])town.tower(side*67,z);
     for(const z of [-68,-40,43,103,151]){
@@ -143,16 +145,18 @@ function build(s,earth,rock){
     }
     for(let z=-109;z<184;z+=11){
       if(Math.abs(z)<33)continue;
-      const x=side*(15+4*rng());
-      trees.push([x,z,8+rng()*6]);solid(x,z,.55,.55,5);
+      const x=side*(15+(z>=155?1.9:4)*rng());
+      const v=z+(offset()-.5)*5;
+      trees.push([x,v,8+rng()*6]);solid(x,v,.55,.55,5);
       if(z%2===0)trees.push([side*63,z,9+rng()*6]);
       const u=side*14;
       if(z%2!==0){
-        const post=side*9;
-        box(post,.31,z,1.06,.62,1.06,0xa09683,mats.stone);
-        box(post,1.58,z,.22,2.1,.22,0x6b261c);
-        lantern(post,z,2.51);solid(post,z,1,1,3.8);
-        const pile=side*(z>34&&z<125?25:32);
+        const post=side*10.1,lampZ=z>46?z+side*3:z;
+        posts.push([post,lampZ]);
+        box(post,.31,lampZ,1.06,.62,1.06,0xa09683,mats.stone);
+        box(post,1.58,lampZ,.22,2.1,.22,0x6b261c);
+        lantern(post,lampZ,2.51);solid(post,lampZ,1,1,3.8);
+        const pile=side*(z>=155?16:z>34&&z<125?25:32);
         goods.pile(pile,z+4);solid(pile,z+4,2.1,1.9,1.6);
       }
       if((Math.abs(z)<80&&z%2===0)||z===166||z===100){
@@ -162,7 +166,7 @@ function build(s,earth,rock){
   }
   waystations(s,f,goods);
   bridgeLamps(s,f);
-  freight(s,lantern);causeway(s,trees);f.finish();
+  freight(s,lantern);causeway(s,trees,posts);f.finish();
   const flowers=[];
   for(const d of [-1,1])for(const end of [-1,1]){
     for(const [x,z,h] of [[14,28.5,11],[22,30,8],[29,28.7,12]]){
@@ -221,6 +225,34 @@ function build(s,earth,rock){
   innerCourt(s,-134,-179,2.45);
   haze(s,'daming',s.small);
   s.ticks.push(swifts(root,s.wind,0,18,4,1.7),swifts(root,s.wind,4,15,120,1.12));
+}
+
+function shopfront(s,goods,x,z,d,type){
+  const {rod,solid,mats}=s;
+  const outer=x-8.2*d,inner=x-3.9*d;
+  const canopy=new T.PlaneGeometry(4.3,6,10,34).rotateX(-Math.PI/2);
+  const p=canopy.attributes.position,tones=[];
+  for(let i=0;i<p.count;i++){
+    const u=.5-d*p.getX(i)/4.3,v=p.getZ(i);
+    const sag=.24*Math.sin(Math.PI*u)+.12*u*(1-v*v/9);
+    p.setY(i,3.03-.68*u-sag+.035*Math.cos(v*13));
+    tones.push(...(Math.abs(v)>2.65&&Math.abs(v)<2.9?[2.1,1.8,1.4]:[1,1,1]));
+  }
+  canopy.setAttribute('color',new T.Float32BufferAttribute(tones,3));
+  canopy.computeVertexNormals();
+  const cloth=mats.cloth.clone();
+  cloth.color.setHex(({0:0x965534,1:0x456363,5:0xb48953,7:0x813826})[type]);
+  cloth.vertexColors=true;cloth.side=T.DoubleSide;
+  s.item(canopy,cloth,(outer+inner)/2,0,z);
+  for(const k of [-1,1]){
+    const v=z+2.92*k;
+    rod([outer,0,v],[outer,2.45,v],.075,0x503024);
+    solid(outer,v,.17,.17,2.45);
+    rod([outer,2.32,v],[inner,3,v],.057,0x603524);
+  }
+  rod([outer,2.21,z-3.2],[outer,2.21,z+3.2],.065,0x603524);
+  goods.stall(outer+d,z,-d*Math.PI/2,type);
+  solid(outer+d,z,1,2.9,1.25);
 }
 
 // Story props sit beside the order circles. The west quay receives grain,
@@ -396,7 +428,7 @@ function stoneDeck(s){
 }
 
 // Canal-side tile edges, timber fretwork and the shadows of the lamp bases.
-function causeway(s,trees){
+function causeway(s,trees,posts){
   const {mats,box}=s,rng=random(88),leaves=[],spills=[];
   for(const d of [-1,1]){
     for(let k=-13;k<=13;k++){
@@ -415,13 +447,11 @@ function causeway(s,trees){
       for(const v of [-.42,.42])box(d*9,.68,z+1+v,.088,.066,.53,0x8b3522);
       box(d*8.43,.038,z+1,.32,.08,1.99,0x8d7861,mats.stone);
     }
-    for(let z=-109;z<184;z+=11){
-      if(Math.abs(z)<33||z%2===0)continue;
-      const x=d*9;
-      spills.push([x,.015,z,4.7,5.2,1,0x281c0e,0,-Math.PI/2]);
-      for(const y of [.73,2.28,2.45])box(x,y,z,.39,.094,.39,0xd19c56,s.metal);
-      box(x,2.51,z,.53,.13,.53,0x974128);
-    }
+  }
+  for(const [x,z] of posts){
+    spills.push([x,.015,z,4.7,5.2,1,0x281c0e,0,-Math.PI/2]);
+    for(const y of [.73,2.28,2.45])box(x,y,z,.39,.094,.39,0xd19c56,s.metal);
+    box(x,2.51,z,.53,.13,.53,0x974128);
   }
   for(const [x,z] of trees){
     if(Math.abs(x)>46)continue;
