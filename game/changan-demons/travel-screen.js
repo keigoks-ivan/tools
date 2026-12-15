@@ -1,3 +1,4 @@
+import { inkMap, inkRoad } from './ink-map.js';
 import { cities, roads, links, other, packs, peace } from './journey.js';
 import { towns, gate, start, nearby, dist, guide, shrines, cordon } from './land.js';
 import { profile } from './growth.js';
@@ -14,13 +15,12 @@ function townMark(id){
   const roof=west?'M-15 1v-8h4v3h4v-3h4v3h6v-3h4v3h4v-3h4v8Z':
     'M-13 0l6-4 7-2 7 2 6 4-4 1H-9ZM-9-6l9-5 9 5H-9Z';
   return `<svg viewBox="-23 -18 46 34" aria-hidden="true" fill="currentColor" stroke="#301f16" stroke-linejoin="round" stroke-width="1.12">
-    ${towers}<path d="M-18 13V6h9V0H9v6h9v7H3v-3a3 3 0 0 0-6 0v3Z"/><path d="${roof}"/>
+    ${towers}<path fill="#c78051" d="M-18 13V6h9V0H9v6h9v7H3v-3a3 3 0 0 0-6 0v3Z"/><path fill="#37534d" d="${roof}"/><path fill="none" stroke="#f3d699" stroke-width=".65" d="M-10-1H10M-6-7H6"/>
     <path fill="none" d="M-6 2v3M-2 2v3M2 2v3M6 2v3M-17 8h34"/>
   </svg>`;
 }
 
 const position=p=>'left:'+(400+p.x*2)/9+'%;top:'+(244+p.z*2)/5+'%';
-const point=p=>[400+p.x*2,244+p.z*2].join(',');
 const vistas={changan:'zhuque',luoyang:'luoyang',taiyuan:'taiyuan',liangzhou:'liangzhou'};
 
 function locationName(p){
@@ -35,9 +35,9 @@ export function travelScreen(save,selected){
   const t=save.trip,p=start(t),hero=profile(save);
   const id=t.seal?'changan':selected||t.target||t.city;
   const goal=gate(id),known=t.visited.includes(id),arrival=t.seal==='approach';
-  const nav=guide(p,goal,true),route=nav.path.map(point).join(' ');
+  const nav=guide(p,goal,true),route=nav.path.slice(1).map((to,i)=>inkRoad(nav.path[i],to)).join(' ');
   const stops=nav.path.filter(s=>s.id&&dist(s,p)>1).map(s=>s.name);
-  const roadsInk=roads.map(([a,b],i)=>'<path d="M'+point(gate(a))+'L'+point(gate(b))+'" stroke="'+(t.won[i]?'#73ebcd':'#efd098')+'"/>').join('');
+  const roadsInk=roads.map(([a,b],i)=>'<path d="'+inkRoad(gate(a),gate(b))+'" stroke="'+(t.won[i]?'#10675a':'#71472c')+'"/>').join('');
   const citiesHtml=towns.map(c=>{
     const locked=t.seal&&c.id!=='changan';
     return '<button class="city-pin" style="'+position(c)+'" data-city="'+c.id+'" aria-pressed="'+(id===c.id)+'" '+
@@ -52,11 +52,26 @@ export function travelScreen(save,selected){
     <div class="atlas-field">
       <div class="atlas-layer">
         <svg viewBox="0 0 900 500" preserveAspectRatio="none" aria-hidden="true">
-          <g class="districts"><text x="146" y="64">河西</text><text x="332" y="150">關內</text><text x="667" y="202">河南</text><text x="139" y="425">劍南</text><text x="670" y="445">江南</text></g>
-          ${t.seal?'<circle cx="400" cy="244" r="'+cordon*2+'" fill="none" stroke="#ffe6af99" stroke-dasharray="4 6"/>':''}
-          <g opacity="${t.seal ? .44 : .9}" stroke-width="2">${roadsInk}</g>
-          <polyline points="${route}" fill="none" stroke="#582913" stroke-width="7"/>
-          <polyline class="trail-gold" points="${route}" fill="none" stroke="#fff490" stroke-width="4"/>
+          <g class="districts">
+            <text x="149" y="30">河西</text><text x="340" y="94">關內</text><text x="692" y="177">河南</text>
+            <text x="143" y="375">劍南</text><text x="681" y="396">江南</text><text x="866" y="237">東海</text>
+          </g>
+          <g class="map-title" transform="translate(744 22)">
+            <rect width="45" height="156" fill="#f3deb2" stroke="#683c23" stroke-width="1.8"/>
+            <rect x="4" y="4" width="37" height="148" fill="none" stroke="#683c23"/>
+            <text x="22" y="10">大唐輿圖</text>
+          </g>
+          ${t.seal?'<circle cx="400" cy="244" r="'+cordon*2+'" fill="none" stroke="#8c3527" stroke-dasharray="4 6"/>':''}
+          <g transform="translate(753 183) rotate(-4)" fill="#a43623">
+            <rect width="27" height="27" rx="2"/>
+            <rect x="2" y="2" width="23" height="23" fill="none" stroke="#efcd9a"/>
+            <text x="3" y="21" fill="#f6deaf" font-family="Brush" font-size="21">唐</text>
+          </g>
+          <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <g opacity="${t.seal ? .5 : 1}" stroke-width="2.6" stroke-dasharray="5 4">${roadsInk}</g>
+            <path d="${route}" stroke="#ffedbf" stroke-width="7"/>
+            <path d="${route}" stroke="#b22214" stroke-width="4"/>
+          </g>
         </svg>
         ${markers}${citiesHtml}
         <div class="atlas-self" style="${position(p)}" aria-label="目前位置"><b>我</b></div>
@@ -68,7 +83,7 @@ export function travelScreen(save,selected){
       <button data-atlas="out" aria-label="縮小">−</button><button data-atlas="all">全圖</button><button data-atlas="in" aria-label="放大">＋</button>
     </div>
     <aside aria-live="polite">
-      <div class="atlas-vista" style="--scene:url(${vistas[id]?'views/'+vistas[id]+'.jpg':'atlas-relief.jpg'});--focus:${cities[id][1]/9}% ${cities[id][2]/5}%">
+      <div class="atlas-vista" style="--scene:${vistas[id]?'url(views/'+vistas[id]+'.jpg)':'none'}">
         <small>${vistas[id]?'城戰':'驛站'}　│　${arrival?'前往城門':known?'已探訪':'未探訪'}</small>
         <strong>${goal.name}</strong>
       </div>
@@ -91,6 +106,14 @@ export function travelScreen(save,selected){
 export function bindAtlas(content,save,select,view={x:.5,y:.5,k:1}){
   const root=content.querySelector('.atlas'),field=root.querySelector('.atlas-field');
   const layer=field.firstElementChild;
+  const sheet=inkMap();
+  layer.prepend(sheet);
+  // Show the destination on paper until its painted city scene loads.
+  const vista=root.querySelector('.atlas-vista'),crop=document.createElement('canvas');
+  const [,x,y]=cities[layer.querySelector('[aria-pressed=true]').dataset.city];
+  crop.width=536;crop.height=300;
+  crop.getContext('2d').drawImage(sheet,Math.max(0,x*2.4-268),y*2.4-150,536,300,0,0,536,300);
+  vista.prepend(crop);
   const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
   function paint(){
     const {k}=view;

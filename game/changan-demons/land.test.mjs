@@ -4,6 +4,7 @@ import { readSave } from './regions.js';
 import { journey, openingTrip, peace, relocate, arrive, depart } from './journey.js';
 import { towns, camps, shrines, garrison, cordon, along, gate, tracks, step, guide, start, dist, walkable, discover, nearby, challenge } from './land.js';
 import { chronicle } from './chronicle.js';
+import { inkRoad } from './ink-map.js';
 import { travelScreen } from './travel-screen.js';
 import { Ambush, roadside } from './ambush.js';
 
@@ -151,5 +152,15 @@ test('all atlas routes end at the requested gate with matching travel distances'
     assert.equal(path.at(-1),to);
     const length=path.slice(1).reduce((sum,p,i)=>sum+dist(p,path[i]),0);
     assert.ok(Math.abs(length-remaining)<.001);
+  }
+});
+
+test('ink roads match the red route in either direction and terminate at the actual gates',()=>{
+  for(const {start:a,end:b} of tracks){
+    const points=inkRoad(a,b).slice(1).split('L');
+    assert.equal(points[0],[400+2*a.x,244+2*a.z].join(','));
+    assert.equal(points.at(-1),[400+2*b.x,244+2*b.z].join(','));
+    assert.deepEqual(points,inkRoad(b,a).slice(1).split('L').reverse());
+    assert.doesNotMatch(inkRoad(a,a),/NaN|Infinity/);
   }
 });

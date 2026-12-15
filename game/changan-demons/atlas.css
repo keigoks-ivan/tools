@@ -40,30 +40,30 @@
 .atlas-head span:last-child,.atlas-key i{margin-left:auto;font-style:normal}
 .atlas-field{
   position:relative;isolation:isolate;touch-action:none;overflow:hidden;cursor:grab;
-  background:#091519;border:1px solid #c9a769
+  background:#d5bb87;border:1px solid #c9a769
 }
 .atlas-field:active{cursor:grabbing}
 .atlas-field:after{
-  content:"";position:absolute;inset:4px;border:1px solid #fbe0a85c;pointer-events:none;
-  box-shadow:0 0 0 5px #09161a70,inset 0 0 50px #020d13a6
+  content:"";position:absolute;inset:5px;border:3px double #71421ec4;pointer-events:none;
+  box-shadow:0 0 0 5px #93642a60,inset 0 0 40px #79441270
 }
-.atlas-layer{position:absolute;inset:0;transform-origin:0 0;background:radial-gradient(ellipse,#06151c22,#0819265c),url(atlas-relief.jpg) center/100% 100%}
-.atlas-layer>svg{width:100%;height:100%;display:block}
-.districts{font:22px Brush,serif;letter-spacing:10px;fill:#fce6b5;stroke:#2a3027;stroke-width:3;paint-order:stroke;opacity:.74}
-.trail-gold{filter:drop-shadow(0 0 5px #ff9624)}
+.atlas-layer{position:absolute;inset:0;transform-origin:0 0;background:#e5cea1}
+.atlas-layer>svg,.atlas-layer>canvas{width:100%;height:100%;position:absolute;inset:0}
+.districts,.map-title{writing-mode:vertical-rl;font:25px Brush,serif;letter-spacing:6px;fill:#442c1d;stroke:#f1dbab;stroke-width:3;paint-order:stroke}
+.map-title{font-size:29px;stroke:none}
 .city-pin,.atlas-self,.temple{position:absolute;transform:translate(-50%,-50%) scale(var(--inverse));text-align:center}
-.city-pin{font:normal clamp(18px,min(2.1vw,3.8vh),38px)/1.15 Tang,serif;padding:0;white-space:nowrap;color:#ffe3a4}
-.city-pin svg{width:2.1em;display:block;margin:auto;filter:drop-shadow(0 2px 3px #000)}
-.city-pin span{display:block;padding:.08em .32em;background:#07151bed;border:1px solid #d7b378}
-.city-pin:is([aria-pressed=true],:hover:enabled){color:#fff6bf;filter:drop-shadow(0 0 6px #ffb342);z-index:1}
-.city-pin[aria-pressed=true] span{background:#82261d;border-color:#ffea9a}
-.city-pin:disabled{opacity:.68;filter:grayscale(.9)}
-.temple{color:#b2ffee;font:bold 21px serif;text-shadow:0 1px 3px #001,0 0 5px #000}
+.city-pin{font:normal clamp(18px,min(2.1vw,3.8vh),38px)/1.15 Tang,serif;padding:0;white-space:nowrap;color:#d59864}
+.city-pin svg{width:2.1em;display:block;margin:auto;filter:drop-shadow(0 1px 1px #ffeead)}
+.city-pin span{display:block;padding:.08em .32em;background:#f8e7bfed;border:1px solid #654422;color:#301b10;text-shadow:none}
+.city-pin:is([aria-pressed=true],:hover:enabled){color:#fff6bf;filter:drop-shadow(0 0 3px #fff7dd);z-index:1}
+.city-pin[aria-pressed=true] span{background:#9d2c1e;color:#ffefcb;border-color:#ffea9a}
+.city-pin:disabled{opacity:.78;filter:grayscale(.65)}
+.temple{color:#144c47;font:bold 21px serif;text-shadow:0 0 2px #fff,0 0 4px #fff}
 .atlas-self{width:15px;height:15px;background:#fffed1;border:3px solid #ce331b;box-shadow:0 0 0 2px #ffefae,0 0 18px #ffac36;border-radius:50%;pointer-events:none;z-index:2}
 .atlas-self b{position:absolute;bottom:24px;left:50%;transform:translateX(-50%);background:#ad281b;color:#fff8ca;box-shadow:0 2px 8px #230905;border:1px solid #ffe59b;padding:3px 6px;font:21px/1 Brush,serif}
 .atlas-self b:after{content:"";position:absolute;bottom:-10px;left:calc(50% - 6px);border:6px solid transparent;border-top-color:#ffdb90}
-.north{position:absolute;right:14px;top:12px;width:48px;text-align:center;font:20px Brush,serif;text-shadow:0 2px 3px black;pointer-events:none}
-.north:after{content:"";display:block;margin:auto;width:34px;height:44px;background:linear-gradient(90deg,#ffedae 50%,#932e1d 50%);clip-path:polygon(50% 0,90% 92%,50% 70%,10% 92%)}
+.north{position:absolute;right:14px;top:12px;width:48px;text-align:center;font:20px Brush,serif;color:#422613;text-shadow:0 0 3px #ffefc9;pointer-events:none}
+.north:after{content:"";display:block;margin:auto;width:34px;height:44px;background:linear-gradient(90deg,#523924 50%,#932e1d 50%);clip-path:polygon(50% 0,90% 92%,50% 70%,10% 92%)}
 .atlas-tools{gap:5px;padding-top:10px}
 .atlas-tools button,.atlas-actions button:not(.gold){background:#132930;border:1px solid #987f54;color:#ffdf9e;padding:.56em .95em;min-height:39px}
 .atlas-tools button:first-child{margin-right:auto;color:#fff0cb}
@@ -72,14 +72,15 @@
 .atlas-tools button:enabled:hover,.atlas-actions button:hover{border-color:#ffedb3;filter:brightness(1.25)}
 .atlas-key{font-size:.9em;padding:1.4vh 0;color:#c1ccc5;gap:.9em}
 .atlas-key span{color:#78e9cc}
-.atlas-key b{color:#ffe17f}
+.atlas-key b{color:#ff8e72}
 .atlas aside{
   grid-area:2/2/5/3;display:flex;flex-direction:column;overflow:auto;min-height:0;touch-action:pan-y;
   background:#071319;border:1px solid #ab854e;margin-bottom:2vh
 }
 .atlas-vista{padding:1em;min-height:clamp(116px,25vh,370px);display:flex;flex-direction:column;justify-content:flex-end;
-  background:linear-gradient(transparent,#051119f2),var(--scene) center/cover}
-.atlas-vista[style*="atlas-relief"]{background-position:var(--focus);background-size:auto,300%}
+  position:relative;isolation:isolate;overflow:hidden;background:#8b6d40}
+.atlas-vista canvas,.atlas-vista:after{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.atlas-vista:after{content:"";background:linear-gradient(#07152340,#051119fa),var(--scene) center/cover}
 .atlas-vista strong{font:normal clamp(38px,4vw,80px)/1.25 Tang,serif;color:#fff0c7}
 .atlas-vista small{letter-spacing:.16em;color:#ffde92}
 .atlas-details{padding:.7em 1em;line-height:1.5}
@@ -115,7 +116,7 @@
   .north{right:3px;top:4px;transform:scale(.65)}
 }
 @media(max-width:720px) and (orientation:portrait){
-  .atlas{grid-template-columns:100%;grid-template-rows:auto minmax(235px,1fr) auto auto minmax(180px,35%)}
+  .atlas{grid-template-columns:100%;grid-template-rows:auto minmax(235px,1fr) auto auto minmax(180px,39%)}
   .atlas aside{grid-area:5/1;display:grid;grid-template-columns:36% 1fr;grid-template-rows:1fr auto}
   .atlas-vista{position:sticky;top:0;min-height:100%}
   .atlas-details{overflow:auto;padding:.8em}
@@ -123,6 +124,7 @@
   .atlas-key{padding:8px 0}
   #menu[data-screen=atlas] #content{overflow:auto}
   .atlas-self b{bottom:16px}
+  .districts{font-size:31px;stroke-width:5px}
 }
 @media(max-height:460px){
   .atlas-key{display:none}
