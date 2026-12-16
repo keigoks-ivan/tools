@@ -11,6 +11,8 @@ import { arts } from './arts.js';
 import { loadRig } from './rig.js';
 import { createTroops } from './troops.js';
 import { createGeneral } from './generals.js';
+import { prepare, sculpted, isReady } from './sculpt.js';
+import { spearLands } from './spear.js';
 import { loadHeroine } from './heroine.js';
 import { reflections, height } from './land.js';
 import { createPlace } from './places.js';
@@ -50,7 +52,7 @@ const actors=new Map(),portraits={};
 const eye={yaw:0,pitch:.23,radius:6.7,free:0,shake:0,x:0,y:2,z:50,fov:50,close:null};
 // How long after a captured clip begins the blade lands. Used to line up picture and blow.
 const lands={azureSweep:.28,azureRise:.26,azureSlam:.66,moSpin:.21,moLeap:.47,combo1:.33,combo2:.33,combo3:.24,combo4:.36,heavy:.49,heavyfin:.28,slash1:.24,slash2:.19,slash3:.19,
-  amberCut1:.19,amberCut2:.11,amberCut3:.16,amberCut4:.16,amberCut5:.11,amberCut6:.17,amberStab:.28,amberFlip:.26,amberHeavy:.14,jadeShot:.24,jadeDouble:.24,jadeFan:.36,jadeBurst:.24,jadePierce:.64,jadeSpread:.36};
+  amberCut1:.19,amberCut2:.11,amberCut3:.16,amberCut4:.16,amberCut5:.11,amberCut6:.17,amberStab:.28,amberFlip:.26,amberHeavy:.14,jadeShot:.24,jadeDouble:.24,jadeFan:.36,jadeBurst:.24,jadePierce:.64,jadeSpread:.36,...spearLands};
 const setMode=m=>{mode=m;document.body.className=m};
 
 function shoot(){
@@ -67,19 +69,22 @@ function shoot(){
     renderer.setRenderTarget(null);renderer.render(s,c);portraits[id]=renderer.domElement.toDataURL('image/jpeg',.85);a.dispose();
   }
 }
-// Faces of the four come from their own portraits.
-const crops={yue:[.712,.2,.15],chuan:[.697,.19,.15],hong:[.652,.24,.15],luo:[.688,.235,.14],
-  'men/guo':[.525,.235,.2],'men/pugu':[.53,.36,.3],'men/bi':[.506,.25,.17],'men/anshou':[.49,.25,.17],'men/lirg':[.515,.225,.19],'men/li':[.506,.215,.19]};
-async function faces(){await Promise.all(Object.entries(crops).map(async([id,[x,y,k]])=>{const i=new Image();i.src='art/'+id+'.webp';await i.decode();const c=document.createElement('canvas'),s=i.height*k*1.9;c.width=c.height=180;c.getContext('2d').drawImage(i,i.width*x-s/2,i.height*y-s*.42,s,s,0,0,180,180);portraits[id.replace('men/','')]=c.toDataURL('image/jpeg',.88)}))}
+// Everybody a battle calls on, read off its own script, so their bodies are there before they are.
+const calls=(x,seen=new Set())=>{if(typeof x==='function'||typeof x==='string'){for(const m of String(x).matchAll(/[a-z]+\d?/g))if(sculpted[m[0]])seen.add(m[0])}else if(x&&typeof x==='object')for(const k in x)calls(x[k],seen);return seen};
+// Faces in the panels are cut from the same drawings the bodies were made from.
+const drawn='guo li bi pugu wang xun bai cheng nanj lei cuig malin luo cui tian anshou lirg sun shi hong chuan qi yue yehu menwu gai linghu cai zhang yang mazh antq zhou xud chaoyi longx'.split(' ');
+async function faces(){await Promise.all(drawn.map(async id=>{const i=new Image();i.src='art/faces/'+id+'.webp';await i.decode();portraits[id]=i.src}))}
 function clearField(){for(const a of actors.values())a.dispose();actors.clear();hero?.dispose();hero=null}
-const person=id=>{if(cast[id].hero){const w=women[id];w.enter(stage);return w}return createGeneral(stage,rig,id,horseMat)};
+const person=id=>{if(women[id]){const w=women[id];w.enter(stage);return w}return createGeneral(stage,rig,id,horseMat)};
 
 let saved=null;
+let free=false;// 自由模式: any battle, any fighter, nothing written in the story's record
 function keep(){const s=war.script;if(s.index<1||!s.battle)return saved=null;
-  saved={id:battle.id,hero:war.hero.id,hard:war.hard,from:s.index,taken:[...s.taken],stats:{...war.stats},power:war.hero.power,real:war.real};save.mid=saved;keepSave()}
+  saved={id:battle.id,hero:war.hero.id,hard:war.hard,from:s.index,taken:[...s.taken],stats:{...war.stats},power:war.hero.power,real:war.real};if(!free){save.mid=saved;keepSave()}}
 let loadingWar=0;
 async function newWar(id,heroId,again){
   const ticket=++loadingWar;clearField();battle=byId[id];saved=again||null;
+  await prepare([heroId,...calls(battle)]);if(ticket!==loadingWar)return false;
   const b=battle,random=Math.random;
   const w=new War({hero:heroId,hard:again?again.hard:save.hard,crowd:small?120:210,field:b.field,boost:saves.boost(save,b),random});
   if(again){Object.assign(w.stats,again.stats);w.hero.power=again.power;w.real=again.real;w.hero.gauge=100}
@@ -110,7 +115,7 @@ function showHero(dt,real){
   if(h.mounted){
     action=h.speed>1?'run':'idle';
     const s=war.time-(h.rideSwing??-9);
-    if(s<.42)hero.play('slash1',{key:'ride'+h.rideSwing,rate:1.35,fade:.05});else hero.play('idle',{loop:true,fade:.14});
+    if(s<.42)hero.play(A.kit==='spear'?'qiangSweep':'slash1',{key:'ride'+h.rideSwing,rate:1.35,fade:.05});else hero.play('idle',{loop:true,fade:.14});
   }else switch(h.state){
     case 'idle':action='idle';hero.play(A.idle,{loop:true,fade:.16});break;
     case 'run':action='run';hero.play(A.run,{loop:true,fade:.11});break;
@@ -122,15 +127,15 @@ function showHero(dt,real){
     }
     case 'dodge':hero.play('roll',{key:'dodge'+h.slot+Math.round(war.time-h.t),rate:2.5,from:.1,fade:.04});break;
     case 'jump':hero.play('jump',{key:'jump',rate:1.1,fade:.06});break;
-    case 'plunge':hero.play(h.big?'heavyfin':A.air,{key:'plunge',rate:1,fade:.05});break;
+    case 'plunge':hero.play(h.big&&A.kit!=='spear'?'heavyfin':A.air,{key:'plunge',rate:1,fade:.05});break;
     case 'hurt':hero.play('hurt',{key:'hurt'+h.hp,rate:1.3,fade:.04});break;
     case 'down':hero.play('death',{key:'down'+h.hp,rate:2,fade:.05});break;
     case 'dead':hero.play('death',{key:'dead',rate:1,fade:.06});break;
     case 'special':{
-      const many=h.grand?10:6,b=Math.floor((h.t-.55)/(h.grand?.44:.54)),P={chuan:['azureSweep','slash1','azureRise'],yue:['combo1','combo2','slash2'],hong:['amberCut3','amberCut4','amberStab'],luo:['jadeShot','jadeFan','jadeSpread']}[h.id];
-      if(h.t<.55)hero.play(h.id==='luo'?'jadeGuard':'moRoar',{key:'roar',rate:1.5,fade:.08});
+      const many=h.grand?10:6,b=Math.floor((h.t-.55)/(h.grand?.44:.54)),P={chuan:['azureSweep','slash1','azureRise'],yue:['combo1','combo2','slash2'],hong:['amberCut3','amberCut4','amberStab'],luo:['jadeShot','jadeFan','jadeSpread'],spear:['qiangSweep','qiangBack','qiangStab2']}[A.kit];
+      if(h.t<.55)hero.play(A.kit==='luo'?'jadeGuard':A.kit==='spear'?'qiangRoar':'moRoar',{key:'roar',rate:A.kit==='spear'?2:1.5,fade:.08});
       else if(b<many){const c=P[b%3];hero.play(c,{key:'beat'+b,rate:(lands[c]||.24)/(h.grand?.21:.26),fade:.07})}
-      else{const c={chuan:'azureSlam',luo:'jadePierce'}[h.id]||'heavyfin';hero.play(c,{key:'final',rate:lands[c]/.62,fade:.08})}
+      else{const c={chuan:'azureSlam',luo:'jadePierce',spear:'qiangSlam'}[A.kit]||'heavyfin';hero.play(c,{key:'final',rate:lands[c]/.62,fade:.08})}
       break;
     }
   }
@@ -333,8 +338,8 @@ function start(again){setMode('play');koMark=Math.floor(war.stats.ko/100);input.
   if(!again)hud.banner(battle.title,battle.sub+'　'+battle.year+' 年'+battle.date,'big',3);camera.position.set(war.hero.x,3,war.hero.z+8)}
 function title(){setMode('title');music='';tune('title');const any=Object.keys(save.won).length||save.mid;$('go').textContent=any?'繼續':'開始';$('fresh').style.display=any?'':'none';$('sure').classList.remove('on')}
 function map(id){setMode('atlas');tune('roam');
-  atlas.show({save,keep:keepSave,tick:()=>{audio.unlock();audio.ui()},title,fight(id,how){
-    audio.play('ui_confirm');const b=byId[id];
+  atlas.show({save,free,keep:keepSave,tick:()=>{audio.unlock();audio.ui()},title,fight(id,how){
+    audio.play('ui_confirm');const b=byId[id];if(free)return enter(id,save.freeHero);
     if(how==='story')return tell(b.pages.map(p=>({...p,where:b.act+'　'+b.title})),'回地圖',()=>map(id));
     if(how==='fight'&&save.mid?.id===id)return enter(id,save.mid.hero,save.mid);
     save.mid=null;keepSave();const go=()=>{save.seen[id]=1;keepSave();enter(id,save.hero)};
@@ -343,11 +348,11 @@ function map(id){setMode('atlas');tune('roam');
 let first=false;
 function result(){
   const s=war.stats,won=war.over==='won',m=Math.floor(war.real/60),sec=Math.floor(war.real%60),mark=saves.grade(war,won);
-  if(won){const old=save.won[battle.id];first=!old;save.won[battle.id]={ko:max(old?.ko||0,s.ko),time:old?min(old.time,Math.round(war.real)):Math.round(war.real),mark:max(old?.mark||0,mark)};save.mid=saved=null;keepSave()}
+  if(won&&free)first=false;else if(won){const old=save.won[battle.id];first=!old;save.won[battle.id]={ko:max(old?.ko||0,s.ko),time:old?min(old.time,Math.round(war.real)):Math.round(war.real),mark:max(old?.mark||0,mark)};save.mid=saved=null;keepSave()}
   $('resulthead').textContent=won?battle.won:war.script.lost?'沒守住':'你倒下了';
   $('resulttext').textContent=won?(mark===3?'幾乎沒受傷，太厲害了！':mark===2?'打得好！少受點傷，就有三顆星。':'贏了！看到紅光就閃，會更輕鬆。'):war.script.lost||'敵將舉刀發紅光時，按閃避。血少了，去撿地上的餅。';
   $('score').innerHTML=[[s.ko,'擊破'],[s.best,'最高連擊'],[m+':'+String(sec).padStart(2,'0'),'時間'],[won?'★'.repeat(mark)+'☆'.repeat(3-mark):'—','評價']].map(([a,b])=>`<div><b>${a}</b>${b}</div>`).join('');
-  $('fact').textContent=won?battle.fact:'';$('again').textContent=won?(first?'下一步':'看故事'):saved?'從這裡再打':'再打一次';
+  $('fact').textContent=won?battle.fact:'';$('again').textContent=won?(free?'再打一次':first?'下一步':'看故事'):saved?'從這裡再打':'再打一次';
   setMode('result');if(!won)tune('defeat');
 }
 function pause(){if(mode==='play'&&!war.over){setMode('paused');audio.setPaused(true);const A=arts[war.hero.id];
@@ -357,14 +362,15 @@ function pause(){if(mode==='play'&&!war.over){setMode('paused');audio.setPaused(
   else if(mode==='paused'){setMode('play');audio.setPaused(false);input.reset()}}
 function wire(){
   atlas=createAtlas($('atlas'),portraits);
-  $('go').onclick=()=>{audio.unlock();audio.play('ui_confirm');map(save.mid?.id)};
+  $('go').onclick=()=>{free=false;audio.unlock();audio.play('ui_confirm');map(save.mid?.id)};
+  $('free').onclick=()=>{free=true;audio.unlock();audio.play('ui_confirm');map(save.freeAt)};
   $('fresh').onclick=()=>{audio.ui();if(!$('sure').classList.contains('on'))return $('sure').classList.add('on');const hard=save.hard;store.set('save','{}');save=saves.read(store);save.hard=hard;keepSave();title()};
   const on=()=>{audio.ui();if(++page<pages.length)storyPage();else after.run()};
   $('next').onclick=on;$('skip').onclick=()=>{audio.ui();after.run()};$('picture').onclick=on;
   $('resume').onclick=$('pausebtn').onclick=pause;const leave=()=>{audio.setPaused(false);map(battle.id)};$('quit').onclick=leave;$('back').onclick=()=>{audio.ui();if(war.over==='won'&&first)return $('again').click();map(battle.id)};
-  $('restart').onclick=()=>{audio.setPaused(false);save.mid=null;enter(battle.id,war.hero.id)};
+  $('restart').onclick=()=>{audio.setPaused(false);if(!free)save.mid=null;enter(battle.id,war.hero.id)};
   $('mute').onclick=()=>{audio.toggleMuted();$('mute').textContent=audio.state().muted?'開聲音':'關聲音'};
-  $('again').onclick=()=>{audio.ui();if(war.over!=='won')return enter(battle.id,war.hero.id,saved);const i=battles.indexOf(battle),n=battles[i+1];
+  $('again').onclick=()=>{audio.ui();if(war.over!=='won')return enter(battle.id,war.hero.id,saved);if(free)return enter(battle.id,war.hero.id);const i=battles.indexOf(battle),n=battles[i+1];
     tell(battle.after.map(p=>({...p,where:battle.title+'　打完以後'})),'回地圖',()=>map(first&&n?n.id:battle.id))};
   document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='play')pause()});
   input=createInput($,{playing:()=>mode==='play',pause,mute:()=>audio.toggleMuted(),rotate(x,y){if(!x&&!y)return;eye.yaw-=x;eye.pitch=min(.75,max(.04,eye.pitch+y));eye.free=1.6},
@@ -410,9 +416,9 @@ async function boot(){
   $('loadtext').textContent='發盔甲……';await new Promise(r=>setTimeout(r,30));
   shoot();fx=createEffects(stage,{height,quality});props=createProps(stage,fx);
   troops=createTroops(stage,rig,horseMat,{size:small?170:300,quality});
-  $('loadtext').textContent='四個人到齊……';for(const id of ['yue','chuan','hong','luo'])women[id]=await loadHeroine(id,horseMat);
+  $('loadtext').textContent='四個人到齊……';const four=['yue','chuan','hong','luo'];await prepare(four);for(const id of four)if(!isReady(id))women[id]=await loadHeroine(id,horseMat);
   resize();wire();title();
   $('loading').classList.add('gone');requestAnimationFrame(loop);
-  Object.assign(window,{game:{get war(){return war},get place(){return place},get scene(){return scene},get hero(){return hero},get save(){return save},frame,start,newWar,enter,map,tell,result,audio,eye,renderer,camera,get mode(){return mode},troops,women,portraits,battles}});
+  Object.assign(window,{game:{get war(){return war},get place(){return place},get scene(){return scene},get hero(){return hero},get save(){return save},frame,start,newWar,enter,map,tell,result,audio,eye,renderer,camera,get mode(){return mode},troops,women,portraits,battles,get free(){return free},set free(v){free=v}}});
 }
 boot().catch(e=>{console.error(e);$('loadtext').textContent='打不開：'+e.message});

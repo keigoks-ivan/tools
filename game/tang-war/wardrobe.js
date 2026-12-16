@@ -253,7 +253,8 @@ export function arm(g,kind,{q=1,trim=gilt,tassel=cord,team=0,plain=false,hand='R
   const b=hand+'_Hand',s=hand==='R'?-1:1,at=[s*(frame.hand+.045),A-.012,Z+.025],n=q>.6?10:6;
   const rod=(a,c,r,color,tile,r2=r)=>g.tube(b,color,[[at[0],at[1],at[2]+a,r],[at[0],at[1],at[2]+c,r2]],{tile,sides:n,seg:1});
   const ring=(z,r,w=.012,color=trim)=>rod(z-w,z+w,r,color,METAL);
-  const hairs=(z,l=.14)=>{for(let i=0;i<(q>.6?7:3);i++){const a=i*tau/(q>.6?7:3);g.tube(b,tassel,[[at[0]+.012*cos(a),at[1]+.012*sin(a),at[2]+z,.009],[at[0]+.045*cos(a),at[1]+.035*sin(a)-.03,at[2]+z-.03,.014],[at[0]+.05*cos(a),at[1]+.03*sin(a)-l,at[2]+z-.05,.002]],{tile:HAIR,sides:5,seg:5,wind:.3,team})}};
+// A thick horse-hair collar that lies back along the shaft.
+  const hairs=(z,l=.14)=>{const n=q>.6?16:5;for(let i=0;i<n;i++){const a=i*tau/n,c=cos(a),s=sin(a),k=l*(i%2?1:.86);g.tube(b,tassel,[[at[0]+.011*c,at[1]+.011*s,at[2]+z,.008],[at[0]+.034*c,at[1]+.034*s,at[2]+z-.03,.013],[at[0]+.040*c,at[1]+.040*s,at[2]+z-k*.65,.012],[at[0]+.026*c,at[1]+.026*s,at[2]+z-k,.003]],{tile:HAIR,sides:5,seg:6,wind:.3,team})}};
   switch(kind){
     case 'modao':
       // 陌刀: both hands, two edges, as long as the man who swings it.

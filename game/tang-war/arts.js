@@ -88,6 +88,37 @@ export const arts={
   }
 };
 
+// ---- the real generals, for 自由模式. They borrow the moves of whoever carries the same weapon.
+for(const [id,a] of Object.entries(arts))a.kit=id;
+const spear={
+  kit:'spear',speed:6.9,power:1.06,hp:285,idle:'qiangIdle',run:'qiangRun',air:'qiangPlunge',
+  chain:[
+    m('qiangStab',.42,[.15],.25,4.4,1.5,18,{push:6,step:4}),
+    m('qiangStab2',.42,[.15],.25,4.5,1.5,18,{push:6,step:5}),
+    m('qiangSweep',.54,[.19],.34,4.1,wide,17),
+    m('qiangBack',.52,[.18],.32,4.1,wide,18,{push:5}),
+    m('qiangFlurry',.92,[.12,.25,.38,.51,.69],.80,4.7,1.7,11,{push:4,step:3}),
+    m('qiangSlam',.94,[.48],.80,5.6,full,44,{push:10,up:7,heavy:true,quake:5.4,step:3})
+  ],
+  charge:[
+    m('qiangSweep',.78,[.28],.60,5.0,full,32,{name:'橫掃',push:9,up:5.5,heavy:true,quake:4.2,step:3}),
+    m('qiangRise',.68,[.23],.50,4.4,wide,28,{name:'挑天',push:2.4,up:11.8,heavy:true}),
+    m('qiangLunge',.80,[.20,.31,.42],.62,4.4,1.7,19,{name:'穿雲',push:8,up:3.5,heavy:true,dash:[.12,.46,22]}),
+    m('qiangSpin',1.04,[.2,.38,.56,.76],.90,5.2,full,17,{name:'迴龍',push:2,up:2.4,heavy:true,pull:true,step:1.2,last:{push:11,up:7}}),
+    m('qiangSlam',1.06,[.54],.88,5.6,front,48,{name:'裂地',push:10,up:9,heavy:true,quake:6,rift:14,step:5}),
+    m('qiangPlunge',1.0,[.30],.86,8.2,full,60,{name:'定海',push:13,up:10,heavy:true,quake:9,slow:.32,step:2})
+  ],
+  special:{name:'地底伏兵',kind:'rain',line:'腳下，看清楚。'}
+};
+const like=(id,more)=>({...arts[id],...more});
+Object.assign(arts,{
+  guo:like('yue',{speed:6.9,power:1.08,hp:290,special:{name:'朔方鐵騎',kind:'charge',line:'朔方軍，跟我上！'}}),
+  li:like('chuan',{speed:6.5,power:1.2,hp:320,special:{name:'陌刀如牆',kind:'wall',line:'一步，都不准退！'}}),
+  bi:spear,
+  pugu:like('hong',{speed:7.4,power:1.02,hp:260,special:{name:'草原追風',kind:'moon',line:'一個都別想跑！'}})
+});
+export const four=['yue','chuan','hong','luo'],lords=['guo','li','bi','pugu'];
+
 // Officers on both sides. telegraph is how long the weapon glows before the clip starts.
 const o=(clip,dur,hit,reach,arc,dmg,more={})=>({clip,dur,hit,reach,arc,dmg,tell:.42,...more});
 export const duels={
@@ -98,6 +129,15 @@ export const duels={
     o('moSpin',1.05,.28,3.9,full,24,{tell:.6,again:.62}),
     o('moLeap',1.15,.60,4.2,full,34,{tell:.72,leap:true,quake:4.2,hard:true}),
     o('azureSlam',1.30,.80,5.2,full,38,{tell:.9,quake:5.2,hard:true})
+  ]},
+  spear:{idle:'qiangIdle',run:'qiangRun',moves:[
+    o('qiangStab',.66,.24,3.8,1.6,20,{next:'qiangStab2'}),
+    o('qiangStab2',.70,.24,3.9,1.6,20),
+    o('qiangSweep',.86,.32,3.6,wide,22),
+    o('qiangRise',.86,.32,3.7,wide,22),
+    o('qiangLunge',.95,.34,4.2,1.8,27,{dash:13,tell:.62}),
+    o('qiangSpin',1.05,.26,3.9,full,22,{tell:.6,again:.62}),
+    o('qiangSlam',1.28,.66,4.8,full,38,{tell:.85,quake:4.8,hard:true})
   ]},
   short:{idle:'idle',run:'run',moves:[
     o('combo1',.56,.22,2.8,wide,16,{next:'combo2'}),

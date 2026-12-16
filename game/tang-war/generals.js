@@ -2,23 +2,32 @@ import * as T from 'three';
 import { general, joints, frame } from './wardrobe.js';
 import { armourMaterial } from './forge.js';
 import { cast } from './cast.js';
+import { body, isReady } from './sculpt.js';
 import { createMotionBlend, createHeroMovement } from '../3d-next/motion-flow.js?v=20261214b';
 import { steed } from '../changan-demons/steed.js';
 
 const reach={modao:[.55,1.62],sabre:[.15,.92],scimitar:[.15,.80],shuo:[.9,1.62],glaive:[.62,1.48],bow:[-.4,.4]};
 const geometries=new Map();
 export const scale=1.14;
+const nil=new T.Vector3();
 
 // One named man: his own skeleton, weapon points for the trail, and a horse when he wants it.
 export function createGeneral(scene,rig,id,horseMaterial){
-  const look=cast[id].look;
-  if(!geometries.has(id))geometries.set(id,general(look));
-  const root=new T.Group(),model=rig.make(),material=armourMaterial(cast[id].side==='tang'?0xa3231a:0x2c3d52);
-  const mesh=new T.SkinnedMesh(geometries.get(id),material);
-  mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false;model.add(mesh);
-  mesh.bind(new T.Skeleton(joints.map(n=>rig.bone(model,n)),rig.inverses),new T.Matrix4());
-  root.add(model);model.scale.setScalar(scale);
+  const {look,hero=false,skin}=cast[id],team=cast[id].side==='tang'?0xa3231a:0x2c3d52,fine=isReady(id)?body(rig,id,look,team):null;
+  const root=new T.Group();
+  let model,mesh,material;
+  if(fine)({model,mesh,material}=fine);
+  else{
+    if(!geometries.has(id))geometries.set(id,general(look));
+    model=rig.make();material=armourMaterial(team);
+    mesh=new T.SkinnedMesh(geometries.get(id),material);
+    mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false;model.add(mesh);
+    mesh.bind(new T.Skeleton(joints.map(n=>rig.bone(model,n)),rig.inverses),new T.Matrix4());
+    model.scale.setScalar(scale);
+  }
+  root.add(model);
   const stable=new T.Group();scene.add(stable);stable.add(root);
+  if(fine?.cloak)stable.add(fine.cloak.mesh);
   const mixer=new T.AnimationMixer(model),blend=createMotionBlend(T,mixer),move=createHeroMovement(T,root,model,blend);
   const actions=new Map();
   const act=name=>{let a=actions.get(name);if(!a){const c=rig.clips.get(name);if(!c)throw new Error('clip '+name);actions.set(name,a=mixer.clipAction(c))}return a};
@@ -30,9 +39,9 @@ export function createGeneral(scene,rig,id,horseMaterial){
     currentAction.setLoop(loop?T.LoopRepeat:T.LoopOnce,Infinity);currentAction.clampWhenFinished=!loop;
     currentAction.setEffectiveTimeScale(rate);if(from)currentAction.time=from;current=name;
   }
-  const hands=[['R',look.weapon],['L',look.off]].filter(h=>h[1]).map(([S,w])=>{
+  const hands=[['R',hero&&look.weapon==='bow'?null:look.weapon],['L',look.off]].filter(h=>h[1]).map(([S,w])=>{
     const i=joints.indexOf(S+'_Hand'),s=S==='R'?-1:1,inv=rig.inverses[i];
-    const at=z=>new T.Vector3(s*(frame.hand+.045),frame.arm-.012,z).applyMatrix4(inv);
+    const at=z=>new T.Vector3(s*(frame.hand+.045),frame.arm-.012,z).applyMatrix4(inv).add(fine?fine.grip[S]:nil);
     return {bone:rig.bone(model,S+'_Hand'),base:at(reach[w][0]),tip:at(reach[w][1])};
   });
   return {
@@ -42,13 +51,15 @@ export function createGeneral(scene,rig,id,horseMaterial){
     update(o,dt,{action,yaw,mounted=false,height=0,reset=false}){
       mount?.restore();
       root.position.set(o.x,height,o.z);
-      const profile={id:look.weapon==='modao'?'azure':'x'};
+      const profile={id:hero?skin:look.weapon==='modao'?'azure':'x'};
       move({action:mounted?'ride':action,height},yaw,dt,currentAction,profile,reset);
+      if(fine&&!mounted)root.position.y=height+fine.settle(dt,reset);
       if(mounted&&!mount){mount=steed(stable,model,horseMaterial)}
+      fine?.cloak?.update(dt,fine.bindChest,height,reset);
       if(mount)mount.update({mounted,hero:{action}},root,dt);
       material.hurt.value=Math.min(.6,o.flash*.55||0);
     },
     show(v){stable.visible=v},
-    dispose(){scene.remove(stable);mixer.stopAllAction()}
+    dispose(){scene.remove(stable);mixer.stopAllAction();fine?.dispose()}
   };
 }

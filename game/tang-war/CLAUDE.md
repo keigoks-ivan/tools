@@ -6,7 +6,7 @@
 - 不用任何別家遊戲的名字、人物、圖、音樂。
 - 歷史要對。改戰役文字、人物頭銜前先看 `HISTORY.md`（逐條對過通鑑與兩唐書），編的地方要在該戰役的 `fact` 寫明「編的」。
 - 重點是爽：人多、打得飛、一場要夠長。玩法一眼看懂，不加新按鍵。危險只有一種提示：敵將舉刀發紅光，按閃避。
-- 美術交給 Codex，說明在 `ART.md`。不用「真臉」頭（持有人覺得醜）。
+- 人物、盔甲、動作由 Claude 做；場地、按鈕、血條交給 Codex，說明在 `ART.md`。不用「真臉」頭（持有人覺得醜）。
 - 圖片和文字當過場，不做影片。每頁保留 noindex。測試一律靜音，只清 `tang-war.` 開頭的 localStorage。
 
 ## 檔案
@@ -16,6 +16,9 @@
 - `arts.js` 招式。`cast.js` 人物。`save.js` 存檔、戰功、成長。`atlas.js` 大地圖。
 - `land.js` 自己畫的 8 張場地（`themes` 一張一行）；`places.js` 選場地，並借長安、洛陽、太原、涼州的街道（牆變成 `war.walls`）。`props.js` 囚車、火船、落石等。
 - `heroine.js` 四位女主角的模型；`generals.js` 將軍；`troops.js` 小兵；`forge.js`、`wardrobe.js` 盔甲與衣服；`motion.js`、`rig.js` 動作；`effects.js` 刀光。
+- `sculpt.js` 新的 3D 身體（`men/<代號>.glb`，`sculpted` 有列的才用，沒列的退回 `wardrobe.js`／`heroine.js` 舊身體）；`cape.js` 會飄的披風；`spear.js` 長槍動作，用程式寫的（先定槍的路線，再算身體）。`art/faces/` 頭像。
+- 自由模式：`arts.js` 的 `lords` 是可選的唐將，招式借同兵器的人（`kit`），李光弼用長槍自己一套。不寫進故事紀錄。選的人本來就在場時，`mission.js` 的 `begin` 換一位女主角站他的位子。加新唐將：`arts`、`lords`、`cast` 的 `pitch`／`tint`／`weaponName`。
+- 身體的做法在外接碟 `/Volumes/X10 Data/tang-war-art/`：`sheets/v2/` 設計圖 → `tools/queue2.sh` 轉 3D → `tools/make.sh <代號>` → `men/`，先看 `work/<代號>/proof.jpg`。關節要微調寫在 `tools/joints.json`。
 - `main.js` 迴圈、鏡頭、聲音、頁面流程；`hud.js`、`input.js`。
 - 從別的遊戲 import，不要為了這裡去改：`../3d-next/`、`../changan-demons/`、`../changan/`。音樂授權列在暫停畫面。
 - `type/` 毛筆字型只含用到的字，缺的字會用系統楷體。

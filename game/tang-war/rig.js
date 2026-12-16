@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { createGreatswordClips, createDualBladeClips, createArcherClips, longbladeClips } from './motion.js';
 import { joints, frame } from './wardrobe.js';
+import { spearClips } from './spear.js';
 
 // The captured moves come from an older heroine of ours. Keep her skeleton, broaden it at the
 // shoulder and hip, and hang a soldier on it. Only rotations are animated, so the new
@@ -27,19 +28,21 @@ export async function loadRig(){
     put(S+'_UpperLeg',s*frame.leg);put(S+'_LowerLeg',s*frame.leg);put(S+'_Foot',s*frame.leg);put(S+'_ToeBase',s*frame.leg);
   }
   const keep=new Set(joints.map(full));
-  const ready=new Map();
+  const ready=new Map(),home=bone('C_Hips').position.clone();
   for(const c of clips){
     const free=/^(azure|jade|mo)/.test(c.name);
     const tracks=c.tracks.filter(t=>{
       const [name,prop]=t.name.split('.');
       return keep.has(name)&&(prop==='quaternion'||prop==='position'&&name===full('C_Hips'));
     }).map(t=>t.clone());
-    if(!free)for(const t of tracks)if(t.name.endsWith('.position')){const x=t.values[0],z=t.values[2];for(let i=0;i<t.values.length;i+=3){t.values[i]=x;t.values[i+2]=z}}
+    if(!free)for(const t of tracks)if(t.name.endsWith('.position')){const x=t.values[0]-home.x,z=t.values[2]-home.z,far=Math.hypot(x,z)>.2?.2/Math.hypot(x,z):1;const X=home.x+x*far,Z=home.z+z*far;for(let i=0;i<t.values.length;i+=3){t.values[i]=X;t.values[i+2]=Z}}
     ready.set(c.name,new T.AnimationClip(c.name,c.duration,tracks));
   }
   model.updateMatrixWorld(true);
   const inverses=joints.map(n=>bone(n).matrixWorld.clone().invert());
-  return {model,clips:ready,inverses,make:()=>clone(model),bone:(m,n)=>m.getObjectByName(full(n))};
+  const rig={model,clips:ready,inverses,make:()=>clone(model),bone:(m,n)=>m.getObjectByName(full(n))};
+  for(const c of spearClips(rig))ready.set(c.name,c);
+  return rig;
 }
 
 // Sample every clip into rows of bone matrices: three texels a bone, one row a frame.

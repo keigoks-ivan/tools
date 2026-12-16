@@ -1,4 +1,4 @@
-@font-face{font-family:Brush;src:url(type/yuji-boku.woff2?v=1) format('woff2');font-display:swap}
+@font-face{font-family:Brush;src:url(type/yuji-boku.woff2?v=2) format('woff2');font-display:swap}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overflow:hidden;background:#1a120c;color:#f7ead0;font-family:"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
 h1,.brush,#banner,#art,.logo{font-weight:400!important;font-family:Brush,"Kaiti TC","BiauKai","STKaiti",serif}
@@ -81,3 +81,4 @@ body:is(.title,.atlas,.story,.loading) #field{visibility:hidden}body:is(.title,.
 #edge::after{content:'';position:absolute;inset:0;opacity:0;transition:opacity .35s;box-shadow:inset 0 0 70px 6px #ff9a1c88,inset 0 0 16px 2px #ffd86b99}body.rage #edge::after{opacity:1;animation:burn .5s infinite alternate}@keyframes burn{to{opacity:.55}}body.rage #combon{color:#ffd23a;text-shadow:0 0 18px #ff7a1c,0 3px 6px #000}
 #rage{position:absolute;left:0;bottom:-9px;height:5px;background:linear-gradient(90deg,#ff5a1c,#ffe36b);width:0}
 #goal{white-space:nowrap}
+.who.all b{font-size:14px}.who.all .f{max-width:60px}.who.all button{padding:3px 2px}

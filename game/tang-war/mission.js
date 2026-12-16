@@ -9,16 +9,22 @@ export const weight={kills:6,foe:4.2,blow:2.5};
 // A captain rides in with his own men every so often, so a long fight never goes quiet.
 export const captains={yan:['yancap','yancap2','yancap3'],tib:['tibcap','tibcap2']};
 
+// In 自由模式 a general may lead a battle he is already in. One of the four then takes his old place.
+const called=(x,id)=>typeof x==='function'?String(x).includes(`'${id}'`):Array.isArray(x)?x.some(v=>called(v,id)):!!x&&typeof x==='object'&&Object.values(x).some(v=>called(v,id));
+const spears=new Set(['shuo']);
 export function begin(w,battle,{from=0,taken=[],mates=[]}={}){
   const h=w.hero,s={step,captured,retreated,fallen,goal:'',detail:'',mark:null,bar:null,phase:'',index:-1,clock:0,taken:[...taken],lost:null,battle};
   w.script=s;w.tier=(battle.tier||1)*weight.blow;
   w.lanes=(battle.lanes||[-26,0,26]).map(x=>({x,front:battle.start?.z-14||20,hold:false}));
   Object.assign(h,battle.start||{});
+  const lord=cast[h.id].hero?null:h.id,[first,second=first]=battle.heroes,me=lord?first:h.id,twin=lord&&(called(battle.setup,lord)||called(battle.parts,lord));
+  const who_=id=>id===lord?second:id,words=t=>twin&&typeof t==='string'?t.replaceAll(cast[lord].name,cast[second].name):t;
+  if(lord){const say=w.say.bind(w),emit=w.emit.bind(w);w.say=(who,text,o)=>say(who_(who),text,o);w.emit=(type,e)=>emit(type,type!=='say'&&e&&typeof e.text==='string'?{...e,text:words(e.text),...(e.detail?{detail:words(e.detail)}:{})}:e)}
   const m=s.m={w,h,s,TANG,YAN,hard:w.hard,
-    say:(who,text,after=0)=>m.later(after,()=>w.say(who==='me'?h.id:who,text,{side:cast[who==='me'?h.id:who].side==='yan'?YAN:TANG})),
+    say:(who,text,after=0)=>m.later(after,()=>w.say(who==='me'?me:who,text,{side:cast[who==='me'?me:who].side==='yan'?YAN:TANG})),
     later(t,fn){const i=s.index;w.later(t,()=>{if(s.index===i&&!w.over)fn()})},
     // Someone with a name.
-    lead(id,x,z,more={}){const c=cast[id],side=c.side==='yan'?YAN:TANG;return w.officer(id,side,x,z,{name:c.name,title:battle.titles?.[id]||c.title,style:c.style||'long',hp:side?1600:900,...more,...(side?{hp:round((more.hp||1600)*weight.foe*(w.hard?1.15:1))}:{})})},
+    lead(id,x,z,more={}){id=who_(id);const c=cast[id],side=c.side==='yan'?YAN:TANG;return w.officer(id,side,x,z,{name:c.name,title:battle.titles?.[id]||c.title,style:c.style||'long',hp:side?1600:900,...more,...(spears.has(c.look?.weapon)&&(more.style||c.style||'long')==='long'?{style:'spear'}:c.hero?{style:c.style}:{}),...(side?{hp:round((more.hp||1600)*weight.foe*(w.hard?1.15:1))}:{})})},
     foe(id,x,z,{line='',wait=0,...more}={}){
       const o=m.lead(id,x,z,{hunt:true,...more});s.foes.push(o);
       const show=()=>{o.cage=false;w.emit('officer',{o});if(line)w.say(id,line,{side:YAN})};
@@ -48,7 +54,7 @@ export function begin(w,battle,{from=0,taken=[],mates=[]}={}){
   };
   for(const c of battle.camps||[]){const b=w.base(c.id,c.name,c.x,c.z,{guards:round((c.guards||30)*(w.hard?1.25:1)*1.3),r:c.r||9});b.lane=c.lane??1;b.boss=round((c.boss||330)*w.tier)}
   const offs=[{x:-5,z:-1},{x:5,z:-1},{x:0,z:-6}];
-  m.mates=mates.filter(id=>id!==h.id).map((id,i)=>m.lead(id,h.x+offs[i].x,h.z+offs[i].z*-1,{hp:700,follow:offs[i],style:cast[id].style,mate:true,foot:false}));
+  m.mates=mates.filter(id=>id!==h.id&&!(twin&&id===second)).slice(0,3).map((id,i)=>m.lead(id,h.x+offs[i].x,h.z+offs[i].z*-1,{hp:700,follow:offs[i],style:cast[id].style,mate:true,foot:false}));
   battle.setup?.(m);
   const parts=battle.parts;
 
@@ -57,7 +63,7 @@ export function begin(w,battle,{from=0,taken=[],mates=[]}={}){
     const p=parts[i];s.phase=p.id;s.part=p;s.ko0=w.stats.ko;s.left=p.kills||1;
     if(p.front!==undefined)m.front(p.front);
     if(resumed){if(p.at)Object.assign(h,p.at);w.lanes.forEach(L=>{if(L.goal!==undefined)L.front=L.goal});for(const o of m.mates){o.x=h.x+o.follow.x;o.z=h.z+3}}
-    s.goal=p.goal;s.detail=typeof p.detail==='string'?p.detail:'';
+    s.goal=words(p.goal);s.detail=typeof p.detail==='string'?p.detail:'';
     if(p.camps)for(const b of w.bases){if(resumed&&s.taken.includes(b.id))m.own(b);b.open=true}
     const held=parts.findIndex(q=>q.camps);if(resumed&&held>=0&&held<i)for(const b of w.bases)m.own(b);
     if(i>0&&!resumed){h.hp=min(h.max,h.hp+h.max*.28);w.emit('part',{i})}
@@ -94,7 +100,7 @@ export function begin(w,battle,{from=0,taken=[],mates=[]}={}){
     if(p.camps)camps();
     if(p.targets){const left=w.targets.filter(g=>g.part===p.id&&!g.broken);s.mark=m.near(left);if(!p.detail)s.detail='還剩 '+left.length+' 個';s.bar=()=>1-left.length/max(1,w.targets.filter(g=>g.part===p.id).length)}
     if(p.kills){s.left=round(p.kills*weight.kills)-(w.stats.ko-s.ko0);s.detail=`再打倒 ${max(0,s.left)} 個敵兵`+(p.detail||'');s.bar=()=>1-s.left/(p.kills*weight.kills)}
-    else if(typeof p.detail==='function')s.detail=p.detail(m);
+    else if(typeof p.detail==='function')s.detail=words(p.detail(m));
     if(p.bar)s.bar=()=>p.bar(m);
     const why=p.fail?.(m);if(why){s.lost=why;w.over='lost';return}
     if(p.need?p.need(m):done(p))next();
