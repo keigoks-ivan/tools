@@ -6,12 +6,13 @@ import { createCape } from './cape.js';
 
 // Sculpted men. Each file in men/ is one skinned body standing with its arms a little out, plus
 // where its joints are. The shared skeleton is stretched to those joints, so every clip still fits.
-export const sculpted={guo:{tall:1.1},li:{tall:1.18},bi:{tall:1.1},pugu:{tall:1.12},yue:{tall:1.02},chuan:{tall:1.05},hong:{tall:1.02},luo:{tall:1.01},wang:{tall:1.12},xun:{tall:1.08},bai:{tall:1.1},cheng:{tall:1.07},nanj:{tall:1.1},lei:{tall:1.12},cuig:{tall:1.07},malin:{tall:1.12}};
+export const sculpted={guo:{tall:1.1},li:{tall:1.18},bi:{tall:1.1},pugu:{tall:1.12},yue:{tall:1.02},chuan:{tall:1.05},hong:{tall:1.02},luo:{tall:1.01},wang:{tall:1.12},xun:{tall:1.08},bai:{tall:1.1},cheng:{tall:1.07},nanj:{tall:1.1},lei:{tall:1.12},cuig:{tall:1.07},malin:{tall:1.12},
+  tspear:{tall:1},tguard:{tall:1.03},tarcher:{tall:1},yspear:{tall:1},yblade:{tall:1.03},tibman:{tall:1.01},folkm:{tall:.99},folkw:{tall:.94}};
 const ready=new Map(),loader=new GLTFLoader();
 export const isReady=id=>ready.has(id);
 export async function prepare(ids){
   await Promise.all([...new Set(ids)].filter(id=>sculpted[id]&&!ready.has(id)).map(async id=>{
-    const gltf=await loader.loadAsync(new URL(`men/${id}.glb?v=5`,import.meta.url).href);
+    const gltf=await loader.loadAsync(new URL(`men/${id}.glb?v=6`,import.meta.url).href);
     const all=[];gltf.scene.traverse(o=>{if(o.isMesh)all.push(o)});const mesh=all[0];
     for(const m of ['map','normalMap','roughnessMap'])if(mesh.material[m])mesh.material[m].anisotropy=4;
     ready.set(id,{geometry:mesh.geometry,lighter:all.slice(1).map(o=>o.geometry),skin:mesh.material,joints:mesh.userData.joints});

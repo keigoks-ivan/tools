@@ -7,7 +7,7 @@ import { bodies, call, dummy, drill, gear, bodyMaterial, bodyShadow } from './mu
 import { fit } from './sculpt.js';
 
 const {PI,min,max,hypot}=Math;
-export const colours={tang:new T.Color(0xa3231a),yan:new T.Color(0x2c3d52)};
+export const colours={tang:new T.Color(0xa3231a),yan:new T.Color(0x2c3d52),tib:new T.Color(0xa87420)};
 const takes={
   spear:{idle:'azureIdle',run:'azureRun',attack:'moCut'},
   guard:{idle:'idle',run:'run',attack:'slash1'},
@@ -114,11 +114,11 @@ export function createTroops(scene,rig,horseMaterial,{size=260,quality=1}={}){
   // Fetch one army's bodies and teach each of them his drill.
   async function enlist(team){
     if(here[team])return;
-    if(!await call(team)){plain(team==='tib'?'yan':team);if(team==='tib')for(const k of ['spear','guard','blade','archer','rider'])ranks['tib'+k]=ranks['yan'+k];here[team]=true;return}
+    if(!await call(team)){if(team!=='folk')plain(team==='tib'?'yan':team);if(team==='tib')for(const k of ['spear','guard','blade','archer','rider'])ranks['tib'+k]=ranks['yan'+k];here[team]=true;return}
     for(const [kind,who] of Object.entries(bodies[team])){
       const b=dummy(rig,kind,who),id=who[0],{geometry,lighter}=fit(rig,id),rider=kind==='rider';
       const bones=rider?bakeRide(b.rig,horseMaterial).man:drill(rig,kind,b,list,moves,texture.image.height);
-      const looks=[geometry,...lighter],n=kind==='spear'?size:Math.round(size*.6),low=quality<1;
+      const looks=[geometry,...lighter],n=kind==='spear'?size:team==='folk'?60:Math.round(size*.6),low=quality<1;
       const band=(lod,count,shadow,q,detail)=>new Band(new Rank(scene,share(looks[min(lod,looks.length-1)]),bones,count,shadow,bodyMaterial(id,bones,lod>1),bodyShadow(bones)),
         ...gear(rig,who,team==='tang',q,detail).map(g=>new Rank(scene,g,bones,count,shadow)));
       ranks[team+kind]=rider?[band(low?1:0,low?6:12,true,.7,.8),band(1,80,true,.5,.7)]:[band(low?1:0,low?8:16,true,quality,.8),band(1,Math.round(n*.5),true,.5,.7),band(2,n,false,.4,.42)];
@@ -167,10 +167,10 @@ export function createTroops(scene,rig,horseMaterial,{size=260,quality=1}={}){
     if(fly){o.set(0,-1,0).applyQuaternion(q);p.add(o);p.y+=1}
     s.setScalar(u.size*1.04);m.compose(p,q,s);
     pose(u,war);
-    const set=ranks[team+(u.kind==='rider'&&(fly||u.state==='down')?'spear':u.kind)];if(!set)return;
+    const set=u.kind==='folk'&&ranks.folkman?ranks[u.id%2?'folkman':'folkwoman']:ranks[team+(u.kind==='rider'&&(fly||u.state==='down')?'spear':u.kind)];if(!set)return;
     c.copy(u.kind==='folk'?plainCloth[u.id%plainCloth.length]:colours[team]);
     const shade=.85+.3*((u.seed*7.3)%1);c.multiplyScalar(shade);
-    tint.setScalar(shade*(u.side?1:1.04));
+    if(u.kind==='folk')tint.copy(c).multiplyScalar(1.6).lerp(white,.7);else tint.setScalar(shade*(u.side?1:1.04));
     let flash=u.flash*.34;
     if(u.ghost){c.setRGB(.85,.20,.05);flash=.10+.05*Math.sin(war.time*14+u.seed);tint.setRGB(1.5,.42,.2)}
     if(u.captain){c.lerp(gold,.35);tint.setRGB(1.5,1.2,.7)}
@@ -186,7 +186,7 @@ export function createTroops(scene,rig,horseMaterial,{size=260,quality=1}={}){
     const want=d<9||u.captain?0:d<30?1:2;
     for(let i=want;i<3;i++)if(set[i].push(m,f,flash,c,tint))break;
   }
-  const tint=new T.Color(),gold=new T.Color(0xc99a2e),plainCloth=[0x9a8a6c,0x6f7f8a,0x8a6a4a,0xa7a08c,0x5f6f5c,0x9c7060].map(x=>new T.Color(x));
+  const tint=new T.Color(),white=new T.Color(1.3,1.26,1.2),gold=new T.Color(0xc99a2e),plainCloth=[0x9a8a6c,0x6f7f8a,0x8a6a4a,0xa7a08c,0x5f6f5c,0x9c7060].map(x=>new T.Color(x));
   function update(war,camera){
     vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);frustum.setFromProjectionMatrix(vp);
     for(const r of Object.values(ranks))for(const x of r)x.clear();horses.clear();
@@ -204,5 +204,7 @@ export function createTroops(scene,rig,horseMaterial,{size=260,quality=1}={}){
         size:.97+seed*.006,seed,t:seed,flash:0,fade:1});
     }
   }
-  return {async ready(side){foes=side==='tib'?'tib':'yan';await enlist('tang');await enlist(foes)},update,stand,tick(dt){for(const u of reserve)u.t+=dt},ranks,moves,ride};
+  // One of everybody in front of the lens behind the loading page, so nothing has to be prepared mid-battle.
+  function warm(x,z){m.makeTranslation(x,0,z);const all=[horses,...Object.values(ranks).flat().flatMap(r=>r.parts||r)];f[0]=f[1]=f[2]=0;for(const r of all){r.clear();r.push(m,f,0,white);r.flush()}}
+  return {warm,async ready(side,people){foes=side==='tib'?'tib':'yan';await enlist('tang');await enlist(foes);if(people)await enlist('folk')},update,stand,tick(dt){for(const u of reserve)u.t+=dt},ranks,moves,ride};
 }

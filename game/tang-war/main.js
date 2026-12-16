@@ -71,6 +71,8 @@ function shoot(){
   }
 }
 // Everybody a battle calls on, read off its own script, so their bodies are there before they are.
+// Are there townspeople in this battle?
+const crowd=x=>typeof x==='function'?/\.(folk|convoy)\(/.test(String(x)):!!x&&typeof x==='object'&&Object.values(x).some(crowd);
 const calls=(x,seen=new Set())=>{if(typeof x==='function'||typeof x==='string'){for(const m of String(x).matchAll(/[a-z]+\d?/g))if(sculpted[m[0]])seen.add(m[0])}else if(x&&typeof x==='object')for(const k in x)calls(x[k],seen);return seen};
 // Faces in the panels are cut from the same drawings the bodies were made from.
 const drawn='yancap nan yao zanmo guo li bi pugu wang xun bai cheng nanj lei cuig malin luo cui tian anshou lirg sun shi hong chuan qi yue yehu menwu gai linghu cai zhang yang mazh antq zhou xud chaoyi longx'.split(' ');
@@ -85,7 +87,7 @@ function keep(){const s=war.script;if(s.index<1||!s.battle)return saved=null;
 let loadingWar=0;
 async function newWar(id,heroId,again){
   const ticket=++loadingWar;clearField();battle=byId[id];saved=again||null;
-  await Promise.all([prepare([heroId,...calls(battle)]),troops.ready(battle.side)]);if(ticket!==loadingWar)return false;
+  await Promise.all([prepare([heroId,...calls(battle)]),troops.ready(battle.side,crowd(battle.parts))]);if(ticket!==loadingWar)return false;
   const b=battle,random=Math.random;
   const E=edge(weapon(save.arms[heroId],cast[heroId].weaponName).level),B=free?saves.freeBoost(b):saves.boost(save,b);
   const w=new War({hero:heroId,hard:again?again.hard:save.hard,crowd:small?120:210,field:b.field,boost:{...B,power:B.power*E.power,edge:E.level},random});
@@ -355,7 +357,7 @@ function storyPage(){const p=pages[page];$('picture').style.backgroundImage=`url
 function tell(list,word,run){pages=list;page=0;after={word,run};storyPage();setMode('story');const n=new Set(list.map(p=>p.art));for(const a of n){const i=new Image();i.src='art/'+a+'.webp'}}
 const busy=async(text,run)=>{$('loadtext').textContent=text;$('loading').classList.remove('gone');setMode('loading');await new Promise(r=>setTimeout(r,40));try{await run()}finally{$('loading').classList.add('gone')}};
 async function enter(id,heroId,again){
-  await busy('走到'+byId[id].title+'……',async()=>{await newWar(id,heroId,again);renderer.setRenderTarget(null);renderer.compile(scene,camera)});start(!!again);
+  await busy('走到'+byId[id].title+'……',async()=>{await newWar(id,heroId,again);const h=war.hero;camera.position.set(h.x,3,h.z+8);camera.lookAt(h.x,1,h.z);camera.updateMatrixWorld();troops.warm(h.x,h.z-3);if(!window.__blind)composer.render(0)});start(!!again);
 }
 function start(again){setMode('play');koMark=Math.floor(war.stats.ko/100);input.reset();audio.reset();music='';tune(tunes(),{fadeIn:.4});audio.play('horn',{gain:.9});audio.play('charge',{gain:.8,delay:.6});over=0;
   if(!again)hud.banner(battle.title,battle.sub+'　'+battle.year+' 年'+battle.date,'big',3);camera.position.set(war.hero.x,3,war.hero.z+8)}
