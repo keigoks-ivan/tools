@@ -50,6 +50,13 @@ export function display($){
     for(const q of a.stalls||[])dot(q,q.lost?'#6d6a72':q.heat?'#ff694a':'#78ffe2',14,q.heat?'火':'攤');
     for(const q of a.shelters||[])dot(q,'#bfe9ff',11,'牆');
     for(const q of a.chimes||[])dot(q,'#'+q.color.toString(16),q.lit>a.time?22:15,q.sign);
+    for(const q of a.lanterns||[])dot(q,q.lit?'#ffcf6a':q.next?'#78ffe2':'#8d8a93',q.next?17:13,'燈');
+    for(const q of a.mirrors||[])dot(q,'#ffcf6a',13,'鏡');
+    for(const q of a.mouths||[])dot(q,q.open?'#ffe7a0':'#8d8a93',14,'窟');
+    for(const q of a.pots||[])dot(q,'#'+q.hue.toString(16).padStart(6,'0'),14,q.name[1]);
+    for(const q of a.gaps||[])dot(point(q),'#'+q.hue.toString(16).padStart(6,'0'),9,'');
+    for(const q of a.shafts||[])if(q.on)dot(q,'#ffe7a0',17,'光');
+    if(a.double&&!a.double.dead)dot(a.double,'#a9f0ff',14,'影');
     if(a.banner&&!a.mission)dot(a.banner,'#ffd27a',15,'旗');
     for(const q of a.quays||[])dot(q,q.lost?'#6d6a72':q.alarm?'#ff694a':'#78ffe2',17,q.name[0]);
     if(a.mission){

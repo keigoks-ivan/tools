@@ -10,6 +10,7 @@ const cache=new Map();
 const white=0xffffff;
 
 export function lineage(enemy,area){
+  if(area.id==='dunhuang'&&(enemy.role==='boss'||enemy.image))return 'fox';
   if(enemy.role==='elite'||enemy.secret)return 'lion';
   if(enemy.role==='runner')return 'fox';
   if(enemy.role!=='boss')return 'ghost';
@@ -98,20 +99,61 @@ function faceless({oval,tube,patch}){
   }
 }
 
+// She has stepped off the wall: a nimbus of mineral rings, loops of scarf that never
+// settle, and a fan of the brushes that she took from her painters.
+function borrowed({oval,tube,patch}){
+  const azure=0x2f7fb0,jade=0x4aa585,cinnabar=0xc3402b,flesh=0xf0d6a4;
+  const disc=(outer,inner,z,c,tile)=>patch('Head',c,tile,44,2,(u,v)=>{
+    const a=u*tau,r=outer+(inner-outer)*v;
+    return [r*sin(a),1.865+r*cos(a),z-.02*v,u,v];
+  });
+  disc(.468,.418,-.15,gold,GILT);disc(.418,.341,-.152,azure,0);disc(.341,.322,-.146,gold,GILT);
+  disc(.322,.237,-.15,cinnabar,0);disc(.237,.221,-.144,gold,GILT);disc(.221,.01,-.148,jade,0);
+  for(let i=0;i<24;i++){
+    const a=tau*i/24,s=sin(a),c=cos(a);
+    tube('Head',i%2?gold:cinnabar,[[.462*s,1.865+.462*c,-.15,.019],[.53*s,1.865+.53*c,-.158,.013],[.588*s,1.865+.588*c,-.17,.001]],GILT,5,6);
+    if(i%2)oval('Head',flesh,.379*s,1.865+.379*c,-.141,.017,.017,.006,0,0,0,8);
+  }
+  // A three-peaked crown sits in front of the tall knot of hair.
+  oval('Head',0x17111a,0,2.077,.052,.082,.128,.083,0,0,MANE,18);
+  oval('Head',0x17111a,0,2.185,.02,.105,.056,.065,0,0,MANE,16);
+  for(let i=-2;i<=2;i++){
+    const a=i*.46,h=.145-.028*abs(i);
+    tube('Head',gold,[[.112*sin(a),1.945,.075+.126*cos(a),.021],[.125*sin(a),1.945+h*.6,.068+.134*cos(a),.026],[.121*sin(a),1.945+h,.06+.129*cos(a),.002]],GILT,7,8);
+    oval('Head',i%2?azure:cinnabar,.13*sin(a),1.945+h*.45,.072+.148*cos(a),.013,.02,.009);
+  }
+  for(const d of [-1,1]){
+    for(let j=0;j<5;j++)oval('Head',j%2?jade:gold,d*(.15+.004*j),1.865-j*.039,.085,.012,.016,.012,0,0,GILT,8);
+    // Scarves leave the shoulders, circle high overhead and stream away behind.
+    for(const [k,c] of [[0,jade],[1,cinnabar],[2,azure]])patch('Spine2',c,SILVER,4,40,(u,v)=>{
+      const w=(u-.5)*(.17-.09*v),a=-.5+v*(4.6-.35*k),r=.35+.17*k+.4*v;
+      return [d*(.16+r*sin(a)*.85+v*.2+w*cos(a)),1.62+.1*k+r*(1-cos(a))*.62-v*v*.75+w*sin(a),-.2-.1*k-.38*v+.06*sin(a*3),u,1-v,1.5*v*v];
+    });
+    tube('Spine2',gold,[[d*.15,1.585,.09,.011],[d*.1,1.5,.168,.013],[0,1.455,.185,.015]],GILT,7,10);
+    for(let j=0;j<3;j++){
+      const a=.34+j*.3,x=sin(a)*d,y=cos(a);
+      tube('Spine2',0x4b2619,[[-.14*x,1.22,-.205,.017],[.72*x,1.22+.79*y,-.315,.021]],0,7,5);
+      tube('Spine2',gold,[[.7*x,1.22+.77*y,-.312,.031],[.75*x,1.22+.82*y,-.318,.031]],GILT,8,3);
+      tube('Spine2',[cinnabar,azure,jade][j],[[.74*x,1.22+.81*y,-.317,.03],[.83*x,1.22+.91*y,-.323,.048],[.98*x,1.22+1.07*y,-.33,.002]],MANE,9,8);
+    }
+  }
+  oval('Spine2',cinnabar,0,1.437,.196,.028,.032,.014);
+}
+
 function costume(template,fox,royal,variant){
   const key=[fox,royal,variant].join('/');
   if(cache.has(key))return cache.get(key);
   const g=sculpt(template.skeleton.bones.map(b=>b.name.replace('mixamorig','')));
   const {patch,tube,oval}=g;
   const pale=fox&&variant===1;
-  const river=pale&&royal;
+  const river=pale&&royal,muse=fox&&royal&&variant===2;
   const cloth=river?SILVER:fox?RED:BLACK,trim=fox?gold:0x93754f;
-  const color=river?0x429fc1:fox?white:[0xf6eade,0xcaccff,0xefb598,0x64b5b6,0x4983a6][variant];
+  const color=muse?0xd8683f:river?0x429fc1:fox?white:[0xf6eade,0xcaccff,0xefb598,0x64b5b6,0x4983a6][variant];
   const skin=fox?0xd09f87:0x8e6853;
-  const mantle=pale?0x9eaec8:fox?0xfcdec8:0x251f25;
+  const mantle=muse?0x3f9a82:pale?0x9eaec8:fox?0xfcdec8:0x251f25;
   const torso=['Spine2','Hips'];
   if(royal&&variant===4)caravanKing(g);
-  else if(royal&&variant===2)faceless(g);
+  else if(royal&&!fox&&variant===2)faceless(g);
   else humanHead(g,fox,royal);
   tube('Neck',skin,[[0,1.567,.008,.088],[0,1.643,.081,.059],[0,1.755,.111,.061]],0,12,6);
   function gown(bone,rows,c,tile,pleat,hem){
@@ -192,7 +234,8 @@ function costume(template,fox,royal,variant){
         return [s*(.12+v*.8+w+(j+1)*.081*sin(a)),1.514+.14*j*sin(a)-v*v*1.266+w,-.079-.712*v+w*cos(8*v)-.083*j,u,1-v,2*v];
       });
     }
-  }else if(fox){
+  }else if(muse)borrowed(g);
+  else if(fox){
     const count=royal?9:3;
     for(let i=0;i<count;i++){
       const a=(i-(count-1)/2)*(royal?.486:1.64),dx=sin(a),dy=cos(a);
@@ -224,16 +267,16 @@ function costume(template,fox,royal,variant){
 }
 
 export function createDemon(shared,assets,e,area){
-  const type=lineage(e,area),boss=e.role==='boss';
+  const type=lineage(e,area),boss=e.role==='boss'||!!e.image;
   if(type==='lion')return guardian(assets,e,area);
   const fox=type==='fox';
-  const variant=boss&&area.id==='liangzhou'?4:boss&&area.id==='taiyuan'?2:boss&&area.id==='luoyang'?3:boss?Number(['qujiang','daming'].includes(area.id)):(e.look??e.id)%(fox?2:3);
+  const variant=boss&&area.id==='dunhuang'?2:boss&&area.id==='liangzhou'?4:boss&&area.id==='taiyuan'?2:boss&&area.id==='luoyang'?3:boss?Number(['qujiang','daming'].includes(area.id)):(e.look??e.id)%(fox?2:3);
   const mesh=costume(shared.templates[boss?'oni_boss':'oni_grunt'],fox,boss,variant);
   const shape=()=>mesh;
   // Use the quieter idle take so the high sleeves frame the face.
   const clips=new Map(shared.clips);
   clips.set('idle',clips.get('idle2'));
-  const actor=createRiggedOni(T,{...shared,clips,art:{geometry:shape,corpseGeometry:shape},material:()=>assets.material},e.role,clone,{appearance:e.look??e.id});
+  const actor=createRiggedOni(T,{...shared,clips,art:{geometry:shape,corpseGeometry:shape},material:()=>assets.material},boss?'boss':e.role,clone,{appearance:e.look??e.id});
   if(boss)actor.onSpawn=()=>actor.update('chase',0,0,e);
   actor.root.traverse(o=>{if(o.material===shared.outline)o.visible=false});
   const model=actor.root.children[0];

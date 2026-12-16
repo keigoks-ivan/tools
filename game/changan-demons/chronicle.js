@@ -2,6 +2,7 @@ import { roster } from './roster.js';
 import { capital } from './luoyang.js';
 import { jin } from './taiyuan.js';
 import { liang } from './liangzhou.js';
+import { dun } from './dunhuang.js';
 import { requiredHero } from './deployment.js';
 import { chapters } from './campaign.js';
 
@@ -31,12 +32,12 @@ export function chronicle(save){
       '</div><p class="note">平定七戰，重開五道驛路。</p><button class="gold" data-link="close">返回</button>';
   }
   return '<p>天下卷　／　失名之人</p><div class="volume-list">'+volumes.map(([city,title,level,boss,story],i)=>{
-    const stage=[null,capital,jin,liang][i];
+    const stage=[null,capital,jin,liang,dun][i];
     const lead=stage&&requiredHero(save,stage);
-    const status=i===0?'七戰 '+save.story+' / 7':i===3?save.hexi.wins?'已平定':'戰段 '+Math.floor(save.hexi.step/3)+' / 3':i===2?save.north.wins?'已平定':'戰段 '+Math.floor(save.north.step/3)+' / 3':i===1?save.east.wins?'已平定':'戰段 '+Math.floor(save.east.step/3)+' / 3':'大關籌備中';
-    return `<details ${i===(save.story<7?0:save.hexi.wins?4:save.north.wins?3:save.east.wins?2:1)?'open':''}>
+    const status=i===0?'七戰 '+save.story+' / 7':i===4?save.sand.wins?'已平定':'戰段 '+Math.floor(save.sand.step/3)+' / 3':i===3?save.hexi.wins?'已平定':'戰段 '+Math.floor(save.hexi.step/3)+' / 3':i===2?save.north.wins?'已平定':'戰段 '+Math.floor(save.north.step/3)+' / 3':i===1?save.east.wins?'已平定':'戰段 '+Math.floor(save.east.step/3)+' / 3':'大關籌備中';
+    return `<details ${i===(save.story<7?0:save.sand.wins?5:save.hexi.wins?4:save.north.wins?3:save.east.wins?2:1)?'open':''}>
       <summary><b>${city}　${title}</b>　Lv.${level}　<span>${status}</span></summary>
       <p>${story}</p><div>守關敵將　${boss}${stage?'　／　'+(lead?'首通武將　'+roster[lead].name:'自由選將'):''}</div>
     </details>`;
-  }).join('')+'</div><p class="note">長安、洛陽、太原與涼州四卷已開放，後續卷目為故事預告。</p><button class="gold" data-link="journey">回到行旅圖</button>';
+  }).join('')+'</div><p class="note">長安、洛陽、太原、涼州與敦煌五卷已開放，後續卷目為故事預告。</p><button class="gold" data-link="journey">回到行旅圖</button>';
 }

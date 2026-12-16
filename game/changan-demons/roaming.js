@@ -77,7 +77,7 @@ export function overworld($,save,mats,team,renderer,small,hooks){
     if(site.type==='town'){
       if(site.id==='changan')return hooks.menu(save.story===0&&t.seal&&!save.checkpoint?'briefing':'city');
       if(t.seal)return;
-      return hooks.menu(site.id==='luoyang'?'east':site.id==='taiyuan'?'north':site.id==='liangzhou'?'hexi':'station');
+      return hooks.menu(site.id==='luoyang'?'east':site.id==='taiyuan'?'north':site.id==='liangzhou'?'hexi':site.id==='dunhuang'?'sand':'station');
     }
     if(site.type==='shrine'){
       if(t.shrines.includes(site.i)){label(site.story);return}

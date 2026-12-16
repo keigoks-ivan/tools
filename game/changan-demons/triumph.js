@@ -47,7 +47,7 @@ export function laurel(a,card,previous=-1){
 const foes={
   zhuque:'踞火攔御道',market:'借活人的臉開市',pingkang:'學故人的聲音',qujiang:'在水底點亡兵的名',
   daming:'替死人守門',hanyuan:'吞日藏名',siege:'撞城而來',
-  luoyang:'一筆勾掉活人的名字',taiyuan:'借一張白面點三百人的卯',liangzhou:'帶走一整條商道的鈴聲'
+  luoyang:'一筆勾掉活人的名字',taiyuan:'借一張白面點三百人的卯',liangzhou:'帶走一整條商道的鈴聲',dunhuang:'把活人的影子畫進牆裡'
 };
 export function herald(a){
   const boss=a.secret||a.boss,line=foes[a.area.id]||'';

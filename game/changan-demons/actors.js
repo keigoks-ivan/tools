@@ -221,6 +221,7 @@ export async function actors(renderer,small,camera){
     if(!actor){
       actor=ally?createRiggedOni(THREE,shared,'grunt',clone,{style:'ally'}):createDemon(shared,assets,e,a.area);
       if(!small&&(!e.guise||e.truth))actor.root.traverse(o=>{if(o.isSkinnedMesh&&o.material===assets.material)o.castShadow=true});
+      actor.image=!!e.image;
       units.set(k,actor);root.add(actor.root);
       actor.root.rotation.y=ally?0:Math.PI/2-e.facing;
       actor.root.position.set(p.x,p.y,p.z);
@@ -270,13 +271,16 @@ export async function actors(renderer,small,camera){
       if(near.has(e.id)){
         renderUnit(a,e,e.id,dt);
         const {root}=units.get(e.id);
-        root.visible=e.role==='boss'||clear(root.position);
+        root.visible=e.role==='boss'||e.image||clear(root.position);
       }
       else if(units.has(e.id)){units.get(e.id).dispose();units.delete(e.id)}
     }
     for(const ally of [...a.allies,...(a.lost||[])]){live.add(ally);renderUnit(a,ally,ally,dt,true)}
     for(const [id,actor] of units)if(!live.has(id)){
-      units.delete(id);actor.onKill();fallen.push(actor);
+      units.delete(id);
+      // A false likeness, or one who has slipped out of sight, leaves no body.
+      if(actor.image||a.enemies.some(e=>e.id===id&&e.hidden)){actor.dispose();continue}
+      actor.onKill();fallen.push(actor);
     }
     for(let i=fallen.length-1;i>=0;i--){
       const actor=fallen[i];

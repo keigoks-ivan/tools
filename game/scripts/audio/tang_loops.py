@@ -139,7 +139,7 @@ def main():
         sheet[name] = {'file': f'./score/{name}.mp3', **entry, 'hash': hashlib.sha256(path.read_bytes()).hexdigest()[:10]}
         print(f'{name:10} {len(y) / RATE:6.1f}s {path.stat().st_size / 1e6:.2f}MB LUFS {level[0]:.1f} peak {level[1]:.1f} {note}', flush=True)
     # The lord of each field has his own piece, entered when he takes the stage.
-    lords = {**{k: 'lord' for k in ('market', 'zhuque', 'pingkang', 'qujiang', 'daming', 'liangzhou')}, **{k: 'throne' for k in ('hanyuan', 'luoyang', 'taiyuan')}}
+    lords = {**{k: 'lord' for k in ('market', 'zhuque', 'pingkang', 'qujiang', 'daming', 'liangzhou')}, **{k: 'throne' for k in ('hanyuan', 'luoyang', 'taiyuan', 'dunhuang')}}
     tracks = {k: {**{q: v for q, v in sheet[k].items() if q != 'boss'}, 'title': book[k]['title'] if k in book else sheet[k]['title'], **({'boss': lords[k]} if k in lords else {}),
                   **({q: book[k][q] for q in ('work', 'by', 'page', 'licence')} if k in book else {})} for k in sheet}
     listing.write_text('export const score = ' + json.dumps(tracks, ensure_ascii=False, indent=2) + ';\n')

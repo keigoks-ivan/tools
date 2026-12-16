@@ -7,11 +7,12 @@ import { siege } from './siege.js';
 import { thousand } from './thousand.js';
 import { capital } from './luoyang.js';
 import { liang } from './liangzhou.js';
+import { dun } from './dunhuang.js';
 import { jin } from './taiyuan.js';
 import { score } from './score/tracks.js';
 
 test('the opening and each battlefield have a distinct loop and both endings play once', () => {
-  const loops = ['title', ...regions.map(r => r.id), siege.id, thousand.id, capital.music, jin.music, liang.music];
+  const loops = ['title', ...regions.map(r => r.id), siege.id, thousand.id, capital.music, jin.music, liang.music, dun.music];
   const hashes = new Set();
   for (const id of [...loops, 'victory', 'defeat']) {
     const track = score[id];

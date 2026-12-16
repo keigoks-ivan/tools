@@ -44,14 +44,14 @@ export function readSave(storage){
     const saved=Number.isInteger(record?.saved)&&record.saved>0&&record.saved<=most?record.saved:0;
     return {...base,picks:picks.every(p=>['hold','hunt'].includes(p))?picks:[],saved:count>1?saved:0};
   }
-  return {hexi:acts(raw?.hexi,5,8),north:acts(raw?.north,4,8),started:raw?.started===true,onRoad:raw?.onRoad===true,east:acts(raw?.east,2),checkpoint,trip:journey(raw?.trip),follow:raw?.follow!==false,wide:raw?.wide!==false,hero:['violet','azure','amber','jade'].includes(raw?.hero)?raw.hero:'violet',
+  return {sand:acts(raw?.sand,3),hexi:acts(raw?.hexi,5,8),north:acts(raw?.north,4,8),started:raw?.started===true,onRoad:raw?.onRoad===true,east:acts(raw?.east,2),checkpoint,trip:journey(raw?.trip),follow:raw?.follow!==false,wide:raw?.wide!==false,hero:['violet','azure','amber','jade'].includes(raw?.hero)?raw.hero:'violet',
     xpVersion:2,forms:readForms(raw?.forms),
     xp:Object.fromEntries(['violet','azure','amber','jade'].map(k=>[k,restoreXP(raw?.xp?.[k],raw?.xpVersion)])),
     outfits:Object.fromEntries(['violet','azure','amber','jade'].map(k=>[k,[1,2,3].includes(raw?.outfits?.[k])?raw.outfits[k]:0])),
     place:valid(raw?.place)?raw.place:regions[0].id, cleared:list(raw?.cleared), relics:list(raw?.relics),
     story:Number.isInteger(raw?.story)&&raw.story>=0&&raw.story<=regions.length+1?raw.story:0,
     reinforcement:raw?.reinforcement==='intercept'?'intercept':'repair',
-    marks:Object.fromEntries([...order,'luoyang','taiyuan','liangzhou','thousand'].flatMap(k=>[0,1,2,3].includes(raw?.marks?.[k])?[[k,raw.marks[k]]]:[])),
+    marks:Object.fromEntries([...order,'luoyang','taiyuan','liangzhou','dunhuang','thousand'].flatMap(k=>[0,1,2,3].includes(raw?.marks?.[k])?[[k,raw.marks[k]]]:[])),
     rushTime:Number.isFinite(raw?.rushTime)&&raw.rushTime>0?raw.rushTime:0,
     siegeBest:Number.isInteger(raw?.siegeBest)&&raw.siegeBest>=0&&raw.siegeBest<=100?raw.siegeBest:0,
     kills:Number.isSafeInteger(raw?.kills)&&raw.kills>0?raw.kills:0, secret:raw?.secret===true};

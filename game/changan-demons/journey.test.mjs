@@ -4,6 +4,7 @@ import { Battle } from './director.js';
 import { regions, readSave } from './regions.js';
 import { Ambush, roadside } from './ambush.js';
 import { Liangzhou, caravan } from './liangzhou.js';
+import { Dunhuang, grotto } from './dunhuang.js';
 import { Taiyuan, muster } from './taiyuan.js';
 import { assignment } from './operations.js';
 import { Luoyang, mandate } from './luoyang.js';
@@ -146,8 +147,8 @@ test('story saves restore the selected support and siege wave',()=>{
 
 test('a provincial checkpoint keeps its lead and awards that hero XP until the boss falls',()=>{
   for(const [City,screen,key,id,last] of [[Luoyang,mandate,'east','violet',9],
-    [Taiyuan,muster,'north','azure',8],[Liangzhou,caravan,'hexi','amber',8]]){
-    const save=decode({story:7,hero:'jade',xp:{jade:cap},east:{wins:1},north:{wins:1},hexi:{wins:1},
+    [Taiyuan,muster,'north','azure',8],[Liangzhou,caravan,'hexi','amber',8],[Dunhuang,grotto,'sand','jade',8]]){
+    const save=decode({story:7,hero:id==='jade'?'violet':'jade',xp:id==='jade'?{violet:cap}:{jade:cap},east:{wins:1},north:{wins:1},hexi:{wins:1},
       [key]:{step:last,support:'hold',wins:0}});
     assert.match(screen(save),/低於建議等級/);
     assert.ok(screen(save).includes('data-cast="'+id+'"'));
@@ -159,11 +160,12 @@ test('a provincial checkpoint keeps its lead and awards that hero XP until the b
     assert.equal(first.heroProfile.level,2);
     assert.equal(first.heroProfile.id,id);
     assert.equal(save.xp[id],required(2));
-    assert.equal(save.hero,'jade');
+    const chosen=id==='jade'?'violet':'jade';
+    assert.equal(save.hero,chosen);
     assert.equal(new City(world,decode(save),true).fixedHero,id);
     save[key].wins++;
     const replay=new City(world,decode(save),true);
-    assert.equal(replay.heroProfile.id,'jade');
+    assert.equal(replay.heroProfile.id,chosen);
     assert.equal(replay.change('amber'),true);
     assert.match(screen(save),/data-deploy=/);
     assert.doesNotMatch(screen(save),/低於建議等級/);
@@ -726,4 +728,137 @@ test('first city victories teach the other three, and a fixed hero is never held
   assert.ok(Math.abs(hit(0)-hit(required(9)))<.1);
   assert.ok(hit(required(12))>hit(0)*1.15);
   assert.equal(save.xp.jade,before);
+});
+
+const painted=(step,kind,picks)=>{
+  const b=new Dunhuang(world,decode({sand:{step,support:'hold',picks}}),true);
+  if(!kind)return b;
+  b.routed=()=>true;travel(b,{x:0,z:b.mission.line-1});
+  assert.ok(b.choosing);
+  b.enemies.length=0;assert.ok(b.chooseRoute(kind));
+  return b;
+};
+const calm=(b,n,dt=.05,input={})=>{for(let i=0;i<n;i++){b.hero.invulnerable=9;b.step(dt,input)}};
+
+test('Dunhuang plays three acts by either road, then the mirrored court, then points to Chengdu',()=>{
+  for(const kind of ['hunt','hold']){
+    const bold=kind==='hunt';
+    let b=new Dunhuang(world,decode({hexi:{step:6,support:'hold'},north:{wins:2}}),true);
+    for(let i=0;i<3;i++){
+      assert.equal(b.act,i);
+      b.routed=()=>true;travel(b,{x:0,z:b.mission.line-1});
+      assert.ok(b.chooseRoute(kind));
+      for(let n=0;n<9000&&b.act===i&&b.state==='play';n++){
+        b.hero.invulnerable=9;
+        for(const e of [...b.enemies])if(e.ai!=='external')b._damageEnemy(e,99999,'special');
+        const m=b.mission;
+        if(b.pen){
+          const k=b.ink;
+          if(b.pen.mend!==null)b._damageEnemy(b.pen,40,'heavy');
+          else if(k.drawn>3&&b.time>b.pen.dry)put(b,k.path[1].x,k.path[1].z);
+        }else if(b.mirrors){
+          if(m.label!=='洞窟'&&n%12===0){const q=b.mirrors.find(q=>q.x===m.x&&q.z===m.z);if(q){put(b,q.x,q.z);b.step(.05,{attack:true});continue}}
+        }else if(b.murals){
+          const e=b.gaps.find(e=>e.hue===b.brush?.hue);
+          if(e)b._damageEnemy(e,20,'heavy');else put(b,m.x,m.z);
+        }else if(b.double){
+          const q=b.shafts.find(q=>q.on);
+          if(q&&!b.double.dead){const g=b.reflect(q);put(b,g.x,g.z)}
+        }else if(b.stroke){
+          const s=b.stroke,next=s.path[Math.min(s.path.length-1,s.at+1)];put(b,next.x,next.z);
+        }else put(b,m.x,m.z);
+        b.step(.05,{});
+        if(b.mission)assert.ok(assignment(b));
+      }
+      assert.equal(b.act,i+1,kind+' act '+i);
+      b=new Dunhuang(world,decode(b.save),true);
+      assert.deepEqual(b.picks,Array(i+1).fill(kind));
+    }
+    assert.equal(b.save.sand.saved>=2,!bold);
+    travel(b,b.throne);
+    assert.ok(b.boss);
+    assert.equal(b.allies.length,bold?0:2*b.save.sand.saved);
+    for(let i=0;i<2;i++){
+      const floor=[860,430][i];
+      b._damageEnemy(b.boss,99999,'heavy');b.step(.02,{});
+      assert.equal(b.boss.hp,floor);
+      b._damageEnemy(b.boss,99999,'heavy');b.step(.02,{});
+      assert.equal(b.boss.hp,floor);
+      assert.equal(b.images.length,4+i-bold);
+      assert.equal(b.images.filter(e=>e.flaw<0).length,1);
+      assert.ok(b.boss.hidden);
+      calm(b,20);
+      b._damageEnemy(b.images.find(e=>e.flaw<0),10,'heavy');b.step(.02,{});
+      assert.equal(b.images.length,0);
+      assert.ok(!b.boss.hidden);
+      assert.equal(b.boss.staggerUntil>b.time+3.5,!bold);
+    }
+    b.step(.1,{});b._damageEnemy(b.boss,99999,'heavy');b.step(.1,{});
+    assert.equal(b.state,'won');
+    assert.equal(b.save.sand.wins,1);
+    assert.equal(b.save.sand.step,0);
+    assert.deepEqual([b.save.hexi.step,b.save.north.wins],[6,2]);
+    assert.equal(b.save.trip.target,'chengdu');
+  }
+});
+
+test('every Dunhuang step reopens its stretch and old saves gain an empty record',()=>{
+  for(let step=0;step<=9;step+=3){
+    const b=painted(step);
+    assert.equal(b.act,step/3);
+    assert.match(grotto(b.save),/戰段/);
+  }
+  const old=decode({story:7,hexi:{wins:1}});
+  assert.equal(old.sand.step,0);
+  assert.equal(old.sand.wins,0);
+  assert.ok(hasProgress(painted(3).save));
+});
+
+test('the scribe shrugs off blows until his line is trodden out',()=>{
+  const b=painted(0,'hunt');
+  calm(b,90);
+  b.enemies=b.enemies.filter(e=>e===b.pen);
+  const e=b.pen,from=e.hp;
+  b._damageEnemy(e,50,'heavy');
+  const shielded=from-e.hp;
+  const p=b.ink.path[1];put(b,p.x,p.z);b.step(.05,{});
+  assert.notEqual(e.mend,null);
+  const open=e.hp;b._damageEnemy(e,50,'heavy');
+  assert.ok(open-e.hp>2*shielded);
+});
+
+test('a blow puts out the flame, and it can be fetched again from a lit lamp',()=>{
+  const b=painted(0,'hold');
+  const lit=b.lanterns.find(q=>q.lit);
+  put(b,lit.x,lit.z);b.step(.05,{});
+  assert.ok(b.flame);
+  put(b,lit.x+6,lit.z);b.hero.invulnerable=0;b.hurtHero(5);b.step(.05,{});
+  assert.ok(!b.flame);
+  put(b,lit.x,lit.z);calm(b,30);
+  assert.ok(b.flame);
+});
+
+test('only the matching colour mends a wall, and it throws the soldiers back',()=>{
+  const b=painted(3,'hold');
+  calm(b,3);
+  const e=b.gaps[0];
+  b._damageEnemy(e,20,'attack');
+  assert.equal(e.filled,0);
+  const pot=b.pots.find(q=>q.hue===e.hue);
+  put(b,pot.x,pot.z);b.step(.05,{});
+  const foe=b.spawn('grunt',b.hero.x+80,b.hero.y,{hp:60});
+  for(let i=0;i<2;i++){calm(b,5);b._damageEnemy(e,20,'attack')}
+  assert.equal(b.mission.progress,1);
+  assert.equal(foe.hp,0);
+});
+
+test('a wrong accusation rains ink on the hero, and the true lady keeps all eight petals',()=>{
+  const b=painted(9,null,['hunt','hunt','hunt']);
+  travel(b,b.throne);
+  b._damageEnemy(b.boss,99999,'heavy');b.step(.02,{});calm(b,20);
+  const n=b.images.length,rain=b.hazards.length;
+  b._damageEnemy(b.images.find(e=>e.flaw>=0),10,'heavy');
+  assert.equal(b.hazards.length,rain+3);
+  assert.equal(b.images.length,n-1);
+  assert.equal(b.images.filter(e=>e.flaw<0).length,1);
 });

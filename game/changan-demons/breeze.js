@@ -10,6 +10,7 @@ const drift={
   hanyuan:[0xe3ce96,0xddc694,.56],
   luoyang:[0xd1e7e8,0xffdc94,.46],
   liangzhou:[0xf9bd59,0xffde95,.92],
+  dunhuang:[0xe8cf9a,0xfff0c4,.72],
   taiyuan:[0xe3a253,0xffbe5d,.83],
   siege:[0xff6535,0xffce68,1.84]
 };

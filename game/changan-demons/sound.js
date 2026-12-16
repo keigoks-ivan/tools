@@ -315,7 +315,7 @@ export function createSound({base='./foley/',kit,storage,score,rand=random}={}){
     b.level=level;ease(b.gain.gain,level*(entry.gain??1),.38);
   }
   const around={market:{market:.5},zhuque:{wind:.45},pingkang:{night:.5},qujiang:{water:.5,birds:.35},daming:{wind:.5,fire:.3},hanyuan:{wind:.6},
-    siege:{night:.35,fire:.5},thousand:{wind:.4},luoyang:{water:.32,wind:.28},taiyuan:{wind:.5,fire:.35},liangzhou:{wind:.8},ambush:{wind:.4,birds:.3},road:{wind:.28,birds:.5}};
+    siege:{night:.35,fire:.5},thousand:{wind:.4},luoyang:{water:.32,wind:.28},taiyuan:{wind:.5,fire:.35},liangzhou:{wind:.8},dunhuang:{wind:.6,water:.22},ambush:{wind:.4,birds:.3},road:{wind:.28,birds:.5}};
   function surroundings(dt){
     const level=scene.quiet?0:1,here=around[scene.place]||{};
     for(const name of ['market','wind','water','night','birds','fire'])bed(name,(here[name]||0)*level);

@@ -22,7 +22,7 @@ function townMark(id){
 }
 
 const position=p=>'left:'+(400+p.x*2)/9+'%;top:'+(244+p.z*2)/5+'%';
-const vistas={changan:'zhuque',luoyang:'luoyang',taiyuan:'taiyuan',liangzhou:'liangzhou'};
+const vistas={changan:'zhuque',luoyang:'luoyang',taiyuan:'taiyuan',liangzhou:'liangzhou',dunhuang:'dunhuang'};
 
 function locationName(p){
   const site=nearby(p);

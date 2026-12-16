@@ -132,6 +132,19 @@ export const score = {
     "page": "https://incompetech.com/music/royalty-free/music.html",
     "licence": "CC BY 4.0"
   },
+  "dunhuang": {
+    "file": "./score/dunhuang.mp3",
+    "loop": true,
+    "loopStart": 0.5,
+    "loopEnd": 72.6143537,
+    "hash": "b7eb6e6197",
+    "title": "沙上燈影",
+    "boss": "throne",
+    "work": "Ibn Al-Noor",
+    "by": "Kevin MacLeod",
+    "page": "https://incompetech.com/music/royalty-free/music.html",
+    "licence": "CC BY 4.0"
+  },
   "siege": {
     "file": "./score/siege.mp3",
     "loop": true,

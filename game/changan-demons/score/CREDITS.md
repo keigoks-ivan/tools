@@ -1,6 +1,6 @@
 # 大唐鎮魂錄　遊戲配樂
 
-封面、大地圖、各戰場、魔王和兩段結局共 17 首。曲江、太原、守城戰三首是本作原創編曲，其餘採用可商用的授權音樂，依各作者要求標示姓名。
+封面、大地圖、各戰場、魔王和兩段結局共 18 首。曲江、太原、守城戰三首是本作原創編曲，其餘採用可商用的授權音樂，依各作者要求標示姓名。
 
 | 場景 | 曲名 | 原作 | 作者 | 授權 |
 | --- | --- | --- | --- | --- |
@@ -17,8 +17,9 @@
 | 洛陽 | 洛水雙簿 | [The Victory Of Heroes](https://www.silvermansound.com/free-music/the-victory-of-heroes) | Shane Ivers (Silverman Sound Studios) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | 太原 | 汾上三鼓 | 原創編曲 | 大唐鎮魂錄 | 本作自用 |
 | 涼州 | 祁連過鈴 | [Tabuk](https://incompetech.com/music/royalty-free/music.html) | Kevin MacLeod | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| 敦煌 | 沙上燈影 | [Ibn Al-Noor](https://incompetech.com/music/royalty-free/music.html) | Kevin MacLeod | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | 西市、朱雀、平康、曲江、丹鳳、涼州的魔王 | 坊中之主 | [March of Midnight](https://www.scottbuckley.com.au/library/march-of-midnight/) | Scott Buckley | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
-| 含元殿、洛陽、太原的魔王 | 吞日 | [The Fury](https://www.scottbuckley.com.au/library/the-fury/) | Scott Buckley | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| 含元殿、洛陽、太原、敦煌的魔王 | 吞日 | [The Fury](https://www.scottbuckley.com.au/library/the-fury/) | Scott Buckley | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | 勝利 | 長安無恙 | [Imperial China Cinematic](https://www.silvermansound.com/free-music/imperial-china-cinematic) | Shane Ivers (Silverman Sound Studios) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | 戰敗 | 殘月 | [Death of a Ninja (Game Over)](https://opengameart.org/content/death-of-a-ninja-game-over) | Joth | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
 

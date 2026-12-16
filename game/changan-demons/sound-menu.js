@@ -1,5 +1,5 @@
 import { DEFAULT_SETTINGS } from '../3d-next/audio.js?v=20261214b';
-import { score } from './score/tracks.js?v=7';
+import { score } from './score/tracks.js?v=8';
 
 export function soundMenu(content,audio,places,current){
   const list=[{id:'title',name:'序曲'},{id:'roam',name:'大地圖'},...places,{id:'lord',name:'坊中魔王'},{id:'throne',name:'城主與獸尊'}];

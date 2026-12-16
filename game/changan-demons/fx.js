@@ -7,6 +7,7 @@ import { arts } from './arts.js';
 import { luoArt } from './luo-art.js';
 import { jinArt } from './jin-art.js';
 import { liangArt } from './liang-art.js';
+import { dunArt } from './dun-art.js';
 import { formArt } from './forms-art.js';
 
 function cloth(label,blue=false){
@@ -22,7 +23,7 @@ export function effects(small){
   const root=new T.Group(),flags=[],effects=[],warnings=[];
   const stage=new T.Group();root.add(stage);
   const techniques=arts(stage,small);
-  const props=[luoArt(small),jinArt(small),liangArt(small)];
+  const props=[luoArt(small),jinArt(small),liangArt(small),dunArt(small)];
   for(const part of props)root.add(part.root);
   const mesh=(geo,mat,parent=root)=>{
     const m=new T.Mesh(geo,mat);parent.add(m);return m;
