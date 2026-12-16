@@ -13,7 +13,7 @@ export function read(store){
   const s={won:{},gifts:{blade:0,body:0,heart:0},hero:'yue',hard:false,seen:{}};
   for(const b of battles){const v=d.won?.[b.id];if(v&&typeof v==='object')s.won[b.id]={ko:+v.ko||0,time:+v.time||0,mark:+v.mark||1};if(d.seen?.[b.id])s.seen[b.id]=1}
   for(const g of gifts)s.gifts[g.id]=Math.max(0,Math.min(limit,Math.floor(+d.gifts?.[g.id]||0)));
-  if(four.includes(d.hero))s.hero=d.hero;s.freeHero=d.freeHero in arts?d.freeHero:'guo';s.freeAt=battles.some(b=>b.id===d.freeAt)?d.freeAt:'xiangji';s.hard=!!d.hard;s.mid=d.mid&&battles.some(b=>b.id===d.mid.id)&&d.mid.hero in arts?d.mid:null;
+  if(four.includes(d.hero))s.hero=d.hero;s.freeHero=d.freeHero in arts?d.freeHero:'guo';s.freeAt=battles.some(b=>b.id===d.freeAt)?d.freeAt:'xiangji';s.hard=!!d.hard;s.arms={};for(const id in arts){const n=Math.floor(+d.arms?.[id]||0);if(n>0)s.arms[id]=Math.min(n,999)}s.mid=d.mid&&battles.some(b=>b.id===d.mid.id)&&d.mid.hero in arts?d.mid:null;
   return s;
 }
 export const write=(store,s)=>store.set('save',JSON.stringify(s));

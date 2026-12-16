@@ -4,7 +4,8 @@ import { War, TANG, YAN } from './war.js';
 import { begin } from './mission.js';
 import { battles } from './battles.js';
 import { arts, lords } from './arts.js';
-import { freeBoost } from './save.js';
+import { freeBoost, read } from './save.js';
+import { weapon } from './smith.js';
 import { cast } from './cast.js';
 import { pilot } from './bot.js';
 export { pilot };
@@ -32,6 +33,34 @@ test('鎖定: one key holds the nearest enemy general, lets go, and gives up whe
   w.step(1/60,{lockNow:true});assert.equal(w.hero.lock,a);w.step(1/60,{attackNow:true,x:-1,z:0});assert.ok(Math.abs(Math.atan2(a.x,a.z)-w.hero.yaw)<.2,'turns to him');
   w.step(1/60,{lockNow:true});assert.equal(w.hero.lock,null);w.step(1/60,{lockNow:true});a.alive=false;w.step(1/60,{});assert.equal(w.hero.lock,null);b.alive=false;w.drain();
   w.step(1/60,{lockNow:true});assert.equal(w.hero.lock,null);assert.ok(w.drain().some(e=>e.type==='face'));
+});
+test('合體: two full gauges and a friend close by, and both let go together',()=>{
+  const w=new War({random:dice(5)}),m=w.officer('guo',TANG,6,-3,{hp:900}),e=w.officer('anshou',YAN,0,-9,{hp:4000});w.hero.x=w.hero.z=0;w.hero.gauge=100;
+  for(let i=0;i<40;i++)w.spawn(YAN,'spear',Math.sin(i)*7,-6+Math.cos(i)*7);w.step(1/60,{specialNow:true});assert.equal(w.hero.duo,m);let broke=false,hp=m.hp;
+  for(let i=0;i<900&&w.hero.state==='special';i++){w.step(1/60,{});broke||=e.state==='broken'||!e.alive}
+  assert.ok(broke);assert.ok(w.stats.ko>20);assert.equal(m.hp,hp);assert.equal(w.hero.duo,null);assert.equal(m.duo,false);
+  const lone=new War({random:dice(5)});lone.hero.gauge=100;lone.step(1/60,{specialNow:true});assert.equal(lone.hero.duo,null);
+});
+test('each general has blows of his own, and every one of them lands',()=>{
+  const seen=new Set();
+  for(const id of lords){
+    const A=arts[id],key=A.chain.map(m=>m.clip).join();assert.ok(!seen.has(key),id+' chain is his own');seen.add(key);
+    assert.ok(A.charge.some(c=>c.say),id+' has a signature');assert.equal(A.chain.length,6);assert.equal(A.charge.length,6);
+    for(const m of [...A.chain,...A.charge])assert.ok(m.hits.at(-1)<=m.cancel+.001&&m.cancel<=m.dur,id+' '+m.clip);
+    for(const m of A.charge.filter(c=>c.say)){
+      const w=new War({hero:id,random:dice(4)});w.hero.x=w.hero.z=0;w.hero.hp=100;w.hero.yaw=Math.PI;for(let i=0;i<30;i++)w.spawn(YAN,'spear',Math.sin(i*2.4)*(2+i*.2),-3-i*.2);
+      const o=w.officer('anshou',YAN,0,-9,{hp:9000});w.begin(m,{x:0,z:-1});for(let i=0;i<150;i++)w.step(1/60,{});
+      assert.ok(w.stats.ko>3||o.hp<9000,id+' '+m.name+' '+w.stats.ko);assert.equal(w.ghosts.length,0);assert.ok(w.units.every(u=>!u.ghost));
+      if(m.act?.heal)assert.ok(w.hero.hp>100||w.stats.damage>0);if(m.named)assert.ok(o.hp<9000,id+' reaches the general');
+    }
+  }
+});
+test('兵器: wins make it better, and a better one hits harder',()=>{
+  assert.equal(weapon(0,'橫刀').level,1);assert.equal(weapon(4,'橫刀').name,'百鍊橫刀');assert.equal(weapon(999,'長弓').level,5);assert.equal(weapon(999,'長弓').next,'');
+  for(const id of Object.keys(arts))assert.ok(weapon(10,cast[id].weaponName).name,id);
+  const s=read({get:()=>JSON.stringify({arms:{guo:7,nobody:3,li:-2}})});assert.deepEqual(s.arms,{guo:7});
+  const hit=edge=>{const w=new War({random:dice(2),boost:{edge}});w.hero.x=w.hero.z=0;w.hero.yaw=Math.PI;for(let i=0;i<40;i++)w.spawn(YAN,'spear',Math.sin(i)*(1+i*.2),-1-i*.15,{hp:900});w.begin(arts.yue.charge[5],{x:0,z:-1});for(let i=0;i<90;i++)w.step(1/60,{});return w.units.reduce((n,u)=>n+900-u.hp,0)};
+  assert.ok(hit(5)>hit(3)*1.05&&hit(3)>=hit(1),[hit(1),hit(3),hit(5)].join());
 });
 test('only a few soldiers strike at the same time',()=>{
   const w=new War({random:dice(5)});w.hero.max=w.hero.hp=1e6;w.squad(YAN,60,0,40,{chase:true,spread:9});let most=0;

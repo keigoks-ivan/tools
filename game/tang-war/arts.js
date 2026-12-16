@@ -111,19 +111,74 @@ const spear={
   special:{name:'地底伏兵',kind:'rain',line:'腳下，看清楚。'}
 };
 const like=(id,more)=>({...arts[id],...more});
+// Same weapon, different man: own order of blows, own names, and one or two things only he can do (act, see War.signature).
+// Places in charge keep their meaning: 1 split, 2 lift, 3 rush, 4 gather, 5 rift, 6 the great one.
+const big={heavy:true},lift={push:2.4,up:11.5,heavy:true},gather={push:2,up:2.4,heavy:true,pull:true,step:1.2,last:{push:11,up:7}};
+const swap=(id,at)=>arts[id].charge.map((c,i)=>at[i]||c),swapSpear=at=>spear.charge.map((c,i)=>at[i]||c);
 Object.assign(arts,{
-  guo:like('yue',{speed:6.9,power:.94,hp:225,special:{name:'朔方鐵騎',kind:'charge',line:'朔方軍，跟我上！'}}),
-  li:like('chuan',{speed:6.5,power:1.2,hp:335,special:{name:'陌刀如牆',kind:'wall',line:'一步，都不准退！'}}),
-  bi:spear,
-  pugu:like('hong',{speed:7.4,power:.88,hp:190,special:{name:'草原追風',kind:'moon',line:'一個都別想跑！'}}),
-  wang:{...spear,speed:6.7,power:1.0,hp:255,special:{name:'馬軍踏陣',kind:'charge',line:'潼關那一仗，今天討回來！'}},
-  xun:like('yue',{speed:6.8,power:.94,hp:235,special:{name:'借箭還箭',kind:'rain',line:'你們射來的箭，都還給你們！'}}),
-  bai:{...spear,speed:7.3,power:.94,hp:200,special:{name:'單騎斬將',kind:'moon',line:'我一個人去就夠了！'}},
-  cheng:like('yue',{speed:7.2,power:.97,hp:250,special:{name:'奪門',kind:'charge',line:'城門開了，衝進去！'}}),
-  nanj:like('luo',{speed:7.0,power:1.08,hp:310,special:{name:'箭射賊帥',kind:'rain',line:'賊將在哪？我看見了！'}}),
-  lei:{...spear,speed:6.5,power:1.1,hp:305,special:{name:'中箭不動',kind:'wall',line:'箭射在臉上，我也不退！'}},
-  cuig:like('yue',{speed:6.7,power:.92,hp:235,special:{name:'長安還在',kind:'rain',line:'長安的百姓，跟我守住！'}}),
-  malin:like('chuan',{speed:6.8,power:1.12,hp:290,special:{name:'單騎破陣',kind:'charge',line:'跟在我後面，別掉隊！'}})
+  // 郭子儀: an old hand. Two fists on the hilt, slow and wide, and the horsemen of Shuofang never far behind.
+  guo:like('yue',{speed:6.9,power:1.06,hp:290,idle:'azureIdle',run:'azureRun',chain:[
+      m('azureSweep',.58,[.22],.36,3.2,wide,19),m('slash3',.46,[.16],.30,3.2,wide,19),m('azureRise',.60,[.235],.38,3.2,wide,21,{push:5}),
+      m('combo4',.74,[.17,.54],.60,3.4,full,15,{push:5}),m('slash1',.48,[.18],.31,3.4,wide,20,{push:6}),m('azureSlam',.92,[.54],.80,5.2,full,44,{...big,push:10,up:7,quake:5.2,step:3})],
+    charge:swap('yue',{0:m('moLeap',.90,[.47],.74,4.4,full,32,{...big,name:'老將出馬',push:8,up:6,quake:4.4,step:5}),1:m('azureRise',.64,[.26],.48,3.7,wide,28,{...lift,name:'挑天'}),
+      5:m('azureSlam',1.06,[.62],.92,7.4,full,50,{...big,name:'朔方來也',say:'騎兵從你身邊衝出去',push:12,up:9,quake:8,slow:.3,act:{riders:5}})}),
+    special:{name:'朔方鐵騎',kind:'charge',line:'朔方軍，跟我上！'}}),
+  // 李嗣業: the 陌刀 wall itself. Every blow is a step forward.
+  li:like('chuan',{speed:6.7,power:1.25,hp:360,guard:.82,chain:[
+      m('azureSweep',.62,[.25],.38,3.8,wide,20,{push:5}),m('azureRise',.64,[.25],.40,3.8,wide,21,{push:5}),m('moSpin',.76,[.18,.45],.56,4.0,full,16,{push:5}),
+      m('slash3',.50,[.18],.33,3.9,wide,23,{push:7}),m('moLeap',.92,[.48],.72,4.6,full,30,{...big,push:7,up:5,quake:4.4,step:4}),m('azureSlam',.96,[.58],.82,5.8,full,48,{...big,push:11,up:8,quake:5.8,step:3})],
+    charge:swap('chuan',{2:m('azureSweep',.86,[.16,.36,.56],.70,4.4,wide,19,{...big,name:'當者俱碎',say:'一步一刀往前壓',push:8,up:4,dash:[.04,.58,11]}),
+      5:m('azureSlam',1.14,[.68],.98,8.2,full,58,{...big,name:'如牆而進',say:'一排陌刀兵跟你往前推',push:13,up:10,quake:9,slow:.32,step:2,act:{riders:6,foot:true}})}),
+    special:{name:'陌刀如牆',kind:'wall',line:'一步，都不准退！'}}),
+  // 李光弼: at 太原 he dug. The ground opens where they stand.
+  bi:{...spear,power:.96,hp:245,chain:[spear.chain[0],spear.chain[2],spear.chain[1],spear.chain[3],spear.chain[4],spear.chain[5]],
+    charge:swapSpear({4:m('qiangSlam',1.06,[.54],.88,5.4,full,40,{...big,name:'地道',say:'敵人腳下的地塌下去',push:8,up:9,quake:6,step:3,act:{pits:7}})})},
+  // 僕固懷恩: two blades, and cousins on horseback from the steppe.
+  pugu:like('hong',{speed:7.4,power:.92,hp:215,chain:[arts.hong.chain[2],arts.hong.chain[3],m('amberStab',.40,[.16],.26,3.1,front,15,{push:6,step:4}),arts.hong.chain[0],arts.hong.chain[1],
+      m('amberFlip',.62,[.13,.30],.50,4.0,full,23,{...big,push:9,up:8,step:4})],
+    charge:swap('hong',{0:m('amberHeavy',.56,[.13,.33],.46,3.4,front,20,{...big,name:'回紇馬',say:'兩匹馬從旁邊衝過去',push:8,up:4,dash:[0,.34,14],act:{riders:2}}),
+      3:m('amberCut6',.98,[.16,.34,.54,.76],.82,4.5,full,15,{...gather,loopSpin:true,name:'狼群',say:'捲進來砍，砍到人會回血',act:{leech:.0035}})}),
+    special:{name:'草原追風',kind:'moon',line:'一個都別想跑！'}}),
+  // 王思禮: a horseman on foot. Long sweeps, side to side.
+  wang:{...spear,speed:6.7,power:1.0,hp:255,chain:[spear.chain[2],spear.chain[3],m('qiangSweep',.50,[.18],.32,4.2,wide,18,{push:5}),spear.chain[1],m('qiangSpin',.80,[.17,.36],.62,4.6,full,16,{push:6}),spear.chain[5]],
+    charge:swapSpear({0:m('qiangSweep',.80,[.28],.62,5.2,full,32,{...big,name:'踏陣',say:'三匹戰馬往前踩過去',push:9,up:5.5,quake:4.2,step:3,act:{riders:3}})}),
+    special:{name:'馬軍踏陣',kind:'charge',line:'潼關那一仗，今天討回來！'}},
+  // 張巡: a scholar with no arrows left, so he let the enemy bring them.
+  xun:like('yue',{speed:6.8,power:.94,hp:240,chain:[
+      arts.yue.chain[0],arts.yue.chain[2],m('slash2',.42,[.14],.27,3.0,wide,15),arts.yue.chain[1],arts.yue.chain[3],arts.yue.chain[5]],
+    charge:swap('yue',{3:m('combo4',.95,[.18,.38,.58,.78],.82,4.4,full,14,{...gather,loopSpin:true,name:'草人借箭',say:'把人捲進來，箭從天上掉下來',act:{arrows:9}}),
+      5:m('heavyfin',1.0,[.55],.86,7.4,full,54,{...big,name:'睢陽不退',say:'最大的一圈，還會回一點血',push:13,up:10,quake:8.5,slow:.32,act:{heal:.035}})}),
+    special:{name:'借箭還箭',kind:'rain',line:'你們射來的箭，都還給你們！'}}),
+  // 白孝德: rode out alone and came back with a head.
+  bai:{...spear,speed:7.3,power:.97,hp:215,chain:[
+      m('qiangStab',.36,[.13],.21,4.4,1.5,16,{push:5,step:4}),m('qiangStab2',.36,[.13],.21,4.5,1.5,16,{push:5,step:5}),m('qiangStab',.36,[.13],.21,4.5,1.5,17,{push:5,step:4}),
+      m('qiangSweep',.48,[.17],.30,4.1,wide,17),spear.chain[4],m('qiangLunge',.82,[.22,.36],.66,4.8,2.2,28,{...big,push:10,up:7,dash:[.12,.42,20]})],
+    charge:swapSpear({0:m('qiangStab2',.70,[.20,.34],.52,5.0,1.9,30,{...big,name:'取敵將首級',say:'直接衝到敵將面前，刺他特別痛',push:8,up:4,step:2,act:{hunt:13},named:1.9})}),
+    special:{name:'單騎斬將',kind:'moon',line:'我一個人去就夠了！'}},
+  // 崔稱: first through the gate. Quick and always moving.
+  cheng:like('yue',{speed:7.3,power:.97,hp:250,chain:[
+      m('slash1',.38,[.14],.22,2.9,wide,14,{step:3}),m('slash2',.36,[.13],.21,2.9,wide,14,{step:3}),m('combo1',.38,[.14],.22,2.9,wide,15,{step:3}),m('slash1',.38,[.14],.22,3.0,wide,15,{step:3}),
+      m('slash3',.42,[.15],.26,3.1,wide,18,{push:6,step:3}),m('combo4',.78,[.16,.50],.66,4.2,full,27,{...big,push:10,up:7,step:4})],
+    charge:swap('yue',{2:m('slash2',.76,[.10,.22,.34,.46,.58],.66,3.4,wide,15,{...big,name:'奪門',say:'往前衝很遠，擋路的全撞開',push:9,up:5,dash:[.02,.62,21]})}),
+    special:{name:'奪門',kind:'charge',line:'城門開了，衝進去！'}}),
+  // 南霽雲: one arrow, one eye.
+  nanj:like('luo',{speed:7.0,power:1.08,hp:310,chain:[arts.luo.chain[2],arts.luo.chain[0],arts.luo.chain[1],m('jadeBurst',.80,[.18,.38,.58],.66,13,.5,13,{volley:2,far:true,step:0}),arts.luo.chain[3],arts.luo.chain[5]],
+    charge:swap('luo',{4:m('jadePierce',.94,[.52],.78,22,.24,52,{...big,name:'射賊左目',say:'射最遠的一箭，敵將特別痛',volley:1,far:true,push:10,up:6,step:0,named:2.1})}),
+    special:{name:'箭射賊帥',kind:'rain',line:'賊將在哪？我看見了！'}}),
+  // 雷萬春: six arrows in the face, and he did not move.
+  lei:{...spear,speed:6.5,power:1.1,hp:305,chain:[spear.chain[3],spear.chain[1],spear.chain[2],m('qiangSlam',.84,[.42],.66,4.6,wide,28,{...big,push:6,up:4,quake:4,step:3}),spear.chain[3],m('qiangPlunge',.96,[.30],.82,6.0,full,46,{...big,push:11,up:8,quake:6,step:2})],
+    charge:swapSpear({1:m('qiangSlam',1.0,[.50],.84,5.6,full,36,{...big,name:'六箭不動',say:'這段時間打不倒你，然後全部震開',push:13,up:9,quake:6,step:0,act:{steady:1.1}})}),
+    special:{name:'中箭不動',kind:'wall',line:'箭射在臉上，我也不退！'}},
+  // 崔光遠: mayor of Chang'an. He keeps people standing.
+  cuig:like('yue',{speed:6.7,power:.95,hp:245,chain:[arts.yue.chain[1],m('slash3',.46,[.16],.30,3.0,wide,16),arts.yue.chain[0],m('azureSweep',.58,[.22],.36,3.1,wide,18),arts.yue.chain[2],arts.yue.chain[5]],
+    charge:swap('yue',{5:m('heavyfin',1.0,[.55],.86,7.4,full,50,{...big,name:'安民',say:'最大的一圈，自己和旁邊的人都回血',push:13,up:10,quake:8.5,slow:.32,act:{heal:.05}})}),
+    special:{name:'長安還在',kind:'rain',line:'長安的百姓，跟我守住！'}}),
+  // 馬璘: rode alone through a hundred thousand.
+  malin:like('chuan',{speed:6.9,power:1.12,hp:290,chain:[
+      m('slash1',.42,[.16],.27,3.5,wide,16),m('slash3',.42,[.15],.27,3.6,wide,17),m('azureSweep',.52,[.20],.32,3.6,wide,18),m('slash1',.42,[.16],.27,3.6,wide,18,{push:5}),
+      m('moSpin',.70,[.16,.40],.52,4.0,full,16,{push:6}),m('moLeap',.90,[.47],.76,5.2,full,42,{...big,push:10,up:8,quake:5.2,step:5})],
+    charge:swap('chuan',{2:m('slash1',.86,[.12,.25,.38,.51,.64],.72,4.0,wide,17,{...big,name:'單騎入陣',say:'一個人衝穿整排敵人',push:8,up:5,dash:[.03,.66,21]})}),
+    special:{name:'單騎破陣',kind:'charge',line:'跟在我後面，別掉隊！'}})
 });
 export const four=['yue','chuan','hong','luo'],lords=['guo','li','bi','pugu','wang','xun','bai','cheng','nanj','lei','cuig','malin'];
 

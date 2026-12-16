@@ -2,6 +2,7 @@ import { inkMap } from '../changan-demons/ink-map.js';
 import { battles } from './battles.js';
 import { cast } from './cast.js';
 import { four, lords } from './arts.js';
+import { weapon } from './smith.js';
 import { gifts, limit, merit, next, open } from './save.js';
 
 // 大唐輿圖: twelve places to fight, joined by the road they walked.
@@ -24,7 +25,7 @@ export function createAtlas(root,faces){
       <p class="why">${cur.why}</p>
       <p class="sides"><em>幫</em>${cur.ally}　<em class="foe">打</em>${cur.enemy}${won?`　<span class="stars">${'★'.repeat(won.mark)}${'☆'.repeat(3-won.mark)}</span>`:''}</p>
       <div class="who ${F?'all':''}">${(F?[...lords,...four]:four).map(id=>{const has=F||cur.heroes.includes(id);return `<button data-hero="${id}" ${has?'':'disabled'} class="${(F?s.freeHero:s.hero)===id?'on':''}"><div class="f" style="background-image:url(${faces[id]})"></div><b>${has?cast[id].name:'？'}</b>${F?'':`<small>${has?cast[id].pitch:'還沒遇到'}</small>`}</button>`}).join('')}</div>
-      ${F?`<p class="pick"><b>${cast[s.freeHero].name}</b>${cast[s.freeHero].weaponName}。${cast[s.freeHero].pitch}。</p>`:''}
+      ${(id=>{const c=cast[id],w=weapon(s.arms[id],c.weaponName);return `<p class="pick"><b>${c.name}</b><u>${w.name}</u><em>${'◆'.repeat(w.level)}${'◇'.repeat(5-w.level)}</em>${F?`<span>${c.pitch}</span>`:''}</p>`})(F?s.freeHero:s.hero)}
       ${F?'':`<div class="gifts"><span>戰功 <b>${left}</b></span>${gifts.map(g=>`<button data-gift="${g.id}" ${left<1||s.gifts[g.id]>=limit?'disabled':''} title="${g.what}"><b>${g.name}</b><i>${'●'.repeat(s.gifts[g.id])}${'○'.repeat(limit-s.gifts[g.id])}</i><small>${g.what}</small></button>`).join('')}</div>`}
       <div class="act"><div class="hard"><button data-hard="0" class="${s.hard?'':'on'}">普通</button><button data-hard="1" class="${s.hard?'on':''}">難</button></div>
       <button class="gold" data-go="fight" ${free?'':'disabled'}>${F?'出戰':s.mid?.id===cur.id?'接著打':won?'再打一次':'出戰'}</button></div>

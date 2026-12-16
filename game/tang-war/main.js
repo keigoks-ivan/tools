@@ -10,6 +10,7 @@ import { cast } from './cast.js';
 import { arts } from './arts.js';
 import { loadRig } from './rig.js';
 import { createTroops } from './troops.js';
+import { weapon, earned, edge } from './smith.js';
 import { createGeneral } from './generals.js';
 import { prepare, sculpted, isReady } from './sculpt.js';
 import { spearLands } from './spear.js';
@@ -86,7 +87,8 @@ async function newWar(id,heroId,again){
   const ticket=++loadingWar;clearField();battle=byId[id];saved=again||null;
   await Promise.all([prepare([heroId,...calls(battle)]),troops.ready(battle.side)]);if(ticket!==loadingWar)return false;
   const b=battle,random=Math.random;
-  const w=new War({hero:heroId,hard:again?again.hard:save.hard,crowd:small?120:210,field:b.field,boost:free?saves.freeBoost(b):saves.boost(save,b),random});
+  const E=edge(weapon(save.arms[heroId],cast[heroId].weaponName).level),B=free?saves.freeBoost(b):saves.boost(save,b);
+  const w=new War({hero:heroId,hard:again?again.hard:save.hard,crowd:small?120:210,field:b.field,boost:{...B,power:B.power*E.power,edge:E.level},random});
   if(again){Object.assign(w.stats,again.stats);w.hero.power=again.power;w.real=again.real;w.hero.gauge=100}
   // The place first: its walls decide where men may stand.
   if(placeId!==b.place||place?.camps){scene.remove(stage);place?.dispose();const probe={field:b.field,solids:[],bases:(b.camps||[]).map(c=>({...c,r:c.r||9,flag:1})),walls:null};
@@ -132,9 +134,9 @@ function showHero(dt,real){
     case 'down':hero.play('death',{key:'down'+h.hp,rate:2,fade:.05});break;
     case 'dead':hero.play('death',{key:'dead',rate:1,fade:.06});break;
     case 'special':{
-      const many=h.grand?10:6,b=Math.floor((h.t-.55)/(h.grand?.44:.54)),P={chuan:['azureSweep','slash1','azureRise'],yue:['combo1','combo2','slash2'],hong:['amberCut3','amberCut4','amberStab'],luo:['jadeShot','jadeFan','jadeSpread'],spear:['qiangSweep','qiangBack','qiangStab2']}[A.kit];
+      const many=h.grand?10:6,b=Math.floor((h.t-.55)/(h.grand?.44:.54)),P=A.chain.filter(c=>!c.heavy).map(c=>c.clip);
       if(h.t<.55)hero.play(A.kit==='luo'?'jadeGuard':A.kit==='spear'?'qiangRoar':'moRoar',{key:'roar',rate:A.kit==='spear'?2:1.5,fade:.08});
-      else if(b<many){const c=P[b%3];hero.play(c,{key:'beat'+b,rate:(lands[c]||.24)/(h.grand?.21:.26),fade:.07})}
+      else if(b<many){const c=P[b%P.length];hero.play(c,{key:'beat'+b,rate:(lands[c]||.24)/(h.grand?.21:.26),fade:.07})}
       else{const c={chuan:'azureSlam',luo:'jadePierce',spear:'qiangSlam'}[A.kit]||'heavyfin';hero.play(c,{key:'final',rate:lands[c]/.62,fade:.08})}
       break;
     }
@@ -144,8 +146,10 @@ function showHero(dt,real){
   if(hero.stamp>.45)fx.dust(h.x,h.z,5,{r:.35,speed:1.6,size:.35,life:.7});
   const hot=!A.far&&(h.state==='move'||h.state==='special'&&h.t>.5||h.state==='plunge'||h.mounted&&war.time-(h.rideSwing??-9)<.4);
   hero.hands.forEach((_,i)=>{
-    hero.blade(i,vb,vt);const t=fx.trail('hero'+i);const k=h.state==='special'?1.5:h.move?.heavy&&h.state==='move'?1.25:.85;
-    t.material.uniforms.power.value=k;const c=cast[h.id].tint;t.material.uniforms.color.value.set(h.state==='special'?0xff7a22:c);t.push(vb,vt,dt||.0001,hot);
+    hero.blade(i,vb,vt);const t=fx.trail('hero'+i);const k=(h.state==='special'?1.5:h.move?.heavy&&h.state==='move'?1.25:.85)*(1+.07*(h.edge-1));
+    t.material.uniforms.power.value=k;const c=h.edge>=5?0x8fc4ff:h.edge>=4?0xff8a3a:cast[h.id].tint;t.material.uniforms.color.value.set(h.state==='special'?0xff7a22:c);t.push(vb,vt,dt||.0001,hot);
+    // A fine blade shows it.
+    if(h.edge>=3&&random()<(h.edge-1)*.10){const k=.25+random()*.75,x=vb.x+(vt.x-vb.x)*k,y=vb.y+(vt.y-vb.y)*k,z=vb.z+(vt.z-vb.z)*k;if(h.edge===4)fx.ember(x,y,z);fx.flash(x,y,z,.16,h.edge>=5?[.5,.75,1]:h.edge===4?[1,.5,.15]:[.8,.9,1],.16)}
     if(hot&&h.state==='special'&&random()<.7)fx.aura(vt.x,vt.y-.4,vt.z);
   });
 }
@@ -211,6 +215,13 @@ function hear(events){
     case 'nogauge':audio.play('wood',{gain:.4});break;
     case 'special':
       hud.banner(e.name,e.line,'art',1.3);audio.play('gong',{gain:.8});audio.play('taiko',{gain:1});audio.play('charge',{gain:.8,delay:.25});fx.burst(e.x,e.z);shake(.4);break;
+    case 'flare':fx.pillar(e.x,e.z,{r:1.5,tall:4.5,life:.45,color:[1,.45,.12]});for(let i=0;i<10;i++)fx.ember(e.x+random()*3-1.5,.4+random(),e.z+random()*3-1.5);audio.play('charge',{gain:.45,rate:1.3});break;
+    case 'riders':audio.play('charge',{gain:.9});audio.play(e.foot?'cheer':'horn',{gain:.6});break;
+    case 'mend':fx.heal(e.x,e.z);hud.art('回血');audio.play('bell',{gain:.6});break;
+    case 'duo':{
+      const a=cast[war.hero.id],b=cast[e.o.who];hud.duo(war.hero.id,e.o.who,a.name,b.name);audio.play('gong',{gain:1});audio.play('taiko',{gain:1});audio.play('roar',{gain:.9});audio.play('charge',{gain:1,delay:.3});
+      fx.burst(e.x,e.z,[1,.8,.3]);fx.pillar(e.x,e.z,{r:2.6,tall:12,life:1});fx.pillar(e.o.x,e.o.z,{r:2.6,tall:12,life:1});shake(.7);break}
+    case 'duoEnd':fx.quake(e.x,e.z,15);for(let i=0;i<12;i++){const a=i*PI/6;fx.pillar(e.x+sin(a)*7,e.z+cos(a)*7,{r:1.1,tall:9,life:.7,color:[1,.6,.2]});fx.dust(e.x+sin(a)*5,e.z+cos(a)*5,8,{size:.9,grow:3,speed:6})}hud.art('合體！');audio.play('boom',{gain:1,rate:.7});audio.play('cheer',{gain:1,delay:.3});shake(1);break;
     case 'beat':{
       audio.play('swing_heavy',{gain:.9,rate:.8});audio.play('chop',{gain:1});audio.play('taiko',{gain:.9,rate:1+e.beat*.03});shake(.34);
       const w=e.kind==='wall'?8.5:e.kind==='charge'?6:2.5,rx=cos(e.yaw),rz=-sin(e.yaw);
@@ -292,8 +303,10 @@ function film(dt,real){
     if(foe&&hypot(foe.x-h.x,foe.z-h.z)<14&&hypot(foe.x-h.x,foe.z-h.z)>1.2){const t=turn(atan2(foe.x-h.x,foe.z-h.z)+PI-eye.yaw);eye.yaw+=t*min(1,real*1.9)}
     else if(speed>2&&(h.state==='run')){const t=turn(h.yaw+PI-eye.yaw);if(Math.abs(t)<2.5)eye.yaw+=t*min(1,real*(h.mounted?1.7:.75))}
   }
+  if(h.duo&&!lock)eye.yaw+=real*.45;
+  if(!eye.paired&&mode==='play'&&h.gauge>=100&&war.partner()){eye.paired=true;hud.hint(small?'大招滿了！站在自己人旁邊按「大招」，兩人一起放':'大招滿了！站在自己人旁邊按 L，兩人一起放')}
   const special=h.state==='special',near=foe&&hypot(foe.x-h.x,foe.z-h.z)<9;
-  const want=special?9.6:h.mounted?8.2:near?5.9:6.3,wide=innerWidth<innerHeight?1.18:1;
+  const want=special?(h.duo?10.8:9.6):h.mounted?8.2:near?5.9:6.3,wide=innerWidth<innerHeight?1.18:1;
   eye.radius+=((want*wide)-eye.radius)*min(1,real*3.2);
   const fov=(innerWidth<innerHeight?64:50)+(special?7:0)+(h.mounted&&speed>8?8:0);eye.fov+=(fov-eye.fov)*min(1,real*4);
   const k=1-Math.exp(-real*13);eye.x+=(h.x-eye.x)*k;eye.z+=(h.z-eye.z)*k;eye.y+=((1.62+h.y*.55+(h.mounted?.7:0))-eye.y)*min(1,real*9);
@@ -359,6 +372,8 @@ let first=false;
 function result(){
   const s=war.stats,won=war.over==='won',m=Math.floor(war.real/60),sec=Math.floor(war.real%60),mark=saves.grade(war,won);
   if(won&&free)first=false;else if(won){const old=save.won[battle.id];first=!old;save.won[battle.id]={ko:max(old?.ko||0,s.ko),time:old?min(old.time,Math.round(war.real)):Math.round(war.real),mark:max(old?.mark||0,mark)};save.mid=saved=null;keepSave()}
+  const id=war.hero.id,name=cast[id].weaponName,was=weapon(save.arms[id],name),got=earned(won,mark,war.hard);save.arms[id]=(save.arms[id]||0)+got;keepSave();const now=weapon(save.arms[id],name),up=now.level>was.level;
+  $('forge').className=up?'up':'';$('forge').innerHTML=up?`<em>新武器！</em><b class="brush">${now.name}</b><span>${now.say}</span>`:`<b>${now.name}</b><i><u style="width:${Math.round(now.part*100)}%"></u></i><span>${now.next?`兵器 +${got}，再 ${now.left} 點換成${now.next}`:'最好的兵器'}</span>`;
   $('resulthead').textContent=won?battle.won:war.script.lost?'沒守住':'你倒下了';
   $('resulttext').textContent=won?(mark===3?'幾乎沒受傷，太厲害了！':mark===2?'打得好！少受點傷，就有三顆星。':'贏了！看到紅光就閃，會更輕鬆。'):war.script.lost||'敵將舉刀發紅光時，按閃避。血少了，去撿地上的餅。';
   $('score').innerHTML=[[s.ko,'擊破'],[s.best,'最高連擊'],[m+':'+String(sec).padStart(2,'0'),'時間'],[won?'★'.repeat(mark)+'☆'.repeat(3-mark):'—','評價']].map(([a,b])=>`<div><b>${a}</b>${b}</div>`).join('');
@@ -366,7 +381,7 @@ function result(){
   setMode('result');if(!won)tune('defeat');
 }
 function pause(){if(mode==='play'&&!war.over){setMode('paused');audio.setPaused(true);const A=arts[war.hero.id];
-  $('moves').innerHTML=A.charge.map((c,i)=>`<tr><td>${'砍'.repeat(i)}${i?'→':''}重</td><td>${c.name}</td><td>${(A.far?['射穿一排人','把人射上天','連射三箭','轉圈射，把人捲進來','地裂，往前一條線','一次射滿全場']:['劈開身邊的人','把人挑上天','往前衝，一路砍','轉圈，把人吸過來','地裂，往前一條線','最大的一圈'])[i]}</td></tr>`).join('')+`<tr><td>大招</td><td>${A.special.name}</td><td>金條滿一格就能用</td></tr>`;
+  $('moves').innerHTML=A.charge.map((c,i)=>`<tr><td>${'砍'.repeat(i)}${i?'→':''}重</td><td>${c.name}</td><td>${c.say||(A.far?['射穿一排人','把人射上天','連射三箭','轉圈射，把人捲進來','地裂，往前一條線','一次射滿全場']:['劈開身邊的人','把人挑上天','往前衝，一路砍','轉圈，把人吸過來','地裂，往前一條線','最大的一圈'])[i]}</td></tr>`).join('')+`<tr><td>大招</td><td>${A.special.name}</td><td>金條滿一格就能用</td></tr>`;
   $('credits').innerHTML='音樂：'+[...new Map(Object.values({...songs,a:'title',b:'throne',c:'victory',d:'defeat',e:'roam'}).map(k=>score[k]).filter(t=>t?.work).map(t=>[t.work,t])).values()].map(t=>`<a href="${t.page}" target="_blank" rel="noopener">${t.work}</a>（${t.by}，${t.licence}，有剪輯）`).join('、')+'。音效：CC0 錄音。字型：Yuji Boku（OFL）。';
   $('mute').textContent=audio.state().muted?'開聲音':'關聲音'}
   else if(mode==='paused'){setMode('play');audio.setPaused(false);input.reset()}}

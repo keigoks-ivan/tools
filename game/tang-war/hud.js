@@ -24,6 +24,7 @@ export function createHud(portraits){
       text($('myname'),info.name);$('myface').style.backgroundImage=`url(${portraits[w.hero.id]})`;queue=[];sayT=0;calls=[];bannerT=0;hintT=0;$('hint').classList.remove('on');$('say').classList.remove('on');$('banner').className='';$('feed').innerHTML='';lag=1;
     },
     say(e,cast){queue.push({...e,name:cast[e.who].name});if(queue.length>2)queue.shift()},
+    duo(a,b,x,y){const pic=id=>`url(art/faces/big/${id}.webp),url(${portraits[id]})`;const d=$('duo');d.className='';void d.offsetWidth;d.innerHTML=`<div style="background-image:${pic(a)}"><b>${x}</b></div><div style="background-image:${pic(b)}"><b>${y}</b></div><span class="brush">合體</span>`;d.className='on'},
     banner(big,small='',kind='',time=2.4){
       const b=$('banner');if(bannerT>0&&!/big|art/.test(kind)&&/big/.test(b.className)){calls.push([big,small,kind,time]);return}
       b.className='';void b.offsetWidth;$('bannerbig').textContent=big;$('bannersmall').textContent=small;b.className='on '+kind;bannerT=time;
@@ -35,8 +36,8 @@ export function createHud(portraits){
     update(w,dt){
       clock+=dt;const h=w.hero,s=w.script;
       width($('hp'),h.hp/h.max);lag=Math.max(h.hp/h.max,lag-dt*.28);width($('hplag'),lag);$('me').classList.toggle('low',h.hp<h.max*.3);
-      width($('g1'),h.gauge/50);width($('g2'),(h.gauge-50)/50);$('me').classList.toggle('ready',h.gauge>=50);
-      for(const b of document.querySelectorAll('[data-do="special"]'))b.classList.toggle('ready',h.gauge>=50);
+      width($('g1'),h.gauge/50);width($('g2'),(h.gauge-50)/50);$('me').classList.toggle('ready',h.gauge>=50);const pair=h.gauge>=100&&h.state!=='special'&&!!w.partner();$('me').classList.toggle('pair',pair);
+      for(const b of document.querySelectorAll('[data-do="special"]')){b.classList.toggle('ready',h.gauge>=50);const t=pair?'合體':'大招';if(b.textContent!==t)b.textContent=t}
       text($('ko'),String(w.stats.ko));
       const c=$('combo');c.classList.toggle('on',h.combo>=5);if(h.combo>=5)text($('combon'),String(h.combo));
       text($('goal'),s.goal);text($('detail'),s.detail||'');const bar=s.bar?.();$('goalbar').style.visibility=bar==null?'hidden':'visible';if(bar!=null)width($('goalfill'),bar);
