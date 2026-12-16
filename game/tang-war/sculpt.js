@@ -11,7 +11,7 @@ const ready=new Map(),loader=new GLTFLoader();
 export const isReady=id=>ready.has(id);
 export async function prepare(ids){
   await Promise.all([...new Set(ids)].filter(id=>sculpted[id]&&!ready.has(id)).map(async id=>{
-    const gltf=await loader.loadAsync(new URL(`men/${id}.glb`,import.meta.url).href);
+    const gltf=await loader.loadAsync(new URL(`men/${id}.glb?v=2`,import.meta.url).href);
     let mesh;gltf.scene.traverse(o=>{if(o.isMesh)mesh=o});
     for(const m of ['map','normalMap','roughnessMap'])if(mesh.material[m])mesh.material[m].anisotropy=4;
     ready.set(id,{geometry:mesh.geometry,skin:mesh.material,joints:mesh.userData.joints});
