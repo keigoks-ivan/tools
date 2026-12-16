@@ -72,7 +72,7 @@ function shoot(){
 // Everybody a battle calls on, read off its own script, so their bodies are there before they are.
 const calls=(x,seen=new Set())=>{if(typeof x==='function'||typeof x==='string'){for(const m of String(x).matchAll(/[a-z]+\d?/g))if(sculpted[m[0]])seen.add(m[0])}else if(x&&typeof x==='object')for(const k in x)calls(x[k],seen);return seen};
 // Faces in the panels are cut from the same drawings the bodies were made from.
-const drawn='guo li bi pugu wang xun bai cheng nanj lei cuig malin luo cui tian anshou lirg sun shi hong chuan qi yue yehu menwu gai linghu cai zhang yang mazh antq zhou xud chaoyi longx'.split(' ');
+const drawn='yancap nan yao zanmo guo li bi pugu wang xun bai cheng nanj lei cuig malin luo cui tian anshou lirg sun shi hong chuan qi yue yehu menwu gai linghu cai zhang yang mazh antq zhou xud chaoyi longx'.split(' ');
 async function faces(){await Promise.all(drawn.map(async id=>{const i=new Image();i.src='art/faces/'+id+'.webp';await i.decode();portraits[id]=i.src}))}
 function clearField(){for(const a of actors.values())a.dispose();actors.clear();hero?.dispose();hero=null}
 const person=id=>{if(women[id]){const w=women[id];w.enter(stage);return w}return createGeneral(stage,rig,id,horseMat)};
@@ -86,7 +86,7 @@ async function newWar(id,heroId,again){
   const ticket=++loadingWar;clearField();battle=byId[id];saved=again||null;
   await prepare([heroId,...calls(battle)]);if(ticket!==loadingWar)return false;
   const b=battle,random=Math.random;
-  const w=new War({hero:heroId,hard:again?again.hard:save.hard,crowd:small?120:210,field:b.field,boost:saves.boost(save,b),random});
+  const w=new War({hero:heroId,hard:again?again.hard:save.hard,crowd:small?120:210,field:b.field,boost:free?saves.freeBoost(b):saves.boost(save,b),random});
   if(again){Object.assign(w.stats,again.stats);w.hero.power=again.power;w.real=again.real;w.hero.gauge=100}
   // The place first: its walls decide where men may stand.
   if(placeId!==b.place||place?.camps){scene.remove(stage);place?.dispose();const probe={field:b.field,solids:[],bases:(b.camps||[]).map(c=>({...c,r:c.r||9,flag:1})),walls:null};

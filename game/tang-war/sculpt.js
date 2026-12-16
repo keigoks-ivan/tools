@@ -6,7 +6,7 @@ import { createCape } from './cape.js';
 
 // Sculpted men. Each file in men/ is one skinned body standing with its arms a little out, plus
 // where its joints are. The shared skeleton is stretched to those joints, so every clip still fits.
-export const sculpted={guo:{tall:1.1},li:{tall:1.18},bi:{tall:1.1},pugu:{tall:1.12},yue:{tall:1.02}};
+export const sculpted={guo:{tall:1.1},li:{tall:1.18},bi:{tall:1.1},pugu:{tall:1.12},yue:{tall:1.02},chuan:{tall:1.05},hong:{tall:1.02}};
 const ready=new Map(),loader=new GLTFLoader();
 export const isReady=id=>ready.has(id);
 export async function prepare(ids){

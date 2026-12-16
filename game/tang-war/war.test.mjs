@@ -4,6 +4,7 @@ import { War, TANG, YAN } from './war.js';
 import { begin } from './mission.js';
 import { battles } from './battles.js';
 import { arts, lords } from './arts.js';
+import { freeBoost } from './save.js';
 import { cast } from './cast.js';
 import { pilot } from './bot.js';
 export { pilot };
@@ -51,7 +52,7 @@ for(const b of battles)if(!only||only===b.id)test('can be won: '+b.title,()=>{
 });
 if(!only)test('自由模式: each general can win any battle, and never meets himself',()=>{
   for(const b of battles)for(const id of lords){let won=false;
-    for(let seed=1;seed<9&&!won;seed++){const [w,r]=open(b,{hero:id,seed:seed*13});const p=pilot(w,r);
+    for(let seed=1;seed<9&&!won;seed++){const [w,r]=open(b,{hero:id,seed:seed*13,boost:freeBoost(b)});const p=pilot(w,r);
       while(!w.over&&w.real<900){w.step(1/60,p());assert.ok(!w.officers.some(o=>o.who===id),b.id+' '+id);for(const e of w.events)if(e.type==='say')assert.notEqual(e.who,id)}
       assert.ok(w.over,b.id+' '+id+' stuck at '+w.script.phase);won=w.over==='won'}
     assert.ok(won,b.id+' '+id)}

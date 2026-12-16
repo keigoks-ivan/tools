@@ -91,7 +91,7 @@ export const arts={
 // ---- the real generals, for 自由模式. They borrow the moves of whoever carries the same weapon.
 for(const [id,a] of Object.entries(arts))a.kit=id;
 const spear={
-  kit:'spear',speed:6.9,power:1.06,hp:285,idle:'qiangIdle',run:'qiangRun',air:'qiangPlunge',
+  kit:'spear',speed:6.9,power:.9,hp:215,idle:'qiangIdle',run:'qiangRun',air:'qiangPlunge',
   chain:[
     m('qiangStab',.42,[.15],.25,4.4,1.5,18,{push:6,step:4}),
     m('qiangStab2',.42,[.15],.25,4.5,1.5,18,{push:6,step:5}),
@@ -112,10 +112,10 @@ const spear={
 };
 const like=(id,more)=>({...arts[id],...more});
 Object.assign(arts,{
-  guo:like('yue',{speed:6.9,power:1.08,hp:290,special:{name:'朔方鐵騎',kind:'charge',line:'朔方軍，跟我上！'}}),
-  li:like('chuan',{speed:6.5,power:1.2,hp:320,special:{name:'陌刀如牆',kind:'wall',line:'一步，都不准退！'}}),
+  guo:like('yue',{speed:6.9,power:.94,hp:225,special:{name:'朔方鐵騎',kind:'charge',line:'朔方軍，跟我上！'}}),
+  li:like('chuan',{speed:6.5,power:1.2,hp:335,special:{name:'陌刀如牆',kind:'wall',line:'一步，都不准退！'}}),
   bi:spear,
-  pugu:like('hong',{speed:7.4,power:1.02,hp:260,special:{name:'草原追風',kind:'moon',line:'一個都別想跑！'}})
+  pugu:like('hong',{speed:7.4,power:.88,hp:190,special:{name:'草原追風',kind:'moon',line:'一個都別想跑！'}})
 });
 export const four=['yue','chuan','hong','luo'],lords=['guo','li','bi','pugu'];
 
