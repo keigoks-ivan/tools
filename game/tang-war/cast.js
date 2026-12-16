@@ -12,7 +12,7 @@ export const cast={
     look:{hat:'wings',weapon:'sabre',robe:0x7d1a18,cape:0x8f1f1a,sash:0xc9922f,steel:0xb9bec6,scales:0xb08a3e,beard:'long',hair:0x4a4540,skin:0xb57f5a,crest:0xb3261b}},
   pugu:{name:'僕固懷恩',title:'左廂兵馬使',side:'tang',weaponName:'雙彎刀',tint:0x9fd2ff,pitch:'砍最快，會追人',
     look:{hat:'plain',weapon:'scimitar',off:'scimitar',robe:0x24476b,cape:0x1f3d5e,sash:0xd9a441,steel:0x8c97a5,scales:0x7d8792,fur:0x8b7355,beard:'full',skin:0xa06a47,crest:0xe9e2d2,lining:0x16202c}},
-  wang:{name:'王思禮',title:'關內節度使',side:'tang',
+  wang:{name:'王思禮',title:'關內節度使',side:'tang',weaponName:'長槍',tint:0xff9a6a,pitch:'槍長又耐打，大招騎兵衝',
     look:{hat:'plain',weapon:'shuo',robe:0x7d1a18,cape:0x6b1a17,sash:0xb3261b,steel:0x9aa0a8,beard:'full',crest:0xb3261b}},
   nan:{name:'王難得',title:'都知兵馬使',side:'tang',
     look:{hat:'plain',weapon:'sabre',robe:0x7d1a18,cape:0,sash:0xb3261b,steel:0x8c939c,beard:'short',crest:0xb3261b}},
@@ -34,12 +34,12 @@ export const cast={
   tibcap2:{name:'吐蕃百夫長',title:'帶隊的小將',side:'yan',look:{hat:'plain',weapon:'shuo',robe:0x4a2a3a,cape:0x3a1a1c,sash:0xb98a36,steel:0x6a6050,scales:0x4c443a,fur:0x8b7355,beard:'wild',skin:0x94603f,crest:0xe9e2d2,lining:0x1a1410}},
   // 唐
   cuig:{name:'崔光遠',title:'京兆尹',side:'tang',look:{hat:'plain',weapon:'sabre',robe:0x6a2440,cape:0,sash:0xc9922f,steel:0x9aa0a8,beard:'long',crest:0xb3261b}},
-  xun:{name:'張巡',title:'真源縣令',side:'tang',look:{hat:'plain',weapon:'sabre',robe:0x3f4a5c,cape:0x7d1a18,sash:0xb3261b,steel:0x8c939c,beard:'long',crest:0xb3261b}},
+  xun:{name:'張巡',title:'真源縣令',side:'tang',weaponName:'橫刀',tint:0xcfd8ff,pitch:'刀快，大招滿天箭',look:{hat:'plain',weapon:'sabre',robe:0x3f4a5c,cape:0x7d1a18,sash:0xb3261b,steel:0x8c939c,beard:'long',crest:0xb3261b}},
   lei:{name:'雷萬春',title:'郎將',side:'tang',look:{hat:'plain',weapon:'shuo',robe:0x7d1a18,cape:0,sash:0xb3261b,steel:0x7f868f,beard:'wild',skin:0xa06a47,crest:0xb3261b}},
   cheng:{name:'崔稱',title:'河西支度判官',side:'tang',look:{hat:'plain',weapon:'sabre',robe:0x5d4a7a,cape:0x7d1a18,sash:0xd9a441,steel:0x9aa0a8,beard:'short',crest:0xe9e2d2}},
   bi:{name:'李光弼',title:'守太原的大將',side:'tang',weaponName:'長槍',tint:0xbfe6ff,pitch:'刺得最遠，一槍穿一排',look:{hat:'wings',weapon:'shuo',robe:0x1f4a4c,cape:0x56606a,sash:0xb9bec6,steel:0xaab2ba,scales:0x7d8a92,beard:'full',skin:0xb07a55,crest:0xb9bec6,tassel:0xa8201a,lining:0x16202c}},
   nanj:{name:'南霽雲',title:'全城最準的弓箭手',side:'tang',style:'bow',look:{hat:'plain',weapon:'bow',robe:0x7d1a18,cape:0,sash:0xb3261b,steel:0x8c939c,beard:'short',skin:0xa8714e,crest:0xb3261b}},
-  bai:{name:'白孝德',title:'安西來的勇將',side:'tang',look:{hat:'plain',weapon:'shuo',robe:0x8a7a55,cape:0x7d1a18,sash:0xb3261b,steel:0xb0a68c,beard:'short',skin:0xc09068,crest:0xe9e2d2}},
+  bai:{name:'白孝德',title:'安西來的勇將',side:'tang',weaponName:'長槍',tint:0xffe2b0,pitch:'跑最快的長槍，專追大將',look:{hat:'plain',weapon:'shuo',robe:0x8a7a55,cape:0x7d1a18,sash:0xb3261b,steel:0xb0a68c,beard:'short',skin:0xc09068,crest:0xe9e2d2}},
   malin:{name:'馬璘',title:'鎮西節度使',side:'tang',look:{hat:'wings',weapon:'modao',robe:0x7d1a18,cape:0x8f1f1a,sash:0xd9a441,steel:0xa3a9b2,scales:0x8c6f46,beard:'full',skin:0xa8714e,crest:0xb3261b}},
   yao:{name:'藥葛羅',title:'回紇大帥',side:'tang',style:'bow',look:{hat:'wings',weapon:'bow',robe:0x2d6a5c,cape:0x2a5a50,sash:0xd9a441,steel:0xa08a58,scales:0x6f624a,fur:0xcfc1a4,beard:'full',skin:0xa8714e,crest:0xf0ead9,lining:0x1a2c28}},
   // 燕

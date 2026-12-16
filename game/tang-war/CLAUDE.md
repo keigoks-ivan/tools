@@ -18,7 +18,7 @@
 - `heroine.js` 四位女主角的模型；`generals.js` 將軍；`troops.js` 小兵；`forge.js`、`wardrobe.js` 盔甲與衣服；`motion.js`、`rig.js` 動作；`stride.js` 出招時讓腳踩地、跨步（動作檔是原地揮刀，沒有它會像在滑）；`effects.js` 刀光。
 - `sculpt.js` 新的 3D 身體（`men/<代號>.glb`，`sculpted` 有列的才用，沒列的退回 `wardrobe.js`／`heroine.js` 舊身體）；`cape.js` 會飄的披風；`spear.js` 長槍動作，用程式寫的（先定槍的路線，再算身體）。`art/faces/` 頭像。
 - 自由模式：`arts.js` 的 `lords` 是可選的唐將，招式借同兵器的人（`kit`），李光弼用長槍自己一套。不寫進故事紀錄。選的人本來就在場時，`mission.js` 的 `begin` 換一位女主角站他的位子。加新唐將：`arts`、`lords`、`cast` 的 `pitch`／`tint`／`weaponName`。
-- 身體的做法在外接碟 `/Volumes/X10 Data/tang-war-art/`：`sheets/v2/` 設計圖 → `tools/queue2.sh` 轉 3D → `tools/make.sh <代號>` → `men/`，先看 `work/<代號>/proof.jpg`。關節要微調寫在 `tools/joints.json`。
+- 身體的做法在外接碟 `/Volumes/X10 Data/tang-war-art/`：`sheets/v2/` 正面圖＋`sheets/back/` 背面圖 → `tools/queue2.sh` 轉 3D → `tools/make.sh <代號>` → `men/`，先看 `work/<代號>/proof.jpg`。關節要微調寫在 `tools/joints.json`。改了 `men/` 要把 `sculpt.js` 的 `glb?v=` 加一。
 - `main.js` 迴圈、鏡頭、聲音、頁面流程；`hud.js`、`input.js`。
 - 從別的遊戲 import，不要為了這裡去改：`../3d-next/`、`../changan-demons/`、`../changan/`。音樂授權列在暫停畫面。
 - `type/` 毛筆字型只含用到的字，缺的字會用系統楷體。

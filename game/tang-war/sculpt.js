@@ -6,12 +6,12 @@ import { createCape } from './cape.js';
 
 // Sculpted men. Each file in men/ is one skinned body standing with its arms a little out, plus
 // where its joints are. The shared skeleton is stretched to those joints, so every clip still fits.
-export const sculpted={guo:{tall:1.1},li:{tall:1.18},bi:{tall:1.1},pugu:{tall:1.12},yue:{tall:1.02},chuan:{tall:1.05},hong:{tall:1.02}};
+export const sculpted={guo:{tall:1.1},li:{tall:1.18},bi:{tall:1.1},pugu:{tall:1.12},yue:{tall:1.02},chuan:{tall:1.05},hong:{tall:1.02},luo:{tall:1.01},wang:{tall:1.12},xun:{tall:1.08}};
 const ready=new Map(),loader=new GLTFLoader();
 export const isReady=id=>ready.has(id);
 export async function prepare(ids){
   await Promise.all([...new Set(ids)].filter(id=>sculpted[id]&&!ready.has(id)).map(async id=>{
-    const gltf=await loader.loadAsync(new URL(`men/${id}.glb?v=2`,import.meta.url).href);
+    const gltf=await loader.loadAsync(new URL(`men/${id}.glb?v=3`,import.meta.url).href);
     let mesh;gltf.scene.traverse(o=>{if(o.isMesh)mesh=o});
     for(const m of ['map','normalMap','roughnessMap'])if(mesh.material[m])mesh.material[m].anisotropy=4;
     ready.set(id,{geometry:mesh.geometry,skin:mesh.material,joints:mesh.userData.joints});
@@ -79,7 +79,7 @@ export function body(rig,id,look,team){
   const mesh=new T.SkinnedMesh(geometry,material);mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false;model.add(mesh);
   mesh.bind(new T.Skeleton(joints.map(n=>rig.bone(model,n)),inverses),new T.Matrix4());
   const steel=armourMaterial(team);steel.hurt=material.hurt;
-  for(const [S,w] of [['R',look.weapon],['L',look.off]])if(w){
+  for(const [S,w] of [[look.weapon==='bow'?'L':'R',look.weapon],['L',look.off]])if(w){
     const x=new T.Mesh(weapon(rig,w,S,{trim:look.trim,tassel:look.tassel??look.crest}),steel);x.position.copy(grip[S]);x.castShadow=true;x.frustumCulled=false;rig.bone(model,S+'_Hand').add(x);
   }
   model.scale.setScalar(sculpted[id].tall);

@@ -115,9 +115,12 @@ Object.assign(arts,{
   guo:like('yue',{speed:6.9,power:.94,hp:225,special:{name:'朔方鐵騎',kind:'charge',line:'朔方軍，跟我上！'}}),
   li:like('chuan',{speed:6.5,power:1.2,hp:335,special:{name:'陌刀如牆',kind:'wall',line:'一步，都不准退！'}}),
   bi:spear,
-  pugu:like('hong',{speed:7.4,power:.88,hp:190,special:{name:'草原追風',kind:'moon',line:'一個都別想跑！'}})
+  pugu:like('hong',{speed:7.4,power:.88,hp:190,special:{name:'草原追風',kind:'moon',line:'一個都別想跑！'}}),
+  wang:{...spear,speed:6.7,power:1.0,hp:255,special:{name:'馬軍踏陣',kind:'charge',line:'潼關那一仗，今天討回來！'}},
+  xun:like('yue',{speed:6.8,power:.9,hp:215,special:{name:'借箭還箭',kind:'rain',line:'你們射來的箭，都還給你們！'}}),
+  bai:{...spear,speed:7.3,power:.94,hp:200,special:{name:'單騎斬將',kind:'moon',line:'我一個人去就夠了！'}}
 });
-export const four=['yue','chuan','hong','luo'],lords=['guo','li','bi','pugu'];
+export const four=['yue','chuan','hong','luo'],lords=['guo','li','bi','pugu','wang','xun'];
 
 // Officers on both sides. telegraph is how long the weapon glows before the clip starts.
 const o=(clip,dur,hit,reach,arc,dmg,more={})=>({clip,dur,hit,reach,arc,dmg,tell:.42,...more});

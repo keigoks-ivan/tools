@@ -42,7 +42,7 @@ export function createGeneral(scene,rig,id,horseMaterial){
     currentAction.setLoop(loop?T.LoopRepeat:T.LoopOnce,Infinity);currentAction.clampWhenFinished=!loop;
     currentAction.setEffectiveTimeScale(rate);if(from)currentAction.time=from;current=name;
   }
-  const hands=[['R',hero&&look.weapon==='bow'?null:look.weapon],['L',look.off]].filter(h=>h[1]).map(([S,w])=>{
+  const hands=[[look.weapon==='bow'?'L':'R',hero&&look.weapon==='bow'?null:look.weapon],['L',look.off]].filter(h=>h[1]).map(([S,w])=>{
     const i=joints.indexOf(S+'_Hand'),s=S==='R'?-1:1,inv=rig.inverses[i];
     const at=z=>new T.Vector3(s*(frame.hand+.045),frame.arm-.012,z).applyMatrix4(inv).add(fine?fine.grip[S]:nil);
     return {bone:rig.bone(model,S+'_Hand'),base:at(reach[w][0]),tip:at(reach[w][1])};
