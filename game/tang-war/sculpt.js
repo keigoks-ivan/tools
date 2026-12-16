@@ -6,15 +6,15 @@ import { createCape } from './cape.js';
 
 // Sculpted men. Each file in men/ is one skinned body standing with its arms a little out, plus
 // where its joints are. The shared skeleton is stretched to those joints, so every clip still fits.
-export const sculpted={guo:{tall:1.1},li:{tall:1.18},bi:{tall:1.1},pugu:{tall:1.12},yue:{tall:1.02},chuan:{tall:1.05},hong:{tall:1.02},luo:{tall:1.01},wang:{tall:1.12},xun:{tall:1.08},bai:{tall:1.1},cheng:{tall:1.07},nanj:{tall:1.1}};
+export const sculpted={guo:{tall:1.1},li:{tall:1.18},bi:{tall:1.1},pugu:{tall:1.12},yue:{tall:1.02},chuan:{tall:1.05},hong:{tall:1.02},luo:{tall:1.01},wang:{tall:1.12},xun:{tall:1.08},bai:{tall:1.1},cheng:{tall:1.07},nanj:{tall:1.1},lei:{tall:1.12},cuig:{tall:1.07},malin:{tall:1.12}};
 const ready=new Map(),loader=new GLTFLoader();
 export const isReady=id=>ready.has(id);
 export async function prepare(ids){
   await Promise.all([...new Set(ids)].filter(id=>sculpted[id]&&!ready.has(id)).map(async id=>{
-    const gltf=await loader.loadAsync(new URL(`men/${id}.glb?v=4`,import.meta.url).href);
-    let mesh;gltf.scene.traverse(o=>{if(o.isMesh)mesh=o});
+    const gltf=await loader.loadAsync(new URL(`men/${id}.glb?v=5`,import.meta.url).href);
+    const all=[];gltf.scene.traverse(o=>{if(o.isMesh)all.push(o)});const mesh=all[0];
     for(const m of ['map','normalMap','roughnessMap'])if(mesh.material[m])mesh.material[m].anisotropy=4;
-    ready.set(id,{geometry:mesh.geometry,skin:mesh.material,joints:mesh.userData.joints});
+    ready.set(id,{geometry:mesh.geometry,lighter:all.slice(1).map(o=>o.geometry),skin:mesh.material,joints:mesh.userData.joints});
   }));
 }
 
@@ -23,7 +23,8 @@ const parents={C_Spine:'C_Hips',C_Chest:'C_Spine',C_UpperChest:'C_Chest',C_Neck:
 const next={L_Shoulder:'L_UpperArm',L_UpperArm:'L_LowerArm',L_LowerArm:'L_Hand',L_Hand:'L_Fist',L_UpperLeg:'L_LowerLeg',L_LowerLeg:'L_Foot'};
 for(const k of Object.keys(next))next['R'+k.slice(1)]='R'+next[k].slice(1);
 const key=new Map();
-function fit(rig,id){
+export const skinOf=id=>ready.get(id).skin;
+export function fit(rig,id){
   if(key.has(id))return key.get(id);
   const j=ready.get(id).joints,S=.9725/j.L_UpperLeg[1],at=n=>new T.Vector3(...j[n]).multiplyScalar(S);
   const rest=rig.make();rest.updateMatrixWorld(true);
@@ -50,12 +51,12 @@ function fit(rig,id){
     grip[S_]=at(S_+'_Fist').applyMatrix4(inverses[i]).sub(old);
   }
   const sole={ankle:at('L_Foot').y,toe:at('L_ToeBase').y};
-  const geometry=ready.get(id).geometry.clone();geometry.scale(S,S,S);
+  const geometry=ready.get(id).geometry.clone();geometry.scale(S,S,S);const lighter=ready.get(id).lighter.map(g=>g.clone().scale(S,S,S));
   // Where a cape hangs: just behind the back at shoulder height.
   const high=at('L_UpperArm').y+.035,p=geometry.attributes.position;let back=0;
   for(let i=0;i<p.count;i++)if(Math.abs(p.getX(i))<.09&&Math.abs(p.getY(i)-high+.05)<.05)back=Math.min(back,p.getZ(i));
   const cape={half:at('L_UpperArm').x*.98,top:high,back:back-.015,bind:inverses[joints.indexOf('C_UpperChest')]};
-  const out={cape,set,inverses,grip,geometry,sole};key.set(id,out);return out;
+  const out={cape,set,inverses,grip,geometry,lighter,sole};key.set(id,out);return out;
 }
 
 const arms=new Map();

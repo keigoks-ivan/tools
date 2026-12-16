@@ -230,7 +230,7 @@ export function soldier(kind,team,q=1,detail=1){
   return g.finish();
 }
 
-function roundShield(g,{q,tang}){
+export function roundShield(g,{q,tang}){
   const n=q>.6?24:12,x=.64,y=A-.02,z=Z+.06;
   g.patch('L_LowerArm',0xffffff,LEATHER,n,q>.6?6:3,(u,v)=>{const a=u*tau,r=.33*v;return [x-.08+r*cos(a),y+r*sin(a)*1.12,z+.03+.06*(1-v*v),a*r,r]},1);
   g.tube('L_LowerArm',tang?gilt:0x777c84,Array.from({length:17},(_,i)=>[x-.08+.33*cos(i*tau/16),y+.37*sin(i*tau/16),z+.03,.012]),{tile:METAL,sides:5,seg:n});

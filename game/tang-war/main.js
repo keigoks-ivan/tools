@@ -84,7 +84,7 @@ function keep(){const s=war.script;if(s.index<1||!s.battle)return saved=null;
 let loadingWar=0;
 async function newWar(id,heroId,again){
   const ticket=++loadingWar;clearField();battle=byId[id];saved=again||null;
-  await prepare([heroId,...calls(battle)]);if(ticket!==loadingWar)return false;
+  await Promise.all([prepare([heroId,...calls(battle)]),troops.ready(battle.side)]);if(ticket!==loadingWar)return false;
   const b=battle,random=Math.random;
   const w=new War({hero:heroId,hard:again?again.hard:save.hard,crowd:small?120:210,field:b.field,boost:free?saves.freeBoost(b):saves.boost(save,b),random});
   if(again){Object.assign(w.stats,again.stats);w.hero.power=again.power;w.real=again.real;w.hero.gauge=100}

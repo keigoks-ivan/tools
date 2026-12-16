@@ -125,7 +125,7 @@ Object.assign(arts,{
   cuig:like('yue',{speed:6.7,power:.92,hp:235,special:{name:'長安還在',kind:'rain',line:'長安的百姓，跟我守住！'}}),
   malin:like('chuan',{speed:6.8,power:1.12,hp:290,special:{name:'單騎破陣',kind:'charge',line:'跟在我後面，別掉隊！'}})
 });
-export const four=['yue','chuan','hong','luo'],lords=['guo','li','bi','pugu','wang','xun','bai','cheng','nanj'];
+export const four=['yue','chuan','hong','luo'],lords=['guo','li','bi','pugu','wang','xun','bai','cheng','nanj','lei','cuig','malin'];
 
 // Officers on both sides. tell is the wind-up. Only a hard blow glows red, and only now and then:
 // that one must be dodged. The rest sting a little and never stop the hero's own swing.

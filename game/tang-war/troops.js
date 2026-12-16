@@ -3,6 +3,8 @@ import { soldier, joints } from './wardrobe.js';
 import { bake, frameAt } from './rig.js';
 import { rankMaterial, rankShadow, HAIR, LEATHER, CLOTH } from './forge.js';
 import { steed } from '../changan-demons/steed.js';
+import { bodies, call, dummy, drill, gear, bodyMaterial, bodyShadow } from './muster.js';
+import { fit } from './sculpt.js';
 
 const {PI,min,max,hypot}=Math;
 export const colours={tang:new T.Color(0xa3231a),yan:new T.Color(0x2c3d52)};
@@ -56,16 +58,16 @@ function bakeRide(rig,material){
 }
 
 class Rank{
-  constructor(scene,geometry,bones,size,shadow){
+  constructor(scene,geometry,bones,size,shadow,paint=rankMaterial(bones),shade=rankShadow(bones)){
     this.size=size;this.n=0;
     const g=geometry;
     this.march=new T.InstancedBufferAttribute(new Float32Array(size*4),4).setUsage(T.DynamicDrawUsage);
     this.badge=new T.InstancedBufferAttribute(new Float32Array(size*3),3).setUsage(T.DynamicDrawUsage);
     g.setAttribute('march',this.march);g.setAttribute('badge',this.badge);
-    this.mesh=new T.InstancedMesh(g,rankMaterial(bones),size);
+    this.mesh=new T.InstancedMesh(g,paint,size);
     this.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
     this.mesh.frustumCulled=false;this.mesh.castShadow=shadow;this.mesh.receiveShadow=true;
-    this.mesh.customDepthMaterial=rankShadow(bones);
+    this.mesh.customDepthMaterial=shade;
     scene.add(this.mesh);
   }
   clear(){this.n=0}
@@ -80,6 +82,17 @@ class Rank{
   }
 }
 
+// A sculpted body with its weapon (and shield): pieces that always march together.
+class Band{
+  constructor(...parts){this.parts=parts}
+  clear(){for(const p of this.parts)p.clear()}
+  push(matrix,f,flash,colour,tint){
+    if(!this.parts[0].push(matrix,f,flash,tint))return false;
+    for(let i=1;i<this.parts.length;i++)this.parts[i].push(matrix,f,flash,colour);return true;
+  }
+  flush(){for(const p of this.parts)p.flush()}
+}
+
 export function createTroops(scene,rig,horseMaterial,{size=260,quality=1}={}){
   const list={};
   for(const [k,t] of Object.entries(takes))Object.assign(list,{
@@ -87,14 +100,33 @@ export function createTroops(scene,rig,horseMaterial,{size=260,quality=1}={}){
   Object.assign(list,{hurt:{clip:'hurt'},fall:{clip:'death'},sweep:{clip:'azureSweep'},cut:{clip:'slash1'},slam:{clip:'azureSlam'}});
   const {texture,moves}=bake(rig,list),ride=bakeRide(rig,horseMaterial);
   const ranks={};
-  for(const team of ['tang','yan'])for(const kind of ['spear','guard','blade','archer']){
+  // The plain figures, only if a sculpted body could not be fetched.
+  const plain=team=>{for(const kind of ['spear','guard','blade','archer']){
     const n=kind==='spear'?size:Math.round(size*.6);
     ranks[team+kind]=[
       new Rank(scene,soldier(kind,team,quality,quality<1?1:.8),texture,quality<1?8:16,true),
       new Rank(scene,soldier(kind,team,.5,.75),texture,Math.round(n*.5),true),
       new Rank(scene,soldier(kind,team,.4,.42),texture,n,false)];
   }
-  for(const team of ['tang','yan'])ranks[team+'rider']=[new Rank(scene,soldier('rider',team,.5,.8),ride.man,80,true)];
+  ranks[team+'rider']=[new Rank(scene,soldier('rider',team,.5,.8),ride.man,80,true)]};
+  const share=g=>{const x=new T.BufferGeometry();for(const k in g.attributes)x.setAttribute(k,g.attributes[k]);x.setIndex(g.index);return x};
+  const here={};let foes='yan';
+  // Fetch one army's bodies and teach each of them his drill.
+  async function enlist(team){
+    if(here[team])return;
+    if(!await call(team)){plain(team==='tib'?'yan':team);if(team==='tib')for(const k of ['spear','guard','blade','archer','rider'])ranks['tib'+k]=ranks['yan'+k];here[team]=true;return}
+    for(const [kind,who] of Object.entries(bodies[team])){
+      const b=dummy(rig,kind,who),id=who[0],{geometry,lighter}=fit(rig,id),rider=kind==='rider';
+      const bones=rider?bakeRide(b.rig,horseMaterial).man:drill(rig,kind,b,list,moves,texture.image.height);
+      const looks=[geometry,...lighter],n=kind==='spear'?size:Math.round(size*.6),low=quality<1;
+      const band=(lod,count,shadow,q,detail)=>new Band(new Rank(scene,share(looks[min(lod,looks.length-1)]),bones,count,shadow,bodyMaterial(id,bones,lod>1),bodyShadow(bones)),
+        ...gear(rig,who,team==='tang',q,detail).map(g=>new Rank(scene,g,bones,count,shadow)));
+      ranks[team+kind]=rider?[band(low?1:0,low?6:12,true,.7,.8),band(1,80,true,.5,.7)]:[band(low?1:0,low?8:16,true,quality,.8),band(1,Math.round(n*.5),true,.5,.7),band(2,n,false,.4,.42)];
+      b.dispose();
+      await new Promise(r=>setTimeout(r));
+    }
+    here[team]=true;
+  }
   ranks.tangfolk=[new Rank(scene,soldier('folk','tang',quality,.8),texture,12,true),new Rank(scene,soldier('folk','tang',.5,.6),texture,60,true),new Rank(scene,soldier('folk','tang',.4,.42),texture,60,false)];
   const horses=new Rank(scene,ride.geometry,ride.horse,120,true);
   // Formations that stand beyond the edge of the fighting.
@@ -133,31 +165,33 @@ export function createTroops(scene,rig,horseMaterial,{size=260,quality=1}={}){
     const fly=u.state==='air';
     e.set(fly?u.spin:0,u.yaw,fly?u.spin*.22:0);q.setFromEuler(e);
     if(fly){o.set(0,-1,0).applyQuaternion(q);p.add(o);p.y+=1}
-    s.setScalar(u.size*1.06);m.compose(p,q,s);
+    s.setScalar(u.size*1.04);m.compose(p,q,s);
     pose(u,war);
-    const set=ranks[team+u.kind];
+    const set=ranks[team+(u.kind==='rider'&&(fly||u.state==='down')?'spear':u.kind)];if(!set)return;
     c.copy(u.kind==='folk'?plainCloth[u.id%plainCloth.length]:colours[team]);
     const shade=.85+.3*((u.seed*7.3)%1);c.multiplyScalar(shade);
+    tint.setScalar(shade*(u.side?1:1.04));
     let flash=u.flash*.34;
-    if(u.ghost){c.setRGB(.85,.20,.05);flash=.10+.05*Math.sin(war.time*14+u.seed)}
-    if(u.captain){c.lerp(gold,.35)}
+    if(u.ghost){c.setRGB(.85,.20,.05);flash=.10+.05*Math.sin(war.time*14+u.seed);tint.setRGB(1.5,.42,.2)}
+    if(u.captain){c.lerp(gold,.35);tint.setRGB(1.5,1.2,.7)}
     // Friends who wander in front of the lens thin out.
     const thin=u.side?3.9:5.2;if(d<thin&&!u.ghost){const k=(thin-d)/(u.side?1.3:1.7);if(k>.85)return;flash=-k}
     if(u.fade<1)flash=-max(0,min(1,1-u.fade));
     if(u.kind==='rider'){
-      set[0].push(m,f,flash,c);
-      if(!fly&&u.state!=='down')horses.push(m,f,flash,coat[u.id%3]);
+      if(fly||u.state==='down')return void(set[1].push(m,f,flash,c,tint)||set[2].push(m,f,flash,c,tint));
+      for(let i=d<9?0:set.length-1;i<set.length;i++)if(set[i].push(m,f,flash,c,tint))break;
+      horses.push(m,f,flash,coat[u.id%3]);
       return;
     }
     const want=d<9||u.captain?0:d<30?1:2;
-    for(let i=want;i<3;i++)if(set[i].push(m,f,flash,c))break;
+    for(let i=want;i<3;i++)if(set[i].push(m,f,flash,c,tint))break;
   }
-  const gold=new T.Color(0xc99a2e),plainCloth=[0x9a8a6c,0x6f7f8a,0x8a6a4a,0xa7a08c,0x5f6f5c,0x9c7060].map(x=>new T.Color(x));
+  const tint=new T.Color(),gold=new T.Color(0xc99a2e),plainCloth=[0x9a8a6c,0x6f7f8a,0x8a6a4a,0xa7a08c,0x5f6f5c,0x9c7060].map(x=>new T.Color(x));
   function update(war,camera){
     vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);frustum.setFromProjectionMatrix(vp);
     for(const r of Object.values(ranks))for(const x of r)x.clear();horses.clear();
-    for(const u of war.units)place(u,u.side?'yan':'tang',camera,war);
-    for(const u of reserve)place(u,u.side?'yan':'tang',camera,war);
+    for(const u of war.units)place(u,u.side?foes:'tang',camera,war);
+    for(const u of reserve)place(u,u.side?foes:'tang',camera,war);
     for(const r of Object.values(ranks))for(const x of r)x.flush();horses.flush();
   }
   let reserve=[];
@@ -170,5 +204,5 @@ export function createTroops(scene,rig,horseMaterial,{size=260,quality=1}={}){
         size:.97+seed*.006,seed,t:seed,flash:0,fade:1});
     }
   }
-  return {update,stand,tick(dt){for(const u of reserve)u.t+=dt},ranks,moves,ride};
+  return {async ready(side){foes=side==='tib'?'tib':'yan';await enlist('tang');await enlist(foes)},update,stand,tick(dt){for(const u of reserve)u.t+=dt},ranks,moves,ride};
 }
