@@ -115,7 +115,7 @@ export class War{
 
   // ---- the hero -------------------------------------------------------
   read(input){
-    const h=this.hero;
+    const h=this.hero;if(input.lockNow)this.lockOn();
     for(const a of ['special','heavy','attack','dodge','jump','ride'])if(input[a+'Now']){
       // Two quick presses are two blows; stepping aside never waits its turn.
       if(h.buffer&&(a==='attack'||a==='heavy')&&(h.buffer==='attack'||h.buffer==='heavy')&&h.state==='move')h.after=a;
@@ -132,6 +132,7 @@ export class War{
   // Lean the blow toward whoever is nearest to where the player points.
   aim(range=5.5,input){
     const h=this.hero,want=input&&(input.x||input.z)?atan2(input.x,input.z):h.yaw;
+    if(h.lock&&hypot(h.lock.x-h.x,h.lock.z-h.z)<max(12,range+3)){h.yaw=atan2(h.lock.x-h.x,h.lock.z-h.z);return h.lock}
     let best=null,bs=1e9;
     const look=v=>{
       const dx=v.x-h.x,dz=v.z-h.z,d=hypot(dx,dz);if(d>range)return;
@@ -142,6 +143,12 @@ export class War{
     for(const o of this.officers)if(o.alive&&!o.gone&&o.side===YAN)look(o);
     h.yaw=best?atan2(best.x-h.x,best.z-h.z):want;
     return best;
+  }
+  // One key: hold the eye on the nearest enemy general, or let go. Nobody near: look where the hero looks.
+  lockOn(){
+    const h=this.hero;if(h.lock){h.lock=null;return this.emit('lock',{on:false})}
+    let best=null,bs=34;for(const o of this.officers)if(o.alive&&!o.gone&&o.side===YAN){const d=hypot(o.x-h.x,o.z-h.z)+(this.view===undefined?0:abs(turn(atan2(o.x-h.x,o.z-h.z)-this.view-PI))*3);if(d<bs){bs=d;best=o}}
+    h.lock=best;this.emit(best?'lock':'face',{on:true});
   }
   begin(move,input){
     const h=this.hero,foe=this.aim(move.far?move.reach:move.dash?9:5.5,input);
@@ -157,7 +164,9 @@ export class War{
   // 狂: a hundred blows without a pause and she stops feeling tired. Faster, harder, hard to stop.
   fury(seconds=9){const h=this.hero,fresh=!h.rage;h.rage=max(h.rage,seconds);if(fresh){this.emit('rage',{x:h.x,z:h.z});this.burst(h.x,h.z,6,12,9,5)}}
   stepHero(dt,input){
-    const h=this.hero,A=h.art;h.t+=h.state==='move'&&h.rage>0?dt*1.3:dt;h.speed=0;
+    const h=this.hero,A=h.art;
+    if(h.lock&&(!h.lock.alive||h.lock.gone||hypot(h.lock.x-h.x,h.lock.z-h.z)>46))h.lock=null;
+    h.t+=h.state==='move'&&h.rage>0?dt*1.3:dt;h.speed=0;
     h.bufferT-=dt;if(h.bufferT<=0)h.buffer=h.after=null;
     h.invuln=max(0,h.invuln-dt);h.hurtT=max(0,h.hurtT-dt);h.dodgeT=max(0,h.dodgeT-dt);
     if(h.state==='dead'||this.over)return;
@@ -456,8 +465,8 @@ export class War{
       return false;
     }
     if(h.invuln>0)return false;
-    dmg*=(this.hard?1.9:1.3)*this.tier*(h.rage>0?.55:1);h.hp=max(0,h.hp-dmg);this.stats.damage+=dmg;h.gauge=min(100,h.gauge+dmg*.16);
-    const yaw=atan2(x-h.x,z-h.z),armour=h.rage>0||h.state==='move'&&(h.move?.heavy||!by?.named)&&!hard;
+    dmg*=(this.hard?1.9:1.3)*this.tier*(h.rage>0?.55:1)*(h.art.guard||1);h.hp=max(0,h.hp-dmg);this.stats.damage+=dmg;h.gauge=min(100,h.gauge+dmg*.16);
+    const yaw=atan2(x-h.x,z-h.z),armour=h.rage>0||h.state==='move'&&!hard;
     this.emit('hurt',{dmg,x,z,hard});
     if(h.mounted&&!hard){h.invuln=.3;return true}
     if(armour){h.invuln=.22;return true}
@@ -743,9 +752,9 @@ export class War{
       const dx=T.x-o.x,dz=T.z-o.z,d=hypot(dx,dz)||.01,yaw=atan2(dx,dz);
       o.yaw+=clamp(turn(yaw-o.yaw),-dt*7,dt*7);
       if(o.cd<=0&&d<(T===h?4.6:o.far?13:3)){
-        const list=o.style.moves.filter(m=>d<m.reach+(m.dash||m.leap?3.5:.2)&&(m.dash||m.leap||d>.2)&&m!==o.lastMove);
-        const m=list.length?this.pick(list):null;
-        if(m){o.move=m;o.lastMove=m;this.set(o,'tell');if(T===h)this.emit('tell',{id:o.id,x:o.x,z:o.z,tell:m.tell,hard:m.hard,reach:m.reach,o});return}
+        const list=o.style.moves.filter(m=>d<m.reach+(m.dash||m.leap?3.5:.2)&&(m.dash||m.leap||d>.2)&&m!==o.lastMove&&!m.hard),big=this.time>(o.big||=this.time+this.r(2,4))&&o.style.moves.filter(m=>m.hard&&d<m.reach+(m.leap?3.5:.2));
+        const m=big?.length?this.pick(big):list.length?this.pick(list):null;
+        if(m){if(m.hard)o.big=this.time+this.r(6,9)*(this.hard?.7:1);o.move=m;o.lastMove=m;this.set(o,'tell');if(T===h)this.emit('tell',{id:o.id,x:o.x,z:o.z,tell:m.tell,hard:m.hard,reach:m.reach,o});return}
       }
       if(o.cd>.25&&d<4.6&&T===h){
         const a=yaw+PI+o.orbit*.5;gx=T.x+sin(a)*3.6;gz=T.z+cos(a)*3.6;stop=.5;if(this.rand()<dt*.4)o.orbit*=-1;
@@ -770,7 +779,7 @@ export class War{
     if(m.volley)this.emit('volley',{x:o.x,z:o.z,yaw:o.yaw,n:m.volley,reach:m.reach,arc:m.arc,mate:true});
     const reach=v=>{const dx=v.x-o.x,dz=v.z-o.z,d=hypot(dx,dz);return d<m.reach+.2&&(m.arc>6||d<.9||abs(turn(atan2(dx,dz)-o.yaw))<m.arc/2)};
     const h=this.hero;
-    if(o.side===YAN&&h.y<1.6&&reach(h))this.hurt(m.dmg*o.power,o.x,o.z,{hard:!!m.hard,by:o});
+    if(o.side===YAN&&h.y<1.6&&reach(h))this.hurt(m.dmg*o.power*(m.hard?1.25:.62),o.x,o.z,{hard:!!m.hard,by:o});
     let n=0;
     for(const u of this.units)if(u.alive&&u.side!==o.side&&n<4&&reach(u)){n++;const dx=u.x-o.x,dz=u.z-o.z,d=max(.5,hypot(dx,dz));this.harm(u,30,dx/d*6,dz/d*6,m.hard?6:3,o)}
     for(const p of this.officers)if(p.alive&&!p.gone&&p.side!==o.side&&reach(p))this.wound(p,m.dmg*(p.side===TANG?.55:.7),{push:1},o);

@@ -27,6 +27,12 @@ test('one blow throws a crowd',()=>{
   const w=new War({random:dice(4)});for(let i=0;i<12;i++)w.spawn(YAN,'spear',Math.sin(i/2)*2,44+Math.cos(i/2)*2,{hp:10});
   w.step(1/60,{heavyNow:true});run(w,1);assert.ok(w.stats.ko>=10,String(w.stats.ko));
 });
+test('鎖定: one key holds the nearest enemy general, lets go, and gives up when he is gone',()=>{
+  const w=new War({random:dice(8)}),a=w.officer('lirg',YAN,6,-8,{hp:500}),b=w.officer('anshou',YAN,0,-30,{hp:500});w.hero.x=0;w.hero.z=0;
+  w.step(1/60,{lockNow:true});assert.equal(w.hero.lock,a);w.step(1/60,{attackNow:true,x:-1,z:0});assert.ok(Math.abs(Math.atan2(a.x,a.z)-w.hero.yaw)<.2,'turns to him');
+  w.step(1/60,{lockNow:true});assert.equal(w.hero.lock,null);w.step(1/60,{lockNow:true});a.alive=false;w.step(1/60,{});assert.equal(w.hero.lock,null);b.alive=false;w.drain();
+  w.step(1/60,{lockNow:true});assert.equal(w.hero.lock,null);assert.ok(w.drain().some(e=>e.type==='face'));
+});
 test('only a few soldiers strike at the same time',()=>{
   const w=new War({random:dice(5)});w.hero.max=w.hero.hp=1e6;w.squad(YAN,60,0,40,{chase:true,spread:9});let most=0;
   run(w,15,()=>{most=Math.max(most,w.units.filter(u=>u.alive&&u.claimed).length);return {}});assert.ok(most>0&&most<=6,String(most));

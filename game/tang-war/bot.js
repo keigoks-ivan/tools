@@ -5,7 +5,7 @@ export function pilot(w,rand,{dodge=.07}={}){
   let n=0,count=0,plan=2,stuck=0,lx=0,lz=0;
   return ()=>{
     const h=w.hero,s=w.script,i={x:0,z:0},m=s.mark;let d=0;n++;
-    const danger=w.officers.some(o=>o.alive&&!o.gone&&o.side===YAN&&(o.state==='tell'||o.state==='attack'&&!o.struck)&&Math.hypot(o.x-h.x,o.z-h.z)<o.move.reach+1);
+    const danger=w.officers.some(o=>o.alive&&!o.gone&&o.side===YAN&&o.move?.hard&&(o.state==='tell'||o.state==='attack'&&!o.struck)&&Math.hypot(o.x-h.x,o.z-h.z)<o.move.reach+1);
     let near=null,nd=1e9;for(const u of w.units)if(u.alive&&u.side===YAN){const q=Math.hypot(u.x-h.x,u.z-h.z);if(q<nd){nd=q;near=u}}
     let t=m||near;
     // With people to bring home, stay with them and fight what is close to them.

@@ -1,7 +1,7 @@
 // Two buttons do the fighting. Holding the light one keeps the chain going.
 export function createInput($,actions){
   const keys=new Set(),tap=new Set(),held=new Set();let drag=null,stick=null,sx=0,sy=0;
-  const map={KeyJ:'attack',KeyK:'heavy',KeyL:'special',ShiftLeft:'dodge',ShiftRight:'dodge',Space:'jump',KeyR:'ride'};
+  const map={KeyJ:'attack',KeyK:'heavy',KeyL:'special',ShiftLeft:'dodge',ShiftRight:'dodge',Space:'jump',KeyR:'ride',KeyQ:'lock'};
   const stop=e=>{if(e.cancelable)e.preventDefault()};
   for(const el of document.querySelectorAll('#field,#stick,[data-do]')){el.addEventListener('touchstart',stop,{passive:false});el.addEventListener('touchend',stop,{passive:false})}
   addEventListener('keydown',e=>{
@@ -24,7 +24,7 @@ export function createInput($,actions){
   f.onpointerdown=e=>{
     if(!actions.playing())return;
     f.setPointerCapture(e.pointerId);
-    if(e.pointerType==='mouse'){if(e.button===0){tap.add('attack');held.add('mouse')}if(e.button===2)tap.add('heavy')}
+    if(e.pointerType==='mouse'){if(e.button===0){tap.add('attack');held.add('mouse')}if(e.button===2)tap.add('heavy');if(e.button===1){e.preventDefault();tap.add('lock')}}
     drag={id:e.pointerId,x:e.clientX,y:e.clientY};
   };
   f.onpointermove=e=>{if(drag?.id!==e.pointerId)return;actions.rotate((e.clientX-drag.x)*.0062,(e.clientY-drag.y)*.004);drag.x=e.clientX;drag.y=e.clientY};

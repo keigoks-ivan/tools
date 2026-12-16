@@ -5,7 +5,7 @@
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>烽火大唐</title>
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 <script type="importmap">{"imports":{"three":"../lib/three.module.js","three/addons/":"../lib/addons/"}}</script>
 </head>
 <body class="loading">
@@ -19,11 +19,12 @@
   <div id="combo"><span id="combon">0</span><small>連擊</small></div>
   <div id="art"></div><div id="feed"></div><div id="hint"></div>
   <div id="say"><div id="sayface"></div><div><b id="sayname"></b><p id="saytext"></p></div></div>
+  <div id="lock"></div>
   <div id="marker"><i></i><span></span></div>
-  <div id="keys"><b>WASD</b> 走　<b>J</b> 砍　<b>K</b> 重擊　<b>L</b> 大招　<b>Shift</b> 閃避　<b>空白</b> 跳　<b>R</b> 馬</div>
+  <div id="keys"><b>WASD</b> 走　<b>J</b> 砍　<b>K</b> 重擊　<b>L</b> 大招　<b>Shift</b> 閃避　<b>空白</b> 跳　<b>R</b> 馬　<b>Q</b> 鎖定</div>
   <button id="pausebtn" aria-label="暫停">Ⅱ</button>
   <div id="stick"><i id="knob"></i></div>
-  <div id="pads"><button data-do="attack">砍</button><button data-do="heavy">重</button><button data-do="special">大招</button><button data-do="dodge">閃</button><button data-do="jump">跳</button><button data-do="ride">馬</button></div>
+  <div id="pads"><button data-do="attack">砍</button><button data-do="heavy">重</button><button data-do="special">大招</button><button data-do="dodge">閃</button><button data-do="jump">跳</button><button data-do="ride">馬</button><button data-do="lock">鎖</button></div>
 </div>
 <div id="banner"><div id="bannerbig"></div><div id="bannersmall"></div></div>
 <div id="titlepage" class="page">
@@ -37,6 +38,6 @@
   <table id="moves"></table><p id="credits"></p></div>
 <div id="result" class="page"><h3 id="resulthead"></h3><p id="resulttext"></p><div id="score"></div><p id="fact"></p><div class="row"><button id="back">回地圖</button><button id="again" class="gold">下一步</button></div></div>
 <div id="loading"><h1>烽火大唐</h1><p id="loadtext">整隊中……</p></div>
-<script type="module" src="main.js?v=7"></script>
+<script type="module" src="main.js?v=8"></script>
 </body>
 </html>

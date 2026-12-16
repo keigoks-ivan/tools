@@ -67,7 +67,7 @@ export const arts={
     special:{name:'商隊飛騎',kind:'charge',line:'老夥計們，跟我衝！'}
   },
   luo:{
-    speed:7.2,power:1,hp:235,idle:'jadeIdle',run:'jadeRun',air:'plunge',far:true,
+    speed:7.2,power:1.08,hp:290,guard:.72,idle:'jadeIdle',run:'jadeRun',air:'plunge',far:true,
     chain:[
       m('jadeShot',.44,[.19],.29,12,.42,13,{volley:1,far:true,step:0}),
       m('jadeShot',.42,[.18],.28,12,.42,13,{volley:1,far:true,step:0}),
@@ -117,12 +117,18 @@ Object.assign(arts,{
   bi:spear,
   pugu:like('hong',{speed:7.4,power:.88,hp:190,special:{name:'草原追風',kind:'moon',line:'一個都別想跑！'}}),
   wang:{...spear,speed:6.7,power:1.0,hp:255,special:{name:'馬軍踏陣',kind:'charge',line:'潼關那一仗，今天討回來！'}},
-  xun:like('yue',{speed:6.8,power:.9,hp:215,special:{name:'借箭還箭',kind:'rain',line:'你們射來的箭，都還給你們！'}}),
-  bai:{...spear,speed:7.3,power:.94,hp:200,special:{name:'單騎斬將',kind:'moon',line:'我一個人去就夠了！'}}
+  xun:like('yue',{speed:6.8,power:.94,hp:235,special:{name:'借箭還箭',kind:'rain',line:'你們射來的箭，都還給你們！'}}),
+  bai:{...spear,speed:7.3,power:.94,hp:200,special:{name:'單騎斬將',kind:'moon',line:'我一個人去就夠了！'}},
+  cheng:like('yue',{speed:7.2,power:.97,hp:250,special:{name:'奪門',kind:'charge',line:'城門開了，衝進去！'}}),
+  nanj:like('luo',{speed:7.0,power:1.08,hp:310,special:{name:'箭射賊帥',kind:'rain',line:'賊將在哪？我看見了！'}}),
+  lei:{...spear,speed:6.5,power:1.1,hp:305,special:{name:'中箭不動',kind:'wall',line:'箭射在臉上，我也不退！'}},
+  cuig:like('yue',{speed:6.7,power:.92,hp:235,special:{name:'長安還在',kind:'rain',line:'長安的百姓，跟我守住！'}}),
+  malin:like('chuan',{speed:6.8,power:1.12,hp:290,special:{name:'單騎破陣',kind:'charge',line:'跟在我後面，別掉隊！'}})
 });
-export const four=['yue','chuan','hong','luo'],lords=['guo','li','bi','pugu','wang','xun'];
+export const four=['yue','chuan','hong','luo'],lords=['guo','li','bi','pugu','wang','xun','bai','cheng','nanj'];
 
-// Officers on both sides. telegraph is how long the weapon glows before the clip starts.
+// Officers on both sides. tell is the wind-up. Only a hard blow glows red, and only now and then:
+// that one must be dodged. The rest sting a little and never stop the hero's own swing.
 const o=(clip,dur,hit,reach,arc,dmg,more={})=>({clip,dur,hit,reach,arc,dmg,tell:.42,...more});
 export const duels={
   long:{idle:'azureIdle',run:'azureRun',moves:[
@@ -154,11 +160,13 @@ export const duels={
     o('amberCut2',.40,.14,2.7,wide,14,{next:'amberCut4',tell:.2}),
     o('amberCut4',.42,.15,2.8,wide,15,{tell:.34}),
     o('amberStab',.60,.22,3.1,front,20,{dash:14,tell:.55}),
-    o('amberCut6',.85,.18,3.6,full,22,{again:.5,tell:.6})
+    o('amberCut6',.85,.18,3.6,full,22,{again:.5,tell:.6}),
+    o('heavyfin',.98,.54,4.2,full,32,{tell:.8,leap:true,quake:4.2,hard:true})
   ]},
   bow:{idle:'jadeIdle',run:'jadeRun',far:true,moves:[
     o('jadeShot',.62,.24,13,.4,15,{volley:1,tell:.3}),
     o('jadeFan',.80,.36,11,1.0,15,{volley:4,tell:.4}),
-    o('jadeDouble',.90,.24,13,.45,13,{volley:2,again:.5,tell:.3})
+    o('jadeDouble',.90,.24,13,.45,13,{volley:2,again:.5,tell:.3}),
+    o('jadeSpread',1.0,.40,10,1.5,28,{volley:9,tell:.85,hard:true})
   ]}
 };

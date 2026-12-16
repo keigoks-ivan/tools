@@ -142,7 +142,7 @@ function showHero(dt,real){
   hero.root.visible=true;
   hero.update({x:h.x,z:h.z,flash:h.hurtT},dt,{action,yaw,mounted:h.mounted,height:h.y});
   if(hero.stamp>.45)fx.dust(h.x,h.z,5,{r:.35,speed:1.6,size:.35,life:.7});
-  const hot=h.state==='move'||h.state==='special'&&h.t>.5||h.state==='plunge'||h.mounted&&war.time-(h.rideSwing??-9)<.4;
+  const hot=!A.far&&(h.state==='move'||h.state==='special'&&h.t>.5||h.state==='plunge'||h.mounted&&war.time-(h.rideSwing??-9)<.4);
   hero.hands.forEach((_,i)=>{
     hero.blade(i,vb,vt);const t=fx.trail('hero'+i);const k=h.state==='special'?1.5:h.move?.heavy&&h.state==='move'?1.25:.85;
     t.material.uniforms.power.value=k;const c=cast[h.id].tint;t.material.uniforms.color.value.set(h.state==='special'?0xff7a22:c);t.push(vb,vt,dt||.0001,hot);
@@ -168,8 +168,8 @@ function showOfficers(dt){
     }
     a.update(o,dt,{action,yaw:o.yaw,mounted:!!o.mounted&&(o.state==='run'||o.state==='flee')});
     const hot=o.state==='attack'&&o.t<o.move.dur*.75;
-    a.hands.forEach((_,i)=>{a.blade(i,vb,vt);const t=fx.trail(o.id+'-'+i);t.material.uniforms.color.value.set(o.side?0xff4a30:0xffc070);t.material.uniforms.power.value=.8;t.push(vb,vt,dt||.0001,hot);
-      if(o.state==='tell'&&o.side&&o.target===war.hero){const k=random();fx.flash(vb.x+(vt.x-vb.x)*k,vb.y+(vt.y-vb.y)*k,vb.z+(vt.z-vb.z)*k,.5,[1,.12,.06],.14)}
+    a.hands.forEach((_,i)=>{a.blade(i,vb,vt);const t=fx.trail(o.id+'-'+i);t.material.uniforms.color.value.set(!o.side?0xffc070:o.state==='attack'&&o.move.hard?0xff4a30:0xb9c8e6);t.material.uniforms.power.value=.8;t.push(vb,vt,dt||.0001,hot);
+      if(o.state==='tell'&&o.move.hard&&o.side&&o.target===war.hero){const k=random();fx.flash(vb.x+(vt.x-vb.x)*k,vb.y+(vt.y-vb.y)*k,vb.z+(vt.z-vb.z)*k,.5,[1,.12,.06],.14)}
       if(o.state==='broken'&&random()<.3)fx.flash(o.x+random()-.5,2.1+random()*.3,o.z+random()-.5,.22,[1,.9,.4],.25)});
   }
 }
@@ -219,7 +219,7 @@ function hear(events){
     }
     case 'bolt':fx.pillar(e.x,e.z,{r:.5,tall:9,life:.3,color:[1,.5,.15]});fx.quake(e.x,e.z,1.8,{heavy:false});audio.play('arrow',{gain:.5});break;
     case 'specialEnd':fx.quake(e.x,e.z,9);fx.burst(e.x,e.z);fx.pillar(e.x,e.z,{r:5,tall:10,life:.9});audio.play('boom',{gain:1});audio.play('gong',{gain:.7});audio.play('cheer',{gain:.7,delay:.4});shake(1);break;
-    case 'tell':if(e.tell)audio.play('clap',{gain:e.hard?.8:.5,rate:e.hard?.8:1.1});break;
+    case 'tell':if(e.hard)audio.play('clap',{gain:e.hard?.8:.5,rate:e.hard?.8:1.1});break;
     case 'officerSwing':audio.play('swing_heavy',{gain:.7*pan(e.o.x,e.o.z),rate:.9});break;
     case 'broken':hud.art('破綻！');audio.play('clash',{gain:.95,rate:.8});audio.play('gong',{gain:.5,rate:1.3});fx.burst(e.x,e.z,[1,.85,.3]);shake(.4);break;
     case 'rage':hud.banner('狂！','砍更快，打更痛，停不下來','art',1.5);audio.play('taiko',{gain:1});audio.play('roar',{gain:.9});audio.play('gong',{gain:.8,rate:1.2});fx.burst(e.x,e.z,[1,.8,.3]);fx.pillar(e.x,e.z,{r:2.2,tall:9,life:.8});fx.quake(e.x,e.z,6,{heavy:false});shake(.7);break;
@@ -251,6 +251,8 @@ function hear(events){
     case 'rally':hud.banner(e.text,'','',2.6);audio.play('horn',{gain:.9});audio.play('charge',{gain:.9,delay:.3});break;
     case 'cheer':audio.play('cheer',{gain:.9});break;
     case 'horn':audio.play('horn',{gain:.95,rate:e.foe?.82:1});break;
+    case 'lock':eye.free=0;audio.ui();$('lock').classList.toggle('fresh',e.on);hud.hint(e.on?'鎖定'+(war.hero.lock?.name||'')+'。再按一次放開':'放開鎖定');break;
+    case 'face':eye.snap=war.hero.yaw+PI;eye.free=0;break;
     case 'hint':hud.hint(small?e.touch:e.text);break;
     case 'camp':hud.banner(e.base.name,'打倒守兵，逼守將出來','foe',2);audio.play('drum',{gain:.9});break;
     case 'captain':hud.hint('守將出來了！');audio.play('horn',{gain:.8,rate:.9});break;
@@ -275,14 +277,18 @@ function showMarker(){
 }
 
 // ---- camera -----------------------------------------------------------
-const look=new T.Vector3(),at=new T.Vector3();
+const look=new T.Vector3(),at=new T.Vector3(),lockAt=new T.Vector3();
 function film(dt,real){
   if(mode!=='play'&&mode!=='paused'&&mode!=='result')return;
   const h=war.hero;
   eye.free=max(0,eye.free-real);
   const speed=h.speed||0;
   const foe=war.officers.filter(o=>o.alive&&!o.gone&&o.side&&o.engaged).sort((a,b)=>hypot(a.x-h.x,a.z-h.z)-hypot(b.x-h.x,b.z-h.z))[0];
-  if(eye.free<=0){
+  const lock=h.lock;
+  if(foe&&!lock&&!eye.told&&mode==='play'&&hypot(foe.x-h.x,foe.z-h.z)<16){eye.told=true;hud.hint(small?'按「鎖」鎖定他，鏡頭會一直對著他':'按 Q 鎖定他，鏡頭會一直對著他')}
+  if(lock){const t=turn(atan2(lock.x-h.x,lock.z-h.z)+PI+.24-eye.yaw);eye.yaw+=t*min(1,real*7);eye.snap=undefined}
+  else if(eye.snap!==undefined){const t=turn(eye.snap-eye.yaw);eye.yaw+=t*min(1,real*13);if(Math.abs(t)<.03||eye.free>0)eye.snap=undefined}
+  else if(eye.free<=0){
     if(foe&&hypot(foe.x-h.x,foe.z-h.z)<14&&hypot(foe.x-h.x,foe.z-h.z)>1.2){const t=turn(atan2(foe.x-h.x,foe.z-h.z)+PI-eye.yaw);eye.yaw+=t*min(1,real*1.9)}
     else if(speed>2&&(h.state==='run')){const t=turn(h.yaw+PI-eye.yaw);if(Math.abs(t)<2.5)eye.yaw+=t*min(1,real*(h.mounted?1.7:.75))}
   }
@@ -291,7 +297,7 @@ function film(dt,real){
   eye.radius+=((want*wide)-eye.radius)*min(1,real*3.2);
   const fov=(innerWidth<innerHeight?64:50)+(special?7:0)+(h.mounted&&speed>8?8:0);eye.fov+=(fov-eye.fov)*min(1,real*4);
   const k=1-Math.exp(-real*13);eye.x+=(h.x-eye.x)*k;eye.z+=(h.z-eye.z)*k;eye.y+=((1.62+h.y*.55+(h.mounted?.7:0))-eye.y)*min(1,real*9);
-  let r=eye.radius,pitch=eye.pitch+(special?.10:0),yaw=eye.yaw,cx=eye.x,cz=eye.z;
+  let r=eye.radius,pitch=max(eye.pitch,lock?.27:0)+(special?.10:0),yaw=eye.yaw,cx=eye.x,cz=eye.z;
   if(eye.close){eye.close.t-=real;const c=eye.close;cx=(h.x+c.x)/2;cz=(h.z+c.z)/2;r=4.3;pitch=.10;yaw=eye.yaw+.75;if(c.t<=0)eye.close=null}
   // Slide in front of a tent rather than look through it.
   for(const o of war.solids)if(o.r>1){const px=o.x-cx,pz=o.z-cz,f=px*sin(yaw)+pz*cos(yaw),s=Math.abs(px*cos(yaw)-pz*sin(yaw));if(f>0&&f<r*cos(pitch)+o.r&&s<o.r+.95)r=min(r,max(2.6,(f-Math.sqrt(max(0,(o.r+.95)**2-s*s)))/cos(pitch)))}
@@ -309,6 +315,9 @@ function film(dt,real){
   look.set(cx-sin(yaw)*1.4,eye.y+.18,cz-cos(yaw)*1.4);camera.lookAt(look);
   eye.shake=max(0,eye.shake-real*2.3);const s=eye.shake**2*.42,t=performance.now();
   camera.position.x+=sin(t*.071)*s;camera.position.y+=sin(t*.093+1)*s;camera.rotation.z+=sin(t*.083+2)*s*.055;
+  const L=$('lock');L.classList.toggle('on',!!lock&&!eye.close);
+  if(lock){camera.updateMatrixWorld();lockAt.set(lock.x,(lock.y||0)+1.15,lock.z).project(camera);const k=min(1.5,max(.45,7/hypot(camera.position.x-lock.x,camera.position.z-lock.z)));
+    L.style.transform=`translate(${(lockAt.x*.5+.5)*innerWidth}px,${(.5-lockAt.y*.5)*innerHeight}px) scale(${k})`}
   if(Math.abs(camera.fov-eye.fov)>.02){camera.fov=eye.fov;camera.updateProjectionMatrix()}
 }
 
