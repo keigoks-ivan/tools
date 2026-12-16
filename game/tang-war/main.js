@@ -141,6 +141,7 @@ function showHero(dt,real){
   }
   hero.root.visible=true;
   hero.update({x:h.x,z:h.z,flash:h.hurtT},dt,{action,yaw,mounted:h.mounted,height:h.y});
+  if(hero.stamp>.45)fx.dust(h.x,h.z,5,{r:.35,speed:1.6,size:.35,life:.7});
   const hot=h.state==='move'||h.state==='special'&&h.t>.5||h.state==='plunge'||h.mounted&&war.time-(h.rideSwing??-9)<.4;
   hero.hands.forEach((_,i)=>{
     hero.blade(i,vb,vt);const t=fx.trail('hero'+i);const k=h.state==='special'?1.5:h.move?.heavy&&h.state==='move'?1.25:.85;

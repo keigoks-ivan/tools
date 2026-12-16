@@ -15,7 +15,7 @@
 - `battles.js` 12 場的資料、故事、目標；`rush()` 是每場的大軍壓境。`titles` 可改某人在那一場的官名。
 - `arts.js` 招式。`cast.js` 人物。`save.js` 存檔、戰功、成長。`atlas.js` 大地圖。
 - `land.js` 自己畫的 8 張場地（`themes` 一張一行）；`places.js` 選場地，並借長安、洛陽、太原、涼州的街道（牆變成 `war.walls`）。`props.js` 囚車、火船、落石等。
-- `heroine.js` 四位女主角的模型；`generals.js` 將軍；`troops.js` 小兵；`forge.js`、`wardrobe.js` 盔甲與衣服；`motion.js`、`rig.js` 動作；`effects.js` 刀光。
+- `heroine.js` 四位女主角的模型；`generals.js` 將軍；`troops.js` 小兵；`forge.js`、`wardrobe.js` 盔甲與衣服；`motion.js`、`rig.js` 動作；`stride.js` 出招時讓腳踩地、跨步（動作檔是原地揮刀，沒有它會像在滑）；`effects.js` 刀光。
 - `sculpt.js` 新的 3D 身體（`men/<代號>.glb`，`sculpted` 有列的才用，沒列的退回 `wardrobe.js`／`heroine.js` 舊身體）；`cape.js` 會飄的披風；`spear.js` 長槍動作，用程式寫的（先定槍的路線，再算身體）。`art/faces/` 頭像。
 - 自由模式：`arts.js` 的 `lords` 是可選的唐將，招式借同兵器的人（`kit`），李光弼用長槍自己一套。不寫進故事紀錄。選的人本來就在場時，`mission.js` 的 `begin` 換一位女主角站他的位子。加新唐將：`arts`、`lords`、`cast` 的 `pitch`／`tint`／`weaponName`。
 - 身體的做法在外接碟 `/Volumes/X10 Data/tang-war-art/`：`sheets/v2/` 設計圖 → `tools/queue2.sh` 轉 3D → `tools/make.sh <代號>` → `men/`，先看 `work/<代號>/proof.jpg`。關節要微調寫在 `tools/joints.json`。

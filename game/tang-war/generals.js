@@ -4,11 +4,14 @@ import { armourMaterial } from './forge.js';
 import { cast } from './cast.js';
 import { body, isReady } from './sculpt.js';
 import { createMotionBlend, createHeroMovement } from '../3d-next/motion-flow.js?v=20261214b';
+import { createStride } from './stride.js';
 import { steed } from '../changan-demons/steed.js';
 
 const reach={modao:[.55,1.62],sabre:[.15,.92],scimitar:[.15,.80],shuo:[.9,1.62],glaive:[.62,1.48],bow:[-.4,.4]};
 const geometries=new Map();
 export const scale=1.14;
+// rolling, falling and leaping clips look after their own feet
+export const loose=/^(roll|jump|death|ride)/;
 const nil=new T.Vector3();
 
 // One named man: his own skeleton, weapon points for the trail, and a horse when he wants it.
@@ -28,7 +31,7 @@ export function createGeneral(scene,rig,id,horseMaterial){
   root.add(model);
   const stable=new T.Group();scene.add(stable);stable.add(root);
   if(fine?.cloak)stable.add(fine.cloak.mesh);
-  const mixer=new T.AnimationMixer(model),blend=createMotionBlend(T,mixer),move=createHeroMovement(T,root,model,blend);
+  const mixer=new T.AnimationMixer(model),blend=createMotionBlend(T,mixer),move=createHeroMovement(T,root,model,blend),stride=createStride(T,root,model);
   const actions=new Map();
   const act=name=>{let a=actions.get(name);if(!a){const c=rig.clips.get(name);if(!c)throw new Error('clip '+name);actions.set(name,a=mixer.clipAction(c))}return a};
   let mount=null,current='',currentAction=null,token=null;
@@ -49,11 +52,12 @@ export function createGeneral(scene,rig,id,horseMaterial){
     get clip(){return current},
     blade(i,base,tip){const h=hands[i];h.bone.updateWorldMatrix(true,false);base.copy(h.base).applyMatrix4(h.bone.matrixWorld);tip.copy(h.tip).applyMatrix4(h.bone.matrixWorld)},
     update(o,dt,{action,yaw,mounted=false,height=0,reset=false}){
-      mount?.restore();
+      mount?.restore();stride.restore();
       root.position.set(o.x,height,o.z);
       const profile={id:hero?skin:look.weapon==='modao'?'azure':'x'};
       move({action:mounted?'ride':action,height},yaw,dt,currentAction,profile,reset);
       if(fine&&!mounted)root.position.y=height+fine.settle(dt,reset);
+      this.stamp=stride.update(dt,{on:!mounted&&!height&&action!=='run'&&!loose.test(current),yaw,ground:height,reset:reset||mounted});
       if(mounted&&!mount){mount=steed(stable,model,horseMaterial)}
       fine?.cloak?.update(dt,fine.bindChest,height,reset);
       if(mount)mount.update({mounted,hero:{action}},root,dt);

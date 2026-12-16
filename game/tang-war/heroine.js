@@ -5,6 +5,7 @@ import { createHeroEquipment } from '../3d-next/hero-equipment.js?v=20261213j';
 import { HEROES } from '../3d-next/heroes.js?v=20261002w';
 import { createMotionBlend, createHeroMovement } from '../3d-next/motion-flow.js?v=20261214b';
 import { createGreatswordClips, createDualBladeClips, createArcherClips, longbladeClips } from './motion.js';
+import { createStride } from './stride.js';
 import { steed } from '../changan-demons/steed.js';
 import { cast } from './cast.js';
 
@@ -26,7 +27,7 @@ export async function loadHeroine(id,horseMaterial){
   const clips=[...gltf.animations.map(c=>windows[c.name]?T.AnimationUtils.subclip(c,c.name,Math.round(windows[c.name][0]*24),Math.round(windows[c.name][1]*24),24):c),
     ...createGreatswordClips(T,model,gltf.animations),...createDualBladeClips(T,model),...createArcherClips(T,model,gltf.animations),...longbladeClips(T,model)];
   for(const c of clips)if(!/^(azure|jade|mo)/.test(c.name))for(const t of c.tracks)if(/Hips\.position$/i.test(t.name)){const x=t.values[0],z=t.values[2];for(let i=0;i<t.values.length;i+=3){t.values[i]=x;t.values[i+2]=z}}
-  const mixer=new T.AnimationMixer(model),blend=createMotionBlend(T,mixer),move=createHeroMovement(T,root,model,blend);
+  const mixer=new T.AnimationMixer(model),blend=createMotionBlend(T,mixer),move=createHeroMovement(T,root,model,blend),stride=createStride(T,root,model);
   const actions=new Map(clips.map(c=>[c.name,mixer.clipAction(c)]));
   const equipment=createHeroEquipment(T,model,model.getObjectByName('Hero_sword'),false);
   await equipment.ready;equipment.apply(profile);
@@ -55,9 +56,10 @@ export async function loadHeroine(id,horseMaterial){
     grip(v){hands[0].bone.getWorldPosition(v);return v},
     blade(i,base,tip){const h=hands[i];h.bone.updateWorldMatrix(true,false);base.copy(h.base).applyMatrix4(h.bone.matrixWorld);tip.copy(h.tip).applyMatrix4(h.bone.matrixWorld)},
     update(o,dt,{action,yaw,mounted=false,height=0,reset=false}){
-      clock+=dt;mount.restore();root.position.set(o.x,height,o.z);
+      clock+=dt;mount.restore();stride.restore();root.position.set(o.x,height,o.z);
       const state={action:mounted?'ride':action,height};
       move(state,yaw,dt,current,profile,reset);
+      this.stamp=stride.update(dt,{on:!mounted&&!height&&action!=='run'&&!/^(roll|jump|death|ride)/.test(name),yaw,ground:height,reset:reset||mounted});
       mount.update({mounted,hero:{action}},root,dt);
       root.updateMatrixWorld(true);equipment.update({...state,attack:null,x:o.x*60,y:o.z*60,facing:Math.PI/2-yaw},dt);toon.update(clock);
       glow.value=Math.min(.4,o.flash*.4||0);

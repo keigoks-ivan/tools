@@ -148,7 +148,8 @@ export class War{
     h.move=move;h.hit=0;h.struck.clear();this.set(h,'move');
     // Close the gap, but never run through the man being struck.
     const d=foe?hypot(foe.x-h.x,foe.z-h.z):9;
-    h.lunge=move.dash?0:min(move.step,max(0,d-1.5))/max(.12,move.hits[0]);
+    // Nobody there: half a step, so he does not skate about the field cutting air.
+    h.lunge=move.dash?0:min(foe?min(move.step,max(0,d-1.5)):move.step*.5,10*move.hits[0])/max(.12,move.hits[0]);
     h.swing++;
     if(move.name)this.emit('art',{name:move.name});
     this.emit('swing',{heavy:!!move.heavy,stage:h.stage,x:h.x,z:h.z});
