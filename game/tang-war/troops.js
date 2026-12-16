@@ -1,0 +1,174 @@
+import * as T from 'three';
+import { soldier, joints } from './wardrobe.js';
+import { bake, frameAt } from './rig.js';
+import { rankMaterial, rankShadow, HAIR, LEATHER, CLOTH } from './forge.js';
+import { steed } from '../changan-demons/steed.js';
+
+const {PI,min,max,hypot}=Math;
+export const colours={tang:new T.Color(0xa3231a),yan:new T.Color(0x2c3d52)};
+const takes={
+  spear:{idle:'azureIdle',run:'azureRun',attack:'moCut'},
+  guard:{idle:'idle',run:'run',attack:'slash1'},
+  blade:{idle:'azureIdle',run:'azureRun',attack:'azureSweep'},
+  archer:{idle:'jadeIdle',run:'jadeRun',attack:'jadeShot'},
+  folk:{idle:'idle',run:'run',attack:'idle'}
+};
+
+// Ride the horse in place for one stride and write down every joint, horse and rider together.
+function bakeRide(rig,material){
+  const root=new T.Group(),model=rig.make();root.add(model);
+  const mount=steed(root,model,material),horse=root.getObjectByName('踏風');
+  const bones=joints.map(n=>rig.bone(model,n)),mixer=new T.AnimationMixer(model),m=new T.Matrix4(),inv=new T.Matrix4();
+  const rows={man:[],horse:[]},moves={};
+  const carrier=new T.Group();root.add(carrier);
+  // steed() moves its horse in the space of root, so let the "hero" be a child that travels.
+  root.remove(model);carrier.add(model);
+  const put=(list,bs,inverses)=>{
+    const row=new Float32Array(bs.length*12);
+    bs.forEach((b,j)=>{m.multiplyMatrices(inv,b.matrixWorld).multiply(inverses[j]);const e=m.elements;for(let r=0;r<3;r++)for(let c=0;c<4;c++)row[j*12+r*4+c]=e[c*4+r]});
+    list.push(row);
+  };
+  function take(name,clip,frames,speed,time,loop){
+    mixer.stopAllAction();const a=mixer.clipAction(rig.clips.get(clip));a.reset().play();
+    const state={mounted:true,hero:{action:speed?'run':'idle'}};
+    carrier.position.set(0,0,0);horse.position.set(0,0,0);
+    for(let i=0;i<40;i++){mount.restore();carrier.position.y=0;carrier.position.z+=speed/40*.1;mixer.setTime(0);mount.update(state,carrier,speed?.1/4:.1)}
+    moves[name]={start:rows.man.length,count:frames,duration:time,loop};
+    for(let i=0;i<=frames;i++){
+      mount.restore();carrier.position.y=0;
+      if(i)carrier.position.z+=speed?3.88/frames:0;
+      mixer.setTime(a.getClip().duration*i/frames*.98);
+      mount.update(state,carrier,time/frames);
+      root.updateMatrixWorld(true);
+      inv.makeTranslation(0,0,-carrier.position.z);
+      put(rows.man,bones,rig.inverses);put(rows.horse,horse.skeleton.bones,horse.skeleton.boneInverses);
+    }
+  }
+  take('run','idle',20,9,.44,true);take('idle','idle',20,0,2,true);take('attack','slash1',18,9,.7,false);
+  const texture=list=>{
+    const w=list[0].length/4,data=new Float32Array(w*4*list.length);list.forEach((r,i)=>data.set(r,i*w*4));
+    const t=new T.DataTexture(data,w,list.length,T.RGBAFormat,T.FloatType);t.needsUpdate=true;return t;
+  };
+  const geometry=horse.geometry.clone(),p=geometry.attributes.pattern,n=p.count,dye=new Float32Array(n);
+  for(let i=0;i<n;i++){const k=p.getZ(i);p.setZ(i,k<0?HAIR:k>3?LEATHER:CLOTH);p.setX(i,p.getX(i)*.4);p.setY(i,p.getY(i)*.4)}
+  geometry.setAttribute('dye',new T.BufferAttribute(dye,1));
+  return {man:texture(rows.man),horse:texture(rows.horse),moves,geometry};
+}
+
+class Rank{
+  constructor(scene,geometry,bones,size,shadow){
+    this.size=size;this.n=0;
+    const g=geometry;
+    this.march=new T.InstancedBufferAttribute(new Float32Array(size*4),4).setUsage(T.DynamicDrawUsage);
+    this.badge=new T.InstancedBufferAttribute(new Float32Array(size*3),3).setUsage(T.DynamicDrawUsage);
+    g.setAttribute('march',this.march);g.setAttribute('badge',this.badge);
+    this.mesh=new T.InstancedMesh(g,rankMaterial(bones),size);
+    this.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    this.mesh.frustumCulled=false;this.mesh.castShadow=shadow;this.mesh.receiveShadow=true;
+    this.mesh.customDepthMaterial=rankShadow(bones);
+    scene.add(this.mesh);
+  }
+  clear(){this.n=0}
+  push(matrix,f,flash,colour){
+    if(this.n>=this.size)return false;
+    const i=this.n++;this.mesh.setMatrixAt(i,matrix);
+    this.march.setXYZW(i,f[0],f[1],f[2],flash);this.badge.setXYZ(i,colour.r,colour.g,colour.b);return true;
+  }
+  flush(){
+    this.mesh.count=this.n;this.mesh.visible=this.n>0;
+    if(this.n){this.mesh.instanceMatrix.needsUpdate=this.march.needsUpdate=this.badge.needsUpdate=true}
+  }
+}
+
+export function createTroops(scene,rig,horseMaterial,{size=260,quality=1}={}){
+  const list={};
+  for(const [k,t] of Object.entries(takes))Object.assign(list,{
+    [k+'Idle']:{clip:t.idle,loop:true},[k+'Run']:{clip:t.run,loop:true},[k+'Attack']:{clip:t.attack}});
+  Object.assign(list,{hurt:{clip:'hurt'},fall:{clip:'death'},sweep:{clip:'azureSweep'},cut:{clip:'slash1'},slam:{clip:'azureSlam'}});
+  const {texture,moves}=bake(rig,list),ride=bakeRide(rig,horseMaterial);
+  const ranks={};
+  for(const team of ['tang','yan'])for(const kind of ['spear','guard','blade','archer']){
+    const n=kind==='spear'?size:Math.round(size*.6);
+    ranks[team+kind]=[
+      new Rank(scene,soldier(kind,team,quality,quality<1?1:.8),texture,quality<1?8:16,true),
+      new Rank(scene,soldier(kind,team,.5,.75),texture,Math.round(n*.5),true),
+      new Rank(scene,soldier(kind,team,.4,.42),texture,n,false)];
+  }
+  for(const team of ['tang','yan'])ranks[team+'rider']=[new Rank(scene,soldier('rider',team,.5,.8),ride.man,80,true)];
+  ranks.tangfolk=[new Rank(scene,soldier('folk','tang',quality,.8),texture,12,true),new Rank(scene,soldier('folk','tang',.5,.6),texture,60,true),new Rank(scene,soldier('folk','tang',.4,.42),texture,60,false)];
+  const horses=new Rank(scene,ride.geometry,ride.horse,120,true);
+  // Formations that stand beyond the edge of the fighting.
+  const frustum=new T.Frustum(),vp=new T.Matrix4(),ball=new T.Sphere(new T.Vector3(),1.6);
+  const m=new T.Matrix4(),q=new T.Quaternion(),e=new T.Euler(0,0,0,'YXZ'),p=new T.Vector3(),s=new T.Vector3(),o=new T.Vector3(),c=new T.Color(),f=[0,0,0];
+  const coat=[new T.Color(0x8a5a3a),new T.Color(0x4b342a),new T.Color(0x9c8f80)];
+  function pose(u,war){
+    const k=u.kind,M=k==='rider'?ride.moves:moves;
+    if(k==='rider'&&u.state!=='air'&&u.state!=='down'){
+      if(u.state==='drill')return frameAt(M.run,u.drillT*1.15+u.seed,f);
+      if(u.state==='attack')return frameAt(M.attack,u.t,f);
+      return u.state==='run'?frameAt(M.run,u.t*max(.6,(u.gait||9)/8.8),f):frameAt(M.idle,u.t,f);
+    }
+    switch(u.state){
+      case 'drill':{
+        const t=u.drillT-.55,b=Math.floor(t/.54);
+        if(t<0)return frameAt(moves.bladeIdle,u.t,f);
+        if(b>=6)return frameAt(moves.slam,min(1.12,(t-6*.54)+.08),f);
+        return frameAt(b%2?moves.cut:moves.sweep,(t-b*.54)*1.05,f);
+      }
+      case 'run':return frameAt(moves[k+'Run'],u.t*max(.55,(u.gait||4)/4.4),f);
+      case 'attack':return frameAt(moves[k+'Attack'],u.t/u.k.dur*moves[k+'Attack'].duration,f);
+      case 'hit':return frameAt(moves.hurt,u.t*.9,f);
+      case 'air':return frameAt(moves.fall,moves.fall.duration*min(.30,.07+u.t*.35),f);
+      case 'down':return frameAt(moves.fall,moves.fall.duration*min(1,.72+u.t*1.6),f);
+      case 'rise':return frameAt(moves.fall,moves.fall.duration*max(0,1-u.t/.6),f);
+      default:return frameAt(moves[k+'Idle'],u.t,f);
+    }
+  }
+  function place(u,team,camera,war){
+    const lift=u.y||0,sink=u.dead&&u.state==='down'?max(0,u.deadT-2.8)*.5:0;
+    p.set(u.x,lift-sink,u.z);
+    ball.center.set(u.x,lift+1,u.z);
+    if(!frustum.intersectsSphere(ball))return;
+    const d=hypot(u.x-camera.position.x,u.z-camera.position.z);
+    const fly=u.state==='air';
+    e.set(fly?u.spin:0,u.yaw,fly?u.spin*.22:0);q.setFromEuler(e);
+    if(fly){o.set(0,-1,0).applyQuaternion(q);p.add(o);p.y+=1}
+    s.setScalar(u.size*1.06);m.compose(p,q,s);
+    pose(u,war);
+    const set=ranks[team+u.kind];
+    c.copy(u.kind==='folk'?plainCloth[u.id%plainCloth.length]:colours[team]);
+    const shade=.85+.3*((u.seed*7.3)%1);c.multiplyScalar(shade);
+    let flash=u.flash*.34;
+    if(u.ghost){c.setRGB(.85,.20,.05);flash=.10+.05*Math.sin(war.time*14+u.seed)}
+    if(u.captain){c.lerp(gold,.35)}
+    // Friends who wander in front of the lens thin out.
+    const thin=u.side?3.9:5.2;if(d<thin&&!u.ghost){const k=(thin-d)/(u.side?1.3:1.7);if(k>.85)return;flash=-k}
+    if(u.fade<1)flash=-max(0,min(1,1-u.fade));
+    if(u.kind==='rider'){
+      set[0].push(m,f,flash,c);
+      if(!fly&&u.state!=='down')horses.push(m,f,flash,coat[u.id%3]);
+      return;
+    }
+    const want=d<9||u.captain?0:d<30?1:2;
+    for(let i=want;i<3;i++)if(set[i].push(m,f,flash,c))break;
+  }
+  const gold=new T.Color(0xc99a2e),plainCloth=[0x9a8a6c,0x6f7f8a,0x8a6a4a,0xa7a08c,0x5f6f5c,0x9c7060].map(x=>new T.Color(x));
+  function update(war,camera){
+    vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);frustum.setFromProjectionMatrix(vp);
+    for(const r of Object.values(ranks))for(const x of r)x.clear();horses.clear();
+    for(const u of war.units)place(u,u.side?'yan':'tang',camera,war);
+    for(const u of reserve)place(u,u.side?'yan':'tang',camera,war);
+    for(const r of Object.values(ranks))for(const x of r)x.flush();horses.flush();
+  }
+  let reserve=[];
+  // Blocks of men held back out of reach. They only breathe and wait.
+  function stand(blocks){
+    reserve=[];let id=1;
+    for(const b of blocks)for(let i=0;i<b.rows;i++)for(let j=0;j<b.cols;j++){
+      const seed=((id*7919)%997)/97;
+      reserve.push({id:id++,side:b.side,kind:b.kind||'spear',k:{dur:1},state:'stand',x:b.x+(j-(b.cols-1)/2)*1.25+Math.sin(seed*9)*.14,z:b.z+i*1.5+Math.cos(seed*5)*.16,y:0,yaw:b.side?0:PI,
+        size:.97+seed*.006,seed,t:seed,flash:0,fade:1});
+    }
+  }
+  return {update,stand,tick(dt){for(const u of reserve)u.t+=dt},ranks,moves,ride};
+}
