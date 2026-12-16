@@ -165,8 +165,8 @@ export const battles=[
       enter(m){m.h.mounted=true;m.h.rideT=.6;for(const u of m.squad(TANG,10,0,50,{mix:['rider'],spread:6}))Object.assign(u,{goal:{get x(){return m.h.x},get z(){return m.h.z-2}}});
         m.say('nanj','不要停！停下來就走不掉了！',.6);m.hint('騎馬時按 J 左右砍，按 K 跳下來重擊','騎馬時按「砍」左右砍');
         for(const z of [10,-14,-38,-62,-84])m.squad(YAN,16,m.w.r(-8,8),z,{spread:11,mix:['spear','guard','spear','archer','rider'],chase:true})}},
-    {id:'yang',goal:'打敗追來的楊朝宗',at:{x:0,z:-104},front:-112,tide:{yan:.34,tang:.1},
-      enter(m){m.foe('yang',0,max(-146,m.h.z-24),{hp:2300,style:'long',line:'幾十個人也想出去？'});m.say('nanj','我的箭，從來不留著過年。',4)}},
+    {id:'yang',goal:'打敗追來的楊朝宗',at:{x:0,z:-104},front:-112,tide:{yan:.3,tang:.2},rest:4,
+      enter(m){m.squad(TANG,12,m.h.x,m.h.z+5,{spread:7,mix:['spear','guard']});m.foe('yang',0,max(-146,m.h.z-24),{hp:1700,power:.85,style:'long',line:'幾十個人也想出去？'});m.say('nanj','我的箭，從來不留著過年。',4)}},
     rush('nanj','後面全是人！殺出一條路來！',{at:{x:0,z:-104},front:-108,tide:{yan:.95,tang:.1,chase:1,from:'both'}}),
     {id:'back',goal:'護送送糧的人回城',detail:m=>`進城 ${m.saved} 人，要 10 人`,at:{x:0,z:-110},front:-60,tide:{yan:.48,tang:.22,from:'both',chase:.4},rest:3,
       enter(m){m.say('nanj','只借到這些人。走，回家！',.4);m.say('luo','城裡的人在等這些米。',5);m.convoy(22,m.h.x*.4,max(-120,m.h.z-4),[{x:-6,z:-70},{x:6,z:-30},{x:0,z:10},{x:0,z:56}],10,{hp:150,load:true});m.squad(TANG,24,0,max(-118,m.h.z),{spread:10})},
