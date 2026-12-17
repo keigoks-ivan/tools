@@ -76,8 +76,11 @@ export function body(rig,id,look,team){
     s.fragmentShader='uniform float hurt;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
       float face=dot(normalize(vViewPosition),normal),edge=smoothstep(0.,.12,face)*pow(1.-clamp(face,0.,1.),3.2);
       outgoingLight+=edge*diffuseColor.rgb*vec3(1.6,1.25,.9)*(.25+.5*max(normal.y,0.));outgoingLight=mix(outgoingLight,vec3(1.,.25,.15),hurt);
-      #include <opaque_fragment>`)};
-  material.customProgramCacheKey=()=>'tang-sculpt';
+      #include <opaque_fragment>`);
+    // An old head: what is dark above the chin turns grey.
+    if(look.grey){s.vertexShader='varying float tall;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntall=position.y;');s.fragmentShader='varying float tall;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+      float dk=1.-smoothstep(.03,.16,dot(diffuseColor.rgb,vec3(.33)));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.34,.33,.32)+diffuseColor.rgb*1.6,dk*smoothstep(${look.grey.toFixed(2)},${(look.grey+.05).toFixed(2)},tall)*.85);`)}};
+  material.customProgramCacheKey=()=>'tang-sculpt'+(look.grey||'');
   const mesh=new T.SkinnedMesh(geometry,material);mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false;model.add(mesh);
   mesh.bind(new T.Skeleton(joints.map(n=>rig.bone(model,n)),inverses),new T.Matrix4());
   const steel=armourMaterial(team);steel.hurt=material.hurt;const blades=[];

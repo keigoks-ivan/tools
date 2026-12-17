@@ -11,7 +11,7 @@ const {sin,cos,PI,min,max,hypot,atan2,abs,random}=Math,$=id=>document.getElement
 const ease=k=>k*k*(3-2*k),mix=(a,b,k)=>a+(b-a)*k;
 const bend=(a,b)=>atan2(sin(b-a),cos(b-a));
 
-export function createDrama({stage,rig,horseMat,camera,audio,fx,say,mood,rocks}){
+export function createDrama({stage,rig,horseMat,camera,audio,fx,say,mood,rocks,open}){
   let script=null,shots=[],at=-1,t=0,len=0,done=null,black=0,blackTo=0,dolls=new Map(),units=[],id=1,speaker='',talkT=0,shot=null,lens=null,later=[],shakeK=0,clock=0,ending=false,marks={},stones=[];
   const lamp=new T.PointLight(0xffdcb4,0,9,1.4);stage.add(lamp);
   const still=(who)=>arts[who]?.idle||(cast[who].style==='spear'?'qiangIdle':cast[who].look.weapon==='shuo'?'qiangIdle':cast[who].look.weapon==='modao'?'azureIdle':'idle');
@@ -45,7 +45,7 @@ export function createDrama({stage,rig,horseMat,camera,audio,fx,say,mood,rocks})
     // A boulder off the rim. hot: a cart of burning straw.
     drop(x,z,size=1,hot=false){const g=rocks();if(!g)return;const m=new T.InstancedMesh(g.shapes[stones.length%g.shapes.length],g.loose,1);m.setMatrixAt(0,new T.Matrix4());m.frustumCulled=false;m.castShadow=true;m.scale.setScalar(size);stage.add(m);stones.push({m,x0:19,y0:27+random()*6,z0:z-2+random()*4,x,z,size,hot,t:0,spin:3+random()*4})},
     shake(v){shakeK=max(shakeK,v)},black(v,now){blackTo=v;if(now)black=v},
-    sky:(to,fast)=>mood(to,fast),
+    sky:(to,fast)=>mood(to,fast),doors:(v,now)=>open(v,now),
     // Ways to look at people. side: how far round from his face, in radians.
     near(who,side=.5,dist=1.7,h=1.55,fov=34,{up,off=.24,push=.12}={}){const o=dolls.get(who),a=o.yaw+side,T_=sculpted[who]?.tall||1.12;up??=1.50*T_;const x=o.x+sin(a)*dist,z=o.z+cos(a)*dist,lx=o.x+cos(a)*off,lz=o.z-sin(a)*off,f=(1-push);
       return {a:[x,o.y+h,z,lx,o.y+up,lz,fov],b:[o.x+sin(a)*dist*f,o.y+h,o.z+cos(a)*dist*f,lx,o.y+up,lz,fov]}},

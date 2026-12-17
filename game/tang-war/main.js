@@ -79,7 +79,7 @@ function shoot(){
 const crowd=x=>typeof x==='function'?/\.(folk|convoy)\(/.test(String(x)):!!x&&typeof x==='object'&&Object.values(x).some(crowd);
 const calls=(x,seen=new Set())=>{if(typeof x==='function'||typeof x==='string'){for(const m of String(x).matchAll(/[a-z]+\d?/g)){const b=cast[m[0]]?.like||m[0];if(sculpted[b])seen.add(b)}}else if(x&&typeof x==='object')for(const k in x)calls(x[k],seen);return seen};
 // Faces in the panels are cut from the same drawings the bodies were made from.
-const drawn='yancap nan yao zanmo guo li bi pugu wang xun bai cheng nanj lei cuig malin luo cui tian anshou lirg sun shi hong chuan qi yue yehu menwu gai linghu cai zhang yang mazh antq zhou xud chaoyi longx'.split(' ');
+const drawn='po su yancap nan yao zanmo guo li bi pugu wang xun bai cheng nanj lei cuig malin luo cui tian anshou lirg sun shi hong chuan qi yue yehu menwu gai linghu cai zhang yang mazh antq zhou xud chaoyi longx'.split(' ');
 async function faces(){await Promise.all(drawn.map(async id=>{const i=new Image();i.src='art/faces/'+id+'.webp';await i.decode();portraits[id]=i.src}))}
 function clearField(){for(const a of actors.values())a.dispose();actors.clear();hero?.dispose();hero=null}
 const person=id=>{if(women[id]){const w=women[id];w.enter(stage);return w}return createGeneral(stage,rig,id,horseMat)};
@@ -90,7 +90,7 @@ function keep(){const s=war.script;if(s.index<1||!s.battle)return saved=null;
   saved={id:battle.id,hero:war.hero.id,hard:war.hard,from:s.index,taken:[...s.taken],stats:{...war.stats},power:war.hero.power,real:war.real};if(!free){save.mid=saved;keepSave()}}
 let loadingWar=0,sky={to:'',k:0,want:0};
 // The words a battle uses for the hour, and whose sky that is.
-const hours={night:'night',dawn:'dawn',smoke:'smoke'};
+const hours={night:'night',dawn:'dawn',smoke:'smoke',curfew:'curfew'};
 async function newWar(id,heroId,again){
   const ticket=++loadingWar;clearField();battle=byId[id];saved=again||null;
   await Promise.all([prepare([heroId,...calls(battle)]),troops.ready(battle.side,crowd(battle.parts))]);if(ticket!==loadingWar)return false;
@@ -102,7 +102,7 @@ async function newWar(id,heroId,again){
   if(placeId!==b.place||place?.camps){scene.remove(stage);place?.dispose();const probe={field:b.field,solids:[],side:b.side,tents:b.tents,bases:(b.camps||[]).map(c=>({...c,r:c.r||9,flag:1})),walls:null};
     const p=await createPlace(b.place,probe,renderer,{quality,small});if(ticket!==loadingWar)return false;place=p;place.probe=probe;placeId=b.place;place.camps=probe.bases.length>0;
     scene=place.scene;view.scene=scene;scene.environment??=shine;if(place.reserve)scene.environmentIntensity=place.theme.stars?.25:.5;scene.add(stage)}
-  sky={to:'',k:0,want:0};place.mood?.('night',0);
+  sky={to:'',k:0,want:0};place.mood?.('night',0);place.ward?.doors(0,true);
   w.solids=place.probe.solids;w.walls=place.probe.walls;war=w;
   begin(w,b,{from:again?.from||0,taken:again?.taken,mates:b.heroes});
   place.probe.bases.forEach((c,i)=>Object.defineProperty(c,'flag',{configurable:true,get:()=>war.bases[i]?.flag??1,set(){}}));
@@ -114,7 +114,7 @@ async function newWar(id,heroId,again){
   return true;
 }
 function reserves(b){
-  const F=b.field,k=small?.5:1,L=[];if(F.clip||b.place==='canyon')return L;
+  const F=b.field,k=small?.5:1,L=[];if(F.clip||/canyon|ward/.test(b.place))return L;
   for(const x of [-.72,-.26,.26,.72].map(v=>v*F.w)){if(!place.theme.wall)L.push({side:0,x,z:F.s+10,cols:Math.round(11*k)+1,rows:small?2:4,kind:Math.abs(x)<20?'blade':'spear'});if(place.theme.river!=='north')L.push({side:1,x,z:F.n-16,cols:Math.round(12*k)+1,rows:small?2:4})}
   return L;
 }
@@ -358,6 +358,7 @@ function hear(events){
     case 'roll':audio.play('stone',{gain:.6*pan(e.x*.6,e.z)});break;
     case 'peace':hud.hint('刀先收起來。慢慢走');break;
     case 'arrived':fx.heal(e.u.x,e.u.z);if(random()<.4)audio.play('jade',{gain:.5});break;
+    case 'doors':place.ward?.doors(e.v,e.now);break;
     case 'sky':if(place.mood){const to=hours[e.to];if(to)sky.to=to;sky.want=to?1:0;place.gorge?.burning(to==='smoke');if(e.fast){sky.k=sky.want;place.mood(sky.to||'night',sky.k)}else if(!to||to==='dawn')hud.feed('天亮了');else hud.feed(to==='smoke'?'煙把太陽遮住了':'天黑了')}break;
     case 'drum':fx.quake(e.x,e.z,e.r*.6,{color:[1,.7,.25]});fx.dust(e.x,e.z,10,{speed:7,size:.8,grow:3});audio.play('taiko',{gain:1});audio.play('taiko',{gain:1,rate:.7,delay:.04});audio.play('boom',{gain:.7});shake(.5);break;
     case 'lit':fx.pillar(e.x,e.z,{r:1.3,tall:8,life:.8,color:[1,.45,.12]});for(let i=0;i<14;i++)fx.ember(e.x+random()-.5,1+random()*2,e.z+random()-.5);audio.play('boom',{gain:.4,rate:1.5});hud.feed('點著了');break;
@@ -543,7 +544,7 @@ export function frame(real,command){
   }else{audio.update(real,1,{place:'',crowd:0,speed:0,mounted:false,quiet:true,air:false});if(mode!=='paused')return}
   if(mode!=='paused')ambient(real);
   film(0,real);camera.updateMatrixWorld();showMarker();
-  const acting=drama.on;troops.update(acting?drama.field:war,camera);flames.update(acting?drama.fires:[...war.fires,...war.targets.filter(g=>g.fire&&!g.broken).map(g=>({x:g.x,z:g.z,y:height(g.x,g.z)+(g.kind==='pyre'?.7:.5),r:1.1}))],height);place.update(acting?drama.who:war.hero,camera,real);
+  const acting=drama.on;troops.update(acting?drama.field:war,camera);flames.update(acting?[...drama.fires,...(place.fires||[])]:[...(place.fires||[]),...war.fires,...war.targets.filter(g=>g.fire&&!g.broken).map(g=>({x:g.x,z:g.z,y:height(g.x,g.z)+(g.kind==='pyre'?.7:.5),r:1.1}))],height);place.update(acting?drama.who:war.hero,camera,real);
   if(mode!=='paused')audio.update(real,war.slow,{place:battle.place,crowd:mode==='play'?war.units.length*.12:0,speed:war.hero.speed||0,mounted:war.hero.mounted,quiet:mode!=='play',air:war.hero.y>0});
   if(!window.__blind)composer.render(real);
 }
@@ -560,7 +561,7 @@ async function boot(){
   hud=createHud(portraits);await faces();
   const [r,skin]=await Promise.all([loadRig(),surfaces()]);rig=r;horseMat=skin.material;
   $('loadtext').textContent='發盔甲……';await new Promise(r=>setTimeout(r,30));
-  shoot();fx=createEffects(stage,{height,quality});flames=createFlames(stage,{size:small?48:110});drama=createDrama({stage,rig,horseMat,camera,audio,fx,say:caption,rocks:()=>place.gorge,mood(to,fast){hear([{type:'sky',to,fast}])}});
+  shoot();fx=createEffects(stage,{height,quality});flames=createFlames(stage,{size:small?48:110});drama=createDrama({stage,rig,horseMat,camera,audio,fx,say:caption,rocks:()=>place.gorge,open:(v,now)=>place.ward?.doors(v,now),mood(to,fast){hear([{type:'sky',to,fast}])}});
   hud.voice=q=>{const c=lineOf(q.who,q.text)?.clip;if(!c)return 0;audio.speak(c,{under:.5,gain:q.who==='chuan'?1.4:1.15});return c[1]+.5};hud.face=q=>faceOf(q.who,lineOf(q.who,q.text)?.mood);props=createProps(stage,fx);
   troops=createTroops(stage,rig,horseMat,{size:small?170:300,quality});
   $('loadtext').textContent='四個人到齊……';const four=['yue','chuan','hong','luo'];await prepare(four);for(const id of four)if(!isReady(id))women[id]=await loadHeroine(id,horseMat);

@@ -61,5 +61,52 @@ export const scenes={
     {line:['cui','鞋子，倒是新的。',1],rest:.9,art:'story/lift'},
     {line:['yue','你說什麼？',2],rest:1.1,cam:d=>d.near('yue',.35,1.75,1.55,32,{push:.15})},
     {time:1.5,out:true,enter(d){d.look('chuan','yue')},sound(d){d.audio.play('taiko',{gain:1});d.audio.play('taiko',{gain:1,delay:.35})},step(d){blaze(d,[[-10,56,4],[9,54,4],[0,48,5]])},cam:d=>({a:[2.4,1.7,83.4,-.2,1.5,69,40],b:[1.9,1.6,82.6,-.2,1.5,69,36]})}
+  ]},
+  // 長安. Home, and a stranger with two swords in the doorway.
+  home:{music:'map',shots:[
+    {title:['長安','西元 756 年，七月。燕軍進城之後'],time:6.4,fade:true,glide:7,cam:[[7,17,67,-1,5,0,46],[2.6,2.1,58.5,-1.6,2.5,10,42]],enter(d){d.put('yue',-2.6,63);d.put('chuan',-.9,64.4);d.walk('yue',-4.6,45.4,2.7);d.walk('chuan',-2.6,46.6,2.7)},sound(d){d.audio.play('wood',{gain:.3,delay:2.2})}},
+    {line:['yue','麵攤還在。阿七？阿七，你在嗎？',2],rest:.8,cam:[[-9.6,1.5,44.6,-5,1.4,43.4,36],[-9.2,1.5,44.1,-5.2,1.42,42.9,34]],enter(d){d.put('chuan',-2.4,45.8,-2.4);d.put('yue',-4.2,45);d.walk('yue',-5.5,42.7,2,()=>{d.face('yue',-1.9);d.pose('yue','worry')})}},
+    {line:['chuan','別過去。裡面有人。',0],enter(d){d.put('chuan',-3.2,43.6,1.9,{pose:'halt'});d.look('chuan',{x:11,z:38});d.look('yue','chuan')},cam:d=>d.near('chuan',.45)},
+    {line:['hong','站住！你們是來抓人的，還是來救人的？',3],enter(d){d.put('hong',9.4,36.4,-1,{armed:true});d.walk('hong',2,41.4,6.5,()=>{d.face('hong','yue');d.at('hong').armed=true});d.put('yue',-2.2,43.2);d.face('yue','hong',true);d.look('yue','hong');d.face('chuan','hong',true)},cam:[[-4.2,1.75,45.2,3.6,1.3,39.6,40],[-3.9,1.7,44.7,2.2,1.4,41.2,34]]},
+    {line:['yue','我……我是來開店的。這是我家的麵攤。',2],enter(d){d.pose('yue','worry');d.put('chuan',-4.4,45.4,2.2);d.look('chuan','hong')},cam:d=>d.near('yue',-.4)},
+    {line:['hong','你就是照月？小孩天天在吵，說要吃你的麵！',1],enter(d){d.at('hong').armed=false;d.pose('hong','hips');d.look('hong','yue')},cam:d=>d.near('hong',.42)},
+    {line:['chuan','這麼多小孩。都是你一個人藏的？',2],rest:.8,enter(d){d.marks.kids=d.men(9,{x:9.2,z:35.4,cols:3,dx:1.1,dz:1.1,kind:'folk',yaw:-1,jitter:.5});d.marks.kids.forEach((u,i)=>u.size=.58+.05*(i%4));d.put('chuan',3.4,38.8,1.9);d.look('chuan',{x:9,y:1,z:35});d.off('yue')},cam:[[1.6,1.7,41,8.4,.75,36,40],[2.4,1.45,40.2,8.6,.72,35.8,36]]},
+    {line:['hong','我有兩把刀，夠了。現在多了你們，更夠。',1],enter(d){d.put('hong',3.6,40.4,-2.2,{pose:'proud'});d.face('hong','chuan',true)},cam:d=>d.near('hong',-.45)},
+    {line:['hong','小孩都進去。門關好，別出聲。',0],rest:.7,enter(d){d.pose('hong','point');d.face('hong',1.7,true);for(const u of d.marks.kids){u.state='run';u.vx=2.2;u.vz=.5*(.5-random());u.yaw=PI/2;u.gait=3}},cam:[[1.4,1.5,42.2,7.6,1,37.4,40],[1.8,1.5,42,8.4,1,37.2,38]]},
+    {time:3,out:true,sound(d){d.audio.play('horn',{gain:.6,rate:.82});d.audio.play('taiko',{gain:.8,delay:.7})},enter(d){d.clear();d.put('hong',0,35,PI,{armed:true});d.put('yue',-2.2,36.4,PI,{armed:true});d.put('chuan',2.2,36.4,PI,{armed:true});d.men(44,{x:0,z:2,cols:9,dx:2,dz:2.2,side:1,kind:['spear','guard','blade'],state:'run',v:[0,3.6],yaw:0,gait:5})},cam:[[2.4,.75,41.4,-.2,1.9,20,44],[-2.2,1.1,41.4,-.2,1.9,20,40]]}
+  ]},
+  // The one she came to free does not want her help.
+  cage:{music:'night',shots:[
+    {line:['po','別碰我！你跟他們是一夥的！你看看你的臉！',3],wait:.8,rest:.9,fade:true,art:'story/caged',pan:'fast'},
+    {line:['hong','王婆婆。你每天早上，都跟我買胡餅。',4],wait:.9,enter(d){d.put('hong',0,12,PI);d.put('yue',-2.4,14.2,2.6);d.look('yue','hong')},cam:d=>d.near('hong',.42,1.75,1.55,32)},
+    {line:['hong','先出來。出來了，再罵我。',1],rest:.8,enter(d){d.pose('hong','fist')},cam:d=>d.near('hong',-.38,1.7,1.5,34)},
+    {time:2.6,out:true,sound(d){d.audio.play('taiko',{gain:.9})},enter(d){d.put('hong',0,12,PI,{armed:true});d.walk('hong',-1,-8,7);d.put('yue',-2.4,13,PI,{armed:true});d.walk('yue',-5,-6,6.6);d.men(24,{x:0,z:-12,cols:8,dx:2.4,side:1,kind:['guard','spear','blade'],yaw:0})},cam:[[2.2,.9,16.6,-.6,1.5,0,44],[2,1,15,-.8,1.5,-6,44]]}
+  ]},
+  // The governor works for the enemy. That is the plan.
+  cuig:{music:'map',shots:[
+    {line:['chuan','京兆尹大人。你在幫燕軍做事。',0],wait:.8,fade:true,enter(d){d.put('cuig',0,1.4,0);d.put('su',-1.7,-.2,0);d.men(6,{x:.4,z:-1.8,cols:3,dx:1.5,kind:['guard','spear'],yaw:0});d.put('chuan',.9,5.4,PI);d.put('hong',2.8,5.8,-2.8);d.put('yue',-1.4,6,2.9);for(const w of ['chuan','hong','yue'])d.look(w,'cuig');d.look('cuig','chuan')},cam:[[4.6,1.8,9.2,0,1.4,2,40],[3.7,1.7,9,0,1.4,2,36]]},
+    {line:['cuig','對。所以燕軍的門，只有我叫得開。',0],cam:d=>d.near('cuig',.4)},
+    {line:['yue','我們為什麼要相信你？',2],cam:d=>d.near('yue',-.42)},
+    {line:['cuig','孫孝哲已經在抓我了。今天晚上不走，我也走不了。',2],wait:.5,rest:.5,art:'story/list'},
+    {line:['hong','好。那就一起走。',1],enter(d){d.look('hong','cuig');d.pose('hong','hips')},cam:d=>d.near('hong',.4)},
+    {line:['cuig','往西走，開遠門。先把這條街的燕兵趕走！',3],rest:.6,out:true,enter(d){d.face('cuig',-2.6);d.pose('cuig','point')},cam:d=>d.over('chuan','cuig',{dist:1.7})}
+  ]},
+  // They line up to welcome him.
+  gate:{music:'night',set(d){d.sky('curfew',true);d.doors(0,true)},leave(d){d.doors(1,true)},shots:[
+    {line:['su','京兆尹來巡門了！開門！',3],wait:1.5,rest:.5,fade:true,glide:5,enter(d){d.marks.guard=d.men(24,{x:0,z:-99,cols:8,dx:2.1,dz:1.8,side:1,kind:['spear','guard'],yaw:0});d.put('su',-1.6,-79,PI);d.put('cuig',0,-76.4,PI);d.put('hong',2,-72.6,PI);d.put('yue',-2.2,-72.4,PI);d.put('chuan',.2,-70.8,PI);d.walk('su',-1.6,-84,1.6,()=>d.pose('su','signal'));d.walk('cuig',0,-82,1.6)},cam:[[5.4,3.4,-62,0,6.4,-104,46],[4.2,2.1,-70,0,4.6,-104,42]]},
+    {line:['yancap','快！快排好！迎接大人！',3],wait:.3,rest:.5,sound(d){d.audio.play('thump',{gain:.5,delay:.4})},enter(d){d.clear();for(const s of [-1,1]){const L=d.men(10,{x:s*1.5,z:-95,cols:1,dx:1,dz:1.25,side:1,kind:['spear','guard'],yaw:-s*PI/2,state:'run',v:[s*1.35,0],gait:3});d.after(1.15,()=>L.forEach(u=>{u.state='stand';u.vx=0}))}d.off('hong','yue','chuan');d.put('cuig',0,-84,PI);d.put('su',-1.7,-84.4,PI)},cam:[[3.8,2.6,-80.4,0,1.4,-98,44],[3,2.1,-81.4,0,1.5,-98,40]]},
+    {line:['cuig','門，開大一點。',0],rest:.5,enter(d){d.face('cuig',PI,true)},cam:d=>d.near('cuig',-.5,1.8,1.5)},
+    {line:['yancap','是！大人請！',1],time:4,sound(d){d.audio.play('wood',{gain:.8,rate:.5});d.audio.play('stone',{gain:.4,rate:.5,delay:.5})},enter(d){d.doors(1);d.walk('cuig',0,-92,1.8);d.walk('su',-1.6,-91,1.8)},cam:[[-2.6,1.2,-78.6,0,3,-106,44],[-1.6,1.4,-83,0,2.8,-106,42]]},
+    {line:['cuig','很好。',0],wait:.9,rest:1.1,art:'story/patrol',sound(d){d.audio.duck(.05,4,1)}},
+    {line:['cuig','動手！',3],rest:.9,art:'story/draw',pan:'fast',sound(d){d.audio.play('steel',{gain:.8});d.audio.play('taiko',{gain:1});d.audio.play('roar',{gain:.6,delay:.5})}}
+  ]},
+  // Whose street is she from?
+  sun:{music:'night',set(d){d.sky('curfew',true);d.doors(1,true)},shots:[
+    {line:['sun','賣布的，賣餅的，賣麵的。也想走？',0],wait:1.6,fade:true,glide:5.5,sound(d){d.audio.play('neigh',{gain:.35});d.audio.play('drum',{gain:.5,delay:.5})},enter(d){d.put('sun',0,-40,PI,{mounted:true});d.walk('sun',0,-55,2.6);d.men(44,{x:0,z:-43,cols:9,dx:2.2,dz:2.3,side:1,kind:['rider','spear','guard','blade'],yaw:PI,state:'run',v:[0,-2.4],gait:3});d.put('hong',0,-73,0,{armed:true});d.put('yue',-2.8,-75.6,0,{armed:true});d.put('chuan',3.6,-75.4,0,{armed:true})},cam:[[2.4,1.4,-79.4,-.2,2.2,-50,40],[1.8,1.6,-78.6,-.2,2,-54,34]]},
+    {line:['sun','紅頭髮的。看你的臉，你跟我們才是一樣的人。過來，我不殺你。',1],rest:.8,art:'story/offer'},
+    {line:['po','她是我們這條街的！誰都不准動她！',3],wait:.4,rest:.6,art:'story/ours',pan:'fast',sound(d){d.audio.duck(.1,3,1)}},
+    {time:3,enter(d){d.put('po',1.5,-72.4,0,{pose:'halt'});d.put('hong',0,-73.4,0);d.look('hong','po');const L=d.men(16,{x:0,z:-84,cols:8,dx:1.5,dz:1.4,kind:'folk',yaw:0,state:'run',v:[0,3],gait:3});d.after(2.4,()=>L.forEach(u=>{u.state='stand';u.vz=0}))},cam:[[-1.8,1.3,-68.4,.6,1.4,-75,42],[-2.6,1.7,-66.6,.2,1.4,-75,44]]},
+    {line:['hong','聽到了嗎？我是長安人。',4],wait:.7,rest:1.1,enter(d){d.off('po');d.clear();d.men(14,{x:0,z:-84,cols:7,dx:1.9,kind:'folk',yaw:0});d.put('hong',0,-72.6,0,{pose:'proud'});d.look('hong',{x:0,z:-40})},cam:d=>d.near('hong',.35,1.65,1.5,32,{push:.18})},
+    {line:['sun','把他們全部抓回來！',3],out:true,sound(d){d.audio.play('horn',{gain:.7,rate:.8});d.audio.play('charge',{gain:.6,delay:.4})},enter(d){d.off('po');d.clear();d.put('hong',.2,-72,0,{armed:true});d.men(30,{x:0,z:-50,cols:9,dx:2.2,dz:2.2,side:1,kind:['spear','blade','guard'],yaw:PI,state:'run',v:[0,-5.4],gait:6})},cam:[[2.2,1,-77.4,0,1.9,-50,42],[1.8,1.2,-76.4,0,1.9,-52,38]]}
   ]}
 };

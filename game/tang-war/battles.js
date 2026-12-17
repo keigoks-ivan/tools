@@ -3,6 +3,7 @@ import { TANG, YAN, kinds } from './war.js';
 // Eighteen real battles of the 安史之亂, in order. People, places and turns of events follow
 //《資治通鑑》卷217–223; the four women and 阿七 are ours. North of the screen is always −z.
 import { all, calm, rush, waves, hold, heads, charge, sneak, ambush, drumming, guess, pursue, grab, herd, lead, beacons, asleep } from './plays.js';
+import { field as ward } from './ward-plan.js';
 const {sin,cos,PI,hypot,min,max,abs,round}=Math;
 const left=L=>L.filter(u=>u.alive&&!u.leave).length;
 // 阿七 fights at his sister's shoulder from the moment they find him until he turns back.
@@ -50,35 +51,40 @@ export const battles=[
       enter(m){if(m.qi)m.qi.gone=true;m.foe('cui',0,max(40,m.h.z-24),{hp:1250,style:'long',retreat:.3,power:.9,line:'一個都別放回潼關！',up:'兩個小姑娘，擋得住我一萬人？'});m.say('me','把他還給我！',4)}}
   ],won:'能走的，都走了'},
 
-{ id:'changan',title:'長安',sub:'逃出京城',year:756,date:'七月',act:'一、家沒了',xy:[400,244],place:'changan',tier:.88,heroes:['yue','chuan','hong'],
+{ id:'changan',title:'長安',sub:'逃出京城',year:756,date:'七月',act:'一、家沒了',xy:[400,244],place:'ward',tier:.88,heroes:['yue','chuan','hong'],people:['po','su'],
   why:'家裡的人和鄰居還在城裡。去接他們出來。',ally:'崔光遠',enemy:'孫孝哲',
   pages:[
-    {art:'cliff',head:'皇帝先跑了',text:'潼關一丟，皇帝天沒亮就逃出長安，沒有告訴大家。潼關丟了十天後，燕軍進城，到處抓人。'},
-    {art:'hong',head:'燕飛紅，商隊的護衛',text:'她在長安長大，爸爸是從西域來的商人。打仗了，街上的人看到她的臉，就說她是敵人那邊的。\n她沒有走。她把鄰居的小孩藏在自己的店裡。'},
-    {art:'hong',head:'三個人',text:'照月和行川回到麵攤，裡面站著一個拿雙刀的女生，背後是一屋子小孩。\n「你們是來抓人的，還是來救人的？」\n「救人。」\n「那一起。」'}],
+    {art:'story/flee',head:'皇帝先跑了',text:'潼關一丟，皇帝天沒亮就逃出長安。他沒有告訴大家。\n早上宮門一開，裡面的人亂跑出來。誰也不知道皇帝去哪了。'},
+    {art:'story/search',head:'抓人',text:'十天後，燕軍進城。他們一家一家翻，東西全部拿走，還拿著名單抓人。'},
+    {art:'story/hide',head:'燕飛紅，商隊的護衛',text:'她在長安長大，爸爸是從西域來的商人。她最會烤胡餅。\n打仗了，有人看到她的臉，就說她是敵人那邊的。\n她沒有走。她把鄰居的小孩藏在自己的店裡。'},
+    {art:'story/return',head:'回家',text:'照月和行川走了好幾天，回到長安。\n照月想：阿七要是逃出來，一定會回家。'}],
   after:[
-    {art:'cliff',head:'城門開了',text:'京兆尹崔光遠（管長安的官）先替燕軍管長安。這天他帶著十幾個官員一起逃，去找新皇帝。鄰居都出來了。'},
-    {art:'hong',head:'阿七的消息',text:'一個逃出來的兵說：被抓的人，都往東邊送了，要去洛陽。\n照月往東走。行川跟著。飛紅想了想，也跟上。\n「我得讓他們看看，我是哪邊的人。」'}],
-  fact:'真的：崔光遠替燕軍做官，後來和長安縣令蘇震帶十幾個人逃去靈武。孫孝哲是燕軍管長安的人。《舊唐書》說崔光遠在西市大喊殺敵，殺了幾千人才走。編的：麵攤、那一屋小孩、街上的三個頭目。',
-  field:{w:34,n:-27,s:40},lanes:[-18,0,18],start:{x:0,z:33},tide:{yan:.42,tang:.10,allies:['spear','spear']},
+    {art:'story/leave',head:'城門開了',text:'崔光遠帶著十幾個官員，連夜去找新皇帝。鄰居們也都出來了。\n天快亮的時候，王婆婆拉住飛紅，從懷裡拿出一個壓扁的胡餅。\n「一人一半。」\n飛紅咬了一口，眼淚一直掉。她說：「太鹹了。」'},
+    {art:'story/east',head:'阿七的消息',text:'一個逃出來的兵說：被抓的人，都往東邊送了，要去洛陽。\n照月往東走。行川跟著。\n「等等我！路上總要有人烤餅吧！」'}],
+  fact:'真的：燕軍進城後大搜三天，把老百姓的東西也拿光。崔光遠先替燕軍管長安，後來和長安縣令蘇震帶十幾個人逃走。他到開遠門，派人說「京兆尹來巡門」，守門的人排好隊出來迎接，就被他殺了。那時長安人常常大喊「太子的大軍來了」，燕軍看到北邊有灰塵就想跑。孫孝哲管關中的燕軍，是契丹人。編的：麵攤、王婆婆、那一屋小孩、街上的頭目、鄰居一起從開遠門走，還有孫孝哲追到城門。',
+  field:ward,lanes:[-9,0,9],start:{x:-3,z:45},tide:{yan:.40,tang:.10,allies:['spear','spear']},
   parts:[
-    {id:'street',goal:'把燕兵趕出這條街',kills:45,front:16,
-      enter(m){m.say('hong','小孩都在我後面。一個都別放過來！',1);m.say('yue','這裡是我家。出去。',6)}},
-    heads('press','打倒三個抓人的頭目',[['yancap',-20,4,'抓人的頭目','名單上的人，全部帶走！'],['yancap2',20,-6,'抓人的頭目'],['yancap3',0,-18,'孫孝哲的親兵','這條街歸我管！']],
-      {at:{x:0,z:26},front:6,first:['hong','抓我鄰居的就是那三個。我認得他們的臉。'],late:['yue','還有一個。']}),
-    {id:'cages',goal:'打開三輛囚車',targets:true,front:2,at:{x:0,z:26},rest:2,
+    {id:'street',scene:'home',goal:'把燕兵趕出這條街',kills:34,front:24,
+      enter(m){m.say('hong','小孩都在我後面。一個都別放過來！',1);m.say('yue','這裡是我家。出去！',6)}},
+    heads('press','打倒三個抓人的頭目',[['yancap',-17,12,'抓人的頭目','名單上的人，全部帶走！'],['yancap2',17,4,'抓人的頭目'],['yancap3',0,-17,'孫孝哲的親兵','這條街歸我管！']],
+      {at:{x:0,z:28},front:4,first:['hong','抓我鄰居的就是那三個。我認得他們的臉！'],late:['yue','還有一個！']}),
+    {id:'cages',scene:'cage',goal:'打開三輛囚車',targets:true,front:0,at:{x:0,z:16},rest:2,
       enter(m){m.say('chuan','那邊有囚車！他們在抓人！',.4);
-        for(const [x,z] of [[-21,16],[21,6],[-8,-10]]){m.squad(YAN,9,x,z,{mix:['guard','spear','blade'],spread:5,goal:{x,z}});
-          m.target('cage',x,z,{r:1.5,hp:170,onBreak(){m.folk(6,x,z,[{x:0,z:34}],{wait:false});m.w.emit('cheer')}})}}},
-    {id:'escort',goal:'帶大家走到城門',detail:m=>`出城 ${m.saved} 人，要 11 人`,front:-60,at:{x:0,z:22},tide:{yan:.42,tang:.08,from:'sides',chase:.35},
-      enter(m){const z=max(22,m.h.z+4);m.say('cuig','我是崔光遠。門我來開，人交給你們！',.5);m.cuig=m.lead('cuig',3,z-2,{hp:700,style:'short',home:{x:3,z:-20}});m.convoy(18,0,min(34,z),[{x:0,z:4},{x:0,z:-22,spread:.3},{x:0,z:-46,spread:.2}],11,{hp:95})},
-      mark:{x:0,z:-25,r:5},bar:m=>m.saved/11,need:m=>m.saved>=11,fail:m=>m.tooFew()&&'太多鄰居被抓走了。先打追著他們的敵人。'},
-    waves('market','跟崔光遠在街上大喊殺敵，打退四波',[['cuig','長安的人，出來！我們打回去！'],['hong','樓上的人在丟瓦片！好啊！'],['me','全部一起上，就一起倒！']],
-      {at:{x:0,z:4},front:-10,n:[24,32,44],from:['sides','ahead','around']}),
-    hold('gate','守住街口，等大家走遠',[0,-14],50,{at:{x:0,z:-10},front:-4,help:'大家就走遠了',first:['cuig','門開了！老人家走得慢，再撐一下！'],late:['hong','小孩先走！我最後走！'],relief:['cuig','我的人都在這裡了。衝！'],foot:true,tide:{tang:.10,from:'sides'}}),
-    rush('hong','他們全追來了。來啊，一起上！',{at:{x:0,z:0},front:-14,tide:{yan:.95,tang:.08,chase:1,from:'sides'}}),
-    {id:'sun',goal:'擋住孫孝哲',detail:'打倒他，大家才能走遠',at:{x:0,z:-18},front:-4,tide:{yan:.38,tang:.14,from:'sides'},
-      enter(m){m.foe('sun',0,min(34,m.h.z+24),{hp:1700,style:'short',retreat:.25,escape:1,line:'誰敢開城門？把他們全抓回來！',up:'放走一個，我殺你們一百個！'});m.say('hong','你抓了那麼多人，換你跑了。',4)}}
+        for(const [x,z] of [[-19,3],[19,1],[0,-20]]){m.squad(YAN,9,x,z,{mix:['guard','spear','blade'],spread:5,goal:{x,z}});
+          m.target('cage',x,z,{r:1.5,hp:170,onBreak(){m.folk(6,x,z,[{x:0,z:24},{x:0,z:44}],{wait:false});m.w.emit('cheer');if(!m.thanks){m.thanks=true;m.say('po','飛紅啊……明天，還有胡餅嗎？',1);m.say('hong','有！活著就有！',5.2)}}})}}},
+    waves('market','跟崔光遠一起大喊殺敵，打退四波',[['cuig','長安的人，出來！我們打回去！'],['hong','樓上的人在丟瓦片！好啊！'],['me','全部一起上，就一起倒！']],
+      {scene:'cuig',at:{x:0,z:8},front:-10,n:[24,32,44],from:['sides','ahead','around'],enter(m){if(!m.cuig)m.cuig=m.lead('cuig',4,10,{hp:900,style:'short',follow:{x:4,z:3}})}}),
+    drumming('drums','敲市場的大鼓，把他們嚇跑',[[-11,-11],[11,-11],[0,13]],9,{at:{x:0,z:2},front:-8,first:['cuig','敲大鼓！大家一起喊，太子的大軍來了！'],late:['po','太子的大軍來了！快跑啊！'],done:['yancap','大軍？哪裡？快撤！快撤！'],tide:{yan:.42,tang:.12,chase:.6,from:'sides'}}),
+    {id:'escort',sky:'curfew',goal:'帶大家走到城門前',detail:m=>`走到 ${m.saved} 人，要 11 人`,front:-60,at:{x:0,z:4},tide:{yan:.40,tang:.08,from:'both',chase:.35},
+      enter(m){const z=min(10,m.h.z+6);m.say('cuig','趁現在！大家跟我走，頭低下。',.5);m.say('chuan','老人走中間。我走最後面。',5);if(!m.cuig)m.cuig=m.lead('cuig',3,z-2,{hp:900,style:'short',follow:{x:4,z:3}});m.convoy(18,0,z,[{x:0,z:-10,spread:.6},{x:0,z:-30,spread:.4},{x:0,z:-63,spread:.4}],11,{hp:110})},
+      mark:{x:0,z:-61,r:5},bar:m=>m.saved/11,need:m=>m.saved>=11,fail:m=>m.tooFew()&&'太多鄰居被抓走了。先打追著他們的敵人。'},
+    heads('gate','動手！拿下開遠門',[['yancap2',0,-95,'守城門的將官','崔光遠！你騙我們！'],['yancap',-9,-87,'守門的隊長'],['yancap3',9,-87,'守門的隊長']],
+      {scene:'gate',at:{x:0,z:-66},front:-82,tide:{yan:.26,tang:.16,from:'behind'},enter(m){m.w.emit('doors',{v:1})},exit(m){m.cheer('城門拿下來了')}}),
+    hold('door','守住城門，讓大家出去',[0,-86],48,{at:{x:0,z:-84},front:-70,help:'大家就都出城了',first:['cuig','門開了！老人家走得慢，再撐一下！'],late:['hong','小孩先走！我最後走！'],relief:['cuig','我的人都在這裡了。衝啊！'],foot:true,tide:{tang:.12,from:'behind'},
+      enter(m){m.w.emit('doors',{v:1});const go=()=>m.folk(7,m.w.r(-6,6),-67,[{x:0,z:-88,spread:.5},{x:0,z:-104,spread:.14}],{wait:false,hp:400});go();for(const t of [9,18,27,36])m.later(t,go)}}),
+    rush('hong','他們全追來了。來啊，一起上！',{at:{x:0,z:-78},front:-62,tide:{yan:.95,tang:.08,chase:1,from:'behind'}}),
+    {id:'sun',scene:'sun',goal:'擋住孫孝哲',detail:'打倒他，大家才能走遠',at:{x:0,z:-78},front:-62,tide:{yan:.38,tang:.14,from:'behind'},
+      enter(m){m.w.emit('doors',{v:1});m.foe('sun',0,min(-48,m.h.z+22),{hp:1700,style:'short',retreat:.25,escape:1,line:'把他們全部抓回來！',up:'放走一個，我殺你們一百個！'});m.say('hong','你抓了那麼多人。換你跑了！',4)}}
   ],won:'大家都出城了'},
 
 { id:'yongqiu',title:'雍丘',sub:'草人借箭',year:756,date:'秋天',act:'一、家沒了',xy:[668,262],place:'night',tier:.95,heroes:all,

@@ -29,7 +29,7 @@ function face(u,v,s){
 }
 export const rim=u=>{const p=face(u,.985,3);return {x:18.2+p.x,y:p.y}};
 
-const triplanar=`
+export const triplanar=`
   vec4 tri(sampler2D t,vec3 p,vec3 w){return texture2D(t,p.zy)*w.x+texture2D(t,p.xz)*w.y+texture2D(t,p.xy)*w.z;}
   float h21(vec2 p){vec3 q=fract(p.xyx*vec3(.1031,.103,.0973));q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
   float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+1.),f.x),f.y);}
@@ -37,10 +37,10 @@ const triplanar=`
   // Light catches the grain of the picture itself.
   vec3 relief(vec3 view,vec3 n,float h,float k){vec3 a=dFdx(view),b=dFdy(view),r=cross(b,n),s=cross(n,a);float d=dot(a,r);vec3 g=sign(d)*(dFdx(h)*r+dFdy(h)*s);return normalize(abs(d)*n-k*g);}
 `;
-const load=(name,done)=>{const t=new T.TextureLoader().load(new URL(`art/ground/${name}.webp`,import.meta.url).href,done);t.wrapS=t.wrapT=T.MirroredRepeatWrapping;t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;return t};
+export const load=(name,done)=>{const t=new T.TextureLoader().load(new URL(`art/ground/${name}.webp`,import.meta.url).href,done);t.wrapS=t.wrapT=T.MirroredRepeatWrapping;t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;return t};
 
 // Rock lit by the same sun: two sizes of the same picture, stained, darker in the clefts, dusty on top.
-function stone(map,{scale=.062,fine=.23,tint=[1,1,1],top=[.62,.47,.27],local=false,k=2.2}={}){
+export function stone(map,{scale=.062,fine=.23,tint=[1,1,1],top=[.62,.47,.27],local=false,k=2.2}={}){
   const m=new T.MeshStandardMaterial({roughness:.97,metalness:0,envMapIntensity:.55,vertexColors:!local});
   m.onBeforeCompile=s=>{
     Object.assign(s.uniforms,{rock:{value:map},tint:{value:new T.Vector3(...tint)},dust:{value:new T.Vector3(...top)}});
@@ -145,7 +145,7 @@ function scatter(){
   for(let i=0;i<150;i++){const z=-130+hash(i,31)*260,x=(hash(i,32)*2-1)*16.8;if(abs(x)<9&&hash(i,33)>.25)continue;L.push([x,-.03,z,.07+.16*hash(i,34)])}
   return L;
 }
-function instanced(scene,g,mat,list,shadow=true){
+export function instanced(scene,g,mat,list,shadow=true){
   const mesh=new T.InstancedMesh(g,mat,list.length),q=new T.Object3D();
   list.forEach(([x,y,z,r,flat=.82],i)=>{q.position.set(x,y,z);q.rotation.set(hash(i,x)*.7,hash(i,z)*7,hash(x,z)*.6);q.scale.set(r*(1+.3*hash(i,5)),r*flat,r);q.updateMatrix();mesh.setMatrixAt(i,q.matrix)});
   mesh.castShadow=mesh.receiveShadow=shadow;mesh.frustumCulled=false;scene.add(mesh);return mesh;
@@ -168,7 +168,7 @@ function scrub(scene,low){
 }
 
 // Columns of smoke that lean with the wind. Each is one standing sheet that turns to the eye.
-function smokes(scene,list){
+export function smokes(scene,list){
   const m0=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,uniforms:{t:breeze,seed:{value:0},dark:{value:new T.Vector3(.10,.08,.07)},pale:{value:new T.Vector3(.62,.48,.34)},heat:{value:0},gain:{value:1}},
     vertexShader:'varying vec2 w;void main(){w=uv;vec4 c=modelMatrix*vec4(0.,0.,0.,1.);vec3 r=normalize(vec3(viewMatrix[0][0],0.,viewMatrix[2][0]));float sx=length(modelMatrix[0].xyz),sy=length(modelMatrix[1].xyz);vec3 p=c.xyz+r*position.x*sx+vec3(0.,position.y*sy,0.);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}',
     fragmentShader:`varying vec2 w;uniform float t,seed,heat,gain;uniform vec3 dark,pale;${triplanar.slice(triplanar.indexOf('float h21'),triplanar.indexOf('// Light'))}
@@ -233,7 +233,7 @@ function shafts(scene){
   const L=[];for(let i=0;i<9;i++){const g=new T.PlaneGeometry(5+5*hash(i,61),34).rotateZ(.62).rotateY(hash(i,62)-.5).translate(4+6*hash(i,63),13,-95+i*25);L.push(g)}
   const mesh=new T.Mesh(mergeGeometries(L),m);mesh.renderOrder=4;mesh.frustumCulled=false;scene.add(mesh);return m;
 }
-function birds(scene){
+export function birds(scene){
   const n=14,g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute([0,0,.25,-1,0,-.1,0,0,-.15,0,0,.25,1,0,-.1,0,0,-.15],3));
   const m=new T.MeshBasicMaterial({color:0x2c2420,side:T.DoubleSide,fog:false});m.onBeforeCompile=s=>{s.uniforms.t=breeze;s.vertexShader='uniform float t;\n'+s.vertexShader.replace('#include <begin_vertex>','vec3 transformed=position;float q=float(gl_InstanceID);transformed.y+=abs(position.x)*.55*sin(t*(5.+q*.2)+q*2.);')};
   const mesh=new T.InstancedMesh(g,m,n),q=new T.Object3D();mesh.frustumCulled=false;scene.add(mesh);

@@ -26,7 +26,7 @@ export function createFlames(scene,{size=96}={}){
   const mesh=new T.Mesh(g,m);mesh.frustumCulled=false;mesh.renderOrder=4;scene.add(mesh);let n=0;
   const put=(x,y,z,tall,seed,wide)=>{if(n>=size)return;spot.setXYZW(n,x,y,z,tall);kind.setXY(n++,seed,wide)};
   return {update(list,height=()=>0){n=0;
-    for(const f of list){const r=f.r||1.5,k=Math.max(4,Math.min(9,Math.round(r*3))),grow=Math.min(1,f.t===undefined?1:.3+f.t*1.2);
-      for(let i=0;i<k;i++){const a=i*2.4+f.x,d=i?r*(.22+.55*((i*.37)%1)):0,x=f.x+Math.sin(a)*d,z=f.z+Math.cos(a)*d*.6;put(x,(f.y??height(x,z))-.05,z,(i?.75+.5*((i*.61+f.x*.13)%1+1)%1:1.25)*(.8+r*.33)*grow,(f.x*1.3+f.z*.7+i*1.9)%17,1.25)}}
+    for(const f of list){const r=f.r||1.5,k=f.s<.6?3:Math.max(4,Math.min(9,Math.round(r*3))),grow=Math.min(1,f.t===undefined?1:.3+f.t*1.2);
+      for(let i=0;i<k;i++){const a=i*2.4+f.x,d=i?r*(.22+.55*((i*.37)%1)):0,x=f.x+Math.sin(a)*d,z=f.z+Math.cos(a)*d*.6;put(x,(f.y??height(x,z))-.05,z,(i?.75+.5*((i*.61+f.x*.13)%1+1)%1:1.25)*(.8+r*.33)*grow*(f.s||1),(f.x*1.3+f.z*.7+i*1.9)%17,1.25)}}
     g.instanceCount=n;mesh.visible=n>0;spot.needsUpdate=kind.needsUpdate=true}};
 }

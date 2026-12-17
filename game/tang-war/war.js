@@ -27,9 +27,9 @@ const G=24;
 
 export class War{
   constructor({hero='yue',crowd=210,hard=false,random=Math.random,field=plain,boost={}}={}){
-    this.field=field;this.boost=boost;this.walls=null;this.targets=[];this.rollers=[];this.fires=[];this.wind=null;this.peace=false;this.hush=false;this.flock=null;this.tier=1;
+    this.field=field;this.boost=boost;this.walls=field.walls||null;this.targets=[];this.rollers=[];this.fires=[];this.wind=null;this.peace=false;this.hush=false;this.flock=null;this.tier=1;
     this.rand=random;this.crowd=crowd;this.hard=hard;
-    this.time=0;this.real=0;this.units=[];this.officers=[];this.bases=[];this.arrows=[];this.drops=[];this.strikes=[];this.ghosts=[];this.solids=[];
+    this.time=0;this.real=0;this.units=[];this.officers=[];this.bases=[];this.arrows=[];this.drops=[];this.strikes=[];this.ghosts=[];this.solids=(field.solids||[]).map(s=>({...s}));
     this.events=[];this.next=1;this.morale=50;this.over=null;this.freeze=0;this.slow=1;this.slowFor=0;
     this.lanes=[-26,0,26].map(x=>({x,front:20,hold:false}));
     this.chasers=0;this.tokens=0;this.cells=new Map();this.calm=true;

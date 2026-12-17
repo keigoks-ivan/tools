@@ -2,6 +2,8 @@ import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { breeze } from './forge.js';
 import { createGorge, floor_ } from './gorge.js';
+import { createWard } from './ward.js';
+import { trees as wardTrees, solids as wardSolids } from './ward-plan.js';
 
 // The fields we draw ourselves, by rule. Streets borrowed from our older game are in places.js.
 const {sin,cos,PI,abs,max,min,hypot,random}=Math;
@@ -14,6 +16,10 @@ export const themes={
     grass:[[.42,.34,.13],[.60,.45,.19],[.30,.30,.12]],soil:[[.36,.25,.15],[.52,.38,.24]],leaves:['#d8951c','#c47418','#e8b338','#a5601a','#8a6a22'],trees:84,blades:8500,air:'leaf',temple:[-76,30],city:true,hills:[0x6f6a72,0x5f5348,0x54452c]},
   canyon:{sky:[[.97,.76,.48],[.34,.47,.64]],glow:[1,.66,.34],sun:[-.60,.46,.44],light:[0xffcf96,4.6],hemi:[0x9db8e6,0x7a5530,.62],haze:0xd9ad78,fog:[50,400],
     grass:[[.46,.35,.18],[.62,.49,.27],[.38,.34,.16]],soil:[[.50,.35,.20],[.66,.49,.31]],leaves:['#7a7a34'],trees:0,blades:11000,tuft:.52,air:'dust',hills:[0x9a7c5c,0x8d6d4a,0x7d5c3a],form:'canyon',gorge:true},
+  // 長安 at dusk, and after curfew. See ward.js.
+  ward:{sky:[[.98,.50,.30],[.25,.24,.46]],glow:[1,.40,.18],sun:[-.80,.27,.30],light:[0xff9a5c,3.0],hemi:[0x8a94dc,0x54402e,1.1],haze:0x84626c,fog:[42,235],
+    grass:[[.3,.3,.2],[.3,.3,.2],[.3,.3,.2]],soil:[[.4,.3,.2],[.5,.4,.3]],leaves:['#4a5a2c','#3f4f28','#5c6a34','#6f6a30'],trees:8,blades:0,air:'ember',form:'flat',ward:true},
+  curfew:{sky:[[.085,.045,.075],[.014,.022,.07]],glow:[.22,.09,.08],stars:.55,cloud:.16,sun:[.48,.62,.40],light:[0xa9bcff,2.9],hemi:[0x7480c4,0x5a3626,1.5],haze:0x241c2c,fog:[34,190]},
   // Only its air is used: what 潼關 turns into when the straw carts burn.
   smoke:{sky:[[.62,.30,.13],[.15,.10,.09]],glow:[1,.36,.10],sun:[-.60,.46,.44],light:[0xff9448,3.1],hemi:[0x8c6f66,0x5a3018,.66],haze:0x7d4a2a,fog:[30,170]},
   night:{sky:[[.16,.20,.34],[.02,.03,.09]],glow:[.22,.26,.42],stars:1,sun:[.45,.62,-.55],light:[0x9db8ff,1.5],hemi:[0x5a6ea6,0x2a2030,.95],haze:0x1a2136,fog:[30,170],
@@ -50,6 +56,7 @@ const roll=(x,z,out)=>out*(6+9*noise(x*.03,z*.03)+(z>60?9:0))+out*noise(x*.11,z*
 let area={w:46,n:-74,s:66};
 const rim=(x,z)=>max(smooth(area.w+3,area.w+74,abs(x)),smooth(area.s+18,area.s+110,z));
 const forms={
+  flat:()=>0,
   plain:(x,z)=>roll(x,z,rim(x,z)),
   // 靈寶: the mountain on the right hand, 黃河 far below on the left. See gorge.js.
   canyon:floor_,
@@ -70,15 +77,15 @@ const glsl=`float h2(vec2 p){vec3 q=fract(p.xyx*vec3(.1031,.103,.0973));q+=dot(q
 
 function sky(scene,th){
   const rgb=c=>new T.Vector3(...c);
-  const m=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,fog:false,uniforms:{sun:{value:V(...th.sun)},time:breeze,low:{value:rgb(th.sky[0])},high:{value:rgb(th.sky[1])},glow:{value:rgb(th.glow)},stars:{value:th.stars||0}},
+  const m=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,fog:false,uniforms:{sun:{value:V(...th.sun)},time:breeze,low:{value:rgb(th.sky[0])},high:{value:rgb(th.sky[1])},glow:{value:rgb(th.glow)},stars:{value:th.stars||0},cloud:{value:th.cloud??1}},
     vertexShader:'varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.);gl_Position=p.xyww;}',
-    fragmentShader:`varying vec3 d;uniform vec3 sun,low,high,glow;uniform float time,stars;${glsl}
+    fragmentShader:`varying vec3 d;uniform vec3 sun,low,high,glow;uniform float time,stars,cloud;${glsl}
       void main(){vec3 n=normalize(d);float y=max(n.y,0.),s=max(0.,dot(n,sun));
         vec3 c=mix(low,high,smoothstep(0.,.5,y));
         c=mix(c,glow,pow(s,5.)*.55*(1.-y));c+=stars*vec3(.8,.9,1.)*step(.9965,h2(floor(n.xz/(n.y+.25)*90.)))*smoothstep(.05,.3,y);c+=glow*pow(s,40.)*.7+vec3(1.,.9,.7)*smoothstep(.9992,.9997,s)*5.;
         vec2 q=n.xz/(n.y+.12)*1.3+time*.006;float cl=f2(q*vec2(.8,1.9)),edge=smoothstep(.46,.78,cl)*smoothstep(.02,.22,n.y);
         vec3 lit=mix(vec3(.50,.36,.36),vec3(1.25,.80,.46),smoothstep(.75,.45,cl)*.6+pow(s,3.)*.6);
-        c=mix(c,lit,edge*.8);gl_FragColor=vec4(c,1.);
+        c=mix(c,lit*cloud,edge*.8);gl_FragColor=vec4(c,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`});
@@ -133,7 +140,7 @@ function grass(scene,count,th,camps,F){
   }
   mesh.count=n;mesh.receiveShadow=true;scene.add(mesh);
 }
-function trees(scene,count,th,F){
+function trees(scene,count,th,F,spots){
   const trunk=[rod(.16,2.6,0,0,0,0x4a3524,{top:.09}),rod(.07,1.5,0,1.7,0,0x4a3524,{top:.03,rz:.7}),rod(.07,1.4,0,1.9,0,0x4a3524,{top:.03,rz:-.8,ry:1})];
   const wood3=mergeGeometries(trunk),cards=[];
   for(let i=0;i<46;i++){
@@ -147,12 +154,14 @@ function trees(scene,count,th,F){
   const map=new T.CanvasTexture(cv);map.colorSpace=T.SRGBColorSpace;
   const bend=s=>{s.uniforms.wind=breeze;s.vertexShader='uniform float wind;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed.x+=max(0.,position.y-2.)*.05*sin(wind*1.4+instanceMatrix[3].x+position.z);transformed.y+=.04*sin(wind*3.+position.x*5.)*step(2.4,position.y);')};
   const bark=solidMat(),leafy=new T.MeshStandardMaterial({map,alphaTest:.45,side:T.DoubleSide,roughness:.9,emissive:new T.Color(th.leaves[0]).multiplyScalar(.16),emissiveIntensity:th.stars?.1:1});bark.onBeforeCompile=bend;leafy.onBeforeCompile=bend;
+  // The moon behind a tree glanced off its leaves and turned them white.
+  if(th.ward){leafy.onBeforeCompile=sh=>{bend(sh);sh.fragmentShader=sh.fragmentShader.replace('#include <lights_fragment_end>','#include <lights_fragment_end>\nreflectedLight.directSpecular*=.06;')};leafy.customProgramCacheKey=()=>'ward-leaf'}
   const stems=new T.InstancedMesh(wood3,bark,count);
   const mesh=new T.InstancedMesh(crown,leafy,count),q=new T.Object3D(),c=new T.Color();
   for(let i=0;i<count;i++){
     const s=i%2?1:-1,x=s*(F.w+5+random()*46),z=F.n-16+random()*(F.s-F.n+50);
     if(th.temple&&th.temple[0]<-50&&s<0&&abs(z-30)<26&&x<-56){q.position.set(-100-random()*20,0,z)}else q.position.set(x,0,z);
-    if(height(x,z)<-.5){q.position.x=999}
+    if(spots)q.position.set(...[spots[i][0],0,spots[i][1]]);else if(height(x,z)<-.5){q.position.x=999}
     q.position.y=height(q.position.x,q.position.z)-.1;q.rotation.y=random()*7;q.scale.setScalar(1+random()*1.1);q.updateMatrix();mesh.setMatrixAt(i,q.matrix);stems.setMatrixAt(i,q.matrix);mesh.setColorAt(i,c.setHSL(.1,.06,.78+random()*.2));
   }
   mesh.castShadow=stems.castShadow=true;mesh.customDepthMaterial=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map,alphaTest:.45});scene.add(mesh,stems);
@@ -307,8 +316,8 @@ function tents(L,z,F){for(let i=0;i<30;i++){const x=(hash(i,41)*2-1)*(F.w+26),Z=
 export function createLand(war,id,{quality=1}={}){
   const th=themes[id],scene=new T.Scene(),F=war.field;borrowed=false;area=F;shape=forms[th.form]||forms.plain;
   scene.fog=new T.Fog(th.haze,...th.fog);const low=quality<1,camp=war.bases;
-  const dome=sky(scene,th),gorge=th.gorge?createGorge(scene,{low}):null;if(!gorge)ground(scene,th,camp);grass(scene,low?Math.round(th.blades*.3):th.blades,th,camp,F);if(!gorge)trees(scene,low?Math.round(th.trees*.45):th.trees,th,F);
-  if(th.temple)temple(scene,th.temple);if(gorge)peaks.length=0;else ranges(scene,th);
+  const dome=sky(scene,th),gorge=th.gorge?createGorge(scene,{low}):null,ward=th.ward?createWard(scene,{low}):null,own=gorge||ward;if(!own)ground(scene,th,camp);grass(scene,low?Math.round(th.blades*.3):th.blades,th,camp,F);if(ward){trees(scene,wardTrees.length,th,F,wardTrees);war.walls=F.walls;war.solids.push(...wardSolids)}else if(!gorge)trees(scene,low?Math.round(th.trees*.45):th.trees,th,F);
+  if(th.temple)temple(scene,th.temple);if(own)peaks.length=0;else ranges(scene,th);
   const solids=war.solids,camps=camp.map(b=>stockade(scene,b,solids));
   if(th.river==='cross')water(scene,{z:-19,d:84,w:420});if(th.river==='ford')water(scene,{z:106,d:46,w:420,color:0x6b6040});if(th.river==='west')water(scene,id==='marsh'?{x:-F.w-44,z:0,w:84,d:420,y:-.5,color:0x24404c}:{x:-66,z:0,w:92,d:420,y:-7,color:0x8a7448});if(th.river==='north')water(scene,{z:F.n-37,d:76,w:420,y:-.75,color:0x6a8288});
   const L=[];
@@ -320,30 +329,31 @@ export function createLand(war,id,{quality=1}={}){
     for(const s of [-1,1]){L.push(tone(new T.CylinderGeometry(.95,.95,1.1,18).rotateX(PI/2).translate(s*6,1.7,61),0x9a2a1c),box(2.4,.14,.14,s*6,.9,61,wood),rod(.08,2.4,s*6-1.2,0,61,wood),rod(.08,2.4,s*6+1.2,0,61,wood))}
   }
   // Wreckage: carts, shields, spears left standing.
-  if(!gorge)for(let i=0;i<46;i++){const x=(hash(i,1)*2-1)*(F.w-3),z=F.n+12+hash(i,2)*(F.s-F.n-24),t=i%4,y=height(x,z);
+  if(!own)for(let i=0;i<46;i++){const x=(hash(i,1)*2-1)*(F.w-3),z=F.n+12+hash(i,2)*(F.s-F.n-24),t=i%4,y=height(x,z);
     if(camps.some(c=>hypot(c.base.x-x,c.base.z-z)<12)||y<-.3)continue;
     if(t<2)L.push(rod(.022,1.9,x,-.2,z,wood,{rx:(hash(i,3)-.5)*.9,rz:(hash(i,4)-.5)*.9,n:5}));
     else if(t===2)L.push(tone(new T.CylinderGeometry(.42,.42,.06,12).rotateX(.3).rotateZ(hash(i,5)).translate(x,.08,z),i%8===2?0x7d2018:0x2c3d52));
     else if(i%8===3&&abs(x)>12){const r=hash(i,6)*6;for(let k=0;k<5;k++)L.push(box(1.7,.06,.17,x+cos(r+PI/2)*(k-2)*.2,.52,z-sin(r+PI/2)*(k-2)*.2,k%2?old:wood,r,.2));for(const w of [-1,1]){const g=new T.TorusGeometry(.48,.05,5,16);L.push(tone(g.rotateY(r).translate(x+cos(r+PI/2)*w*.6,.46,z-sin(r+PI/2)*w*.6),wood));for(let k=0;k<3;k++)L.push(box(.04,.92,.04,x+cos(r+PI/2)*w*.6,.46,z-sin(r+PI/2)*w*.6,wood,r,k*PI/3))}}}
   if(L.length){const mesh=new T.Mesh(mergeGeometries(L),solidMat());mesh.castShadow=mesh.receiveShadow=true;scene.add(mesh)}
   const red=[[-F.w-4,F.s-10,1.6],[F.w+4,F.s-10,1.6]],black=[[-F.w-4,F.n+8,1.6],[F.w+4,F.n+8,1.6]];if(id==='xiangji'){red.push([0,60,2.6]);black.push([0,-70,2.6])}
-  if(!th.wall&&!gorge)for(let i=0;i<(low?14:34);i++)red.push([(hash(i,21)*2-1)*(F.w+6),F.s+2+hash(i,22)*30,1.1+hash(i,23)*.4]);
-  if(!/steppe|shore/.test(id))for(let i=0;i<(low?14:34);i++)black.push([(hash(i,31)*2-1)*(F.w+6),F.n-4-hash(i,32)*30,1.1+hash(i,33)*.4]);
+  if(ward)red.length=black.length=0;
+  if(!th.wall&&!own)for(let i=0;i<(low?14:34);i++)red.push([(hash(i,21)*2-1)*(F.w+6),F.s+2+hash(i,22)*30,1.1+hash(i,23)*.4]);
+  if(!ward&&!/steppe|shore/.test(id))for(let i=0;i<(low?14:34);i++)black.push([(hash(i,31)*2-1)*(F.w+6),F.n-4-hash(i,32)*30,1.1+hash(i,33)*.4]);
   const up=([x,z])=>height(x,z)>-.6&&height(x,z)<16;
   banners(scene,red.filter(up),0xa3231a,'唐');banners(scene,black.filter(up),war.side==='tib'?0x5a3a1c:0x20252e,war.side==='tib'?'蕃':'燕');
   const dir=V(...th.sun),sun=lamp(scene,th.light,th.hemi,low);
-  return {scene,theme:th,reserve:true,gorge,...(gorge?{sees:gorge.sees}:{}),
+  return {scene,theme:th,reserve:true,gorge,ward,fires:ward?.fires,...(own?{sees:own.sees}:{}),
     update(focus,camera,dt=.016){
-      gorge?.update(dt);
+      own?.update(dt);
       dome.position.copy(camera.position);
       sun.follow(focus,dir);for(const k of camps)k.set();
     },
     // The day turns to night and back: k from 0, this place's own sky, to 1, the other one's.
     mood(to,k){
-      gorge?.mood(to==='smoke'?k:.6*k);
+      gorge?.mood(to==='smoke'?k:.6*k);ward?.mood(k);
       const o=themes[to],u=dome.material.uniforms,m=(a,b)=>a+(b-a)*k,c=(x,a,b)=>x.setHex(a).lerp(tint.setHex(b),k);
       for(const [n,a,b] of [['low',th.sky[0],o.sky[0]],['high',th.sky[1],o.sky[1]],['glow',th.glow,o.glow]])u[n].value.set(m(a[0],b[0]),m(a[1],b[1]),m(a[2],b[2]));
-      u.stars.value=m(th.stars||0,o.stars||0);c(sun.light.color,th.light[0],o.light[0]);sun.light.intensity=m(th.light[1],o.light[1]*(o.stars&&!th.stars?.62:1));
+      u.stars.value=m(th.stars||0,o.stars||0);u.cloud.value=m(th.cloud??1,o.cloud??1);c(sun.light.color,th.light[0],o.light[0]);sun.light.intensity=m(th.light[1],o.light[1]*(o.stars&&!th.stars?.62:1));
       c(sun.hemi.color,th.hemi[0],o.hemi[0]);c(sun.hemi.groundColor,th.hemi[1],o.hemi[1]);sun.hemi.intensity=m(th.hemi[2],o.hemi[2]*(o.stars&&!th.stars?.66:1));for(const p of peaks)o.stars&&!th.stars?p.color.setRGB(m(1,.13),m(1,.17),m(1,.28)):p.color.setRGB(m(1,1.5),m(1,1.3),m(1,1.2));c(scene.fog.color,th.haze,o.haze);
       scene.environmentIntensity=m(th.stars?.25:.5,o.stars?.25:.5);
     },

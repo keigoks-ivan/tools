@@ -43,6 +43,14 @@
 - 劇情圖在 `art/story/`。Chrome 不通時可用 `agy` 的生圖工具，附參考圖，一樣好。
 - 看演出：`~/tang-war-tools/ear/scene.sh <場名> <輸出.jpg>` 每鏡一張拼圖；整場含演出：`full.mjs`。
 
+## 長安樣板關（12-18，持有人看過潼關後說「可以，做下一關長安」；做完等他試玩，再做下一關）
+- 故事主線是燕飛紅：被鄰居罵「你跟他們是一夥的」，最後王婆婆站出來說「她是我們這條街的」。五場戲：`home`、`cage`、`cuig`、`gate`、`sun`。
+- 場地 `ward`（新檔，不再借別的遊戲的空廣場）：`ward-plan.js` 是房子、牆、樹、小東西的位置和 `walls` 格子，純資料，`battles.js` 的 `field:ward` 直接用，所以 **node 測試也有牆**；`ward.js` 只管畫。南到北：麵攤巷子 → 西市 → 大街 → 開遠門。改位置只改 `ward-plan.js`。
+- 天色 `sky:'curfew'` 是宵禁的晚上。城門：事件 `doors`（`m.w.emit('doors',{v:1})`）或演出裡的 `d.doors(1)`。
+- 店面、瓦、牆的貼圖在 `art/ground/`（`shop-*`、`tiles`、`plaster`、`boards`），燈光是從貼圖的暖色自己亮的。`flames` 的 `s` 可以把火縮小。
+- 配音 `me` 的台詞每個可選主角都要錄，名單在 `changan.pages.json` 的 `me`。`cast` 的 `look.grey` 把頭髮變白。
+- 圖在外接碟 `tang-war-art/story/changan/`：`list.py` 生圖（Gemini 一次約 8 張就要等 3～4 小時）、`put.py` 放進遊戲。夏天的戲要在提示裡寫「沒有雪」，參考圖有雪會跟著畫。
+
 ## 聲音（12-17 大改，持有人：「主旋律要熱血好聽」）
 - `sound.js` 聲音引擎（音樂、戰鼓、打擊、喊聲、按鍵），`score/` 音樂，`foley/` 音效。授權在兩個資料夾的 `CREDITS.md`；暫停畫面的名單由 `score/tracks.js` 自動產生。
 - 選曲標準：要有唱得出來的主旋律，只有鼓或鋪底的不用。不用 AI 生成的配樂。主題曲是〈Confrontation〉（笛子＋二胡），`theme`／`themeC`（加戲曲唱腔）／`map` 三個版本拍子對齊，可在同一個位置互換。
@@ -55,4 +63,4 @@
 ## 測試
 - `node --test war.test.mjs`：規則，加上 18 場都打得贏、站著不動會輸、倒下後接著打。
 - `node survey.mjs 6 [戰役代號]`：機器人用三種玩法各打 6 次。改數值後要跑。基準（普通）：大多會贏，十場約輸一場以下（12-17 量的；難的模式約輸一成）；機器人一場 5～9 分鐘（12-17 加長後）。
-- 街道場地有牆，node 測不到。改場地或目標位置後，要在網頁用 `bot.js` 打一遍：`window.__manual=1` 停自動迴圈，`window.__blind=1` 不畫圖，`game.enter(代號,主角)` 開場，`game.frame(1/60, 輸入)` 走一格。
+- 借來的街道場地有牆，node 測不到（`ward` 例外）。改場地或目標位置後，要在網頁用 `bot.js` 打一遍：`window.__manual=1` 停自動迴圈，`window.__blind=1` 不畫圖，`game.enter(代號,主角)` 開場，`game.frame(1/60, 輸入)` 走一格。現成的：`~/tang-war-tools/ear/playall.mjs <資料夾> <戰役> <主角> ''` 自動打完整場，每段拍一張。

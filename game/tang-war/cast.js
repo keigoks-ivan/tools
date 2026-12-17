@@ -42,6 +42,9 @@ export const cast={
   bai:{name:'白孝德',title:'安西來的勇將',side:'tang',weaponName:'長槍',tint:0xffe2b0,pitch:'跑最快的長槍，專追大將',look:{hat:'plain',weapon:'shuo',robe:0x8a7a55,cape:0x2a6a94,sash:0xb3261b,steel:0xb0a68c,beard:'short',skin:0xc09068,crest:0xe9e2d2}},
   malin:{name:'馬璘',title:'鎮西節度使',side:'tang',weaponName:'陌刀',tint:0xffc070,pitch:'一刀一片，大招騎兵衝',look:{hat:'wings',weapon:'modao',robe:0x7d1a18,cape:0x8f1f1a,sash:0xd9a441,steel:0xa3a9b2,scales:0x8c6f46,beard:'full',skin:0xa8714e,crest:0xb3261b}},
   yao:{name:'藥葛羅',title:'回紇大帥',side:'tang',style:'bow',look:{hat:'wings',weapon:'bow',robe:0x2d6a5c,cape:0x2a5a50,sash:0xd9a441,steel:0xa08a58,scales:0x6f624a,fur:0xcfc1a4,beard:'full',skin:0xa8714e,crest:0xf0ead9,lining:0x1a2c28}},
+  // 長安的人
+  po:{name:'王婆婆',title:'隔壁的鄰居',side:'tang',like:'folkw',look:{grey:1.42,hat:'plain',robe:0x6a5038,cape:0,sash:0x4a3a2c,steel:0x6a5a48,beard:'none',crest:0x4a3a2c}},
+  su:{name:'蘇震',title:'長安縣令',side:'tang',like:'folkm',look:{hat:'plain',weapon:'sabre',robe:0x2f4a3a,cape:0,sash:0xc9922f,steel:0x9aa0a8,beard:'short',crest:0x2a3a30}},
   // 燕
   cui:{name:'崔乾祐',title:'燕軍大將',side:'yan',run:'算你們命大。潼關，我要了！',look:{hat:'plain',weapon:'glaive',robe:0x2b2f3a,cape:0x2a1c20,sash:0x8a6a2c,steel:0x5a5f68,scales:0x44484f,trim:0x9aa1ab,fur:0x4d3a28,beard:'full',skin:0xa06a47,crest:0x101014,lining:0x101318,mirror:0x8d949e}},
   sun:{name:'孫孝哲',title:'管長安的燕將',side:'yan',run:'一群刁民！等我叫人來！',look:{hat:'wings',weapon:'sabre',robe:0x4a1f33,cape:0x2b1a33,sash:0xb98a36,steel:0x6a6470,scales:0x4b4650,trim:0xc79a3c,beard:'short',skin:0xb98460,crest:0x2a2230,lining:0x140b10,mirror:0xb7a06a}},
