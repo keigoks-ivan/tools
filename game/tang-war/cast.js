@@ -5,7 +5,7 @@ export const cast={
   chuan:{name:'裴行川',title:'潼關的隊長',side:'tang',style:'long',weaponName:'陌刀',tint:0x82cfff,skin:'azure',hero:true,look:{weapon:'modao',cape:0x1c2c54,trim:0xb9c2cc,tassel:0x2c4f9c},pitch:'刀最長，力氣最大'},
   hong:{name:'燕飛紅',title:'商隊護衛',side:'tang',style:'twin',weaponName:'雙彎刀',tint:0xffa04a,skin:'amber',hero:true,look:{weapon:'scimitar',off:'scimitar',cape:0,trim:0xd9a441,tassel:0xc22a1c},pitch:'跑最快，連砍不停'},
   luo:{name:'蘇青蘿',title:'醫生的女兒',side:'tang',style:'bow',weaponName:'長弓',tint:0x91e5b6,skin:'jade',hero:true,look:{weapon:'bow',cape:0,trim:0xd9b45a,tassel:0x2f8a5c},pitch:'遠遠就打得到'},
-  qi:{name:'阿七',title:'照月的弟弟',side:'tang',look:{hat:'bare',weapon:'sabre',robe:0x6b5a44,cape:0,sash:0x8a6a3c,steel:0x7d7568,beard:'none',skin:0xc08a62,crest:0x6b5a44}},
+  qi:{name:'阿七',title:'照月的弟弟',side:'tang',look:{hat:'bare',weapon:'shuo',robe:0x6b5a44,cape:0,sash:0x8a6a3c,steel:0x7d7568,beard:'none',skin:0xc08a62,crest:0x6b5a44}},
   li:{name:'李嗣業',title:'鎮西北庭行營節度使',side:'tang',weaponName:'陌刀',tint:0xffb45a,pitch:'血最多，一刀一片',
     look:{bare:true,hat:'bare',weapon:'modao',robe:0x5e1713,sash:0xb3261b,cape:0,tier:0x7d1a18,steel:0x9b7f55,scales:0x8c6f46,beard:'wild',skin:0xa86f4a,trim:0xc89236,tassel:0xc22a1c}},
   guo:{name:'郭子儀',title:'天下兵馬副元帥',side:'tang',weaponName:'橫刀',tint:0xffe0a0,pitch:'什麼都會，大招叫騎兵',

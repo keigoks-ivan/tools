@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { joints, arm, roundShield } from './wardrobe.js';
-import { forge } from './forge.js';
+import { forge, ash } from './forge.js';
 import { prepare, body, fit, skinOf, isReady } from './sculpt.js';
 
 // Sculpted soldiers. A man in the ranks is one of these bodies, at three weights, with his weapon
@@ -76,25 +76,25 @@ export function gear(rig,[id,weapon,round],tang,q,detail){
 }
 
 const stance=`
-  attribute vec4 skinIndex,skinWeight,march;attribute vec3 badge;varying vec3 vTint;varying float vHurt;uniform sampler2D bones;
+  attribute vec4 skinIndex,skinWeight,march;attribute vec3 badge;varying vec3 vTint,vSpot;varying float vHurt;uniform sampler2D bones;
   mat4 boneAt(float b,float f){int x=int(b+.5)*3,y=int(f+.5);return transpose(mat4(texelFetch(bones,ivec2(x,y),0),texelFetch(bones,ivec2(x+1,y),0),texelFetch(bones,ivec2(x+2,y),0),vec4(0.,0.,0.,1.)));}
   mat4 both(float b){return boneAt(b,march.x)*(1.-march.z)+boneAt(b,march.y)*march.z;}
   mat4 stance(){mat4 a=both(skinIndex.x)*skinWeight.x;if(skinWeight.y>.001)a+=both(skinIndex.y)*skinWeight.y;if(skinWeight.z>.001)a+=both(skinIndex.z)*skinWeight.z;if(skinWeight.w>.001)a+=both(skinIndex.w)*skinWeight.w;return a;}
 `;
 // Black cloth turns into one dark lump from afar, so the Yan ranks get a little blue in the darks. Faces stay.
-const dye={yspear:[.008,.015,.030],yblade:[.010,.013,.028]};
+const dye={yspear:[.020,.034,.062],yblade:[.024,.030,.056]};
 export function bodyMaterial(id,bones,far){
   const k=skinOf(id),m=new T.MeshStandardMaterial({map:k.map,roughnessMap:k.roughnessMap,metalnessMap:k.metalnessMap,normalMap:far?null:k.normalMap,metalness:1,roughness:1,side:T.DoubleSide,envMapIntensity:1.15});
   m.onBeforeCompile=s=>{
     s.uniforms.bones={value:bones};s.uniforms.dye={value:new T.Vector3(...(dye[id]||[0,0,0]))};
     s.vertexShader=stance+s.vertexShader
       .replace('#include <beginnormal_vertex>','mat4 stand=stance();vec3 objectNormal=mat3(stand)*normal;')
-      .replace('#include <begin_vertex>','vTint=badge;vHurt=march.w;vec3 transformed=(stand*vec4(position,1.)).xyz;');
-    s.fragmentShader='uniform vec3 dye;varying vec3 vTint;varying float vHurt;float grain(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}\n'+s.fragmentShader
-      .replace('#include <map_fragment>','#include <map_fragment>\nif(vHurt<0.&&grain(floor(gl_FragCoord.xy))<-vHurt)discard;diffuseColor.rgb+=dye*(1.-smoothstep(.04,.22,dot(diffuseColor.rgb,vec3(.3,.6,.1))));diffuseColor.rgb*=vTint;')
+      .replace('#include <begin_vertex>','vTint=badge;vSpot=position;vHurt=march.w;vec3 transformed=(stand*vec4(position,1.)).xyz;');
+    s.fragmentShader='uniform vec3 dye;varying vec3 vTint,vSpot;varying float vHurt;\n'+ash+s.fragmentShader
+      .replace('#include <map_fragment>','#include <map_fragment>\nif(vHurt<0.){float n=ash(vSpot*22.)*.8+.1+.1*ash(vSpot*70.)+vHurt*1.05;if(n<0.)discard;burn=smoothstep(.13,0.,n);}diffuseColor.rgb+=dye*(1.-smoothstep(.04,.22,dot(diffuseColor.rgb,vec3(.3,.6,.1))));diffuseColor.rgb*=vTint;')
       .replace('#include <opaque_fragment>',`
         {float rim=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.2);outgoingLight+=rim*diffuseColor.rgb*vec3(1.6,1.25,.9)*(.25+.5*max(normal.y,0.));
-        outgoingLight+=max(0.,vHurt)*vec3(.34,.12,.03);}
+        outgoingLight+=max(0.,vHurt)*vec3(.34,.12,.03)+burn*vec3(2.4,.62,.10);}
         if(!(dot(outgoingLight,outgoingLight)<1e4))outgoingLight=diffuseColor.rgb;
         #include <opaque_fragment>`);
   };
@@ -102,6 +102,6 @@ export function bodyMaterial(id,bones,far){
 }
 export function bodyShadow(bones){
   const m=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking});
-  m.onBeforeCompile=s=>{s.uniforms.bones={value:bones};s.vertexShader=stance.replace('varying vec3 vTint;varying float vHurt;','')+s.vertexShader.replace('#include <begin_vertex>','vec3 transformed=(stance()*vec4(position,1.)).xyz;')};
+  m.onBeforeCompile=s=>{s.uniforms.bones={value:bones};s.vertexShader=stance.replace('varying vec3 vTint,vSpot;varying float vHurt;','')+s.vertexShader.replace('#include <begin_vertex>','vec3 transformed=(stance()*vec4(position,1.)).xyz;')};
   m.customProgramCacheKey=()=>'tang-muster-shadow';return m;
 }

@@ -34,6 +34,15 @@
 - 從別的遊戲 import，不要為了這裡去改：`../3d-next/`、`../changan-demons/`、`../changan/`。
 - `type/` 毛筆字型只含用到的字，缺的字會用系統楷體。
 
+## 潼關樣板關（12-17 深夜，持有人：「先把潼關這一關做到最好」；他滿意後才照著做其他 17 關）
+- `gorge.js` 潼關專用場地：一邊崖、一邊黃河、後面關樓；`burning()` 變成火燒後的天色。地面貼圖在 `art/ground/`。
+- `drama.js` 演出引擎（鏡頭、走位、黑邊、字幕、配音、落石），`scenes.js` 每場戲的鏡頭表；戰役段落寫 `scene:'名字'` 就會在那段開始前演。演的時候戰場停住，點一下換下一句，「略過」整段跳過；自由模式與 `window.__blind`、`window.__noscene` 不演。崔乾祐是舊身體，不要近拍，近景用畫的。
+- `poses.js` 演戲用的姿勢（擔心、遞東西、指、喊停…）；`flames.js` 會動的火焰，`war.fires` 與演出都用它。
+- `voice/` 配音：`lines.js` 由程式產生，用「誰＋那句字」對到聲音與表情，**改台詞就要重錄**，不然那句沒聲音。表情頭像在 `art/faces/mood/`（1 高興 2 擔心 3 喊 4 難過）。
+- 重錄做法在外接碟 `/Volumes/X10 Data/tang-war-audio/voice/`：改 `tongguan.json` → `osascript -l JavaScript hans.js` 轉簡體（給模型念，繁體會念錯）→ `speak.py` 錄四版 → `choose.py` 讓 Gemini 無聲挑最好的 → `bind.py` 打包。低於 7 分的重錄。
+- 劇情圖在 `art/story/`。Chrome 不通時可用 `agy` 的生圖工具，附參考圖，一樣好。
+- 看演出：`~/tang-war-tools/ear/scene.sh <場名> <輸出.jpg>` 每鏡一張拼圖；整場含演出：`full.mjs`。
+
 ## 聲音（12-17 大改，持有人：「主旋律要熱血好聽」）
 - `sound.js` 聲音引擎（音樂、戰鼓、打擊、喊聲、按鍵），`score/` 音樂，`foley/` 音效。授權在兩個資料夾的 `CREDITS.md`；暫停畫面的名單由 `score/tracks.js` 自動產生。
 - 選曲標準：要有唱得出來的主旋律，只有鼓或鋪底的不用。不用 AI 生成的配樂。主題曲是〈Confrontation〉（笛子＋二胡），`theme`／`themeC`（加戲曲唱腔）／`map` 三個版本拍子對齊，可在同一個位置互換。

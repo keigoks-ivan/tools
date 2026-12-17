@@ -52,18 +52,20 @@ export function createGeneral(scene,rig,id,horseMaterial){
     get clip(){return current},
     blade(i,base,tip){const h=hands[i];h.bone.updateWorldMatrix(true,false);base.copy(h.base).applyMatrix4(h.bone.matrixWorld);tip.copy(h.tip).applyMatrix4(h.bone.matrixWorld)},
     update(o,dt,{action,yaw,mounted=false,height=0,reset=false}){
-      mount?.restore();stride.restore();
+      o.poser?.restore();mount?.restore();stride.restore();
       root.position.set(o.x,height,o.z);
       const profile={id:hero?skin:look.weapon==='modao'?'azure':'x'};
       move({action:mounted?'ride':action,height},yaw,dt,currentAction,profile,reset);
+      o.poser?.update(dt,o.pose,o.beat||0,reset);
       if(fine&&!mounted)root.position.y=height+fine.settle(dt,reset);
-      this.stamp=stride.update(dt,{on:!mounted&&!height&&action!=='run'&&!loose.test(current),yaw,ground:height,reset:reset||mounted});
+      this.stamp=stride.update(dt,{on:!o.pose&&!mounted&&!height&&action!=='run'&&!loose.test(current),yaw,ground:height,reset:reset||mounted});
       if(mounted&&!mount){mount=steed(stable,model,horseMaterial)}
       fine?.cloak?.update(dt,fine.bindChest,height,reset);
       if(mount)mount.update({mounted,hero:{action}},root,dt);
       material.hurt.value=Math.min(.6,o.flash*.55||0);
     },
     show(v){stable.visible=v},
+    wield(v){for(const x of fine?.blades||[])x.visible=v},
     dispose(){scene.remove(stable);mixer.stopAllAction();fine?.dispose()}
   };
 }

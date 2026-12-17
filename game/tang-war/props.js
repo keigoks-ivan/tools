@@ -35,9 +35,9 @@ export function createProps(stage,fx){
   const cloth=new T.Mesh(new T.PlaneGeometry(2.4,5,10,10).translate(1.3,5.3,0));
   const silk=new T.MeshStandardMaterial({color:0x15181f,side:T.DoubleSide,roughness:.85});
   silk.onBeforeCompile=s=>{s.uniforms.wind=breeze;s.vertexShader='uniform float wind;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nfloat k=uv.x;transformed.z+=k*(.5*sin(wind*4.-k*5.)+.16*sin(wind*9.-k*9.+uv.y*3.));')};
-  const stones=new T.InstancedMesh(drum(),new T.MeshStandardMaterial({color:0x8d7150,roughness:1}),24);stones.castShadow=true;stones.frustumCulled=false;stage.add(stones);
-  const shafts=new T.InstancedMesh(new T.CylinderGeometry(.016,.016,.95,4).rotateX(PI/2),new T.MeshStandardMaterial({color:0x4a3524}),320);shafts.frustumCulled=false;
-  const loaves=new T.InstancedMesh(new T.TorusGeometry(.17,.1,8,16).rotateX(PI/2),new T.MeshStandardMaterial({color:0xe0a040,roughness:.6,emissive:0x5a3000}),24);loaves.frustumCulled=false;loaves.castShadow=true;stage.add(shafts,loaves);
+  const stones=new T.InstancedMesh(drum(),new T.MeshStandardMaterial({color:0x8d7150,roughness:1}),24);stones.castShadow=true;stones.count=0;stones.frustumCulled=false;stage.add(stones);
+  const shafts=new T.InstancedMesh(new T.CylinderGeometry(.016,.016,.95,4).rotateX(PI/2),new T.MeshStandardMaterial({color:0x4a3524}),320);shafts.frustumCulled=false;shafts.count=0;
+  const loaves=new T.InstancedMesh(new T.TorusGeometry(.17,.1,8,16).rotateX(PI/2),new T.MeshStandardMaterial({color:0xe0a040,roughness:.6,emissive:0x5a3000}),24);loaves.frustumCulled=false;loaves.count=0;loaves.castShadow=true;stage.add(shafts,loaves);
   const pit=new T.Mesh(new T.CircleGeometry(1,40).rotateX(-PI/2),new T.ShaderMaterial({transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,vertexShader:'varying vec2 p;void main(){p=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec2 p;void main(){float a=atan(p.y,p.x),r=length(p)+.06*sin(a*7.)+.04*sin(a*13.+2.);gl_FragColor=vec4(mix(vec3(.02,.015,.01),vec3(.14,.10,.06),smoothstep(.5,.95,r)),smoothstep(1.,.86,r));}'}));pit.visible=false;stage.add(pit);
   // What a lookout can see, laid on the ground in lamplight. It reddens as he makes up his mind.
   const fan=new T.CircleGeometry(1,20,PI/2-.62,1.24).rotateX(-PI/2).rotateY(PI),lamps=[];
@@ -49,7 +49,7 @@ export function createProps(stage,fx){
   const trails=new T.InstancedMesh(needle,new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,blending:T.AdditiveBlending,fog:false}),120);trails.frustumCulled=false;trails.count=0;trails.setColorAt(0,new T.Color(1,1,1));stage.add(trails);
   const hotArrow=new T.Color(1.3,2.6,1.5),coolArrow=new T.Color(.8,1.5,1);
   let shots=[];
-  const fire=(x,y,z,r,n=1)=>{for(let i=0;i<n;i++){const a=random()*PI*2,d=random()*r;fx.flash(x+sin(a)*d,y+.3+random()*1.1,z+cos(a)*d,.9+random()*.9,[1,.42+random()*.2,.08],.3);if(random()<.4)fx.ember(x+sin(a)*d,y+.6,z+cos(a)*d);if(random()<.10)fx.smoke(x,y+1.4,z)}};
+  const fire=(x,y,z,r,n=1)=>{for(let i=0;i<n;i++){const a=random()*PI*2,d=random()*r;fx.flash(x+sin(a)*d,y+.3+random()*1.1,z+cos(a)*d,.5+random()*.5,[.8,.30+random()*.1,.05],.3);if(random()<.4)fx.ember(x+sin(a)*d,y+.6,z+cos(a)*d);if(random()<.10)fx.smoke(x,y+1.4,z)}};
   return {
     reset(){for(const v of live.values())v.root.removeFromParent();live.clear();shots=[];pit.visible=false},
     pit(h){pit.visible=true;pit.position.set(h.x,.04,h.z);pit.scale.setScalar(h.r)},

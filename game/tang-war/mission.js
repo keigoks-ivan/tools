@@ -97,6 +97,8 @@ export function begin(w,battle,{from=0,taken=[],mates=[]}={}){
     const held=parts.findIndex(q=>q.camps);if(resumed&&held>=0&&held<i)for(const b of w.bases)m.own(b);
     if(i>0&&!resumed){h.hp=min(h.max,h.hp+h.max*.28);w.emit('part',{i})}
     w.emit('goal',{text:s.goal,detail:s.detail,phase:p.id});
+    // A scene told by the camera. The page plays it; the rules simply wait.
+    if(p.scene&&!resumed)w.emit('scene',{id:p.scene});
     p.enter?.(m,resumed);
     if(p.mark)s.mark=typeof p.mark==='function'?p.mark(m):p.mark;
   }

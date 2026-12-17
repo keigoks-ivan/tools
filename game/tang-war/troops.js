@@ -161,10 +161,12 @@ export function createTroops(scene,rig,horseMaterial,{size=260,quality=1}={}){
   }
   function place(u,team,camera,war){
     const lift=u.y||0,sink=u.dead&&u.state==='down'?max(0,u.deadT-2.8)*.5:0;
-    p.set(u.x,lift-sink,u.z);
+    // Whoever wanders in front of the lens ducks out of the picture.
+    const near=hypot(u.x-camera.position.x,u.z-camera.position.z),thin=war.scene?2.7:u.ghost?1.1:u.side?3.3:4.2,duck=lift+3<camera.position.y?0:max(0,min(1,(thin-near)/1.2));if(duck>=1)return;
+    p.set(u.x,lift-sink-duck*1.5,u.z);
     ball.center.set(u.x,lift+1,u.z);
     if(!frustum.intersectsSphere(ball))return;
-    const d=hypot(u.x-camera.position.x,u.z-camera.position.z);
+    const d=near;
     const fly=u.state==='air';
     e.set(fly?u.spin:0,u.yaw,fly?u.spin*.22:0);q.setFromEuler(e);
     if(fly){o.set(0,-1,0).applyQuaternion(q);p.add(o);p.y+=1}
@@ -174,12 +176,10 @@ export function createTroops(scene,rig,horseMaterial,{size=260,quality=1}={}){
     const set=u.kind==='folk'&&ranks.folkman?ranks[u.id%2?'folkman':'folkwoman']:ranks[team+(u.kind==='rider'&&(fly||u.state==='down')?'spear':u.kind)];if(!set)return;
     c.copy(u.kind==='folk'?plainCloth[u.id%plainCloth.length]:colours[team]);
     const shade=.85+.3*((u.seed*7.3)%1);c.multiplyScalar(shade);
-    if(u.kind==='folk')tint.copy(c).multiplyScalar(1.6).lerp(white,.7);else tint.setScalar(shade*(u.side?1:1.04));
+    if(u.kind==='folk')tint.copy(c).multiplyScalar(1.6).lerp(white,.7);else if(u.side)tint.copy(weather[u.id%weather.length]).multiplyScalar(shade);else tint.setScalar(shade*1.04);
     let flash=u.flash*.34;
     if(u.ghost){c.setRGB(.85,.20,.05);flash=.10+.05*Math.sin(war.time*14+u.seed);tint.setRGB(1.5,.42,.2)}
     if(u.captain){c.lerp(gold,.35);tint.setRGB(1.5,1.2,.7)}
-    // Friends who wander in front of the lens thin out.
-    const thin=u.side?3.9:5.2;if(d<thin&&!u.ghost){const k=(thin-d)/(u.side?1.3:1.7);if(k>.85)return;flash=-k}
     if(u.fade<1)flash=-max(0,min(1,1-u.fade));
     if(u.kind==='rider'){
       if(fly||u.state==='down')return void(set[1].push(m,f,flash,c,tint)||set[2].push(m,f,flash,c,tint));
@@ -190,6 +190,8 @@ export function createTroops(scene,rig,horseMaterial,{size=260,quality=1}={}){
     const want=d<9||u.captain?0:d<30?1:2;
     for(let i=want;i<3;i++)if(set[i].push(m,f,flash,c,tint))break;
   }
+  // No two men of a long war look issued from the same chest.
+  const weather=[[1.08,1.08,1.12],[1.42,1.12,.84],[.96,1.06,1.2],[1.5,1,.86],[1.16,1.16,1.1]].map(x=>new T.Color(...x));
   const tint=new T.Color(),white=new T.Color(1.3,1.26,1.2),gold=new T.Color(0xc99a2e),plainCloth=[0x9a8a6c,0x6f7f8a,0x8a6a4a,0xa7a08c,0x5f6f5c,0x9c7060].map(x=>new T.Color(x));
   function update(war,camera){
     vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);frustum.setFromProjectionMatrix(vp);

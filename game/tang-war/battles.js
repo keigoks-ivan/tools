@@ -4,43 +4,50 @@ import { TANG, YAN, kinds } from './war.js';
 //《資治通鑑》卷217–223; the four women and 阿七 are ours. North of the screen is always −z.
 import { all, calm, rush, waves, hold, heads, charge, sneak, ambush, drumming, guess, pursue, grab, herd, lead, beacons, asleep } from './plays.js';
 const {sin,cos,PI,hypot,min,max,abs,round}=Math;
+const left=L=>L.filter(u=>u.alive&&!u.leave).length;
+// 阿七 fights at his sister's shoulder from the moment they find him until he turns back.
+const brother=(m,x=m.h.x+3,z=m.h.z+4)=>{if(!m.qi||m.qi.gone)m.qi=m.lead('qi',x,z,{hp:4000,power:.6,follow:{x:3.4,z:-4.5}})};
 
 export const battles=[
 { id:'tongguan',titles:{wang:'哥舒翰的馬軍都將'},title:'潼關',sub:'靈寶峽谷',year:756,date:'六月',act:'一、家沒了',xy:[474,262],place:'canyon',tier:.68,heroes:['yue','chuan'],
   why:'弟弟阿七在軍隊裡。把鞋交給他，帶他回家。',ally:'王思禮',enemy:'崔乾祐',
   pages:[
-    {art:'cliff',head:'西元 755 年，冬天',text:'北方大將安祿山造反了。大軍一路往南，一個月就打下洛陽。下一個，是長安。'},
-    {art:'yue',head:'沈照月，賣麵的女兒',text:'她和弟弟阿七一起顧麵攤。爸爸是老兵，教她用刀。官府來抓兵，一家要出一個人。阿七搶著去了。'},
-    {art:'chuan',head:'裴行川，守潼關的隊長',text:'潼關是長安的大門。她從小在軍營長大，用爸爸留下的陌刀（兩手拿的長刀）。阿七是她隊裡最小的兵。'},
-    {art:'canyon',head:'756 年，夏天',text:'潼關守了半年，敵人進不來。照月帶著一雙新鞋，走路來找弟弟。\n她到的那天，皇帝下令：不准守了，出去打。老將軍哥舒翰哭著帶兵出關。阿七也在裡面。'},
-    {art:'canyon',head:'去追他',text:'路很窄。右邊是山，左邊是黃河。照月和行川跟著大軍走了進去。'}],
+    {art:'story/march',head:'西元 755 年，冬天',text:'北方大將安祿山造反了。大軍一路往南，一個月就打下洛陽。下一個，是長安。'},
+    {art:'story/farewell',head:'沈照月，賣麵的女兒',text:'她和弟弟阿七一起顧麵攤。官府來抓兵，一家要出一個人。阿七搶著去了。\n「姊，你顧攤子。我很快就回來。」'},
+    {art:'story/captain',head:'裴行川，守潼關的隊長',text:'潼關是長安的大門。行川從小在軍營長大。阿七是她隊裡最小的兵。\n「站直。」\n「是，隊長！」'},
+    {art:'story/weep',head:'756 年，夏天',text:'潼關守了半年，敵人進不來。皇帝卻下令：不准守了，出去打。\n老將軍哥舒翰拍著胸口大哭，帶兵出關。'},
+    {art:'story/shoes',head:'晚了一步',text:'阿七的鞋子破了。照月縫了一雙新的，走了好幾天，送到潼關。\n阿七剛走。\n前面的路很窄，右邊是山，左邊是黃河。她追了進去。'}],
   after:[
-    {art:'canyon',head:'阿七沒有出來',text:'馬只剩一匹。阿七把行川推上馬，自己回頭去擋敵人。\n「隊長，幫我跟我姊說，鞋子很合腳。」'},
-    {art:'canyon',head:'潼關丟了',text:'二十萬人出關，回來八千多。行川站在照月面前，說不出話。\n「是他救了我。這條命，我欠你們家。」\n照月說：「那就幫我找到他。」'}],
-  fact:'真的：朝廷逼哥舒翰出關，在靈寶的窄路中了埋伏，被落石和火車攻擊。敵人的同羅騎兵從南山繞到後面。關外三條壕溝，掉下去的人把溝填滿了。編的：照月、行川、阿七，還有在溝口擋敵人。',
+    {art:'story/silent',head:'阿七沒有回來',text:'二十萬人出關，回來八千多。行川站在照月面前，說不出話。\n「他把馬給了我。他叫我跟你說……鞋子很合腳。」\n照月低頭，看著手上那雙他換下來的舊鞋。'},
+    {art:'story/vow',head:'「我沒有看到他倒下。」',text:'照月看著關外。煙還沒有散。\n「那他就還活著。幫我找到他。」\n行川說：「這條命，我欠你們家。」'}],
+  fact:'真的：朝廷逼哥舒翰出關，他大哭一場才走。敵人假裝又少又亂，把唐軍騙進靈寶的窄路，再從山上丟石頭和木頭，用草車放火。同羅騎兵從南山繞到後面。關外三條壕溝，掉下去的人把溝填滿了。編的：照月、行川、阿七，崔乾祐站在山上下令，還有在溝口擋敵人。',
   field:{w:17,n:-120,s:112},lanes:[-9,0,9],start:{x:0,z:46},tide:{yan:.40,tang:.30},
   setup(m){m.wang=m.lead('wang',-6,40,{hp:800,home:{x:-6,z:22}})},
   parts:[
-    {id:'in',goal:'跟著大軍往前打',kills:40,front:2,
+    {id:'in',scene:'meet',goal:'跟著大軍往前打',kills:36,front:2,
       enter(m){m.say('wang','敵人好少，隊伍也亂亂的。大家追！',1);m.say('chuan','不對……他們在騙我們往裡面走。',6)}},
+    // 阿七 at last, with a ring of men round him.
+    {id:'find',goal:'阿七被圍住了，快去救他',at:{x:0,z:26},front:-4,tide:{yan:.22,tang:.16,quiet:true},rest:1,
+      enter(m){const {w}=m,[x,z]=[2,-6];brother(m,x,z);m.qi.home={x,z};m.ring=[...w.squad(YAN,Math.round(22*m.size)+6,x,z,{spread:6,mix:['spear','guard','blade'],goal:{x,z}})];for(const u of m.ring)u.chase=true;m.say('qi','不要過來！我、我有槍！',.4);m.say('yue','阿七——！',3)},
+      mark:{x:2,z:-6,r:4},detail:m=>`圍著他的還有 ${left(m.ring)} 個`,bar:m=>1-left(m.ring)/m.ring.length,need:m=>left(m.ring)<=2&&m.dist(m.qi)<9},
     heads('bait','追上去，打倒三個帶隊的',[['yancap',-9,-6,'騙人的小隊長','來追我啊！'],['yancap2',9,-18,'騙人的小隊長'],['yancap3',0,-34,'安祿山親手養的精兵','再往裡面走一點！']],
-      {at:{x:0,z:8},front:-14,first:['wang','他們一打就跑！別停！'],late:['chuan','等一下。山上面有人。']}),
-    {id:'out',goal:'中計了！帶大家往回跑',detail:m=>`逃出去 ${m.saved} 人，要 10 人`,front:-20,tide:{yan:.34,tang:.12,from:'both',chase:.7},at:{x:0,z:0},
+      {scene:'shoes',at:{x:0,z:8},front:-14,enter:brother,first:['wang','他們一打就跑！別停！'],late:['qi','隊長，你看。山上面……有人。']}),
+    {id:'out',scene:'trap',sky:'smoke',goal:'中計了！帶大家往回跑',detail:m=>`逃出去 ${m.saved} 人，要 10 人`,front:-20,tide:{yan:.34,tang:.12,from:'both',chase:.7},at:{x:0,z:0},
       enter(m){
         const {w,h}=m,z=max(-8,min(20,h.z));
         for(const x of [-13,-8,-3,3,8,13])w.fires.push({x,z:z-17+abs(x)*.3,r:3,t:0});
         for(const [x,k] of [[-9,36],[8,50],[-7,66],[10,80]])w.fires.push({x,z:k,r:2.4,t:0});
-        m.wang.home={x:0,z:96};m.convoy(22,h.x,z+2,[{x:2,z:44},{x:-2,z:60},{x:2,z:74},{x:0,z:104}],10,{hp:290});
+        brother(m);m.wang.home={x:0,z:96};m.convoy(22,h.x,z+2,[{x:2,z:44},{x:-2,z:60},{x:2,z:74},{x:0,z:104}],10,{hp:290});
         m.say('wang','火！前面的路被燒斷了！',.3);m.say('me','往回跑！受傷的先走！',3.4);w.emit('horn',{foe:true});m.roll=1.5;
       },
       step(m,dt){if((m.roll-=dt)<0){m.roll=m.hard?2:2.7;m.w.roll(21,m.h.z+m.w.r(-4,22),-9,m.w.r(-1.5,1.5),1+m.w.rand()*.35)}},
       mark:{x:0,z:100,r:5},bar:m=>m.saved/10,need:m=>m.saved>=10,fail:m=>m.tooFew()&&'太多人沒逃出來。跟在他們旁邊，先打靠近他們的敵人。'},
     waves('south','騎兵繞到後面了！擋住四波',[['wang','同羅騎兵！他們從南山繞過來了！'],['me','別亂跑！站到我後面！'],['chuan','最後一批了，全部砍下馬！']],
-      {at:{x:0,z:66},front:50,from:['behind','ahead','around'],mix:['rider','rider','spear','rider','blade'],n:[20,28,40],captain:'yancap3'}),
+      {at:{x:0,z:66},enter:brother,front:50,from:['behind','ahead','around'],mix:['rider','rider','spear','rider','blade'],n:[20,28,40],captain:'yancap3'}),
     rush('wang','人太多了！你們兩個開路，大家跟著殺出去！',{at:{x:0,z:60},front:46}),
-    hold('trench','守住壕溝口，讓大家爬過去',[0,86],45,{at:{x:0,z:84},front:70,help:'大家就爬過去了',first:['wang','關口前面有三條溝，人都掉下去了！幫他們擋一下！'],late:['me','手給我！上來！'],relief:['wang','最後一隊馬軍，跟我回頭衝一次！'],tide:{from:'ahead',yan:.56}}),
-    {id:'cui',goal:'擋住崔乾祐',detail:'他舉刀發紅光時，按閃避',at:{x:0,z:84},front:60,tide:{yan:.36,tang:.25},
-      enter(m){m.h.z<60&&m.say('wang','關口就在前面！');m.foe('cui',0,max(40,m.h.z-24),{hp:1250,style:'long',retreat:.3,power:.9,line:'一個都別放回潼關！',up:'兩個小姑娘，擋得住我一萬人？'});m.say('me','你們先走，我來擋！',4)}}
+    hold('trench','守住壕溝口，讓大家爬過去',[0,86],40,{at:{x:0,z:84},enter:brother,front:70,help:'大家就爬過去了',first:['wang','關口前面有三條溝，人都掉下去了！幫他們擋一下！'],late:['qi','手給我！上來！'],relief:['wang','最後一隊馬軍，跟我回頭衝一次！'],tide:{from:'ahead',yan:.5}}),
+    {id:'cui',scene:'stand',goal:'擋住崔乾祐',detail:'他舉刀發紅光時，按閃避',at:{x:0,z:84},front:60,tide:{yan:.36,tang:.25},
+      enter(m){if(m.qi)m.qi.gone=true;m.foe('cui',0,max(40,m.h.z-24),{hp:1250,style:'long',retreat:.3,power:.9,line:'一個都別放回潼關！',up:'兩個小姑娘，擋得住我一萬人？'});m.say('me','把他還給我！',4)}}
   ],won:'能走的，都走了'},
 
 { id:'changan',title:'長安',sub:'逃出京城',year:756,date:'七月',act:'一、家沒了',xy:[400,244],place:'changan',tier:.88,heroes:['yue','chuan','hong'],

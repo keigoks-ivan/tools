@@ -2,6 +2,11 @@ import * as T from 'three';
 
 // Everything a man wears is one skinned surface. Each vertex says what it is made of, so a
 // general and a soldier in the ranks share one material and one set of maps.
+// A fallen man goes the way paper does in a fire: holes with glowing edges, not dots.
+export const ash=`float ashCell(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
+float ash(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(ashCell(i),ashCell(i+vec3(1,0,0)),f.x),mix(ashCell(i+vec3(0,1,0)),ashCell(i+vec3(1,1,0)),f.x),f.y),mix(mix(ashCell(i+vec3(0,0,1)),ashCell(i+vec3(1,0,1)),f.x),mix(ashCell(i+vec3(0,1,1)),ashCell(i+1.),f.x),f.y),f.z);}
+float burn=0.;
+`;
 export const PLAIN=0,LAMELLAR=1,CLOTH=2,METAL=3,LEATHER=4,HAIR=5,SKIN=6,BROCADE=7;
 export const tau=Math.PI*2;
 const {sin,cos,PI}=Math;
@@ -154,7 +159,7 @@ const paint=`
     }else if(tile==6.){
       rough=.58;diffuseColor.rgb*=.93+.12*noise2(m*60.);
     }
-    if(vHurt<0.&&hash1(floor(gl_FragCoord.xy))<-vHurt)discard;
+    if(vHurt<0.&&noise2(m*9.)*.8+.1+vHurt*1.05<0.)discard;
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.50,.16,.05),clamp(vHurt,0.,1.));
   }
 `;

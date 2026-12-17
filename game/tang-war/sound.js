@@ -195,7 +195,19 @@ export function createSound({base='./foley/',kit,storage,score,small=false,rand=
     bed('gallop',scene.mounted&&pace>2?min(.9,.35+pace*.05):0);
     if(!scene.mounted&&!scene.air&&pace>1.5){walk+=dt*pace;if(walk>2.15){walk=0;voice('step',{gain:.3})}}
   }
+  // Spoken lines: one file a battle, one voice at a time, and the band plays under it.
+  let talk=null,book=null,bookName='';
+  function hush(){if(talk){const {s,g}=talk;talk=null;try{g.gain.setTargetAtTime(0,now(),.03);s.stop(now()+.15)}catch{}part(1)}}
+  // The clash steps back while somebody talks.
+  const part=k=>{if(ctx)ease(n.sfx.gain,settings.sfx*k,k<1?.05:.25)};
+  function lines(entry){if(!entry||!ctx||bookName===entry.file)return;bookName=entry.file;book=null;fetchBuffer(entry.file+'?v='+entry.hash).then(b=>{if(bookName===entry.file)book=b}).catch(()=>{bookName=''})}
+  function speak([start,length],{gain:level=1,delay=0,under=.5}={}){
+    if(!book||settings.muted||paused)return false;hush();
+    const s=ctx.createBufferSource(),g=gain(level*settings.sfx*1.5),air=gain(.10);s.buffer=book;s.connect(g);g.connect(n.master);g.connect(air).connect(n.echo);
+    s.start(now()+delay,start,length);duck(under,delay+length-.1,.7);part(.62);const me=talk={s,g};s.onended=()=>{g.disconnect();air.disconnect();if(talk===me){talk=null;part(1)}};return true;
+  }
   const api={
+    speak,hush,lines,get talking(){return !!talk},
     playMusic,stopMusic,expect,duck,
     unlock(){
       unlocked=true;
