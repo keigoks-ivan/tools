@@ -17,7 +17,9 @@ export const kinds={
   archer:{hp:24,speed:4,reach:17,dmg:4,wind:.6,dur:1.1,mass:.9,far:true},
   rider:{hp:62,speed:9.4,reach:2.7,dmg:10,wind:.2,dur:.7,mass:1.6,horse:true},
   // People who never asked to be here. They walk where they are led and do not fight.
-  folk:{hp:70,speed:3.5,reach:0,dmg:0,wind:1,dur:1,mass:.9,meek:true}
+  folk:{hp:70,speed:3.5,reach:0,dmg:0,wind:1,dur:1,mass:.9,meek:true},
+  // Horses without riders. Nobody strikes them; they run from whoever rides at them.
+  horse:{hp:9999,speed:9.4,reach:0,dmg:0,wind:1,dur:1,mass:2,meek:true,horse:true,herd:true}
 };
 // How much a hero can take, over the numbers in arts.js.
 const LIFE=1.8;
@@ -25,7 +27,7 @@ const G=24;
 
 export class War{
   constructor({hero='yue',crowd=210,hard=false,random=Math.random,field=plain,boost={}}={}){
-    this.field=field;this.boost=boost;this.walls=null;this.targets=[];this.rollers=[];this.fires=[];this.wind=null;this.peace=false;this.tier=1;
+    this.field=field;this.boost=boost;this.walls=null;this.targets=[];this.rollers=[];this.fires=[];this.wind=null;this.peace=false;this.hush=false;this.flock=null;this.tier=1;
     this.rand=random;this.crowd=crowd;this.hard=hard;
     this.time=0;this.real=0;this.units=[];this.officers=[];this.bases=[];this.arrows=[];this.drops=[];this.strikes=[];this.ghosts=[];this.solids=[];
     this.events=[];this.next=1;this.morale=50;this.over=null;this.freeze=0;this.slow=1;this.slowFor=0;
@@ -89,7 +91,7 @@ export class War{
   }
   foeOf(u,range){
     let best=null,bd=range*range;
-    this.near(u.x,u.z,range,v=>{if(v.side===u.side)return;const d=(v.x-u.x)**2+(v.z-u.z)**2;if(d<bd){bd=d;best=v}});
+    this.near(u.x,u.z,range,v=>{if(v.side===u.side||v.k.herd)return;const d=(v.x-u.x)**2+(v.z-u.z)**2;if(d<bd){bd=d;best=v}});
     for(const o of this.officers)if(o.alive&&!o.gone&&o.side!==u.side){const d=(o.x-u.x)**2+(o.z-u.z)**2;if(d<bd){bd=d;best=o}}
     return best;
   }
@@ -443,6 +445,8 @@ export class War{
   target(kind,x,z,more={}){const g={id:this.next++,kind,x,z,r:1,hp:90,max:90,flash:0,vx:0,vz:0,broken:false,...more};g.max=g.hp;this.targets.push(g);return g}
   smash(g,dmg){
     if(g.broken||g.safe)return;
+    // Things that answer a blow instead of breaking: a drum, a pile of straw.
+    if(g.ring){if(this.time<(g.ringAt||0))return;g.ringAt=this.time+(g.gap||.5);g.flash=1;g.ring(g);return}
     g.hp-=dmg;g.flash=1;this.emit('crack',{x:g.x,z:g.z,kind:g.kind});
     if(g.hp<=0){g.broken=true;g.t=0;this.emit('smashed',{g,x:g.x,z:g.z,kind:g.kind});g.onBreak?.(g)}
   }
@@ -472,7 +476,9 @@ export class War{
   // Returns true when the man will not get up.
   harm(u,dmg,kx,kz,up,by){
     if(!u.alive)return false;
-    u.hp-=dmg;u.flash=1;u.chase=by?.hero||u.chase;u.claimed=false;
+    if(u.k.herd)return false;
+    if(u.march)this.spring(by);
+    u.hp-=dmg;u.flash=1;u.chase=by?.hero||u.chase;u.claimed=false;u.stun=0;
     const dead=u.hp<=0;
     if(dead){up=max(up,3.6*this.r(.8,1.5));kx*=1.35;kz*=1.35}
     u.vx=kx/u.k.mass;u.vz=kz/u.k.mass;
@@ -481,6 +487,58 @@ export class War{
     }else{u.state='hit';u.t=0}
     if(dead)this.fell(u,by);
     return dead;
+  }
+  // A column on the road has been struck, or has seen her. Struck from hiding, they stand there gaping.
+  spring(by){
+    const struck=!!by;let n=0;for(const u of this.units)if(u.march){u.march=null;u.chase=true;n++;if(struck){u.stun=this.time+3.6+this.r(1);u.state='stand';u.t=u.seed}}
+    if(n)this.emit('sprung',{struck,n});
+  }
+  // Somebody is keeping watch. He sees what is in front of him, not what is behind a tent.
+  sentry(u,dt){
+    const h=this.hero,W=u.watch,dx=h.x-u.x,dz=h.z-u.z,d=hypot(dx,dz)||.01,far=h.mounted?13:9.5,off=abs(turn(atan2(dx,dz)-u.yaw));
+    let sees=d<far&&off<.62||d<1.7;
+    if(sees)for(const s of this.solids){const f=((s.x-u.x)*dx+(s.z-u.z)*dz)/d;if(f>0&&f<d&&abs((s.x-u.x)*dz-(s.z-u.z)*dx)/d<s.r){sees=false;break}}
+    W.see=sees?min(1,W.see+dt*(d<4?2.2:1.25)):max(0,W.see-dt*.6);
+    if(W.see>=1){u.watch=null;u.chase=true;u.cd=1;this.emit('alarm',{x:u.x,z:u.z});this.script?.alarm?.(u);return}
+    const g=W.path[W.i%W.path.length],gx=g.x-u.x,gz=g.z-u.z,q=hypot(gx,gz);let yaw=u.yaw;
+    if(W.see>.15)yaw=atan2(dx,dz);
+    else if(W.rest>0){W.rest-=dt;yaw=W.look+sin(this.time*1.1+u.seed)*.8;if(W.rest<=0)W.i++}
+    else if(q<.5){W.rest=1.6+u.seed%1.4;W.look=g.yaw??u.yaw}
+    else{const v=min(1.7,q/dt);u.x+=gx/q*v*dt;u.z+=gz/q*v*dt;yaw=atan2(gx,gz);if(u.state!=='run'){u.state='run';u.t=u.seed}u.gait=1.8}
+    if((W.rest>0||W.see>.15)&&u.state!=='stand'){u.state='stand';u.t=u.seed;u.gait=0}
+    u.yaw+=clamp(turn(yaw-u.yaw),-dt*2.6,dt*2.6);
+  }
+  // Loose horses. They keep together, shy from riders, and go home when the gate is close.
+  graze(u,dt){
+    const h=this.hero,F=this.flock||{},P=F.pen;let x=0,z=0,hurry=0;
+    if(u.home){const g=u.home[u.leg||0];if(!g){u.done=true;return}const dx=g.x-u.x,dz=g.z-u.z,d=hypot(dx,dz)||1;if(d<3)u.leg=(u.leg||0)+1;x=dx/d;z=dz/d;hurry=1}
+    else{
+      const shy=(o,R,k)=>{const dx=u.x-o.x,dz=u.z-o.z,d=hypot(dx,dz)||.1;if(d<R){const w=(1-d/R)*k;x+=dx/d*w;z+=dz/d*w;hurry=max(hurry,min(1,w*1.3))}};
+      if(F.lead){
+        // Each has a place of its own on either side of her and a little ahead, where she can see it.
+        const i=(F.list||[]).indexOf(u),s=i%2?1:-1,a=s*(3.4+(i>>1)*1.5),b=7-(i>>1)*1.1,y=F.face=h.mounted&&h.speed>3?h.yaw:F.face??PI,S=sin(y),C=Math.cos(y),far=hypot(h.x-u.x,h.z-u.z);
+        const dx=h.x+S*b+C*a-u.x,dz=h.z+C*b-S*a-u.z,d=hypot(dx,dz)||1;if(far<48&&d>1.4){x+=dx/d;z+=dz/d;hurry=min(1.45,d/7)}}
+      else shy(h,h.mounted?14:9,1.7);
+      for(const r of F.thieves||[])if(r.alive)shy(r,8,1.5);
+      let cx=0,cz=0,n=0;for(const v of F.list||[])if(v!==u&&!v.done&&!v.home){const dx=v.x-u.x,dz=v.z-u.z,d=hypot(dx,dz);if(d<18){cx+=dx;cz+=dz;n++}if(d<1.9&&d>.01){x-=dx/d*(1.9-d)*.9;z-=dz/d*(1.9-d)*.9}}
+      if(n&&!F.lead){const d=hypot(cx,cz)||1,w=min(.45,d/n*.04);x+=cx/d*w;z+=cz/d*w}
+      if(P){const dx=P.x-u.x,dz=P.z-u.z,d=hypot(dx,dz)||1;if(d<P.r){u.home=P.home;u.leg=0;F.onHome?.(u)}else if(d<P.r*2.6){x+=dx/d*.8;z+=dz/d*.8;hurry=max(hurry,.5)}}
+      const W=this.field.w-2,N=this.field.n+(F.out?-99:2),S=this.field.s-2;if(u.x<-W+6)x+=1;if(u.x>W-6)x-=1;if(u.z<N+6)z+=1;if(u.z>S-6&&!(P&&abs(u.x-P.x)<P.r+4))z-=1;
+      if(F.out&&u.z<F.out){u.done=true;F.onLost?.(u);return}
+    }
+    const q=hypot(x,z),sp=q<.12?0:(1.6+(u.k.speed-1.6)*hurry)*u.pace,k=min(1,dt*3.2),tx=q>.01?x/q*sp:0,tz=q>.01?z/q*sp:0;
+    u.vx+=(tx-u.vx)*k;u.vz+=(tz-u.vz)*k;u.x+=u.vx*dt;u.z+=u.vz*dt;
+    for(const s of this.solids){const a=u.x-s.x,b=u.z-s.z,d=hypot(a,b),r=s.r+.9;if(d<r&&d>.01){u.x=s.x+a/d*r;u.z=s.z+b/d*r}}
+    if(!u.home)u.x=clamp(u.x,-this.field.w-2,this.field.w+2);
+    const v=hypot(u.vx,u.vz);u.gait=v;if(v>.5){if(u.state!=='run'){u.state='run';u.t=u.seed}u.yaw+=clamp(turn(atan2(u.vx,u.vz)-u.yaw),-dt*6,dt*6)}else if(u.state!=='stand'){u.state='stand';u.t=u.seed}
+    u.y=F.wet&&u.z<F.wet?-1:0;
+  }
+  // Men walking down a road in ranks, looking at their feet.
+  trudge(u,dt){
+    const h=this.hero,M=u.march,g=M.path[M.i];if(hypot(h.x-u.x,h.z-u.z)<4.2&&h.state==='run'&&abs(turn(atan2(h.x-u.x,h.z-u.z)-u.yaw))<1.3)return this.spring(null);
+    if(!g)return this.spring(null);
+    const dx=g.x+u.ox-u.x,dz=g.z-u.z-u.oz,d=hypot(dx,dz)||1;if(d<1.2){M.i++;return}
+    const v=2.7;u.x+=dx/d*v*dt;u.z+=dz/d*v*dt;if(u.state!=='run'){u.state='run';u.t=u.seed}u.gait=2.7;u.yaw+=clamp(turn(atan2(dx,dz)-u.yaw),-dt*5,dt*5);
   }
   fell(u,by){
     u.alive=false;u.dead=true;u.deadT=0;
@@ -627,8 +685,12 @@ export class War{
         if(u.t>.5){u.state='stand';u.t=0;u.cd=max(u.cd,.35)}
         continue;
       }
+      if(u.k.herd){this.graze(u,dt);continue}
+      if(u.stun>this.time){u.state='stand';continue}
+      if(u.watch){this.sentry(u,dt);continue}
+      if(u.march){this.trudge(u,dt);continue}
       if(u.leave&&this.time>u.leave){u.state='run';u.yaw=u.side?PI:0;u.z+=(u.side?-1:1)*5*dt;u.fade-=dt*.8;if(u.fade<=0)u.done=true;continue}
-      if(u.asleep){if(hypot(u.x-h.x,u.z-h.z)<u.asleep||u.chase){for(const v of this.units)if(v.asleep&&hypot(v.x-u.x,v.z-u.z)<5)v.asleep=0}else{u.state='stand';continue}}
+      if(u.asleep){if(hypot(u.x-h.x,u.z-h.z)<u.asleep||u.chase){for(const v of this.units)if(v.asleep&&hypot(v.x-u.x,v.z-u.z)<5){v.asleep=0;if(v.state==='stand'){v.state='rise';v.t=0}}}else{u.state='stand';continue}}
       if(u.k.meek){this.walker(u,dt);continue}
       this.soldier(u,dt,h,duel);
     }
@@ -792,6 +854,8 @@ export class War{
   wound(o,dmg,m,by){
     if(!o.alive||o.gone||o.ward||o.duo)return;
     const hero=by?.hero,open=o.state==='broken';
+    // Some generals are not to be beaten down but caught, followed or told apart.
+    if(o.tap){if(hero&&this.time>(o.tapAt||0)){o.tapAt=this.time+(o.tapGap||.45);o.flash=1;o.lastHit=this.time;o.tap(o,by)}return}
     if(o.entering)return;
     dmg*=(open?1.6:1)*(hero&&by.state==='special'?musou[by.art.special.kind].bite*1.4:1);
     // Friends wear him down, but the last of it belongs to the player.
@@ -837,6 +901,15 @@ export class War{
     const f=Math.exp(-dt*7);o.vx*=f;o.vz*=f;this.slide(o,o.vx*dt,o.vz*dt);
     if(o.state==='fallen'){if(o.t>3.2)o.gone=true;return}
     if(o.state==='flee'){const s=o.escape||(o.side?-1:1);o.yaw=s>0?0:PI;o.z+=s*9*dt;o.gait=9;o.mounted=true;if(o.z>this.field.s+14||o.z<this.field.n-14||o.t>7)o.gone=true;return}
+    // Thrown across her saddle.
+    if(o.held){const h=this.hero;o.x=h.x+sin(h.yaw)*.62;o.z=h.z+cos(h.yaw)*.62;o.y=h.y+(h.mounted?1.42:.95);o.yaw=h.yaw+PI/2;o.flash=0;o.mounted=false;return}
+    if(o.still)return;
+    if(o.route){
+      const R=o.route,h=this.hero,g=R.path[R.i%R.path.length],dx=g.x-o.x,dz=g.z-o.z,d=hypot(dx,dz)||1,q=hypot(h.x-o.x,h.z-o.z);
+      if(d<5)R.i++;
+      const sp=(R.speed||10.6)*(q<7?1.04:q>46?.5:q>26?.78:1)*(this.time<(R.daze||0)?.45:1);R.v=approach(R.v||0,sp,dt*9);
+      o.yaw+=clamp(turn(atan2(dx,dz)-o.yaw),-dt*3,dt*3);this.slide(o,sin(o.yaw)*R.v*dt,cos(o.yaw)*R.v*dt);o.gait=R.v;o.mounted=true;o.engaged=q<22;if(o.state!=='run')this.set(o,'run');return;
+    }
     if(o.state==='broken'){if(o.t>2.6){o.poise=100;this.set(o,'idle');o.cd=.5}return}
     if(o.state==='hit'){if(o.t>.32)this.set(o,'idle');return}
     if(o.cage){o.state='idle';return}
@@ -849,7 +922,7 @@ export class War{
       o.think=.3;
       const hd=hypot(h.x-o.x,h.z-o.z);
       if(o.side===YAN&&h.state!=='dead'&&(o.hunt||hd<14)&&(!o.prey||hd<9)){o.target=h;o.engaged=hd<16}
-      else{o.engaged=false;o.target=o.prey?.alive?o.prey:this.peace?null:this.foeOf(o,o.far?15:9);if(o.follow&&o.target&&hypot(h.x-o.x,h.z-o.z)>17)o.target=null}
+      else{o.engaged=false;o.target=o.prey?.alive?o.prey:this.peace||this.hush&&o.side===TANG?null:this.foeOf(o,o.far?15:9);if(o.follow&&o.target&&hypot(h.x-o.x,h.z-o.z)>17)o.target=null}
     }
     const T=o.target&&(o.target===h?h.state!=='dead':o.target.alive)?o.target:null;
     if(o.state==='tell'){

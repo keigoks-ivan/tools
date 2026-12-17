@@ -150,6 +150,7 @@ export function createEffects(scene,{height=()=>0,quality=1}={}){
     heal(x,z){for(let i=0;i<26;i++){const a=random()*PI*2,r=.4+random()*.5;glow.add(x+sin(a)*r,random()*.6,z+cos(a)*r,0,1.6+random()*1.6,0,{size:.12,grow:.02,life:.9,color:[.45,1,.5]})}},
     ember(x,y,z){glow.add(x,y,z,(random()-.3)*1.4,.8+random()*1.4,(random()-.5)*1.2,{size:.06,grow:.02,life:2.4,color:[1,.45,.14],drag:.2})},
     smoke(x,y,z){dust.add(x,y,z,.9+random()*.6,1.7+random(),.2,{drag:.1,size:1.4,grow:6.5,life:6,color:[.16,.13,.12],alpha:.3})},
+    flake(x,y,z){dust.add(x,y,z,.5+random()*.9,-1.3-random()*.7,(random()-.5)*.9,{size:.06,grow:.06,life:4.5,color:[1,1,1],alpha:.95})},
     leaf(x,y,z){dust.add(x,y,z,1.2+random()*1.6,-.5-random()*.5,(random()-.5)*1.4,{size:.11,grow:.11,life:5,color:[.86,.58,.12],alpha:.95})},
     aura(x,y,z,color=gold){const a=random()*PI*2,r=.5+random()*.35;glow.add(x+sin(a)*r,y+random()*.4,z+cos(a)*r,0,2.6+random()*2.4,0,{size:.15,grow:.02,life:.45,color,alpha:.75})},
     update(dt){

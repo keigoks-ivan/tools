@@ -9,7 +9,7 @@ import { gifts, limit, merit, next, open } from './save.js';
 const esc=s=>s.replace(/\n/g,'<br>');
 const at=([x,y])=>`left:${x/9}%;top:${y/5}%`;
 // Small nudges so neighbours do not sit on each other.
-const label={xiangji:'down',yecheng:'up',jingyang:'up',changan:'left',luoyang:'down',heyang:'up',zhaojue:'right',yongqiu:'up',suiyang:'right',tongguan:'down'};
+const label={muma:'left',xueye:'down',lantian:'down',fengtian:'left',baisha:'down',haojian:'down',xiangji:'down',yecheng:'up',jingyang:'up',changan:'left',luoyang:'down',heyang:'up',zhaojue:'right',yongqiu:'up',suiyang:'right',tongguan:'down'};
 export function createAtlas(root,faces){
   let picked=null,o;
   const road=()=>{const p=battles.map(b=>b.xy);return p.slice(1).map((q,i)=>{const a=p[i],mx=(a[0]+q[0])/2+(q[1]-a[1])*.14,my=(a[1]+q[1])/2-(q[0]-a[0])*.14;return `<path class="${open(o.save,i+1)?'walked':''}" d="M${a}Q${mx},${my} ${q}"/>`}).join('')};

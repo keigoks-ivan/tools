@@ -18,6 +18,12 @@ const makers={
   // 火船: dry reeds piled on an old hull.
   ship(){const L=[];for(let i=0;i<9;i++){const k=(i-4)/4,w=1.7*Math.sqrt(1-k*k*.82);L.push(box(.95,.9,w*2,i*.95-3.8,-.5,0,i%2?0x4a3222:0x3c281a))}L.push(box(8,.12,2.2,0,0,0,old),rod(.12,5,0,0,0,wood,{top:.06}));for(let i=0;i<26;i++)L.push(rod(.22,1.6,-3+i*.24,.1,sin(i*4)*.8,i%2?0xa08040:0x8a6a30,{rz:sin(i*3)*.9,rx:cos(i*5)*.6,n:5}));return L},
   flag(){const L=[rod(.12,8.4,0,0,0,wood,{top:.07}),box(2.6,.1,.1,1.2,7.9,0,wood),tone(new T.ConeGeometry(.16,.6,7).translate(0,8.7,0),0xc79a3c)];for(const r of [0,2.1,4.2])L.push(rod(.06,2,sin(r)*1.1,0,cos(r)*1.1,old,{rx:-.55*cos(r),rz:.55*sin(r)}));return L},
+  // 草堆: dry reeds stacked round a pole, waiting for a spark.
+  pyre(){const L=[rod(.07,2.6,0,0,0,wood)];for(let i=0;i<34;i++){const a=i*2.4,r=.35+.5*((i*7)%5)/5;L.push(rod(.085,1.9,sin(a)*r*1.5,0,cos(a)*r*1.5,i%3?0xb0924e:0x8f7238,{rx:-cos(a)*.42,rz:sin(a)*.42,n:5,top:.04}))}L.push(tone(new T.TorusGeometry(.62,.06,5,14).rotateX(PI/2).translate(0,1.1,0),0x6a4a2a));return L},
+  // 大鼓
+  drum(){const L=[tone(new T.CylinderGeometry(1.12,1.12,1.25,22).rotateX(PI/2).translate(0,1.95,0),red),tone(new T.CylinderGeometry(1.02,1.02,1.3,22).rotateX(PI/2).translate(0,1.95,0),0xe0cda2)];
+    for(const z of [-.6,.6])for(let i=0;i<14;i++){const a=i*PI/7;L.push(tone(new T.SphereGeometry(.055,6,5).translate(sin(a)*1.13,1.95+cos(a)*1.13,z*.86),0xd9a441))}
+    for(const s of [-1,1])L.push(box(.16,2.1,.2,s*1.28,1.05,0,wood),box(.2,.18,1.7,s*1.28,.1,0,wood));L.push(box(2.7,.14,.16,0,.62,0,wood));return L},
   mark(){return [rod(.05,3,0,0,0,wood),box(1,.7,.04,.5,2.6,0,0xc9241a)]}
 };
 const drum=()=>{const g=new T.IcosahedronGeometry(1,1),p=g.attributes.position;for(let i=0;i<p.count;i++){const k=.82+.3*Math.abs(sin(p.getX(i)*5+p.getY(i)*7+p.getZ(i)*3));p.setXYZ(i,p.getX(i)*k,p.getY(i)*k,p.getZ(i)*k)}g.computeVertexNormals();return g};
@@ -33,6 +39,11 @@ export function createProps(stage,fx){
   const shafts=new T.InstancedMesh(new T.CylinderGeometry(.016,.016,.95,4).rotateX(PI/2),new T.MeshStandardMaterial({color:0x4a3524}),320);shafts.frustumCulled=false;
   const loaves=new T.InstancedMesh(new T.TorusGeometry(.17,.1,8,16).rotateX(PI/2),new T.MeshStandardMaterial({color:0xe0a040,roughness:.6,emissive:0x5a3000}),24);loaves.frustumCulled=false;loaves.castShadow=true;stage.add(shafts,loaves);
   const pit=new T.Mesh(new T.CircleGeometry(1,40).rotateX(-PI/2),new T.ShaderMaterial({transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,vertexShader:'varying vec2 p;void main(){p=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec2 p;void main(){float a=atan(p.y,p.x),r=length(p)+.06*sin(a*7.)+.04*sin(a*13.+2.);gl_FragColor=vec4(mix(vec3(.02,.015,.01),vec3(.14,.10,.06),smoothstep(.5,.95,r)),smoothstep(1.,.86,r));}'}));pit.visible=false;stage.add(pit);
+  // What a lookout can see, laid on the ground in lamplight. It reddens as he makes up his mind.
+  const fan=new T.CircleGeometry(1,20,PI/2-.62,1.24).rotateX(-PI/2).rotateY(PI),lamps=[];
+  const cone=()=>{const m=new T.Mesh(fan,new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,uniforms:{see:{value:0},t:{value:0}},polygonOffset:true,polygonOffsetFactor:-6,
+    vertexShader:'varying vec2 p;void main(){p=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:'varying vec2 p;uniform float see,t;void main(){float r=length(p);vec3 c=mix(vec3(1.,.74,.30),vec3(1.,.10,.04),see);float a=(1.-r)*.55+.30*smoothstep(.90,.97,r)+see*.35*step(r,see);gl_FragColor=vec4(c*a*(.92+.08*sin(t*9.)),1.);}'}));m.frustumCulled=false;m.visible=false;stage.add(m);return m};
   let shots=[];
   const fire=(x,y,z,r,n=1)=>{for(let i=0;i<n;i++){const a=random()*PI*2,d=random()*r;fx.flash(x+sin(a)*d,y+.3+random()*1.1,z+cos(a)*d,.9+random()*.9,[1,.42+random()*.2,.08],.3);if(random()<.4)fx.ember(x+sin(a)*d,y+.6,z+cos(a)*d);if(random()<.10)fx.smoke(x,y+1.4,z)}};
   return {
@@ -49,9 +60,13 @@ export function createProps(stage,fx){
         v.root.position.set(g.x+g.flash*(random()-.5)*.14,y,g.z);v.m.emissive.copy(plain).lerp(flash,g.flash*.5);
         if(g.broken){const k=min(1,g.t*1.6);v.root.visible=g.t<(g.kind==='grain'||g.kind==='ship'?9:2.2);
           if(g.kind==='flag')v.root.rotation.x=-k*k*1.5;else if(g.kind==='tower'){v.root.rotation.x=-k*k*1.45}else if(g.kind==='ship'){v.root.position.y-=g.t*.32;v.root.rotation.z=k*.4}else if(g.kind==='grain')v.root.scale.y=max(.3,1-g.t*.14);else v.root.scale.set(1+k*.25,max(.05,1-k),1+k*.25)}
-        if(g.fire&&v.root.visible&&random()<dt*34)fire(g.x+(random()-.5)*5,.4,g.z,.8);
+        if(g.kind==='pyre'&&g.fire&&!g.broken){if(random()<dt*46)fire(g.x,.6,g.z,1,2);if(random()<dt*9)fx.flash(g.x,2.3,g.z,2.2,[1,.36,.08],.4);if(random()<dt*5)fx.smoke(g.x,2.4,g.z)}
+        else if(g.fire&&v.root.visible&&random()<dt*34)fire(g.x+(random()-.5)*5,.4,g.z,.8);
       }
       for(const [id,v] of live)if(!seen.has(id)){v.root.removeFromParent();live.delete(id)}
+      let c=0;for(const u of war.units)if(u.watch&&u.alive){const m=lamps[c]||=cone(),R=war.hero.mounted?13:9.5;c++;m.visible=true;m.position.set(u.x,.07,u.z);m.rotation.y=u.yaw;m.scale.set(R,1,R);m.material.uniforms.see.value=u.watch.see;m.material.uniforms.t.value=war.time+u.seed;
+        const x=u.x+sin(u.yaw+.5)*.55,z=u.z+cos(u.yaw+.5)*.55;if(dt)fx.flash(x,1.28,z,.5,[1,.62,.2],.05)}
+      for(;c<lamps.length;c++)lamps[c].visible=false;
       let n=0;for(const s of war.rollers){if(n>=24)break;q.position.set(s.x,height(s.x,s.z)+s.r*.85,s.z);q.rotation.set(s.spin*(s.vz?.3:0),0,-s.spin*Math.sign(s.vx||1));q.scale.setScalar(s.r);q.updateMatrix();stones.setMatrixAt(n++,q.matrix);if(random()<dt*22)fx.dust(s.x,s.z,1,{size:.7,grow:2.6,life:1})}
       stones.count=n;stones.instanceMatrix.needsUpdate=true;
       for(const f of war.fires)if(random()<dt*16*f.r*.5)fire(f.x,height(f.x,f.z),f.z,f.r*.75);

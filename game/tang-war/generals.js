@@ -16,7 +16,7 @@ const nil=new T.Vector3();
 
 // One named man: his own skeleton, weapon points for the trail, and a horse when he wants it.
 export function createGeneral(scene,rig,id,horseMaterial){
-  const {look,hero=false,skin}=cast[id],team=cast[id].side==='tang'?0xa3231a:0x2c3d52,fine=isReady(id)?body(rig,id,look,team):null;
+  const {look,hero=false,skin}=cast[id],team=cast[id].side==='tang'?0xa3231a:0x2c3d52,who=cast[id].like||id,fine=isReady(who)?body(rig,who,look,team):null;
   const root=new T.Group();
   let model,mesh,material;
   if(fine)({model,mesh,material}=fine);

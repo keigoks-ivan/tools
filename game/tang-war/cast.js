@@ -57,5 +57,13 @@ export const cast={
   xud:{name:'許叔冀',title:'投降燕軍的節度使',side:'yan',look:{hat:'plain',weapon:'sabre',robe:0x3f3a48,cape:0x26222e,sash:0x6b6a3c,steel:0x70747c,scales:0x50545c,trim:0x9aa1ab,beard:'long',skin:0xb98460,crest:0x1a1c22,lining:0x101318,mirror:0x8d949e}},
   chaoyi:{name:'史朝義',title:'最後一個大燕皇帝',side:'yan',look:{hat:'wings',weapon:'shuo',robe:0x2b2130,cape:0x5a1a1c,sash:0xd9a441,steel:0x57505a,scales:0x3f3a44,trim:0xd0a040,fur:0x2c2320,beard:'short',skin:0xb07a55,crest:0x8f1f1a,lining:0x140b10,mirror:0xc9b070}},
   mazh:{name:'馬重英',title:'吐蕃大將',side:'yan',look:{hat:'plain',weapon:'glaive',robe:0x5a3320,cape:0x3a2a20,sash:0xb98a36,steel:0x6a5f50,scales:0x4c4438,trim:0xb98a36,fur:0x8b7355,beard:'full',skin:0x94603f,crest:0xe9e2d2,lining:0x1a1410}},
-  zanmo:{name:'尚結悉贊磨',title:'吐蕃主將',side:'yan',look:{hat:'wings',weapon:'shuo',robe:0x4a2418,cape:0x5a1a1c,sash:0xd9a441,steel:0x5f564a,scales:0x463e34,trim:0xd0a040,fur:0xcfc1a4,beard:'wild',skin:0x94603f,crest:0xe9e2d2,lining:0x1a1410,mirror:0xc9b070}}
+  zanmo:{name:'尚結悉贊磨',title:'吐蕃主將',side:'yan',look:{hat:'wings',weapon:'shuo',robe:0x4a2418,cape:0x5a1a1c,sash:0xd9a441,steel:0x5f564a,scales:0x463e34,trim:0xd0a040,fur:0xcfc1a4,beard:'wild',skin:0x94603f,crest:0xe9e2d2,lining:0x1a1410,mirror:0xc9b070}},
+  // 12-17 夜加的六場
+  ziqi:{name:'尹子奇',title:'圍睢陽的大將',side:'yan',run:'我的眼睛！……撤！快撤！',look:{hat:'wings',weapon:'glaive',robe:0x3a2030,cape:0x1b2430,sash:0xb98a36,steel:0x5a5560,scales:0x46404c,trim:0xc79a3c,fur:0x2c2320,beard:'full',skin:0xa8714e,crest:0x8f1f1a,lining:0x140b10,mirror:0xb7a06a}},
+  riyue:{name:'李日越',title:'史思明的勇將',side:'yan',run:'不打了！我投降！',look:{hat:'plain',weapon:'shuo',robe:0x24476b,cape:0x2a1c20,sash:0xb98a36,steel:0x6a7078,scales:0x4b5058,trim:0xb98a36,fur:0x8b7355,beard:'short',skin:0xa06a47,crest:0xe9e2d2,lining:0x101318,mirror:0xa9a0b0}},
+  riyueb:{name:'李日越',title:'守潼關的唐將',side:'tang',like:'wang',look:{hat:'plain',weapon:'shuo',robe:0x24476b,cape:0x7d1a18,sash:0xb3261b,steel:0x9aa0a8,beard:'short',crest:0xb3261b}},
+  pugy:{name:'僕固瑒',title:'僕固懷恩的兒子',side:'tang',like:'cheng',look:{hat:'plain',weapon:'sabre',robe:0x24476b,cape:0x1f3d5e,sash:0xd9a441,steel:0x8c97a5,beard:'short',skin:0xa06a47,crest:0xe9e2d2}},
+  quanx:{name:'長孫全緒',title:'左羽林大將軍',side:'tang',like:'cuig',look:{hat:'plain',weapon:'sabre',robe:0x7d1a18,cape:0x3a4a5c,sash:0xc9922f,steel:0x9aa0a8,beard:'full',crest:0xb3261b}},
+  hunj:{name:'渾瑊',title:'朔方兵馬使',side:'tang',like:'malin',look:{hat:'wings',weapon:'shuo',robe:0x24476b,cape:0x7d1a18,sash:0xd9a441,steel:0xa3a9b2,beard:'short',skin:0xa8714e,crest:0xb3261b}},
+  gaohui:{name:'高暉',title:'替吐蕃帶路的刺史',side:'yan',look:{hat:'plain',weapon:'sabre',robe:0x4a3a2a,cape:0x5a3320,sash:0xb98a36,steel:0x6a6050,scales:0x4c4438,trim:0xb98a36,fur:0xcfc1a4,beard:'long',skin:0xb98460,crest:0xe9e2d2,lining:0x1a1410}}
 };

@@ -4,6 +4,7 @@ import { breeze } from './forge.js';
 
 // The fields we draw ourselves, by rule. Streets borrowed from our older game are in places.js.
 const {sin,cos,PI,abs,max,min,hypot,random}=Math;
+const tint=new T.Color();
 export const sunlight=new T.Vector3(-.74,.40,-.46).normalize();
 const V=(x,y,z)=>new T.Vector3(x,y,z).normalize();
 // One row a place: light, air, earth and what stands on it. Colours are the painter's to change.
@@ -23,7 +24,19 @@ export const themes={
   temple:{sky:[[.70,.74,.78],[.34,.44,.58]],glow:[1,.86,.66],sun:[-.55,.50,.40],light:[0xffe8cc,3],hemi:[0xc2d0e4,0x5c5238,1],haze:0xb4b4ac,fog:[60,240],
     grass:[[.38,.38,.18],[.52,.48,.24],[.26,.32,.14]],soil:[[.36,.29,.20],[.50,.41,.29]],leaves:['#b8402a','#c4602a','#9a2f20','#d8862c'],trees:90,blades:8500,air:'leaf',hills:[0x6c7684,0x5c6468,0x4c5444],temple:[0,-128],camp:-106},
   steppe:{sky:[[.80,.86,.90],[.22,.44,.74]],glow:[1,.94,.80],sun:[-.45,.70,.35],light:[0xfff4dc,3.5],hemi:[0xc8dcf4,0x6c7a3c,1],haze:0xc4d0cc,fog:[80,300],
-    grass:[[.42,.46,.17],[.60,.58,.25],[.30,.40,.15]],soil:[[.40,.34,.20],[.52,.45,.28]],leaves:['#c8b03a','#d8c04a','#a89a34'],trees:16,blades:12000,air:'seed',hills:[0x8c9cac,0x86947c,0x7c8a54],yurts:true}
+    grass:[[.42,.46,.17],[.60,.58,.25],[.30,.40,.15]],soil:[[.40,.34,.20],[.52,.45,.28]],leaves:['#c8b03a','#d8c04a','#a89a34'],trees:16,blades:12000,air:'seed',hills:[0x8c9cac,0x86947c,0x7c8a54],yurts:true},
+  marsh:{sky:[[.14,.22,.30],[.02,.04,.10]],glow:[.30,.40,.52],stars:1,sun:[-.42,.60,-.50],light:[0xb4d0ff,1.7],hemi:[0x5c7aa8,0x1e2a2a,.95],haze:0x1c2c38,fog:[26,150],
+    grass:[[.16,.24,.20],[.26,.32,.24],[.13,.20,.18]],soil:[[.18,.21,.21],[.28,.30,.28]],leaves:['#2c4a44','#24403a','#3a5a50','#1a302c'],trees:54,blades:12000,air:'ember',hills:[0x1e2c3c,0x182632,0x122028],river:'west',form:'marsh',camp:-104},
+  dawn:{sky:[[.98,.70,.56],[.44,.52,.72]],glow:[1,.62,.40],sun:[.70,.34,-.42],light:[0xffd0a0,3.3],hemi:[0xc8ccec,0x7a6440,.95],haze:0xd8ab92,fog:[60,240],
+    grass:[[.44,.44,.18],[.60,.56,.26],[.32,.38,.16]],soil:[[.42,.32,.20],[.56,.44,.29]],leaves:['#7a8f3a','#8f9a3c','#5f7a30','#a89a3c'],trees:50,blades:9000,air:'seed',hills:[0x9a8ea0,0x8c8284,0x7a7258],wall:{z:64,word:'睢陽'},camp:-112},
+  shore:{sky:[[.82,.90,.92],[.30,.50,.74]],glow:[1,.95,.82],sun:[.52,.62,.36],light:[0xfff2d8,3.5],hemi:[0xc4dcf2,0x6a6c44,1],haze:0xc2d2d4,fog:[70,270],
+    grass:[[.46,.46,.20],[.66,.58,.28],[.32,.40,.18]],soil:[[.44,.37,.25],[.60,.50,.34]],leaves:['#d8a83a','#c48a2a','#a89a34','#e8c04a'],trees:34,blades:14000,air:'leaf',hills:[0x92a0aa,0x84927e,0x76805a],form:'shore',river:'north',wall:{z:72,word:'河陽'}},
+  snow:{sky:[[.84,.88,.94],[.50,.60,.74]],glow:[1,.94,.86],sun:[-.50,.42,.34],light:[0xfff0dc,2.5],hemi:[0xcfdcf2,0x7f8a9c,.8],haze:0xd2dbe6,fog:[44,200],
+    grass:[[.62,.62,.60],[.80,.78,.72],[.52,.54,.56]],soil:[[.60,.64,.72],[.72,.76,.83]],leaves:['#eef3fa','#dfe7f2','#cfd8e6','#b8c2d0'],trees:96,blades:2600,air:'snow',hills:[0xb4c0d0,0xa6b2c4,0x98a4b4],camp:-124},
+  hills:{sky:[[.96,.60,.40],[.34,.34,.54]],glow:[1,.46,.22],sun:[-.70,.26,-.40],light:[0xffb27a,2.9],hemi:[0xb0b4dc,0x5a4a3a,.9],haze:0xb88468,fog:[60,240],
+    grass:[[.36,.36,.16],[.52,.46,.22],[.26,.32,.14]],soil:[[.36,.28,.19],[.50,.40,.27]],leaves:['#a83a22','#c45a24','#8a4a20','#d8862c'],trees:110,blades:9000,air:'ember',hills:[0x6c5c6c,0x5c4c54,0x4a3c3c],camp:-104},
+  fort:{sky:[[.90,.84,.70],[.46,.52,.60]],glow:[1,.86,.62],sun:[.36,.66,.46],light:[0xffecc8,3.2],hemi:[0xd0d4dc,0x8a7448,.95],haze:0xd0bf9a,fog:[56,230],
+    grass:[[.54,.46,.22],[.68,.57,.29],[.46,.42,.20]],soil:[[.50,.38,.24],[.66,.52,.34]],leaves:['#a89a44','#b8a04a','#8f8a3c'],trees:22,blades:7000,air:'dust',hills:[0xa89678,0x9c8862,0x8c7850],wall:{z:66,word:'奉天'},yurts:true}
 };
 const hash=(x,z)=>{const s=sin(x*127.1+z*311.7)*43758.5453;return s-Math.floor(s)};
 const noise=(x,z)=>{const i=Math.floor(x),j=Math.floor(z),f=x-i,g=z-j,u=f*f*(3-2*f),v=g*g*(3-2*g);
@@ -42,6 +55,10 @@ const forms={
     const d=-x+bend*.4;return -11*smooth(19,27,d)+smooth(84,112,d)*(40+26*noise(x*.04,z*.04));
   },
   river(x,z){const bank=smooth(19,9,z)*smooth(-58,-48,z),b=roll(x,z,rim(x,z));return b*(1-bank)-5*bank},
+  // Reeds and still water on the left hand.
+  marsh(x,z){const d=-x-area.w;return d>2?-4*smooth(2,12,d)+smooth(70,100,d)*(8+8*noise(x*.05,z*.05)):roll(x,z,rim(x,z))},
+  // The great river across the north, close enough to wade in.
+  shore(x,z){const bank=smooth(area.n-1,area.n-8,z)*smooth(area.n-76,area.n-62,z),b=roll(x,z,max(rim(x,z),smooth(area.n-80,area.n-120,z)));return b*(1-bank)-3.4*bank},
   ford(x,z){const bank=smooth(85,94,z)*smooth(128,118,z),b=roll(x,z,max(smooth(area.w+3,area.w+74,abs(x)),smooth(140,200,z)));return b*(1-bank)-5*bank}
 };
 let shape=forms.plain,borrowed=false;
@@ -167,7 +184,9 @@ function temple(scene,[tx,tz]){
   const g=mergeGeometries(L.map(x=>x.attributes.normal?x:x));const mesh=new T.Mesh(g,solidMat());
   mesh.position.set(tx,height(tx,tz)+.2,tz);mesh.castShadow=mesh.receiveShadow=true;scene.add(mesh);
 }
+const peaks=[];
 function ranges(scene,th){
+  peaks.length=0;
   // 終南山 to the south, and the walls of 長安 far to the north.
   const layer=(r,tall,color,from,to,seed)=>{
     const n=170,rows=7,p=[],col=[],idx=[],top=new T.Color(color),mist=new T.Color(th.haze),c=new T.Color();
@@ -178,7 +197,7 @@ function ranges(scene,th){
       if(i&&j){const k=i*(rows+1)+j;idx.push(k-rows-2,k-rows-1,k-1,k-1,k-rows-1,k)}
     }
     const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('color',new T.Float32BufferAttribute(col,3));g.setIndex(idx);
-    scene.add(new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,fog:false})));
+    const m=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,fog:false});peaks.push(m);scene.add(new T.Mesh(g,m));
   };
   const [far,mid,low]=th.hills,all=th.city?2.1:PI;
   layer(268,74,far,-all,all,3);layer(242,46,mid,-all+.1,all-.1,9);layer(216,25,low,-all+.2,all-.2,17);if(!th.city)return;
@@ -292,8 +311,9 @@ export function createLand(war,id,{quality=1}={}){
   const dome=sky(scene,th);ground(scene,th,camp);grass(scene,low?Math.round(th.blades*.3):th.blades,th,camp,F);trees(scene,low?Math.round(th.trees*.45):th.trees,th,F);
   if(th.temple)temple(scene,th.temple);ranges(scene,th);
   const solids=war.solids,camps=camp.map(b=>stockade(scene,b,solids));
-  if(th.river==='cross')water(scene,{z:-19,d:84,w:420});if(th.river==='ford')water(scene,{z:106,d:46,w:420,color:0x6b6040});if(th.river==='west')water(scene,{x:-66,z:0,w:92,d:420,y:-7,color:0x8a7448});
+  if(th.river==='cross')water(scene,{z:-19,d:84,w:420});if(th.river==='ford')water(scene,{z:106,d:46,w:420,color:0x6b6040});if(th.river==='west')water(scene,id==='marsh'?{x:-F.w-44,z:0,w:84,d:420,y:-.5,color:0x24404c}:{x:-66,z:0,w:92,d:420,y:-7,color:0x8a7448});if(th.river==='north')water(scene,{z:F.n-37,d:76,w:420,y:-.75,color:0x6a8288});
   const L=[];
+  for(const [x,z,r] of war.tents||[]){const s=r/2.1;solids.push({x,z,r});L.push(tone(new T.CylinderGeometry(1.75*s,1.95*s,1.3*s,9,1,true).translate(x,.65*s,z),0x5a5a58),tone(new T.ConeGeometry(2.2*s,1.6*s,9,1,true).translate(x,2.05*s,z),r>3?0x6a2a22:0x47505a),box(.9*s,1.1*s,.1,x,.55*s,z+1.9*s,0x2a2420),rod(.03,1.1,x,2.7*s,z,wood))}
   if(th.bridge)bridge(L,th.bridge);if(th.wall)townWall(scene,L,th.wall,F);if(th.houses)houses(L,F);if(th.yurts)yurts(L,F);if(th.camp)tents(L,th.camp,F);
   // 中軍: the great flag, drums and tents behind the line.
   if(id==='xiangji'){
@@ -309,14 +329,22 @@ export function createLand(war,id,{quality=1}={}){
   if(L.length){const mesh=new T.Mesh(mergeGeometries(L),solidMat());mesh.castShadow=mesh.receiveShadow=true;scene.add(mesh)}
   const red=[[-F.w-4,F.s-10,1.6],[F.w+4,F.s-10,1.6]],black=[[-F.w-4,F.n+8,1.6],[F.w+4,F.n+8,1.6]];if(id==='xiangji'){red.push([0,60,2.6]);black.push([0,-70,2.6])}
   if(!th.wall)for(let i=0;i<(low?14:34);i++)red.push([(hash(i,21)*2-1)*(F.w+6),F.s+2+hash(i,22)*30,1.1+hash(i,23)*.4]);
-  if(id!=='steppe')for(let i=0;i<(low?14:34);i++)black.push([(hash(i,31)*2-1)*(F.w+6),F.n-4-hash(i,32)*30,1.1+hash(i,33)*.4]);
+  if(!/steppe|shore/.test(id))for(let i=0;i<(low?14:34);i++)black.push([(hash(i,31)*2-1)*(F.w+6),F.n-4-hash(i,32)*30,1.1+hash(i,33)*.4]);
   const up=([x,z])=>height(x,z)>-.6&&height(x,z)<16;
-  banners(scene,red.filter(up),0xa3231a,'唐');banners(scene,black.filter(up),id==='steppe'?0x5a3a1c:0x20252e,id==='steppe'?'蕃':'燕');
+  banners(scene,red.filter(up),0xa3231a,'唐');banners(scene,black.filter(up),war.side==='tib'?0x5a3a1c:0x20252e,war.side==='tib'?'蕃':'燕');
   const dir=V(...th.sun),sun=lamp(scene,th.light,th.hemi,low);
   return {scene,theme:th,reserve:true,
     update(focus,camera){
       dome.position.copy(camera.position);
       sun.follow(focus,dir);for(const k of camps)k.set();
+    },
+    // The day turns to night and back: k from 0, this place's own sky, to 1, the other one's.
+    mood(to,k){
+      const o=themes[to],u=dome.material.uniforms,m=(a,b)=>a+(b-a)*k,c=(x,a,b)=>x.setHex(a).lerp(tint.setHex(b),k);
+      for(const [n,a,b] of [['low',th.sky[0],o.sky[0]],['high',th.sky[1],o.sky[1]],['glow',th.glow,o.glow]])u[n].value.set(m(a[0],b[0]),m(a[1],b[1]),m(a[2],b[2]));
+      u.stars.value=m(th.stars||0,o.stars||0);c(sun.light.color,th.light[0],o.light[0]);sun.light.intensity=m(th.light[1],o.light[1]*(o.stars&&!th.stars?.62:1));
+      c(sun.hemi.color,th.hemi[0],o.hemi[0]);c(sun.hemi.groundColor,th.hemi[1],o.hemi[1]);sun.hemi.intensity=m(th.hemi[2],o.hemi[2]*(o.stars&&!th.stars?.66:1));for(const p of peaks)o.stars&&!th.stars?p.color.setRGB(m(1,.13),m(1,.17),m(1,.28)):p.color.setRGB(m(1,1.5),m(1,1.3),m(1,1.2));c(scene.fog.color,th.haze,o.haze);
+      scene.environmentIntensity=m(th.stars?.25:.5,o.stars?.25:.5);
     },
     dispose(){scene.traverse(o=>{o.geometry?.dispose?.();for(const m of [].concat(o.material||[])){m.map?.dispose?.();m.dispose?.()}});sun.light.shadow.map?.dispose()}
   };
@@ -324,9 +352,9 @@ export function createLand(war,id,{quality=1}={}){
 export function lamp(scene,[color,power],hemi,low){
   const sun=new T.DirectionalLight(color,power);sun.castShadow=true;sun.shadow.mapSize.setScalar(low?1024:2048);
   const c=sun.shadow.camera;c.left=c.bottom=-25;c.right=c.top=25;c.near=10;c.far=110;sun.shadow.bias=-.0006;sun.shadow.normalBias=.035;
-  scene.add(sun,sun.target,new T.HemisphereLight(...hemi));
+  const sky=new T.HemisphereLight(...hemi);scene.add(sun,sun.target,sky);
   // Snap to shadow texels, or the edges crawl as she walks.
-  return {light:sun,follow(focus,dir){const s=50/sun.shadow.mapSize.x*4,x=Math.round(focus.x/s)*s,z=Math.round(focus.z/s)*s;sun.target.position.set(x,0,z);sun.position.set(x,0,z).addScaledVector(dir,60)}};
+  return {light:sun,hemi:sky,follow(focus,dir){const s=50/sun.shadow.mapSize.x*4,x=Math.round(focus.x/s)*s,z=Math.round(focus.z/s)*s;sun.target.position.set(x,0,z);sun.position.set(x,0,z).addScaledVector(dir,60)}};
 }
 // What polished plate reflects.
 export function reflections(renderer){

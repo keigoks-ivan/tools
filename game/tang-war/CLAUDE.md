@@ -1,6 +1,6 @@
 # 烽火大唐（/game/tang-war/）
 
-唐朝歷史版的「一個人打一支軍隊」。四位虛構女主角（沈照月、裴行川、燕飛紅、蘇青蘿）在安史之亂的 12 場真實戰役裡，幫真的唐朝將軍打仗。跟 `game/changan-demons/` 是兩個遊戲，但借它的街道、馬、聲音。
+唐朝歷史版的「一個人打一支軍隊」。四位虛構女主角（沈照月、裴行川、燕飛紅、蘇青蘿）在安史之亂的 18 場真實戰役裡，幫真的唐朝將軍打仗。跟 `game/changan-demons/` 是兩個遊戲，但借它的街道、馬、聲音。
 
 ## 規矩
 - 不用任何別家遊戲的名字、人物、圖、音樂。
@@ -12,10 +12,12 @@
 ## 檔案
 - `war.js` 戰場規則，純 JS，node 可直接跑。單位公尺；北是 −z；side 0 唐、1 敵。「狂」＝連擊 150 觸發 9 秒；大招滿兩格放大版。
 - `mission.js` 照 `parts` 一段一段跑一場戰役；`weight` 是全部戰役的長度與難度；每隔一陣子派一名校尉殺進來。
-- `battles.js` 12 場的資料、故事、目標；`rush()` 是每場的大軍壓境。另有四種段落（12-17 加長時做的）：`waves()` 四波人、`hold()` 撐住幾秒等援軍（時間到 `m.cavalry()` 騎兵從背後衝過去）、`heads()` 斬幾個小將、`charge()` 騎馬來回衝。最後的敵將有 `up:'台詞'` 就會在半血時發狠一次（`war.js` 的 `onRise`）。`titles` 可改某人在那一場的官名。
+- `battles.js` 18 場的資料、故事、目標（`n` 照陣列順序自動編號，插新關只要放對位置）。
+- `plays.js` 各種段落產生器；`rush()` 是每場的大軍壓境。另有四種段落（12-17 加長時做的）：`waves()` 四波人、`hold()` 撐住幾秒等援軍（時間到 `m.cavalry()` 騎兵從背後衝過去）、`heads()` 斬幾個小將、`charge()` 騎馬來回衝。最後的敵將有 `up:'台詞'` 就會在半血時發狠一次（`war.js` 的 `onRise`）。`titles` 可改某人在那一場的官名。
 - 按鍵（12-17 持有人說招式跟不上手）：`war.js` 的 `press()`／`take()` 把每一下都排隊，`h.quick` 是出招速度，排越多越快。按重擊時，前面還沒打出來的輕擊直接算進段數（砍砍砍重＝第 3 式馬上出來）。閃避、大招隨時可以打斷出招。按住不放是慢慢連打。
-- `arts.js` 招式。`cast.js` 人物。`save.js` 存檔、戰功、成長。`atlas.js` 大地圖。
-- `land.js` 自己畫的 8 張場地（`themes` 一張一行）；`places.js` 選場地，並借長安、洛陽、太原、涼州的街道（牆變成 `war.walls`）。`props.js` 囚車、火船、落石等。
+- `plays.js` 另有八種不是單純打架的段落（12-17 夜，持有人要「多幾關、變化更多」）：`sneak` 摸哨兵（`u.watch` 光錐，被看到就吹號來一波、不算輸）、`ambush` 路邊埋伏（`u.march`）、`drumming` 輪流打鼓、`guess` 猜真將軍、`pursue` 騎馬追人（`o.route`）、`grab` 抓人放馬背（`o.held`）、`lead`／`herd` 帶馬與趕馬（`w.flock`）、`beacons` 點火嚇人、`asleep` 夜襲。都沒有加按鍵。段落寫 `sky:'night'|'dawn'|'day'` 會慢慢變天色（`land.js` 的 `mood`）。機器人用 `s.tip` 知道該去哪裡，玩家看不到。
+- `arts.js` 招式。`cast.js` 人物，`like` 可借別人的 3D 身體。`save.js` 存檔、戰功、成長。`atlas.js` 大地圖。
+- `land.js` 自己畫的 14 張場地（`themes` 一張一行）；`places.js` 選場地，並借長安、洛陽、太原、涼州的街道（牆變成 `war.walls`）。`props.js` 囚車、火船、落石等。
 - `heroine.js` 四位女主角的模型；`generals.js` 將軍；`troops.js` 小兵；`forge.js`、`wardrobe.js` 盔甲與衣服；`motion.js`、`rig.js` 動作；`stride.js` 出招時讓腳踩地、跨步（動作檔是原地揮刀，沒有它會像在滑）；`effects.js` 刀光。
 - `sculpt.js` 新的 3D 身體（`men/<代號>.glb`，`sculpted` 有列的才用，沒列的退回 `wardrobe.js`／`heroine.js` 舊身體）；`cape.js` 會飄的披風；`spear.js` 長槍動作，用程式寫的（先定槍的路線，再算身體）。`art/faces/` 頭像。
 - 自由模式：`arts.js` 的 `lords` 是可選的唐將，招式借同兵器的人（`kit`），李光弼用長槍自己一套。不寫進故事紀錄。選的人本來就在場時，`mission.js` 的 `begin` 換一位女主角站他的位子。加新唐將：`arts`、`lords`、`cast` 的 `pitch`／`tint`／`weaponName`。
@@ -32,6 +34,6 @@
 - `type/` 毛筆字型只含用到的字，缺的字會用系統楷體。
 
 ## 測試
-- `node --test war.test.mjs`：規則，加上 12 場都打得贏、站著不動會輸、倒下後接著打。
+- `node --test war.test.mjs`：規則，加上 18 場都打得贏、站著不動會輸、倒下後接著打。
 - `node survey.mjs 6 [戰役代號]`：機器人用三種玩法各打 6 次。改數值後要跑。基準（普通）：大多會贏，十場約輸一場以下（12-17 量的；難的模式約輸一成）；機器人一場 5～9 分鐘（12-17 加長後）。
 - 街道場地有牆，node 測不到。改場地或目標位置後，要在網頁用 `bot.js` 打一遍：`window.__manual=1` 停自動迴圈，`window.__blind=1` 不畫圖，`game.enter(代號,主角)` 開場，`game.frame(1/60, 輸入)` 走一格。

@@ -15,6 +15,7 @@ const spears=new Set(['shuo']);
 export function begin(w,battle,{from=0,taken=[],mates=[]}={}){
   const h=w.hero,s={step,captured,retreated,fallen,goal:'',detail:'',mark:null,bar:null,phase:'',index:-1,clock:0,taken:[...taken],lost:null,battle};
   w.script=s;w.tier=(battle.tier||1)*weight.blow;w.tough=weight.men;
+  if(battle.tents&&!w.solids.length)w.solids=battle.tents.map(([x,z,r])=>({x,z,r}));
   w.lanes=(battle.lanes||[-26,0,26]).map(x=>({x,front:battle.start?.z-14||20,hold:false}));
   Object.assign(h,battle.start||{});
   const lord=cast[h.id].hero?null:h.id,[first,second=first]=battle.heroes,me=lord?first:h.id,twin=lord&&(called(battle.setup,lord)||called(battle.parts,lord));
@@ -69,6 +70,8 @@ export function begin(w,battle,{from=0,taken=[],mates=[]}={}){
       if(captain)m.lead(captain,min(F.w-3,max(-F.w+3,h.x+w.r(-9,9))),min(F.s-3,max(F.n+4,h.z+(from==='behind'?21:-21))),{hp:330*(battle.tier||1),hunt:true,minor:true});
       return list;
     },
+    // A great drum: those close by lose their nerve and run.
+    boom(g,r){w.emit('drum',{x:g.x,z:g.z,r});let n=0;for(const u of w.units)if(u.alive&&u.side===YAN&&!u.captain&&hypot(u.x-g.x,u.z-g.z)<r){u.leave=w.time+w.r(.4);u.hunting=u.claimed=false;u.chase=false;u.fade=1.7;n++}w.morale=min(100,w.morale+2);return n},
     tooFew:()=>m.total-m.gone<m.need,
     near:(list)=>{let b=null,bd=1e9;for(const o of list){const d=hypot(o.x-h.x,o.z-h.z);if(d<bd){bd=d;b=o}}return b},
     dist:o=>hypot(o.x-h.x,o.z-h.z),
@@ -82,8 +85,11 @@ export function begin(w,battle,{from=0,taken=[],mates=[]}={}){
   const parts=battle.parts;
 
   function enter(i,resumed=false){
-    s.index=i;s.clock=0;s.raid=w.r(9,15);s.foes=[];s.bar=null;s.mark=null;s.lost=null;
-    const p=parts[i];s.phase=p.id;s.part=p;s.ko0=w.stats.ko;s.left=p.kills||1;
+    s.index=i;s.clock=0;s.raid=w.r(9,15);s.foes=[];s.bar=null;s.mark=null;s.tip=null;s.alarm=null;s.lost=null;w.hush=false;w.flock=null;
+    const p=parts[i];s.phase=p.id;
+    // The light of the day: the last sky asked for still hangs there.
+    const sky=parts.slice(0,i+1).findLast(q=>q.sky)?.sky||'';if(sky!==s.sky){s.sky=sky;w.emit('sky',{to:sky,fast:resumed||!i})}
+    s.part=p;s.ko0=w.stats.ko;s.left=p.kills||1;
     if(p.front!==undefined)m.front(p.front);
     if(resumed){if(p.at)Object.assign(h,p.at);w.lanes.forEach(L=>{if(L.goal!==undefined)L.front=L.goal});for(const o of m.mates){o.x=h.x+o.follow.x;o.z=h.z+3}}
     s.goal=words(p.goal);s.detail=typeof p.detail==='string'?p.detail:'';

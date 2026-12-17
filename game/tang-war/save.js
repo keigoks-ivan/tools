@@ -18,11 +18,14 @@ export function read(store){
 }
 export const write=(store,s)=>store.set('save',JSON.stringify(s));
 // Battles open one after another.
-export const open=(s,i)=>i===0||!!s.won[battles[i-1].id];
+// A battle put in later never shuts one that was already reached.
+export const open=(s,i)=>i===0||battles.slice(i-1).some(b=>s.won[b.id]);
 export const next=s=>battles.find(b=>!s.won[b.id])||null;
 export const merit=s=>Object.values(s.won).reduce((n,w)=>n+w.mark,0)-Object.values(s.gifts).reduce((a,b)=>a+b,0);
+// How far along the road this battle is, 0 to 11, however many battles there are.
+export const step=b=>(b.n-1)/(battles.length-1)*11;
 // The whole company grows with every battle of the story; gifts come on top.
-export const boost=(s,b)=>({hp:(1+.05*(b.n-1))*(1+.05*s.gifts.body),power:(1+.045*(b.n-1))*(1+.05*s.gifts.blade),gauge:Math.min(100,60+s.gifts.heart*7)});
+export const boost=(s,b)=>({hp:(1+.05*step(b))*(1+.05*s.gifts.body),power:(1+.045*step(b))*(1+.05*s.gifts.blade),gauge:Math.min(100,60+s.gifts.heart*7)});
 // 自由模式 has no story behind it: the fighter starts fresh, gifts do not count.
-export const freeBoost=b=>({hp:1,power:1+.03*(b.n-1),gauge:60});
+export const freeBoost=b=>({hp:1,power:1+.03*step(b),gauge:60});
 export const grade=(war,won)=>!won?0:war.stats.damage<war.hero.max*1.6?3:war.stats.damage<war.hero.max*4?2:1;

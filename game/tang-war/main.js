@@ -74,7 +74,7 @@ function shoot(){
 // Everybody a battle calls on, read off its own script, so their bodies are there before they are.
 // Are there townspeople in this battle?
 const crowd=x=>typeof x==='function'?/\.(folk|convoy)\(/.test(String(x)):!!x&&typeof x==='object'&&Object.values(x).some(crowd);
-const calls=(x,seen=new Set())=>{if(typeof x==='function'||typeof x==='string'){for(const m of String(x).matchAll(/[a-z]+\d?/g))if(sculpted[m[0]])seen.add(m[0])}else if(x&&typeof x==='object')for(const k in x)calls(x[k],seen);return seen};
+const calls=(x,seen=new Set())=>{if(typeof x==='function'||typeof x==='string'){for(const m of String(x).matchAll(/[a-z]+\d?/g)){const b=cast[m[0]]?.like||m[0];if(sculpted[b])seen.add(b)}}else if(x&&typeof x==='object')for(const k in x)calls(x[k],seen);return seen};
 // Faces in the panels are cut from the same drawings the bodies were made from.
 const drawn='yancap nan yao zanmo guo li bi pugu wang xun bai cheng nanj lei cuig malin luo cui tian anshou lirg sun shi hong chuan qi yue yehu menwu gai linghu cai zhang yang mazh antq zhou xud chaoyi longx'.split(' ');
 async function faces(){await Promise.all(drawn.map(async id=>{const i=new Image();i.src='art/faces/'+id+'.webp';await i.decode();portraits[id]=i.src}))}
@@ -85,7 +85,9 @@ let saved=null;
 let free=false;// 自由模式: any battle, any fighter, nothing written in the story's record
 function keep(){const s=war.script;if(s.index<1||!s.battle)return saved=null;
   saved={id:battle.id,hero:war.hero.id,hard:war.hard,from:s.index,taken:[...s.taken],stats:{...war.stats},power:war.hero.power,real:war.real};if(!free){save.mid=saved;keepSave()}}
-let loadingWar=0;
+let loadingWar=0,sky={to:'',k:0,want:0};
+// The words a battle uses for the hour, and whose sky that is.
+const hours={night:'night',dawn:'dawn'};
 async function newWar(id,heroId,again){
   const ticket=++loadingWar;clearField();battle=byId[id];saved=again||null;
   await Promise.all([prepare([heroId,...calls(battle)]),troops.ready(battle.side,crowd(battle.parts))]);if(ticket!==loadingWar)return false;
@@ -94,9 +96,10 @@ async function newWar(id,heroId,again){
   const w=new War({hero:heroId,hard:again?again.hard:save.hard,crowd:small?120:210,field:b.field,boost:{...B,power:B.power*E.power,edge:E.level},random});
   if(again){Object.assign(w.stats,again.stats);w.hero.power=again.power;w.real=again.real;w.hero.gauge=100}
   // The place first: its walls decide where men may stand.
-  if(placeId!==b.place||place?.camps){scene.remove(stage);place?.dispose();const probe={field:b.field,solids:[],bases:(b.camps||[]).map(c=>({...c,r:c.r||9,flag:1})),walls:null};
+  if(placeId!==b.place||place?.camps){scene.remove(stage);place?.dispose();const probe={field:b.field,solids:[],side:b.side,tents:b.tents,bases:(b.camps||[]).map(c=>({...c,r:c.r||9,flag:1})),walls:null};
     const p=await createPlace(b.place,probe,renderer,{quality,small});if(ticket!==loadingWar)return false;place=p;place.probe=probe;placeId=b.place;place.camps=probe.bases.length>0;
     scene=place.scene;view.scene=scene;scene.environment??=shine;if(place.reserve)scene.environmentIntensity=place.theme.stars?.25:.5;scene.add(stage)}
+  sky={to:'',k:0,want:0};place.mood?.('night',0);
   w.solids=place.probe.solids;w.walls=place.probe.walls;war=w;
   begin(w,b,{from:again?.from||0,taken:again?.taken,mates:b.heroes});
   place.probe.bases.forEach((c,i)=>Object.defineProperty(c,'flag',{configurable:true,get:()=>war.bases[i]?.flag??1,set(){}}));
@@ -108,7 +111,7 @@ async function newWar(id,heroId,again){
 }
 function reserves(b){
   const F=b.field,k=small?.5:1,L=[];if(F.clip||b.place==='canyon')return L;
-  for(const x of [-.72,-.26,.26,.72].map(v=>v*F.w)){if(!place.theme.wall)L.push({side:0,x,z:F.s+10,cols:Math.round(11*k)+1,rows:small?2:4,kind:Math.abs(x)<20?'blade':'spear'});L.push({side:1,x,z:F.n-16,cols:Math.round(12*k)+1,rows:small?2:4})}
+  for(const x of [-.72,-.26,.26,.72].map(v=>v*F.w)){if(!place.theme.wall)L.push({side:0,x,z:F.s+10,cols:Math.round(11*k)+1,rows:small?2:4,kind:Math.abs(x)<20?'blade':'spear'});if(place.theme.river!=='north')L.push({side:1,x,z:F.n-16,cols:Math.round(12*k)+1,rows:small?2:4})}
   return L;
 }
 
@@ -179,7 +182,8 @@ function showOfficers(dt){
     if(o.gone){if(a){a.dispose();actors.delete(o.id)}continue}
     if(!a){actors.set(o.id,a=person(o.who));a.play(o.style.idle,{loop:true})}
     const S=o.style;let action='act';
-    if(o.mounted&&(o.state==='run'||o.state==='flee')){action='run';a.play('idle',{loop:true,fade:.15})}
+    if(o.held)a.play('death',{key:'held',rate:3,fade:.08});
+    else if(o.mounted&&(o.state==='run'||o.state==='flee')){action='run';a.play('idle',{loop:true,fade:.15})}
     else switch(o.state){
       case 'idle':action='idle';a.play(S.idle,{loop:true,fade:.18});break;
       case 'run':action='run';a.play(S.run,{loop:true,fade:.14});break;
@@ -190,7 +194,7 @@ function showOfficers(dt){
       case 'fallen':a.play('death',{key:'fallen',rate:.9,fade:.06});break;
       case 'flee':action='run';a.play(S.run,{loop:true});
     }
-    a.update(o,dt,{action,yaw:o.yaw,mounted:!!o.mounted&&(o.state==='run'||o.state==='flee')});
+    a.update(o,dt,{action,yaw:o.yaw,height:o.held?o.y:0,mounted:!!o.mounted&&(o.state==='run'||o.state==='flee')});
     if(o.risen&&o.alive&&dt&&random()<.6)fx.aura(o.x,.1,o.z,[1,.22,.1]);
     const hot=o.state==='attack'&&o.t<o.move.dur*.75;
     a.hands.forEach((_,i)=>{a.blade(i,vb,vt);const t=fx.trail(o.id+'-'+i);t.material.uniforms.color.value.set(!o.side?0xffc070:o.state==='attack'&&o.move.hard?0xff4a30:0xb9c8e6);t.material.uniforms.power.value=.8;t.push(vb,vt,dt||.0001,hot);
@@ -286,6 +290,15 @@ function hear(events){
     case 'roll':audio.play('stone',{gain:.6*pan(e.x*.6,e.z)});break;
     case 'peace':hud.hint('刀先收起來。慢慢走');break;
     case 'arrived':fx.heal(e.u.x,e.u.z);if(random()<.4)audio.play('bell',{gain:.35});break;
+    case 'sky':if(place.mood){const to=hours[e.to];if(to)sky.to=to;sky.want=to?1:0;if(e.fast){sky.k=sky.want;place.mood(sky.to||'night',sky.k)}else if(!to||to==='dawn')hud.feed('天亮了');else hud.feed('天黑了')}break;
+    case 'drum':fx.quake(e.x,e.z,e.r*.6,{color:[1,.7,.25]});fx.dust(e.x,e.z,10,{speed:7,size:.8,grow:3});audio.play('taiko',{gain:1});audio.play('taiko',{gain:1,rate:.7,delay:.04});audio.play('boom',{gain:.7});shake(.5);break;
+    case 'lit':fx.pillar(e.x,e.z,{r:1.3,tall:8,life:.8,color:[1,.45,.12]});for(let i=0;i<14;i++)fx.ember(e.x+random()-.5,1+random()*2,e.z+random()-.5);audio.play('boom',{gain:.4,rate:1.5});hud.feed('點著了');break;
+    case 'doused':fx.smoke(e.x,1,e.z);fx.smoke(e.x,2,e.z);hud.feed('一堆火被滅掉了','foe');break;
+    case 'neigh':audio.play('neigh',{gain:.8*(.6+random()*.4),rate:.9+random()*.25});break;
+    case 'alarm':hud.art('被看到了！');audio.play('gong',{gain:.9,rate:1.4});shake(.3);break;
+    case 'sprung':if(e.struck)hud.banner('埋伏！','他們嚇呆了，快打！','big',2);audio.play('charge',{gain:1});audio.play('roar',{gain:.8});shake(.5);break;
+    case 'grab':hud.art('抓到了！');audio.play('cheer',{gain:1});audio.play('gong',{gain:.8});audio.play('neigh',{gain:.8});fx.burst(e.x,e.z,[1,.85,.3]);shake(.5);break;
+    case 'glint':fx.flash(e.x,2,e.z,1.1,[1,.9,.5],.3);fx.aura(e.x,1.4,e.z,[1,.85,.3]);break;
     case 'storm':hud.banner('大風來了','天黑了','foe',2.6);audio.play('boom',{gain:.8,rate:.6});break;
     case 'pit':props.pit(e);fx.dust(e.x,e.z,40,{r:9,speed:8,size:1.6,grow:6,life:2.4,alpha:.5});audio.play('stone',{gain:1,rate:.6});audio.play('boom',{gain:1,rate:.7});shake(1);break;
     case 'rally':hud.banner(e.text,'','',2.6);audio.play('horn',{gain:.9});audio.play('charge',{gain:.9,delay:.3});break;
@@ -366,10 +379,12 @@ function film(dt,real){
 // ---- ambient ----------------------------------------------------------
 let ambientT=0;
 function ambient(real){
-  ambientT+=real;const f=war.hero,n=small?.4:1,air=place.theme.air,wind=war.wind;
+  ambientT+=real;if(sky.k!==sky.want&&place.mood){sky.k+=Math.sign(sky.want-sky.k)*min(Math.abs(sky.want-sky.k),real/5);place.mood(sky.to||'night',sky.k)}
+  const f=war.hero,n=small?.4:1,air=place.theme.air,wind=war.wind;
   if(air==='leaf'&&random()<real*14*n)fx.leaf(f.x-18+random()*30,4+random()*6,f.z-16+random()*28);
   if((air==='leaf'||air==='ember')&&random()<real*(air==='ember'?16:9)*n)fx.ember(f.x-14+random()*28,.5+random()*3,f.z-14+random()*28);
   if(random()<real*(air==='dust'||air==='sand'?7:1.5)*n)fx.dust(f.x-16+random()*32,f.z-18+random()*30,1,{life:3,size:1,grow:5,alpha:.13});
+  if(air==='snow')for(let i=0;i<(small?1:3);i++)if(random()<real*60)fx.flake(f.x-18+random()*34,3+random()*7,f.z-18+random()*32);
   if(wind||air==='sand'){const k=wind?1:.25;if(random()<real*60*n*k)fx.dust(f.x-Math.sign(wind?.x||1)*14+random()*10,f.z-16+random()*30,2,{life:1.6,size:1.6,grow:7,alpha:wind?.34:.16,speed:wind?9:4,up:2})}
   if(scene.fog&&place.reserve){const G=scene.fog,want=wind?.34:1;place.fog??=[G.near,G.far];G.near+=(place.fog[0]*want-G.near)*min(1,real*.8);G.far+=(place.fog[1]*want-G.far)*min(1,real*.8)}
   if(place.reserve&&random()<real*2.2)for(const s of [-1,1])fx.smoke(s*(war.field.w-5)+random(),1,war.field.n+12+random());

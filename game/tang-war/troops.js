@@ -128,18 +128,20 @@ export function createTroops(scene,rig,horseMaterial,{size=260,quality=1}={}){
     here[team]=true;
   }
   ranks.tangfolk=[new Rank(scene,soldier('folk','tang',quality,.8),texture,12,true),new Rank(scene,soldier('folk','tang',.5,.6),texture,60,true),new Rank(scene,soldier('folk','tang',.4,.42),texture,60,false)];
-  const horses=new Rank(scene,ride.geometry,ride.horse,120,true);
+  const horses=new Rank(scene,ride.geometry,ride.horse,170,true);
   // Formations that stand beyond the edge of the fighting.
   const frustum=new T.Frustum(),vp=new T.Matrix4(),ball=new T.Sphere(new T.Vector3(),1.6);
   const m=new T.Matrix4(),q=new T.Quaternion(),e=new T.Euler(0,0,0,'YXZ'),p=new T.Vector3(),s=new T.Vector3(),o=new T.Vector3(),c=new T.Color(),f=[0,0,0];
   const coat=[new T.Color(0x8a5a3a),new T.Color(0x4b342a),new T.Color(0x9c8f80)];
   function pose(u,war){
-    const k=u.kind,M=k==='rider'?ride.moves:moves;
+    const k=u.kind,M=k==='rider'||k==='horse'?ride.moves:moves;
+    if(k==='horse')return u.state==='run'?frameAt(M.run,u.t*max(.5,(u.gait||9)/8.8),f):frameAt(M.idle,u.t,f);
     if(k==='rider'&&u.state!=='air'&&u.state!=='down'){
       if(u.state==='drill')return frameAt(M.run,u.drillT*1.15+u.seed,f);
       if(u.state==='attack')return frameAt(M.attack,u.t,f);
       return u.state==='run'?frameAt(M.run,u.t*max(.6,(u.gait||9)/8.8),f):frameAt(M.idle,u.t,f);
     }
+    if(u.asleep&&u.state==='stand')return frameAt(moves.fall,moves.fall.duration,f);
     switch(u.state){
       case 'drill':{
         const t=u.drillT-.55,b=Math.floor(t/.54);
@@ -168,6 +170,7 @@ export function createTroops(scene,rig,horseMaterial,{size=260,quality=1}={}){
     if(fly){o.set(0,-1,0).applyQuaternion(q);p.add(o);p.y+=1}
     s.setScalar(u.size*1.04);m.compose(p,q,s);
     pose(u,war);
+    if(u.kind==='horse')return void horses.push(m,f,0,coat[u.id%3]);
     const set=u.kind==='folk'&&ranks.folkman?ranks[u.id%2?'folkman':'folkwoman']:ranks[team+(u.kind==='rider'&&(fly||u.state==='down')?'spear':u.kind)];if(!set)return;
     c.copy(u.kind==='folk'?plainCloth[u.id%plainCloth.length]:colours[team]);
     const shade=.85+.3*((u.seed*7.3)%1);c.multiplyScalar(shade);

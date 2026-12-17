@@ -4,7 +4,7 @@ import { War, TANG, YAN } from './war.js';
 import { begin } from './mission.js';
 import { battles } from './battles.js';
 import { arts, lords, four } from './arts.js';
-import { freeBoost, read } from './save.js';
+import { freeBoost, read, step } from './save.js';
 import { weapon } from './smith.js';
 import { cast } from './cast.js';
 import { musou } from './musou.js';
@@ -13,8 +13,8 @@ export { pilot };
 
 export const dice=seed=>()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 const run=(w,seconds,input=()=>({}))=>{for(let i=0;i<seconds*60;i++)w.step(1/60,input(i))};
-export const growth=n=>({hp:1+.05*(n-1),power:1+.045*(n-1)});
-export const open=(b,{hero='yue',seed=1,hard=false,from=0,taken=[],crowd=150,boost=growth(b.n)}={})=>{
+export const growth=b=>({hp:1+.05*step(b),power:1+.045*step(b)});
+export const open=(b,{hero='yue',seed=1,hard=false,from=0,taken=[],crowd=150,boost=growth(b)}={})=>{
   const random=dice(seed),w=new War({hero,crowd,random,hard,field:b.field,boost});begin(w,b,{from,taken,mates:b.heroes});return [w,random];
 };
 test('each light-then-heavy chain gives its own charge',()=>{
