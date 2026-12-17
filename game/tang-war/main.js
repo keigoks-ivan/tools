@@ -213,13 +213,16 @@ const tunes=()=>war.script.phase==='walk'?'roam':war.script.index===battle.parts
 function hear(events){
   let ko=0,captain=false;
   for(const e of events)switch(e.type){
-    case 'swing':if(war.hero.art.far)audio.play('bow',{gain:e.heavy?.9:.6,rate:e.heavy?.85:1});else audio.play(e.heavy?'swing_heavy':'swing_light',{gain:e.heavy?.8:.55,rate:war.hero.id==='chuan'?.86:1.05});break;
+    case 'swing':if(war.hero.art.far)audio.play('bow',{gain:e.heavy?1:.8,rate:e.heavy?.8:.95+random()*.1});else audio.play(e.heavy?'swing_heavy':'swing_light',{gain:e.heavy?.8:.55,rate:war.hero.id==='chuan'?.86:1.05});break;
     case 'hit':{
       const n=e.n;audio.play(e.heavy?'chop':'cut',{gain:min(1,.6+n*.05)});audio.play('thump',{gain:min(1,.5+n*.06),rate:e.heavy?.8:1});
       if(n>3)audio.play('cut',{gain:.6,delay:.03,rate:.92});if(n>6)audio.play('thump',{gain:.8,delay:.05,rate:.9});if(e.heavy&&n>2)audio.play('boom',{gain:min(.95,.35+n*.05)});
       if(e.kills>4)audio.play('taiko',{gain:min(1,.5+e.kills*.05),delay:.02});
       shake(e.heavy?.22+min(.35,n*.02):.07+min(.12,n*.012));
-      const y=1.1;for(let i=0;i<min(5,n);i++){const a=random()*6.28,r=random()*1.4;fx.sparks(e.x+sin(a)*r,y+random()*.5,e.z+cos(a)*r,e.heavy?9:5,{speed:e.heavy?10:7});fx.flash(e.x+sin(a)*r,y+random()*.5,e.z+cos(a)*r,e.heavy?1.5:.95)}
+      const y=1.1;
+      // Arrows bite where the men stand, not at the bow.
+      if(e.at)for(const [x,z] of e.at){fx.sparks(x,y+random()*.4,z,e.heavy?9:6,{speed:e.heavy?10:8});fx.flash(x,y+random()*.4,z,e.heavy?1.7:1.15,[.75,1,.7])}
+      else for(let i=0;i<min(5,n);i++){const a=random()*6.28,r=random()*1.4;fx.sparks(e.x+sin(a)*r,y+random()*.5,e.z+cos(a)*r,e.heavy?9:5,{speed:e.heavy?10:7});fx.flash(e.x+sin(a)*r,y+random()*.5,e.z+cos(a)*r,e.heavy?1.5:.95)}
       break;
     }
     case 'ko':ko++;captain||=e.captain;if(random()<.5)fx.blood(e.x,1,e.z,4);break;
@@ -245,6 +248,8 @@ function hear(events){
     case 'nogauge':audio.play('wood',{gain:.4});break;
     case 'special':
       hud.banner(e.name,e.line,'art',1.3);audio.play('gong',{gain:.8});audio.play('taiko',{gain:1});audio.play('charge',{gain:.8,delay:.25});fx.burst(e.x,e.z,musou[e.kind].glow);shake(.4);break;
+    case 'pop':fx.quake(e.x,e.z,e.r,{heavy:false,color:glowing()||[.5,1,.55]});fx.pillar(e.x,e.z,{r:1,tall:4.5,life:.35,color:glowing()||[.5,1,.55]});fx.dust(e.x,e.z,6,{speed:5,size:.6,grow:2.4});fx.sparks(e.x,.8,e.z,10,{speed:10});audio.play('boom',{gain:.6*pan(e.x,e.z),rate:1.25});shake(.22*pan(e.x,e.z));break;
+    case 'sweep':fx.quake(e.x,e.z,e.r*.75,{heavy:false,color:glowing()||[.5,1,.55]});audio.play('swing_heavy',{gain:.5,rate:1.2});break;
     case 'flare':fx.pillar(e.x,e.z,{r:1.5,tall:4.5,life:.45,color:[1,.45,.12]});for(let i=0;i<10;i++)fx.ember(e.x+random()*3-1.5,.4+random(),e.z+random()*3-1.5);audio.play('charge',{gain:.45,rate:1.3});break;
     case 'riders':audio.play('charge',{gain:.9});audio.play(e.foot?'cheer':'horn',{gain:.6});break;
     case 'mend':fx.heal(e.x,e.z);if(e.quiet)break;hud.art('回血');audio.play('bell',{gain:.6});break;
@@ -425,7 +430,7 @@ function result(){
   setMode('result');if(!won)tune('defeat');
 }
 function pause(){if(mode==='play'&&!war.over){setMode('paused');audio.setPaused(true);const A=arts[war.hero.id];
-  $('moves').innerHTML=A.charge.map((c,i)=>`<tr><td>${'砍'.repeat(i)}${i?'→':''}重</td><td>${c.name}</td><td>${c.say||(A.far?['射穿一排人','把人射上天','連射三箭','轉圈射，把人捲進來','地裂，往前一條線','一次射滿全場']:['劈開身邊的人','把人挑上天','往前衝，一路砍','轉圈，把人吸過來','地裂，往前一條線','最大的一圈'])[i]}</td></tr>`).join('')+`<tr><td>大招</td><td>${A.special.name}</td><td>${A.special.say}。金條滿一格就能用</td></tr><tr><td>${small?'按住':'按住 E'}</td><td>擋</td><td>前面打來的都擋住。剛好擋到，把人彈開</td></tr>`;
+  $('moves').innerHTML=A.charge.map((c,i)=>`<tr><td>${'砍'.repeat(i)}${i?'→':''}重</td><td>${c.name}</td><td>${c.say||(A.far?['射穿一排人，落地炸開','把人射上天','連射三箭，最後炸開','轉圈射，把人捲進來','地裂，往前一條線','射滿全場，到處炸開']:['劈開身邊的人','把人挑上天','往前衝，一路砍','轉圈，把人吸過來','地裂，往前一條線','最大的一圈'])[i]}</td></tr>`).join('')+`<tr><td>大招</td><td>${A.special.name}</td><td>${A.special.say}。金條滿一格就能用</td></tr><tr><td>${small?'按住':'按住 E'}</td><td>擋</td><td>前面打來的都擋住。剛好擋到，把人彈開</td></tr>`;
   $('credits').innerHTML='音樂：'+[...new Map(Object.values({...songs,a:'title',b:'throne',c:'victory',d:'defeat',e:'roam'}).map(k=>score[k]).filter(t=>t?.work).map(t=>[t.work,t])).values()].map(t=>`<a href="${t.page}" target="_blank" rel="noopener">${t.work}</a>（${t.by}，${t.licence}，有剪輯）`).join('、')+'。音效：CC0 錄音。字型：Yuji Boku（OFL）。';
   $('mute').textContent=audio.state().muted?'開聲音':'關聲音';$('volmusic').value=audio.state().music*100;$('volsfx').value=audio.state().sfx*100}
   else if(mode==='paused'){setMode('play');audio.setPaused(false);input.reset()}}

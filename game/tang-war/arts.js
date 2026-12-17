@@ -69,20 +69,20 @@ export const arts={
   luo:{
     speed:7.2,power:1.08,hp:290,guard:.72,idle:'jadeIdle',run:'jadeRun',air:'plunge',far:true,
     chain:[
-      m('jadeShot',.44,[.19],.29,12,.42,13,{volley:1,far:true,step:0}),
-      m('jadeShot',.42,[.18],.28,12,.42,13,{volley:1,far:true,step:0}),
-      m('jadeDouble',.62,[.18,.40],.48,12,.50,11,{volley:2,far:true,step:0}),
-      m('jadeFan',.56,[.28],.42,11,1.15,16,{volley:5,far:true,step:0,push:6}),
-      m('jadeDouble',.60,[.17,.39],.47,12,.55,12,{volley:3,far:true,step:0}),
-      m('jadeSpread',.78,[.40],.66,11,1.7,32,{volley:9,far:true,push:10,up:7,heavy:true,step:0})
+      m('jadeShot',.44,[.19],.29,12,.62,15,{volley:2,far:true,step:0}),
+      m('jadeShot',.42,[.18],.28,12,.62,15,{volley:2,far:true,step:0}),
+      m('jadeDouble',.62,[.18,.40],.48,12,.70,13,{volley:3,far:true,step:0}),
+      m('jadeFan',.56,[.28],.42,11,1.35,19,{volley:7,far:true,step:0,push:7}),
+      m('jadeDouble',.60,[.17,.39],.47,12,.75,14,{volley:4,far:true,step:0}),
+      m('jadeSpread',.78,[.40],.66,11,1.9,36,{blast:2.8,blasts:3,volley:11,far:true,push:10,up:7,heavy:true,step:0})
     ],
     charge:[
-      m('jadePierce',.82,[.46],.64,16,.30,40,{name:'穿雲',volley:1,far:true,push:9,up:4,heavy:true,step:0}),
-      m('jadeSpread',.62,[.31],.48,9,1.5,24,{name:'挑天',volley:5,far:true,push:2.4,up:11,heavy:true,step:0}),
-      m('jadeBurst',.86,[.19,.42,.64],.74,13,.5,19,{name:'連珠',volley:3,far:true,push:6,up:3.5,heavy:true,step:0}),
-      m('jadeFan',.95,[.2,.42,.62,.8],.84,8,full,15,{name:'迴風',volley:8,far:true,push:2,up:2.4,heavy:true,pull:true,loopSpin:true,step:0,last:{push:11,up:7}}),
-      m('jadePierce',.92,[.52],.76,14,.6,44,{name:'裂地',volley:3,far:true,push:10,up:9,heavy:true,quake:4.5,rift:14,step:0}),
-      m('jadeSpread',.98,[.5],.84,12,full,48,{name:'漫天',volley:16,far:true,push:12,up:10,heavy:true,slow:.32,step:0})
+      m('jadePierce',.82,[.46],.64,17,.40,46,{name:'穿雲',blast:3.6,volley:1,far:true,push:9,up:4,heavy:true,step:0}),
+      m('jadeSpread',.62,[.31],.48,9,1.7,28,{name:'挑天',volley:7,far:true,push:2.4,up:11,heavy:true,step:0}),
+      m('jadeBurst',.86,[.19,.42,.64],.74,13,.7,21,{name:'連珠',blast:3.2,volley:3,far:true,push:6,up:3.5,heavy:true,step:0}),
+      m('jadeFan',.95,[.2,.42,.62,.8],.84,8,full,16,{name:'迴風',volley:8,far:true,push:2,up:2.4,heavy:true,pull:true,loopSpin:true,step:0,last:{push:11,up:7}}),
+      m('jadePierce',.92,[.52],.76,14,.7,50,{name:'裂地',volley:3,far:true,push:10,up:9,heavy:true,quake:4.5,rift:14,step:0}),
+      m('jadeSpread',.98,[.5],.84,12,full,52,{name:'漫天',blast:3.4,blasts:6,volley:16,far:true,push:12,up:10,heavy:true,slow:.32,step:0})
     ],
     special:{name:'滿城箭雨',kind:'rain',line:'城上的人，一起放箭！',say:'箭從天上掉下來，滿地都是'}
   }
@@ -162,8 +162,8 @@ Object.assign(arts,{
     charge:swap('yue',{2:m('slash2',.76,[.10,.22,.34,.46,.58],.66,3.4,wide,15,{...big,name:'奪門',say:'往前衝很遠，擋路的全撞開',push:9,up:5,dash:[.02,.62,21]})}),
     special:{name:'一擁而入',kind:'swarm',line:'城門開了，衝進去！',say:'一群兄弟從你身邊衝出去'}}),
   // 南霽雲: one arrow, one eye.
-  nanj:like('luo',{speed:7.0,power:1.08,hp:310,chain:[arts.luo.chain[2],arts.luo.chain[0],arts.luo.chain[1],m('jadeBurst',.80,[.18,.38,.58],.66,13,.5,13,{volley:2,far:true,step:0}),arts.luo.chain[3],arts.luo.chain[5]],
-    charge:swap('luo',{4:m('jadePierce',.94,[.52],.78,22,.24,52,{...big,name:'射賊左目',say:'射最遠的一箭，敵將特別痛',volley:1,far:true,push:10,up:6,step:0,named:2.1})}),
+  nanj:like('luo',{speed:7.0,power:1.08,hp:310,chain:[arts.luo.chain[2],arts.luo.chain[0],arts.luo.chain[1],m('jadeBurst',.80,[.18,.38,.58],.66,13,.7,15,{volley:3,far:true,step:0}),arts.luo.chain[3],arts.luo.chain[5]],
+    charge:swap('luo',{4:m('jadePierce',.94,[.52],.78,22,.34,58,{...big,blast:4,name:'射賊左目',say:'射最遠的一箭，敵將特別痛',volley:1,far:true,push:10,up:6,step:0,named:2.1})}),
     special:{name:'箭射賊帥',kind:'snipe',line:'賊將在哪？我看見了！',say:'一箭射穿一整條線，敵將最痛'}}),
   // 雷萬春: six arrows in the face, and he did not move.
   lei:{...spear,speed:6.5,power:1.1,hp:305,chain:[spear.chain[3],spear.chain[1],spear.chain[2],m('qiangSlam',.84,[.42],.66,4.6,wide,28,{...big,push:6,up:4,quake:4,step:3}),spear.chain[3],m('qiangPlunge',.96,[.30],.82,6.0,full,46,{...big,push:11,up:8,quake:6,step:2})],

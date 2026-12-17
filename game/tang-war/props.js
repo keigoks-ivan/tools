@@ -44,6 +44,10 @@ export function createProps(stage,fx){
   const cone=()=>{const m=new T.Mesh(fan,new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,uniforms:{see:{value:0},t:{value:0}},polygonOffset:true,polygonOffsetFactor:-6,
     vertexShader:'varying vec2 p;void main(){p=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader:'varying vec2 p;uniform float see,t;void main(){float r=length(p);vec3 c=mix(vec3(1.,.74,.30),vec3(1.,.10,.04),see);float a=(1.-r)*.55+.30*smoothstep(.90,.97,r)+see*.35*step(r,see);gl_FragColor=vec4(c*a*(.92+.08*sin(t*9.)),1.);}'}));m.frustumCulled=false;m.visible=false;stage.add(m);return m};
+  // The light an arrow drags behind it: a long thin needle, bright at the head.
+  const needle=new T.CylinderGeometry(.045,.004,1,6,4,true).rotateX(PI/2).translate(0,0,-.5);{const p=needle.attributes.position,c=[];for(let i=0;i<p.count;i++){const k=Math.pow(1+p.getZ(i),1.6);c.push(k,k,k)}needle.setAttribute('color',new T.Float32BufferAttribute(c,3))}
+  const trails=new T.InstancedMesh(needle,new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,blending:T.AdditiveBlending,fog:false}),120);trails.frustumCulled=false;trails.count=0;trails.setColorAt(0,new T.Color(1,1,1));stage.add(trails);
+  const hotArrow=new T.Color(1.3,2.6,1.5),coolArrow=new T.Color(.8,1.5,1);
   let shots=[];
   const fire=(x,y,z,r,n=1)=>{for(let i=0;i<n;i++){const a=random()*PI*2,d=random()*r;fx.flash(x+sin(a)*d,y+.3+random()*1.1,z+cos(a)*d,.9+random()*.9,[1,.42+random()*.2,.08],.3);if(random()<.4)fx.ember(x+sin(a)*d,y+.6,z+cos(a)*d);if(random()<.10)fx.smoke(x,y+1.4,z)}};
   return {
@@ -72,8 +76,9 @@ export function createProps(stage,fx){
       for(const f of war.fires)if(random()<dt*16*f.r*.5)fire(f.x,height(f.x,f.z),f.z,f.r*.75);
       n=0;const put=(x,y,z,X,Y,Z)=>{if(n>=320)return;q.position.set(x,y,z);q.lookAt(X,Y,Z);q.scale.setScalar(1);q.updateMatrix();shafts.setMatrixAt(n++,q.matrix)};
       for(const a of war.arrows){const f=a.t/a.dur,g=min(1,f+.03),end=a.wall||.2,y=t=>1.5+(a.high*4)*t*(1-t)+(end-1.5)*t;put(a.x0+(a.x1-a.x0)*f,y(f),a.z0+(a.z1-a.z0)*f,a.x0+(a.x1-a.x0)*g+.0001,y(g),a.z0+(a.z1-a.z0)*g)}
-      for(const s of shots){s.t+=dt;s.x+=s.vx*dt;s.z+=s.vz*dt;s.y-=dt*.8;put(s.x,s.y,s.z,s.x+s.vx,s.y-.8,s.z+s.vz);if(dt&&random()<.8)fx.flash(s.x,s.y,s.z,s.hot?.6:.34,s.hot?[.6,1,.7]:[.55,.95,.65],.12)}
+      let tn=0;for(const s of shots){s.t+=dt;s.x+=s.vx*dt;s.z+=s.vz*dt;s.y-=dt*.8;put(s.x,s.y,s.z,s.x+s.vx,s.y-.8,s.z+s.vz);if(tn<120){const L=min(s.hot?4.6:3.2,s.t*58+.3);q.scale.set(s.hot?1.7:1.1,s.hot?1.7:1.1,L);q.updateMatrix();trails.setMatrixAt(tn,q.matrix);trails.setColorAt(tn++,s.hot?hotArrow:coolArrow)}if(dt&&random()<.5)fx.flash(s.x,s.y,s.z,s.hot?.3:.2,s.hot?[.6,1,.7]:[.55,.95,.65],.08)}
       shots=shots.filter(s=>s.t<s.life);
+      trails.count=tn;trails.instanceMatrix.needsUpdate=trails.instanceColor.needsUpdate=true;q.scale.setScalar(1);
       shafts.count=n;shafts.instanceMatrix.needsUpdate=true;n=0;q.rotation.set(0,0,0);
       for(const d of war.drops){if(n>=24)break;q.position.set(d.x,.5+.1*sin(d.t*3),d.z);q.rotation.set(.5,d.t*2,0);q.scale.setScalar(d.kind==='feast'?1.6:1);q.updateMatrix();loaves.setMatrixAt(n++,q.matrix);if(random()<.12)fx.aura(d.x,.2,d.z,[.5,1,.4])}
       loaves.count=n;loaves.instanceMatrix.needsUpdate=true;q.rotation.set(0,0,0);

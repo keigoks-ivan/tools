@@ -24,6 +24,7 @@
 - 唐將各有自己的招式：`arts.js` 每人一套 `chain`（輕招順序）與帶 `say`、`act` 的專屬重招，`war.js` 的 `signature()` 執行 `act`（riders 騎兵、arrows、pits 地道、heal、leech、steady、hunt）。
 - 合體大招：兩格滿、18 公尺內有自己人（不是俘虜），按大招就一起放。`war.js` 的 `partner()`、`pair()`；大頭照在 `art/faces/big/`。
 - 擋（按住 E）：`war.js` 的 `raise()`、`stepGuard()`、`block()`。前面 230 度全擋，背後會被打；紅光擋得住但扣一點血、退一步；剛舉起 0.24 秒內擋到＝彈開，紅光被彈開的敵將直接露出破綻。落石和火不能擋。姿勢在 `spear.js` 的 `guards`（五種兵器各有舉著、被打、彈開三段）。
+- 弓（12-17 持有人說偏弱）：`arts.js` 有 `far:true` 的招都是弓。`war.js` 的 `cleave()` 讓弓手身邊 3.1 公尺一圈也打得到（重箭 3.6），不然被圍住只射得到前面一條線；`blast`／`blasts` 是箭落地爆炸的半徑與數量；輕箭可以邊走邊射。改弓之後要量被圍住時的傷害，別只看正面。
 - 大招十六種，一人一種，在 `musou.js`：`go` 走多快、`beats`／`beat` 幾下多快、`bite` 對敵將多痛、`glow` 顏色、`hit` 每一下做什麼；`arts.js` 的 `special.kind` 指過去。改了要看力道是否差不多（90 個小兵約倒 30～90）。
 - 血量：`war.js` 的 `LIFE` 是全體倍數（12-17 持有人說太容易死，1 → 1.8）。
 - `smith.js` 兵器五級，打贏長點數，存在 `save.arms`；四級重擊噴火、五級落雷。

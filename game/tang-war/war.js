@@ -258,6 +258,8 @@ export class War{
     if(h.state==='move'){
       const m=h.move,end=m.hits[m.hits.length-1],next=h.queue[0]?.b,qdt=dt*h.quick;
       if(m.dash&&h.t>m.dash[0]&&h.t<m.dash[1]){this.slide(h,sin(h.yaw)*m.dash[2]*qdt,cos(h.yaw)*m.dash[2]*qdt);h.speed=m.dash[2]}
+      // An archer shoots as she walks.
+      else if(m.far&&moving){const v=m.heavy?1.9:3.9;this.slide(h,ix*v*dt,iz*v*dt);h.speed=v}
       else if(h.t<m.hits[0])this.slide(h,sin(h.yaw)*h.lunge*qdt,cos(h.yaw)*h.lunge*qdt);
       while(h.hit<m.hits.length&&h.t>=m.hits[h.hit]){
         const last=h.hit===m.hits.length-1,power=last&&m.last?{...m,...m.last}:m;
@@ -391,22 +393,25 @@ export class War{
   cleave(m,last,by=this.hero){
     const hero=by.hero,wild=hero&&by.rage>0,power=(hero?by.power*by.art.power*(wild?1.35:1):1),list=[];
     const face=by.yaw,half=m.arc/2,R=m.reach*(wild?1.2:1)*(hero&&by.edge>=3?1.06:1);
+    // Whoever stands right beside an archer gets the bow itself, all the way round.
+    const beside=hero&&m.far?(m.heavy?3.6:3.1):0;let swept=0;
     const inside=v=>{
       const dx=v.x-by.x,dz=v.z-by.z,d=hypot(dx,dz);
       if(d>R+(v.named?.35:.2)||(v.y||0)>4.2)return false;
-      return half>=3||d<.9||abs(turn(atan2(dx,dz)-face))<half+.25/max(.5,d);
+      return half>=3||d<(beside||.9)||abs(turn(atan2(dx,dz)-face))<half+.25/max(.5,d);
     };
     for(const u of this.units)if(u.alive&&u.side!==by.side&&abs(u.x-by.x)<R+1&&abs(u.z-by.z)<R+1&&inside(u))list.push(u);
     let kills=0,n=0;
     for(const u of list){
       const dx=u.x-by.x,dz=u.z-by.z,d=max(.3,hypot(dx,dz));
-      let k=m.push*this.r(.8,1.25),kx=dx/d*k,kz=dz/d*k;
+      const wide=beside&&d<beside&&half<3&&abs(turn(atan2(dx,dz)-face))>half+.25/max(.5,d);if(wide)swept++;
+      let k=(wide?max(6,m.push):m.push)*this.r(.8,1.25),kx=dx/d*k,kz=dz/d*k;
       if(m.pull&&!(last&&m.last)){kx=-dx*1.7;kz=-dz*1.7}
       // A shield turns a light blow aside until a heavy one splits it.
       const facing=u.k.shield&&!m.heavy&&u.state!=='hit'&&abs(turn(atan2(-dx,-dz)-u.yaw))<1&&(u.guard??=2)>0;
       if(facing){u.guard--;u.flash=.5;u.vx+=kx*.4;u.vz+=kz*.4;this.emit('clash',{x:u.x,z:u.z});n++;continue}
       const up=m.up?m.up*this.r(.75,1.15):0;
-      if(this.harm(u,m.dmg*power*this.r(.9,1.12),kx,kz,up,by))kills++;
+      if(this.harm(u,m.dmg*(wide?.85:1)*power*this.r(.9,1.12),kx,kz,up,by))kills++;
       n++;
     }
     for(const o of this.officers)if(o.alive&&!o.gone&&o.side!==by.side&&inside(o)){
@@ -415,6 +420,13 @@ export class War{
     if(hero)for(const g of this.targets)if(!g.broken&&inside({...g,x:g.x-sin(atan2(g.x-by.x,g.z-by.z))*g.r,z:g.z-cos(atan2(g.x-by.x,g.z-by.z))*g.r,y:0})){this.smash(g,m.dmg*power);n++}
     if(hero){
       if(m.volley)this.emit('volley',{x:by.x,z:by.z,yaw:face,n:m.volley,reach:R,arc:m.arc,heavy:!!m.heavy});
+      if(swept)this.emit('sweep',{x:by.x,z:by.z,r:beside});
+      // The heavy arrows go off where they land: in the thick of them, or at the end of the flight.
+      if(m.blast&&last)for(let i=0;i<(m.blasts||1);i++){
+        const a=face+((m.blasts||1)>1?(i/(m.blasts-1)-.5)*min(m.arc,5.4):0);let r=R*.75,bd=1e9;
+        for(const u of list){const d=hypot(u.x-by.x,u.z-by.z);if(abs(turn(atan2(u.x-by.x,u.z-by.z)-a))<.5&&d>3&&abs(d-7)<bd){bd=abs(d-7);r=d}}
+        const x=by.x+sin(a)*r,z=by.z+cos(a)*r;this.strikes.push({at:this.time+r/62+i*.025,run:()=>{this.emit('pop',{x,z,r:m.blast});this.burst(x,z,m.blast,m.dmg*.6*power,7,7)}});
+      }
       // A great blade leaves fire behind a heavy blow, the finest calls lightning.
       if(m.heavy&&last&&by.edge>=4){const x=by.x+sin(face)*(m.far?6:2),z=by.z+cos(face)*(m.far?6:2);this.strikes.push({at:this.time+.08,run:()=>{this.emit('flare',{x,z});this.burst(x,z,3.4,16*by.power,5,5)}});
         if(by.edge>=5)for(let i=0;i<3;i++){const a=face+this.r(-1.6,1.6),r=this.r(3,7.5),X=by.x+sin(a)*r,Z=by.z+cos(a)*r;this.strikes.push({at:this.time+.14+i*.07,run:()=>{this.emit('bolt',{x:X,z:Z});this.burst(X,Z,2.4,26*by.power,5,7)}})}}
@@ -426,7 +438,7 @@ export class War{
       if(n){
         this.credit(n);
         this.stop(min(.085,(m.heavy?.045:.022)+n*.0025)/(hero?by.quick:1));
-        this.emit('hit',{n,kills,heavy:!!m.heavy,x:by.x+sin(face)*1.6,z:by.z+cos(face)*1.6});
+        this.emit('hit',{n,kills,heavy:!!m.heavy,x:by.x+sin(face)*1.6,z:by.z+cos(face)*1.6,at:m.far?list.slice(0,7).map(u=>[u.x,u.z]):null});
         if(m.slow&&n>5)this.crawl(.35,m.slow);
         else if(kills>11)this.crawl(.4,.22);
       }else this.emit('miss',{heavy:!!m.heavy});
