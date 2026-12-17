@@ -38,6 +38,16 @@ const moves={
 };
 export const spearLands={qiangStab:.18,qiangStab2:.18,qiangSweep:.21,qiangBack:.20,qiangRise:.23,qiangFlurry:.13,qiangSpin:.22,qiangSlam:.57,qiangLunge:.31,qiangPlunge:.21};
 
+// 擋. Each kind of weapon has its own way to stand behind it. off: what the left hand holds, if it holds
+// its own. Three clips a weapon: Guard (held), Block (a blow lands on it), Parry (he throws it back).
+const guards={
+  qiang:{p:[0,-.19,-.07],yaw:-30,twist:2,lean:7,h:[-.27,1.00,.30],az:74,el:30,g:.55,l:[.16,.30,12,0,0],r:[-.17,-.32,-58,0,0]},
+  mo:{p:[0,-.19,-.07],yaw:-30,twist:2,lean:7,h:[-.25,1.02,.31],az:70,el:38,g:.34,l:[.16,.30,12,0,0],r:[-.17,-.32,-58,0,0]},
+  dao:{p:[0,-.18,-.06],yaw:-24,twist:4,lean:6,h:[-.20,1.10,.36],az:72,el:34,g:.46,l:[.16,.28,12,0,0],r:[-.17,-.30,-58,0,0]},
+  shuang:{p:[0,-.20,-.05],yaw:-8,twist:2,lean:9,h:[-.15,1.10,.36],az:44,el:50,l:[.17,.22,14,0,0],r:[-.18,-.24,-46,0,0],off:{h:[.15,1.10,.40],az:-44,el:50}},
+  gong:{p:[0,-.18,-.07],yaw:-22,twist:0,lean:6,h:[-.17,1.08,.30],az:60,el:30,l:[.16,.28,12,0,0],r:[-.17,-.30,-58,0,0],off:{h:[.10,1.16,.42],az:-62,el:58}}
+};
+
 const ease={io:u=>u*u*(3-2*u),in:u=>.25*u+.75*u*u*u,out:u=>1-(1-u)**3,line:u=>u};
 const mix=(a,b,u)=>Array.isArray(a)?a.map((v,i)=>v+(b[i]-v)*u):a+(b-a)*u;
 function poseAt(keys,t){
@@ -79,6 +89,8 @@ export function spearClips(rig){
     put('C_Neck',tip((o.yaw+o.twist)*.45,o.lean*.5+o.look*.4,o.side*.4));put('C_Head',tip((o.yaw+o.twist)*.08,o.lean*.14+o.look,0));
     const d=V(Math.sin(o.az*D)*Math.cos(o.el*D),Math.sin(o.el*D),Math.cos(o.az*D)*Math.cos(o.el*D)).applyQuaternion(root);
     const R=V(...o.h);R.y+=o.up;R.applyQuaternion(root);const L=R.clone().addScaledVector(d,o.g);
+    const aim=(az,el)=>V(Math.sin(az*D)*Math.cos(el*D),Math.sin(el*D),Math.cos(az*D)*Math.cos(el*D)).applyQuaternion(root);
+    let dl=d;if(o.off){L.set(...o.off.h);L.y+=o.up;L.applyQuaternion(root);dl=aim(o.off.az,o.off.el)}
     if(o.sway)for(const v of [R,L])v.add(o.sway);
     const rest_=tip(o.yaw+o.twist,o.lean,o.side),free=V(.24,-.50,.10).applyQuaternion(rest_).add(X.C_UpperChest);L.lerp(free,1-o.hold);
     for(const [S,s,G] of [['L',1,L],['R',-1,R]]){
@@ -93,7 +105,7 @@ export function spearClips(rig){
       const fingers0=V(s,0,0),thumb0=V(0,0,1),free=o.hold<1&&S==='L';let wrist=G.clone(),q;
       for(let k_=0;k_<4;k_++){
         const [e,c]=bend(a,wrist,arm,pole),f=c.clone().sub(e).normalize();
-        const grip=face(thumb0,fingers0,d,f);
+        const grip=face(thumb0,fingers0,S==='L'?dl:d,f);
         // A hand lies slantwise on a pole; past that the wrist gives up and the forearm wins.
         q=free?grip.slerp(new T.Quaternion().setFromUnitVectors(fingers0,f),1-o.hold):grip;
         wrist=G.clone().sub(V(s*knuckle,-low,ahead).applyQuaternion(q));
@@ -147,5 +159,15 @@ export function spearClips(rig){
   // Running: the legs are the filmed ones, the spear rides level at the hip.
   const run=rig.clips.get('run');
   out.push(write('qiangRun',run.duration,t=>{const a=t/run.duration*Math.PI*2,s=Math.sin(a),c=Math.sin(a*2);return {...stance,hold:1,yaw:-18+6*s,twist:-6,lean:17,h:[-.27,1.04+.018*c,-.10+.03*s],el:9+2*c,az:6+3*s,g:.46,look:2}},'run'));
+  for(const [name,g] of Object.entries(guards)){
+    // back: driven in and down by the blow. out: the whole body opens and the weapon swings wide.
+    const at=(back,open,s=0)=>{const v={...stance,...g,hold:1,p:[g.p[0],g.p[1]-.05*back+.03*open+.008*s,g.p[2]-.11*back+.13*open],lean:g.lean-9*back+8*open,yaw:g.yaw+26*open,twist:g.twist-6*back+22*open,
+        h:[g.h[0]+.06*open,g.h[1]+.02*back+.14*open+.010*s,g.h[2]-.12*back+.10*open],az:g.az+10*back-(g.off?0:34)*open+1.5*s,el:g.el+9*back+16*open};
+      if(g.off)v.off={h:[g.off.h[0]+.16*open,g.off.h[1]+.02*back+.12*open+.010*s,g.off.h[2]-.12*back],az:g.off.az-26*open,el:g.off.el+9*back};
+      if(g.off)v.h[0]-=.20*open,v.az-=70*open;return v};
+    out.push(write(name+'Guard',2,t=>at(0,0,Math.sin(t*Math.PI))));
+    out.push(write(name+'Block',.30,t=>at(t<.05?t/.05:Math.max(0,1-(t-.05)/.25)**1.6,0)));
+    out.push(write(name+'Parry',.46,t=>{const k=t<.04?.6*t/.04:t<.12?.6*(1-(t-.04)/.08):0,o=t<.05?0:t<.15?1-(1-(t-.05)/.10)**2:t<.25?1:Math.max(0,1-(t-.25)/.21);return at(k,o*o*(3-2*o))}));
+  }
   return out;
 }

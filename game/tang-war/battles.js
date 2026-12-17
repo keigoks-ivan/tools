@@ -161,7 +161,7 @@ export const battles=[
   field:{w:40,n:-150,s:62},lanes:[-24,0,24],start:{x:0,z:46},tide:{yan:.52,tang:.06,chase:.9},
   setup(m){m.nan=m.lead('nanj',4,44,{hp:900,style:'bow',follow:{x:3,z:4}})},
   parts:[
-    {id:'out',goal:'騎馬衝出去！',detail:m=>`還有 ${Math.max(0,Math.round(m.h.z+96))} 步`,mark:{x:0,z:-100,r:6},front:20,bar:m=>(46-m.h.z)/142,need:m=>m.h.z<-95,
+    {id:'out',goal:'騎馬衝出去！',detail:m=>`還有 ${Math.max(0,Math.round(m.h.z+92))} 步`,mark:{x:0,z:-100,r:6},front:20,bar:m=>(46-m.h.z)/138,need:m=>m.h.z<-92,
       enter(m){m.h.mounted=true;m.h.rideT=.6;for(const u of m.squad(TANG,10,0,50,{mix:['rider'],spread:6}))Object.assign(u,{goal:{get x(){return m.h.x},get z(){return m.h.z-2}}});
         m.say('nanj','不要停！停下來就走不掉了！',.6);m.hint('騎馬時按 J 左右砍，按 K 跳下來重擊','騎馬時按「砍」左右砍');
         for(const z of [10,-14,-38,-62,-84])m.squad(YAN,16,m.w.r(-8,8),z,{spread:11,mix:['spear','guard','spear','archer','rider'],chase:true})}},
@@ -281,7 +281,7 @@ export const battles=[
   setup(m){m.bai=m.lead('bai',5,36,{hp:900,style:'long',home:{x:4,z:24}});m.bi=m.lead('bi',-10,42,{hp:900,home:{x:-10,z:42}});m.squad(TANG,30,0,40,{spread:16,goal:{x:0,z:34}})},
   parts:[
     {id:'long',goal:'單挑劉龍仙',detail:'他舉刀發紅光時，按閃避',front:18,tide:calm,
-      enter(m){m.foe('longx',0,-6,{hp:1150,style:'long',line:'李光弼不敢出來，叫女人來？'});m.say('bai','你認得我嗎？不認得？等一下就認得了。',4);m.later(2,()=>m.w.emit('cheer'))}},
+      enter(m){m.foe('longx',0,-6,{hp:950,style:'long',line:'李光弼不敢出來，叫女人來？'});m.say('bai','你認得我嗎？不認得？等一下就認得了。',4);m.later(2,()=>m.w.emit('cheer'))}},
     {id:'ships',goal:'打沉火船，保住橋',front:6,at:{x:0,z:4},tide:{yan:.10,tang:.12,chase:.2},rest:2.4,
       detail:m=>`橋 ${Math.max(0,Math.ceil(m.bridge))}%・還有 ${m.left+m.ships.filter(g=>!g.broken).length} 艘`,
       enter(m){m.bridge=100;m.left=m.hard?11:9;m.ships=[];m.wait=1;m.n=0;m.say('bi','火船來了。船靠到哪裡，你們就去哪裡。',.4);m.say('hong','跑起來！',5)},
@@ -294,7 +294,7 @@ export const battles=[
     rush('bi','他們要搶橋。我的旗往地上倒，就全部往前。',{at:{x:0,z:2},front:-10}),
     {id:'zhou',goal:'衝過橋，打敗周摯',at:{x:0,z:-30},front:-62,tide:{yan:.5,tang:.34,chase:.6},
       detail:m=>{const a=m.s.foes.filter(o=>o.alive);return a.map(o=>o.name).join('、')},
-      enter(m){m.say('bi','看我的旗。旗子連倒三下，全部往前衝，死也不退！',.4);m.foe('antq',-9,-72,{hp:2100,style:'short',line:'橋還在？那就從橋上推他們下去！'});m.foe('zhou',8,-84,{hp:2800,style:'long',power:1.06,wait:30,line:'後面沒有路了。給我上！'})}}
+      enter(m){m.say('bi','看我的旗。旗子連倒三下，全部往前衝，死也不退！',.4);m.foe('antq',-9,-72,{hp:1750,style:'short',line:'橋還在？那就從橋上推他們下去！'});m.foe('zhou',8,-84,{hp:2350,style:'long',power:.95,wait:30,line:'後面沒有路了。給我上！'})}}
   ],won:'橋還在'},
 
 { id:'zhaojue',titles:{pugu:'朔方行營節度使'},n:11,title:'昭覺寺',sub:'最後一戰',year:762,date:'十月',act:'五、回家',xy:[600,214],place:'temple',tier:1.35,heroes:all,

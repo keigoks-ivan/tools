@@ -5,7 +5,7 @@
 ## 規矩
 - 不用任何別家遊戲的名字、人物、圖、音樂。
 - 歷史要對。改戰役文字、人物頭銜前先看 `HISTORY.md`（逐條對過通鑑與兩唐書），編的地方要在該戰役的 `fact` 寫明「編的」。
-- 重點是爽：人多、打得飛、一場要夠長。玩法一眼看懂，不加新按鍵。危險只有一種提示：敵將舉刀發紅光，按閃避。紅光只給 `hard` 的招（一個敵將 6～9 秒一次），平常招不發光、傷害小、不打斷玩家。Q 是鎖定敵將，附近沒有敵將就把鏡頭轉到背後。
+- 重點是爽：人多、打得飛、一場要夠長。玩法一眼看懂，按鍵不再增加（12-17 持有人要求加了 E 擋）。危險只有一種提示：敵將舉刀發紅光，按閃避。紅光只給 `hard` 的招（一個敵將 6～9 秒一次），平常招不發光、傷害小、不打斷玩家。Q 是鎖定敵將，附近沒有敵將就把鏡頭轉到背後。
 - 人物、盔甲、動作由 Claude 做；場地、按鈕、血條交給 Codex，說明在 `ART.md`。不用「真臉」頭（持有人覺得醜）。
 - 圖片和文字當過場，不做影片。每頁保留 noindex。測試一律靜音，只清 `tang-war.` 開頭的 localStorage。
 
@@ -20,6 +20,9 @@
 - 自由模式：`arts.js` 的 `lords` 是可選的唐將，招式借同兵器的人（`kit`），李光弼用長槍自己一套。不寫進故事紀錄。選的人本來就在場時，`mission.js` 的 `begin` 換一位女主角站他的位子。加新唐將：`arts`、`lords`、`cast` 的 `pitch`／`tint`／`weaponName`。
 - 唐將各有自己的招式：`arts.js` 每人一套 `chain`（輕招順序）與帶 `say`、`act` 的專屬重招，`war.js` 的 `signature()` 執行 `act`（riders 騎兵、arrows、pits 地道、heal、leech、steady、hunt）。
 - 合體大招：兩格滿、18 公尺內有自己人（不是俘虜），按大招就一起放。`war.js` 的 `partner()`、`pair()`；大頭照在 `art/faces/big/`。
+- 擋（按住 E）：`war.js` 的 `raise()`、`stepGuard()`、`block()`。前面 230 度全擋，背後會被打；紅光擋得住但扣一點血、退一步；剛舉起 0.24 秒內擋到＝彈開，紅光被彈開的敵將直接露出破綻。落石和火不能擋。姿勢在 `spear.js` 的 `guards`（五種兵器各有舉著、被打、彈開三段）。
+- 大招十六種，一人一種，在 `musou.js`：`go` 走多快、`beats`／`beat` 幾下多快、`bite` 對敵將多痛、`glow` 顏色、`hit` 每一下做什麼；`arts.js` 的 `special.kind` 指過去。改了要看力道是否差不多（90 個小兵約倒 30～90）。
+- 血量：`war.js` 的 `LIFE` 是全體倍數（12-17 持有人說太容易死，1 → 1.8）。
 - `smith.js` 兵器五級，打贏長點數，存在 `save.arms`；四級重擊噴火、五級落雷。
 - 小兵：`troops.js` 每種兵三種遠近；`muster.js` 是新身體版（`bodies` 對照哪個兵用哪個身體），`sculpt.js` 的 `sculpted` 有那支軍隊全部的代號才啟用，否則整支退回舊身體。六種小兵、兩種百姓（`folkm`、`folkw`）都已上線；`troops.warm()` 在載入畫面先畫一次，開場才不會頓。燕軍黑衣的藍色在 `muster.js` 的 `dye`。
 - 身體的做法在外接碟 `/Volumes/X10 Data/tang-war-art/`：`sheets/v2/` 正面圖＋`sheets/back/` 背面圖 → `tools/queue2.sh` 轉 3D → `tools/make.sh <代號>` → `men/`（小兵用 `make.sh tspear 9000 1024 2400,650`，會附兩份輕量版），先看 `work/<代號>/proof.jpg`。關節要微調寫在 `tools/joints.json`。改了 `men/` 要把 `sculpt.js` 的 `glb?v=` 加一。

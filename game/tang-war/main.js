@@ -8,6 +8,7 @@ import { begin } from './mission.js';
 import { battles, byId } from './battles.js';
 import { cast } from './cast.js';
 import { arts } from './arts.js';
+import { musou, tempo } from './musou.js';
 import { loadRig } from './rig.js';
 import { createTroops } from './troops.js';
 import { weapon, earned, edge } from './smith.js';
@@ -112,6 +113,10 @@ function reserves(b){
 }
 
 // ---- pictures of people ----------------------------------------------
+// How he stands behind his weapon, and the blows a 大招 is made of when his everyday ones will not do.
+const glowing=()=>war.hero.state==='special'?musou[war.hero.art.special.kind].glow:null;
+const stands=A=>A.far?'gong':({spear:'qiang',chuan:'mo',hong:'shuang'})[A.kit]||'dao';
+const acts={shatter:['azureSlam','moLeap'],pits:['qiangSlam','qiangPlunge'],pierce:['qiangLunge'],snipe:['jadePierce'],storm:['amberCut6'],give:['combo4'],ring:['slash3','heavy'],part:['azureSweep','slash3']};
 const vb=new T.Vector3(),vt=new T.Vector3();
 function showHero(dt,real){
   const h=war.hero,A=h.art;let action='act',yaw=h.yaw;
@@ -129,6 +134,13 @@ function showHero(dt,real){
       if(m.loopSpin&&h.t<m.hits.at(-1))yaw+=h.t*19;
       break;
     }
+    case 'guard':{
+      const w=stands(A),s=war.time-(h.parried??-9),k='guard'+(h.blocks||0);
+      if(s<.46)hero.play(w+'Parry',{key:'parry'+h.blocks,rate:1.1,fade:.03});
+      else if(h.struckAt&&war.time-h.struckAt<.3)hero.play(w+'Block',{key:k,rate:1,fade:.02});
+      else hero.play(w+'Guard',{loop:true,fade:.07});
+      break;
+    }
     case 'dodge':hero.play('roll',{key:'dodge'+h.slot+Math.round(war.time-h.t),rate:2.5,from:.1,fade:.04});break;
     case 'jump':hero.play('jump',{key:'jump',rate:1.1,fade:.06});break;
     case 'plunge':hero.play(h.big&&A.kit!=='spear'?'heavyfin':A.air,{key:'plunge',rate:1,fade:.05});break;
@@ -136,20 +148,26 @@ function showHero(dt,real){
     case 'down':hero.play('death',{key:'down'+h.hp,rate:2,fade:.05});break;
     case 'dead':hero.play('death',{key:'dead',rate:1,fade:.06});break;
     case 'special':{
-      const many=h.grand?10:6,b=Math.floor((h.t-.55)/(h.grand?.44:.54)),P=A.chain.filter(c=>!c.heavy).map(c=>c.clip);
+      const kind=A.special.kind,{beats:many,beat}=tempo(A,h.grand),b=Math.floor((h.t-.55)/beat),P=acts[kind]||A.chain.filter(c=>!c.heavy).map(c=>c.clip);
       if(h.t<.55)hero.play(A.kit==='luo'?'jadeGuard':A.kit==='spear'?'qiangRoar':'moRoar',{key:'roar',rate:A.kit==='spear'?2:1.5,fade:.08});
-      else if(b<many){const c=P[b%P.length];hero.play(c,{key:'beat'+b,rate:(lands[c]||.24)/(h.grand?.21:.26),fade:.07})}
+      else if(b<many){
+        if(kind==='stand'||kind==='give'&&b<many/2){const w=stands(A),s=h.t-.55-b*beat;hero.play(w+(s>.2?'Block':'Guard'),{key:(s>.2?'take':'hold')+b,loop:s<=.2,fade:.05})}
+        else{const c=P[b%P.length];hero.play(c,{key:'beat'+b,rate:(lands[c]||.24)/(h.grand?.21:.26),fade:.07})}
+        if(musou[kind].spin)yaw+=h.t*musou[kind].spin;
+      }
       else{const c={chuan:'azureSlam',luo:'jadePierce',spear:'qiangSlam'}[A.kit]||'heavyfin';hero.play(c,{key:'final',rate:lands[c]/.62,fade:.08})}
       break;
     }
   }
   hero.root.visible=true;
+  // 大漠旋風: the sand goes round with her.
+  if(h.state==='special'&&A.special.kind==='storm'&&h.t>.5&&dt)for(let i=0;i<(small?3:7);i++){const r=1.2+random()*8,a=h.t*7-r*.55+i*2.1,x=h.x+sin(a)*r,z=h.z+cos(a)*r;fx.dust(x,z,1,{r:.2,up:3+r*.5,speed:3.5,size:.7+r*.12,grow:2.6,life:.8,alpha:.42,color:[.78,.58,.34]});if(i%3===0)fx.ember(x,.4+random()*3,z)}
   hero.update({x:h.x,z:h.z,flash:h.hurtT},dt,{action,yaw,mounted:h.mounted,height:h.y});
   if(hero.stamp>.45)fx.dust(h.x,h.z,5,{r:.35,speed:1.6,size:.35,life:.7});
   const hot=!A.far&&(h.state==='move'||h.state==='special'&&h.t>.5||h.state==='plunge'||h.mounted&&war.time-(h.rideSwing??-9)<.4);
   hero.hands.forEach((_,i)=>{
     hero.blade(i,vb,vt);const t=fx.trail('hero'+i);const k=(h.state==='special'?1.5:h.move?.heavy&&h.state==='move'?1.25:.85)*(1+.07*(h.edge-1));
-    t.material.uniforms.power.value=k;const c=h.edge>=5?0x8fc4ff:h.edge>=4?0xff8a3a:cast[h.id].tint;t.material.uniforms.color.value.set(h.state==='special'?0xff7a22:c);t.push(vb,vt,dt||.0001,hot);
+    t.material.uniforms.power.value=k;const c=h.edge>=5?0x8fc4ff:h.edge>=4?0xff8a3a:cast[h.id].tint;const glow=h.state==='special'&&musou[A.special.kind].glow;glow?t.material.uniforms.color.value.setRGB(...glow):t.material.uniforms.color.value.set(c);t.push(vb,vt,dt||.0001,hot);
     // A fine blade shows it.
     if(h.edge>=3&&random()<(h.edge-1)*.10){const k=.25+random()*.75,x=vb.x+(vt.x-vb.x)*k,y=vb.y+(vt.y-vb.y)*k,z=vb.z+(vt.z-vb.z)*k;if(h.edge===4)fx.ember(x,y,z);fx.flash(x,y,z,.16,h.edge>=5?[.5,.75,1]:h.edge===4?[1,.5,.15]:[.8,.9,1],.16)}
     if(hot&&h.state==='special'&&random()<.7)fx.aura(vt.x,vt.y-.4,vt.z);
@@ -202,9 +220,14 @@ function hear(events){
     case 'ko':ko++;captain||=e.captain;if(random()<.5)fx.blood(e.x,1,e.z,4);break;
     case 'clash':audio.play('clash',{gain:e.far?.18:.6});fx.sparks(e.x,1.2,e.z,e.far?4:10);break;
     case 'thud':if(random()<.5){audio.play('fall',{gain:.45*pan(e.x,e.z)});fx.dust(e.x,e.z,2,{life:.6,alpha:.22})}break;
-    case 'quake':fx.quake(e.x,e.z,e.r,{foe:e.foe,heavy:e.heavy!==false});audio.play('boom',{gain:.95*pan(e.x,e.z)});audio.play('stone',{gain:.5*pan(e.x,e.z)});shake((e.foe?.5:.42)*pan(e.x,e.z)*min(1.4,e.r/5));break;
-    case 'rift':fx.pillar(e.x,e.z,{r:1,tall:4.2,life:.45});fx.dust(e.x,e.z,5,{size:.7,grow:2.2});audio.play('stone',{gain:.6,rate:1+e.i*.05});shake(.2);break;
+    case 'quake':fx.quake(e.x,e.z,e.r,{foe:e.foe,heavy:e.heavy!==false,color:glowing()});audio.play('boom',{gain:.95*pan(e.x,e.z)});audio.play('stone',{gain:.5*pan(e.x,e.z)});shake((e.foe?.5:.42)*pan(e.x,e.z)*min(1.4,e.r/5));break;
+    case 'rift':fx.pillar(e.x,e.z,{r:1,tall:4.2,life:.45,color:glowing()||undefined});fx.dust(e.x,e.z,5,{size:.7,grow:2.2});audio.play('stone',{gain:.6,rate:1+e.i*.05});shake(.2);break;
     case 'art':hud.art(e.name);audio.play('grunt',{gain:.5,rate:.8});break;
+    case 'guard':audio.play('armour',{gain:.35,rate:1.3});break;
+    case 'block':{const x=e.x+sin(e.yaw)*.7,z=e.z+cos(e.yaw)*.7;war.hero.struckAt=war.time;audio.play('clash',{gain:e.hard?.95:.6,rate:e.hard?.8:1+random()*.2});fx.sparks(x,1.25,z,e.hard?22:9,{dir:e.yaw,speed:e.hard?9:6});fx.flash(x,1.25,z,e.hard?1.6:.8,[1,.85,.5]);shake(e.hard?.42:.12);if(e.hard){fx.dust(e.x,e.z,8,{speed:3});hud.art('擋住！')}break}
+    case 'parry':{const x=e.x+sin(e.yaw)*.7,z=e.z+cos(e.yaw)*.7;audio.play('clash',{gain:1,rate:1.35});audio.play('bell',{gain:.8,rate:1.2});audio.play('boom',{gain:.5,rate:1.4});fx.sparks(x,1.3,z,34,{speed:11,color:[1,.9,.6]});fx.flash(x,1.3,z,2.6,[1,.95,.75],.16);fx.quake(e.x,e.z,3.4,{heavy:false});hud.art('彈開！');shake(e.hard?.6:.4);break}
+    case 'lance':for(let i=0;i<e.len;i+=.9){const x=e.x+sin(e.yaw)*i,z=e.z+cos(e.yaw)*i;fx.flash(x,1.2,z,1.5-.5*i/e.len,[1,.75,.35],.2);if(i%2<.9)fx.dust(x,z,2,{speed:4,size:.6,grow:2})}audio.play('swing_heavy',{gain:.9,rate:1.3});break;
+    case 'sink':fx.dust(e.x,e.z,9,{r:1.6,speed:2,up:4,size:1,grow:3.2,life:1.2,alpha:.5,color:[.36,.27,.18]});break;
     case 'dodge':audio.play('swing_light',{gain:.4,rate:.74});fx.dust(e.x,e.z,4,{life:.6});break;
     case 'slip':audio.play('bell',{gain:.7,rate:1.5});fx.burst(e.x,e.z,[.4,.75,1]);hud.art('閃過！');break;
     case 'jump':audio.play('step',{gain:.5});break;
@@ -212,14 +235,14 @@ function hear(events){
     case 'mount':audio.play('neigh',{gain:.8});fx.dust(e.x,e.z,12,{speed:4});break;
     case 'dismount':audio.play('step',{gain:.6});break;
     case 'trample':audio.play('thump',{gain:.8,rate:.8});shake(.12);fx.dust(e.x,e.z,4,{speed:4});break;
-    case 'hurt':audio.play('thump',{gain:.95,rate:.8});audio.play('armour',{gain:.6});hud.hurt(e.hard?1:min(.7,.18+e.dmg*.022));shake(e.hard?.65:.28);fx.sparks(war.hero.x,1.2,war.hero.z,8,{color:[1,.3,.2]});break;
+    case 'hurt':if(!eye.shown&&mode==='play'&&!war.hero.mounted&&war.stats.damage>30){eye.shown=true;hud.hint(small?'按住「擋」，前面打來的都擋得住':'按住 E，前面打來的都擋得住')}audio.play('thump',{gain:.95,rate:.8});audio.play('armour',{gain:.6});hud.hurt(e.hard?1:min(.7,.18+e.dmg*.022));shake(e.hard?.65:.28);fx.sparks(war.hero.x,1.2,war.hero.z,8,{color:[1,.3,.2]});break;
     case 'heal':audio.play('bell',{gain:.7});fx.heal(e.x,e.z);break;
     case 'nogauge':audio.play('wood',{gain:.4});break;
     case 'special':
-      hud.banner(e.name,e.line,'art',1.3);audio.play('gong',{gain:.8});audio.play('taiko',{gain:1});audio.play('charge',{gain:.8,delay:.25});fx.burst(e.x,e.z);shake(.4);break;
+      hud.banner(e.name,e.line,'art',1.3);audio.play('gong',{gain:.8});audio.play('taiko',{gain:1});audio.play('charge',{gain:.8,delay:.25});fx.burst(e.x,e.z,musou[e.kind].glow);shake(.4);break;
     case 'flare':fx.pillar(e.x,e.z,{r:1.5,tall:4.5,life:.45,color:[1,.45,.12]});for(let i=0;i<10;i++)fx.ember(e.x+random()*3-1.5,.4+random(),e.z+random()*3-1.5);audio.play('charge',{gain:.45,rate:1.3});break;
     case 'riders':audio.play('charge',{gain:.9});audio.play(e.foot?'cheer':'horn',{gain:.6});break;
-    case 'mend':fx.heal(e.x,e.z);hud.art('回血');audio.play('bell',{gain:.6});break;
+    case 'mend':fx.heal(e.x,e.z);if(e.quiet)break;hud.art('回血');audio.play('bell',{gain:.6});break;
     case 'duo':{
       const a=cast[war.hero.id],b=cast[e.o.who];hud.duo(war.hero.id,e.o.who,a.name,b.name);audio.play('gong',{gain:1});audio.play('taiko',{gain:1});audio.play('roar',{gain:.9});audio.play('charge',{gain:1,delay:.3});
       fx.burst(e.x,e.z,[1,.8,.3]);fx.pillar(e.x,e.z,{r:2.6,tall:12,life:1});fx.pillar(e.o.x,e.o.z,{r:2.6,tall:12,life:1});shake(.7);break}
@@ -227,11 +250,11 @@ function hear(events){
     case 'beat':{
       audio.play('swing_heavy',{gain:.9,rate:.8});audio.play('chop',{gain:1});audio.play('taiko',{gain:.9,rate:1+e.beat*.03});shake(.34);
       const w=e.kind==='wall'?8.5:e.kind==='charge'?6:2.5,rx=cos(e.yaw),rz=-sin(e.yaw);
-      for(let i=-3;i<=3;i++){const x=e.x+rx*i*w/3,z=e.z+rz*i*w/3;fx.sparks(x,1.2,z,6,{speed:9,dir:e.yaw});fx.dust(x,z,3,{speed:4,size:.6,grow:2.2});fx.flash(x,1.2,z,1.5,[1,.5,.15],.14)}
+      for(let i=-3;i<=3;i++){const x=e.x+rx*i*w/3,z=e.z+rz*i*w/3;fx.sparks(x,1.2,z,6,{speed:9,dir:e.yaw});fx.dust(x,z,3,{speed:4,size:.6,grow:2.2});fx.flash(x,1.2,z,1.5,musou[e.kind].glow,.14)}
       break;
     }
     case 'bolt':fx.pillar(e.x,e.z,{r:.5,tall:9,life:.3,color:[1,.5,.15]});fx.quake(e.x,e.z,1.8,{heavy:false});audio.play('arrow',{gain:.5});break;
-    case 'specialEnd':fx.quake(e.x,e.z,9);fx.burst(e.x,e.z);fx.pillar(e.x,e.z,{r:5,tall:10,life:.9});audio.play('boom',{gain:1});audio.play('gong',{gain:.7});audio.play('cheer',{gain:.7,delay:.4});shake(1);break;
+    case 'specialEnd':{const color=musou[e.kind].glow;fx.quake(e.x,e.z,9,{color});fx.burst(e.x,e.z,color);fx.pillar(e.x,e.z,{r:5,tall:10,life:.9,color});audio.play('boom',{gain:1});audio.play('gong',{gain:.7});audio.play('cheer',{gain:.7,delay:.4});shake(1);break}
     case 'tell':if(e.hard)audio.play('clap',{gain:e.hard?.8:.5,rate:e.hard?.8:1.1});break;
     case 'officerSwing':audio.play('swing_heavy',{gain:.7*pan(e.o.x,e.o.z),rate:.9});break;
     case 'broken':hud.art('破綻！');audio.play('clash',{gain:.95,rate:.8});audio.play('gong',{gain:.5,rate:1.3});fx.burst(e.x,e.z,[1,.85,.3]);shake(.4);break;
@@ -377,15 +400,15 @@ function result(){
   const id=war.hero.id,name=cast[id].weaponName,was=weapon(save.arms[id],name),got=earned(won,mark,war.hard);save.arms[id]=(save.arms[id]||0)+got;keepSave();const now=weapon(save.arms[id],name),up=now.level>was.level;
   $('forge').className=up?'up':'';$('forge').innerHTML=up?`<em>新武器！</em><b class="brush">${now.name}</b><span>${now.say}</span>`:`<b>${now.name}</b><i><u style="width:${Math.round(now.part*100)}%"></u></i><span>${now.next?`兵器 +${got}，再 ${now.left} 點換成${now.next}`:'最好的兵器'}</span>`;
   $('resulthead').textContent=won?battle.won:war.script.lost?'沒守住':'你倒下了';
-  $('resulttext').textContent=won?(mark===3?'幾乎沒受傷，太厲害了！':mark===2?'打得好！少受點傷，就有三顆星。':'贏了！看到紅光就閃，會更輕鬆。'):war.script.lost||'敵將舉刀發紅光時，按閃避。血少了，去撿地上的餅。';
+  $('resulttext').textContent=won?(mark===3?'幾乎沒受傷，太厲害了！':mark===2?'打得好！少受點傷，就有三顆星。':'贏了！看到紅光就閃，會更輕鬆。'):war.script.lost||'被圍住就按住「擋」。敵將舉刀發紅光時，按閃避，或剛好擋住，他會露出破綻。';
   $('score').innerHTML=[[s.ko,'擊破'],[s.best,'最高連擊'],[m+':'+String(sec).padStart(2,'0'),'時間'],[won?'★'.repeat(mark)+'☆'.repeat(3-mark):'—','評價']].map(([a,b])=>`<div><b>${a}</b>${b}</div>`).join('');
   $('fact').textContent=won?battle.fact:'';$('again').textContent=won?(free?'再打一次':first?'下一步':'看故事'):saved?'從這裡再打':'再打一次';
   setMode('result');if(!won)tune('defeat');
 }
 function pause(){if(mode==='play'&&!war.over){setMode('paused');audio.setPaused(true);const A=arts[war.hero.id];
-  $('moves').innerHTML=A.charge.map((c,i)=>`<tr><td>${'砍'.repeat(i)}${i?'→':''}重</td><td>${c.name}</td><td>${c.say||(A.far?['射穿一排人','把人射上天','連射三箭','轉圈射，把人捲進來','地裂，往前一條線','一次射滿全場']:['劈開身邊的人','把人挑上天','往前衝，一路砍','轉圈，把人吸過來','地裂，往前一條線','最大的一圈'])[i]}</td></tr>`).join('')+`<tr><td>大招</td><td>${A.special.name}</td><td>金條滿一格就能用</td></tr>`;
+  $('moves').innerHTML=A.charge.map((c,i)=>`<tr><td>${'砍'.repeat(i)}${i?'→':''}重</td><td>${c.name}</td><td>${c.say||(A.far?['射穿一排人','把人射上天','連射三箭','轉圈射，把人捲進來','地裂，往前一條線','一次射滿全場']:['劈開身邊的人','把人挑上天','往前衝，一路砍','轉圈，把人吸過來','地裂，往前一條線','最大的一圈'])[i]}</td></tr>`).join('')+`<tr><td>大招</td><td>${A.special.name}</td><td>${A.special.say}。金條滿一格就能用</td></tr><tr><td>${small?'按住':'按住 E'}</td><td>擋</td><td>前面打來的都擋住。剛好擋到，把人彈開</td></tr>`;
   $('credits').innerHTML='音樂：'+[...new Map(Object.values({...songs,a:'title',b:'throne',c:'victory',d:'defeat',e:'roam'}).map(k=>score[k]).filter(t=>t?.work).map(t=>[t.work,t])).values()].map(t=>`<a href="${t.page}" target="_blank" rel="noopener">${t.work}</a>（${t.by}，${t.licence}，有剪輯）`).join('、')+'。音效：CC0 錄音。字型：Yuji Boku（OFL）。';
-  $('mute').textContent=audio.state().muted?'開聲音':'關聲音'}
+  $('mute').textContent=audio.state().muted?'開聲音':'關聲音';$('volmusic').value=audio.state().music*100;$('volsfx').value=audio.state().sfx*100}
   else if(mode==='paused'){setMode('play');audio.setPaused(false);input.reset()}}
 function wire(){
   atlas=createAtlas($('atlas'),portraits);
@@ -396,6 +419,7 @@ function wire(){
   $('next').onclick=on;$('skip').onclick=()=>{audio.ui();after.run()};$('picture').onclick=on;
   $('resume').onclick=$('pausebtn').onclick=pause;const leave=()=>{audio.setPaused(false);map(battle.id)};$('quit').onclick=leave;$('back').onclick=()=>{audio.ui();if(war.over==='won'&&first)return $('again').click();map(battle.id)};
   $('restart').onclick=()=>{audio.setPaused(false);if(!free)save.mid=null;enter(battle.id,war.hero.id)};
+  $('volmusic').oninput=e=>audio.setVolume({music:e.target.value/100});$('volsfx').oninput=e=>audio.setVolume({sfx:e.target.value/100});$('volsfx').onchange=()=>audio.ui();
   $('mute').onclick=()=>{audio.toggleMuted();$('mute').textContent=audio.state().muted?'開聲音':'關聲音'};
   $('again').onclick=()=>{audio.ui();if(war.over!=='won')return enter(battle.id,war.hero.id,saved);if(free)return enter(battle.id,war.hero.id);const i=battles.indexOf(battle),n=battles[i+1];
     tell(battle.after.map(p=>({...p,where:battle.title+'　打完以後'})),'回地圖',()=>map(first&&n?n.id:battle.id))};
@@ -410,7 +434,7 @@ export function frame(real,command){
   breeze.value+=real;
   if(mode==='play'){
     const i=command||input.read(eye.yaw,real);
-    if(i.hold&&!war.hero.buffer)i.attackNow=true;
+    if(i.hold&&!i.guard&&!war.hero.buffer)i.attackNow=true;
     const before=war.time;war.view=eye.yaw;war.step(real,i);const dt=war.time-before;
     hear(war.drain());showHero(dt,real);showOfficers(dt);hud.update(war,real);
     fx.update(dt+(war.freeze>0?real*.15:0));troops.tick(dt);

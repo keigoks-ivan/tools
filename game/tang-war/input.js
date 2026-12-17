@@ -9,7 +9,7 @@ export function createInput($,actions){
     if(e.code==='Escape'||e.code==='KeyP')return actions.pause();
     if(e.code==='KeyM')return actions.mute();
     if(!actions.playing()){if(e.code==='Enter'||e.code==='Space'||e.code==='KeyJ')actions.confirm(e);return}
-    e.preventDefault();keys.add(e.code);if(map[e.code])tap.add(map[e.code]);
+    e.preventDefault();keys.add(e.code);if(map[e.code])tap.add(map[e.code]);if(e.code==='KeyE')tap.add('guard');
   });
   addEventListener('keyup',e=>keys.delete(e.code));
   const reset=()=>{keys.clear();tap.clear();held.clear();drag=stick=null;sx=sy=0;$('knob').style.transform=''};
@@ -41,6 +41,7 @@ export function createInput($,actions){
     actions.rotate((d('ArrowRight')-d('ArrowLeft'))*dt*2.6,(d('ArrowDown')-d('ArrowUp'))*dt);
     const x=sx+d('KeyD')-d('KeyA'),y=sy+d('KeyS')-d('KeyW'),c=Math.cos(yaw),s=Math.sin(yaw);
     const out={x:x*c+y*s,z:-x*s+y*c,hold:keys.has('KeyJ')||held.has('attack')||held.has('mouse')};
+    out.guard=keys.has('KeyE')||held.has('guard')||tap.has('guard');
     for(const n of tap)out[n+'Now']=true;tap.clear();return out;
   }};
 }

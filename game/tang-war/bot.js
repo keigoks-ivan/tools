@@ -20,6 +20,8 @@ export function pilot(w,rand,{dodge=.07}={}){
     else if(d>24&&!h.mounted&&h.state==='run'&&!/ships|out|escort|back|storm/.test(s.phase))i.rideNow=true;
     else if(d<7&&h.mounted&&m)i.heavyNow=true;
     else if(h.gauge>=100||h.gauge>=50&&w.chasers>12)i.specialNow=true;
+    // An archer does not move when she shoots: now and then she has to walk on.
+    else if(h.art.far&&m&&!m.named&&d>7.5&&n%480>300);
     else if(n%9===0&&!(h.mounted&&d>10)&&!(d>16&&(w.chasers<6||nd>4))){if(count>=plan){i.heavyNow=true;count=0;plan=Math.floor(rand()*6)}else{i.attackNow=true;count++}}
     return i;
   };

@@ -136,9 +136,9 @@ export function createEffects(scene,{height=()=>0,quality=1}={}){
     dust(x,z,n=6,{r=.5,up=1.2,speed=2.2,size=.5,grow=1.9,life=1,alpha=.34,color=[.62,.47,.30]}={}){
       for(let i=0;i<n;i++){const a=random()*PI*2,v=speed*(.4+random()*.8);dust.add(x+sin(a)*r,.15+height(x,z),z+cos(a)*r,sin(a)*v,up*random(),cos(a)*v,{drag:2.6,size,grow,life:life*(.7+random()*.6),color,alpha})}
     },
-    quake(x,z,r,{foe=false,heavy=true}={}){
-      const y=height(x,z),c=foe?[1,.22,.10]:gold;
-      make(rings,disc,ringMat,x,y+.16,z,r*1.15,.5,1,c);make(cracks,disc,crackMat,x,y+.05,z,r*.66,2.4,1,foe?[1,.2,.06]:[1,.38,.08]);
+    quake(x,z,r,{foe=false,heavy=true,color=null}={}){
+      const y=height(x,z),c=foe?[1,.22,.10]:color||gold;
+      make(rings,disc,ringMat,x,y+.16,z,r*1.15,.5,1,c);make(cracks,disc,crackMat,x,y+.05,z,r*.66,2.4,1,foe?[1,.2,.06]:color||[1,.38,.08]);
       const n=heavy?20:10;for(let i=0;i<n;i++){const a=i/n*PI*2,v=r*1.9;dust.add(x+sin(a)*r*.25,.2+y,z+cos(a)*r*.25,sin(a)*v,1.2+random()*2,cos(a)*v,{drag:3.4,size:.7,grow:2.4,life:.9+random()*.5,color:[.60,.45,.29],alpha:.42})}
       for(let i=0;i<n;i++){const a=random()*PI*2,v=2+random()*r;dust.add(x+sin(a)*r*.4,.2+y,z+cos(a)*r*.4,sin(a)*v,5+random()*6,cos(a)*v,{drag:.6,size:.12+random()*.12,grow:.1,life:.9,fall:17,color:[.24,.16,.10],alpha:1})}
     },

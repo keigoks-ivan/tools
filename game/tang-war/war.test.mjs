@@ -7,6 +7,7 @@ import { arts, lords } from './arts.js';
 import { freeBoost, read } from './save.js';
 import { weapon } from './smith.js';
 import { cast } from './cast.js';
+import { musou } from './musou.js';
 import { pilot } from './bot.js';
 export { pilot };
 
@@ -23,6 +24,29 @@ test('each light-then-heavy chain gives its own charge',()=>{
     w.step(1/60,{heavyNow:true});for(let i=0;i<40&&!seen;i++){for(const e of w.drain())if(e.type==='art')seen=e.name;w.step(1/60,{})}
     assert.equal(seen,arts[id].charge[n].name,id+' '+n);
   }
+});
+test('擋: the front holds, the back is open, the right moment throws him off',()=>{
+  const fresh=()=>{const w=new War({random:dice(5)}),h=w.hero;h.x=h.z=0;h.yaw=0;w.script=null;return [w,h]};
+  let [w,h]=fresh();run(w,.5,()=>({guard:true}));assert.equal(h.state,'guard');
+  assert.equal(w.hurt(20,0,3),false);assert.equal(h.hp,h.max);assert.equal(h.state,'guard');
+  run(w,.3,()=>({guard:true}));w.hurt(30,0,3,{hard:true});assert.ok(h.hp<h.max&&h.state==='guard','a red blow costs a little');
+  run(w,.6,()=>({guard:true}));assert.equal(w.hurt(20,0,-3),true);assert.equal(h.state,'hurt');
+  [w,h]=fresh();run(w,1,()=>({}));assert.equal(h.state,'idle');
+  const o=w.officer('lirg',YAN,0,3,{hp:900});w.step(1/60,{guard:true});w.hurt(30,0,3,{hard:true,by:o});
+  assert.equal(h.hp,h.max);assert.equal(o.state,'broken');assert.ok(w.drain().some(e=>e.type==='parry'));
+  run(w,1,()=>({}));assert.notEqual(h.state,'guard');
+});
+test('十六種大招: no two alike, each clears a field, ends, and leaves nothing behind',()=>{
+  const seen=new Set();
+  for(const id of Object.keys(arts))for(const gauge of [50,100]){
+    const A=arts[id].special;if(gauge===50){assert.ok(!seen.has(A.kind),A.kind);seen.add(A.kind);assert.ok(A.say&&musou[A.kind].glow,id)}
+    const w=new War({hero:id,random:dice(6)}),h=w.hero;w.script=null;h.x=h.z=0;h.gauge=gauge;
+    for(let i=0;i<90;i++){const a=w.r(6.28),q=3+w.r(13);w.spawn(YAN,'spear',Math.sin(a)*q,Math.cos(a)*q,{chase:true})}
+    const o=w.officer('lirg',YAN,0,-6,{hp:4000});w.step(1/60,{specialNow:true});let t=0;while(h.state==='special'&&t<20){w.step(1/60,{x:Math.sin(t),z:-Math.cos(t)});t+=1/60}
+    assert.ok(t<12,id+' ends');run(w,2);assert.equal(w.ghosts.length,0);assert.equal(h.mounted,false);assert.ok(Number.isFinite(h.x+h.z+h.hp));
+    assert.ok(w.stats.ko>=28,id+' '+w.stats.ko);assert.ok(o.hp<4000-120,id+' general '+o.hp);
+  }
+  assert.equal(seen.size,16);
 });
 test('one blow throws a crowd',()=>{
   const w=new War({random:dice(4)});for(let i=0;i<12;i++)w.spawn(YAN,'spear',Math.sin(i/2)*2,44+Math.cos(i/2)*2,{hp:10});

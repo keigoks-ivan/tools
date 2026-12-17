@@ -143,6 +143,7 @@ export function createTroops(scene,rig,horseMaterial,{size=260,quality=1}={}){
     switch(u.state){
       case 'drill':{
         const t=u.drillT-.55,b=Math.floor(t/.54);
+        if(k==='spear')return t<0?frameAt(moves.spearIdle,u.t,f):frameAt(moves.spearAttack,((t+u.seed*.05)%.54)/.54*moves.spearAttack.duration,f);
         if(t<0)return frameAt(moves.bladeIdle,u.t,f);
         if(b>=6)return frameAt(moves.slam,min(1.12,(t-6*.54)+.08),f);
         return frameAt(b%2?moves.cut:moves.sweep,(t-b*.54)*1.05,f);
