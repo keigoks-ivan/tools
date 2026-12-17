@@ -1,6 +1,6 @@
 # 烽火大唐（/game/tang-war/）
 
-唐朝歷史版的「一個人打一支軍隊」。四位虛構女主角（沈照月、裴行川、燕飛紅、蘇青蘿）在安史之亂的 18 場真實戰役裡，幫真的唐朝將軍打仗。跟 `game/changan-demons/` 是兩個遊戲，但借它的街道、馬、聲音。
+唐朝歷史版的「一個人打一支軍隊」。四位虛構女主角（沈照月、裴行川、燕飛紅、蘇青蘿）在安史之亂的 18 場真實戰役裡，幫真的唐朝將軍打仗。跟 `game/changan-demons/` 是兩個遊戲，但借它的街道、馬、環境聲。
 
 ## 規矩
 - 不用任何別家遊戲的名字、人物、圖、音樂。
@@ -31,8 +31,17 @@
 - 小兵：`troops.js` 每種兵三種遠近；`muster.js` 是新身體版（`bodies` 對照哪個兵用哪個身體），`sculpt.js` 的 `sculpted` 有那支軍隊全部的代號才啟用，否則整支退回舊身體。六種小兵、兩種百姓（`folkm`、`folkw`）都已上線；`troops.warm()` 在載入畫面先畫一次，開場才不會頓。燕軍黑衣的藍色在 `muster.js` 的 `dye`。
 - 身體的做法在外接碟 `/Volumes/X10 Data/tang-war-art/`：`sheets/v2/` 正面圖＋`sheets/back/` 背面圖 → `tools/queue2.sh` 轉 3D → `tools/make.sh <代號>` → `men/`（小兵用 `make.sh tspear 9000 1024 2400,650`，會附兩份輕量版），先看 `work/<代號>/proof.jpg`。關節要微調寫在 `tools/joints.json`。改了 `men/` 要把 `sculpt.js` 的 `glb?v=` 加一。
 - `main.js` 迴圈、鏡頭、聲音、頁面流程；`hud.js`、`input.js`。
-- 從別的遊戲 import，不要為了這裡去改：`../3d-next/`、`../changan-demons/`、`../changan/`。音樂授權列在暫停畫面。
+- 從別的遊戲 import，不要為了這裡去改：`../3d-next/`、`../changan-demons/`、`../changan/`。
 - `type/` 毛筆字型只含用到的字，缺的字會用系統楷體。
+
+## 聲音（12-17 大改，持有人：「主旋律要熱血好聽」）
+- `sound.js` 聲音引擎（音樂、戰鼓、打擊、喊聲、按鍵），`score/` 音樂，`foley/` 音效。授權在兩個資料夾的 `CREDITS.md`；暫停畫面的名單由 `score/tracks.js` 自動產生。
+- 選曲標準：要有唱得出來的主旋律，只有鼓或鋪底的不用。不用 AI 生成的配樂。主題曲是〈Confrontation〉（笛子＋二胡），`theme`／`themeC`（加戲曲唱腔）／`map` 三個版本拍子對齊，可在同一個位置互換。
+- `main.js` 的 `songs`：每場三首（平常、大軍壓境、最後敵將）。`tunes()` 決定現在該放哪首，`follow()` 換曲，會等到小節頭、蓋一段鼓。「狂」時主題曲換唱腔版；敵將發狠換 `steel`。`tracks.js` 的 `hook` 是最好聽那句的秒數，開打直接從那裡開始。
+- 音量比例：旋律在最前面，砍聲第二，戰鼓只在連擊高時輕輕疊在拍子上。持有人不要鼓蓋過旋律。
+- 喊聲 `v_<人>`：`shout()` 控制機率與間隔，不要每刀都喊。
+- 做法與原始檔在外接碟 `/Volumes/X10 Data/tang-war-audio/`：`tools/score.json` 改剪法後跑 `tools/build.sh`；音效改 `tools/foley.py`。
+- 測試一律無聲：`~/tang-war-tools/ear/hear.mjs` 用隱藏的 Chrome 打一場並錄成檔案（喇叭不出聲），`tools/ask.sh` 讓 Gemini 聽，`tools/where.py` 量旋律有沒有被蓋掉。
 
 ## 測試
 - `node --test war.test.mjs`：規則，加上 18 場都打得贏、站著不動會輸、倒下後接著打。
