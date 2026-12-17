@@ -43,14 +43,14 @@ export class War{
   makeHero(id){
     const hp=Math.round(arts[id].hp*LIFE*(this.boost.hp||1));
     return {id,art:arts[id],x:0,z:44,y:0,vy:0,yaw:PI,hp,max:hp,gauge:this.boost.gauge||60,state:'idle',t:0,move:null,stage:0,hit:0,
-      buffer:null,bufferT:0,combo:0,comboT:0,streak:0,hurtT:0,invuln:0,dodgeT:0,mounted:false,rideT:0,speed:0,side:TANG,
+      queue:[],heldT:0,quick:1,combo:0,comboT:0,streak:0,hurtT:0,invuln:0,dodgeT:0,mounted:false,rideT:0,speed:0,side:TANG,
       power:this.boost.power||1,edge:this.boost.edge||1,rage:0,rageAt:150,grand:false,swing:0,airHit:false,struck:new Set(),idleT:0,hero:true};
   }
 
   // ---- people ---------------------------------------------------------
   spawn(side,kind,x,z,more={}){
-    const k=kinds[kind];[x,z]=this.clear(x,z);
-    const u={id:this.next++,side,kind,k,x,z,y:0,vx:0,vz:0,vy:0,yaw:side?0:PI,hp:k.hp,max:k.hp,state:'run',t:this.r(1),
+    const k=kinds[kind],hp=k.hp*(side===YAN&&this.tough||1);[x,z]=this.clear(x,z);
+    const u={id:this.next++,side,kind,k,x,z,y:0,vx:0,vz:0,vy:0,yaw:side?0:PI,hp,max:hp,state:'run',t:this.r(1),
       cd:this.r(.4,1.8),think:this.r(.5),target:null,lane:1,ox:this.r(-9,9),oz:this.r(1,11),spin:0,spinV:0,flash:0,size:this.r(.96,1.05),
       pace:this.r(.88,1.12),seed:this.r(10),alive:true,chase:false,done:false,fade:1,...more};
     this.units.push(u);return u;
@@ -97,11 +97,11 @@ export class War{
   // ---- one frame ------------------------------------------------------
   step(real,input={}){
     real=min(real,.05);this.real+=real;
-    if(this.freeze>0){this.freeze-=real;this.read(input);return}
+    if(this.freeze>0){this.freeze-=real;this.read(input,real);return}
     if(this.slowFor>0){this.slowFor-=real;if(this.slowFor<=0)this.slow=1}
     const dt=real*this.slow;this.time+=dt;
     this.hash();
-    this.read(input);
+    this.read(input,real);
     this.stepHero(dt,input);
     if(this.ghosts.length)this.stepGhosts(dt);
     this.stepUnits(dt);
@@ -118,21 +118,34 @@ export class War{
   crawl(scale,seconds){this.slow=scale;this.slowFor=seconds}
 
   // ---- the hero -------------------------------------------------------
-  read(input){
-    const h=this.hero;if(input.lockNow)this.lockOn();
+  // Every press counts, in the order it came. A heavy blow takes the light ones still waiting with it:
+  // 砍砍砍重 comes out as the third heavy at once, however fast the fingers are.
+  read(input,real=1/60){
+    const h=this.hero,Q=h.queue;if(input.lockNow)this.lockOn();
     // Raising the guard forgets the blows still waiting.
-    if(input.guard&&!h.want&&(h.buffer==='attack'||h.buffer==='heavy'))h.buffer=h.after=null;
-    h.want=!!input.guard;
-    for(const a of ['special','heavy','attack','dodge','jump','ride'])if(input[a+'Now']){
-      // Two quick presses are two blows; stepping aside never waits its turn.
-      if(h.buffer&&(a==='attack'||a==='heavy')&&(h.buffer==='attack'||h.buffer==='heavy')&&h.state==='move')h.after=a;
-      else{h.buffer=a;h.after=null}
-      h.bufferT=.4;
-    }
+    if(input.guard&&!h.want)h.queue=Q.filter(q=>q.b!=='attack'&&q.b!=='heavy');
+    h.want=!!input.guard;h.heldT=input.hold?h.heldT+real:0;
+    const list=input.presses||['special','heavy','attack','dodge','jump','ride'].filter(a=>input[a+'Now']);
+    for(const b of list)this.press(b);
+  }
+  press(b){
+    const h=this.hero,Q=h.queue,at=this.time,blow=b==='attack'||b==='heavy';
+    if(b==='attack')h.heldT=0;
+    // Stepping aside, leaping and the great blow never wait their turn.
+    if(!blow){h.queue=[{b,at}];return}
+    for(const q of Q)q.at=at;
+    const lights=Q.filter(q=>q.b==='attack').length;
+    if(b==='attack'){if(lights<5&&Q.length<6)Q.push({b,at});return}
+    const chain=!Q.some(q=>q.b==='heavy')&&(h.state==='move'||h.state==='idle'||h.state==='run')?h.stage:0;
+    if(Q.filter(q=>q.b==='heavy').length>1)return;
+    let n=0;while(Q.length&&Q.at(-1).b==='attack'){Q.pop();n++}
+    Q.push({b,at,n:min(5,chain+n)});
   }
   take(...names){
-    const h=this.hero;
-    if(h.buffer&&names.includes(h.buffer)){const b=h.buffer;h.buffer=h.after||null;h.after=null;if(h.buffer)h.bufferT=.75;return b}
+    const h=this.hero,q=h.queue[0];
+    if(q&&names.includes(q.b)){h.queue.shift();h.charge=q.n;return q.b}
+    // Holding the key keeps the chain going, at its own pace.
+    if(!q&&h.heldT>.26&&names.includes('attack'))return 'attack';
     return null;
   }
   set(h,state){h.state=state;h.t=0}
@@ -214,8 +227,11 @@ export class War{
   stepHero(dt,input){
     const h=this.hero,A=h.art;
     if(h.lock&&(!h.lock.alive||h.lock.gone||hypot(h.lock.x-h.x,h.lock.z-h.z)>46))h.lock=null;
-    h.t+=h.state==='move'&&h.rage>0?dt*1.3:dt;h.speed=0;
-    h.bufferT-=dt;if(h.bufferT<=0)h.buffer=h.after=null;
+    // The hand keeps up with the fingers: the more blows are waiting, the faster this one goes.
+    const keen=h.queue.reduce((n,q)=>n+(q.b==='attack'||q.b==='heavy'?1:0),0);
+    h.quick=h.state!=='move'?1:(h.move.heavy?[1.1,1.42,1.65][min(2,keen)]:[1.12,1.6,1.9,2.1][min(3,keen)])*(h.rage>0?1.22:1);
+    h.t+=dt*h.quick;h.speed=0;
+    while(h.queue.length&&this.time-h.queue[0].at>(h.queue[0].b==='heavy'?1.2:h.queue[0].b==='attack'?.6:.45))h.queue.shift();
     h.invuln=max(0,h.invuln-dt);h.hurtT=max(0,h.hurtT-dt);h.dodgeT=max(0,h.dodgeT-dt);
     if(h.state==='dead'||this.over)return;
     const len=hypot(input.x||0,input.z||0),moving=len>.15,ix=moving?input.x/max(1,len):0,iz=moving?input.z/max(1,len):0;
@@ -225,7 +241,7 @@ export class War{
     if(h.state==='hurt'){
       if(h.t>.36){this.set(h,'idle');h.stage=0}
       this.slide(h,-sin(h.yaw)*3*max(0,.3-h.t)*dt*6,-cos(h.yaw)*3*max(0,.3-h.t)*dt*6);
-      if(h.t>.16&&h.buffer==='special'&&h.gauge>=50){this.take('special');this.unleash(input)}
+      if(h.t>.16&&h.queue[0]?.b==='special'&&h.gauge>=50){this.take('special');this.unleash(input)}
       else if(h.t>.2&&h.want)this.raise(input);
       return;
     }
@@ -233,20 +249,23 @@ export class War{
     if(h.state==='down'){if(h.t>1.0){this.set(h,'idle');h.invuln=.9}return}
     if(h.state==='dodge'){
       const v=13.5*max(0,1-h.t/.44);this.slide(h,sin(h.yaw)*v*dt,cos(h.yaw)*v*dt);h.speed=v;
-      if(h.t>.24){const b=this.take('attack','heavy','special','dodge');if(b)return this.act(b,input)}
+      if(h.t>.19){const b=this.take('attack','heavy','special','dodge');if(b)return this.act(b,input)}
       if(h.t>.42)this.set(h,'idle');
       return;
     }
     if(h.state==='move'){
-      const m=h.move,end=m.hits[m.hits.length-1];
-      if(m.dash&&h.t>m.dash[0]&&h.t<m.dash[1]){this.slide(h,sin(h.yaw)*m.dash[2]*dt,cos(h.yaw)*m.dash[2]*dt);h.speed=m.dash[2]}
-      else if(h.t<m.hits[0])this.slide(h,sin(h.yaw)*h.lunge*dt,cos(h.yaw)*h.lunge*dt);
+      const m=h.move,end=m.hits[m.hits.length-1],next=h.queue[0]?.b,qdt=dt*h.quick;
+      if(m.dash&&h.t>m.dash[0]&&h.t<m.dash[1]){this.slide(h,sin(h.yaw)*m.dash[2]*qdt,cos(h.yaw)*m.dash[2]*qdt);h.speed=m.dash[2]}
+      else if(h.t<m.hits[0])this.slide(h,sin(h.yaw)*h.lunge*qdt,cos(h.yaw)*h.lunge*qdt);
       while(h.hit<m.hits.length&&h.t>=m.hits[h.hit]){
         const last=h.hit===m.hits.length-1,power=last&&m.last?{...m,...m.last}:m;
         h.struck.clear();const done=this.cleave(power,last);if(m.act)this.signature(m.act,done.n,!h.hit,last);h.hit++;
       }
-      if(h.t>=m.cancel||h.t>end+.05&&h.buffer==='dodge'||h.t>end&&h.buffer==='special'){const b=this.take('attack','heavy','special','dodge','jump','ride');if(b)return this.act(b,input)}
-      if(h.want&&!h.buffer&&(!m.heavy||h.t>end+.05))return this.raise(input);
+      // A light blow gives way to a heavy one as soon as it has bitten once. Dodge and 大招 cut anything short.
+      const ready=h.t>=m.cancel||(next==='dodge'||next==='special'&&h.gauge>=50)||next==='heavy'&&!m.heavy&&h.hit>0&&h.t>m.hits[0]+.035||
+        (next==='attack'||next==='heavy')&&h.t>end+(m.heavy?.13:.045)||next==='jump'&&h.t>end;
+      if(ready){const b=this.take('attack','heavy','special','dodge','jump','ride');if(b)return this.act(b,input)}
+      if(h.want&&!next&&(!m.heavy||h.t>end+.05))return this.raise(input);
       if(h.t>=m.cancel+.06&&moving){this.set(h,'run');if(h.stage>=6)h.stage=0;h.idleT=0}
       else if(h.t>=m.dur){this.set(h,'idle');h.idleT=0}
       return;
@@ -297,7 +316,7 @@ export class War{
       this.emit('parry',{x:h.x,z:h.z,yaw:h.yaw,hard});return true;
     }
     h.shove=hard?.26:.09;h.shoveV=hard?9:3;h.invuln=max(h.invuln,hard?.4:.08);h.gauge=min(100,h.gauge+(hard?3:1));
-    if(hard){const d=dmg*.22*(this.hard?1.9:1.3)*this.tier;h.hp=max(1,h.hp-d);this.stats.damage+=d}
+    if(hard){const d=dmg*.22*(this.hard?2.5:1.4)*this.tier;h.hp=max(1,h.hp-d);this.stats.damage+=d}
     this.emit('block',{x:h.x,z:h.z,yaw:h.yaw,hard});return true;
   }
   act(b,input){
@@ -314,7 +333,7 @@ export class War{
     }
     if(h.mounted){
       if(b==='attack'){
-        if(h.cool>this.time)return;h.cool=this.time+.42;
+        if(h.cool>this.time)return;h.cool=this.time+.31;
         h.swing++;h.rideSwing=this.time;this.emit('swing',{heavy:false,stage:1,x:h.x,z:h.z});
         this.strikes.push({at:this.time+.15,run:()=>this.cleave({reach:3.9,arc:PI*2,dmg:26,push:8,up:5,heavy:true},true)});
         return;
@@ -331,7 +350,7 @@ export class War{
     if(b==='attack'){
       h.stage=h.stage>=6?1:h.stage+1;return this.begin(A.chain[h.stage-1],input);
     }
-    if(b==='heavy'){const n=min(5,h.stage);h.stage=0;return this.begin(A.charge[n],input)}
+    if(b==='heavy'){const n=h.charge??min(5,h.stage);h.charge=undefined;h.stage=0;return this.begin(A.charge[n],input)}
   }
   stepAir(dt,ix,iz,input){
     const h=this.hero;
@@ -404,7 +423,7 @@ export class War{
       }
       if(n){
         this.credit(n);
-        this.stop(min(.085,(m.heavy?.045:.022)+n*.0025));
+        this.stop(min(.085,(m.heavy?.045:.022)+n*.0025)/(hero?by.quick:1));
         this.emit('hit',{n,kills,heavy:!!m.heavy,x:by.x+sin(face)*1.6,z:by.z+cos(face)*1.6});
         if(m.slow&&n>5)this.crawl(.35,m.slow);
         else if(kills>11)this.crawl(.4,.22);
@@ -564,7 +583,7 @@ export class War{
     }
     if(h.invuln>0)return false;
     if(!raw&&this.block(dmg,x,z,hard,by))return false;
-    dmg*=(this.hard?1.9:1.3)*this.tier*(h.rage>0?.55:1)*(h.art.guard||1);h.hp=max(0,h.hp-dmg);this.stats.damage+=dmg;h.gauge=min(100,h.gauge+dmg*.16);
+    dmg*=(this.hard?2.5:1.4)*this.tier*(h.rage>0?.55:1)*(h.art.guard||1);h.hp=max(0,h.hp-dmg);this.stats.damage+=dmg;h.gauge=min(100,h.gauge+dmg*.16);
     const yaw=atan2(x-h.x,z-h.z),armour=h.rage>0||h.state==='move'&&!hard;
     this.emit('hurt',{dmg,x,z,hard});
     if(h.mounted&&!hard){h.invuln=.3;return true}
@@ -788,6 +807,12 @@ export class War{
       }else{o.t=min(o.t,o.t);o.flinch=this.time}
       const dx=o.x-by.x,dz=o.z-by.z,d=max(.4,hypot(dx,dz)),k=(open?2.6:1.2)*(m.heavy?1.6:1);
       o.vx=dx/d*k*2;o.vz=dz/d*k*2;
+    }
+    if(o.onRise&&!o.risen&&o.hp>0&&o.hp<o.max*.5){
+      const h=this.hero;o.risen=true;o.hp=o.max*.5;o.poise=100;o.power*=1.15;o.ward=true;this.later(1.1,()=>{o.ward=false});this.set(o,'idle');o.move=null;o.cd=1.2;o.big=this.time+2;
+      this.emit('rise',{o,x:o.x,z:o.z});this.crawl(.25,.8);
+      if(hypot(h.x-o.x,h.z-o.z)<9&&h.state!=='special'&&h.y<1){const a=atan2(h.x-o.x,h.z-o.z);this.slide(h,sin(a)*4,cos(a)*4);h.invuln=max(h.invuln,1)}
+      o.onRise(o);return;
     }
     if(o.hp<=0){
       if(o.immortal){o.hp=1;return}

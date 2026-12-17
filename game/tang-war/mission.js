@@ -5,7 +5,7 @@ import { TANG, YAN } from './war.js';
 // them: who arrives, what the goal says, when a part is finished, and how to pick one up again.
 const {min,max,hypot,abs,sign,ceil,round}=Math;
 // How long and how hard the whole campaign is. Run survey.mjs after touching these.
-export const weight={kills:6,foe:4.2,blow:2.5};
+export const weight={kills:8,foe:5.4,blow:3.4,wave:1.6,men:1.45};
 // A captain rides in with his own men every so often, so a long fight never goes quiet.
 export const captains={yan:['yancap','yancap2','yancap3'],tib:['tibcap','tibcap2']};
 
@@ -14,7 +14,7 @@ const called=(x,id)=>typeof x==='function'?String(x).includes(`'${id}'`):Array.i
 const spears=new Set(['shuo']);
 export function begin(w,battle,{from=0,taken=[],mates=[]}={}){
   const h=w.hero,s={step,captured,retreated,fallen,goal:'',detail:'',mark:null,bar:null,phase:'',index:-1,clock:0,taken:[...taken],lost:null,battle};
-  w.script=s;w.tier=(battle.tier||1)*weight.blow;
+  w.script=s;w.tier=(battle.tier||1)*weight.blow;w.tough=weight.men;
   w.lanes=(battle.lanes||[-26,0,26]).map(x=>({x,front:battle.start?.z-14||20,hold:false}));
   Object.assign(h,battle.start||{});
   const lord=cast[h.id].hero?null:h.id,[first,second=first]=battle.heroes,me=lord?first:h.id,twin=lord&&(called(battle.setup,lord)||called(battle.parts,lord));
@@ -25,7 +25,9 @@ export function begin(w,battle,{from=0,taken=[],mates=[]}={}){
     later(t,fn){const i=s.index;w.later(t,()=>{if(s.index===i&&!w.over)fn()})},
     // Someone with a name.
     lead(id,x,z,more={}){id=who_(id);const c=cast[id],side=c.side==='yan'?YAN:TANG;return w.officer(id,side,x,z,{name:c.name,title:battle.titles?.[id]||c.title,style:c.style||'long',hp:side?1600:900,...more,...(spears.has(c.look?.weapon)&&(more.style||c.style||'long')==='long'?{style:'spear'}:c.hero?{style:c.style}:{}),...(side?{hp:round((more.hp||1600)*weight.foe*(w.hard?1.15:1))}:{})})},
-    foe(id,x,z,{line='',wait=0,...more}={}){
+    // up: what he shouts when half his blood is gone. He throws everyone off and comes back angrier.
+    foe(id,x,z,{line='',wait=0,up='',guard=16,...more}={}){
+      if(up)more.onRise=o=>{w.say(o.who,up,{side:YAN});const a=w.r(6.28);w.squad(YAN,round(guard*m.size),o.x+Math.sin(a)*9,o.z+Math.cos(a)*9,{spread:6,chase:true,mix:battle.side==='tib'?['rider','blade','guard']:['blade','guard','blade','spear']})};
       const o=m.lead(id,x,z,{hunt:true,...more});s.foes.push(o);
       const show=()=>{o.cage=false;w.emit('officer',{o});if(line)w.say(id,line,{side:YAN})};
       if(wait){o.cage=true;m.later(wait,show)}else show();return o;
@@ -45,6 +47,27 @@ export function begin(w,battle,{from=0,taken=[],mates=[]}={}){
       const o=m.lead(id,x,z,{hp:330*(battle.tier||1),hunt:true,minor:true});
       w.squad(YAN,12,x,z,{lane:1,spread:4,chase:true,mix:battle.side==='tib'?['rider','blade']:['blade','guard','blade']});
       w.emit('raider',{o});return o;
+    },
+    // How big a crowd this machine can draw.
+    size:min(1,w.crowd/200),
+    // 援軍: a rank of horse comes from behind and goes straight through everything.
+    cavalry(who,line,{n=14,foot=false,from=0}={}){
+      const F=w.field,k=max(5,round(min(n,F.w*.8)*max(.6,m.size))),dir=from||-1;w.emit('horn');w.say(who_(who),line);w.emit('riders',{x:h.x,z:h.z,foot});w.emit('relief',{x:h.x,z:h.z});
+      for(let i=0;i<k;i++){const x=min(F.w,max(-F.w,h.x+(i-(k-1)/2)*2.1)),u=w.spawn(TANG,foot?'blade':'rider',x,h.z-dir*(13+abs(i-(k-1)/2)*.7),{state:'drill',size:1.03,ghost:1,hp:999,lane:1});
+        u.yaw=dir<0?Math.PI:0;u.drillT=i*.07;u.rush={x:0,z:dir*(foot?11:18),left:foot?3.6:2.9,tick:0,dmg:60};w.ghosts.push(u)}
+      w.morale=min(100,w.morale+8);
+    },
+    // One wave: men from one side, all at once, all after her.
+    wave(n,from,{mix,captain,raid=true}={}){
+      const F=w.field,k=round(n*weight.wave*m.size),list=[];
+      const spots=from==='sides'?[[-1,0],[1,0]]:from==='behind'?[[0,1]]:from==='around'?[[0,-1],[-1,0],[1,0],[0,1]]:[[-.4,-1],[.4,-1]];
+      for(const [i,[a,b]] of spots.entries()){
+        const x=min(F.w-3,max(-F.w+3,h.x+a*min(22,F.w))),z=min(F.s-3,max(F.n+3,h.z+b*23+(a&&!b?w.r(-5,5):0)));
+        list.push(...w.squad(YAN,ceil(k/spots.length),x,z,{spread:spots.length>1?6:9,chase:true,mix:mix||['spear','guard','spear','blade','spear','archer']}));
+      }
+      for(const u of list)u.wave=raid;
+      if(captain)m.lead(captain,min(F.w-3,max(-F.w+3,h.x+w.r(-9,9))),min(F.s-3,max(F.n+4,h.z+(from==='behind'?21:-21))),{hp:330*(battle.tier||1),hunt:true,minor:true});
+      return list;
     },
     tooFew:()=>m.total-m.gone<m.need,
     near:(list)=>{let b=null,bd=1e9;for(const o of list){const d=hypot(o.x-h.x,o.z-h.z);if(d<bd){bd=d;b=o}}return b},
@@ -76,7 +99,7 @@ export function begin(w,battle,{from=0,taken=[],mates=[]}={}){
     s.tide=(s.tide??0)-dt;if(s.tide>0)return;s.tide=s.part.rush?.7:1.1;
     const p=s.part,t={...battle.tide,...p.tide},[a,b]=w.ally,F=w.field,n=w.lanes.length;
     if(t.off)return;
-    if((p.kills||p.camps)&&!t.quiet&&s.clock>(s.raid??12)&&!w.officers.some(o=>o.minor&&o.alive)){s.raid=s.clock+w.r(24,32);m.captain()}
+    if((p.kills||p.camps||p.hold)&&!t.quiet&&s.clock>(s.raid??12)&&!w.officers.some(o=>o.minor&&o.alive)){s.raid=s.clock+w.r(24,32);m.captain()}
     const wantA=w.crowd*((t.tang??.34)+w.morale*.0014),wantB=w.crowd*(t.yan??.46)*(w.hard?1.1:1);
     if(b<wantB){
       let lane=0,best=1e9;w.lanes.forEach((L,i)=>{const d=abs(L.x-h.x);if(d<best){best=d;lane=i}});

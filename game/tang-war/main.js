@@ -124,12 +124,12 @@ function showHero(dt,real){
   if(h.mounted){
     action=h.speed>1?'run':'idle';
     const s=war.time-(h.rideSwing??-9);
-    if(s<.42)hero.play(A.kit==='spear'?'qiangSweep':'slash1',{key:'ride'+h.rideSwing,rate:1.35,fade:.05});else hero.play('idle',{loop:true,fade:.14});
+    if(s<.34)hero.play(A.kit==='spear'?'qiangSweep':'slash1',{key:'ride'+h.rideSwing,rate:1.7,fade:.05});else hero.play('idle',{loop:true,fade:.14});
   }else switch(h.state){
     case 'idle':action='idle';hero.play(A.idle,{loop:true,fade:.16});break;
     case 'run':action='run';hero.play(A.run,{loop:true,fade:.11});break;
     case 'move':{
-      const m=h.move,clip=m.clip==='land'?'heavyfin':m.clip,rate=m.clip==='land'?1.4:(lands[clip]||.2)/m.hits[0];
+      const m=h.move,clip=m.clip==='land'?'heavyfin':m.clip,rate=(m.clip==='land'?1.4:(lands[clip]||.2)/m.hits[0])*h.quick;
       hero.play(clip,{key,rate,fade:.05,from:m.clip==='land'?.26:0});
       if(m.loopSpin&&h.t<m.hits.at(-1))yaw+=h.t*19;
       break;
@@ -191,6 +191,7 @@ function showOfficers(dt){
       case 'flee':action='run';a.play(S.run,{loop:true});
     }
     a.update(o,dt,{action,yaw:o.yaw,mounted:!!o.mounted&&(o.state==='run'||o.state==='flee')});
+    if(o.risen&&o.alive&&dt&&random()<.6)fx.aura(o.x,.1,o.z,[1,.22,.1]);
     const hot=o.state==='attack'&&o.t<o.move.dur*.75;
     a.hands.forEach((_,i)=>{a.blade(i,vb,vt);const t=fx.trail(o.id+'-'+i);t.material.uniforms.color.value.set(!o.side?0xffc070:o.state==='attack'&&o.move.hard?0xff4a30:0xb9c8e6);t.material.uniforms.power.value=.8;t.push(vb,vt,dt||.0001,hot);
       if(o.state==='tell'&&o.move.hard&&o.side&&o.target===war.hero){const k=random();fx.flash(vb.x+(vt.x-vb.x)*k,vb.y+(vt.y-vb.y)*k,vb.z+(vt.z-vb.z)*k,.5,[1,.12,.06],.14)}
@@ -260,6 +261,9 @@ function hear(events){
     case 'broken':hud.art('破綻！');audio.play('clash',{gain:.95,rate:.8});audio.play('gong',{gain:.5,rate:1.3});fx.burst(e.x,e.z,[1,.85,.3]);shake(.4);break;
     case 'rage':hud.banner('狂！','砍更快，打更痛，停不下來','art',1.5);audio.play('taiko',{gain:1});audio.play('roar',{gain:.9});audio.play('gong',{gain:.8,rate:1.2});fx.burst(e.x,e.z,[1,.8,.3]);fx.pillar(e.x,e.z,{r:2.2,tall:9,life:.8});fx.quake(e.x,e.z,6,{heavy:false});shake(.7);break;
     case 'surge':hud.banner(e.text,'別數了，全部打飛！','big',2.6);audio.play('horn',{gain:1,rate:.8});audio.play('horn',{gain:.9,rate:1.1,delay:.5});audio.play('taiko',{gain:1});audio.play('taiko',{gain:1,delay:.3});audio.play('charge',{gain:1,delay:.2});audio.play('cheer',{gain:.8,delay:.8});break;
+    case 'wave':hud.banner(e.text,e.small||'',e.last?'big':'foe',2.2);audio.play('horn',{gain:1,rate:.8+e.n*.08});audio.play('taiko',{gain:1});audio.play('taiko',{gain:1,delay:.25});if(e.last){audio.play('charge',{gain:1,delay:.3});audio.play('roar',{gain:.8});shake(.4)}break;
+    case 'relief':hud.banner('援軍到了！','一起衝','big',2.6);audio.play('cheer',{gain:1});audio.play('taiko',{gain:1});audio.play('taiko',{gain:1,delay:.2});audio.play('charge',{gain:1,delay:.1});shake(.6);break;
+    case 'rise':hud.banner(e.o.name+' 發狠了','只剩一半血，他要拚命','foe',2.6);audio.play('roar',{gain:1});audio.play('gong',{gain:.9});audio.play('taiko',{gain:1});audio.play('boom',{gain:.9,rate:.8});fx.quake(e.x,e.z,7,{foe:true});fx.pillar(e.x,e.z,{r:2.4,tall:10,life:.9,color:[1,.2,.1]});shake(.9);break;
     case 'raider':hud.banner(e.o.name,'帶兵殺過來了','foe',1.8);hud.feed(e.o.name+' 殺進來了');audio.play('horn',{gain:.8,rate:.9});audio.play('taiko',{gain:.9});break;
     case 'officerDown':if(e.o.minor){hud.art('打倒'+e.o.name+'！');hud.feed('大招加滿一些，敵兵嚇跑了');audio.play('gong',{gain:.8,rate:1.2});audio.play('cheer',{gain:.9,delay:.2});fx.burst(e.x,e.z);fx.quake(e.x,e.z,5);shake(.6);break}else{
       const n=e.o.name,by=e.by?.hero?cast[war.hero.id].name:e.by?.name||'唐軍';
@@ -434,7 +438,7 @@ export function frame(real,command){
   breeze.value+=real;
   if(mode==='play'){
     const i=command||input.read(eye.yaw,real);
-    if(i.hold&&!i.guard&&!war.hero.buffer)i.attackNow=true;
+    if(i.guard)i.hold=false;
     const before=war.time;war.view=eye.yaw;war.step(real,i);const dt=war.time-before;
     hear(war.drain());showHero(dt,real);showOfficers(dt);hud.update(war,real);
     fx.update(dt+(war.freeze>0?real*.15:0));troops.tick(dt);
@@ -442,6 +446,8 @@ export function frame(real,command){
     document.body.classList.toggle('cine',!!eye.close);document.body.classList.toggle('rage',war.hero.rage>0);
     if(war.hero.rage>0){const h=war.hero;for(let i=0;i<3;i++)fx.aura(h.x,h.y+.1,h.z,[1,.72,.22]);if(random()<.5)fx.ember(h.x+random()-.5,h.y+1,h.z+random()-.5)}
     props.update(war,dt);
+    // The ground she has to hold, drawn in sparks.
+    if(war.script.part?.hold&&war.script.mark&&dt)for(let i=0;i<4;i++){const c=war.script.mark,t=random()*6.283;fx.aura(c.x+sin(t)*(c.r+3),.1,c.z+cos(t)*(c.r+3),[1,.3,.12])}
   }else if(mode==='result'){
     const h=war.hero;if(war.over==='won'){hero.play(arts[h.id].idle,{loop:true});hero.update({x:h.x,z:h.z,flash:0},real,{action:'idle',yaw:h.yaw})}else hero.update({x:h.x,z:h.z,flash:0},real,{action:'act',yaw:h.yaw});
     for(const u of war.units)u.t+=real*.6;fx.update(real);troops.tick(real);props.update(war,0);

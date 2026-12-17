@@ -2,14 +2,48 @@ import { TANG, YAN, kinds } from './war.js';
 
 // Twelve real battles of the 安史之亂, in order. People, places and turns of events follow
 //《資治通鑑》卷217–223; the four women and 阿七 are ours. North of the screen is always −z.
-const {sin,cos,PI,hypot,min,max,abs}=Math;
+const {sin,cos,PI,hypot,min,max,abs,round}=Math;
 const all=['yue','chuan','hong','luo'];
 const calm={off:true};
 
 // The big wave of each day. Nobody is counting heads here: hit everything.
 const rush=(who,line,more={})=>({id:'rush',rush:true,goal:'大軍壓過來了，全部打飛！',kills:80,tide:{yan:.95,tang:.2,chase:1},enter:m=>m.surge(who,line),...more});
+// 四波人: each bigger than the last, each from another side. lines: what she hears as they come.
+const waves=(id,goal,lines,{n:[a,b,c]=[26,34,46],from:[f,g,k]=['ahead','sides','around'],mix,captain='yancap',tide={},enter,extra,...more}={},n=[a,b,round(b*1.15),c],from=[f,g,g==='ahead'?'ahead':'behind',k])=>({id,goal,captain,tide:{yan:.14,tang:.16,chase:.5,...tide},extra,
+  enter(m){m.turn=0;m.men=[];m.breath=1.2;enter?.(m)},
+  step(m,dt){const left=m.men.filter(u=>u.alive&&!u.leave).length;m.alive=left;m.since=(m.since||0)+dt;extra?.(m,dt);
+    if(m.turn>=n.length||m.turn&&left>max(3,m.men.length*.16)&&m.since<50)return;
+    if((m.breath-=dt)>0)return;
+    const i=m.turn++,last=m.turn===n.length;m.breath=1.6;m.since=0;m.w.emit('wave',{n:i,last,text:last?'最後一波！':`第 ${m.turn} 波`,small:{ahead:'從前面來',sides:'從兩邊來',behind:'從後面來',around:'四面八方都是人'}[from[i]]});
+    m.men=m.wave(n[i],from[i],{mix,captain:last?captain:''});const line=[lines[0],lines[1],null,lines[2]][i];if(line)m.say(...line,.5);
+    if(last){m.h.gauge=min(100,m.h.gauge+50)}},
+  detail:m=>`第 ${max(1,m.turn)} 波，共 ${n.length} 波・還有 ${m.alive||0} 人`,bar:m=>(m.turn-(m.men.length?(m.alive||0)/m.men.length:1))/n.length,
+  need:m=>m.turn>=n.length&&m.since>1&&m.men.filter(u=>u.alive&&!u.leave).length<=max(2,m.men.length*.08),...more});
+// 撐住: stay by the red flags until help comes. Then help really comes.
+const hold=(id,goal,[x,z],seconds,{first,late,relief,r=13,help='援軍就到了',foot=false,tide={},enter,exit,...more}={})=>({id,goal,hold:true,tide:{yan:.80,tang:.16,chase:1,...tide},mark:{x,z,r},
+  enter(m){m.wait=seconds;m.told=false;m.flags=[[-r,0],[r,0],[0,-r],[0,r]].map(([a,b])=>m.w.target('mark',...m.w.clear(x+max(-m.w.field.w+1-x,min(m.w.field.w-1-x,a)),z+max(m.w.field.n+1-z,min(m.w.field.s-1-z,b))),{r:.3,hp:1,safe:true,part:id}));if(first)m.say(...first,.4);enter?.(m)},
+  step(m,dt){m.in=hypot(m.h.x-x,m.h.z-z)<r+4;if(m.in)m.wait-=dt;if(!m.told&&m.wait<seconds*.5){m.told=true;m.w.emit('surge',{text:'敵人全部擠上來了'});m.h.gauge=min(100,m.h.gauge+50);if(late)m.say(...late,.4)}},
+  detail:m=>m.in?`撐住！再 ${max(0,Math.ceil(m.wait))} 秒，${help}`:'回到紅旗圈裡，時間才會走',bar:m=>1-m.wait/seconds,need:m=>m.wait<=0,rest:3.4,
+  exit(m){for(const g of m.flags)g.gone=g.broken=true;if(relief)m.cavalry(...relief,{foot});exit?.(m)},...more});
+// 斬將: several captains, each with his own men, in any order.
+const heads=(id,goal,list,{first,late,tide={},enter,...more}={})=>({id,goal,list,tide:{yan:.40,tang:.24,quiet:true,...tide},
+  enter(m){const {w}=m;m.cut=0;if(first)m.say(...first,.5);
+    for(const [who,x0,z0,title,line] of list){const [x,z]=w.clear(x0,z0);w.squad(YAN,round(11*m.size),x,z,{spread:5,mix:['guard','blade','spear'],goal:{x,z}});
+      const o=m.lead(who,x,z,{hp:470*(m.s.battle.tier||1),title,minor:true,home:{x,z},onFall(){m.cut++;if(m.cut===list.length-1&&late)m.say(...late,.3)}});m.s.foes.push(o);
+      if(line)o.shout=line}
+    enter?.(m)},
+  step(m){for(const o of m.s.foes)if(o.shout&&o.alive&&m.dist(o)<15){m.w.say(o.who,o.shout,{side:YAN});o.shout=''}},
+  detail:m=>`還剩 ${m.s.foes.filter(o=>o.alive).length} 個`,bar:m=>m.s.foes.filter(o=>!o.alive).length/list.length,rest:2.2,...more});
+// 騎馬衝陣: everybody up, through them, round, and through them again. ends: where each pass finishes.
+const charge=(id,goal,ends,{first,late,enter,mix=['spear','guard','spear','blade','rider'],...more}={})=>({id,goal,tide:{yan:.30,tang:.10,chase:.7},rest:2,
+  enter(m){const {w,h}=m;m.pass=0;h.mounted=true;h.rideT=.7;w.emit('horn');w.emit('riders',{x:h.x,z:h.z});w.morale=min(100,w.morale+8);if(first)m.say(...first,.3);m.hint('騎馬時按 J 左右砍，按 K 跳下來重擊','騎馬時按「砍」左右砍');
+    for(const u of m.squad(TANG,round(14*m.size),h.x,min(w.field.s,h.z+5),{mix:['rider'],spread:6}))Object.assign(u,{goal:{get x(){return h.x},get z(){return h.z-2}}});
+    m.ride=()=>{const to=ends[m.pass],from=h.z,d=to-from;m.from=from;m.s.mark={x:0,z:to,r:6};for(const k of [.3,.5,.7,.88])m.squad(YAN,round(17*m.size),w.r(-5,5),from+d*k,{spread:11,mix,chase:true})};m.ride();enter?.(m)},
+  step(m){const to=ends[m.pass];if(to===undefined||abs(m.h.z-to)>7)return;m.pass++;m.h.gauge=min(100,m.h.gauge+25);
+    if(m.pass<ends.length){const last=m.pass===ends.length-1;m.w.emit('wave',{n:m.pass,last,text:last?'最後一趟！':'掉頭，再衝一次！',small:'騎馬踩過去'});if(last&&late)m.say(...late,.4);m.ride();if(!m.h.mounted)m.hint('按 R 騎馬','按「馬」')}},
+  detail:m=>`第 ${min(ends.length,m.pass+1)} 趟，共 ${ends.length} 趟`,bar:m=>min(1,(m.pass+(m.pass<ends.length?max(0,1-abs(m.h.z-ends[m.pass])/max(8,abs(m.from-ends[m.pass]))):0))/ends.length),need:m=>m.pass>=ends.length,...more});
 export const battles=[
-{ id:'tongguan',titles:{wang:'哥舒翰的馬軍都將'},n:1,title:'潼關',sub:'靈寶峽谷',year:756,date:'六月',act:'一、家沒了',xy:[474,262],place:'canyon',tier:.8,heroes:['yue','chuan'],
+{ id:'tongguan',titles:{wang:'哥舒翰的馬軍都將'},n:1,title:'潼關',sub:'靈寶峽谷',year:756,date:'六月',act:'一、家沒了',xy:[474,262],place:'canyon',tier:.68,heroes:['yue','chuan'],
   why:'弟弟阿七在軍隊裡。把鞋交給他，帶他回家。',ally:'王思禮',enemy:'崔乾祐',
   pages:[
     {art:'cliff',head:'西元 755 年，冬天',text:'北方大將安祿山造反了。大軍一路往南，一個月就打下洛陽。下一個，是長安。'},
@@ -20,25 +54,30 @@ export const battles=[
   after:[
     {art:'canyon',head:'阿七沒有出來',text:'馬只剩一匹。阿七把行川推上馬，自己回頭去擋敵人。\n「隊長，幫我跟我姊說，鞋子很合腳。」'},
     {art:'canyon',head:'潼關丟了',text:'二十萬人出關，回來八千多。行川站在照月面前，說不出話。\n「是他救了我。這條命，我欠你們家。」\n照月說：「那就幫我找到他。」'}],
-  fact:'真的：朝廷逼哥舒翰出關，在靈寶的窄路中了埋伏，被落石和火車攻擊。編的：照月、行川、阿七。',
+  fact:'真的：朝廷逼哥舒翰出關，在靈寶的窄路中了埋伏，被落石和火車攻擊。敵人的同羅騎兵從南山繞到後面。關外三條壕溝，掉下去的人把溝填滿了。編的：照月、行川、阿七，還有在溝口擋敵人。',
   field:{w:17,n:-120,s:112},lanes:[-9,0,9],start:{x:0,z:46},tide:{yan:.40,tang:.30},
   setup(m){m.wang=m.lead('wang',-6,40,{hp:800,home:{x:-6,z:22}})},
   parts:[
     {id:'in',goal:'跟著大軍往前打',kills:40,front:2,
       enter(m){m.say('wang','敵人好少，隊伍也亂亂的。大家追！',1);m.say('chuan','不對……他們在騙我們往裡面走。',6)}},
+    heads('bait','追上去，打倒三個帶隊的',[['yancap',-9,-6,'騙人的小隊長','來追我啊！'],['yancap2',9,-18,'騙人的小隊長'],['yancap3',0,-34,'安祿山親手養的精兵','再往裡面走一點！']],
+      {at:{x:0,z:8},front:-14,first:['wang','他們一打就跑！別停！'],late:['chuan','等一下。山上面有人。']}),
     {id:'out',goal:'中計了！帶大家往回跑',detail:m=>`逃出去 ${m.saved} 人，要 10 人`,front:-20,tide:{yan:.34,tang:.12,from:'both',chase:.7},at:{x:0,z:0},
       enter(m){
-        const {w,h}=m,z=min(20,h.z);
+        const {w,h}=m,z=max(-8,min(20,h.z));
         for(const x of [-13,-8,-3,3,8,13])w.fires.push({x,z:z-17+abs(x)*.3,r:3,t:0});
         for(const [x,k] of [[-9,36],[8,50],[-7,66],[10,80]])w.fires.push({x,z:k,r:2.4,t:0});
-        m.wang.home={x:0,z:96};m.convoy(22,h.x,z+2,[{x:2,z:44},{x:-2,z:60},{x:2,z:74},{x:0,z:104}],10,{hp:190});
+        m.wang.home={x:0,z:96};m.convoy(22,h.x,z+2,[{x:2,z:44},{x:-2,z:60},{x:2,z:74},{x:0,z:104}],10,{hp:290});
         m.say('wang','火！前面的路被燒斷了！',.3);m.say('me','往回跑！受傷的先走！',3.4);w.emit('horn',{foe:true});m.roll=1.5;
       },
       step(m,dt){if((m.roll-=dt)<0){m.roll=m.hard?2:2.7;m.w.roll(21,m.h.z+m.w.r(-4,22),-9,m.w.r(-1.5,1.5),1+m.w.rand()*.35)}},
       mark:{x:0,z:100,r:5},bar:m=>m.saved/10,need:m=>m.saved>=10,fail:m=>m.tooFew()&&'太多人沒逃出來。跟在他們旁邊，先打靠近他們的敵人。'},
+    waves('south','騎兵繞到後面了！擋住四波',[['wang','同羅騎兵！他們從南山繞過來了！'],['me','別亂跑！站到我後面！'],['chuan','最後一批了，全部砍下馬！']],
+      {at:{x:0,z:66},front:50,from:['behind','ahead','around'],mix:['rider','rider','spear','rider','blade'],n:[20,28,40],captain:'yancap3'}),
     rush('wang','人太多了！你們兩個開路，大家跟著殺出去！',{at:{x:0,z:60},front:46}),
+    hold('trench','守住壕溝口，讓大家爬過去',[0,86],45,{at:{x:0,z:84},front:70,help:'大家就爬過去了',first:['wang','關口前面有三條溝，人都掉下去了！幫他們擋一下！'],late:['me','手給我！上來！'],relief:['wang','最後一隊馬軍，跟我回頭衝一次！'],tide:{from:'ahead',yan:.56}}),
     {id:'cui',goal:'擋住崔乾祐',detail:'他舉刀發紅光時，按閃避',at:{x:0,z:84},front:60,tide:{yan:.36,tang:.25},
-      enter(m){m.h.z<60&&m.say('wang','關口就在前面！');m.foe('cui',0,max(40,m.h.z-24),{hp:1250,style:'long',retreat:.3,power:.9,line:'一個都別放回潼關！'});m.say('me','你們先走，我來擋！',4)}}
+      enter(m){m.h.z<60&&m.say('wang','關口就在前面！');m.foe('cui',0,max(40,m.h.z-24),{hp:1250,style:'long',retreat:.3,power:.9,line:'一個都別放回潼關！',up:'兩個小姑娘，擋得住我一萬人？'});m.say('me','你們先走，我來擋！',4)}}
   ],won:'能走的，都走了'},
 
 { id:'changan',n:2,title:'長安',sub:'逃出京城',year:756,date:'七月',act:'一、家沒了',xy:[400,244],place:'changan',tier:.88,heroes:['yue','chuan','hong'],
@@ -50,11 +89,13 @@ export const battles=[
   after:[
     {art:'cliff',head:'城門開了',text:'京兆尹崔光遠（管長安的官）先替燕軍管長安。這天他帶著十幾個官員一起逃，去找新皇帝。鄰居都出來了。'},
     {art:'hong',head:'阿七的消息',text:'一個逃出來的兵說：被抓的人，都往東邊送了，要去洛陽。\n照月往東走。行川跟著。飛紅想了想，也跟上。\n「我得讓他們看看，我是哪邊的人。」'}],
-  fact:'真的：崔光遠替燕軍做官，後來和長安縣令蘇震帶十幾個人逃去靈武。孫孝哲是燕軍管長安的人。編的：麵攤和那一屋小孩。',
+  fact:'真的：崔光遠替燕軍做官，後來和長安縣令蘇震帶十幾個人逃去靈武。孫孝哲是燕軍管長安的人。《舊唐書》說崔光遠在西市大喊殺敵，殺了幾千人才走。編的：麵攤、那一屋小孩、街上的三個頭目。',
   field:{w:34,n:-27,s:40},lanes:[-18,0,18],start:{x:0,z:33},tide:{yan:.42,tang:.10,allies:['spear','spear']},
   parts:[
     {id:'street',goal:'把燕兵趕出這條街',kills:45,front:16,
       enter(m){m.say('hong','小孩都在我後面。一個都別放過來！',1);m.say('yue','這裡是我家。出去。',6)}},
+    heads('press','打倒三個抓人的頭目',[['yancap',-20,4,'抓人的頭目','名單上的人，全部帶走！'],['yancap2',20,-6,'抓人的頭目'],['yancap3',0,-18,'孫孝哲的親兵','這條街歸我管！']],
+      {at:{x:0,z:26},front:6,first:['hong','抓我鄰居的就是那三個。我認得他們的臉。'],late:['yue','還有一個。']}),
     {id:'cages',goal:'打開三輛囚車',targets:true,front:2,at:{x:0,z:26},rest:2,
       enter(m){m.say('chuan','那邊有囚車！他們在抓人！',.4);
         for(const [x,z] of [[-21,16],[21,6],[-8,-10]]){m.squad(YAN,9,x,z,{mix:['guard','spear','blade'],spread:5,goal:{x,z}});
@@ -62,9 +103,12 @@ export const battles=[
     {id:'escort',goal:'帶大家走到城門',detail:m=>`出城 ${m.saved} 人，要 11 人`,front:-60,at:{x:0,z:22},tide:{yan:.42,tang:.08,from:'sides',chase:.35},
       enter(m){const z=max(22,m.h.z+4);m.say('cuig','我是崔光遠。門我來開，人交給你們！',.5);m.cuig=m.lead('cuig',3,z-2,{hp:700,style:'short',home:{x:3,z:-20}});m.convoy(18,0,min(34,z),[{x:0,z:4},{x:0,z:-22,spread:.3},{x:0,z:-46,spread:.2}],11,{hp:95})},
       mark:{x:0,z:-25,r:5},bar:m=>m.saved/11,need:m=>m.saved>=11,fail:m=>m.tooFew()&&'太多鄰居被抓走了。先打追著他們的敵人。'},
+    waves('market','跟崔光遠在街上大喊殺敵，打退四波',[['cuig','長安的人，出來！我們打回去！'],['hong','樓上的人在丟瓦片！好啊！'],['me','全部一起上，就一起倒！']],
+      {at:{x:0,z:4},front:-10,n:[24,32,44],from:['sides','ahead','around']}),
+    hold('gate','守住街口，等大家走遠',[0,-14],50,{at:{x:0,z:-10},front:-4,help:'大家就走遠了',first:['cuig','門開了！老人家走得慢，再撐一下！'],late:['hong','小孩先走！我最後走！'],relief:['cuig','我的人都在這裡了。衝！'],foot:true,tide:{tang:.10,from:'sides'}}),
     rush('hong','他們全追來了。來啊，一起上！',{at:{x:0,z:0},front:-14,tide:{yan:.95,tang:.08,chase:1,from:'sides'}}),
     {id:'sun',goal:'擋住孫孝哲',detail:'打倒他，大家才能走遠',at:{x:0,z:-18},front:-4,tide:{yan:.38,tang:.14,from:'sides'},
-      enter(m){m.foe('sun',0,min(34,m.h.z+24),{hp:1700,style:'short',retreat:.25,escape:1,line:'誰敢開城門？把他們全抓回來！'});m.say('hong','你抓了那麼多人，換你跑了。',4)}}
+      enter(m){m.foe('sun',0,min(34,m.h.z+24),{hp:1700,style:'short',retreat:.25,escape:1,line:'誰敢開城門？把他們全抓回來！',up:'放走一個，我殺你們一百個！'});m.say('hong','你抓了那麼多人，換你跑了。',4)}}
   ],won:'大家都出城了'},
 
 { id:'yongqiu',n:3,title:'雍丘',sub:'草人借箭',year:756,date:'秋天',act:'一、家沒了',xy:[668,262],place:'night',tier:.95,heroes:all,
@@ -76,21 +120,28 @@ export const battles=[
   after:[
     {art:'night',head:'敵人一路逃',text:'令狐潮的營燒了。他站在遠處喊話，城上的雷萬春臉上中了六箭，一動也不動。'},
     {art:'cliff',head:'四個人',text:'照月要找弟弟。行川要還一條命。飛紅要大家知道她是自己人。青蘿說：「我要回睢陽。我爸在那裡，那裡也快被圍了。」\n從這天起，四個人一起走。'}],
-  fact:'真的：張巡用草人騙到幾十萬支箭，後來改放五百個真的士兵下去，燒了敵營。雷萬春臉中六箭不動。編的：四個人也在那五百人裡。',
+  fact:'真的：張巡用草人騙到幾十萬支箭，後來改放五百個真的士兵下去，燒了敵營。敵人爬城，他把草淋上油點火丟下去。後來出城打，抓了十四個敵將。雷萬春臉中六箭不動。編的：四個人也在那五百人裡。',
   field:{w:34,n:-96,s:44},lanes:[-20,0,20],start:{x:0,z:28},tide:{yan:.42,tang:.26},
   setup(m){m.lei=m.lead('lei',5,34,{hp:800,style:'long',home:{x:4,z:26}})},
   parts:[
     {id:'arrows',goal:'守住城門，讓草人多騙點箭',kills:45,front:8,
       enter(m){m.dummy=0;m.say('xun','草人放下去了。你們擋住下面，別讓人靠近看。',.8);m.say('luo','他們真的在射草人！',7)},
       step(m,dt){if((m.dummy-=dt)<0){m.dummy=.16;const {w}=m,x=w.r(-26,26);w.arrows.push({x:x*.7,z:m.h.z-30,y:1.5,x0:x*.7,z0:m.h.z-30,x1:x,z1:47,t:0,dur:1.3,side:TANG,dmg:0,T:null,high:5,wall:w.r(2,6)})}}},
+    waves('climb','敵人爬城牆了！打下四波',[['xun','稻草綁好，淋上油，點火丟下去！'],['lei','來一個，踢一個！'],['luo','箭夠了！草人借來的，全部還給他們！']],
+      {at:{x:0,z:26},front:6,n:[26,34,46],from:['ahead','sides','ahead'],mix:['spear','blade','spear','guard'],
+       captain:'yancap2',enter(m){m.burn=3},
+       extra(m,dt){if((m.burn-=dt)>0)return;m.burn=1.8;const {w,h}=m,L=w.units.filter(u=>u.alive&&u.side===YAN&&hypot(u.x-h.x,u.z-h.z)<20&&hypot(u.x-h.x,u.z-h.z)>3);if(L.length){const u=w.pick(L);w.emit('flare',{x:u.x,z:u.z});w.burst(u.x,u.z,3.2,70,6,6)}}}),
     {id:'raid',goal:'半夜偷襲，燒掉四堆糧草',targets:true,at:{x:0,z:4},front:-16,tide:{yan:.16,tang:.30,chase:.2,allies:['blade','blade','guard']},rest:2.4,
       enter(m){m.say('lei','他們以為又是草人，都睡了。走！',.5);m.w.emit('horn');
         for(const [x,z] of [[-22,-26],[18,-34],[-12,-58],[20,-70]]){
           for(const u of m.squad(YAN,14,x,z,{mix:['spear','guard','spear','archer'],spread:7,goal:{x,z}}))u.asleep=6.5;
           m.target('grain',x,z,{r:1.9,hp:210,onBreak(){m.w.fires.push({x,z,r:3,t:0})}})}}},
+    hold('fire','守在火堆中間，等城裡的人衝出來',[0,-44],50,{at:{x:0,z:-40},front:-52,help:'雷萬春就到了',first:['me','火燒起來了！城裡看得到！'],late:['luo','煙好大……他們找不到我們，我們也找不到他們！'],relief:['lei','五百個人，全部到了！'],foot:true,tide:{from:'both'}}),
     rush('lei','整座營都醒了！好，省得一個一個找！',{at:{x:0,z:-40},front:-54}),
+    heads('fourteen','抓住四個敵將',[['yancap',-22,-34,'燕軍的將領'],['yancap2',20,-40,'燕軍的將領','一千人也敢出城？'],['yancap3',-14,-66,'燕軍的將領'],['yancap',18,-74,'燕軍的將領','別丟下我！']],
+      {at:{x:0,z:-30},front:-46,first:['lei','將領都在跑。抓活的，一個都別漏！'],late:['lei','最後一個！看你往哪裡跑！'],tide:{yan:.34,tang:.3}}),
     {id:'linghu',goal:'打敗令狐潮',detail:'他想逃，別讓他跑掉',at:{x:0,z:-44},front:-50,tide:{yan:.40,tang:.3},
-      enter(m){m.foe('linghu',m.h.x>0?-8:8,max(-88,m.h.z-22),{hp:1900,style:'short',retreat:.2,line:'又是草人？不對……是真人！快起來！'});m.say('me','這次不是草人。',4)}}
+      enter(m){m.foe('linghu',m.h.x>0?-8:8,max(-88,m.h.z-22),{hp:1900,style:'short',retreat:.2,line:'又是草人？不對……是真人！快起來！',up:'張巡！我們以前是朋友！'});m.say('me','這次不是草人。',4)}}
   ],won:'敵營燒光了'},
 
 { id:'liangzhou',n:4,title:'涼州',sub:'七座小城',year:757,date:'正月',act:'二、撐下去',xy:[246,169],place:'liangzhou',tier:1,heroes:all,
@@ -102,21 +153,24 @@ export const battles=[
   after:[
     {art:'hong',head:'爸爸說的話',text:'「你在長安長大，會說三種話，拿兩把刀。誰說你只能是一邊的人？」\n飛紅笑了，又哭了。'},
     {art:'hong',head:'太原來的信',text:'商隊還帶來一個名字：俘虜名單上，有一個叫沈七的。他被押著，在太原城外挖土。'}],
-  fact:'真的：757 年正月，蓋庭倫和安門物等人占了涼州七座小城裡的五座，崔稱用剩下兩座的兵打了十七天平定。編的：飛紅的爸爸。',
+  fact:'真的：757 年正月，蓋庭倫和安門物等人占了涼州七座小城裡的五座，崔稱用剩下兩座的兵打了十七天平定。編的：飛紅的爸爸、守城等崔稱那一段。',
   field:{w:34,n:-64,s:60},lanes:[-20,0,20],start:{x:0,z:40},tide:{yan:.42,tang:.32},
   camps:[{id:'east',name:'東小城',x:20,z:2,lane:2,guards:26,r:8},{id:'west',name:'西小城',x:-20,z:-12,lane:0,guards:28,r:8},{id:'north',name:'北小城',x:4,z:-40,lane:1,guards:32,r:8}],
   setup(m){m.cheng=m.lead('cheng',6,42,{hp:800,style:'short',home:{x:4,z:28}})},
   parts:[
     {id:'gate',goal:'衝進大城',kills:45,front:16,
       enter(m){m.say('cheng','我是崔稱。打了十幾天，就等你們了！',1);m.say('hong','爸，我回來了。',6)}},
+    waves('street','街上的叛兵圍過來，打退四波',[['cheng','他們有六萬人，慢慢打，不要急！'],['hong','兩邊巷子都有人！'],['chuan','站到我旁邊，一刀一排。']],
+      {at:{x:0,z:28},front:14,n:[24,32,42],from:['ahead','sides','around']}),
     {id:'camps',goal:'搶回三座小城',camps:true,at:{x:0,z:24},front:12,
       onCamp(m,b,n){if(b.id==='north')m.say('hong','爸！你在不在裡面？',.5);if(n===2)m.say('cheng','剩最後一座了！',.5)}},
+    hold('seventeen','守住搶回來的城，等崔稱',[4,-34],55,{at:{x:4,z:-30},front:-44,help:'崔稱就到了',first:['cheng','我去叫另外兩座城的人。你們撐住！'],late:['hong','爸，你躲好，別出來！'],relief:['cheng','兩座城的人都來了！開門！'],foot:true,tide:{from:'ahead',tang:.2}}),
     rush('cheng','他們全部出城了！就在這裡打完！',{at:{x:0,z:0},front:-16}),
     {id:'lords',goal:'打敗安門物、蓋庭倫',at:{x:0,z:-14},front:-30,tide:{yan:.44,tang:.34},
       detail:m=>{const a=m.s.foes.filter(o=>o.alive);return a.length===2?'先打倒安門物':'最後一個：'+(a[0]?.name||'')},
       enter(m){m.foe('menwu',-8,max(-60,m.h.z-22),{hp:1700,style:'twin',line:'燕飛紅！你爸爸是我的老朋友，你也過來吧！',onFall(){m.gai.cage&&m.wake()}});
         m.say('hong','朋友不會把朋友關起來。',4.5);
-        m.gai=m.foe('gai',8,max(-61,m.h.z-28),{hp:2300,style:'long',wait:9999});m.wake=()=>{if(!m.gai.cage)return;m.gai.cage=false;m.w.emit('officer',{o:m.gai});m.w.say('gai','我有六萬人！你們有幾個？',{side:YAN});m.later(4,()=>m.w.say('hong','四個。夠了。'))};m.later(38,m.wake)}}
+        m.gai=m.foe('gai',8,max(-61,m.h.z-28),{hp:2300,style:'long',wait:9999,up:'我連節度使都敢殺，還怕你們？'});m.wake=()=>{if(!m.gai.cage)return;m.gai.cage=false;m.w.emit('officer',{o:m.gai});m.w.say('gai','我有六萬人！你們有幾個？',{side:YAN});m.later(4,()=>m.w.say('hong','四個。夠了。'))};m.later(38,m.wake)}}
   ],won:'涼州平定了'},
 
 { id:'taiyuan',n:5,title:'太原',sub:'地道',year:757,date:'二月',act:'二、撐下去',xy:[533,111],place:'taiyuan',tier:1.05,heroes:all,
@@ -128,7 +182,7 @@ export const battles=[
   after:[
     {art:'cliff',head:'晚了一步',text:'照月找遍俘虜營。有人記得阿七：「那個小子？昨天被押走了，往洛陽。他一直在講他姊姊的麵。」'},
     {art:'luo',head:'青蘿的信',text:'睢陽也被圍了，十三萬人。城裡只有幾千。\n照月看著往洛陽的路，再看看青蘿。\n「先去睢陽。阿七會等我。你爸那邊不能等。」'}],
-  fact:'真的：李光弼用不到一萬人守太原，地道挖到敵營下面，假裝投降那天讓敵營塌下去，死了一千多人。編的：阿七在那裡挖土。',
+  fact:'真的：李光弼用不到一萬人守太原，地道挖到敵營下面，假裝投降那天讓敵營塌下去，死了一千多人。他還做了大砲（丟大石頭的機器），一顆打倒二十幾人，最後帶敢死隊出城大勝。編的：三個圍城的將領、：阿七在那裡挖土。',
   field:{w:30,n:-70,s:46},lanes:[-18,0,18],start:{x:0,z:30},tide:{yan:.42,tang:.26},
   setup(m){m.li=m.lead('bi',-5,36,{hp:900,style:'long',home:{x:-4,z:32}})},
   parts:[
@@ -136,6 +190,10 @@ export const battles=[
       detail:m=>{const g=m.w.targets.filter(g=>g.part==='towers'&&!g.broken);return `還剩 ${g.length} 輛・最近的離城牆 ${Math.max(0,Math.round(42-Math.max(-99,...g.map(g=>g.z))))} 步`},
       enter(m){m.say('bi','車到牆下，城就破了。去。',.8);let i=0;for(const [x,z] of [[-16,-18],[15,-30],[-2,-46],[20,-60]])m.target('tower',x,z,{r:1.9,hp:m.hard?420:340,vz:m.hard?1.15:.95,tall:6,seed:i++})},
       fail:m=>m.w.targets.some(g=>g.part==='towers'&&!g.broken&&g.z>41)&&'攻城車碰到城牆了。先打離城牆最近的那一輛。'},
+    waves('stones','大石頭來了！把敵人擋在石頭下面',[['bi','大砲好了。一顆石頭，二十個人。'],['me','石頭從頭上飛過去了！'],['bi','全部一起放。']],
+      {at:{x:0,z:14},front:-4,n:[30,40,52],from:['ahead','ahead','ahead'],captain:'yancap2',enter(m){m.fling=3},
+       extra(m,dt){if((m.fling-=dt)>0)return;m.fling=m.turn>2?1.5:2.6;const {w,h}=m,L=w.units.filter(u=>u.alive&&u.side===YAN&&hypot(u.x-h.x,u.z-h.z)<26&&hypot(u.x-h.x,u.z-h.z)>5);if(!L.length)return;const u=w.pick(L),x=u.x,z=u.z;
+         w.emit('roll',{x,z});w.later(.35,()=>{w.emit('quake',{x,z,r:5,heavy:true});w.emit('rift',{x,z,i:1});w.burst(x,z,4.4,90,9,10)})}}),
     {id:'lure',goal:'把敵人引到紅旗圈裡打',at:{x:0,z:4},front:-12,tide:{yan:.56,tang:.22,chase:.9},detail:m=>m.in?'就是這裡！繼續打':'站到紅旗圈裡面',
       enter(m){m.hole={x:0,z:-12,r:13};m.count=0;m.say('bi','地道在那四面紅旗中間。把他們引過去。',.5);for(const [x,z] of [[-12,-12],[12,-12],[0,-24],[0,0]])m.target('mark',x,z,{r:.3,hp:1,safe:true,part:'cliff'});m.last=m.w.stats.ko},
       step(m){m.in=hypot(m.h.x-m.hole.x,m.h.z-m.hole.z)<m.hole.r+2;const k=m.w.stats.ko;if(m.in)m.count+=k-m.last;m.last=k},
@@ -144,8 +202,11 @@ export const battles=[
         for(let i=0;i<7;i++)w.later(1+i*.22,()=>{const a=i*2.4,r=i?4+i:0,x=hole.x+sin(a)*r,z=hole.z+cos(a)*r;w.emit('quake',{x,z,r:8,heavy:true});for(const u of w.units)if(u.alive&&u.side===YAN&&hypot(u.x-x,u.z-z)<9)w.harm(u,999,w.r(-3,3),w.r(-3,3),9,w.hero)});
         w.later(2.7,()=>{w.emit('pit',hole);w.emit('rally',{text:'敵營塌下去了'});w.emit('cheer')})}},
     rush('bi','敵營亂了。全部衝進去。',{at:{x:0,z:4},front:-20}),
+    hold('mouth','守住地道口，讓大家爬出來',[0,-18],55,{at:{x:0,z:-14},front:-26,help:'人就全出來了',first:['bi','人在地道裡。洞口交給你們。'],late:['me','有手伸出來了！……是自己人！'],relief:['bi','出來了。往前。'],foot:true,tide:{from:'both'}}),
+    charge('sally','敢死隊，騎馬衝過去，再衝回來！',[-58,14,-50],{at:{x:0,z:22},front:-34,first:['bi','不怕死的，跟我出城。'],late:['chuan','這句話，我等很久了。']}),
+    heads('camp','打倒三個圍城的將領',[['yancap3',-16,-40,'圍城的將領','一萬人也敢出城！'],['yancap',16,-46,'圍城的將領'],['yancap2',0,-60,'圍城的將領','地……地還會動嗎？']],{at:{x:0,z:-36},front:-44,first:['bi','先打頭，身體自己會倒。'],tide:{yan:.42,tang:.34}}),
     {id:'cai',goal:'打敗蔡希德',at:{x:0,z:0},front:-30,tide:{yan:.40,tang:.34},
-      enter(m){m.foe('cai',6,max(-64,m.h.z-24),{hp:2500,style:'long',line:'地會吃人？我不信！'});m.say('chuan','那你站過來一點。',4)}}
+      enter(m){m.foe('cai',6,max(-64,m.h.z-24),{hp:2500,style:'long',line:'地會吃人？我不信！',up:'史思明先走了，我可不走！'});m.say('chuan','那你站過來一點。',4)}}
   ],won:'太原守住了'},
 
 { id:'suiyang',n:6,title:'睢陽',sub:'三十騎',year:757,date:'八月',act:'二、撐下去',xy:[720,292],place:'plain',tier:1.1,heroes:all,
@@ -157,7 +218,7 @@ export const battles=[
   after:[
     {art:'gate',head:'三千人，進城一千',text:'隔壁的大官有兵有糧，擺了一桌好菜，就是不肯出兵。南霽雲咬斷自己一根手指：「城裡的人一個月沒吃飯了。我吃不下。」\n最後只帶回三千人，殺進城的只剩一千。'},
     {art:'luo',head:'天亮之前',text:'爸爸把青蘿推出城：「你手穩，去救更多人。去找大軍來。」\n能救睢陽的，只有剛集合起來的唐軍主力。他們正要打長安。'}],
-  fact:'真的：南霽雲帶三十人衝出包圍求救，賀蘭進明不肯出兵，他咬斷手指。後來帶三千人殺回來，只有一千人進城。編的：青蘿和她爸爸。',
+  fact:'真的：南霽雲帶三十人衝出包圍求救，賀蘭進明不肯出兵，他咬斷手指。後來從寧陵帶三千人半夜殺回來，邊打邊走，打壞敵營，只有一千人進城。編的：青蘿和她爸爸、送糧、守城門。',
   field:{w:40,n:-150,s:62},lanes:[-24,0,24],start:{x:0,z:46},tide:{yan:.52,tang:.06,chase:.9},
   setup(m){m.nan=m.lead('nanj',4,44,{hp:900,style:'bow',follow:{x:3,z:4}})},
   parts:[
@@ -168,9 +229,13 @@ export const battles=[
     {id:'yang',goal:'打敗追來的楊朝宗',at:{x:0,z:-104},front:-112,tide:{yan:.3,tang:.2},rest:4,
       enter(m){m.squad(TANG,12,m.h.x,m.h.z+5,{spread:7,mix:['spear','guard']});m.foe('yang',0,max(-146,m.h.z-24),{hp:1700,power:.85,style:'long',line:'幾十個人也想出去？'});m.say('nanj','我的箭，從來不留著過年。',4)}},
     rush('nanj','後面全是人！殺出一條路來！',{at:{x:0,z:-104},front:-108,tide:{yan:.95,tang:.1,chase:1,from:'both'}}),
+    heads('tents','一邊打一邊走，踏平敵營',[['yancap',-20,-74,'守營的將領','半夜是誰？'],['yancap2',22,-64,'守營的將領'],['yancap3',-6,-48,'守營的將領','攔住他們！不准進城！']],
+      {at:{x:0,z:-100},front:-70,first:['nanj','寧陵的三千人到了。半夜衝過去，踩平他們的營！'],late:['nanj','看到城牆了！'],tide:{yan:.46,tang:.3,from:'both'}}),
     {id:'back',goal:'護送送糧的人回城',detail:m=>`進城 ${m.saved} 人，要 10 人`,at:{x:0,z:-110},front:-60,tide:{yan:.48,tang:.22,from:'both',chase:.4},rest:3,
       enter(m){m.say('nanj','只借到這些人。走，回家！',.4);m.say('luo','城裡的人在等這些米。',5);m.convoy(22,m.h.x*.4,max(-120,m.h.z-4),[{x:-6,z:-70},{x:6,z:-30},{x:0,z:10},{x:0,z:56}],10,{hp:150,load:true});m.squad(TANG,24,0,max(-118,m.h.z),{spread:10})},
-      mark:{x:0,z:56,r:6},bar:m=>m.saved/10,need:m=>m.saved>=10,fail:m=>m.tooFew()&&'米沒有送進城。跟緊送糧的人，先打靠近他們的敵人。'}
+      mark:{x:0,z:56,r:6},bar:m=>m.saved/10,need:m=>m.saved>=10,fail:m=>m.tooFew()&&'米沒有送進城。跟緊送糧的人，先打靠近他們的敵人。'},
+    waves('foot','城下大戰，打退四波',[['nanj','城門還沒關！不能讓他們跟進去！'],['luo','爸在城牆上看。'],['nanj','他們全來了。好，我箭也全拿出來了。']],{at:{x:0,z:34},front:16,n:[30,40,54],from:['ahead','sides','around'],tide:{tang:.26}}),
+    hold('door','守住城門，等大家進城',[0,46],55,{at:{x:0,z:44},front:28,r:12,help:'城門就能關了',first:['nanj','還有人在外面。門不能關！'],late:['luo','再一下下！最後幾個了！'],relief:['nanj','三十騎，再跟我衝一次！'],tide:{from:'ahead',yan:.9}})
   ],won:'米送進城了'},
 
 { id:'xiangji',n:7,title:'香積寺',sub:'拿回長安',year:757,date:'九月二十七',act:'三、打回去',xy:[386,284],place:'xiangji',tier:1.15,heroes:all,
@@ -182,7 +247,7 @@ export const battles=[
     {art:'four',head:'長安，回來了',text:'天黑前，燕軍敗了。第二天唐軍進城，路邊站滿了人，又哭又笑。麵攤還在，只是少了一面牆。'},
     {art:'yue',head:'照月看到他了',text:'敵人撤退時，俘虜被綁成一串，往東走。最後面那個，腳上是她縫的鞋。\n「阿七——！」\n他回頭了。馬車轉過山，看不見了。'},
     {art:'luo',head:'三天',text:'十月，睢陽破了。救兵只晚到三天。張巡、南霽雲、雷萬春都死了。青蘿的爸爸也沒有出來。\n她坐了一晚上，早上把弓弦換新。\n「走吧。先把你弟弟帶回來。」'}],
-  fact:'真的：李嗣業拿著長刀站在最前面，把快垮的唐軍擋住。敵人的伏兵被僕固懷恩和回紇騎兵打掉。睢陽城破三天後，救兵才到。編的：四個人和阿七。',
+  fact:'真的：李嗣業拿著長刀站在最前面，把快垮的唐軍擋住。敵人的伏兵被僕固懷恩和回紇騎兵打掉。王難得眉毛中箭，自己把箭和皮拔掉再打。睢陽城破三天後，救兵才到。編的：四個人和阿七。',
   field:{w:46,n:-74,s:66},lanes:[-26,0,26],start:{x:0,z:44},tide:{yan:.48,tang:.36},
   camps:[{id:'west',name:'灃水寨',x:-27,z:-8,lane:0,guards:30},{id:'mid',name:'鼓臺寨',x:0,z:-20,lane:1,guards:30},{id:'east',name:'柳林寨',x:27,z:-8,lane:2,guards:30}],
   setup(m){const {w}=m;m.li=m.lead('li',-7,34,{hp:900,home:{x:-6,z:30}});m.guo=m.lead('guo',0,57,{hp:900,style:'short',home:{x:0,z:57}});
@@ -191,6 +256,8 @@ export const battles=[
   parts:[
     {id:'line',goal:'擋住敵軍',kills:60,front:22,
       enter(m){m.say('li','前面垮了！今天不拚命，大家都得死在這裡！',1);m.say('chuan','站成一排，刀像牆一樣往前推！',6);m.squad(YAN,20,0,18,{spread:14,mix:['spear','spear','guard','blade']})}},
+    waves('knives','跟李嗣業站成一排，推回去',[['li','長刀隊，一排站好！'],['chuan','走一步，砍一刀！'],['li','他們怕了！再推！']],{at:{x:0,z:30},front:14,n:[34,44,56],from:['ahead','ahead','around'],tide:{tang:.42},
+      enter(m){m.squad(TANG,round(16*m.size),m.h.x,m.h.z+3,{spread:8,mix:['blade']})}}),
     {id:'tian',goal:'打敗田乾真',at:{x:0,z:22},front:6,
       enter(m){m.foe('tian',m.h.x<0?12:-12,m.h.z-24,{hp:1700,style:'long',line:'哪裡來的女人？讓開！'});m.say('me','這句話我聽很多次了。',4)}},
     {id:'camps',goal:'攻下三座敵寨',camps:true,at:{x:0,z:20},front:4,
@@ -205,12 +272,15 @@ export const battles=[
       detail:m=>'郭子儀體力 '+Math.ceil(m.guo.hp/m.guo.max*100)+'%',bar:m=>m.slain/34,need:m=>m.slain>=34,
       fail:m=>!m.guo.alive&&'郭子儀的大旗倒了。看到東邊有伏兵，馬上騎馬回去。',
       exit(m){m.guo.canFall=false;for(const u of m.w.units)if(u.alive&&u.raid)u.leave=m.w.time+m.w.r(1);m.w.say('guo','好險。前面交給你們了！')}},
+    heads('nande','去救王難得，打倒圍住他的人',[['yancap2',-24,-22,'燕軍射手的頭','射他的臉！'],['yancap',-14,-34,'燕軍前鋒'],['yancap3',-30,-38,'曳落河的頭','把他拖下馬！']],
+      {at:{x:0,z:0},front:-18,first:['guo','王難得眉毛中箭，皮掛下來遮住眼睛了！'],late:['nan','箭拔掉了。皮也撕掉了。繼續打。'],tide:{yan:.46,tang:.36},
+       enter(m){m.nande=m.lead('nan',-22,-28,{hp:900,home:{x:-22,z:-28}})}}),
     rush('li','敵人亂了！全軍往前，一步都不准退！',{at:{x:0,z:-10},front:-24}),
     {id:'final',goal:'打敗兩個敵將',at:{x:0,z:-26},front:-36,tide:{yan:.46,tang:.40},
       detail:m=>{const a=m.s.foes.filter(o=>o.alive);return a.length===2?'李歸仁、安守忠':'最後一個：'+(a[0]?.name||'')},
       enter(m){const z=max(-66,min(-44,m.h.z-24));if(m.h.z>0)m.hint('往北騎，殺進敵軍主營','騎馬往前，殺進敵營');
         m.gui2=m.foe('lirg',-9,z,{hp:1700,style:'long',line:'又是你。這次我不退了！',onFall(){m.wake()}});
-        m.an=m.foe('anshou',9,z-6,{hp:2100,style:'long',power:1.08,wait:9999});m.wake=()=>{if(!m.an.cage)return;m.an.cage=false;m.w.emit('officer',{o:m.an});m.w.say('anshou','長安是大燕的！誰都別想進城！',{side:YAN})};m.later(45,m.wake);
+        m.an=m.foe('anshou',9,z-6,{hp:2100,style:'long',power:1.08,wait:9999,up:'十萬人……我的十萬人呢！'});m.wake=()=>{if(!m.an.cage)return;m.an.cage=false;m.w.emit('officer',{o:m.an});m.w.say('anshou','長安是大燕的！誰都別想進城！',{side:YAN})};m.later(45,m.wake);
         m.later(16,()=>{m.lead('yehu',-30,-70,{hp:800,style:'twin',home:{x:-12,z:-58}});m.squad(TANG,14,-30,-70,{mix:['rider'],spread:6,goal:{x:-6,z:-54}});m.w.say('yehu','回紇葉護在此！前後夾住！');m.w.morale=min(100,m.w.morale+8);m.w.emit('horn')})}}
   ],won:'長安，回來了'},
 
@@ -223,21 +293,25 @@ export const battles=[
     {art:'yue',head:'囚車裡的人',text:'阿七很瘦，長高了。他看著姊姊，先低頭看自己的腳。\n「鞋子磨破了。」\n「我再做。」\n她抱著他，哭得像個小孩。'},
     {art:'chuan',head:'行川不敢走過來',text:'阿七先看到她：「隊長！你的馬呢？」\n她說：「還你。」然後把臉轉過去。'},
     {art:'four',head:'回家',text:'五個人一起走回長安。大家都以為，戰爭快結束了。'}],
-  fact:'真的：新店之戰唐軍和回紇前後夾擊，敵人大敗。燕軍逃出洛陽前，殺了被俘的唐軍將領三十多人。編的：四個人搶先進城救人。',
+  fact:'真的：新店之戰唐軍和回紇前後夾擊，敵人大敗。燕軍逃出洛陽前，殺了被俘的唐軍將領三十多人。編的：四個人搶先進城救人，城裡這一仗也是編的。',
   field:{w:22,n:-70,s:60},lanes:[-12,0,12],start:{x:0,z:46},tide:{yan:.46,tang:.22},
   setup(m){m.yehu=m.lead('yehu',6,50,{hp:900,style:'twin',home:{x:5,z:30}})},
   parts:[
     {id:'road',goal:'衝進洛陽',kills:50,front:14,
       enter(m){m.say('yue','阿七，我來了。',1);m.say('yehu','你們跑得比我的馬還快！',6)}},
+    heads('axe','先打倒三個要動手的人',[['yancap',-12,10,'看俘虜的頭目','動手！一個都不留！'],['yancap2',12,0,'看俘虜的頭目'],['yancap3',0,-12,'看俘虜的頭目','誰放你們進來的？']],
+      {at:{x:0,z:28},front:8,first:['yue','他們拿刀往囚車走了。快！'],late:['hong','剩一個！'],tide:{yan:.42,tang:.2}}),
     {id:'jail',goal:'快！打開囚車救人',targets:true,at:{x:0,z:20},front:-12,tide:{yan:.44,tang:.2},limit:100,
       detail:m=>`還剩 ${Math.max(0,Math.ceil((m.hard?85:105)-m.s.clock))} 秒`,
       enter(m){m.say('hong','他們要動手了！快打開囚車！',.3);let i=0;for(const [x,z] of [[-13,4],[13,-12],[-12,-30],[10,-48]]){const last=++i===4;
         m.squad(YAN,9,x,z,{mix:['blade','guard','spear'],spread:5,goal:{x,z}});m.target('cage',x,z,{r:1.5,hp:260,onBreak(){m.folk(5,x,z,[{x:0,z:z+16},{x:0,z:66}]);m.w.emit('cheer');if(m.w.targets.filter(g=>g.part==='jail'&&!g.broken).length===0){m.w.say('qi','……姊？');m.w.emit('cheer')}}})}},
       fail:m=>m.s.clock>(m.hard?85:105)&&'太慢了。先跑去打囚車，旁邊的敵人等一下再打。',rest:3},
+    hold('wall','圍住阿七他們，等葉護的馬',[0,-30],55,{at:{x:0,z:-28},front:-20,r:12,help:'葉護就到了',first:['qi','姊，給我一把刀。我也可以！'],late:['yue','你站我後面。站好！'],relief:['yehu','我的馬來了！讓開路！'],tide:{from:'both'}}),
+    waves('street','一路打出去，打退四波',[['hong','前面那條街我熟，跟我走！'],['chuan','阿七，低頭！'],['me','最後一批了。回家！']],{at:{x:0,z:-16},front:-20,n:[26,34,46],from:['ahead','sides','around']}),
     rush('chuan','整條街都是兵。阿七在後面，一個都別放過去。',{at:{x:0,z:-4},front:-16}),
     {id:'zhang',goal:'打敗擋路的敵將',at:{x:0,z:-20},front:-24,tide:{yan:.42,tang:.3},
       detail:m=>{const a=m.s.foes.filter(o=>o.alive);return a.map(o=>o.name).join('、')},
-      enter(m){m.say('yue','帶他走。這裡我來。',.4);m.foe('zhang',-6,max(-64,m.h.z-22),{hp:2100,style:'short',line:'把俘虜留下！'});m.foe('tian',7,max(-66,m.h.z-28),{hp:2500,style:'long',wait:24,line:'香積寺的帳，今天算！'})}}
+      enter(m){m.say('yue','帶他走。這裡我來。',.4);m.foe('zhang',-6,max(-64,m.h.z-22),{hp:2100,style:'short',line:'把俘虜留下！'});m.foe('tian',7,max(-66,m.h.z-28),{hp:2500,style:'long',wait:24,line:'香積寺的帳，今天算！',up:'洛陽丟了，我也不走了！'})}}
   ],won:'阿七回來了'},
 
 { id:'yecheng',n:9,title:'鄴城',sub:'大風',year:759,date:'三月',act:'四、又打起來了',xy:[632,172],place:'storm',tier:1.25,heroes:all,
@@ -249,15 +323,18 @@ export const battles=[
   after:[
     {art:'storm',head:'誰也沒贏',text:'風太大，天全黑了，兩邊都嚇得往後跑。唐軍往南，敵人往北。丟在路上的盔甲堆得像山。\n後面的人過了河，郭子儀就帶朔方軍把河陽橋拆斷，擋住敵人。'},
     {art:'four',head:'王伯的兒子',text:'三個去，回來一個。\n行川把另外兩個的名字寫在刀柄上。'}],
-  fact:'真的：九個節度使圍鄴城，沒有總指揮。史思明來打，忽然大風，沙子吹起、樹被拔起，白天變黑夜，兩邊都潰散。郭子儀帶朔方軍拆斷河陽橋，守住後面的城。編的：王伯一家、四人守橋口。',
+  fact:'真的：九個節度使圍鄴城，沒有總指揮。史思明來打，忽然大風，沙子吹起、樹被拔起，白天變黑夜，兩邊都潰散。開打前，史思明派人穿唐軍衣服燒糧，又用一隊隊騎兵一直騷擾。郭子儀帶朔方軍拆斷河陽橋，守住後面的城。編的：王伯一家、四人守橋口。',
   field:{w:44,n:-70,s:104,clip(o){if(o.z>84)o.x=max(-6,min(6,o.x))}},lanes:[-26,0,26],start:{x:0,z:20},tide:{yan:.48,tang:.40},
   setup(m){m.bi=m.lead('bi',-8,22,{hp:900,home:{x:-8,z:10}});m.guo=m.lead('guo',9,30,{hp:900,style:'short',home:{x:8,z:18}})},
   parts:[
     {id:'line',goal:'擋住史思明的騎兵',kills:55,front:0,tide:{yan:.48,tang:.4,mix:['rider','spear','spear','guard','rider','blade']},
       enter(m){m.say('bi','人數不多，是精兵。別當他們是散兵。',1);m.say('chuan','王家老大！你跟在我後面！',6)}},
+    heads('fire','抓出四個假扮唐軍放火的人',[['yancap',-30,10,'穿唐軍衣服的人','我？我是自己人啊！'],['yancap2',30,4,'穿唐軍衣服的人'],['yancap',-22,-24,'穿唐軍衣服的人','糧車燒掉了，哈！'],['yancap3',22,-28,'放火的頭']],
+      {at:{x:0,z:8},front:-8,first:['bi','他們穿我們的衣服，燒我們的糧。找出來。'],late:['hong','那個！鞋子不一樣！'],enter(m){for(const [x,z] of [[-30,4],[30,-2],[-22,-30]])m.w.fires.push({x,z,r:2.6,t:0})}}),
+    waves('raid','史思明的騎兵一直來，打退四波',[['bi','五百騎一隊，打了就跑。別追，等他們過來。'],['chuan','又來了！'],['guo','這次不跑了。站穩！']],{at:{x:0,z:6},front:-4,n:[24,32,46],from:['sides','behind','around'],mix:['rider','rider','spear','rider'],captain:'yancap3'}),
     rush('bi','史思明把全部的人都推上來了！',{at:{x:0,z:4},front:-6,tide:{yan:.95,tang:.3,chase:1,mix:['rider','spear','guard','spear','blade']}}),
     {id:'shi',goal:'打退史思明',at:{x:0,z:2},front:-8,
-      enter(m){m.foe('shi',0,max(-64,m.h.z-26),{hp:2900,style:'long',retreat:.35,power:1.05,line:'六十萬人？六十萬隻羊！'})},
+      enter(m){m.foe('shi',0,max(-64,m.h.z-26),{hp:2900,style:'long',retreat:.35,power:1.05,line:'六十萬人？六十萬隻羊！',up:'好！這樣才有意思！'})},
       onFlee(m){m.say('luo','天怎麼黑了？');return true}},
     {id:'storm',goal:'大風來了！帶人退到橋上',detail:m=>`過橋 ${m.saved} 人，要 13 人`,at:{x:0,z:4},front:20,tide:{yan:.40,tang:.2,from:'both',chase:.35},mark:{x:0,z:88,r:5},rest:2,
       enter(m){const {w}=m;w.wind={x:0,z:0};w.emit('storm',{on:true});m.say('guo','看不見了！往南邊的橋走！',.6);m.convoy(24,m.h.x*.5,m.h.z+4,[{x:8,z:34},{x:-6,z:58},{x:0,z:82},{x:0,z:100}],13,{hp:130});m.guo.home={x:0,z:80};m.bi.home={x:-8,z:60}},
@@ -265,7 +342,9 @@ export const battles=[
       bar:m=>m.saved/13,need:m=>m.saved>=13,fail:m=>m.tooFew()&&'太多人走散了。跟著大家走，先打靠近他們的敵人。'},
     {id:'bridge',goal:'守住橋口',detail:'，等後面的人過河',at:{x:0,z:78},kills:55,front:66,tide:{yan:.5,tang:.16},
       enter(m){m.w.wind=m.w.wind||{x:0,z:0};m.w.emit('storm',{on:true});m.say('guo','橋一斷，洛陽就沒了。能守多久？',.5);m.say('chuan','守到他們都過去。',5)},
-      step(m){const t=m.w.time;m.w.wind.x=1.6*sin(t*.5);m.w.wind.z=0},exit(m){m.w.wind=null}}
+      step(m){const t=m.w.time;m.w.wind.x=1.6*sin(t*.5);m.w.wind.z=0}},
+    hold('cut','他們在拆橋了！再擋一下',[0,78],55,{at:{x:0,z:76},front:62,r:12,help:'橋就拆完了',first:['guo','橋一定要拆，不然洛陽保不住。幫我擋住！'],late:['chuan','王家老大！你先過去！'],relief:['guo','朔方軍，最後衝一次！衝完就過橋！'],tide:{from:'ahead',yan:.9},
+      enter(m){m.w.emit('storm',{on:true})},exit(m){m.w.wind=null}})
   ],won:'大家都過河了'},
 
 { id:'heyang',n:10,title:'河陽',sub:'橋上的火',year:759,date:'十月',act:'四、又打起來了',xy:[548,196],place:'river',tier:1.3,heroes:all,
@@ -276,7 +355,7 @@ export const battles=[
   after:[
     {art:'bridge',head:'靴子裡的刀',text:'李光弼打仗時，靴子裡都放一把短刀：「打輸了，我不會讓他們抓到。」\n這天他把刀拿出來，切了一塊餅，分給四個人。'},
     {art:'four',head:'又是三年',text:'史思明被自己的兒子史朝義殺了。大家都累了。可是仗還沒有完。'}],
-  fact:'真的：白孝德單挑劉龍仙，把他砍了。史思明用火船燒橋，李光弼用一百尺長、頭上有鐵叉的長竿頂住，火船自己燒光。編的：四個人也在橋上。',
+  fact:'真的：白孝德單挑劉龍仙，把他砍了。史思明用火船燒橋，李光弼用一百尺長、頭上有鐵叉的長竿頂住，火船自己燒光。他讓敵人自己填溝拆柵欄，再衝出去；又先打最硬的西北角和東南角，旗子急倒三下就全軍衝。編的：四個人也在橋上、兩個角的將領。',
   field:{w:34,n:-104,s:56,clip(o){if(o.z>-52&&o.z<14)o.x=max(-6,min(6,o.x))}},lanes:[-4,0,4],start:{x:0,z:34},tide:{yan:.3,tang:.2},
   setup(m){m.bai=m.lead('bai',5,36,{hp:900,style:'long',home:{x:4,z:24}});m.bi=m.lead('bi',-10,42,{hp:900,home:{x:-10,z:42}});m.squad(TANG,30,0,40,{spread:16,goal:{x:0,z:34}})},
   parts:[
@@ -291,10 +370,14 @@ export const battles=[
         for(const g of on){if(g.x>-8.4){g.x=-8.4;g.vx=0;m.bridge-=dt*(m.hard?5.2:4);if(!g.hit){g.hit=1;w.emit('quake',{x:-6,z:g.z,r:3,foe:true})}}}
         m.s.mark=m.near(on)},
       bar:m=>m.bridge/100,need:m=>!m.left&&m.ships.length>0&&m.ships.every(g=>g.broken),fail:m=>m.bridge<=0&&'橋燒斷了。黃色箭頭指的就是火船，趕快跑過去打。'},
+    waves('fence','讓他們自己把柵欄拆開，再衝出去',[['bi','他們在填溝、拆柵欄。別動。'],['hong','他們幫我們開路耶！'],['bi','開了。出去。']],{at:{x:0,z:22},front:8,n:[26,36,48],from:['ahead','ahead','ahead'],captain:'yancap2',tide:{tang:.24}}),
     rush('bi','他們要搶橋。我的旗往地上倒，就全部往前。',{at:{x:0,z:2},front:-10}),
+    hold('head','守住橋頭，讓大軍過橋',[0,-58],55,{at:{x:0,z:-54},front:-68,r:12,help:'大軍就過橋了',first:['bai','橋頭我先占了。誰來都一樣。'],late:['hong','後面的快一點！我手好痠！'],relief:['bai','馬都過來了。走！'],tide:{from:'ahead'}}),
+    heads('corners','打最硬的兩個角',[['yancap3',-24,-72,'西北角的將領','這個角，誰也打不動！'],['yancap2',24,-64,'東南角的將領'],['yancap',-18,-88,'西北角的將領','再來啊！'],['yancap3',22,-84,'東南角的將領']],
+      {at:{x:0,z:-40},front:-62,first:['bi','敵人哪裡最硬？西北角。再來？東南角。就打那裡。'],late:['bai','剩一個。我去。'],tide:{yan:.44,tang:.34}}),
     {id:'zhou',goal:'衝過橋，打敗周摯',at:{x:0,z:-30},front:-62,tide:{yan:.5,tang:.34,chase:.6},
       detail:m=>{const a=m.s.foes.filter(o=>o.alive);return a.map(o=>o.name).join('、')},
-      enter(m){m.say('bi','看我的旗。旗子連倒三下，全部往前衝，死也不退！',.4);m.foe('antq',-9,-72,{hp:1750,style:'short',line:'橋還在？那就從橋上推他們下去！'});m.foe('zhou',8,-84,{hp:2350,style:'long',power:.95,wait:30,line:'後面沒有路了。給我上！'})}}
+      enter(m){m.say('bi','看我的旗。旗子連倒三下，全部往前衝，死也不退！',.4);m.foe('antq',-9,-72,{hp:1750,style:'short',line:'橋還在？那就從橋上推他們下去！'});m.foe('zhou',8,-84,{hp:2350,style:'long',power:.95,wait:30,line:'後面沒有路了。給我上！',up:'誰敢退，我先殺誰！'})}}
   ],won:'橋還在'},
 
 { id:'zhaojue',titles:{pugu:'朔方行營節度使'},n:11,title:'昭覺寺',sub:'最後一戰',year:762,date:'十月',act:'五、回家',xy:[600,214],place:'temple',tier:1.35,heroes:all,
@@ -305,20 +388,25 @@ export const battles=[
   after:[
     {art:'four',head:'結束了',text:'敵人的大旗倒了，十萬人一起往後跑。隔年春天，史朝義死在樹林裡。\n八年。打完了。'},
     {art:'four',head:'死掉的名字',text:'行川的刀柄上，已經寫滿了名字。她把刀埋在潼關的路邊。\n「你們守到了。」\n然後她跟照月要了一條圍裙。'}],
-  fact:'真的：史朝義十萬人在昭覺寺排陣，唐軍怎麼衝都不動。馬璘一個人騎馬衝進去，搶走敵人兩面盾牌，大軍跟著衝，敵人大敗。編的：四個人跟在他後面。',
+  fact:'真的：史朝義十萬人在昭覺寺排陣，唐軍怎麼衝都不動。馬璘一個人騎馬衝進去，搶走敵人兩面盾牌，大軍跟著衝，敵人大敗，又在石榴園、老君廟再敗，人馬擠進尚書谷。編的：四個人跟在他後面、拿大盾的將領、堵山谷口。',
   field:{w:48,n:-96,s:60},lanes:[-28,0,28],start:{x:0,z:38},tide:{yan:.56,tang:.40},
   setup(m){m.ma=m.lead('malin',6,40,{hp:1000,style:'long',home:{x:5,z:26}});m.pugu=m.lead('pugu',-14,42,{hp:900,style:'twin',home:{x:-16,z:24}})},
   parts:[
     {id:'wall',goal:'衝向敵陣',kills:60,front:16,
       enter(m){m.say('pugu','衝了三次，動都不動！',1);m.say('hong','這麼多人，怎麼都不怕？',6)}},
+    heads('shields','搶下盾牌，打開一個洞',[['yancap2',-5,-8,'拿大盾的將領','這面牆，你打不穿！'],['yancap',5,-8,'拿大盾的將領']],
+      {at:{x:0,z:14},front:2,first:['malin','看到那兩面大盾沒有？我要那兩面。'],late:['malin','一面到手。還有一面！'],tide:{yan:.60,tang:.36}}),
+    waves('push','敵人的牆壓過來了，打退四波',[['pugu','他們往前走了！'],['chuan','我看過更大的牆。在潼關。'],['me','八年了。我不會退。']],{at:{x:0,z:12},front:0,n:[36,46,58],from:['ahead','sides','around'],tide:{tang:.3}}),
     {id:'flags',goal:'跟著馬璘衝進去，砍倒五面大旗',targets:true,at:{x:0,z:14},front:4,tide:{yan:.56,tang:.36},rest:2,
       enter(m){m.say('malin','事情急了！不怕死的，跟我來！',.3);m.ma.follow={x:3,z:5};m.ma.home=null;m.hint('按 R 騎馬，直接衝進去','按「馬」，直接衝進去');
         for(const [x,z] of [[-20,-16],[16,-26],[-8,-44],[24,-56],[-18,-70]]){m.squad(YAN,14,x,z,{mix:['spear','guard','blade','spear'],spread:6,goal:{x,z}});
           m.target('flag',x,z,{r:.9,hp:240,tall:8,onBreak(g){const {w}=m;w.morale=min(100,w.morale+8);w.emit('cheer');const L=w.lanes[x<-10?0:x>10?2:1];L.goal=min(L.goal,z-4);for(const u of w.units)if(u.alive&&u.side===YAN&&hypot(u.x-x,u.z-z)<16&&w.rand()<.7){u.leave=w.time+w.r(.8);u.hunting=u.claimed=false;u.fade=1.6}}})}}},
     rush('mazh','陣破了！跟我衝到底！',{at:{x:0,z:-14},front:-34}),
+    charge('garden','騎馬在石榴園裡衝三趟！',[-82,-14,-76],{at:{x:0,z:-16},front:-50,first:['malin','他們往石榴園跑了！上馬！'],late:['hong','石榴都被踩爛了，好可惜。']}),
+    hold('valley','把他們堵在山谷口',[0,-66],50,{at:{x:0,z:-66},front:-74,help:'大軍就到了',first:['malin','前面是尚書谷。堵住，他們就跑不掉了。'],late:['me','他們想衝回來！擋住！'],relief:['pugu','朔方軍到了！把路全塞滿！'],tide:{from:'both'}}),
     {id:'end',goal:'打敗史朝義',at:{x:0,z:-40},front:-50,tide:{yan:.48,tang:.46},
       detail:m=>{const a=m.s.foes.filter(o=>o.alive&&!o.fled);return a.map(o=>o.name).join('、')},
-      enter(m){m.say('malin','裂開了！大家衝啊！',.3);m.foe('xud',-10,max(-90,m.h.z-22),{hp:2200,style:'short',line:'不准退！回去！'});m.foe('chaoyi',8,max(-92,m.h.z-30),{hp:3200,style:'long',power:1.08,wait:26,line:'我爸打下來的，你們都想拿走！'});m.say('yue','那是我們的家。',32)}}
+      enter(m){m.say('malin','裂開了！大家衝啊！',.3);m.foe('xud',-10,max(-90,m.h.z-22),{hp:2200,style:'short',line:'不准退！回去！'});m.foe('chaoyi',8,max(-92,m.h.z-30),{hp:3200,style:'long',power:1.08,wait:26,line:'我爸打下來的，你們都想拿走！',up:'我是大燕的皇帝！我不會輸！',guard:24});m.say('yue','那是我們的家。',32)}}
   ],won:'八年，打完了'},
 
 { id:'jingyang',side:'tib',n:12,title:'涇陽',sub:'不打的仗',year:765,date:'十月',act:'五、回家',xy:[398,198],place:'steppe',tier:1.4,heroes:all,
@@ -336,6 +424,7 @@ export const battles=[
   parts:[
     {id:'night',goal:'擋住吐蕃的前鋒',kills:50,front:14,
       enter(m){m.say('guo','老了，就想吃碗麵，也不行。',1);m.say('yue','打完我煮給你吃。',6)}},
+    waves('camp','吐蕃騎兵圍上來，打退四波',[['guo','城裡一萬人，外面幾十萬。先活過今晚。'],['chuan','我的圍裙還沒脫。'],['me','這一波打完，天就亮了！']],{at:{x:0,z:26},front:8,n:[28,36,50],from:['ahead','sides','around'],mix:['rider','spear','rider','blade'],captain:'tibcap'}),
     {id:'walk',goal:'把刀收起來，跟郭子儀走',detail:'不要打。慢慢走過去',at:{x:0,z:20},front:-200,tide:calm,rest:2.4,mark:{x:0,z:-40,r:4},
       enter(m){const {w,h}=m;w.peace=true;h.mounted=false;for(const u of w.units){if(u.side===YAN||!u.k.meek)u.leave=w.time+w.r(1.2);u.fade=min(u.fade,1.4)}
         const still={...kinds.rider,meek:true};for(let i=0;i<34;i++)w.spawn(TANG,'rider',-30+i*1.8+w.r(-.4,.4),-47-(i%3)*3,{k:still,wait:true,yaw:0,state:'stand'});
@@ -344,13 +433,16 @@ export const battles=[
         const L=[[6,()=>m.w.say('yao','他們說郭子儀死了。你是誰？')],[-8,()=>m.w.say('guo','你看看，我是不是。')],[-22,()=>m.w.say('yao','是他！真的是他！全部下馬！')],[-32,()=>{m.w.say('guo','我們一起打過仗。不要讓別人騙我們打自己人。');m.w.emit('cheer')}]];
         if(m.told<L.length&&g.z<L[m.told][0])L[m.told++][1]()},
       bar:m=>(36-m.guo.z)/70,need:m=>m.told>=4&&m.s.clock>14&&m.guo.z<-33&&m.h.z<-24,exit(m){m.w.say('yao','喝了這杯，我們是兄弟。一起追吐蕃！')}},
+    charge('chase','跟回紇一起騎馬，衝散吐蕃！',[-92,-22,-84],{at:{x:0,z:-24},front:-60,mix:['rider','spear','rider','guard','blade'],first:['yao','兄弟，比誰的馬快！'],late:['hong','我贏定了！'],
+      enter(m){const {w}=m;w.peace=false;for(const u of w.units)if(u.wait&&u.kind==='rider'){u.k=kinds.rider;u.wait=false;u.goal={x:u.x*.6,z:-72}}if(m.yao)m.yao.home={x:-8,z:-62};m.guo.home={x:0,z:-20}}}),
     {id:'free',goal:'追上吐蕃，救回百姓',targets:true,at:{x:0,z:-30},front:-50,tide:{yan:.5,tang:.40,allies:['rider','spear','blade','guard']},
       enter(m){const {w}=m;w.peace=false;w.emit('horn');for(const u of w.units)if(u.wait&&u.kind==='rider'){u.k=kinds.rider;u.wait=false;u.goal={x:u.x*.6,z:-64}}if(m.yao)m.yao.home={x:-8,z:-56};m.guo.home={x:0,z:-20};m.say('luo','那些車裡，關的都是人！',.6);
         for(const [x,z] of [[-22,-52],[20,-60],[-10,-82],[22,-94]]){m.squad(YAN,10,x,z,{mix:['guard','spear','blade','rider'],spread:6,goal:{x,z}});m.target('cage',x,z,{r:1.5,hp:300,onBreak(){m.folk(8,x,z,[{x:0,z:z+20},{x:0,z:-10},{x:0,z:60}]);w.emit('cheer')}})}}},
+    hold('wagons','護住救出來的人，等藥葛羅',[0,-56],55,{at:{x:0,z:-54},front:-64,help:'藥葛羅就到了',first:['luo','他們走不動了。在這裡等，我先幫他們包傷口！'],late:['yue','再一下就到家了。撐住！'],relief:['yao','我的馬隊來了！吐蕃人，看這邊！'],tide:{from:'both',yan:.86}}),
     rush('guo','回紇的兄弟來了。一起上！',{at:{x:0,z:-44},front:-60,tide:{yan:.95,tang:.35,chase:1,allies:['rider','blade','rider'],mix:['rider','spear','blade','guard','spear']}}),
     {id:'zan',goal:'打敗兩個吐蕃大將',at:{x:0,z:-64},front:-76,tide:{yan:.46,tang:.44},
       detail:m=>{const a=m.s.foes.filter(o=>o.alive);return a.map(o=>o.name).join('、')},
-      enter(m){m.foe('mazh',-9,max(-104,m.h.z-22),{hp:2500,style:'long',line:'回紇居然跟他們走了！'});m.foe('zanmo',9,max(-106,m.h.z-28),{hp:3300,style:'long',power:1.1,wait:26,line:'人和東西，都是我們搶來的！'});m.say('me','打完這一個，就回家。',32)}}
+      enter(m){m.foe('mazh',-9,max(-104,m.h.z-22),{hp:2500,style:'long',line:'回紇居然跟他們走了！'});m.foe('zanmo',9,max(-106,m.h.z-28),{hp:3300,style:'long',power:1.1,wait:26,line:'人和東西，都是我們搶來的！',up:'幾匹馬就想嚇我？我還有十萬人！',guard:24});m.say('me','打完這一個，就回家。',32)}}
   ],won:'回家吃麵'}
 ];
 export const byId=Object.fromEntries(battles.map(b=>[b.id,b]));

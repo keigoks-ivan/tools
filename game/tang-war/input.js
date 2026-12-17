@@ -1,6 +1,6 @@
 // Two buttons do the fighting. Holding the light one keeps the chain going.
 export function createInput($,actions){
-  const keys=new Set(),tap=new Set(),held=new Set();let drag=null,stick=null,sx=0,sy=0;
+  const keys=new Set(),held=new Set();let presses=[];const tap={add(n){presses.push(n)},clear(){presses=[]},has:n=>presses.includes(n)};let drag=null,stick=null,sx=0,sy=0;
   const map={KeyJ:'attack',KeyK:'heavy',KeyL:'special',ShiftLeft:'dodge',ShiftRight:'dodge',Space:'jump',KeyR:'ride',KeyQ:'lock'};
   const stop=e=>{if(e.cancelable)e.preventDefault()};
   for(const el of document.querySelectorAll('#field,#stick,[data-do]')){el.addEventListener('touchstart',stop,{passive:false});el.addEventListener('touchend',stop,{passive:false})}
@@ -42,6 +42,6 @@ export function createInput($,actions){
     const x=sx+d('KeyD')-d('KeyA'),y=sy+d('KeyS')-d('KeyW'),c=Math.cos(yaw),s=Math.sin(yaw);
     const out={x:x*c+y*s,z:-x*s+y*c,hold:keys.has('KeyJ')||held.has('attack')||held.has('mouse')};
     out.guard=keys.has('KeyE')||held.has('guard')||tap.has('guard');
-    for(const n of tap)out[n+'Now']=true;tap.clear();return out;
+    out.presses=presses.filter(n=>n!=='guard'&&n!=='lock');out.lockNow=tap.has('lock');tap.clear();return out;
   }};
 }

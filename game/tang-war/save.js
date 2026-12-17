@@ -25,4 +25,4 @@ export const merit=s=>Object.values(s.won).reduce((n,w)=>n+w.mark,0)-Object.valu
 export const boost=(s,b)=>({hp:(1+.05*(b.n-1))*(1+.05*s.gifts.body),power:(1+.045*(b.n-1))*(1+.05*s.gifts.blade),gauge:Math.min(100,60+s.gifts.heart*7)});
 // 自由模式 has no story behind it: the fighter starts fresh, gifts do not count.
 export const freeBoost=b=>({hp:1,power:1+.03*(b.n-1),gauge:60});
-export const grade=(war,won)=>!won?0:war.stats.damage<war.hero.max*.8?3:war.stats.damage<war.hero.max*2?2:1;
+export const grade=(war,won)=>!won?0:war.stats.damage<war.hero.max*1.6?3:war.stats.damage<war.hero.max*4?2:1;

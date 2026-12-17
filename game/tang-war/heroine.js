@@ -34,7 +34,7 @@ export async function loadHeroine(id,horseMaterial){
   const mount=steed(stable,model,horseMaterial);
   let current=null,name='',token=null,clock=0;
   function play(clip,{fade=.09,loop=false,rate=1,key=clip,from=0}={}){
-    if(key===token)return;token=key;
+    if(key===token){if(!loop)current.setEffectiveTimeScale(rate);return}token=key;
     const a=actions.get(clip);if(!a)throw new Error('clip '+clip);
     current=blend.begin(a,fade,loop);current.setLoop(loop?T.LoopRepeat:T.LoopOnce,Infinity);current.clampWhenFinished=!loop;
     current.setEffectiveTimeScale(rate);if(from)current.time=from;name=clip;

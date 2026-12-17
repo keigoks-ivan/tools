@@ -36,7 +36,7 @@ export function createGeneral(scene,rig,id,horseMaterial){
   const act=name=>{let a=actions.get(name);if(!a){const c=rig.clips.get(name);if(!c)throw new Error('clip '+name);actions.set(name,a=mixer.clipAction(c))}return a};
   let mount=null,current='',currentAction=null,token=null;
   function play(name,{fade=.09,loop=false,rate=1,key=name,from=0}={}){
-    if(key===token)return;token=key;
+    if(key===token){if(!loop)currentAction.setEffectiveTimeScale(rate);return}token=key;
     const a=act(name);a.setLoop(loop?T.LoopRepeat:T.LoopOnce,Infinity);a.clampWhenFinished=!loop;
     currentAction=blend.begin(a,fade,loop);
     currentAction.setLoop(loop?T.LoopRepeat:T.LoopOnce,Infinity);currentAction.clampWhenFinished=!loop;
