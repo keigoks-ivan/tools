@@ -5,6 +5,8 @@ import { createGorge, floor_ } from './gorge.js';
 import { createWard } from './ward.js';
 import { createSiege } from './siege.js';
 import { solids as siegeSolids } from './siege-plan.js';
+import { createShoal } from './shoal.js';
+import { solids as shoalSolids, floor_ as shoalFloor, sandy, trees as shoalTrees } from './shoal-plan.js';
 import { trees as wardTrees, solids as wardSolids } from './ward-plan.js';
 
 // The fields we draw ourselves, by rule. Streets borrowed from our older game are in places.js.
@@ -29,6 +31,9 @@ export const themes={
   // 雍丘 on the fortieth night: the wall, the arrows, 令狐潮's camp. See siege.js.
   siege:{sky:[[.16,.20,.34],[.02,.03,.09]],glow:[.22,.26,.42],stars:1,sun:[.45,.62,-.55],light:[0x9db8ff,1.5],hemi:[0x5a6ea6,0x2a2030,.95],haze:0x1a2136,fog:[30,170],
     grass:[[.20,.24,.18],[.28,.30,.22],[.16,.20,.16]],soil:[[.24,.22,.22],[.34,.31,.29]],leaves:['#2f4a3a','#25402f','#3a5a44','#1d3328'],trees:0,blades:5000,air:'ember',hills:[0x20283e,0x1a2134,0x141a28],siege:true},
+  // 白沙渦: the river bend, the reeds, the sleeping camp. See shoal.js.
+  shoal:{sky:[[.14,.22,.30],[.02,.04,.10]],glow:[.30,.40,.52],stars:1,sun:[-.42,.60,-.50],light:[0xb4d0ff,1.7],hemi:[0x5c7aa8,0x1e2a2a,.95],haze:0x1c2c38,fog:[26,150],
+    grass:[[.24,.24,.18],[.34,.32,.22],[.20,.20,.16]],soil:[[.22,.22,.22],[.32,.31,.29]],leaves:['#2c4a44','#24403a','#3a5a50','#1a302c'],trees:0,blades:9000,air:'ember',hills:[0x1e2c3c,0x182632,0x122028],form:'shoal',shoal:true,bare:(x,z)=>sandy(x,z)},
   plain:{sky:[[.86,.80,.66],[.36,.50,.68]],glow:[1,.85,.60],sun:[.50,.60,.45],light:[0xfff0d0,3.3],hemi:[0xc4d4ea,0x7a6a3c,.9],haze:0xc9c0a4,fog:[70,260],
     grass:[[.46,.43,.18],[.62,.55,.26],[.34,.38,.16]],soil:[[.40,.31,.20],[.55,.44,.29]],leaves:['#8a8f3a','#a89a3c','#6f7a30','#b8882c'],trees:60,blades:8000,air:'dust',hills:[0x8a93a0,0x7c8478,0x6d7050],wall:{z:68,word:'睢陽',broken:true},camp:-130},
   storm:{sky:[[.74,.56,.32],[.40,.32,.24]],glow:[.9,.66,.36],sun:[-.3,.75,-.4],light:[0xffd9a0,2.5],hemi:[0xc8b48c,0x6a5230,1],haze:0xb08a52,fog:[42,190],
@@ -65,6 +70,7 @@ const forms={
   plain:(x,z)=>roll(x,z,rim(x,z)),
   // 靈寶: the mountain on the right hand, 黃河 far below on the left. See gorge.js.
   canyon:floor_,
+  shoal:(x,z)=>shoalFloor(x,z),
   river(x,z){const bank=smooth(19,9,z)*smooth(-58,-48,z),b=roll(x,z,rim(x,z));return b*(1-bank)-5*bank},
   // Reeds and still water on the left hand.
   marsh(x,z){const d=-x-area.w;return d>2?-4*smooth(2,12,d)+smooth(70,100,d)*(8+8*noise(x*.05,z*.05)):roll(x,z,rim(x,z))},
@@ -140,7 +146,7 @@ function grass(scene,count,th,camps,F){
   const mesh=new T.InstancedMesh(g,m,count),q=new T.Object3D();let n=0;
   for(let t=0;t<count*8&&n<count;t++){
     const x=(random()*2-1)*(F.w+18),z=F.n-18+random()*(F.s-F.n+44);
-    if(abs(x+sin(z*.06)*3)<6||camps.some(c=>hypot(x-c.x,z-c.z)<10)||abs(height(x,z))>9||height(x,z)<-.4||noise(x*.17+9,z*.17)>.56)continue;
+    if(abs(x+sin(z*.06)*3)<6||camps.some(c=>hypot(x-c.x,z-c.z)<10)||abs(height(x,z))>9||height(x,z)<-.4||noise(x*.17+9,z*.17)>.56||th.bare?.(x,z))continue;
     q.position.set(x,height(x,z)-.02,z);q.rotation.y=random()*7;q.scale.setScalar((.7+random()*1.1)*(th.tuft||1));q.updateMatrix();mesh.setMatrixAt(n++,q.matrix);
   }
   mesh.count=n;mesh.receiveShadow=true;scene.add(mesh);
@@ -321,7 +327,7 @@ function tents(L,z,F){for(let i=0;i<30;i++){const x=(hash(i,41)*2-1)*(F.w+26),Z=
 export function createLand(war,id,{quality=1}={}){
   const th=themes[id],scene=new T.Scene(),F=war.field;borrowed=false;area=F;shape=forms[th.form]||forms.plain;
   scene.fog=new T.Fog(th.haze,...th.fog);const low=quality<1,camp=war.bases;
-  const dome=sky(scene,th),gorge=th.gorge?createGorge(scene,{low}):null,ward=th.ward?createWard(scene,{low}):null,siege=th.siege?createSiege(scene,{low}):null,own=gorge||ward;if(!own)ground(scene,th,camp);if(siege){war.walls=F.walls;war.solids.push(...siegeSolids)}grass(scene,low?Math.round(th.blades*.3):th.blades,th,camp,F);if(ward){trees(scene,wardTrees.length,th,F,wardTrees);war.walls=F.walls;war.solids.push(...wardSolids)}else if(!gorge)trees(scene,low?Math.round(th.trees*.45):th.trees,th,F);
+  const dome=sky(scene,th),gorge=th.gorge?createGorge(scene,{low}):null,ward=th.ward?createWard(scene,{low}):null,siege=th.siege?createSiege(scene,{low}):null,shoal=th.shoal?createShoal(scene,{low}):null,own=gorge||ward;if(!own&&!shoal)ground(scene,th,camp);if(siege){war.walls=F.walls;war.solids.push(...siegeSolids)}if(shoal)war.solids.push(...shoalSolids);grass(scene,low?Math.round(th.blades*.3):th.blades,th,camp,F);if(ward){trees(scene,wardTrees.length,th,F,wardTrees);war.walls=F.walls;war.solids.push(...wardSolids)}else if(shoal)trees(scene,shoalTrees.length,th,F,shoalTrees);else if(!gorge)trees(scene,low?Math.round(th.trees*.45):th.trees,th,F);
   if(th.temple)temple(scene,th.temple);if(own)peaks.length=0;else ranges(scene,th);
   const solids=war.solids,camps=camp.map(b=>stockade(scene,b,solids));
   if(th.river==='cross')water(scene,{z:-19,d:84,w:420});if(th.river==='ford')water(scene,{z:106,d:46,w:420,color:0x6b6040});if(th.river==='west')water(scene,id==='marsh'?{x:-F.w-44,z:0,w:84,d:420,y:-.5,color:0x24404c}:{x:-66,z:0,w:92,d:420,y:-7,color:0x8a7448});if(th.river==='north')water(scene,{z:F.n-37,d:76,w:420,y:-.75,color:0x6a8288});
@@ -334,20 +340,20 @@ export function createLand(war,id,{quality=1}={}){
     for(const s of [-1,1]){L.push(tone(new T.CylinderGeometry(.95,.95,1.1,18).rotateX(PI/2).translate(s*6,1.7,61),0x9a2a1c),box(2.4,.14,.14,s*6,.9,61,wood),rod(.08,2.4,s*6-1.2,0,61,wood),rod(.08,2.4,s*6+1.2,0,61,wood))}
   }
   // Wreckage: carts, shields, spears left standing.
-  if(!own)for(let i=0;i<46;i++){const x=(hash(i,1)*2-1)*(F.w-3),z=F.n+12+hash(i,2)*(F.s-F.n-24),t=i%4,y=height(x,z);
+  if(!own&&!shoal)for(let i=0;i<46;i++){const x=(hash(i,1)*2-1)*(F.w-3),z=F.n+12+hash(i,2)*(F.s-F.n-24),t=i%4,y=height(x,z);
     if(camps.some(c=>hypot(c.base.x-x,c.base.z-z)<12)||y<-.3)continue;
     if(t<2)L.push(rod(.022,1.9,x,-.2,z,wood,{rx:(hash(i,3)-.5)*.9,rz:(hash(i,4)-.5)*.9,n:5}));
     else if(t===2)L.push(tone(new T.CylinderGeometry(.42,.42,.06,12).rotateX(.3).rotateZ(hash(i,5)).translate(x,.08,z),i%8===2?0x7d2018:0x2c3d52));
     else if(i%8===3&&abs(x)>12){const r=hash(i,6)*6;for(let k=0;k<5;k++)L.push(box(1.7,.06,.17,x+cos(r+PI/2)*(k-2)*.2,.52,z-sin(r+PI/2)*(k-2)*.2,k%2?old:wood,r,.2));for(const w of [-1,1]){const g=new T.TorusGeometry(.48,.05,5,16);L.push(tone(g.rotateY(r).translate(x+cos(r+PI/2)*w*.6,.46,z-sin(r+PI/2)*w*.6),wood));for(let k=0;k<3;k++)L.push(box(.04,.92,.04,x+cos(r+PI/2)*w*.6,.46,z-sin(r+PI/2)*w*.6,wood,r,k*PI/3))}}}
   if(L.length){const mesh=new T.Mesh(mergeGeometries(L),solidMat());mesh.castShadow=mesh.receiveShadow=true;scene.add(mesh)}
   const red=[[-F.w-4,F.s-10,1.6],[F.w+4,F.s-10,1.6]],black=[[-F.w-4,F.n+8,1.6],[F.w+4,F.n+8,1.6]];if(id==='xiangji'){red.push([0,60,2.6]);black.push([0,-70,2.6])}
-  if(ward)red.length=black.length=0;
-  if(!th.wall&&!own&&!siege)for(let i=0;i<(low?14:34);i++)red.push([(hash(i,21)*2-1)*(F.w+6),F.s+2+hash(i,22)*30,1.1+hash(i,23)*.4]);
-  if(!ward&&!/steppe|shore/.test(id))for(let i=0;i<(low?14:34);i++)black.push([(hash(i,31)*2-1)*(F.w+6),F.n-4-hash(i,32)*30,1.1+hash(i,33)*.4]);
+  if(ward)red.length=black.length=0;if(shoal){red.length=0;black.length=0;black.push(...shoal.flags.map(([x,z])=>[x,z,1.5]))}
+  if(!th.wall&&!own&&!siege&&!shoal)for(let i=0;i<(low?14:34);i++)red.push([(hash(i,21)*2-1)*(F.w+6),F.s+2+hash(i,22)*30,1.1+hash(i,23)*.4]);
+  if(!ward&&!shoal&&!/steppe|shore/.test(id))for(let i=0;i<(low?14:34);i++)black.push([(hash(i,31)*2-1)*(F.w+6),F.n-4-hash(i,32)*30,1.1+hash(i,33)*.4]);
   const up=([x,z])=>height(x,z)>-.6&&height(x,z)<16;
   banners(scene,red.filter(up),0xa3231a,'唐');banners(scene,black.filter(up),war.side==='tib'?0x5a3a1c:0x20252e,war.side==='tib'?'蕃':'燕');
   const dir=V(...th.sun),sun=lamp(scene,th.light,th.hemi,low);
-  return {scene,theme:th,reserve:true,gorge,ward,siege,fires:ward?.fires||siege?.fires,...(own?{sees:own.sees}:{}),
+  return {scene,theme:th,reserve:true,gorge,ward,siege,shoal,fires:ward?.fires||siege?.fires||shoal?.fires,...(own?{sees:own.sees}:{}),
     update(focus,camera,dt=.016){
       own?.update(dt);siege?.update(dt);
       dome.position.copy(camera.position);
@@ -355,7 +361,7 @@ export function createLand(war,id,{quality=1}={}){
     },
     // The day turns to night and back: k from 0, this place's own sky, to 1, the other one's.
     mood(to,k){
-      gorge?.mood(to==='smoke'?k:.6*k);ward?.mood(k);siege?.mood(k);
+      gorge?.mood(to==='smoke'?k:.6*k);ward?.mood(k);siege?.mood(k);shoal?.mood(k);
       const o=themes[to],u=dome.material.uniforms,m=(a,b)=>a+(b-a)*k,c=(x,a,b)=>x.setHex(a).lerp(tint.setHex(b),k);
       for(const [n,a,b] of [['low',th.sky[0],o.sky[0]],['high',th.sky[1],o.sky[1]],['glow',th.glow,o.glow]])u[n].value.set(m(a[0],b[0]),m(a[1],b[1]),m(a[2],b[2]));
       u.stars.value=m(th.stars||0,o.stars||0);u.cloud.value=m(th.cloud??1,o.cloud??1);c(sun.light.color,th.light[0],o.light[0]);sun.light.intensity=m(th.light[1],o.light[1]*(o.stars&&!th.stars?.62:1));

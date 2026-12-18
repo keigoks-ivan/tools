@@ -58,6 +58,14 @@
 - 配音：`yongqiu.json`；念錯的字只改 `yongqiu.hans.json`（給模型念的簡體）用同音字，例如「張」被念成 cháng 就改「章」、「營」改「贏」，畫面上的字不變。錄音用的 Python 在 `/Volumes/X10 Data/Documents/Codex/2026-11-23/https-research-investmquest-com-learn-https/work/video-cache/prosody/venv/bin/python`。
 - 圖在外接碟 `tang-war-art/story/yongqiu/`（`list.py`、`wait.sh` 每 20 分鐘重試、`put.py`）。參考圖 `style1.jpg` 裡有照月和阿七，風景圖要寫「前景不要有人」，不然會被畫進去。
 
+## 白沙渦樣板關（12-18，持有人說「烽火大唐 繼續」；做完等他試玩，再做下一關）
+- 主線是裴行川：她覺得欠沈家一條命（阿七把馬給她），整晚搶走在照月前面；最後照月說「他想要你活著，不是要你還」。五場戲：`reeds`（蘆葦裡、飛紅拿下鈴鐺、行川教怎麼躲燈）、`dream`（營裡有兵說夢話「娘，我想回家」，行川說阿七說夢話都叫姊姊）、`loud`（城裡的人到齊，行川大喊「全營起來了」）、`road`（天亮躲在桃陵路邊，「這一次我走前面」）、`free`（張巡放被抓來的兵回家，說夢話的那個兵也走了；照月跟行川說開；曳落河來了）。
+- 場地 `shoal`：`shoal-plan.js` 是河岸線（`west`／`north`／`shore()` 離水幾公尺）、地面高度、帳篷、營火、燈籠、漁船、網、車、柳樹、蘆葦裡的空地 `clearings`，純資料；`shoal.js` 只管畫（自己的沙地與草地、河水、蘆葦、帳篷、霧）。場內地面高度一律 0，演出的人放哪裡都站得穩。帳篷位置沿用舊版（哨兵與睡兵是照它調的）。
+- 蘆葦近拍很醜（是平面貼圖），鏡頭離蘆葦 2 公尺以上；要在蘆葦裡拍戲就在 `clearings` 開一塊空地。
+- 張巡的 3D 臉近拍不好看，跟雍丘一樣只拍中遠景，近景用畫的。
+- 新人物 `dreamer`（被抓來的兵）借 `yspear` 身體；配音設定在 `speak.py` 的 `P`。
+- 配音 `baisha.json`、圖在外接碟 `tang-war-art/story/baisha/`（`flow_jobs.json` 給 Flow 用、`put.py` 放進遊戲）。
+
 ## 聲音（12-17 大改，持有人：「主旋律要熱血好聽」）
 - `sound.js` 聲音引擎（音樂、戰鼓、打擊、喊聲、按鍵），`score/` 音樂，`foley/` 音效。授權在兩個資料夾的 `CREDITS.md`；暫停畫面的名單由 `score/tracks.js` 自動產生。
 - 選曲標準：要有唱得出來的主旋律，只有鼓或鋪底的不用。不用 AI 生成的配樂。主題曲是〈Confrontation〉（笛子＋二胡），`theme`／`themeC`（加戲曲唱腔）／`map` 三個版本拍子對齊，可在同一個位置互換。

@@ -45,6 +45,7 @@ export const cast={
   // 長安的人
   po:{name:'王婆婆',title:'隔壁的鄰居',side:'tang',like:'folkw',look:{grey:1.42,hat:'plain',robe:0x6a5038,cape:0,sash:0x4a3a2c,steel:0x6a5a48,beard:'none',crest:0x4a3a2c}},
   kid:{name:'燕軍小兵',title:'十五歲，被抓來當兵',side:'yan',like:'yspear',look:{hat:'plain',weapon:'shuo',robe:0x2a3040,cape:0,sash:0x3a3a48,steel:0x5a5560,beard:'none',crest:0x2a3040}},
+  dreamer:{name:'被抓來的兵',title:'種田的，被逼著當兵',side:'yan',like:'yspear',look:{hat:'plain',weapon:'shuo',robe:0x3a3a40,cape:0,sash:0x4a4438,steel:0x5a5560,beard:'short',crest:0x2a3040}},
   su:{name:'蘇震',title:'長安縣令',side:'tang',like:'folkm',look:{hat:'plain',weapon:'sabre',robe:0x2f4a3a,cape:0,sash:0xc9922f,steel:0x9aa0a8,beard:'short',crest:0x2a3a30}},
   // 燕
   cui:{name:'崔乾祐',title:'燕軍大將',side:'yan',run:'算你們命大。潼關，我要了！',look:{hat:'plain',weapon:'glaive',robe:0x2b2f3a,cape:0x2a1c20,sash:0x8a6a2c,steel:0x5a5f68,scales:0x44484f,trim:0x9aa1ab,fur:0x4d3a28,beard:'full',skin:0xa06a47,crest:0x101014,lining:0x101318,mirror:0x8d949e}},

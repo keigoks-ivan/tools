@@ -5,6 +5,7 @@ import { TANG, YAN, kinds } from './war.js';
 import { all, calm, rush, waves, hold, heads, charge, sneak, ambush, drumming, guess, pursue, grab, herd, lead, beacons, asleep } from './plays.js';
 import { field as ward } from './ward-plan.js';
 import { field as siege } from './siege-plan.js';
+import { field as shoal } from './shoal-plan.js';
 const {sin,cos,PI,hypot,min,max,abs,round}=Math;
 const left=L=>L.filter(u=>u.alive&&!u.leave).length;
 // 阿七 fights at his sister's shoulder from the moment they find him until he turns back.
@@ -122,30 +123,31 @@ export const battles=[
       enter(m){m.foe('linghu',m.h.x>0?-8:8,max(-88,m.h.z-22),{hp:1900,style:'short',retreat:.2,line:'張巡！我跟你沒完！',up:'天下都是燕的了！你們守這座小城，有什麼用！'});m.say('me','有用。城裡的人，都還活著。',4)}}
   ],won:'令狐潮逃回陳留了'},
 
-{ id:'baisha',title:'白沙渦',sub:'不要出聲',year:756,date:'秋天',act:'一、家沒了',xy:[612,300],place:'marsh',tier:1,heroes:all,
+{ id:'baisha',title:'白沙渦',sub:'不要出聲',year:756,date:'秋天',act:'一、家沒了',xy:[612,300],place:'shoal',tier:1,heroes:all,people:['dreamer'],
   why:'七千個敵人睡在水邊。趁他們睡著，去打。',ally:'張巡、雷萬春',enemy:'燕軍七千人',
   pages:[
-    {art:'night',head:'他們又來了',text:'令狐潮跑了沒多久，七千個敵人在白沙渦紮營。\n張巡說：「明天他們就到城下。我們今天晚上去找他們。」'},
-    {art:'night',head:'一個字都不要說',text:'這次不能打鼓，也不能喊。哨兵手上有燈，燈照到你，整個營就醒了。\n飛紅把鈴鐺從手腕上拿下來，放進口袋。'}],
+    {art:'story/bend',head:'他們又來了',text:'令狐潮跑了沒多久，七千個敵人在白沙渦紮營。\n張巡說：「明天他們就到城下。我們今天晚上去找他們。」'},
+    {art:'story/bell',head:'一個字都不要說',text:'這次不能打鼓，也不能喊。哨兵手上有燈，燈照到你，整個營就醒了。\n飛紅把鈴鐺從手腕上拿下來，放進口袋。'}],
   after:[
-    {art:'night',head:'一萬戶人家',text:'敵人在半夜就散了。回去的路上，又抓到四百個來救他們的兵。\n被逼著當兵的人，張巡全部放回家。十天裡，來投靠的有一萬多戶。'},
-    {art:'four',head:'照月學會一件事',text:'「原來不出聲，也可以打贏。」\n行川說：「你是第一次不出聲。」'}],
-  fact:'真的：燕軍步兵騎兵七千多人停在白沙渦，張巡半夜去打，大勝。回程在桃陵碰到四百多個救兵，全部抓住。被逼當兵的都放回家，十天裡有一萬多戶來投靠。編的：摸掉哨兵、躲在路邊埋伏、守營的大將。',
-  field:{w:34,n:-92,s:46},lanes:[-20,0,20],start:{x:0,z:36},tide:{yan:.40,tang:.24},
-  tents:[[-13,20,2.6],[11,14,2.6],[-2,4,2.6],[20,0,2.6],[-21,-2,2.6],[-9,-14,2.6],[9,-20,2.6],[24,-24,2.6],[-24,-28,2.6],[0,-36,3.2],[-13,-46,2.6],[14,-46,2.6],[26,-52,2.6],[-26,-58,2.6],[4,-62,2.6]],
+    {art:'story/home',head:'一萬戶人家',text:'敵人在半夜就散了。回去的路上，又抓到四百個來救他們的兵。\n被逼著當兵的人，張巡全部放回家。十天裡，來投靠的有一萬多戶。'},
+    {art:'story/two',head:'走在一起',text:'回城的路上，行川沒有走在前面。她跟照月並肩走。\n照月說：「原來不出聲，也可以打贏。」\n行川說：「你是第一次不出聲。」'}],
+  fact:'真的：燕軍步兵騎兵七千多人停在白沙渦，張巡半夜去打，大勝。回程在桃陵碰到四百多個救兵，全部抓住。被逼當兵的都放回家，十天裡有一萬多戶來投靠。編的：摸掉哨兵、說夢話的兵、躲在路邊埋伏、守營和帶救兵的大將，還有把放人回家放在同一個早上。',
+  field:shoal,lanes:[-20,0,20],start:{x:0,z:36},tide:{yan:.40,tang:.24},
   setup(m){m.lei=m.lead('lei',4,40,{hp:800,follow:{x:4,z:6}})},
   parts:[
     sneak('outer','別出聲，打倒外圈的哨兵',[[[-8,12],[-20,12]],[[16,22],[4,24]],[[-2,-3],[12,-3]],[[-14,-6],[-26,-9]],[[25,8],[26,-8]]],
-      {first:['xun','看到燈了沒有？燈照到哪裡，就不要走到哪裡。'],quiet:['lei','五個。他們連一聲都沒叫。'],beds:[[20,5,5],[-21,4,5]]}),
+      {scene:'reeds',first:['xun','一個一個來。從背後。'],quiet:['lei','五個。他們連一聲都沒叫。'],beds:[[20,5,5],[-21,4,5]]}),
     sneak('inner','走進營裡，打倒裡面的哨兵',[[[-4,-18],[-16,-20],[-16,-32]],[[4,-28],[18,-30]],[[-6,-30],[6,-42],[-6,-42]],[[20,-38],[20,-56]],[[-20,-38],[-18,-54],[-6,-54]],[[8,-54],[-4,-70]]],
-      {at:{x:0,z:0},first:['me','他們在打呼。走慢一點，別踩到人。'],quiet:['hong','我連呼吸都忘了。'],beds:[[-9,-9,5],[9,-15,5],[24,-19,5],[-24,-23,5],[-13,-41,5],[26,-47,5]]}),
+      {scene:'dream',at:{x:0,z:0},first:['me','他們在打呼。走慢一點，別踩到人。'],quiet:['hong','我連呼吸都忘了。'],beds:[[-9,-9,5],[9,-15,5],[24,-19,5],[-24,-23,5],[-13,-41,5],[26,-47,5]]}),
     asleep('wake','現在可以喊了！趁他們還沒醒',[[-18,-30],[16,-34],[0,-48],[-20,-60],[20,-62]],
-      {at:{x:0,z:-20},front:-44,kills:36,first:['lei','城裡的人都到了。喊！用力喊！'],late:['luo','有人光著腳跑出來了！']}),
+      {scene:'loud',at:{x:0,z:-20},front:-44,kills:36,first:['lei','喊！讓他們以為來了十萬人！'],late:['luo','有人光著腳跑出來了！']}),
     rush('xun','七千個人，全醒了。剛好，一次打完！',{at:{x:0,z:-30},front:-48,sky:'dawn'}),
     heads('chief','打倒守營的三個將領',[['yancap3',-18,-60,'守營的將領','誰……誰把燈弄熄的？'],['yancap',18,-58,'守營的將領'],['yancap2',0,-78,'守營的大將','七千個人，被你們幾個嚇跑？']],
       {at:{x:0,z:-44},front:-60,first:['xun','將領還在。別讓他們把人叫回去。'],late:['lei','剩最大的那一個。']}),
-    ambush('road','桃陵：躲在路邊，等救兵走過來',{at:{x:17,z:2},n:44,first:['xun','四百個人來救他們。他們不知道營已經沒了。躲好。'],late:['xun','出來！兩邊一起上！']}),
-    {id:'last',goal:'打敗帶救兵的大將',at:{x:0,z:0},front:-16,tide:{yan:.40,tang:.30},
+    waves('landing','他們往渡口搶船，擋住四波',[['lei','他們往船那邊跑了！'],['chuan','一個都別讓他們上船！'],['xun','最後一批！把他們趕回岸上！']],
+      {at:{x:0,z:-82},front:-92,n:[26,34,46],from:['ahead','sides','around'],mix:['spear','rider','blade','guard'],captain:'yancap2'}),
+    ambush('road','桃陵：躲在路邊，等救兵走過來',{scene:'road',sky:'dawn',at:{x:17,z:2},n:44,first:['xun','躲好。等他們走到面前。'],late:['xun','出來！兩邊一起上！']}),
+    {id:'last',scene:'free',goal:'打敗帶救兵的大將',at:{x:0,z:0},front:-16,tide:{yan:.40,tang:.30},
       enter(m){m.foe('yancap3',0,max(-86,m.h.z-22),{name:'帶救兵的大將',title:'曳落河的頭',hp:1500,style:'twin',line:'我們的營呢？人都去哪裡了？',up:'你們……一個晚上沒睡，就為了等我？'});m.say('me','對。打完要回去睡覺。',4)}}
   ],won:'天亮了，營空了'},
 

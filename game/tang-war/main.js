@@ -79,7 +79,7 @@ function shoot(){
 const crowd=x=>typeof x==='function'?/\.(folk|convoy)\(/.test(String(x)):!!x&&typeof x==='object'&&Object.values(x).some(crowd);
 const calls=(x,seen=new Set())=>{if(typeof x==='function'||typeof x==='string'){for(const m of String(x).matchAll(/[a-z]+\d?/g)){const b=cast[m[0]]?.like||m[0];if(sculpted[b])seen.add(b)}}else if(x&&typeof x==='object')for(const k in x)calls(x[k],seen);return seen};
 // Faces in the panels are cut from the same drawings the bodies were made from.
-const drawn='po su yancap nan yao zanmo guo li bi pugu wang xun bai cheng nanj lei cuig malin luo cui tian anshou lirg sun shi hong chuan qi yue yehu menwu gai linghu cai zhang yang mazh antq zhou xud chaoyi longx kid'.split(' ');
+const drawn='po su yancap nan yao zanmo guo li bi pugu wang xun bai cheng nanj lei cuig malin luo cui tian anshou lirg sun shi hong chuan qi yue yehu menwu gai linghu cai zhang yang mazh antq zhou xud chaoyi longx kid dreamer'.split(' ');
 async function faces(){await Promise.all(drawn.map(async id=>{const i=new Image();i.src='art/faces/'+id+'.webp';await i.decode();portraits[id]=i.src}))}
 function clearField(){for(const a of actors.values())a.dispose();actors.clear();hero?.dispose();hero=null}
 const person=id=>{if(women[id]){const w=women[id];w.enter(stage);return w}return createGeneral(stage,rig,id,horseMat)};
@@ -114,7 +114,7 @@ async function newWar(id,heroId,again){
   return true;
 }
 function reserves(b){
-  const F=b.field,k=small?.5:1,L=[];if(F.clip||/canyon|ward/.test(b.place))return L;
+  const F=b.field,k=small?.5:1,L=[];if(F.clip||/canyon|ward|shoal/.test(b.place))return L;
   for(const x of [-.72,-.26,.26,.72].map(v=>v*F.w)){if(!place.theme.wall&&!place.theme.siege)L.push({side:0,x,z:F.s+10,cols:Math.round(11*k)+1,rows:small?2:4,kind:Math.abs(x)<20?'blade':'spear'});if(place.theme.river!=='north')L.push({side:1,x,z:F.n-16,cols:Math.round(12*k)+1,rows:small?2:4})}
   return L;
 }

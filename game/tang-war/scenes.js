@@ -189,5 +189,72 @@ export const scenes={
     {line:['xun','開門！騎馬的跟我出去，一人抓一個將！',3],out:true,sound(d){d.audio.play('wood',{gain:.8,rate:.5});d.audio.play('horn',{gain:.7,delay:.6});d.audio.play('charge',{gain:.7,delay:1})},
       enter(d){d.clear();d.off('lei','linghu');d.doors(1);d.put('xun',0,50,PI,{mounted:true,armed:true});d.walk('xun',0,38,4.6);for(const [w,x] of [['luo',-2.4],['hong',2.4]]){d.put(w,x,52,PI,{mounted:true,armed:true});d.walk(w,x,40,4.4)}d.men(16,{x:0,z:55,cols:4,dx:2,dz:2.4,kind:'rider',yaw:PI,state:'run',v:[0,-4.4],gait:5})},
       cam:[[3.4,1.2,30,0,2.6,46,44],[2.4,1.4,32,0,2.6,46,40]]}
+  ]},
+  // 白沙渦. Hidden in the reeds, looking at seven thousand men asleep.
+  reeds:{music:'night',shots:[
+    {title:['白沙渦','西元 756 年，秋天'],time:6.4,fade:true,glide:7,cam:[[-22,4.2,64,-6,1.4,0,46],[-17,3.2,60,-6,1.6,0,44]],
+      enter(d){for(const [w,x,z] of [['chuan',-8,46.6],['yue',-9.6,47.8],['hong',-6.3,48.2],['luo',-11.2,48.6],['lei',-4.6,49],['xun',-7.6,50.2]])d.put(w,x,z,PI)}},
+    {line:['xun','七千個人，都在睡覺。今天晚上，誰都不准出聲。',0],cam:d=>d.pair('xun','lei',1,5.2,1.6,38)},
+    {line:['lei','咳嗽也不行？',1],enter(d){d.look('lei','xun')},cam:d=>d.near('lei',-.45)},
+    {line:['xun','想咳嗽的，自己回城。',1],rest:.8,cam:d=>d.over('lei','xun',{dist:2.4,side:.8,fov:40})},
+    {line:['hong','……鈴鐺，我拿下來了。',2],wait:.5,art:'story/bell'},
+    {line:['luo','你的腰帶也會響。',1],enter(d){d.look('luo','hong')},cam:d=>d.near('luo',.45)},
+    {line:['hong','那我用手按著。',2],rest:.7,enter(d){d.look('hong','luo')},cam:d=>d.near('hong',-.5)},
+    {line:['chuan','哨兵手上有燈。燈照到哪裡，就不要走到哪裡。',0],enter(d){d.look('chuan',{x:-4,y:1.6,z:12})},cam:d=>d.near('chuan',.5,1.7,1.5,32)},
+    {line:['yue','你怎麼知道？',2],enter(d){d.face('yue','chuan');d.look('yue','chuan')},cam:d=>d.over('chuan','yue',{dist:1.6})},
+    {line:['chuan','我站了十年的夜哨。天亮前一個時辰，最想睡。',0],enter(d){d.look('chuan','yue')},cam:d=>d.near('chuan',-.45)},
+    {line:['chuan','照月，跟在我後面。一步都不要多走。',2],rest:.9,enter(d){d.face('chuan','yue');d.pose('chuan','halt')},cam:d=>d.pair('chuan','yue',1,3.2,1.5,36)},
+    {time:3,out:true,enter(d){d.pose('chuan','stand');d.at('chuan').armed=true;d.face('chuan',PI);d.walk('chuan',-6,30,2.6);d.after(.8,()=>d.walk('yue',-7.6,32,2.6));d.after(1.3,()=>d.walk('hong',-4.6,33,2.6))},
+      cam:[[-9,1,52,-6,1.4,24,44],[-8.6,1.1,51,-6,1.4,24,42]]}
+  ]},
+  // Inside the camp. A sleeper talks in his sleep; 阿七 did too.
+  dream:{music:'night',shots:[
+    {line:['dreamer','娘……我想回家……',4],wait:.8,rest:.7,fade:true,art:'story/dream'},
+    {line:['yue','……他在說夢話。',2],enter(d){d.put('chuan',-12.6,-11.2,2.4);d.put('yue',-13.6,-9.8,2.4);d.face('chuan','yue',true);d.look('yue',{x:-9,y:.4,z:-8});d.marks.bed=d.men(7,{x:-6.4,z:-6.6,cols:4,dx:1.6,dz:1.4,side:1,kind:['spear','guard','blade'],jitter:.6});for(const u of d.marks.bed){u.state='down';u.t=2;u.yaw=random()*6.3}},
+      step(d){d.fires=[{x:-9,z:-9,y:.15,r:.35,s:.45}]},cam:[[-15.6,1.5,-6.6,-8,.6,-8,44],[-15.2,1.45,-7.2,-8,.6,-8,40]]},
+    {line:['chuan','每個營都有人說夢話。潼關也是。',0],enter(d){d.look('chuan','yue')},cam:d=>d.near('chuan',.45)},
+    {line:['chuan','阿七說夢話，都在叫姊姊。',2],rest:.7,cam:d=>d.near('chuan',.4,1.6,1.5,32,{push:.15})},
+    {line:['yue','……他小時候也是。',4],rest:1,enter(d){d.look('yue','chuan');d.pose('yue','worry')},cam:d=>d.near('yue',-.42)},
+    {line:['chuan','燈。',3],enter(d){d.pose('yue','stand');d.pose('chuan','signal');d.look('chuan',{x:-4,y:1.4,z:-19});d.marks.post=d.men(1,{x:-3,z:-19,side:1,kind:'spear',state:'run',v:[-1.3,0],yaw:-PI/2,gait:1.4})},
+      step(d){const u=d.marks.post?.[0];if(u)d.fx.flash(u.x-.4,1.3,u.z+.3,.6,[1,.62,.2],.05);d.fires=[{x:-9,z:-9,y:.15,r:.35,s:.45}]},sound(d){d.audio.duck?.(.2,2,1)},cam:[[-15.6,1.2,-8.4,-6,1.3,-18,40],[-15.4,1.25,-8.8,-6,1.3,-18,38]]},
+    {line:['chuan','走。我先。',0],out:true,enter(d){d.pose('chuan','stand');d.at('chuan').armed=true;d.walk('chuan',-16,-24,2.4);d.after(.7,()=>d.walk('yue',-17,-22,2.4))},
+      step(d){const u=d.marks.post?.[0];if(u)d.fx.flash(u.x-.4,1.3,u.z+.3,.6,[1,.62,.2],.05)},cam:d=>d.near('chuan',.6,2,1.5,40)}
+  ]},
+  // Everyone from the town is in. Now they may shout.
+  loud:{music:'map',shots:[
+    {line:['lei','城裡的人，都到了。',0],wait:1,fade:true,glide:5,
+      enter(d){for(const [w,x,z] of [['xun',0,-20],['lei',2.4,-19],['chuan',-2.2,-21],['yue',-4,-20],['hong',4.4,-21],['luo',-5.8,-19.4]])d.put(w,x,z,PI);d.men(40,{x:0,z:-12,cols:10,dx:1.6,dz:1.5,kind:['blade','spear','guard'],yaw:PI});d.men(12,{x:0,z:-34,cols:6,dx:2.2,dz:2,side:1,kind:['spear','guard'],jitter:.8}).forEach(u=>{u.state='down';u.t=2;u.yaw=random()*6.3})},
+      cam:[[6,1.2,-30,0,1.6,-16,42],[4.6,1.3,-29,0,1.6,-16,40]]},
+    {line:['xun','好。現在，可以出聲了。',1],cam:d=>d.pair('xun','chuan',1,5,1.6,38)},
+    {line:['chuan','憋了一個晚上。',1],enter(d){d.face('chuan','xun');d.look('chuan','xun')},cam:d=>d.near('chuan',-.4)},
+    {line:['lei','那就喊大聲一點！',3],enter(d){d.look('lei','chuan')},cam:d=>d.near('lei',.45)},
+    {line:['chuan','全營——起來了！',3],rest:.6,enter(d){d.face('chuan',PI,true);d.pose('chuan','fist');d.at('chuan').armed=true},sound(d){d.audio.play('roar',{gain:.8,delay:.4});d.audio.play('horn',{gain:.6,delay:.6})},cam:d=>d.near('chuan',.3,1.8,1.3,36,{push:.2})},
+    {time:2.8,out:true,sound(d){d.audio.play('charge',{gain:.7});d.audio.play('taiko',{gain:.9,delay:.3})},
+      enter(d){d.clear();for(const [w,x] of [['chuan',-1.6],['yue',-3.6],['hong',1.6],['lei',3.6]]){d.put(w,x,-18,PI,{armed:true});d.walk(w,x,-40,6)}d.men(40,{x:0,z:-12,cols:10,dx:1.6,dz:1.5,kind:['blade','spear','guard'],yaw:PI,state:'run',v:[0,-5.6],gait:6})},
+      cam:[[3,.9,-10,0,1.8,-34,46],[2,1,-12,0,1.8,-34,42]]}
+  ]},
+  // Dawn on the road to 桃陵. Four hundred men coming to help a camp that is not there any more.
+  road:{music:'night',set(d){d.sky('dawn',true)},shots:[
+    {line:['xun','四百個人來救他們。他們還不知道，營已經沒了。',0],wait:.6,fade:true,art:'story/road',enter(d){d.put('chuan',-11.4,38,PI/2);d.put('yue',-13.2,39.4,PI/2);d.put('xun',-14.6,36.4,PI/2)}},
+    {line:['yue','行川。你今天晚上，一直走在我前面。',2],enter(d){d.look('chuan',{x:0,y:1.4,z:20});d.look('yue','chuan')},cam:[[-13.4,1.5,35.6,-12.3,1.4,38.7,40],[-13.2,1.5,35.9,-12.3,1.4,38.7,38]]},
+    {line:['chuan','阿七把馬給我的時候，我沒有回頭。',2],rest:.7,cam:d=>d.near('chuan',.45)},
+    {line:['chuan','這一次，我走前面。',0],rest:.8,enter(d){d.look('chuan','yue')},cam:d=>d.near('chuan',-.35,1.6,1.5,32,{push:.15})},
+    {line:['xun','來了。趴低。',2],out:true,enter(d){d.off('xun');d.men(40,{x:0,z:10,cols:4,dx:1.3,dz:1.7,side:1,kind:['spear','guard','spear','blade'],state:'run',v:[0,2.4],yaw:0,gait:2.6})},cam:[[-15.6,1.7,38.6,0,1.4,20,42],[-15.2,1.7,38.4,0,1.4,20,40]]}
+  ]},
+  // The men who were made to fight are sent home. Then the last of the rescuers comes.
+  free:{music:'map',set(d){d.sky('dawn',true)},shots:[
+    {line:['xun','被抓來當兵的，站出來。',0],wait:.8,fade:true,glide:5,
+      enter(d){d.put('xun',0,-2,PI);d.put('lei',2.6,-1.4,PI);d.put('chuan',-7,-3.4,PI*.9);d.put('yue',-8.6,-2.6,PI*.9);d.marks.men=d.men(32,{x:0,z:-12,cols:8,dx:1.4,dz:1.5,side:1,kind:['spear','guard','blade'],yaw:0,jitter:.4});d.put('dreamer',3.1,-10.4,0)},
+      cam:[[-8,2.6,4,0,1.3,-10,42],[-7,2.4,3,0,1.3,-10,40]]},
+    {line:['dreamer','……我是種田的。',2],enter(d){d.walk('dreamer',2.2,-6,1.6)},cam:[[1,1.55,-3.4,2.2,1.5,-6.8,34],[1.2,1.55,-3.8,2.2,1.5,-6.8,32]]},
+    {line:['xun','回家去。田還要人種。',1],enter(d){d.look('xun','dreamer')},cam:d=>d.over('dreamer','xun',{dist:2.2,side:.7,fov:40})},
+    {line:['dreamer','……真的，可以走？',4],rest:.8,enter(d){d.put('dreamer',2.2,-6,0);d.look('dreamer','xun')},cam:d=>d.near('dreamer',-.4)},
+    {line:['yue','行川。阿七把馬給你，是因為你是他的隊長。',2],enter(d){d.walk('dreamer',6,20,2.2);d.face('yue','chuan');d.look('yue','chuan')},cam:d=>d.pair('yue','chuan',1,2.8,1.5,36)},
+    {line:['yue','他想要你活著。不是要你還。',2],cam:d=>d.near('yue',.42)},
+    {line:['chuan','……照月。',4],wait:.4,rest:1,enter(d){d.face('chuan','yue');d.look('chuan','yue')},cam:d=>d.near('chuan',-.4,1.6,1.5,32,{push:.16})},
+    {line:['yue','下一次，我們一起走前面。',1],rest:.8,cam:d=>d.over('chuan','yue',{dist:1.6})},
+    {line:['lei','北邊還有一隊！是曳落河！',3],sound(d){d.audio.play('horn',{gain:.7,rate:.8});d.audio.play('drum',{gain:.6,delay:.4})},enter(d){d.clear();d.off('dreamer');d.face('lei',PI,true);d.men(24,{x:0,z:-52,cols:6,dx:2,dz:2.2,side:1,kind:['rider','spear','rider','guard'],state:'run',v:[0,3.4],yaw:0,gait:4.4})},cam:[[4.6,1.3,2.4,0,2,-40,40],[4,1.4,1.6,0,2,-40,38]]},
+    {time:3,out:true,enter(d){d.off('xun','lei');for(const [w,x] of [['chuan',-1.2],['yue',1.2]]){d.put(w,x,-4,PI,{armed:true});d.walk(w,x,-16,4.6)}},sound(d){d.audio.play('taiko',{gain:.9});d.audio.play('charge',{gain:.6,delay:.4})},
+      cam:[[0,.9,2,0,1.8,-24,44],[0,1,1,0,1.8,-24,40]]}
   ]}
 };
