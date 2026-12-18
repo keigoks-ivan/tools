@@ -6,7 +6,7 @@ export function pilot(w,rand,{dodge=.07}={}){
   return ()=>{
     const h=w.hero,s=w.script,i={x:0,z:0},m=s.mark;let d=0;n++;
     const danger=w.officers.some(o=>o.alive&&!o.gone&&o.side===YAN&&o.move?.hard&&(o.state==='tell'||o.state==='attack'&&!o.struck)&&Math.hypot(o.x-h.x,o.z-h.z)<o.move.reach+1);
-    let near=null,nd=1e9;for(const u of w.units)if(u.alive&&u.side===YAN){const q=Math.hypot(u.x-h.x,u.z-h.z);if(q<nd){nd=q;near=u}}
+    let near=null,nd=1e9;for(const u of w.units)if(u.alive&&u.side===YAN&&!u.wary){const q=Math.hypot(u.x-h.x,u.z-h.z);if(q<nd){nd=q;near=u}}
     const P=s.part||{},tip=s.tip;let t=tip||m||near;
     // With people to bring home, stay with them and fight what is close to them.
     const folk=s.part?.id&&!w.peace&&w.units.filter(u=>u.alive&&u.path&&!u.arrived&&!u.wait);
@@ -17,7 +17,7 @@ export function pilot(w,rand,{dodge=.07}={}){
     if(stuck>0){stuck--;[i.x,i.z]=[-i.z*way,i.x*way]}
     if(w.peace)return i;
     // Waiting in hiding: not a sound.
-    if(P.sneak&&tip)return i;
+    if((P.sneak||P.talk)&&tip)return i;
     if(P.ride){
       if(!h.mounted){if(h.state==='idle'||h.state==='run')i.rideNow=true;return i}
       if(h.gauge>=100&&!P.herd&&rand()<.02)i.specialNow=true;

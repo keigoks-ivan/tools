@@ -2,7 +2,7 @@ import { TANG, YAN, kinds } from './war.js';
 
 // Eighteen real battles of the 安史之亂, in order. People, places and turns of events follow
 //《資治通鑑》卷217–223; the four women and 阿七 are ours. North of the screen is always −z.
-import { all, calm, rush, waves, hold, heads, charge, sneak, ambush, drumming, guess, pursue, grab, herd, lead, beacons, asleep } from './plays.js';
+import { all, calm, rush, waves, hold, parley, heads, charge, sneak, ambush, drumming, guess, pursue, grab, herd, lead, beacons, asleep } from './plays.js';
 import { field as ward } from './ward-plan.js';
 import { field as siege } from './siege-plan.js';
 import { field as shoal } from './shoal-plan.js';
@@ -15,7 +15,7 @@ export const battles=[
 { id:'tongguan',titles:{wang:'哥舒翰的馬軍都將'},title:'潼關',sub:'靈寶峽谷',year:756,date:'六月',act:'一、家沒了',xy:[474,262],place:'canyon',tier:.68,heroes:['yue','chuan'],
   why:'弟弟阿七在軍隊裡。把鞋交給他，帶他回家。',ally:'王思禮',enemy:'崔乾祐',
   pages:[
-    {art:'story/march',head:'西元 755 年，冬天',text:'北方大將安祿山造反了。大軍一路往南，一個月就打下洛陽。下一個，是長安。'},
+    {art:'story/march',head:'西元 755 年，冬天',text:'唐朝太平了一百多年。玄宗皇帝很信任胡人大將安祿山，讓他一個人管北邊三個地方的兵，加起來十幾萬人。\n755 年冬天，安祿山說要進京除掉宰相楊國忠，從范陽起兵往南。一個月，就打下洛陽。下一個，是長安。'},
     {art:'story/farewell',head:'沈照月，賣麵的女兒',text:'她和弟弟阿七一起顧麵攤。官府來抓兵，一家要出一個人。阿七搶著去了。\n「姊，你顧攤子。我很快就回來。」'},
     {art:'story/captain',head:'裴行川，守潼關的隊長',text:'潼關是長安的大門。行川從小在軍營長大。阿七是她隊裡最小的兵。\n「站直。」\n「是，隊長！」'},
     {art:'story/weep',head:'756 年，夏天',text:'潼關守了半年，敵人進不來。皇帝卻下令：不准守了，出去打。\n老將軍哥舒翰拍著胸口大哭，帶兵出關。'},
@@ -56,6 +56,7 @@ export const battles=[
 { id:'changan',title:'長安',sub:'逃出京城',year:756,date:'七月',act:'一、家沒了',xy:[400,244],place:'ward',tier:.88,heroes:['yue','chuan','hong'],people:['po','su'],
   why:'家裡的人和鄰居還在城裡。去接他們出來。',ally:'崔光遠',enemy:'孫孝哲',
   pages:[
+    {art:'story/city',head:'世界上最大的城',text:'那時候的長安，大約住了一百萬人，是全世界最大的城。又直又寬的大街，把城切成一百多個坊，每個坊都有牆。\n天黑的時候街上打鼓，坊門一關，誰都不能再上街，這叫宵禁。西市裡賣香料的、賣馬的、烤胡餅的，從哪裡來的人都有。'},
     {art:'story/flee',head:'皇帝先跑了',text:'潼關一丟，皇帝天沒亮就逃出長安。他沒有告訴大家。\n早上宮門一開，裡面的人亂跑出來。誰也不知道皇帝去哪了。'},
     {art:'story/search',head:'抓人',text:'十天後，燕軍進城。他們一家一家翻，東西全部拿走，還拿著名單抓人。'},
     {art:'story/hide',head:'燕飛紅，商隊的護衛',text:'她在長安長大，爸爸是從西域來的商人。她最會烤胡餅。\n打仗了，有人看到她的臉，就說她是敵人那邊的。\n她沒有走。她把鄰居的小孩藏在自己的店裡。'},
@@ -92,6 +93,7 @@ export const battles=[
 { id:'yongqiu',title:'雍丘',sub:'草人借箭',year:756,date:'秋天',act:'一、家沒了',xy:[668,262],place:'siege',tier:.95,heroes:all,people:['kid'],
   why:'往東找阿七，路被燕軍圍城擋住。先幫城裡的人。',ally:'張巡',enemy:'令狐潮',
   pages:[
+    {art:'story/canal',head:'運河邊的小城',text:'安祿山打下洛陽，接著想往東南走。那邊是江淮，唐朝很大一部分的米和錢，都從那裡沿著運河往北送。\n雍丘就在運河旁邊。這一段要是丟了，南邊的糧食就送不過來。'},
     {art:'story/siege',head:'一千對四萬',text:'雍丘是一座小城。守城的是張巡，城裡只有一千多個兵。\n外面，是令狐潮的四萬人。令狐潮本來是這裡的縣令。燕軍一來，他就投降了。'},
     {art:'story/healer',head:'蘇青蘿，醫生的女兒',text:'她從東邊的睢陽來，替爸爸送藥給傷兵。城被圍了，她出不去。\n她在城牆上替人包傷口，旁邊放著一把弓。她爸說：上山採藥的人，要會射狼。'},
     {art:'story/empty',head:'第四十天',text:'圍了四十天，城裡的箭，全部射完了。\n張巡拿著空空的箭袋，看了很久。然後，他笑了。'}],
@@ -126,6 +128,7 @@ export const battles=[
 { id:'baisha',title:'白沙渦',sub:'不要出聲',year:756,date:'秋天',act:'一、家沒了',xy:[612,300],place:'shoal',tier:1,heroes:all,people:['dreamer'],
   why:'七千個敵人睡在水邊。趁他們睡著，去打。',ally:'張巡、雷萬春',enemy:'燕軍七千人',
   pages:[
+    {art:'story/sortie',head:'晚上出城的人',text:'張巡在雍丘守了好幾個月。他的兵少，可是他不肯只躲在牆後面。好幾次，他趁晚上打開城門，帶人出去打，打完就回城。\n白沙渦在雍丘附近。這一次，他要走得更遠。'},
     {art:'story/bend',head:'他們又來了',text:'令狐潮跑了沒多久，七千個敵人在白沙渦紮營。\n張巡說：「明天他們就到城下。我們今天晚上去找他們。」'},
     {art:'story/bell',head:'一個字都不要說',text:'這次不能打鼓，也不能喊。哨兵手上有燈，燈照到你，整個營就醒了。\n飛紅把鈴鐺從手腕上拿下來，放進口袋。'}],
   after:[
@@ -154,26 +157,32 @@ export const battles=[
 { id:'liangzhou',title:'涼州',sub:'七座小城',year:757,date:'正月',act:'二、撐下去',xy:[246,169],place:'liangzhou',tier:1,heroes:all,
   why:'飛紅的爸爸被困在涼州。去救他。',ally:'崔稱',enemy:'蓋庭倫',
   pages:[
-    {art:'hong',head:'一封信',text:'飛紅收到商隊帶來的信。涼州的兵馬使蓋庭倫和商人安門物聯手造反，殺了節度使。\n她爸爸不肯跟他們一起，被關了起來。'},
+    {art:'story/hexi',head:'河西走廊盡頭的城',text:'從長安往西走一個多月，沙漠中間有一條長長的綠地，叫河西走廊。涼州就在這條路上。駱駝商隊從西域來，在這裡卸貨、換馬、過冬，很多人乾脆住下來，一住就是好幾代。\n河西最好的兵，早就調去潼關跟哥舒翰打仗了。757 年正月，兵馬使蓋庭倫和胡商安門物聯手，殺了節度使周泌，聚了六萬人。'},
+    {art:'hong',head:'一封信',text:'飛紅收到商隊帶來的信。爸爸不肯跟安門物一起反，被關了起來。'},
     {art:'hong',head:'「我一個人去就好。」',text:'行川已經在綁馬鞍了。照月說：「你幫我顧過家裡的小孩。」\n青蘿把藥箱背起來：「我爸說，先救近的，再救遠的。涼州最近。」\n其實一點也不近。'},
     {art:'hong',head:'大城裡面有七座小城',text:'敵人占了五座。官軍只剩兩座，崔稱在守。前面兩座已經搶回來，還有三座。'}],
   after:[
     {art:'hong',head:'爸爸說的話',text:'「你在長安長大，會說三種話，拿兩把刀。誰說你只能是一邊的人？」\n飛紅笑了，又哭了。'},
     {art:'hong',head:'太原來的信',text:'商隊還帶來一個名字：俘虜名單上，有一個叫沈七的。他被押著，在太原城外挖土。'}],
-  fact:'真的：757 年正月，蓋庭倫和安門物等人占了涼州七座小城裡的五座，崔稱用剩下兩座的兵打了十七天平定。編的：飛紅的爸爸、守城等崔稱那一段。',
+  fact:'真的：757 年正月，河西兵馬使蓋庭倫和武威的九姓商胡安門物等人殺了節度使周泌，聚眾六萬，占了七座小城裡的五座；崔稱用剩下兩座的兵打了十七天平定。河西的兵先前被調去潼關。編的：飛紅的爸爸、康老、勸商隊護衛放下刀、守城等崔稱那一段、兩人被玩家打倒。',
   field:{w:34,n:-64,s:60},lanes:[-20,0,20],start:{x:0,z:40},tide:{yan:.42,tang:.32},
   camps:[{id:'east',name:'東小城',x:20,z:2,lane:2,guards:26,r:8},{id:'west',name:'西小城',x:-20,z:-12,lane:0,guards:28,r:8},{id:'north',name:'北小城',x:4,z:-40,lane:1,guards:32,r:8}],
   setup(m){m.cheng=m.lead('cheng',6,42,{hp:800,style:'short',home:{x:4,z:28}})},
+  people:['kang','baba'],
   parts:[
-    {id:'gate',goal:'衝進大城',kills:45,front:16,
+    {id:'gate',scene:'caravan',goal:'衝進大城',kills:45,front:16,
       enter(m){m.say('cheng','我是崔稱。打了十幾天，就等你們了！',1);m.say('hong','爸，我回來了。',6)}},
+    parley('talk','勸商隊的護衛放下刀',[[-9,16,9],[9,8,9],[-8,-4,10],[8,-16,11]],{at:{x:0,z:22},front:-24,
+      first:['hong','我用他們的話跟他們說。你們幫我擋住後面的人！'],
+      lines:[['kang','……飛紅？燕家的飛紅？把刀放下！'],['luo','又一隊放下刀了！'],['cheng','打了十幾天，沒想過可以用說的。'],['hong','回家吧。你們的駱駝還在等。']],
+      angry:['hong','不要！他們本來不想打的！']}),
     waves('street','街上的叛兵圍過來，打退四波',[['cheng','他們有六萬人，慢慢打，不要急！'],['hong','兩邊巷子都有人！'],['chuan','站到我旁邊，一刀一排。']],
-      {at:{x:0,z:28},front:14,n:[24,32,42],from:['ahead','sides','around']}),
+      {at:{x:0,z:28},front:14,n:[24,32,42],from:['ahead','sides','around'],scene:'bell'}),
     {id:'camps',goal:'搶回三座小城',camps:true,at:{x:0,z:24},front:12,
       onCamp(m,b,n){if(b.id==='north')m.say('hong','爸！你在不在裡面？',.5);if(n===2)m.say('cheng','剩最後一座了！',.5)}},
-    hold('seventeen','守住搶回來的城，等崔稱',[4,-34],55,{at:{x:4,z:-30},front:-44,help:'崔稱就到了',first:['cheng','我去叫另外兩座城的人。你們撐住！'],late:['hong','爸，你躲好，別出來！'],relief:['cheng','兩座城的人都來了！開門！'],foot:true,tide:{from:'ahead',tang:.2}}),
+    hold('seventeen','守住搶回來的城，等崔稱',[4,-34],55,{scene:'father',at:{x:4,z:-30},front:-44,help:'崔稱就到了',first:['cheng','我去叫另外兩座城的人。你們撐住！'],late:['hong','爸，你躲好，別出來！'],relief:['cheng','兩座城的人都來了！開門！'],foot:true,tide:{from:'ahead',tang:.2}}),
     rush('cheng','他們全部出城了！就在這裡打完！',{at:{x:0,z:0},front:-16}),
-    {id:'lords',goal:'打敗安門物、蓋庭倫',at:{x:0,z:-14},front:-30,tide:{yan:.44,tang:.34},
+    {id:'lords',scene:'side',goal:'打敗安門物、蓋庭倫',at:{x:0,z:-14},front:-30,tide:{yan:.44,tang:.34},
       detail:m=>{const a=m.s.foes.filter(o=>o.alive);return a.length===2?'先打倒安門物':'最後一個：'+(a[0]?.name||'')},
       enter(m){m.foe('menwu',-8,max(-60,m.h.z-22),{hp:1700,style:'twin',line:'燕飛紅！你爸爸是我的老朋友，你也過來吧！',onFall(){m.gai.cage&&m.wake()}});
         m.say('hong','朋友不會把朋友關起來。',4.5);

@@ -173,3 +173,62 @@ export const beacons=(id,goal,spots,{drums=[],first,lines=[],done,enter,exit,...
 // 夜襲: they are all asleep. For the first few steps.
 export const asleep=(id,goal,camps,{first,late,kills=34,enter,...more}={})=>({id,goal,kills,tide:{yan:.34,tang:.26,chase:.5},rest:2,
   enter(m){const {w}=m;gone(m,.4);if(first)m.say(...first,.4);for(const [x,z] of camps)for(const u of m.squad(YAN,round(17*m.size),x,z,{spread:7,mix:['spear','guard','blade','archer'],goal:{x,z}})){u.asleep=4.5;u.yaw=w.r(6)}if(late)m.say(...late,7);m.s.tide=6;enter?.(m)},...more});
+
+// 勸降: men who were told to pick up a knife and have not made up their minds. Stand among them without
+// swinging and she talks them round; they turn and fight beside her. Strike one and the whole group fights.
+// Rebels keep coming to break it up, so the fighting has to be done away from them.
+export const parley=(id,goal,groups,{talk=4.5,first,lines=[],angry,done,mix=['guard','spear','blade'],rebels=['spear','blade','spear','archer'],enter,exit,...more}={})=>({id,goal,talk:true,tide:{yan:.10,tang:.10,chase:.4,quiet:true},rest:2.4,
+  enter(m){const {w,h}=m;m.out=5;m.won=0;m.lost=0;m.talking=null;if(first)m.say(...first,.4);
+    m.hint('走到他們中間，不要出手，就會開始勸。砍到他們，整隊都會打你','站進去，不要出手');
+    m.groups=groups.map(([x,z,n])=>{[x,z]=w.clear(x,z);const g={x,z,n:0,hits:0,state:'wait'};
+      g.flag=m.target('mark',x,z,{r:.3,hp:1,safe:true});
+      const hurt=(u,by)=>{if(!by?.hero||g.state!=='wait')return;if(w.time-(g.hit||-9)<1.2)return;g.hit=w.time;g.n=max(0,g.n-1.5);if(++g.hits<3){w.emit('hint',{text:'別打他們！再打，他們就會動手',touch:'別打他們！'});u.flash=1;return}g.state='angry';m.lost++;g.flag.gone=g.flag.broken=true;
+        for(const v of g.men){v.wary=null;v.chase=true}w.emit('horn',{foe:true});if(angry)m.say(...angry)};
+      g.men=m.squad(YAN,max(5,round(n*m.size)),x,z,{spread:2.6,mix,goal:{x,z}});
+      for(const u of g.men){u.wary={hurt};u.chase=false}
+      return g});enter?.(m)},
+  step(m,dt){const {w,h}=m,busy=h.state==='attack'||h.state==='special'||h.state==='dodge'||h.state==='air';
+    m.talking=null;
+    for(const g of m.groups){if(g.state!=='wait')continue;
+      const near=hypot(h.x-g.x,h.z-g.z)<5.6;
+      if(near&&!busy){g.n+=dt;m.talking=g}else g.n=max(0,g.n-dt*.35);
+      if(g.n>=talk){g.state='won';m.won++;g.flag.gone=g.flag.broken=true;
+        for(const u of g.men)if(u.alive){u.wary=null;u.side=TANG;u.chase=false;u.hunting=false;u.target=null;u.claimed=false}
+        w.emit('rally',{text:'他們放下刀，站到你這邊了'});w.morale=min(100,w.morale+10);h.gauge=min(100,h.gauge+35);
+        const L=lines[m.won-1];if(L)m.say(...L)}}
+    // Rebels who will not have it: a few at a time, from ahead.
+    const open=m.groups.filter(g=>g.state==='wait');
+    if(open.length&&(m.out-=dt)<0){m.out=m.hard?7:9;const g=m.near(open),F=w.field;let dx=h.x-g.x,dz=h.z-g.z;const d=hypot(dx,dz)||1;dx/=d;dz/=d;
+      // From beyond her, away from the men she is talking to.
+      m.squad(YAN,round(6*m.size),max(-F.w+2,min(F.w-2,h.x+dx*15+w.r(-4,4))),max(F.n+3,min(F.s-3,h.z+dz*15+w.r(-4,4))),{spread:3,mix:rebels,chase:true})}
+    // The bot: go and talk when nobody is in the way; otherwise clear the way first.
+    let foe=0;for(const u of w.units)if(u.alive&&u.side===YAN&&!u.wary&&hypot(u.x-h.x,u.z-h.z)<8){foe=1;break}
+    const g=m.near(open);m.s.tip=g&&!foe?{x:g.x,z:g.z,r:2.2}:null;m.s.mark=g&&foe?null:g||null;
+    // With a fight coming and the men close, the bot first walks a few steps away from them.
+    if(g&&foe){const dx=h.x-g.x,dz=h.z-g.z,d=hypot(dx,dz)||1;if(d<9)m.s.tip={x:g.x+dx/d*12,z:g.z+dz/d*12,r:1.5}}},
+  detail:m=>{const g=m.talking;return g?`勸說中…… ${floor(100*g.n/talk)}%`:`勸過來 ${m.won} 隊・還有 ${m.groups.filter(g=>g.state==='wait').length} 隊在猶豫`},
+  bar:m=>m.groups.filter(g=>g.state!=='wait').length/m.groups.length,
+  need:m=>m.groups.every(g=>g.state!=='wait')&&!living(m.groups.flatMap(g=>g.state==='angry'?g.men:[])).length,
+  exit(m){for(const g of m.groups)g.flag.gone=g.flag.broken=true;if(!m.lost){m.h.gauge=100;m.cheer('全部勸過來了！大招全滿')}if(done)m.say(...done);exit?.(m)},...more});
+
+// 地道: men come under the wall at night to shout. She waits down in a tunnel mouth where nobody can see her
+// and pulls whoever walks past down into the ground. Between the holes she is out in the open.
+export const pull=(id,goal,holes,posts,{first,quiet,lines=[],mix=['spear','blade','guard'],enter,exit,...more}={})=>({id,goal,sneak:true,tide:calm,rest:2.4,
+  enter(m){const {w,h}=m;gone(m);w.hush=true;m.loud=false;m.heard=0;m.men=[];m.told=0;h.mounted=false;if(first)m.say(...first,.5);
+    m.hint('站進紅旗的洞口，誰都看不到你。等他們走到旁邊再出手','站進洞口，等他們走過來');
+    m.holes=holes.map(([x,z])=>m.target('mark',...w.clear(x,z),{r:.3,hp:1,safe:true}));
+    m.posts=posts.map(P=>{const path=P.map(([x,z,yaw])=>({x,z,yaw}));return w.spawn(YAN,'blade',path[0].x,path[0].z,{watch:{path,i:0,see:0,rest:0,look:path[0].yaw||0},hp:1,max:1,captain:false})});
+    m.alive=m.posts.length;
+    m.s.alarm=u=>{if(m.loud)return;m.loud=true;m.heard++;m.since=0;h.hidden=false;w.hush=false;w.emit('horn',{foe:true});w.emit('surge',{text:'被看到了'});m.men=m.wave(11,'around',{mix})};enter?.(m)},
+  step(m,dt){const {w,h}=m,left=living(m.posts);
+    const hole=m.holes.find(g=>hypot(h.x-g.x,h.z-g.z)<2.2);h.hidden=!m.loud&&!!hole;
+    // Whoever falls while she is down a hole goes into the ground.
+    if(left.length<m.alive){for(const u of m.posts)if(!u.alive&&!u.sunk){u.sunk=true;w.emit('quake',{x:u.x,z:u.z,r:2.4});w.emit('rift',{x:u.x,z:u.z,i:0})}
+      m.alive=left.length;const L=lines[m.told];if(L&&m.posts.length-left.length>=(m.told+1)*m.posts.length/(lines.length+1)){m.told++;m.say(...L)}}
+    if(m.loud&&(m.since+=dt)>2&&(living(m.men).length<=2||m.since>40)){m.loud=false;w.hush=true;for(const u of m.men)if(u.alive)u.leave=w.time;w.emit('rally',{text:'又安靜了'})}
+    // The bot: wait in the hole closest to someone, strike when he is next to it.
+    const u=m.near(left);let best=null,bd=1e9;if(u)for(const g of m.holes){const d=hypot(g.x-u.x,g.z-u.z);if(d<bd){bd=d;best=g}}
+    const close=u&&hypot(u.x-h.x,u.z-h.z)<3.3;m.s.tip=!m.loud&&best&&!close?{x:best.x,z:best.z,r:.9}:null;m.s.mark=m.loud||close?u:null},
+  detail:m=>{const n=living(m.posts).length;return m.loud?'被看到了！先打倒圍過來的人':m.h.hidden?`躲在洞裡・還有 ${n} 個在城下罵`:`還有 ${n} 個・快回洞口`},
+  bar:m=>1-living(m.posts).length/posts.length,need:m=>!m.loud&&!living(m.posts).length,
+  exit(m){m.w.hush=false;m.h.hidden=false;m.s.alarm=null;if(!m.heard){m.h.gauge=100;m.cheer('一個都沒看到你！大招全滿');if(quiet)m.say(...quiet)}exit?.(m)},...more});

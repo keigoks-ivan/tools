@@ -43,6 +43,8 @@ export const cast={
   malin:{name:'馬璘',title:'鎮西節度使',side:'tang',weaponName:'陌刀',tint:0xffc070,pitch:'一刀一片，大招騎兵衝',look:{hat:'wings',weapon:'modao',robe:0x7d1a18,cape:0x8f1f1a,sash:0xd9a441,steel:0xa3a9b2,scales:0x8c6f46,beard:'full',skin:0xa8714e,crest:0xb3261b}},
   yao:{name:'藥葛羅',title:'回紇大帥',side:'tang',style:'bow',look:{hat:'wings',weapon:'bow',robe:0x2d6a5c,cape:0x2a5a50,sash:0xd9a441,steel:0xa08a58,scales:0x6f624a,fur:0xcfc1a4,beard:'full',skin:0xa8714e,crest:0xf0ead9,lining:0x1a2c28}},
   // 長安的人
+  kang:{name:'康老',title:'商隊的老護衛',side:'yan',like:'yspear',look:{hat:'plain',weapon:'sabre',robe:0x6a4a2a,cape:0,sash:0x8a5a2a,steel:0x7a6a55,beard:'full',crest:0x3a2a20}},
+  baba:{name:'燕老爹',title:'飛紅的爸爸，西域來的商人',side:'tang',like:'folkm',look:{hat:'plain',robe:0x5a3a2a,cape:0,sash:0xb98a36,steel:0x6a5a48,beard:'full',crest:0x3a2a20}},
   po:{name:'王婆婆',title:'隔壁的鄰居',side:'tang',like:'folkw',look:{grey:1.42,hat:'plain',robe:0x6a5038,cape:0,sash:0x4a3a2c,steel:0x6a5a48,beard:'none',crest:0x4a3a2c}},
   kid:{name:'燕軍小兵',title:'十五歲，被抓來當兵',side:'yan',like:'yspear',look:{hat:'plain',weapon:'shuo',robe:0x2a3040,cape:0,sash:0x3a3a48,steel:0x5a5560,beard:'none',crest:0x2a3040}},
   dreamer:{name:'被抓來的兵',title:'種田的，被逼著當兵',side:'yan',like:'yspear',look:{hat:'plain',weapon:'shuo',robe:0x3a3a40,cape:0,sash:0x4a4438,steel:0x5a5560,beard:'short',crest:0x2a3040}},

@@ -91,7 +91,7 @@ export class War{
   }
   foeOf(u,range){
     let best=null,bd=range*range;
-    this.near(u.x,u.z,range,v=>{if(v.side===u.side||v.k.herd)return;const d=(v.x-u.x)**2+(v.z-u.z)**2;if(d<bd){bd=d;best=v}});
+    this.near(u.x,u.z,range,v=>{if(v.side===u.side||v.k.herd||v.wary||u.wary)return;const d=(v.x-u.x)**2+(v.z-u.z)**2;if(d<bd){bd=d;best=v}});
     for(const o of this.officers)if(o.alive&&!o.gone&&o.side!==u.side){const d=(o.x-u.x)**2+(o.z-u.z)**2;if(d<bd){bd=d;best=o}}
     return best;
   }
@@ -490,6 +490,8 @@ export class War{
     if(!u.alive)return false;
     if(u.k.herd)return false;
     if(u.march)this.spring(by);
+    // The undecided are not hurt by a stray blow; strike them three times and they fight.
+    if(u.wary){u.wary.hurt?.(u,by);if(u.wary)return false}
     u.hp-=dmg;u.flash=1;u.chase=by?.hero||u.chase;u.claimed=false;u.stun=0;
     const dead=u.hp<=0;
     if(dead){up=max(up,3.6*this.r(.8,1.5));kx*=1.35;kz*=1.35}
@@ -508,7 +510,8 @@ export class War{
   // Somebody is keeping watch. He sees what is in front of him, not what is behind a tent.
   sentry(u,dt){
     const h=this.hero,W=u.watch,dx=h.x-u.x,dz=h.z-u.z,d=hypot(dx,dz)||.01,far=h.mounted?13:9.5,off=abs(turn(atan2(dx,dz)-u.yaw));
-    let sees=d<far&&off<.62||d<1.7;
+    // Down in a tunnel mouth she cannot be seen at all.
+    let sees=!h.hidden&&(d<far&&off<.62||d<1.7);
     if(sees)for(const s of this.solids){const f=((s.x-u.x)*dx+(s.z-u.z)*dz)/d;if(f>0&&f<d&&abs((s.x-u.x)*dz-(s.z-u.z)*dx)/d<s.r){sees=false;break}}
     W.see=sees?min(1,W.see+dt*(d<4?2.2:1.25)):max(0,W.see-dt*.6);
     if(W.see>=1){u.watch=null;u.chase=true;u.cd=1;this.emit('alarm',{x:u.x,z:u.z});this.script?.alarm?.(u);return}
@@ -701,6 +704,10 @@ export class War{
       if(u.stun>this.time){u.state='stand';continue}
       if(u.watch){this.sentry(u,dt);continue}
       if(u.march){this.trudge(u,dt);continue}
+      // 勸降: men who have not made up their minds. They stand and watch her.
+      if(u.wary){const dx=u.x-h.x,dz=u.z-h.z,d=hypot(dx,dz)||1;u.yaw=atan2(-dx,-dz);
+        // When she fights close by they step back out of the way, still watching her.
+        if(d<6&&(h.state==='attack'||h.state==='special')){u.state='run';u.x+=dx/d*3.2*dt;u.z+=dz/d*3.2*dt}else u.state='stand';continue}
       if(u.leave&&this.time>u.leave){u.state='run';u.yaw=u.side?PI:0;u.z+=(u.side?-1:1)*5*dt;u.fade-=dt*.8;if(u.fade<=0)u.done=true;continue}
       if(u.asleep){if(hypot(u.x-h.x,u.z-h.z)<u.asleep||u.chase){for(const v of this.units)if(v.asleep&&hypot(v.x-u.x,v.z-u.z)<5){v.asleep=0;if(v.state==='stand'){v.state='rise';v.t=0}}}else{u.state='stand';continue}}
       if(u.k.meek){this.walker(u,dt);continue}

@@ -256,5 +256,52 @@ export const scenes={
     {line:['lei','北邊還有一隊！是曳落河！',3],sound(d){d.audio.play('horn',{gain:.7,rate:.8});d.audio.play('drum',{gain:.6,delay:.4})},enter(d){d.clear();d.off('dreamer');d.face('lei',PI,true);d.men(24,{x:0,z:-52,cols:6,dx:2,dz:2.2,side:1,kind:['rider','spear','rider','guard'],state:'run',v:[0,3.4],yaw:0,gait:4.4})},cam:[[4.6,1.3,2.4,0,2,-40,40],[4,1.4,1.6,0,2,-40,38]]},
     {time:3,out:true,enter(d){d.off('xun','lei');for(const [w,x] of [['chuan',-1.2],['yue',1.2]]){d.put(w,x,-4,PI,{armed:true});d.walk(w,x,-16,4.6)}},sound(d){d.audio.play('taiko',{gain:.9});d.audio.play('charge',{gain:.6,delay:.4})},
       cam:[[0,.9,2,0,1.8,-24,44],[0,1,1,0,1.8,-24,40]]}
+  ]},
+  // 涼州. 飛紅's town, her father's people on the other side.
+  caravan:{music:'map',shots:[
+    {line:['hong','城牆上那面旗，是安家的。',2],wait:.6,fade:true,glide:5,
+      enter(d){d.put('hong',0,44,PI);d.put('yue',-1.8,45.4,PI);d.put('chuan',1.9,45.6,PI);d.put('luo',-.6,47,PI);d.put('cheng',3.4,42.4,-PI*.7);d.look('hong',{x:0,y:6,z:10})},
+      cam:[[-4.4,1.4,50.5,0,3,30,44],[-3.6,1.5,49.4,0,3.2,30,40]]},
+    {line:['cheng','安門物。他說胡人要幫胡人。城裡一半的商隊護衛，都跟了他。',0],enter(d){d.look('cheng','hong')},cam:d=>d.over('hong','cheng')},
+    {line:['luo','一半？那我們要打半座城？',2],enter(d){d.look('luo','cheng')},cam:d=>d.near('luo',.4)},
+    {line:['hong','不用。那些護衛，很多是跟我一起走過沙漠的人。',0],enter(d){d.face('hong','cheng');d.look('hong','cheng')},cam:d=>d.near('hong',-.42)},
+    {line:['hong','他們不想造反。是主人叫他們拿刀。',2],cam:d=>d.near('hong',-.4,1.5,1.5,32,{push:.14})},
+    {line:['cheng','你要去跟他們說話？他們手上有刀。',2],cam:d=>d.over('hong','cheng',{dist:1.6})},
+    {line:['hong','我手上也有。但我不會先拔。',1],enter(d){d.pose('hong','fist')},cam:d=>d.near('hong',.45)},
+    {line:['yue','去吧。後面來的人，我們擋。',1],out:true,enter(d){d.pose('hong','stand');for(const w of ['yue','chuan','luo','hong'])d.at(w).armed=true;d.face('hong',PI);d.walk('hong',0,34,3.4);d.after(.4,()=>{d.walk('yue',-2,34.6,3.4);d.walk('chuan',2,34.6,3.4);d.walk('luo',-.6,35.6,3.4)})},
+      cam:[[0,1.3,50,0,1.6,32,40],[0,1.4,49,0,1.6,30,40]]}
+  ]},
+  bell:{music:'night',shots:[
+    {line:['kang','你小時候，我抱過你。你哭著要騎駱駝。',1],wait:.6,fade:true,
+      enter(d){d.put('hong',0,20,PI);d.put('kang',0,17.6,0);d.face('hong','kang',true);d.put('luo',-2.6,21.8,PI*.85);d.put('yue',2.8,22.2,-PI*.85);d.marks.men=d.men(10,{x:-.6,z:12.6,cols:5,dx:1.4,dz:1.5,side:0,kind:['guard','spear','blade'],yaw:PI,jitter:.4})},
+      cam:d=>d.pair('kang','hong',1,3.2,1.5,38)},
+    {line:['hong','康叔。你還記得我。',1],cam:d=>d.near('hong',.42)},
+    {line:['kang','你手上那個鈴，是你爸爸駱駝脖子上的。',0],cam:d=>d.near('kang',-.4)},
+    {line:['hong','他給我的那天說：走到哪裡，響到哪裡，就不會走丟。',4],rest:.8,art:'story/camel',sound(d){d.audio.play('bell',{gain:.5})}},
+    {line:['kang','安門物要你爸爸一起反。你爸爸說，他女兒在長安，長安是他的家。',2],cam:d=>d.over('hong','kang')},
+    {line:['kang','他們把他關在北邊的小城。',2],cam:d=>d.near('kang',-.42,1.5)},
+    {line:['hong','我們走。',3],out:true,enter(d){d.at('hong').armed=true;d.walk('hong',0,6,4.4);d.after(.5,()=>{d.walk('yue',2,7,4.4);d.walk('luo',-2,7,4.4)})},cam:[[2.6,1.5,24,0,1.4,12,40],[2.2,1.6,25,0,1.4,8,42]]}
+  ]},
+  father:{music:'night',shots:[
+    {line:['baba','……飛紅？你怎麼來了？長安那麼遠。',2],wait:.6,fade:true,
+      enter(d){d.put('baba',4,-36.4,0);d.pose('baba','hurt');d.put('hong',4,-30.6,PI);d.walk('hong',4,-34.4,2.4);d.put('yue',1.4,-29.6,PI);d.put('chuan',6.6,-29.4,PI);d.put('cheng',8.4,-31.4,-PI*.7)},
+      cam:[[.2,1.45,-30.2,4,1.1,-36,40],[.6,1.45,-30.8,4,1.1,-36,38]]},
+    {line:['hong','你說過，走到哪裡，響到哪裡。',1],enter(d){d.put('hong',4,-34.4,PI);d.look('hong','baba')},sound(d){d.audio.play('bell',{gain:.5})},cam:d=>d.near('hong',.42)},
+    {line:['baba','安門物說，我背叛自己人。',2],enter(d){d.pose('baba','stand');d.look('baba','hong')},cam:d=>d.near('baba',-.4)},
+    {line:['hong','那你怎麼說？',2],cam:d=>d.over('baba','hong')},
+    {line:['baba','我說，我在這裡住了三十年。賣麵的、打鐵的、教書的，都是我自己人。',1],cam:d=>d.near('baba',-.42,1.5,1.5,32,{push:.14})},
+    {line:['cheng','他們又來了！北門！',3],sound(d){d.audio.play('horn',{gain:.7,rate:.8})},enter(d){d.look('cheng',{x:4,y:2,z:-60});d.men(20,{x:4,z:-58,cols:6,dx:2,dz:2.2,side:1,kind:['spear','guard','blade'],state:'run',v:[0,2.6],yaw:0,gait:3.6})},
+      cam:[[9,1.3,-29,4,2,-50,40],[8.6,1.4,-29.6,4,2,-50,38]]},
+    {line:['hong','爸，你躲好。這次換我擋在前面。',3],out:true,enter(d){for(const w of ['yue','chuan','hong'])d.at(w).armed=true;d.walk('baba',3,-26,2);d.walk('hong',4,-42,4.4)},cam:[[.2,1.4,-27.6,4,1.4,-44,40],[.6,1.5,-28.2,4,1.4,-46,42]]}
+  ]},
+  side:{music:'map',shots:[
+    {line:['menwu','燕飛紅。你看看你的臉。你是我們這邊的人。',0],wait:.6,fade:true,
+      enter(d){d.put('menwu',-2.6,-27,0);d.put('gai',3,-28,0);d.put('hong',0,-17,PI);d.put('yue',-2.4,-15.6,PI);d.put('chuan',2.6,-15.4,PI);d.put('luo',-.4,-14,PI);d.marks.men=d.men(30,{x:0,z:-34,cols:10,dx:1.5,dz:1.6,side:1,kind:['spear','guard','blade'],yaw:0,jitter:.4})},
+      cam:[[1.6,1.6,-13.6,-1.2,1.5,-27,38],[1.3,1.6,-14.2,-1.2,1.5,-27,36]]},
+    {line:['hong','我的臉，是我爸爸給的。我會說三種話，是長安給的。',0],enter(d){d.look('hong','menwu')},cam:d=>d.near('hong',-.42)},
+    {line:['menwu','那你到底站哪一邊？',3],cam:[[-.6,1.5,-18.6,-2.6,1.6,-27,34],[-.5,1.5,-19.4,-2.6,1.6,-27,32]]},
+    {line:['hong','我站在我家門口這一邊。',3],enter(d){d.pose('hong','fist')},cam:d=>d.near('hong',.4,1.5,1.5,32,{push:.16})},
+    {line:['luo','說得好！',1],out:true,enter(d){d.pose('hong','stand');for(const w of ['yue','chuan','luo','hong'])d.at(w).armed=true},cam:[[0,1.2,-10,0,1.8,-26,44],[0,1.3,-11,0,1.8,-26,42]]}
   ]}
+
 };
