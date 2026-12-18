@@ -1,7 +1,7 @@
 import { TANG, YAN, kinds } from './war.js';
 
 // The kinds of part a battle is put together from. battles.js says who, where and why.
-const {sin,cos,PI,hypot,min,max,abs,round,floor}=Math;
+const {sin,cos,PI,hypot,min,max,abs,round,floor,ceil}=Math;
 export const all=['yue','chuan','hong','luo'];
 export const calm={off:true};
 
@@ -236,3 +236,130 @@ export const pull=(id,goal,holes,posts,{first,quiet,lines=[],taunts=[],mix=['spe
   detail:m=>{const n=living(m.posts).length+m.queue.length;return m.loud?'被看到了！先打倒圍過來的人':m.h.hidden?`躲在洞裡・還有 ${n} 個在城下罵`:`還有 ${n} 個・快回洞口`},
   bar:m=>1-(living(m.posts).length+m.queue.length)/posts.length,need:m=>!m.loud&&!m.queue.length&&!living(m.posts).length,
   exit(m){m.w.hush=false;m.h.hidden=false;m.s.alarm=null;if(!m.heard){m.h.gauge=100;m.cheer('一個都沒看到你！大招全滿');if(quiet)m.say(...quiet)}exit?.(m)},...more});
+
+// 帶隊衝營: a long line of men walks behind her, in her own footsteps, through the enemy camp at night.
+// She picks the road. They come at the sides of the line; if she stands still too long they close round it.
+// Enough of the line has to get in through the gate.
+export const column=(id,goal,gate,{n=30,need=10,first,lines=[],stall,mix=['spear','guard','blade','spear'],enter,exit,...more}={})=>({id,goal,tide:{yan:.12,tang:.06,chase:.4},rest:2.4,mark:{x:gate.x,z:gate.z,r:6},
+  enter(m){const {w,h}=m;m.trail=[{x:h.x,z:h.z}];m.out=4;m.still=0;m.told=0;m.in=0;m.need=need;
+    if(first)m.say(...first,.4);m.hint('他們踩著你走過的路跟上來。路你選。停太久，他們會被圍住','路你選，不要停太久');
+    m.men=m.squad(TANG,max(need+6,round(n*max(.7,m.size))),h.x,min(w.field.s-3,h.z+4),{spread:4,mix:['spear','guard','blade','spear']});
+    m.total=m.men.length;
+    m.men.forEach((u,i)=>{u.slot=i;u.chase=false;const at=()=>m.atGate>0?gate:m.trail[max(0,m.trail.length-1-floor(2+i*.55))],g={get x(){return at().x+((i%3)-1)*.9},get z(){const t=at();return t===gate?t.z+4:t.z}};u.goal=g});
+    enter?.(m)},
+  step(m,dt){const {w,h}=m,F=w.field,last=m.trail[m.trail.length-1];
+    if(hypot(h.x-last.x,h.z-last.z)>1){m.trail.push({x:h.x,z:h.z});m.still=0}else m.still+=dt;
+    m.atGate=hypot(h.x-gate.x,h.z-gate.z)<9?(m.atGate||0)+dt:0;m.tt=(m.tt||0)+dt;
+    const alive=living(m.men);
+    // Those who reach the gate are in.
+    for(const u of alive)if(!u.home&&hypot(u.x-gate.x,u.z-gate.z)<6.5){u.home=true;m.in++;u.leave=w.time+.3}
+    const out=alive.filter(u=>!u.home);
+    // Every few seconds a band comes out of the dark at the side of the line.
+    if(out.length&&(m.out-=dt)<0){m.out=m.hard?5:6.5;const u=w.pick(out),s=w.rand()<.5?-1:1;
+      m.squad(YAN,round(7*m.size),max(-F.w+2,min(F.w-2,u.x+s*16)),max(F.n+3,min(F.s-3,u.z+w.r(-5,5))),{spread:3,mix,goal:{get x(){return u.x},get z(){return u.z}},chase:true})}
+    // Stopped too long: they close round the line from both sides.
+    if(m.still>6&&out.length>4&&hypot(h.x-gate.x,h.z-gate.z)>8){m.still=0;const u=out[floor(out.length/2)];
+      for(const s of [-1,1])m.squad(YAN,round(8*m.size),max(-F.w+2,min(F.w-2,u.x+s*13)),u.z,{spread:3,mix,chase:true});if(stall)m.say(...stall)}
+    const done=m.total-alive.length+m.in;const L=lines[m.told];if(L&&hypot(h.x-gate.x,h.z-gate.z)<(1-(m.told+1)/(lines.length+1))*hypot(m.trail[0].x-gate.x,m.trail[0].z-gate.z)){m.told++;m.say(...L)}
+    // The bot: lead toward the gate, but turn back for whoever is in trouble at the side of the line.
+    let hurt=null;for(const u of out){let k=0;w.near(u.x,u.z,3.5,v=>{if(v.alive&&v.side===YAN)k++});if(k>1&&hypot(u.x-h.x,u.z-h.z)<16&&m.tt<110){hurt=u;break}}
+    m.s.tip=hurt?{x:hurt.x,z:hurt.z,r:2}:{x:gate.x,z:gate.z,r:3};m.s.mark=null},
+  detail:m=>{const a=living(m.men).filter(u=>!u.home).length;return `進城 ${m.in} 人，要 ${m.need} 人・還在路上 ${a} 人`},
+  bar:m=>m.in/m.need,need:m=>m.in>=m.need&&((m.atGate||0)>10||!living(m.men).some(u=>!u.home&&hypot(u.x-m.h.x,u.z-m.h.z)<30)),
+  fail:m=>living(m.men).filter(u=>!u.home).length+m.in<m.need&&'帶進城的人不夠。走快一點，有人被圍就回頭救。',
+  exit(m){m.s.tip=null;const lost=m.total-m.in;if(lost<m.total/3){m.h.gauge=100;m.cheer('帶回來的人比史書還多！大招全滿')}exit?.(m)},...more});
+
+// 陌刀牆: a wall of long blades, two deep, that only walks forward while she stands at the front of it.
+// Leave it and it gives ground. Push it all the way.
+export const wall=(id,goal,[z0,z1],{n=22,first,lines=[],left,mix=['spear','guard','spear','blade','spear'],enter,exit,...more}={})=>({id,goal,tide:{yan:.10,tang:.06,chase:.5},rest:2.4,
+  enter(m){const {w,h}=m;m.L={x:0,z:z0};m.done=()=>min(1,(z0-m.L.z)/(z0-z1));m.told=0;m.out=2;m.away=0;if(first)m.say(...first,.4);
+    m.hint('站在刀牆最前面，牆才會往前推。離開，牆就會往後退','站在刀牆前面');
+    const k=max(12,round(n*max(.7,m.size))),cols=ceil(k/2);
+    m.men=m.squad(TANG,k,0,z0+2,{spread:6,mix:['blade']});
+    m.men.forEach((u,i)=>{const c=i%cols,r=floor(i/cols);u.hp=u.max=u.max*2.4;u.chase=false;
+      u.goal={get x(){return m.L.x+(c-(cols-1)/2)*1.7},get z(){return m.L.z+3+r*1.5}}});
+    m.flag=m.target('mark',0,z1,{r:.3,hp:1,safe:true});enter?.(m)},
+  step(m,dt){const {w,h}=m,F=w.field,L=m.L,men=living(m.men);
+    const front=abs(h.x-L.x)<14&&h.z<L.z+1.5&&h.z>L.z-9;
+    if(front){L.z=max(z1,L.z-dt*(m.hard?.5:.58));m.away=0}else{m.away+=dt;if(m.away>2)L.z=min(z0,L.z+dt*.35);if(left&&m.away>5&&!m.warned){m.warned=true;m.say(...left)}}
+    if(front)m.warned=false;
+    // They come at the wall from ahead, all the time.
+    if((m.out-=dt)<0){m.out=m.hard?3.2:4;m.squad(YAN,round(8*m.size),max(-F.w+3,min(F.w-3,L.x+w.r(-12,12))),max(F.n+3,L.z-22),{spread:5,mix,chase:true})}
+    const done=m.done();while(m.told<lines.length&&done>=(m.told+1)/(lines.length+1)){m.say(...lines[m.told++])}
+    m.s.tip={x:L.x,z:L.z-3,r:2.5};m.s.mark=null},
+  detail:m=>`刀牆往前推了 ${floor(100*m.done())}%・刀手還有 ${living(m.men).length} 人`,
+  bar:m=>m.done(),need:m=>m.done()>=1,fail:m=>living(m.men).length<4&&'刀牆散了。站在牆前面，替他們擋住衝上來的人。',
+  exit(m){m.flag.gone=m.flag.broken=true;m.s.tip=null;for(const u of m.men)if(u.alive){u.goal=null;u.chase=true}if(living(m.men).length>=m.men.length*.75){m.h.gauge=100;m.cheer('刀牆幾乎沒少人！大招全滿')}exit?.(m)},...more});
+
+// 擋箭: the freed walk out down the street; archers at the sides loose at them. A red flag shows where a
+// volley will fall. Stand on it and the arrows hit her, not them (less if she holds the guard up).
+// Or go and cut the archers down first: no archers, no arrows.
+export const cover=(id,goal,{n=16,need=8,path,archers=[],first,lines=[],enter,exit,...more}={})=>({id,goal,tide:{yan:.06,tang:.08,chase:.3,quiet:true},rest:2.4,mark:{x:path[path.length-1].x,z:path[path.length-1].z,r:6},
+  enter(m){const {w,h}=m;m.shots=[];m.next=5;m.told=0;m.saved=0;m.gone=0;m.total=0;m.need=need;if(first)m.say(...first,.4);
+    m.hint('紅旗插下去的地方，馬上會有箭雨。站過去替他們擋（按住擋更好），或先去砍弓手','站到紅旗那裡替他們擋箭');
+    m.walkers=m.convoy(max(need+5,round(n*max(.8,m.size))),path[0].x,path[0].z,path.slice(1),need,{hp:80});m.total=m.walkers.length;
+    for(const u of m.walkers)u.pace=.55;
+    m.bows=archers.map(([x,z])=>{const [cx,cz]=w.clear(x,z);return m.squad(YAN,3,cx,cz,{spread:1.5,mix:['archer'],goal:{x:cx,z:cz}})}).flat();
+    for(const u of m.bows){u.hp=u.max=u.max*1.6}
+    enter?.(m)},
+  step(m,dt){const {w,h}=m,walk=m.walkers.filter(u=>u.alive&&!u.leave),bows=living(m.bows);
+    // A volley is called: a flag goes in where they will be in a moment.
+    if(walk.length&&bows.length&&(m.next-=dt)<0){m.next=(m.hard?2.4:3.1)+w.r(.8)*(1-bows.length/max(1,m.bows.length));
+      const u=w.pick(walk),g=u.path?.[u.leg||0]||u,dx=g.x-u.x,dz=g.z-u.z,d=hypot(dx,dz)||1,ahead=min(d,2.6),x=u.x+dx/d*ahead,z=u.z+dz/d*ahead,b=bows[floor(w.rand()*bows.length)];
+      m.shots.push({x,z,at:w.time+1.5,b,flag:m.target('mark',x,z,{r:.3,hp:1,safe:true})})}
+    for(const s of m.shots){if(s.done||w.time<s.at)continue;s.done=true;s.flag.gone=s.flag.broken=true;
+      if(s.b?.alive)w.emit('volley',{x:s.b.x,z:s.b.z,yaw:Math.atan2(s.x-s.b.x,s.z-s.b.z),n:9,reach:hypot(s.x-s.b.x,s.z-s.b.z),arc:.12});
+      if(hypot(h.x-s.x,h.z-s.z)<2.8){const up=h.state==='guard';if(!up)w.hurt(m.hard?10:7,s.b?.x??s.x,s.b?.z??s.z-5);else{h.blocks=(h.blocks||0)+1;h.gauge=min(100,h.gauge+6)}
+        w.emit('rally',{text:up?'全擋下來了':'替他們挨了這一陣'});continue}
+      for(const u of walk)if(hypot(u.x-s.x,u.z-s.z)<2.2)w.harm(u,m.hard?34:28,0,0,0,null)}
+    m.shots=m.shots.filter(s=>!s.done);
+    const L=lines[m.told];if(L&&m.saved>=(m.told+1)*m.need/(lines.length+1)){m.told++;m.say(...L)}
+    // The bot: stand on the next flag; with nothing called, go after an archer near the road.
+    const s=m.shots[0];m.s.tip=s?{x:s.x,z:s.z,r:1.2}:null;m.s.mark=s?null:m.near(bows)},
+  detail:m=>`走出去 ${m.saved} 人，要 ${m.need} 人・倒下 ${m.gone} 人・弓手還有 ${living(m.bows).length}`,
+  bar:m=>m.saved/m.need,need:m=>m.saved>=m.need&&!m.walkers.some(u=>u.alive&&!u.leave),fail:m=>m.tooFew()&&'倒下的人太多了。看到紅旗就站過去，或先砍掉弓手。',
+  exit(m){for(const s of m.shots)s.flag.gone=s.flag.broken=true;m.s.tip=null;if(!m.gone){m.h.gauge=100;m.cheer('一個都沒倒下！大招全滿')}exit?.(m)},...more});
+
+// 風沙找人: the storm has put out the day. Nobody can be seen, only heard. The words say how near and which
+// way; walk onto each one. Some are found alive and follow her; some are found too late.
+export const search=(id,goal,spots,{alive=1,who='folk',first,found=[],late=[],enter,exit,...more}={})=>({id,goal,tide:{yan:.16,tang:.06,chase:.3,quiet:true},rest:2.4,
+  enter(m){const {w,h}=m;m.lost=spots.map(([x,z],i)=>{const [cx,cz]=w.clear(x,z);return {x:cx,z:cz,i,live:i<alive,found:false}});m.got=0;m.call=0;
+    w.wind=w.wind||{x:0,z:0};w.emit('storm',{on:true});if(first)m.say(...first,.4);
+    m.hint('風沙裡看不見人，只聽得到喊聲。照著「近／遠、前／左／右／後」走過去','跟著喊聲找人');enter?.(m)},
+  step(m,dt){const {w,h}=m,t=w.time;w.wind.x=3*sin(t*.5)+1.2*sin(t*1.7);w.wind.z=1.2*sin(t*.31);
+    const open=m.lost.filter(p=>!p.found);
+    for(const p of open)if(hypot(h.x-p.x,h.z-p.z)<2.6){p.found=true;m.got++;const F=w.field;m.squad(YAN,round(8*m.size),max(-F.w+3,min(F.w-3,p.x+w.r(-12,12))),max(F.n+3,p.z-12),{spread:4,mix:['rider','spear','blade'],chase:true});
+      if(p.live){const u=w.spawn(TANG,who==='folk'?'folk':who,p.x,p.z,{state:'stand',hp:160,max:160});u.goal={get x(){return h.x},get z(){return h.z+4}};u.chase=false;m.kid=u;w.emit('rally',{text:'找到了！還活著'});w.emit('cheer')}
+      else{m.target('mark',p.x,p.z,{r:.3,hp:1,safe:true});w.emit('rally',{text:'找到了……來不及了'})}
+      const L=(p.live?found:late)[p.live?m.got-1:m.got-1-alive];if(L)m.say(...L)}
+    // Now and then a call comes through the wind.
+    if(open.length&&(m.call-=dt)<0){m.call=5;const p=m.near(open);if(p.live||m.got>=alive)w.emit('call',{x:p.x,z:p.z})}
+    const p=m.near(open);m.s.tip=p?{x:p.x,z:p.z,r:1.6}:null;m.s.mark=null},
+  detail:m=>{const open=m.lost.filter(p=>!p.found),p=m.near(open);if(!p)return `找到 ${m.got} 個`;
+    const d=m.dist(p),a=Math.atan2(p.x-m.h.x,p.z-m.h.z),way=((a-m.h.yaw)%(2*PI)+3*PI)%(2*PI)-PI;
+    const side=abs(way)<.6?'前面':abs(way)>2.5?'後面':way>0?'左邊':'右邊';
+    return `${d<8?'喊聲就在旁邊':d<22?'喊聲很近':d<45?'聽得到喊聲':'喊聲很遠'}・${d<8?'':'從'+side+'來'}・找到 ${m.got}／${m.lost.length}`},
+  bar:m=>m.got/m.lost.length,need:m=>m.got>=m.lost.length,
+  exit(m){m.s.tip=null;exit?.(m)},...more});
+
+// 打不動的牆: a shield wall that will not move. From the front every blow rings on the shields; ride round
+// its end and take it from the side or the back.
+export const shieldwall=(id,goal,{z0=-6,half=26,rows=2,need=.6,first,lines=[],enter,exit,...more}={})=>({id,goal,flank:true,tide:{yan:.08,tang:.10,chase:.3,quiet:true},rest:2.4,
+  enter(m){const {w,h}=m;m.told=0;if(first)m.say(...first,.4);
+    m.hint('正面打不動！騎馬繞到牆的旁邊或後面再打','正面打不動，繞到後面');
+    const cols=max(12,round(half*2/1.6*max(.75,m.size)));m.wall=[];
+    for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){const x=-half+c*(2*half/(cols-1)),z=z0-r*1.5;
+      const u=w.spawn(YAN,'guard',x,z,{state:'stand',goal:{x,z:z+3}});u.chase=false;u.hp=u.max=u.max*1.3;
+      u.shield=by=>by.z-u.z>.8&&abs(by.x-u.x)<(by.z-u.z)*1.25+1;m.wall.push(u)}
+    m.total=m.wall.length;enter?.(m)},
+  step(m){const {w,h}=m,left=living(m.wall),done=1-left.length/m.total;
+    while(m.told<lines.length&&done>=(m.told+1)*need/(lines.length+1))m.say(...lines[m.told++]);
+    // The bot: round the nearer end, then in from behind.
+    const side=m.side||(m.side=h.x<0?-1:1),u=m.near(left),back=left.length?min(...left.map(o=>o.z)):z0;
+    if(h.z<back-1.5)m.round=true;else if(h.z>back+1)m.round=false;
+    const close=u&&m.round&&hypot(u.x-h.x,u.z-h.z)<3.2;
+    m.s.tip=m.round?(close||!u?null:{x:u.x,z:min(u.z-2.4,back-1.8),r:1.2}):abs(h.x)<half+5?{x:side*(half+7),z:h.z,r:2}:{x:side*(half+7),z:back-6,r:2};
+    m.s.mark=close?u:null},
+  detail:m=>{const n=living(m.wall).length;return `盾牆還有 ${n} 人・打倒 ${floor(100*(1-n/m.total))}%（要 ${round(need*100)}%）`},
+  bar:m=>(1-living(m.wall).length/m.total)/need,need:m=>1-living(m.wall).length/m.total>=need,
+  exit(m){for(const u of m.wall)if(u.alive){u.shield=null;u.chase=true;u.leave=m.w.time+m.w.r(.5,2)}m.w.emit('cheer');exit?.(m)},...more});

@@ -79,7 +79,7 @@ function shoot(){
 const crowd=x=>typeof x==='function'?/\.(folk|convoy)\(/.test(String(x)):!!x&&typeof x==='object'&&Object.values(x).some(crowd);
 const calls=(x,seen=new Set())=>{if(typeof x==='function'||typeof x==='string'){for(const m of String(x).matchAll(/[a-z]+\d?/g)){const b=cast[m[0]]?.like||m[0];if(sculpted[b])seen.add(b)}}else if(x&&typeof x==='object')for(const k in x)calls(x[k],seen);return seen};
 // Faces in the panels are cut from the same drawings the bodies were made from.
-const drawn='po su yancap nan yao zanmo guo li bi pugu wang xun bai cheng nanj lei cuig malin luo cui tian anshou lirg sun shi hong chuan qi yue yehu menwu gai linghu cai zhang yang mazh antq zhou xud chaoyi longx kid dreamer kang baba digger'.split(' ');
+const drawn='po su yancap nan yao zanmo guo li bi pugu wang xun bai cheng nanj lei cuig malin luo cui tian anshou lirg sun shi hong chuan qi yue yehu menwu gai linghu cai zhang yang mazh antq zhou xud chaoyi longx kid dreamer kang baba digger doc helan'.split(' ');
 async function faces(){await Promise.all(drawn.map(async id=>{const i=new Image();i.src='art/faces/'+id+'.webp';await i.decode();portraits[id]=i.src}))}
 function clearField(){for(const a of actors.values())a.dispose();actors.clear();hero?.dispose();hero=null}
 const person=id=>{if(women[id]){const w=women[id];w.enter(stage);return w}return createGeneral(stage,rig,id,horseMat)};
@@ -464,7 +464,7 @@ function ambient(real){
 
 // ---- pages ------------------------------------------------------------
 const paged=(b,kind,where)=>(p,i)=>({...p,where,voice:books[b.id]&&[b.id,kind+i]});
-function storyPage(){const p=pages[page];$('picture').style.backgroundImage=`url(art/${p.art}.webp)`;$('picture').style.animation='none';void $('picture').offsetWidth;$('picture').style.animation='';
+function storyPage(){const p=pages[page];$('picture').style.backgroundImage=`url(art/${p.art}.webp), url(art/four.webp)`;$('picture').style.animation='none';void $('picture').offsetWidth;$('picture').style.animation='';
   $('storywhere').textContent=p.where||'';$('storyhead').textContent=p.head;$('storytext').textContent=p.text;audio.hush();clearTimeout(storyPage.later);for(const c of [p.voice&&books[p.voice[0]]?.pages[p.voice[1]]])if(c){const say=n=>{if(mode==='story'&&!audio.speak(c,{under:.45})&&n)storyPage.later=setTimeout(()=>say(n-1),250)};storyPage.later=setTimeout(()=>say(20),350)};$('next').textContent=page===pages.length-1?after.word:'下一步'}
 function tell(list,word,run){audio.lines(books[list[0].voice?.[0]]);pages=list;page=0;after={word,run};storyPage();setMode('story');const n=new Set(list.map(p=>p.art));for(const a of n){const i=new Image();i.src='art/'+a+'.webp'}}
 const busy=async(text,run)=>{$('loadtext').textContent=text;$('loading').classList.remove('gone');setMode('loading');await new Promise(r=>setTimeout(r,40));try{await run()}finally{$('loading').classList.add('gone')}};

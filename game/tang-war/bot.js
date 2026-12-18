@@ -17,7 +17,7 @@ export function pilot(w,rand,{dodge=.07}={}){
     if(stuck>0){stuck--;[i.x,i.z]=[-i.z*way,i.x*way]}
     if(w.peace)return i;
     // Waiting in hiding: not a sound.
-    if((P.sneak||P.talk)&&tip)return i;
+    if((P.sneak||P.talk||P.flank)&&tip)return i;
     if(P.ride){
       if(!h.mounted){if(h.state==='idle'||h.state==='run')i.rideNow=true;return i}
       if(h.gauge>=100&&!P.herd&&rand()<.02)i.specialNow=true;

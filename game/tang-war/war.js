@@ -489,6 +489,8 @@ export class War{
   harm(u,dmg,kx,kz,up,by){
     if(!u.alive)return false;
     if(u.k.herd)return false;
+    // A shield wall: whatever comes from its front only rings on the shields.
+    if(u.shield&&by&&u.shield(by)){if(by.hero&&this.time-(u.rang||-9)>.25){u.rang=this.time;this.emit('block',{x:u.x,z:u.z,yaw:Math.atan2(by.x-u.x,by.z-u.z),hard:false})}return false}
     if(u.march)this.spring(by);
     // The undecided are not hurt by a stray blow; strike them three times and they fight.
     if(u.wary){u.wary.hurt?.(u,by);if(u.wary)return false}

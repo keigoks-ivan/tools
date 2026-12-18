@@ -328,5 +328,234 @@ export const scenes={
     {line:['yue','……他就是這樣。',4],rest:1,cam:d=>d.near('yue',-.42,1.5,1.5,32,{push:.14})},
     {line:['chuan','照月。洛陽，我們會去。',0],enter(d){d.look('chuan','yue')},cam:d=>d.near('chuan',-.42)},
     {line:['yue','先打完這裡。',3],out:true,enter(d){for(const w of ['yue','chuan','hong'])d.at(w).armed=true;d.walk('yue',0,-40,4.4);d.after(.4,()=>{d.walk('chuan',2,-40,4.4);d.walk('hong',-2,-40,4.4)})},cam:[[4,1.4,-22,0,1.4,-38,40],[3.6,1.5,-22.6,0,1.4,-40,42]]}
+  ]},
+  // 草箭. 青蘿 comes home to her father, with a bow.
+  papa:{music:'night',set(d){d.sky('night',true)},shots:[
+    {line:['doc','青蘿。',1],wait:.8,fade:true,glide:5,
+      enter(d){d.put('doc',-1.7,38,0);d.put('luo',1.7,38,0);d.face('luo','doc',true);d.face('doc','luo',true);d.put('yue',4,36.6,0);d.put('hong',4.4,39.6,0);d.put('chuan',5.4,38.2,0);for(const w of ['yue','hong','chuan'])d.face(w,'doc',true);d.fires=[{x:-2.6,z:35.6,y:.15,r:.3,s:.4}]},
+      step(d){d.fires=[{x:-2.6,z:35.6,y:.15,r:.3,s:.4}]},cam:[[-1,1.5,45.4,0,1.3,37.6,40],[-.6,1.5,44.8,0,1.3,37.6,38]]},
+    {line:['luo','爸。我回來了。',1],cam:d=>d.near('luo',.42)},
+    {line:['doc','藥送到了嗎？',0],cam:d=>d.over('luo','doc',{dist:2.2,side:.7,fov:38})},
+    {line:['luo','送到了。我還學會了射箭。射人，不是射狼。',2],cam:d=>d.near('luo',.4,1.5,1.5,32,{push:.14})},
+    {line:['doc','……手會抖嗎？',2],cam:d=>d.pair('doc','luo',-1,5.2,1.5,40)},
+    {line:['luo','第一次會。後來，就不會了。',4],rest:.8,cam:d=>d.near('luo',-.42)},
+    {line:['doc','那就好。醫生的手，不能抖。',1],cam:d=>d.over('luo','doc',{dist:2,side:.8,fov:38})},
+    {line:['luo','我知道。在雍丘，我就是這樣跟自己說的。',1],rest:.6,cam:d=>d.near('luo',.42)},
+    {line:['xun','蘇大夫，城裡的傷兵交給你。今天晚上，我們不讓他們睡。',0],out:true,enter(d){d.put('xun',.2,35.4,0);d.face('xun','doc',true);for(const w of ['yue','chuan','hong','luo'])d.at(w).armed=true},cam:[[-3,1.5,45,0,1.4,36.6,42],[-2.6,1.5,44.4,0,1.4,36.6,40]]}
+  ]},
+  grass:{music:'map',shots:[
+    {line:['nanj','大旗下面站著五個人，穿一樣的衣服。',2],wait:.6,fade:true,
+      enter(d){d.put('nanj',2,-34,PI);d.put('xun',-1,-32.6,PI);d.put('lei',-3.4,-33.6,PI);d.put('luo',3.6,-32,PI);d.put('yue',-4.6,-31,PI);d.marks.men=d.men(5,{x:0,z:-62,cols:5,dx:2.2,dz:1,side:1,kind:'guard',yaw:0})},
+      cam:[[4.6,1.6,-28.6,0,2,-60,38],[4.2,1.6,-29.2,0,2,-60,36]]},
+    {line:['xun','沒有人認得尹子奇。……那就讓他自己告訴我們。',0],art:'story/grassarrow'},
+    {line:['lei','草？草射得死人嗎？',2],enter(d){d.look('lei','xun')},cam:d=>d.near('lei',.4)},
+    {line:['xun','射不死。可是被射到的人會很高興，以為我們沒箭了。',1],cam:d=>d.pair('lei','xun',1,3.4,1.5,38)},
+    {line:['luo','他會跑去報告。……跑去找誰，誰就是尹子奇。',1],enter(d){d.look('luo','xun')},cam:d=>d.near('luo',-.42)},
+    {line:['nanj','青蘿，你眼睛好。你幫我看。',0],enter(d){d.look('nanj','luo')},cam:d=>d.near('nanj',.42)},
+    {line:['luo','好。我看。',3],out:true,enter(d){d.look('luo',{x:0,y:1.6,z:-62});for(const w of ['yue','luo'])d.at(w).armed=true},cam:[[4.4,1.75,-30.6,0,1.5,-62,34],[4.1,1.72,-31.2,0,1.5,-62,30]]}
+  ]},
+  // 睢陽. The feast at 臨淮, the finger, the arrow in the pagoda; then three thousand men in the dark.
+  feast:{music:'night',set(d){d.sky('night',true)},shots:[
+    {line:['helan','睢陽是存是亡，誰也不知道。兵派出去，也是白去。……坐，先吃飯。',1],art:'story/feast',wait:.6,fade:true},
+    {line:['nanj','城裡的人，一個月沒吃飯了。我一個人吃，吃不下。',3],art:'story/feast'},
+    {line:['nanj','我把這根手指留下。……讓你知道我來過。',3],art:'story/feast'},
+    {line:['nanj','我打完仗回來，一定滅了賀蘭。這支箭，就是記號。',3],art:'story/pagoda'},
+    {line:['luo','寧陵借到三千人。……城裡的人，等不了多久了。',2],wait:.4,
+      enter(d){d.put('nanj',0,-98,PI);d.put('luo',2,-97.4,PI);d.put('yue',-2.4,-97,PI);d.put('hong',3.8,-96.4,PI);d.put('chuan',-1,-95.6,PI);d.marks.men=d.men(18,{x:0,z:-92,cols:6,dx:1.4,dz:1.4,side:0,kind:'spear',yaw:PI})},
+      cam:[[-5,1.6,-103,0,1.4,-95,40],[-4.4,1.6,-102.4,0,1.4,-95,38]]},
+    {line:['nanj','他們的營橫在路上。……繞不過去，只能穿過去。',0],cam:d=>d.near('nanj',.4)},
+    {line:['luo','你的手……',2],enter(d){d.look('luo','nanj')},cam:d=>d.near('luo',-.42)},
+    {line:['nanj','還有九根。拉弓夠了。',1],cam:d=>d.over('luo','nanj',{dist:2,side:.7,fov:38})},
+    {line:['nanj','走。天亮以前，帶他們回家。',3],out:true,enter(d){for(const w of ['yue','chuan','hong','luo'])d.at(w).armed=true},cam:[[3,1.5,-104,0,1.5,-92,42],[2.6,1.5,-103.4,0,1.5,-92,40]]}
+  ]},
+  // 香積寺. The front gives way; 李嗣業 throws off his armour and stands in front of it.
+  bare:{music:'map',shots:[
+    {line:['li','前面垮了。……今天我不拿自己去擋，全軍一個都活不了。',3],wait:.6,fade:true,
+      enter(d){d.put('li',0,28,PI);d.put('yue',-2.2,31.4,PI);d.put('chuan',2.2,31.6,PI);d.put('hong',-3.8,33,PI);d.put('luo',3.6,33.2,PI);d.marks.men=d.men(16,{x:0,z:35,cols:8,dx:1.7,dz:1.5,side:0,kind:'blade',yaw:PI});d.marks.foe=d.men(14,{x:0,z:6,cols:7,dx:2.2,dz:1.6,side:1,kind:'spear',yaw:0})},
+      cam:[[-6,2,22,0,1.4,31,42],[-5.4,2,22.6,0,1.4,31,40]]},
+    {line:['li','把我的盔甲拿走。……刀，給我。',3],art:'story/bare'},
+    {line:['yue','他……把盔甲脫了？',2],cam:d=>d.near('yue',.42)},
+    {line:['chuan','他要讓所有人都看到他。……看到他不退。',1],cam:d=>d.near('chuan',-.42)},
+    {line:['li','陌刀隊，跟我站成一排。誰退一步，我先砍誰！',3],cam:[[2.4,1.7,24.6,0,1.6,28,36],[2.2,1.7,25,0,1.6,28,34]]},
+    {line:['yue','長安就在前面。我家，就在牆裡面。',1],enter(d){d.look('yue',{x:0,y:1.6,z:-40})},cam:d=>d.near('yue',-.4,1.6,1.5,34,{push:.12})},
+    {line:['chuan','那就站在我旁邊。我們一起推過去。',1],out:true,enter(d){for(const w of ['yue','chuan','hong','luo'])d.at(w).armed=true},cam:[[0,2.4,42,0,1.4,24,44],[0,2.3,40.8,0,1.4,24,42]]}
+  ]},
+  // 洛陽. The last cage. Her brother looks at his feet first.
+  found:{music:'map',shots:[
+    {line:['qi','姊……？是你嗎？',2],wait:.8,fade:true,
+      enter(d){d.put('qi',10,-46,PI);d.put('yue',10,-42.6,0);d.face('yue','qi',true);d.face('qi','yue',true);d.put('chuan',13.4,-41,0);d.put('hong',6.4,-41.4,0);d.put('luo',7.6,-39.4,0);for(const w of ['chuan','hong','luo'])d.face(w,'qi',true)},
+      cam:[[16.4,1.6,-45,10,1.3,-44.3,40],[15.6,1.6,-44.8,10,1.3,-44.3,36]]},
+    {line:['yue','阿七。……阿七！',4],cam:d=>d.near('yue',.42)},
+    {line:['qi','姊……你做的鞋，我給了一個老伯。',4],enter(d){d.pose?.('qi','worry')},cam:d=>d.near('qi',-.42)},
+    {line:['yue','我知道。他還給我了。……穿上。',4],cam:d=>d.over('qi','yue',{dist:2,side:.7,fov:38})},
+    {line:['qi','姊，你怎麼哭得跟小孩一樣。',1],art:'story/reunion'},
+    {line:['qi','隊長！你的馬呢？',1],enter(d){d.look('qi','chuan')},cam:d=>d.near('qi',.42)},
+    {line:['chuan','……等出了城，還你一匹更好的。',1],cam:d=>d.near('chuan',-.42,1.5,1.5,32,{push:.12})},
+    {line:['luo','阿七，你姊每天晚上都在縫鞋。',1],cam:d=>d.near('luo',.4)},
+    {line:['hong','先別哭。屋頂上有弓手，他們連俘虜都要射。',3],out:true,enter(d){for(const w of ['yue','chuan','hong','luo'])d.at(w).armed=true},cam:[[16,2.2,-34,8,1.4,-44,44],[15.4,2.1,-34.6,8,1.4,-44,42]]}
+  ]},
+  // 鄴城. 王伯's eldest, newly taken for a soldier; 行川 tells him the one rule.
+  draft:{music:'map',shots:[
+    {line:['wangda','行川姊！我爹說，叫我們三個都聽你的。',1],wait:.6,fade:true,
+      enter(d){d.put('wangda',0,16.6,PI);d.put('chuan',0,20,0);d.face('chuan','wangda',true);d.face('wangda','chuan',true);d.put('yue',-2.6,21.6,0);d.put('hong',2.8,21.4,0);d.put('luo',1.2,23,0);d.put('bi',-6,14,PI*.8);for(const w of ['yue','hong','luo'])d.face(w,'wangda',true)},
+      cam:[[5.6,1.6,18.4,0,1.3,18.3,40],[5,1.6,18.6,0,1.3,18.3,38]]},
+    {line:['chuan','那就聽好。只有一條：不准死。',3],cam:d=>d.near('chuan',.42)},
+    {line:['wangda','老二、老三在右邊那一隊。他們的隊長不讓他們過來。',2],cam:d=>d.over('chuan','wangda',{dist:2,side:.7,fov:38})},
+    {line:['chuan','打完這一仗，我去帶他們。……你跟在我後面。',1],cam:d=>d.near('chuan',-.4,1.5,1.5,32,{push:.12})},
+    {line:['bi','人數不多，是精兵。別當他們是散兵。',0],out:true,enter(d){for(const w of ['yue','chuan','hong','luo'])d.at(w).armed=true},cam:[[-9,1.8,8,-3,1.4,18,42],[-8.4,1.8,8.6,-3,1.4,18,40]]}
+  ]},
+  // The wind puts out the day.
+  gust:{music:'night',shots:[
+    {line:['guo','風沙！看不見了！大家往南走，往橋那邊走！',3],art:'story/sandstorm',wait:.6,fade:true},
+    {line:['chuan','王家三兄弟還在前面！',3],art:'story/sandstorm'},
+    {line:['yue','這種風，一走散就找不回來了。',2],art:'story/sandstorm'},
+    {line:['chuan','我答應過王伯。……一個一個找。',1],art:'story/sandstorm'},
+    {line:['hong','我跟你去。喊大聲一點，他們聽得到。',3],art:'story/sandstorm',out:true}
+  ]},
+  // 野水渡. Watching the horses bathe across the river; the first time anyone saw him smile.
+  bath:{music:'map',shots:[
+    {line:['bi','他每天洗一千匹，洗完換一批。……要我們以為，他有幾萬匹。',0],wait:.6,fade:true,
+      enter(d){d.put('bi',-1.2,40,0);d.put('hong',1.4,40.6,0);d.put('yue',-3.6,38,0);d.put('chuan',3.8,37.6,0);d.put('luo',.4,37,0)},
+      cam:[[4,1.7,47,0,1.4,39,40],[3.6,1.7,46.4,0,1.4,39,38]]},
+    {line:['hong','那是好馬。在商隊裡，一匹可以換十頭駱駝。',1],enter(d){d.look('hong','bi')},cam:d=>d.near('hong',.42)},
+    {line:['bi','軍裡的母馬，有多少？',0],enter(d){d.look('bi','hong')},cam:d=>d.near('bi',-.42)},
+    {line:['hong','五百匹吧。……你要母馬做什麼？',2],cam:d=>d.over('bi','hong',{dist:2,side:.7,fov:38})},
+    {line:['bi','小馬綁在城裡。母馬牽到河邊。',0],cam:d=>d.near('bi',-.42,1.5,1.5,32,{push:.12})},
+    {line:['hong','媽媽想小孩，會一直叫。對岸的公馬聽到了……',1],art:'story/mares'},
+    {line:['bi','……會游過來。',1],art:'story/mares'},
+    {line:['yue','他笑了。……第一次看他笑。',1],out:true,enter(d){d.look('yue','bi');for(const w of ['yue','chuan','hong','luo'])d.at(w).armed=true},cam:[[-3.1,1.62,40.6,-3.5,1.55,38,32],[-3.15,1.62,40.3,-3.5,1.55,38,30]]}
+  ]},
+  // He goes to sleep in the city and leaves his banner in the camp.
+  decoy:{music:'night',set(d){d.sky('night',true)},shots:[
+    {line:['bi','史思明會派人來抓我。抓不到，那個人就回不去了。',0],wait:.6,fade:true,
+      enter(d){d.put('bi',0,18,PI);d.put('yue',-2,14.6,0);d.put('hong',2,14.8,0);d.put('chuan',-3.8,16.4,0);d.put('luo',3.6,16.6,0);for(const w of ['yue','hong','chuan','luo'])d.face(w,'bi',true);d.fires=[{x:-5,z:20,y:.15,r:.35,s:.45},{x:5.4,z:19,y:.15,r:.35,s:.45}]},
+      step(d){d.fires=[{x:-5,z:20,y:.15,r:.35,s:.45},{x:5.4,z:19,y:.15,r:.35,s:.45}]},
+      cam:[[-5.4,1.7,10,0,1.4,17,40],[-4.8,1.7,10.6,0,1.4,17,38]]},
+    {line:['yue','那你呢？',2],cam:d=>d.near('yue',.42)},
+    {line:['bi','我去河陽城裡睡覺。營裡，留著我的旗子。',1],cam:d=>d.near('bi',-.42)},
+    {line:['hong','你要我們，假裝你還在？',2],cam:d=>d.near('hong',.42)},
+    {line:['bi','你們只要站著不倒。天亮，他會自己走過來。',1],out:true,enter(d){d.walk('bi',0,40,2.2);for(const w of ['yue','chuan','hong','luo'])d.at(w).armed=true},cam:[[6,1.8,10,0,1.4,18,42],[5.4,1.8,10.6,0,1.4,18,40]]}
+  ]},
+  // 河陽. 劉龍仙 with his foot up on his horse's neck; 白孝德 asks for fifty riders and a drum.
+  insult:{music:'map',shots:[
+    {line:['longx','李光弼！縮在城裡的烏龜！出來啊！',3],art:'story/insult',wait:.6,fade:true},
+    {line:['bi','誰去，把他那隻腳拿下來？',0],
+      enter(d){d.put('bi',-2,30,0);d.put('bai',1.6,28.6,0);d.put('hong',3.8,30.6,0);d.put('yue',-4.4,31.6,0);d.put('chuan',-.6,32.6,0);d.put('luo',2,33.2,0);for(const w of ['bai','hong','yue','chuan','luo'])d.face(w,'bi',true);d.face('bi','bai',true)},
+      cam:[[-1,1.7,37,0,1.4,29.6,40],[-.6,1.7,36.4,0,1.4,29.6,38]]},
+    {line:['bai','我去。一個人就好。',1],cam:d=>d.near('bai',.42)},
+    {line:['bi','要多少人？',0],cam:d=>d.near('bi',-.42)},
+    {line:['bai','五十騎，在門口等我。再叫大家打鼓，替我壯膽。',1],cam:d=>d.over('bi','bai',{dist:2,side:.7,fov:38})},
+    {line:['hong','他……是胡人吧？跟我爸一樣。',2],enter(d){d.look('hong','bai')},cam:d=>d.near('hong',.42)},
+    {line:['bai','安西來的。……看好，我只要一刀。',1],out:true,enter(d){d.look('bai','hong');for(const w of ['yue','chuan','hong','luo'])d.at(w).armed=true},cam:d=>d.near('bai',-.4,1.5,1.5,32,{push:.12})}
+  ]},
+  // A hundred-foot pole with an iron fork wrapped in felt, for every fire ship.
+  poles:{music:'map',shots:[
+    {line:['bi','火船會順著水下來。燒到橋，橋就斷了。',0],wait:.6,fade:true,
+      enter(d){d.put('bi',-2,6,PI*.5);d.put('chuan',1,7.4,-PI*.5);d.put('hong',1.4,4.6,-PI*.5);d.put('yue',2.6,6.2,-PI*.5);d.put('luo',3.4,8,-PI*.5);for(const w of ['chuan','hong','yue','luo'])d.face(w,'bi',true)},
+      cam:[[3,1.8,13,-1,1.4,6,40],[2.6,1.8,12.4,-1,1.4,6,38]]},
+    {line:['chuan','那就在它碰到橋以前，把它打沉。',3],cam:d=>d.near('chuan',.42)},
+    {line:['bi','我準備了幾百根長竿，一百尺長，頭上包著鐵叉。',1],art:'story/poles'},
+    {line:['bi','叉住它，不讓它靠過來。讓它自己燒完。',1],art:'story/poles'},
+    {line:['hong','船靠到哪裡，我們就跑到哪裡！',3],out:true,enter(d){for(const w of ['yue','chuan','hong','luo'])d.at(w).armed=true},cam:d=>d.near('hong',.42)}
+  ]},
+  // 昭覺寺. The last hundred thousand, and they do not move.
+  still:{music:'map',shots:[
+    {line:['pugu','衝了三次，動都不動！',3],wait:.6,fade:true,
+      enter(d){d.put('pugu',-2,18,PI);d.put('yue',1,20,PI);d.put('hong',3.4,19.4,PI);d.put('chuan',-.4,22,PI);d.put('luo',2.6,22.4,PI);d.marks.wall=d.men(24,{x:0,z:-4,cols:12,dx:2,dz:1.5,side:1,kind:'guard',yaw:0})},
+      cam:[[6,2.2,26,0,1.4,4,40],[5.4,2.2,25.4,0,1.4,4,38]]},
+    {line:['hong','這麼多人，怎麼都不怕？',2],cam:d=>d.near('hong',.42)},
+    {line:['chuan','他們知道後面沒有路了。這是燕軍最後的十萬人。',0],cam:d=>d.near('chuan',-.42)},
+    {line:['yue','正面打不動……那就從旁邊。',1],enter(d){d.look('yue',{x:24,y:1.4,z:-4})},cam:d=>d.near('yue',.42)},
+    {line:['hong','我騎馬繞過去！',3],out:true,enter(d){for(const w of ['yue','chuan','hong','luo'])d.at(w).armed=true},cam:[[0,3,30,0,1.4,0,44],[0,2.9,28.8,0,1.4,0,42]]}
+  ]},
+  // 「事急矣！」 One rider into ten thousand, for two shields.
+  malin:{music:'map',shots:[
+    {line:['malin','事情急了。……不能再等了。',3],wait:.6,fade:true,
+      enter(d){d.put('malin',0,16,PI);d.put('yue',-2.4,18.6,PI);d.put('chuan',2.2,18.8,PI);d.put('hong',-.6,20.4,PI);d.put('luo',3.6,20.6,PI);for(const w of ['yue','chuan','hong','luo'])d.face(w,'malin',true)},
+      cam:[[-5,1.8,22,0,1.5,15,40],[-4.4,1.8,21.4,0,1.5,15,38]]},
+    {line:['malin','那兩面最大的盾，我去拿。',1],cam:d=>d.near('malin',.42)},
+    {line:['yue','一個人？',2],cam:d=>d.near('yue',-.42)},
+    {line:['malin','一個人衝進去，大家就會跟著衝。',3],art:'story/malin'},
+    {line:['chuan','那就讓我們跟在你後面。',1],out:true,enter(d){for(const w of ['yue','chuan','hong','luo'])d.at(w).armed=true},cam:d=>d.near('chuan',.42)}
+  ]},
+  // 雪原. 汴州 shuts its gate on its own emperor.
+  shut:{music:'map',shots:[
+    {line:['chaoyi','開門！張獻誠！我是皇帝！',3],art:'story/shut',wait:.6,fade:true},
+    {line:['hong','他自己的人，把門關上了。',2],
+      enter(d){d.put('hong',-1.4,27,PI);d.put('yue',1.2,26.4,PI);d.put('luo',-3.4,28.6,PI);d.put('chuan',3,28.4,PI);d.face('hong','luo',true);d.face('luo','hong',true)},
+      cam:[[-6,1.8,31,0,1.4,25,40],[-5.4,1.8,30.4,0,1.4,25,38]]},
+    {line:['luo','那些跟著他跑的兵呢？他們也是誰家的兒子。',2],cam:d=>d.near('luo',.42)},
+    {line:['yue','丟下刀的，讓他們走。',0],enter(d){d.face('yue','luo',true)},cam:d=>d.near('yue',-.42)},
+    {line:['chuan','還拿著刀的，交給我。',1],out:true,enter(d){for(const w of ['yue','chuan','hong','luo'])d.at(w).armed=true},cam:d=>d.near('chuan',.42)}
+  ]},
+  // The names on her hilt, before the last chase.
+  names:{music:'map',shots:[
+    {line:['chuan','潼關那天，我在刀柄上寫了第一個名字。',4],art:'story/names',wait:.6,fade:true},
+    {line:['yue','現在呢？',4],
+      enter(d){d.put('chuan',-1,-34,PI*.5);d.put('yue',1.4,-34.4,-PI*.5);d.put('hong',3.6,-31.6,-PI*.6);d.put('luo',4,-36.6,-PI*.4)},
+      cam:[[0,1.8,-27,0,1.4,-34,40],[0,1.8,-27.6,0,1.4,-34,38]]},
+    {line:['chuan','寫滿了。再寫，就要寫到刀上了。',4],cam:d=>d.near('chuan',.42)},
+    {line:['yue','那就別再多了。',2],cam:d=>d.over('chuan','yue',{dist:2,side:.7,fov:38})},
+    {line:['chuan','這是最後一次。我去追。',1],out:true,enter(d){for(const w of ['yue','chuan','hong','luo'])d.at(w).armed=true},cam:d=>d.near('chuan',.5)}
+  ]},
+  // 藍田. Two hundred riders against two hundred thousand.
+  two:{music:'map',shots:[
+    {line:['quanx','郭令公給我兩百個騎兵。就這些。',0],wait:.6,fade:true,
+      enter(d){d.put('quanx',0,40,PI);d.put('yue',-2.2,43,PI);d.put('chuan',2.4,43.2,PI);d.put('hong',-.4,44.6,PI);d.put('luo',3.6,45,PI);for(const w of ['yue','chuan','hong','luo'])d.face(w,'quanx',true);d.face('quanx','yue',true)},
+      cam:[[-8,1.9,43,0,1.4,42.4,42],[-7.4,1.9,42.8,0,1.4,42.4,40]]},
+    {line:['chuan','兩百個？吐蕃有二十萬。',2],cam:d=>d.near('chuan',-.42)},
+    {line:['quanx','所以不能讓他們數。',1],cam:d=>d.near('quanx',.42)},
+    {line:['luo','晚上他們看不到人。只看得到火。',0],cam:d=>d.near('luo',.42)},
+    {line:['hong','那我們一個人，就當一百個人用！',1],out:true,enter(d){for(const w of ['yue','chuan','hong','luo'])d.at(w).armed=true},cam:d=>d.near('hong',.42)}
+  ]},
+  // The guide runs to 潼關, and the man at the gate is 李日越.
+  door:{music:'map',shots:[
+    {line:['gaohui','開門！我是高暉！後面有人在追我！',3],art:'story/door',wait:.6,fade:true},
+    {line:['riyueb','我認得你。你替他們帶路，進了長安。',0],
+      enter(d){d.put('riyueb',0,-42,0);d.put('gaohui',0,-38.4,PI);d.put('yue',-2,-34,PI);d.put('chuan',1.8,-34.4,PI);d.put('hong',-3.6,-32.6,PI);d.put('luo',3.4,-33,PI)},
+      cam:[[7,1.7,-38,0,1.4,-40,40],[6.4,1.7,-37.6,0,1.4,-40,38]]},
+    {line:['gaohui','你……你不也投降過嗎？',2],cam:d=>d.over('riyueb','gaohui',{dist:2,side:.7,fov:38})},
+    {line:['riyueb','投降過。所以我知道，回頭的路怎麼走。',1],cam:d=>d.over('gaohui','riyueb',{dist:2,side:-.7,fov:38})},
+    {line:['yue','……是野水渡那個人。',2],cam:d=>d.near('yue',.42)},
+    {line:['riyueb','門不開。路到這裡為止。',1],out:true,enter(d){for(const w of ['yue','chuan','hong','luo','riyueb'])d.at(w).armed=true},cam:[[7,1.7,-38,0,1.4,-40,40],[7.6,1.9,-37,0,1.4,-40,42]]}
+  ]},
+  // 奉天. The men on the wall are shaking; 渾瑊 goes to fetch one of the enemy to show them.
+  shake:{music:'map',shots:[
+    {line:['luo','城上的兵，手都在抖。',2],art:'story/shake',wait:.6,fade:true},
+    {line:['hunj','他們沒看過吐蕃人。只聽過。',0],
+      enter(d){d.put('hunj',-2.6,40,PI*.5);d.put('yue',.6,38.4,-PI*.5);d.put('chuan',.8,40.6,-PI*.5);d.put('hong',2.4,39.4,-PI*.5);d.put('luo',2.6,41.8,-PI*.5);for(const w of ['yue','chuan','hong','luo'])d.face(w,'hunj',true);d.face('hunj','chuan',true)},
+      cam:[[0,1.9,33,0,1.4,40,42],[0,1.9,33.6,0,1.4,40,40]]},
+    {line:['chuan','聽過的，比看到的可怕。',0],cam:d=>d.near('chuan',-.42)},
+    {line:['hunj','那就讓他們看一個。我去抓一個回來。',1],cam:d=>d.near('hunj',.42)},
+    {line:['hong','抓活的？好玩！',1],out:true,enter(d){for(const w of ['yue','chuan','hong','luo','hunj'])d.at(w).armed=true},cam:d=>d.near('hong',.42)}
+  ]},
+  // Creeping to the sleeping camp; the last night of the war, nearly.
+  hush:{music:'night',set(d){d.sky('night',true)},shots:[
+    {line:['yue','打完這場，你想做什麼？',4],wait:.6,fade:true,
+      enter(d){d.put('yue',-.8,-6,PI);d.put('chuan',.8,-6.4,PI);d.put('hong',-2.4,-4.4,PI);d.put('luo',2.4,-4.6,PI);d.face('yue','chuan',true);d.face('chuan','yue',true)},
+      cam:[[-5,1.6,-2,0,1.3,-6,40],[-4.6,1.6,-2.4,0,1.3,-6,38]]},
+    {line:['chuan','端麵。……我會打破碗嗎？',1],cam:d=>d.near('chuan',.42)},
+    {line:['hong','會。',1],enter(d){d.look('hong','chuan')},cam:d=>d.near('hong',-.42)},
+    {line:['luo','噓。他們睡了。',0],out:true,enter(d){for(const w of ['yue','chuan','hong','luo'])d.at(w).armed=true;d.look('luo',{x:0,y:1.2,z:-30})},cam:d=>d.near('luo',.42)}
+  ]},
+  // 涇陽. He takes off his helmet to walk into a camp of a hundred thousand.
+  helmet:{music:'map',shots:[
+    {line:['guo','頭盔給我拿著。',0],wait:.6,fade:true,
+      enter(d){d.put('guo',-1.2,22,PI*.5);d.put('yue',1.2,21.4,-PI*.5);d.put('hong',1.4,23.6,-PI*.5);d.put('chuan',3.2,20.6,-PI*.5);d.put('luo',3.4,23.4,-PI*.5);for(const w of ['yue','chuan','hong','luo'])d.face(w,'guo',true);d.face('guo','yue',true);for(const w of ['yue','chuan','hong','luo','guo'])d.at(w).armed=false},
+      cam:[[0,1.9,15,0,1.4,22,42],[0,1.9,15.6,0,1.4,22,40]]},
+    {line:['yue','你連盔甲都不穿？',2],cam:d=>d.near('yue',.42)},
+    {line:['guo','穿了，他們就認不出我的臉。',1],cam:d=>d.near('guo',-.42)},
+    {line:['hong','我走你旁邊。他們說什麼，我翻給你聽。',0],enter(d){d.face('guo','hong',true)},cam:d=>d.near('hong',.42)},
+    {line:['guo','好。槍也不帶了。',1],out:true,art:'story/helmet'}
+  ]},
+  // The cup: 藥葛羅 and the old man drink to the men of 香積寺.
+  cup:{music:'map',shots:[
+    {line:['guo','這杯酒，敬當年一起拿回長安的人。',0],art:'story/cup',wait:.6,fade:true},
+    {line:['yao','也敬沒有回去的人。',4],
+      enter(d){d.put('guo',-1.2,-38,PI*.5);d.put('yao',1.2,-38,-PI*.5);d.put('hong',-1.4,-36,PI*.6);d.put('yue',-3.6,-36.4,PI*.5);d.face('guo','yao',true);d.face('yao','guo',true);d.look('hong','yao')},
+      cam:[[0,1.8,-31,0,1.4,-38,40],[0,1.8,-31.6,0,1.4,-38,38]]},
+    {line:['hong','……他說，他哥哥死在香積寺。',4],cam:d=>d.near('hong',.42)},
+    {line:['guo','那我們一起，替他們把吐蕃趕走。',1],cam:d=>d.over('yao','guo',{dist:2,side:.7,fov:38})},
+    {line:['yao','兄弟！上馬！',3],out:true,enter(d){for(const w of ['yue','hong','yao','guo'])d.at(w).armed=true},cam:d=>d.near('yao',-.42)}
   ]}
 };

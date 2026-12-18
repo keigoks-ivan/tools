@@ -58,7 +58,7 @@ export function createDrama({stage,rig,horseMat,camera,audio,fx,say,mood,rocks,o
     blackTo=shot.out||shot.hold?1:0;d.fires=[];shot.enter?.(d);
     const c=typeof shot.cam==='function'?shot.cam(d):shot.cam;lens=c?(Array.isArray(c)?{a:c[0],b:c[1]||c[0]}:c):lens;
     if(shot.fade)black=1;
-    const art=$('drart');if(shot.art){art.style.backgroundImage=`url(art/${shot.art}.webp)`;art.className='';void art.offsetWidth;art.className='on '+(shot.pan||'')}else art.className='';
+    const art=$('drart');if(shot.art){art.style.backgroundImage=`url(art/${shot.art}.webp), url(art/four.webp)`;art.className='';void art.offsetWidth;art.className='on '+(shot.pan||'')}else art.className='';
     $('drtitle').className=shot.title?'on':'';if(shot.title){$('drbig').textContent=shot.title[0];$('drsmall').textContent=shot.title[1]}
     const L=shot.line;speaker=L?.[0]||'';const said=L?say(...L,shot.wait||0):(say(''),0);talkT=said;len=max(shot.time||0,L?said+(shot.wait||0)+(shot.rest??.45):0,1);
     shot.sound?.(d);
