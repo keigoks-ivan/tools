@@ -19,6 +19,7 @@
 - `arts.js` 招式。`cast.js` 人物，`like` 可借別人的 3D 身體。`save.js` 存檔、戰功、成長。`atlas.js` 大地圖。
 - `land.js` 自己畫的 14 張場地（`themes` 一張一行）；`places.js` 選場地，並借長安、洛陽、太原、涼州的街道（牆變成 `war.walls`）。`props.js` 囚車、火船、落石等。
 - `heroine.js` 四位女主角的模型；`generals.js` 將軍；`troops.js` 小兵；`forge.js`、`wardrobe.js` 盔甲與衣服；`motion.js`、`rig.js` 動作；`stride.js` 出招時讓腳踩地、跨步（動作檔是原地揮刀，沒有它會像在滑）；`effects.js` 刀光。
+- `blades.js` 有名字的人手上的兵器（12-18 持有人：「武器很醜，大幅強化美術」）：刀身有斷面（刀脊、稜線、刃），刃邊一條霧白刃紋、刃口亮線，橫刀有血槽；金屬自己反射一片天空（上亮下暗），因為戰場的環境光太暗太褐；金色配件、纏繩握把、漆桿、流蘇；長弓是漆面複合弓。四位女主角的兵器放大（`sculpt.js` 的 `BIG`，拖光 `generals.js` 跟著放大），刀身全部加寬 1.3 倍。主角刃口有自己顏色的微光，兵器三級以上更亮。小兵手上的還是 `wardrobe.js` 的 `arm()`。
 - `sculpt.js` 新的 3D 身體（`men/<代號>.glb`，`sculpted` 有列的才用，沒列的退回 `wardrobe.js`／`heroine.js` 舊身體）；`cape.js` 會飄的披風；`spear.js` 長槍動作，用程式寫的（先定槍的路線，再算身體）。`art/faces/` 頭像。
 - 自由模式：`arts.js` 的 `lords` 是可選的唐將，招式借同兵器的人（`kit`），李光弼用長槍自己一套。不寫進故事紀錄。選的人本來就在場時，`mission.js` 的 `begin` 換一位女主角站他的位子。加新唐將：`arts`、`lords`、`cast` 的 `pitch`／`tint`／`weaponName`。
 - 唐將各有自己的招式：`arts.js` 每人一套 `chain`（輕招順序）與帶 `say`、`act` 的專屬重招，`war.js` 的 `signature()` 執行 `act`（riders 騎兵、arrows、pits 地道、heal、leech、steady、hunt）。

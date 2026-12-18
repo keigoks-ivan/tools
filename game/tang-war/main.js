@@ -106,7 +106,7 @@ async function newWar(id,heroId,again){
   w.solids=place.probe.solids;w.walls=place.probe.walls;war=w;
   begin(w,b,{from:again?.from||0,taken:again?.taken,mates:b.heroes});
   place.probe.bases.forEach((c,i)=>Object.defineProperty(c,'flag',{configurable:true,get:()=>war.bases[i]?.flag??1,set(){}}));
-  hero=person(heroId);hero.play(arts[heroId].idle,{loop:true});
+  hero=person(heroId);hero.play(arts[heroId].idle,{loop:true});hero.edge?.(E.level,cast[heroId].tint??0xffffff);
   audio.lines(books[b.id]);{const L=books[b.id];if(L)for(const p of b.parts)for(const s of scenes[p.scene]?.shots||[]){for(const u of [s.art&&`art/${s.art}.webp`,s.line&&faceOf(s.line[0],s.line[2])])if(u){const i=new Image();i.src=u}}}
   props.reset();troops.stand(place.reserve?reserves(b):[]);hud.start(w,cast[heroId]);
   Object.assign(eye,{yaw:0,pitch:.23,free:0,shake:0,close:null,was:false,x:w.hero.x,z:w.hero.z,near:undefined});

@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { joints, frame, arm } from './wardrobe.js';
 import { armourMaterial, forge } from './forge.js';
 import { createCape } from './cape.js';
+import { makeWeapon } from './blades.js';
 
 // Sculpted men. Each file in men/ is one skinned body standing with its arms a little out, plus
 // where its joints are. The shared skeleton is stretched to those joints, so every clip still fits.
@@ -67,6 +68,8 @@ function weapon(rig,kind,hand,opt){
   return arms.get(k);
 }
 
+// The four heroines carry their weapons a size up, as a hero should.
+export const BIG={yue:1.25,chuan:1.2,hong:1.25,luo:1};
 export function body(rig,id,look,team){
   const {cape,set,inverses,grip,geometry,sole}=fit(rig,id),src=ready.get(id).skin;
   const model=rig.make();
@@ -85,12 +88,12 @@ export function body(rig,id,look,team){
   mesh.bind(new T.Skeleton(joints.map(n=>rig.bone(model,n)),inverses),new T.Matrix4());
   const steel=armourMaterial(team);steel.hurt=material.hurt;const blades=[];
   for(const [S,w] of [[look.weapon==='bow'?'L':'R',look.weapon],['L',look.off]])if(w){
-    const x=new T.Mesh(weapon(rig,w,S,{trim:look.trim,tassel:look.tassel??look.crest}),steel);x.position.copy(grip[S]);x.castShadow=true;x.frustumCulled=false;rig.bone(model,S+'_Hand').add(x);blades.push(x);
+    const x=makeWeapon(w,S,rig.inverses[joints.indexOf(S+'_Hand')],{trim:look.trim,tassel:look.tassel??look.crest,big:BIG[id]||1});x.position.copy(grip[S]);rig.bone(model,S+'_Hand').add(x);blades.push(x);
   }
   model.scale.setScalar(sculpted[id].tall);
   const settle=limbs(rig,model,{grip,sole,both:twoHands.has(look.weapon)&&!look.off,long:look.weapon==='shuo'?.66:.36});
   const cloak=look.cape?createCape({chest:rig.bone(model,'C_UpperChest'),hips:rig.bone(model,'C_Hips'),half:cape.half,top:cape.top,back:cape.back,length:cape.top-.36,color:look.cape,trim:look.trim}):null;
-  return {model,mesh,material,blades,grip,settle,cloak,bindChest:cape.bind,dispose(){cloak?.dispose();material.dispose();steel.dispose()}};
+  return {model,mesh,material,blades,grip,settle,cloak,bindChest:cape.bind,edge(l,c){for(const b of blades)b.edge(l,c)},dispose(){cloak?.dispose();material.dispose();steel.dispose();for(const b of blades)b.dispose()}};
 }
 
 // After the clip has had its say: the second hand closes on the shaft, and the boots meet the ground.

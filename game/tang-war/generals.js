@@ -2,7 +2,7 @@ import * as T from 'three';
 import { general, joints, frame } from './wardrobe.js';
 import { armourMaterial } from './forge.js';
 import { cast } from './cast.js';
-import { body, isReady } from './sculpt.js';
+import { body, isReady, BIG } from './sculpt.js';
 import { createMotionBlend, createHeroMovement } from '../3d-next/motion-flow.js?v=20261214b';
 import { createStride } from './stride.js';
 import { steed } from '../changan-demons/steed.js';
@@ -45,7 +45,7 @@ export function createGeneral(scene,rig,id,horseMaterial){
   const hands=[[look.weapon==='bow'?'L':'R',hero&&look.weapon==='bow'?null:look.weapon],['L',look.off]].filter(h=>h[1]).map(([S,w])=>{
     const i=joints.indexOf(S+'_Hand'),s=S==='R'?-1:1,inv=rig.inverses[i];
     const at=z=>new T.Vector3(s*(frame.hand+.045),frame.arm-.012,z).applyMatrix4(inv).add(fine?fine.grip[S]:nil);
-    return {bone:rig.bone(model,S+'_Hand'),base:at(reach[w][0]),tip:at(reach[w][1])};
+    const k=BIG[who]||1;return {bone:rig.bone(model,S+'_Hand'),base:at(reach[w][0]*k),tip:at(reach[w][1]*k)};
   });
   return {
     id,root,model,material,mesh,play,hands,
@@ -66,6 +66,7 @@ export function createGeneral(scene,rig,id,horseMaterial){
     },
     show(v){stable.visible=v},
     wield(v){for(const x of fine?.blades||[])x.visible=v},
+    edge(l,c){fine?.edge(l,c)},
     dispose(){scene.remove(stable);mixer.stopAllAction();fine?.dispose()}
   };
 }

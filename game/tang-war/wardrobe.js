@@ -8,7 +8,7 @@ export const joints=['C_Hips','C_Spine','C_Chest','C_UpperChest','C_Neck','C_Hea
   'L_Shoulder','L_UpperArm','L_LowerArm','L_Hand','R_Shoulder','R_UpperArm','R_LowerArm','R_Hand',
   'L_UpperLeg','L_LowerLeg','L_Foot','L_ToeBase','R_UpperLeg','R_LowerLeg','R_Foot','R_ToeBase'];
 export const frame={shoulder:.152,elbow:.378,hand:.603,arm:1.378,leg:.092};
-const A=frame.arm,Z=-.025;
+export const A=frame.arm,Z=-.025;
 const gilt=0xc89236,iron=0x8d939c,dark=0x3a3a42,cord=0x8f1f17,hide=0x4a2d1c,wood=0x6a3f22,ink=0x120f10;
 
 // ---- head -------------------------------------------------------------

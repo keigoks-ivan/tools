@@ -1,0 +1,215 @@
+// Weapons for named men, made to be looked at: faceted steel that catches the light, a frosted band
+// along the edge, gilt fittings, cord-wrapped grips, lacquered shafts. Built in the T-pose like the
+// old ones (fist along x, whatever it grips runs along +z), then carried into the hand bone.
+import * as T from 'three';
+import { frame, A, Z } from './wardrobe.js';
+const {sin,cos,PI,min,max,abs,sqrt,pow}=Math,tau=PI*2;
+
+// ---- shapes ------------------------------------------------------------
+// A loft: the same ring of points at every station. Each facet gets its own strip of vertices,
+// so the length stays smooth and the line where two facets meet stays crisp.
+function loft(stations){
+  const pos=[],across=[],along=[],idx=[],N=stations[0].pts.length,M=stations.length;
+  for(let k=0;k<N;k++){
+    const base=pos.length/3;
+    for(const s of stations)for(const j of [k,(k+1)%N]){const p=s.pts[j];pos.push(p[0],p[1],s.z);across.push(p[2]);along.push(s.t)}
+    for(let i=0;i<M-1;i++){const a=base+i*2,b=a+2;idx.push(a,b,a+1,a+1,b,b+1)}
+  }
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  g.setAttribute('across',new T.Float32BufferAttribute(across,1));g.setAttribute('along',new T.Float32BufferAttribute(along,1));
+  g.setIndex(idx);g.computeVertexNormals();return g;
+}
+
+// A blade from `from` to `to` along z. One edge (on +y) or two. Curved blades bend toward the spine.
+function blade({from,to,width:w0,thick:t0,both=false,tip=.14,curve=0,belly=0,shoulder=0,n=36}){
+  const st=[],width=w0*1.3,thick=t0*1.2;
+  for(let i=0;i<=n;i++){
+    const t=i/n,z=from+(to-from)*t,taper=max(0,min(1,(1-t)/tip)),bend=-curve*t*t;
+    const w=width*(1+belly*sin(t*PI*.9))*(shoulder?min(1,shoulder+t*3):1),th=thick*(1-.4*t)*(.3+.7*sqrt(taper));
+    let pts;
+    if(both){
+      const W=w*pow(taper,.8),e=th*.05;
+      pts=[[-e,-W,1],[-th,0,0],[-e,W,1],[e,W,1],[th,0,0],[e,-W,1]];
+    }else{
+      // Spine at -w; the edge sweeps up to meet the spine at the point (the clipped tip of a 橫刀).
+      const ys=-w,ye=-w+2*w*taper,yb=ys+(ye-ys)*.62,e=th*.06;
+      pts=[[-th,ys,0],[-th*.92,yb,.62],[-e,ye,1],[e,ye,1],[th*.92,yb,.62],[th,ys,0]];
+    }
+    st.push({z,t,pts:pts.map(([x,y,a])=>[x,y+bend,a])});
+  }
+  return loft(st);
+}
+
+// A turned piece (grip, collar, shaft, socket): radius by z, oval if asked.
+function turn(rows,{sides=16,ox=1,oy=1}={}){
+  const pts=rows.map(([z,r])=>new T.Vector2(r,z));
+  const g=new T.LatheGeometry(pts,sides);
+  // Lathe turns around y; lay it along z.
+  g.rotateX(PI/2);g.scale(ox,oy,1);return g;
+}
+const disc=(z,rx,ry,th)=>{const g=new T.CylinderGeometry(1,1,th,28,1);g.rotateX(PI/2);g.scale(rx,ry,1);g.translate(0,0,z);return g};
+const ring=(z,R,r,axis='x')=>{const g=new T.TorusGeometry(R,r,10,30);if(axis==='x')g.rotateY(PI/2);g.translate(0,0,z);return g};
+const ball=(x,y,z,r)=>new T.SphereGeometry(r,12,10).translate(x,y,z);
+
+// A tube along a path, radius and colour by t.
+function sweep(path,{radius,color,sides=10,seg=48,ox=1}){
+  const curve=new T.CatmullRomCurve3(path.map(p=>new T.Vector3(...p))),frames=curve.computeFrenetFrames(seg,false);
+  const pos=[],col=[],idx=[],c=new T.Color();
+  for(let i=0;i<=seg;i++){
+    const t=i/seg,p=curve.getPointAt(t),N=frames.normals[i],B=frames.binormals[i],r=radius(t);c.set(color(t));
+    for(let j=0;j<=sides;j++){const a=j/sides*tau,x=cos(a)*r*ox,y=sin(a)*r;pos.push(p.x+N.x*x+B.x*y,p.y+N.y*x+B.y*y,p.z+N.z*x+B.z*y);col.push(c.r,c.g,c.b)}
+  }
+  for(let i=0;i<seg;i++)for(let j=0;j<sides;j++){const a=i*(sides+1)+j,b=a+sides+1;idx.push(a,b,a+1,a+1,b,b+1)}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(col,3));
+  g.setIndex(idx);g.computeVertexNormals();return g;
+}
+
+// Horse-hair tassel hanging from a point, swept back down the shaft.
+function tassel(z,len,r=.03){
+  const parts=[];for(let i=0;i<14;i++){const a=i*tau/14,c=cos(a),s=sin(a),k=len*(i%2?1:.82);
+    parts.push(sweep([[.008*c,.008*s,z],[r*c,r*s,z-.03],[r*1.25*c,r*1.25*s-.01,z-k*.55],[r*1.1*c,r*1.1*s-.03,z-k]],{radius:t=>.009*(1-t*.75),color:()=>0xffffff,sides:5,seg:8}))}
+  return merge(parts);
+}
+
+function merge(list){
+  // Small and few: concatenate by hand so nothing outside three's core is needed.
+  const keys=Object.keys(list[0].attributes),out=new T.BufferGeometry(),idx=[];let off=0;
+  for(const k of keys){const size=list[0].attributes[k].itemSize,arr=[];for(const g of list)arr.push(...g.attributes[k].array);out.setAttribute(k,new T.Float32BufferAttribute(arr,size))}
+  for(const g of list){const n=g.attributes.position.count;if(g.index)for(const i of g.index.array)idx.push(i+off);else for(let i=0;i<n;i++)idx.push(i+off);off+=n}
+  out.setIndex(idx);return out;
+}
+
+// ---- materials ---------------------------------------------------------
+// Polished metal needs something bright to mirror, and the battlefield light is a dull brown. So the
+// metal mirrors a sky of its own: pale above the horizon, dark earth below, a hard line between.
+const mirror=(k,tint)=>`vec3 Rw=normalize((vec4(reflect(-normalize(vViewPosition),normal),0.)*viewMatrix).xyz);
+        float sky=smoothstep(-.04,.1,Rw.y),f=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
+        vec3 chrome=mix(vec3(.16,.13,.11),mix(vec3(1.25,1.2,1.12),vec3(.85,.9,1.),smoothstep(.2,.9,Rw.y)),sky)*${tint};
+        outgoingLight=mix(outgoingLight,chrome*(.55+.45*f),${k});`;
+function steelMaterial({color=0xe2e6ec,fuller=false}={}){
+  const m=new T.MeshPhysicalMaterial({color,metalness:1,roughness:.16,clearcoat:.4,clearcoatRoughness:.08,envMapIntensity:1.6});
+  m.glow={value:new T.Color(0)};
+  m.onBeforeCompile=s=>{
+    s.uniforms.glow=m.glow;
+    s.vertexShader='attribute float across;attribute float along;varying float vA;varying float vL;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvA=across;vL=along;');
+    s.fragmentShader=`uniform vec3 glow;varying float vA;varying float vL;\n`+s.fragmentShader
+      .replace('#include <color_fragment>',`#include <color_fragment>
+        float hamon=smoothstep(.55,.66,vA+.04*sin(vL*38.)+.015*sin(vL*117.+1.3));
+        float keen=smoothstep(.92,.995,vA);
+        float groove=${fuller?'1.':'0.'}*(1.-smoothstep(.0,.06,abs(vA-.28)))*smoothstep(.03,.07,vL)*(1.-smoothstep(.7,.78,vL));`)
+      .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+        roughnessFactor=clamp(roughnessFactor+.25*hamon*(1.-keen)+.25*groove,.04,1.);`)
+      .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+        totalEmissiveRadiance+=glow*(.15+1.2*keen+.4*hamon);`)
+      .replace('#include <opaque_fragment>',`${mirror('.78*(1.-.55*hamon*(1.-keen))','(1.-.45*groove)')}
+        outgoingLight=mix(outgoingLight,vec3(.92,.92,.9)*(.6+.4*sky),.45*hamon*(1.-keen));outgoingLight+=keen*vec3(.35)*(.4+sky);
+        #include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey=()=>'tang-steel'+(fuller?'f':'');
+  return m;
+}
+const gold=c=>{const m=new T.MeshPhysicalMaterial({color:c,metalness:1,roughness:.28,clearcoat:.5,clearcoatRoughness:.2,envMapIntensity:1.5}),k=new T.Color(c);
+  m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`${mirror('.6',`vec3(${k.r.toFixed(3)},${k.g.toFixed(3)},${k.b.toFixed(3)})*1.3`)}\n#include <opaque_fragment>`)};
+  m.customProgramCacheKey=()=>'tang-gilt'+c;return m};
+const lacquer=c=>new T.MeshPhysicalMaterial({color:c,metalness:0,roughness:.42,clearcoat:1,clearcoatRoughness:.18});
+const cloth=c=>new T.MeshStandardMaterial({color:c,roughness:.85});
+// Cord wound over ray-skin: the diamonds of a wrapped grip.
+function wrapMaterial(color,turns){
+  const m=new T.MeshStandardMaterial({color,roughness:.75});
+  m.onBeforeCompile=s=>{
+    s.vertexShader='varying vec2 vW;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvW=uv;');
+    s.fragmentShader='varying vec2 vW;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+      float a=abs(fract(vW.x*4.+vW.y*${turns.toFixed(1)})-.5),b=abs(fract(vW.x*4.-vW.y*${turns.toFixed(1)})-.5);
+      float cord=max(smoothstep(.16,.26,a),smoothstep(.16,.26,b)),gap=1.-cord;
+      diffuseColor.rgb=mix(diffuseColor.rgb*(.75+.5*min(a,b)*2.),vec3(.86,.82,.72),gap*.85);`);
+  };
+  m.customProgramCacheKey=()=>'tang-wrap'+turns;
+  return m;
+}
+
+// ---- the weapons -------------------------------------------------------
+// Each returns [geometry, material] pairs around the fist at the origin.
+function parts(kind,{trim=0xd9a441,tassel:hair=0xb3261b,plain:bare=false}){
+  // Materials are named here and made per man, so one man's glowing edge stays his own.
+  const P=[],add=(g,m)=>P.push([g,m]),G='gold',steel='steel',fuller=kind==='sabre';
+  const make={gold:()=>gold(trim),steel:()=>steelMaterial({fuller,color:kind==='glaive'?0x9aa1aa:0xd3d9e0}),hair:()=>cloth(hair)};
+  const lac=c=>{make['l'+c]=()=>lacquer(c);return 'l'+c},wrap=(c,n)=>{make['w'+c]=()=>wrapMaterial(c,n);return 'w'+c};
+  switch(kind){
+    case 'modao':{
+      // 陌刀: both hands, two edges, as long as the man who swings it.
+      add(turn([[-.70,0],[-.68,.01],[-.62,.019],[.46,.0175],[.47,0]],{sides:14}),lac(bare?0x6b4a2a:0x4a1512));
+      for(const z of [-.62,-.2,.18])add(turn([[z-.012,.0195],[z,.0215],[z+.012,.0195]]),G);
+      add(turn([[.40,.019],[.44,.026],[.50,.024],[.505,.012]]),G);
+      add(disc(.488,.04,.07,.012),G);
+      add(blade({from:.50,to:bare?1.42:1.62,width:bare?.05:.066,thick:.0085,both:true,tip:.2,belly:.16,shoulder:.62}),steel);
+      if(!bare)add(tassel(.42,.18),'hair');
+      break;
+    }
+    case 'lance':case 'spear':case 'shuo':{
+      const long=kind==='lance',shuo=kind==='shuo',lo=shuo?-.8:long?-.95:-.85,hi=shuo?.9:long?1.55:1.25,r=shuo?.016:.0135;
+      add(turn([[lo-.06,0],[lo-.05,r*.8],[lo,r*1.1],[hi,r],[hi+.01,0]],{sides:12}),lac(shuo?0x3a1a12:0x6b4a2a));
+      add(turn([[lo-.09,.002],[lo-.05,r*1.2],[lo,r*1.3]]),G);
+      if(shuo)for(const z of [.2,-.1,-.4])add(turn([[z-.008,r*1.1],[z,r*1.25],[z+.008,r*1.1]]),G);
+      add(turn([[hi-.06,r*1.05],[hi-.02,r*1.45],[hi+.02,r*1.1],[hi+.05,r*.7],[hi+.06,.004]]),G);
+      add(blade({from:hi+.03,to:shuo?1.62:long?1.98:1.52,width:shuo?.047:long?.036:.03,thick:shuo?.011:.009,both:true,tip:.5,belly:.35,shoulder:.55}),steel);
+      add(tassel(hi-.05,shuo?.22:.14,.034),'hair');
+      break;
+    }
+    case 'glaive':{
+      // Northern broad blade for the rebel vanguard.
+      add(turn([[-.74,0],[-.7,.022],[.6,.019],[.61,0]],{sides:12}),lac(0x241d1c));
+      add(turn([[.55,.02],[.6,.03],[.64,.026]]),G);add(turn([[-.72,.024],[-.68,.027]]),G);
+      add(blade({from:.62,to:1.48,width:.085,thick:.011,tip:.34,curve:.10,belly:.35}),steel);
+      add(tassel(.56,.18),'hair');
+      break;
+    }
+    case 'bow':break;
+    case 'scimitar':{
+      // 彎刀 of the caravans: curved, a crossbar with drooping ends, a capped pommel.
+      add(turn([[-.125,.013],[-.06,.0155],[.07,.0145]],{sides:16,ox:.8}),wrap(bare?0x3a2a1a:0x2a1412,22));
+      add(turn([[-.155,.0],[-.15,.016],[-.135,.019],[-.125,.015]],{ox:.8}),G);
+      add(turn([[.068,.016],[.085,.018]],{ox:.8}),G);
+      add(sweep([[0,-.055,.075],[0,-.035,.09],[0,0,.093],[0,.035,.09],[0,.055,.075]],{radius:t=>.0075+.004*sin(t*PI),color:()=>0xffffff,sides:8,seg:16}),G);
+      for(const s of [-1,1])add(ball(0,s*.058,.072,.008),G);
+      add(blade({from:.09,to:.80,width:.026,thick:.005,tip:.13,curve:.11,belly:.3}),steel);
+      break;
+    }
+    case 'sabre':default:{
+      // 橫刀: straight, single edge, a ring pommel and a small plate guard.
+      add(turn([[-.125,.0135],[-.02,.0148],[.075,.014]],{sides:16,ox:.82}),wrap(bare?0x3a2a1a:0x2a1412,20));
+      for(const [a,b] of [[-.135,-.122],[.072,.083]])add(turn([[a,.0155],[(a+b)/2,.0165],[b,.0155]],{ox:.82}),G);
+      add(ring(-.157,.021,.0055),G);add(ball(0,0,-.137,.008),G);
+      add(disc(.088,.026,.036,.008),G);
+      add(turn([[.092,.014],[.12,.0125]],{sides:4,ox:.42}),G);
+      add(blade({from:.092,to:.92,width:.021,thick:.0048,tip:.1}),steel);
+      if(!bare)add(sweep([[0,0,-.175],[0,-.03,-.19],[0,-.11,-.2],[0,-.2,-.205]],{radius:t=>.007*(1-t*.6),color:()=>0xffffff,sides:6,seg:12}),'hair');
+    }
+  }
+  return {P,make};
+}
+
+// The bow lives in the left hand and runs along z, bending in x.
+function bowParts(trim){
+  const x=frame.hand+.05,cord=[[x-.11,A,Z-.55],[x-.11,A,Z+.61]];
+  const path=[[x-.115,A,Z-.62+.07],[x-.05,A,Z-.5],[x-.02,A,Z-.42],[x+.045,A,Z-.2],[x+.005,A,Z+.03],[x+.045,A,Z+.26],[x-.02,A,Z+.48],[x-.05,A,Z+.56],[x-.115,A,Z+.61]];
+  const color=t=>t<.07||t>.93?0xe6dcc4:abs(t-.47)<.06?0x2a1a12:abs(abs(t-.47)-.075)<.012||abs(abs(t-.47)-.27)<.008?trim:0x5a1d12;
+  return {P:[[sweep(path,{radius:t=>.006+.011*sin(min(1,t*1.04)*PI)**.6,color,sides:10,seg:90,ox:.7}),'limb'],[sweep(cord,{radius:()=>.0018,color:()=>0xeee6d2,sides:4,seg:2}),'cord']],
+    make:{limb:()=>new T.MeshPhysicalMaterial({vertexColors:true,roughness:.4,clearcoat:.9,clearcoatRoughness:.2,metalness:.15}),cord:()=>new T.MeshStandardMaterial({vertexColors:true,roughness:.6})}};
+}
+
+const shapes=new Map();
+// A group of meshes for one hand. inv carries the T-pose into the hand bone's space.
+export function makeWeapon(kind,hand,inv,{trim,tassel:hair,plain:bare=false,big=1}={}){
+  const key=kind+hand+trim+hair+bare+big;
+  if(!shapes.has(key)){
+    const s=hand==='R'?-1:1,at=new T.Matrix4().makeTranslation(s*(frame.hand+.045),A-.012,Z+.025);
+    const got=kind==='bow'?bowParts(trim??0xd9a441):parts(kind,{trim:trim??0xd9a441,tassel:hair??0xb3261b,plain:bare});
+    for(const [g] of got.P){if(kind!=='bow'){g.scale(big,big,big);g.applyMatrix4(at)}g.applyMatrix4(inv)}
+    shapes.set(key,got);
+  }
+  const {P,make}=shapes.get(key),group=new T.Group(),mats={};
+  for(const [g,k] of P){const m=mats[k]??=make[k]();const x=new T.Mesh(g,m);x.castShadow=true;x.frustumCulled=false;group.add(x)}
+  group.edge=(level,tint)=>{const m=mats.steel;if(m)m.glow.value.set(tint).multiplyScalar(level>=5?.9:level>=4?.6:level>=3?.38:.14)};
+  group.dispose=()=>{for(const m of Object.values(mats))m.dispose()};
+  return group;
+}
