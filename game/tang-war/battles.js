@@ -4,6 +4,7 @@ import { TANG, YAN, kinds } from './war.js';
 //《資治通鑑》卷217–223; the four women and 阿七 are ours. North of the screen is always −z.
 import { all, calm, rush, waves, hold, heads, charge, sneak, ambush, drumming, guess, pursue, grab, herd, lead, beacons, asleep } from './plays.js';
 import { field as ward } from './ward-plan.js';
+import { field as siege } from './siege-plan.js';
 const {sin,cos,PI,hypot,min,max,abs,round}=Math;
 const left=L=>L.filter(u=>u.alive&&!u.leave).length;
 // 阿七 fights at his sister's shoulder from the moment they find him until he turns back.
@@ -87,38 +88,39 @@ export const battles=[
       enter(m){m.w.emit('doors',{v:1});m.foe('sun',0,min(-48,m.h.z+22),{hp:1700,style:'short',retreat:.25,escape:1,line:'把他們全部抓回來！',up:'放走一個，我殺你們一百個！'});m.say('hong','你抓了那麼多人。換你跑了！',4)}}
   ],won:'大家都出城了'},
 
-{ id:'yongqiu',title:'雍丘',sub:'草人借箭',year:756,date:'秋天',act:'一、家沒了',xy:[668,262],place:'night',tier:.95,heroes:all,
+{ id:'yongqiu',title:'雍丘',sub:'草人借箭',year:756,date:'秋天',act:'一、家沒了',xy:[668,262],place:'siege',tier:.95,heroes:all,people:['kid'],
   why:'往東找阿七，路被燕軍圍城擋住。先幫城裡的人。',ally:'張巡',enemy:'令狐潮',
   pages:[
-    {art:'luo',head:'蘇青蘿，醫生的女兒',text:'她從東邊的睢陽來，送藥給雍丘的傷兵。城被圍了四十天，她出不去，就拿起弓站上城牆。'},
-    {art:'night',head:'一千對四萬',text:'守城的是縣令張巡。城裡箭射光了。\n他叫大家綁稻草人，穿上黑衣服，半夜用繩子放下城牆。敵人以為是人，拼命射箭。'},
-    {art:'night',head:'今晚',text:'張巡看著她們四個：「草人騙來很多箭。今天晚上，放下去的不是草人。」\n「是誰？」\n「是你們。」'}],
+    {art:'story/siege',head:'一千對四萬',text:'雍丘是一座小城。守城的是張巡，城裡只有一千多個兵。\n外面，是令狐潮的四萬人。令狐潮本來是這裡的縣令。燕軍一來，他就投降了。'},
+    {art:'story/healer',head:'蘇青蘿，醫生的女兒',text:'她從東邊的睢陽來，替爸爸送藥給傷兵。城被圍了，她出不去。\n她在城牆上替人包傷口，旁邊放著一把弓。她爸說：上山採藥的人，要會射狼。'},
+    {art:'story/empty',head:'第四十天',text:'圍了四十天，城裡的箭，全部射完了。\n張巡拿著空空的箭袋，看了很久。然後，他笑了。'}],
   after:[
-    {art:'night',head:'敵人一路逃',text:'令狐潮的營燒了。他站在遠處喊話，城上的雷萬春臉上中了六箭，一動也不動。'},
-    {art:'cliff',head:'四個人',text:'照月要找弟弟。行川要還一條命。飛紅要大家知道她是自己人。青蘿說：「我要回睢陽。我爸在那裡，那裡也快被圍了。」\n從這天起，四個人一起走。'}],
-  fact:'真的：張巡用草人騙到幾十萬支箭，後來改放五百個真的士兵下去，燒了敵營。敵人爬城，他把草淋上油點火丟下去。後來出城打，抓了十四個敵將。雷萬春臉中六箭不動。編的：四個人也在那五百人裡。',
-  field:{w:34,n:-96,s:44},lanes:[-20,0,20],start:{x:0,z:28},tide:{yan:.42,tang:.26},
+    {art:'story/fourteen',head:'令狐潮走了',text:'十四個敵將，被抓回城裡。令狐潮半夜帶兵逃走，躲進陳留，不敢再出來。\n雷萬春臉上的傷，青蘿一個一個縫好。\n「縫歪一點，比較兇。」'},
+    {art:'story/four',head:'四個人',text:'照月要找弟弟。行川要還一條命。飛紅要大家知道，她是自己人。\n青蘿背起了藥箱：「我跟你們走。路上，一定會有人受傷。」\n從這天起，四個人一起走。'}],
+  fact:'真的：張巡帶一千多人守雍丘，令狐潮帶四萬人來打。令狐潮本來是雍丘縣令，投降了燕軍；他和張巡是老朋友，在城下勸張巡投降，張巡問他「你以前最講忠義，今天的忠義在哪裡」，他慚愧地走了。敵人爬城，張巡把草捆淋上油點火丟下去。城裡箭射光了，他綁一千多個穿黑衣服的草人，半夜吊下城，騙到幾十萬支箭；後來改吊五百個敢死的兵下去砍營，令狐潮的營大亂，燒了營逃走。雷萬春站在城上和令狐潮說話，臉上中了六箭不動，令狐潮以為是木頭人，知道是真人後說「才知道你的軍令有多嚴，可是天意呢」，張巡回他「你連人倫都不懂，還談什麼天道」。不久張巡帶騎兵出城，抓了十四個敵將，令狐潮連夜逃回陳留。編的：四個人也在那五百人裡、受傷的燕軍小兵、青蘿拔箭，還有把幾個月裡的事放在同一個晚上和早上。',
+  field:siege,lanes:[-20,0,20],start:{x:0,z:30},tide:{yan:.42,tang:.26},
   setup(m){m.lei=m.lead('lei',5,34,{hp:800,style:'long',home:{x:4,z:26}})},
   parts:[
-    {id:'arrows',goal:'守住城門，讓草人多騙點箭',kills:45,front:8,
-      enter(m){m.dummy=0;m.say('xun','草人放下去了。你們擋住下面，別讓人靠近看。',.8);m.say('luo','他們真的在射草人！',7)},
+    {id:'arrows',scene:'straw',goal:'守住城牆下面，讓草人多騙點箭',kills:45,front:8,
+      enter(m){m.dummy=0;m.say('xun','草人在騙箭。別讓他們靠近看！',.8);m.say('luo','他們還在射草人！再多射一點！',7)},
       step(m,dt){if((m.dummy-=dt)<0){m.dummy=.16;const {w}=m,x=w.r(-26,26);w.arrows.push({x:x*.7,z:m.h.z-30,y:1.5,x0:x*.7,z0:m.h.z-30,x1:x,z1:47,t:0,dur:1.3,side:TANG,dmg:0,T:null,high:5,wall:w.r(2,6)})}}},
     waves('climb','敵人爬城牆了！打下四波',[['xun','稻草綁好，淋上油，點火丟下去！'],['lei','來一個，踢一個！'],['luo','箭夠了！草人借來的，全部還給他們！']],
-      {at:{x:0,z:26},front:6,n:[26,34,46],from:['ahead','sides','ahead'],mix:['spear','blade','spear','guard'],
+      {scene:'friend',at:{x:0,z:28},front:6,n:[26,34,46],from:['ahead','sides','ahead'],mix:['spear','blade','spear','guard'],
        captain:'yancap2',enter(m){m.burn=3},
        extra(m,dt){if((m.burn-=dt)>0)return;m.burn=1.8;const {w,h}=m,L=w.units.filter(u=>u.alive&&u.side===YAN&&hypot(u.x-h.x,u.z-h.z)<20&&hypot(u.x-h.x,u.z-h.z)>3);if(L.length){const u=w.pick(L);w.emit('flare',{x:u.x,z:u.z});w.burst(u.x,u.z,3.2,70,6,6)}}}),
-    {id:'raid',goal:'半夜偷襲，燒掉四堆糧草',targets:true,at:{x:0,z:4},front:-16,tide:{yan:.16,tang:.30,chase:.2,allies:['blade','blade','guard']},rest:2.4,
+    {id:'raid',scene:'rope',goal:'半夜偷襲，燒掉四堆糧草',targets:true,at:{x:0,z:30},front:-16,tide:{yan:.16,tang:.30,chase:.2,allies:['blade','blade','guard']},rest:2.4,
       enter(m){m.say('lei','他們以為又是草人，都睡了。走！',.5);m.w.emit('horn');
         for(const [x,z] of [[-22,-26],[18,-34],[-12,-58],[20,-70]]){
           for(const u of m.squad(YAN,14,x,z,{mix:['spear','guard','spear','archer'],spread:7,goal:{x,z}}))u.asleep=6.5;
           m.target('grain',x,z,{r:1.9,hp:210,onBreak(){m.w.fires.push({x,z,r:3,t:0})}})}}},
     hold('fire','守在火堆中間，等城裡的人衝出來',[0,-44],50,{at:{x:0,z:-40},front:-52,help:'雷萬春就到了',first:['me','火燒起來了！城裡看得到！'],late:['luo','煙好大……他們找不到我們，我們也找不到他們！'],relief:['lei','五百個人，全部到了！'],foot:true,tide:{from:'both'}}),
-    rush('lei','整座營都醒了！好，省得一個一個找！',{at:{x:0,z:-40},front:-54}),
+    rush('lei','整座營都醒了！好，省得一個一個找！',{scene:'boy',at:{x:0,z:-40},front:-54}),
+    charge('sally','天亮了。騎馬衝出城門，衝過去再衝回來！',[-62,26,-66],{scene:'six',sky:'dawn',at:{x:0,z:36},front:-20,first:['xun','衝過去，再衝回來！他們的陣還沒排好！'],late:['hong','他們連刀都還沒拔！'],enter(m){m.w.emit('doors',{v:1})}}),
     heads('fourteen','抓住四個敵將',[['yancap',-22,-34,'燕軍的將領'],['yancap2',20,-40,'燕軍的將領','一千人也敢出城？'],['yancap3',-14,-66,'燕軍的將領'],['yancap',18,-74,'燕軍的將領','別丟下我！']],
       {at:{x:0,z:-30},front:-46,first:['lei','將領都在跑。抓活的，一個都別漏！'],late:['lei','最後一個！看你往哪裡跑！'],tide:{yan:.34,tang:.3}}),
     {id:'linghu',goal:'打敗令狐潮',detail:'他想逃，別讓他跑掉',at:{x:0,z:-44},front:-50,tide:{yan:.40,tang:.3},
-      enter(m){m.foe('linghu',m.h.x>0?-8:8,max(-88,m.h.z-22),{hp:1900,style:'short',retreat:.2,line:'又是草人？不對……是真人！快起來！',up:'張巡！我們以前是朋友！'});m.say('me','這次不是草人。',4)}}
-  ],won:'敵營燒光了'},
+      enter(m){m.foe('linghu',m.h.x>0?-8:8,max(-88,m.h.z-22),{hp:1900,style:'short',retreat:.2,line:'張巡！我跟你沒完！',up:'天下都是燕的了！你們守這座小城，有什麼用！'});m.say('me','有用。城裡的人，都還活著。',4)}}
+  ],won:'令狐潮逃回陳留了'},
 
 { id:'baisha',title:'白沙渦',sub:'不要出聲',year:756,date:'秋天',act:'一、家沒了',xy:[612,300],place:'marsh',tier:1,heroes:all,
   why:'七千個敵人睡在水邊。趁他們睡著，去打。',ally:'張巡、雷萬春',enemy:'燕軍七千人',

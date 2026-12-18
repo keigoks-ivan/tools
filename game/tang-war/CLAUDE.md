@@ -51,6 +51,13 @@
 - 配音 `me` 的台詞每個可選主角都要錄，名單在 `changan.pages.json` 的 `me`。`cast` 的 `look.grey` 把頭髮變白。
 - 圖在外接碟 `tang-war-art/story/changan/`：`list.py` 生圖（Gemini 一次約 8 張就要等 3～4 小時）、`put.py` 放進遊戲。夏天的戲要在提示裡寫「沒有雪」，參考圖有雪會跟著畫。
 
+## 雍丘樣板關（12-18，持有人玩過長安說「可以，做雍丘」；做完等他試玩，再做下一關）
+- 主線是蘇青蘿（這關她第一次能選）：醫生的女兒拿起弓。五場戲：`straw`（草人借箭、遇到三人）、`friend`（令狐潮城下敘舊勸降）、`rope`（五百人垂繩下城、「醫生的手不能抖」）、`boy`（火燒的營裡替十五歲燕軍小兵包紮，他說北邊有個唐軍俘虜天天擦鞋＝阿七的線索，跟太原那關接得上）、`six`（天亮雷萬春臉中六箭不動、天道與人倫、開門出城）。
+- 場地 `siege`：`siege-plan.js` 是城牆、柵欄（三個缺口對三條路）、帳篷、砲、望樓、營火的位置和 `walls` 格子，純資料，node 測試也有柵欄；`siege.js` 只管畫（磚牆、城垛缺口插木柵、吊著插滿箭的草人、地上五千支箭、梯子、敵營、山上四萬人的營火）。城牆頂 y＝9.6（`scenes.js` 的 `WH`），站牆上的人 z 用 49.2；從下面拍牆上的人，鏡頭要放在 z 32～34、高 5～6，不然被城垛擋住。
+- 城門跟長安一樣用 `doors`（`main.js` 改成 `place.ward||place.siege`）。`kid` 借 `yspear` 身體，演出裡縮成 0.9。
+- 配音：`yongqiu.json`；念錯的字只改 `yongqiu.hans.json`（給模型念的簡體）用同音字，例如「張」被念成 cháng 就改「章」、「營」改「贏」，畫面上的字不變。錄音用的 Python 在 `/Volumes/X10 Data/Documents/Codex/2026-11-23/https-research-investmquest-com-learn-https/work/video-cache/prosody/venv/bin/python`。
+- 圖在外接碟 `tang-war-art/story/yongqiu/`（`list.py`、`wait.sh` 每 20 分鐘重試、`put.py`）。參考圖 `style1.jpg` 裡有照月和阿七，風景圖要寫「前景不要有人」，不然會被畫進去。
+
 ## 聲音（12-17 大改，持有人：「主旋律要熱血好聽」）
 - `sound.js` 聲音引擎（音樂、戰鼓、打擊、喊聲、按鍵），`score/` 音樂，`foley/` 音效。授權在兩個資料夾的 `CREDITS.md`；暫停畫面的名單由 `score/tracks.js` 自動產生。
 - 選曲標準：要有唱得出來的主旋律，只有鼓或鋪底的不用。不用 AI 生成的配樂。主題曲是〈Confrontation〉（笛子＋二胡），`theme`／`themeC`（加戲曲唱腔）／`map` 三個版本拍子對齊，可在同一個位置互換。

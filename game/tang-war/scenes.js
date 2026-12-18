@@ -3,6 +3,7 @@ import { rim } from './gorge.js';
 // The scenes. Every shot: cam (or art, a painting), line [who, words, face], what the people do.
 // Faces: 0 calm, 1 smile, 2 worried, 3 shouting, 4 tears. Words must match voice/*.json to be heard.
 const {sin,cos,PI,random}=Math;
+const WH=9.6;// 雍丘: the walk on top of the wall
 const fallen=(d,n,x,z,side=0,r=9)=>{for(const u of d.men(n,{x,z,side,cols:5,dx:r/3,dz:r/3,jitter:1.6,kind:['spear','blade','guard']})){u.state='down';u.t=2;u.yaw=random()*6.3;u.dead=false}};
 const blaze=(d,list)=>{d.fires=list.map(([x,z,r=2])=>({x,z,r:r*.62}));for(const [x,z,r=2] of list){if(random()<.35)d.fx.ember(x+(random()-.5)*r*1.6,.5+random()*2,z);if(random()<.10)d.fx.smoke(x+(random()-.5)*r,1.8+random(),z)}};
 
@@ -108,5 +109,85 @@ export const scenes={
     {time:3,enter(d){d.put('po',1.5,-72.4,0,{pose:'halt'});d.put('hong',0,-73.4,0);d.look('hong','po');const L=d.men(16,{x:0,z:-84,cols:8,dx:1.5,dz:1.4,kind:'folk',yaw:0,state:'run',v:[0,3],gait:3});d.after(2.4,()=>L.forEach(u=>{u.state='stand';u.vz=0}))},cam:[[-1.8,1.3,-68.4,.6,1.4,-75,42],[-2.6,1.7,-66.6,.2,1.4,-75,44]]},
     {line:['hong','聽到了嗎？我是長安人。',4],wait:.7,rest:1.1,enter(d){d.off('po');d.clear();d.men(14,{x:0,z:-84,cols:7,dx:1.9,kind:'folk',yaw:0});d.put('hong',0,-72.6,0,{pose:'proud'});d.look('hong',{x:0,z:-40})},cam:d=>d.near('hong',.35,1.65,1.5,32,{push:.18})},
     {line:['sun','把他們全部抓回來！',3],out:true,sound(d){d.audio.play('horn',{gain:.7,rate:.8});d.audio.play('charge',{gain:.6,delay:.4})},enter(d){d.off('po');d.clear();d.put('hong',.2,-72,0,{armed:true});d.men(30,{x:0,z:-50,cols:9,dx:2.2,dz:2.2,side:1,kind:['spear','blade','guard'],yaw:PI,state:'run',v:[0,-5.4],gait:6})},cam:[[2.2,1,-77.4,0,1.9,-50,42],[1.8,1.2,-76.4,0,1.9,-52,38]]}
+  ]},
+  // 雍丘. The doctor's daughter, the straw men, and a magistrate who will not stop smiling.
+  straw:{music:'night',set(d){d.doors(0,true)},shots:[
+    {title:['雍丘','西元 756 年，秋天。被圍的第四十天'],time:6.6,fade:true,glide:7,cam:[[-18,2,18,-6,6.4,48,46],[-11,3.2,26,-4,7.6,48,42]],
+      enter(d){d.marks.bows=d.men(30,{x:-2,z:6,cols:15,dx:2.3,dz:2,side:1,kind:['archer','archer','spear'],yaw:0});d.put('luo',-14,49.2,PI,{y:WH});d.put('xun',-11,49.2,PI,{y:WH})},
+      sound(d){for(let i=0;i<7;i++)d.audio.play('arrow',{gain:.35,delay:.4+i*.7,rate:.9+.2*random()});d.audio.play('thump',{gain:.3,delay:1.6})}},
+    {line:['luo','別動。箭頭還在裡面。',2],wait:.6,art:'story/healer'},
+    {line:['xun','城裡一支箭都沒有了？那就去跟令狐潮借。',1],rest:.8,art:'story/empty'},
+    {line:['hong','他們在射……稻草人？',2],wait:.5,art:'story/straw',pan:'fast',sound(d){d.audio.play('arrow',{gain:.4});d.audio.play('thump',{gain:.35,delay:.3})}},
+    {line:['chuan','一個晚上射了幾萬支。這個縣令，很會打仗。',0],enter(d){d.put('chuan',-6.6,41.6,PI);d.put('yue',-8.4,42.4,PI);d.put('hong',-4.8,42.6,PI);d.look('chuan',{x:-10,y:6,z:48});d.look('yue',{x:-14,y:5,z:48});d.look('hong',{x:-9,y:4,z:48})},cam:d=>d.near('chuan',.5)},
+    {line:['luo','你們是誰？快進來！外面都是燕軍！',2],enter(d){d.doors(.18);d.off('luo');d.put('luo',.4,46.2,0);d.walk('luo',-1.6,44.6,2.2,()=>d.face('luo','yue'));d.face('yue','luo');d.face('chuan','luo');d.face('hong','luo')},cam:d=>d.over('yue','luo',{dist:1.9})},
+    {line:['yue','我們要往東走，去找我弟弟。',2],enter(d){d.put('luo',-1.6,44.6,0);d.face('luo','yue',true);d.pose('yue','worry')},cam:d=>d.near('yue',-.45)},
+    {line:['luo','往東的路，被四萬個人擋住了。',2],enter(d){d.look('luo','yue')},cam:d=>d.near('luo',.42)},
+    {line:['xun','有人來看草人了！別讓他們靠近城牆！',3],sound(d){d.audio.play('horn',{gain:.5,rate:.85})},enter(d){d.face('xun',PI,true)},cam:[[-8.2,5.4,32,-11,WH+1.5,49.2,26],[-8.6,5.8,33.6,-11,WH+1.55,49.2,22]]},
+    {line:['luo','我也去。',0],enter(d){d.face('luo',PI*.85);d.look('luo',{x:-11,y:WH+1.5,z:49.2})},cam:d=>d.near('luo',-.5)},
+    {line:['xun','你是醫生。',2],cam:[[-9.2,6,34,-11,WH+1.55,49.2,20],[-9.4,6.1,34.8,-11,WH+1.55,49.2,17]]},
+    {line:['luo','下面也會有人受傷。',1],rest:.8,enter(d){d.at('luo').armed=true;d.face('luo',PI,true);d.look('luo',{x:-1.6,y:1.6,z:20})},cam:d=>d.near('luo',.4,1.6,1.55,32,{push:.16})},
+    {time:3,out:true,sound(d){d.audio.play('horn',{gain:.6,rate:.8});d.audio.play('taiko',{gain:.8,delay:.6})},
+      enter(d){d.clear();d.doors(0);for(const [w,x] of [['luo',-1.2],['yue',-3.4],['chuan',1.4],['hong',3.4]])d.put(w,x,38,PI,{armed:true});d.men(40,{x:0,z:8,cols:10,dx:2.2,dz:2.2,side:1,kind:['spear','guard','blade'],state:'run',v:[0,3.4],yaw:0,gait:5})},
+      cam:[[2.6,.8,43.6,0,1.9,20,44],[-2,1.1,43.4,0,1.9,20,40]]}
+  ]},
+  // Old friends, one on each side of the wall.
+  friend:{music:'map',shots:[
+    {line:['linghu','張巡！是我，令狐潮。好久不見了！',1],wait:1.4,fade:true,glide:6,
+      enter(d){d.put('xun',-11,49.2,PI,{y:WH});d.put('linghu',-11,16,PI,{mounted:true});d.walk('linghu',-11,29,2.4);d.men(48,{x:-8,z:8,cols:12,dx:2.2,dz:2.2,side:1,kind:['spear','guard','blade','rider'],yaw:0,state:'run',v:[0,2.4],gait:3});d.put('luo',-15,42.6,PI);d.put('hong',-13.4,42,PI);d.put('yue',-16.8,42.2,PI);d.put('chuan',-12,43,PI)},
+      cam:[[-12.2,WH+2.4,52,-11,1.6,28,40],[-11.8,WH+2,51,-11,1.8,28,36]]},
+    {line:['xun','令狐兄。你瘦了。',0],wait:.3,rest:.8,art:'story/oldfriend'},
+    {line:['linghu','天下的事，已經完了。你守著這座小城，到底是守給誰看？',1],enter(d){d.put('linghu',-11,29,0,{mounted:true})},cam:[[-15.4,1.55,45.6,-11,2.4,29,36],[-15,1.6,44.8,-11,2.4,29,34]]},
+    {line:['hong','他們……認識？',2],enter(d){d.look('hong','luo')},cam:d=>d.near('hong',.45)},
+    {line:['luo','以前是朋友。他本來是這裡的縣令。',2],enter(d){d.look('luo','linghu');d.pose('luo','worry')},cam:d=>d.near('luo',-.42)},
+    {line:['xun','你以前最愛說忠義。今天，你的忠義在哪裡？',3],enter(d){d.pose('xun','point')},cam:[[-8.6,5.6,33,-11,WH+1.5,49.2,24],[-9,5.9,34.6,-11,WH+1.55,49.2,19]]},
+    {line:['linghu','……攻城！',3],out:true,sound(d){d.audio.play('horn',{gain:.7,rate:.8});d.audio.play('roar',{gain:.6,delay:.4})},
+      enter(d){d.clear();d.put('linghu',-11,24,PI,{mounted:true});d.men(56,{x:0,z:12,cols:14,dx:2.2,dz:2.2,side:1,kind:['spear','guard','blade'],yaw:0,state:'run',v:[0,4.2],gait:5.5})},
+      cam:[[-2,1.1,40,-6,2,16,44],[-3,1.3,39,-6,2,16,40]]}
+  ]},
+  // The ropes go down again. This time nobody on them is made of straw.
+  rope:{music:'night',set(d){d.doors(0,true)},shots:[
+    {line:['xun','今天晚上放下去的，不是草人。',0],wait:.8,rest:.8,fade:true,art:'story/descend'},
+    {line:['yancap','又是草人！張巡當我們是傻子嗎？睡覺睡覺！',1],rest:.6,art:'story/laugh',pan:'fast'},
+    {line:['hong','笑吧。等一下就笑不出來了。',1],enter(d){d.put('hong',-16,42.4,PI,{armed:true});d.put('yue',-18.4,43,PI);d.put('chuan',-13.6,43.2,PI);d.put('luo',-17.2,44,PI);d.put('lei',-11.4,42.8,PI);d.men(30,{x:-14,z:45,cols:15,dx:1.8,dz:1.4,kind:['blade','spear','guard'],yaw:PI});d.look('hong',{x:-14,y:1,z:-10})},cam:d=>d.near('hong',.5)},
+    {line:['lei','五百個人。看到糧草，就燒。',0],enter(d){d.look('lei','hong')},cam:d=>d.near('lei',-.4)},
+    {line:['yue','青蘿，你的手在抖。',2],enter(d){d.face('yue','luo');d.look('yue','luo')},cam:d=>d.over('luo','yue',{dist:1.6})},
+    {line:['luo','我爸說，醫生的手，不能抖。',2],enter(d){d.pose('luo','worry');d.look('luo',{x:-17,y:.6,z:42})},cam:d=>d.near('luo',.45)},
+    {line:['luo','……射箭的手，也一樣。',0],rest:.7,enter(d){d.pose('luo','fist');d.at('luo').armed=true;d.look('luo',{x:-14,y:1.6,z:0})},cam:d=>d.near('luo',-.35,1.65,1.55,32,{push:.18})},
+    {line:['lei','走！',3],out:true,time:2.6,enter(d){d.clear();for(const [w,x] of [['luo',-17],['yue',-19],['chuan',-15],['hong',-13],['lei',-11]]){d.put(w,x,42.6,PI,{armed:true});d.walk(w,x,20,5.6)}const L=d.men(30,{x:-14,z:46,cols:15,dx:1.8,dz:1.4,kind:['blade','spear','guard'],yaw:PI,state:'run',v:[0,-5.4],gait:5.6})},
+      cam:[[-10.6,.9,46.6,-14,1.6,26,44],[-11.4,1.2,45.6,-14,1.6,22,40]]}
+  ]},
+  // In the burning camp, a boy no older than 阿七.
+  boy:{music:'night',shots:[
+    {line:['luo','別動。箭頭還在裡面。',0],wait:.9,rest:.6,fade:true,art:'story/boy'},
+    {line:['kid','你……你不殺我？',2],enter(d){d.put('kid',1.6,-41.2,PI,{pose:'hurt'});d.at('kid').body.root.scale.setScalar(.9);d.put('luo',1.2,-39.6,PI+.2);d.look('luo','kid');d.look('kid','luo')},step(d){blaze(d,[[-8,-46,3],[9,-50,3.6],[-4,-56,4]])},cam:d=>d.near('kid',.5)},
+    {line:['luo','我爸說，到了我手上的，都是病人。',1],step(d){blaze(d,[[-8,-46,3],[9,-50,3.6],[-4,-56,4]])},cam:d=>d.near('luo',-.45)},
+    {line:['yue','你幾歲？',2],enter(d){d.put('yue',-1.6,-37.6,2.4);d.walk('yue',-.6,-40,1.8,()=>d.face('yue','kid'));d.look('yue','kid')},step(d){blaze(d,[[-8,-46,3],[9,-50,3.6],[-4,-56,4]])},cam:d=>d.pair('yue','kid',1,3.6,1.55,38)},
+    {line:['kid','十五。他們到村子裡抓人，一家要出一個。',4],enter(d){d.look('kid','yue')},step(d){blaze(d,[[-8,-46,3],[9,-50,3.6],[-4,-56,4]])},cam:d=>d.near('kid',-.4)},
+    {line:['yue','……我弟弟也是。',4],rest:.8,enter(d){d.put('yue',-.6,-40,1.6,{pose:'worry'})},cam:d=>d.near('yue',.42)},
+    {line:['kid','我們營裡押過一批唐軍，往北邊送了。有一個很小的，每天都在擦他的鞋。',2],step(d){blaze(d,[[-8,-46,3],[9,-50,3.6],[-4,-56,4]])},cam:d=>d.over('yue','kid',{dist:1.6})},
+    {line:['kid','他說，是他姊姊做的。',0],wait:.4,cam:d=>d.near('kid',.4)},
+    {line:['yue','……阿七。',4],wait:.6,rest:1.2,sound(d){d.audio.duck(.1,3,1)},cam:d=>d.near('yue',.3,1.55,1.55,30,{push:.2})},
+    {line:['chuan','營醒了！走！',3],sound(d){d.audio.play('horn',{gain:.7,rate:.8});d.audio.play('drum',{gain:.6,delay:.3})},enter(d){d.put('chuan',-4,-34,PI,{armed:true});d.walk('chuan',-2,-38,5,()=>d.face('chuan','yue'))},step(d){blaze(d,[[-8,-46,3],[9,-50,3.6],[-4,-56,4]])},cam:[[3,1.6,-35,-1,1.6,-40,40],[2.6,1.6,-35.6,-1,1.6,-40,38]]},
+    {line:['kid','往南跑！南邊的人少！',3],enter(d){d.pose('kid','point');d.face('kid',0,true)},cam:d=>d.near('kid',.2)},
+    {time:3,out:true,sound(d){d.audio.play('roar',{gain:.7});d.audio.play('taiko',{gain:.9,delay:.4})},enter(d){d.clear();d.off('kid');for(const [w,x] of [['yue',-1.6],['chuan',1.6],['luo',0]])d.put(w,x,-40,PI,{armed:true});d.men(36,{x:0,z:-62,cols:9,dx:2.2,side:1,kind:['spear','guard','blade'],state:'run',v:[0,4],yaw:0,gait:5});d.men(20,{x:-22,z:-40,cols:5,dx:1.8,side:1,kind:['spear','blade'],state:'run',v:[4,0],yaw:PI/2,gait:5})},step(d){blaze(d,[[-8,-46,3],[9,-50,3.6],[-4,-56,4]])},
+      cam:[[2.4,.9,-35,0,1.8,-56,44],[-2,1.2,-35.4,0,1.8,-56,40]]}
+  ]},
+  // Morning. A man on the wall with six arrows in his face, and he does not move.
+  six:{music:'map',set(d){d.sky('dawn',true);d.doors(0,true)},leave(d){d.doors(1,true)},shots:[
+    {line:['linghu','張巡！燒我的營，算你狠！出來說話！',3],wait:1.2,fade:true,glide:6,
+      enter(d){d.put('lei',-12,49.2,PI,{y:WH});d.put('linghu',-12,8,PI,{mounted:true});d.walk('linghu',-12,22,2.6);d.men(64,{x:-6,z:2,cols:16,dx:2.2,dz:2.2,side:1,kind:['spear','guard','archer','rider'],yaw:0,state:'run',v:[0,2.4],gait:3})},
+      cam:[[-13.4,WH+2.6,53,-12,1.6,20,42],[-12.8,WH+2.2,52,-12,1.8,20,38]]},
+    {line:['lei','張大人在睡覺。有話，跟我說。',0],enter(d){d.face('lei',PI,true)},cam:[[-9.6,5.4,32.6,-12,WH+1.5,49.2,24],[-10,5.8,34.2,-12,WH+1.55,49.2,19]]},
+    {line:['linghu','放箭！',3],sound(d){for(let i=0;i<6;i++)d.audio.play('arrow',{gain:.5,delay:.5+i*.18});d.audio.play('bow',{gain:.5,delay:.3})},enter(d){d.clear();d.put('linghu',-12,22,PI,{mounted:true});d.men(18,{x:-12,z:26,cols:9,dx:1.6,side:1,kind:'archer',yaw:0})},cam:[[-6,1.2,36,-12,2.6,22,40],[-6.6,1.3,35,-12,2.6,22,38]]},
+    {line:['hong','他中箭了！他……他怎麼都不動？',2],wait:.9,rest:.6,art:'story/six',sound(d){for(let i=0;i<6;i++)d.audio.play('thump',{gain:.45,delay:i*.14,rate:1.2})}},
+    {line:['linghu','是木頭人吧？又是騙我的？',4],art:'story/wood'},
+    {line:['yancap','將軍……是真人。是雷萬春。',2],art:'story/wood',pan:'fast'},
+    {line:['linghu','看到雷將軍，我才知道你的軍令有多嚴。可是天意呢？天意不在你那邊！',2],cam:[[-8,1.4,40,-12,2.4,22,36],[-8.6,1.5,39,-12,2.4,22,32]]},
+    {line:['xun','你連做人的道理都不懂，還談什麼天意！',3],rest:.7,art:'story/oldfriend',pan:'fast'},
+    {line:['luo','別動。……這次是真的別動。',1],wait:.8,art:'story/pull'},
+    {line:['lei','我本來就沒動。',1],rest:.9,art:'story/pull'},
+    {line:['xun','開門！騎馬的跟我出去，一人抓一個將！',3],out:true,sound(d){d.audio.play('wood',{gain:.8,rate:.5});d.audio.play('horn',{gain:.7,delay:.6});d.audio.play('charge',{gain:.7,delay:1})},
+      enter(d){d.clear();d.off('lei','linghu');d.doors(1);d.put('xun',0,50,PI,{mounted:true,armed:true});d.walk('xun',0,38,4.6);for(const [w,x] of [['luo',-2.4],['hong',2.4]]){d.put(w,x,52,PI,{mounted:true,armed:true});d.walk(w,x,40,4.4)}d.men(16,{x:0,z:55,cols:4,dx:2,dz:2.4,kind:'rider',yaw:PI,state:'run',v:[0,-4.4],gait:5})},
+      cam:[[3.4,1.2,30,0,2.6,46,44],[2.4,1.4,32,0,2.6,46,40]]}
   ]}
 };
