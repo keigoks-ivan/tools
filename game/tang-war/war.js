@@ -30,7 +30,7 @@ export class War{
     this.field=field;this.boost=boost;this.walls=field.walls||null;this.targets=[];this.rollers=[];this.fires=[];this.wind=null;this.peace=false;this.hush=false;this.flock=null;this.tier=1;
     this.rand=random;this.crowd=crowd;this.hard=hard;
     this.time=0;this.real=0;this.units=[];this.officers=[];this.bases=[];this.arrows=[];this.drops=[];this.strikes=[];this.ghosts=[];this.solids=(field.solids||[]).map(s=>({...s}));
-    this.events=[];this.next=1;this.morale=50;this.over=null;this.freeze=0;this.slow=1;this.slowFor=0;
+    this.events=[];this.next=1;this.rear=[];this.reach={w:field.w,n:field.n};this.morale=50;this.over=null;this.freeze=0;this.slow=1;this.slowFor=0;
     this.lanes=[-26,0,26].map(x=>({x,front:20,hold:false}));
     this.chasers=0;this.tokens=0;this.cells=new Map();this.calm=true;
     this.stats={ko:0,best:0,officers:0,bases:0,damage:0,musou:0};
@@ -68,6 +68,15 @@ export class War{
       state:'idle',t:0,move:null,cd:1.2,think:0,alive:true,flash:0,orbit:this.rand()<.5?-1:1,hits:0,named:true,home:null,engaged:false,struck:false,size:1,...more};
     this.officers.push(o);return o;
   }
+  // Every enemy in sight can be fought. The great armies (host.js) and the ranks waiting at the back (rear) are
+  // only pictures until something of the hero's reaches them; from that moment they are men like the rest.
+  meet(x,z,r,test){
+    this.host?.meet(x,z,r,test);
+    const L=this.rear;for(let i=L.length-1;i>=0;i--){const v=L[i];if(hypot(v.x-x,v.z-z)>r||test&&!test(v))continue;
+      L.splice(i,1);this.enlist(this.spawn(YAN,v.kind,v.x,v.z,{chase:true}),v)}
+  }
+  // Findable at once, in the same frame, by whatever looks for neighbours.
+  enlist(u,v){u.state='stand';u.yaw=v.yaw;u.size=v.size;const k=this.key(u.x,u.z),c=this.cells.get(k);if(c)c.push(u);else this.cells.set(k,[u]);return u}
   base(id,name,x,z,{owner=YAN,guards=18,r=9,garrison=12}={}){
     const b={id,name,x,z,r,owner,guards,left:guards,captain:null,flag:owner?1:0,garrison,open:owner===TANG,pulse:0,seen:false};
     this.bases.push(b);return b;
@@ -103,6 +112,8 @@ export class War{
     if(this.slowFor>0){this.slowFor-=real;if(this.slowFor<=0)this.slow=1}
     const dt=real*this.slow;this.time+=dt;
     this.hash();
+    const P=this.script?.part;if(!this.peace&&!this.hush&&!P?.sneak&&!P?.talk&&this.hero.hp>0)this.meet(this.hero.x,this.hero.z,2.6);
+    for(const u of this.ghosts)this.meet(u.x,u.z,1.9);
     this.read(input,real);
     this.stepHero(dt,input);
     if(this.ghosts.length)this.stepGhosts(dt);
@@ -173,6 +184,7 @@ export class War{
     h.lock=best;this.emit(best?'lock':'face',{on:true});
   }
   begin(move,input){
+    this.meet(this.hero.x,this.hero.z,3.4);
     const h=this.hero,foe=this.aim(move.far?move.reach:move.dash?9:5.5,input);
     h.move=move;h.hit=0;h.struck.clear();this.set(h,'move');
     if(move.act?.steady)h.invuln=max(h.invuln,move.act.steady);
@@ -374,7 +386,7 @@ export class War{
   }
   slide(o,dx,dz){
     const x0=o.x,z0=o.z;
-    o.x=clamp(o.x+dx,-this.field.w,this.field.w);o.z=clamp(o.z+dz,this.field.n,this.field.s);this.field.clip?.(o);
+    o.x=clamp(o.x+dx,-this.reach.w,this.reach.w);o.z=clamp(o.z+dz,this.reach.n,this.field.s);this.field.clip?.(o);
     for(const s of this.solids){const x=o.x-s.x,z=o.z-s.z,d=hypot(x,z),r=s.r+.5;if(d<r&&d>.001){o.x=s.x+x/d*r;o.z=s.z+z/d*r}}
     this.keep(o,x0,z0);
   }
@@ -400,6 +412,7 @@ export class War{
       if(d>R+(v.named?.35:.2)||(v.y||0)>4.2)return false;
       return half>=3||d<(beside||.9)||abs(turn(atan2(dx,dz)-face))<half+.25/max(.5,d);
     };
+    if(hero)this.meet(by.x,by.z,R+.5,inside);
     for(const u of this.units)if(u.alive&&u.side!==by.side&&abs(u.x-by.x)<R+1&&abs(u.z-by.z)<R+1&&inside(u))list.push(u);
     let kills=0,n=0;
     for(const u of list){
@@ -446,7 +459,7 @@ export class War{
     return {n,kills};
   }
   burst(x,z,r,dmg,push,up){
-    let n=0;
+    let n=0;this.meet(x,z,r+.3);
     for(const u of this.units)if(u.alive&&u.side===YAN){const dx=u.x-x,dz=u.z-z,d=hypot(dx,dz);if(d<r+.3){n++;this.harm(u,dmg,dx/max(.4,d)*push,dz/max(.4,d)*push,up*this.r(.8,1.1),this.hero)}}
     for(const o of this.officers)if(o.alive&&!o.gone&&o.side===YAN&&hypot(o.x-x,o.z-z)<r+.5){this.wound(o,dmg,{push,heavy:true,up:0},this.hero);n++}
     for(const g of this.targets)if(!g.broken&&hypot(g.x-x,g.z-z)<r+g.r){this.smash(g,dmg);n++}
@@ -477,7 +490,7 @@ export class War{
     if(this.wind){
       const k=this.wind;
       if(h.state!=='special'&&!this.over)this.slide(h,k.x*dt,k.z*dt);
-      for(const u of this.units)if(u.alive&&u.state!=='air'){u.x=clamp(u.x+k.x*dt*.7,-this.field.w-3,this.field.w+3);u.z+=k.z*dt*.7}
+      for(const u of this.units)if(u.alive&&u.state!=='air'){u.x=clamp(u.x+k.x*dt*.7,-this.reach.w-3,this.reach.w+3);u.z+=k.z*dt*.7}
     }
   }
   roll(x,z,vx,vz,r=1){this.rollers.push({x,z,vx,vz,r,t:0,life:9,spin:0});this.emit('roll',{x,z})}
@@ -570,9 +583,10 @@ export class War{
         const h=this.hero,s=this.stats;s.ko++;
         this.morale=min(100,this.morale+.03*(1-this.morale/120));
         this.emit('ko',{x:u.x,z:u.z,ko:s.ko,captain:!!u.captain});
-        // Every hundred men: a breath, and the blood is up.
-        if(s.ko%100===0){h.hp=min(h.max,h.hp+h.max*.04);h.gauge=min(100,h.gauge+30);this.emit('hundred',{ko:s.ko})}
-        if(u.captain||this.rand()<.012)this.drops.push({x:u.x,z:u.z,kind:u.captain?'feast':'bread',t:0});
+        // Every hundred men: a breath, and the blood is up. Not more than once in ten seconds: in the thick of a
+        // great army a hundred fall at a stroke.
+        if(s.ko%100===0){const fed=this.time>=(h.fed||0);if(fed){h.fed=this.time+10;h.hp=min(h.max,h.hp+h.max*.04);h.gauge=min(100,h.gauge+30)}this.emit('hundred',{ko:s.ko,fed})}
+        if(u.captain||this.rand()<(u.joined?.003:.012))this.drops.push({x:u.x,z:u.z,kind:u.captain?'feast':'bread',t:0});
       }
       for(const b of this.bases)if(b.owner===YAN&&u.base===b&&!u.captain)b.left=max(0,b.left-1);
       if(u.captain)this.capture(u.base,TANG,by);
@@ -605,7 +619,7 @@ export class War{
   placeWall(dt){
     const h=this.hero,rx=cos(h.yaw),rz=-sin(h.yaw),K=musou[h.art.special.kind];if(K.place)return K.place(this,h);
     for(const u of h.wall||[]){
-      u.x=clamp(h.x+rx*u.row-sin(h.yaw)*abs(u.row)*.05,-this.field.w-2,this.field.w+2);u.z=h.z+rz*u.row-cos(h.yaw)*abs(u.row)*.05;u.yaw=h.yaw;u.state='drill';u.drillT=h.t;u.vx=u.vz=0;
+      u.x=clamp(h.x+rx*u.row-sin(h.yaw)*abs(u.row)*.05,-this.reach.w-2,this.reach.w+2);u.z=h.z+rz*u.row-cos(h.yaw)*abs(u.row)*.05;u.yaw=h.yaw;u.state='drill';u.drillT=h.t;u.vx=u.vz=0;
     }
   }
   stepSpecial(dt,ix,iz){
@@ -648,6 +662,7 @@ export class War{
   front(halfWidth,depth,dmg,push,up){
     const h=this.hero,fx=sin(h.yaw),fz=cos(h.yaw);let n=0;
     const hit=(v)=>{const dx=v.x-h.x,dz=v.z-h.z,f=dx*fx+dz*fz,s=dx*fz-dz*fx;return f>-1.6&&f<depth&&abs(s)<halfWidth};
+    this.meet(h.x,h.z,hypot(halfWidth,depth),hit);
     for(const u of this.units)if(u.alive&&u.side===YAN&&hit(u)){n++;this.harm(u,dmg,fx*push+this.r(-2,2),fz*push+this.r(-2,2),up*this.r(.7,1.2),h)}
     for(const g of this.targets)if(!g.broken&&hit(g)){n++;this.smash(g,dmg)}
     for(const o of this.officers)if(o.alive&&!o.gone&&o.side===YAN&&hit(o)){n++;this.wound(o,dmg*.7,{push:4,heavy:true,up:0},h)}
@@ -733,14 +748,14 @@ export class War{
         else if(T===h){
           if(hypot(h.x-u.x,h.z-u.z)<k.reach+.35&&h.y<1.2)this.hurt(k.dmg*(u.captain?1.8:1),u.x,u.z,{by:u});
         }else if(T&&T.alive&&hypot(T.x-u.x,T.z-u.z)<k.reach+.6){
-          if(T.named)this.wound(T,T.general?(T.chief?3.6:4.8):2.2,{push:0},u);
+          if(T.named)this.wound(T,(T.general?(T.chief?3.6:4.8):2.2)*(this.melee?.25:1),{push:0},u);
           else if(this.rand()<.62){
-            const edge=(u.side===TANG?1.2:1)*this.power(u.side)/this.guard(T.side);
+            const edge=(u.side===TANG?(this.melee||1.2):1)*this.power(u.side)/this.guard(T.side);
             this.harm(T,this.r(5,11)*edge,(T.x-u.x)*.9,(T.z-u.z)*.9,0,u);
           }else if(this.rand()<.1&&abs(u.x-h.x)+abs(u.z-h.z)<18)this.emit('clash',{x:(u.x+T.x)/2,z:(u.z+T.z)/2,far:true});
         }
       }
-      if(u.t>=k.dur){u.state='stand';u.t=0;u.cd=this.r(1.1,2.6)*(u.captain?.6:1);u.claimed=false}
+      if(u.t>=k.dur){u.state='stand';u.t=0;u.cd=(this.melee&&T!==h?this.r(.35,1.2):this.r(1.1,2.6))*(u.captain?.6:1);u.claimed=false}
       return;
     }
     // Think a few times a second; the rest of the time just carry on.
@@ -751,7 +766,7 @@ export class War{
       u.hunting=want&&(this.chasers<(this.hard?34:28)||u.hunting||u.captain);
       if(u.hunting)u.target=h;
       else if(u.quarry?.alive&&!u.quarry.gone)u.target=u.quarry;
-      else u.target=this.foeOf(u,u.k.far?16:u.state==='stand'?6:8.5);
+      else u.target=this.foeOf(u,u.k.far?16:this.melee?12:u.state==='stand'?6:8.5);
     }
     const k=u.k,T=u.target&&(u.target===h?h.state!=='dead':u.target.alive&&!u.target.gone)?u.target:null;
     let gx,gz,stop=1.2,face=null;
@@ -794,7 +809,7 @@ export class War{
     if(hd<1.15&&h.y<1){px-=hx/max(.1,hd)*(1.15-hd)*1.6;pz-=hz/max(.1,hd)*(1.15-hd)*1.6}
     // Leave the general room to be seen: nobody crowds his back.
     if(u.side===TANG&&hd<6&&!h.mounted){const back=(hx*sin(this.view??0)+hz*cos(this.view??0));if(back<0&&hd>.01){const side=hx*cos(this.view??0)-hz*sin(this.view??0);const k=(6-hd)*.22*(side>0?-1:1);px+=cos(this.view??0)*k;pz-=sin(this.view??0)*k}}
-    const x0=u.x,z0=u.z;u.x=clamp(u.x+(vx+clamp(px*6,-3,3))*dt,-this.field.w-3,this.field.w+3);u.z+=(vz+clamp(pz*6,-3,3))*dt;this.field.clip?.(u);
+    const x0=u.x,z0=u.z;u.x=clamp(u.x+(vx+clamp(px*6,-3,3))*dt,-this.reach.w-3,this.reach.w+3);u.z+=(vz+clamp(pz*6,-3,3))*dt;this.field.clip?.(u);
     for(const s of this.solids){const x=u.x-s.x,z=u.z-s.z,q=hypot(x,z),r=s.r+.3;if(q<r&&q>.001){u.x=s.x+x/q*r;u.z=s.z+z/q*r}}
     this.keep(u,x0,z0);
     const look=u.state==='run'&&!(T===h&&d<3)?atan2(vx,vz):face??(u.side?0:PI);
@@ -810,7 +825,7 @@ export class War{
     if(d<1.6||abs(dz)<1.2&&abs(dx)<3){u.leg=(u.leg||0)+1;if(u.leg>=u.path.length){u.arrived=true;u.leave=this.time;this.emit('arrived',{u});u.onArrive?.(u)}return}
     let px=0,pz=0;this.near(u.x,u.z,1,v=>{if(v===u)return;const x=u.x-v.x,z=u.z-v.z,q=x*x+z*z;if(q<1&&q>.0001){const w=(1-sqrt(q))/sqrt(q);px+=x*w;pz+=z*w}});
     const sp=u.k.speed*u.pace;if(u.state!=='run'){u.state='run';u.t=u.seed}
-    const vx=dx/d*sp+clamp(px*5,-2,2),vz=dz/d*sp+clamp(pz*5,-2,2),x0=u.x,z0=u.z;u.x=clamp(u.x+vx*dt,-this.field.w-2,this.field.w+2);u.z+=vz*dt;
+    const vx=dx/d*sp+clamp(px*5,-2,2),vz=dz/d*sp+clamp(pz*5,-2,2),x0=u.x,z0=u.z;u.x=clamp(u.x+vx*dt,-this.reach.w-2,this.reach.w+2);u.z+=vz*dt;
     for(const s of this.solids){const x=u.x-s.x,z=u.z-s.z,q=hypot(x,z),r=s.r+.3;if(q<r&&q>.001){u.x=s.x+x/q*r;u.z=s.z+z/q*r}}
     this.keep(u,x0,z0);if(this.walls&&hypot(u.x-x0,u.z-z0)<sp*dt*.3)u.x+=(u.seed>5?1:-1)*sp*dt*.6;
     u.yaw+=clamp(turn(atan2(vx,vz)-u.yaw),-dt*8,dt*8);u.gait=sp;

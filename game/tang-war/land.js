@@ -17,7 +17,7 @@ const V=(x,y,z)=>new T.Vector3(x,y,z).normalize();
 // One row a place: light, air, earth and what stands on it. Colours are the painter's to change.
 export const themes={
   xiangji:{sky:[[.95,.62,.33],[.33,.42,.58]],glow:[1,.50,.20],sun:[-.74,.40,-.46],light:[0xffc98a,3.5],hemi:[0xb9c8e6,0x7d5a36,.85],haze:0xd0a06a,fog:[55,245],
-    grass:[[.42,.34,.13],[.60,.45,.19],[.30,.30,.12]],soil:[[.36,.25,.15],[.52,.38,.24]],leaves:['#d8951c','#c47418','#e8b338','#a5601a','#8a6a22'],trees:84,blades:8500,air:'leaf',temple:[-76,30],city:true,hills:[0x6f6a72,0x5f5348,0x54452c]},
+    grass:[[.42,.34,.13],[.60,.45,.19],[.30,.30,.12]],soil:[[.36,.25,.15],[.52,.38,.24]],leaves:['#d8951c','#c47418','#e8b338','#a5601a','#8a6a22'],trees:84,blades:8500,air:'leaf',temple:[-98,30],city:true,hills:[0x6f6a72,0x5f5348,0x54452c]},
   canyon:{sky:[[.97,.76,.48],[.34,.47,.64]],glow:[1,.66,.34],sun:[-.60,.46,.44],light:[0xffcf96,4.6],hemi:[0x9db8e6,0x7a5530,.62],haze:0xd9ad78,fog:[50,400],
     grass:[[.46,.35,.18],[.62,.49,.27],[.38,.34,.16]],soil:[[.50,.35,.20],[.66,.49,.31]],leaves:['#7a7a34'],trees:0,blades:11000,tuft:.52,air:'dust',hills:[0x9a7c5c,0x8d6d4a,0x7d5c3a],form:'canyon',gorge:true},
   // 長安 at dusk, and after curfew. See ward.js.
@@ -180,7 +180,7 @@ function trees(scene,count,th,F,spots){
 // 善導塔: a square brick tower of thirteen close eaves, beside the hall it belongs to.
 function temple(scene,[tx,tz]){
   const L=[],brick=0xa98255,dark=0x6b4a30,tile=0x4a4644,red=0x8a2f20,cream=0xc9b48c;
-  L.push(box(9,2.4,9,0,1.2,0,0x8a7558));
+  L.push(box(9,2.4,9,0,1.2,0,0x8a7558),box(9,6,9,0,-3,0,0x8a7558));
   let y=2.4,w=6.2;
   L.push(box(w,6,w,0,y+3,0,brick));
   for(const r of [0,PI/2,PI,-PI/2])L.push(box(1.4,2.8,.2,sin(r)*w/2,y+1.4,cos(r)*w/2,0x2a1b12,r));
@@ -194,12 +194,13 @@ function temple(scene,[tx,tz]){
   L.push(tone(new T.ConeGeometry(w*.75,1.6,4).rotateY(PI/4).translate(0,y+.8,0),dark),rod(.16,3,0,y+1,0,0xb98a3a,{top:.03}));
   // Main hall.
   const hx=-3,hz=20;
-  L.push(box(20,1.4,13,hx,.7,hz,0x9a8668),box(16,4.6,9,hx,3.7,hz,cream));
+  L.push(box(20,1.4,13,hx,.7,hz,0x9a8668),box(20,6,13,hx,-3,hz,0x9a8668),box(16,4.6,9,hx,3.7,hz,cream));
   for(let i=0;i<7;i++)for(const s of [-1,1])L.push(rod(.26,4.8,hx-8.4+i*2.8,1.4,hz+s*5.4,red));
   for(let i=0;i<9;i++){const t=i/8;L.push(box(21-t*8,.34,13.6-t*13,hx,6.2+t*3.1+.5*t*t,hz,tile))}
   L.push(box(13.4,.6,.6,hx,10,hz,0x3a3736));
   for(const s of [-1,1])L.push(box(.5,1.5,.5,hx+s*6.6,10.5,hz,0x3a3736));
-  for(let i=0;i<14;i++)L.push(box(5.6,2.1,.5,12-.05*i,1.05,-26+i*5.6,cream,PI/2),box(5.7,.28,.95,12-.05*i,2.2,-26+i*5.6,tile,PI/2));
+  for(let i=0;i<14;i++)// Walls and footings go well down: the ground slopes away beneath them.
+    L.push(box(5.6,9.1,.5,12-.05*i,-2.45,-26+i*5.6,cream,PI/2),box(5.7,.28,.95,12-.05*i,2.2,-26+i*5.6,tile,PI/2));
   const g=mergeGeometries(L.map(x=>x.attributes.normal?x:x));const mesh=new T.Mesh(g,solidMat());
   mesh.position.set(tx,height(tx,tz)+.2,tz);mesh.castShadow=mesh.receiveShadow=true;scene.add(mesh);
 }
@@ -325,7 +326,7 @@ function yurts(L,F){
 function tents(L,z,F){for(let i=0;i<30;i++){const x=(hash(i,41)*2-1)*(F.w+26),Z=z-hash(i,42)*22,s=1+hash(i,43)*.8,y=height(x,Z);L.push(tone(new T.CylinderGeometry(1.75*s,1.95*s,1.3*s,8,1,true).translate(x,y+.65*s,Z),i%3?0x8a7a5c:0x5a5048),tone(new T.ConeGeometry(2.15*s,1.5*s,8,1,true).translate(x,y+2*s,Z),i%3?0x9c8560:0x6a5a52))}}
 
 export function createLand(war,id,{quality=1}={}){
-  const th=themes[id],scene=new T.Scene(),F=war.field;borrowed=false;area=F;shape=forms[th.form]||forms.plain;
+  const th=themes[id],scene=new T.Scene(),F=war.field;borrowed=false;area={...F,w:F.w+(F.wing||0)};shape=forms[th.form]||forms.plain;
   scene.fog=new T.Fog(th.haze,...th.fog);const low=quality<1,camp=war.bases;
   const dome=sky(scene,th),gorge=th.gorge?createGorge(scene,{low}):null,ward=th.ward?createWard(scene,{low}):null,siege=th.siege?createSiege(scene,{low}):null,shoal=th.shoal?createShoal(scene,{low}):null,own=gorge||ward;if(!own&&!shoal)ground(scene,th,camp);if(siege){war.walls=F.walls;war.solids.push(...siegeSolids)}if(shoal)war.solids.push(...shoalSolids);grass(scene,low?Math.round(th.blades*.3):th.blades,th,camp,F);if(ward){trees(scene,wardTrees.length,th,F,wardTrees);war.walls=F.walls;war.solids.push(...wardSolids)}else if(shoal)trees(scene,shoalTrees.length,th,F,shoalTrees);else if(!gorge)trees(scene,low?Math.round(th.trees*.45):th.trees,th,F);
   if(th.temple)temple(scene,th.temple);if(own)peaks.length=0;else ranges(scene,th);

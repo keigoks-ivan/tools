@@ -136,3 +136,26 @@ if(!only)test('a lost battle is picked up where it was lost',()=>{
 if(!only)test('standing still never wins',()=>{
   for(const b of battles){const [w]=open(b,{seed:2});run(w,240);assert.notEqual(w.over,'won',b.id)}
 });
+
+test('every enemy in sight can be struck: the great army, the flanks and the ranks at the back',()=>{
+  const b=battles.find(b=>b.id==='xiangji'),[w]=open(b,{from:b.parts.findIndex(p=>p.id==='noon')}),h=w.hero;
+  for(let i=0;i<600&&!w.host;i++)w.step(1/60,{});assert.ok(w.host);h.hp=h.max=1e6;
+  for(const [x,z] of [[0,w.lanes[1].front-22],[w.field.w+12,w.lanes[2].front-4],[0,w.field.n]]){
+    h.x=0;h.z=0;w.slide(h,x,z);assert.ok(Math.hypot(h.x-x,h.z-z)<.1,'the hero can walk there');
+    w.burst(h.x,h.z,5,1,0,0);let left=0;for(const u of w.host.all())if(u.side===1&&!u.dead&&Math.hypot(u.x-h.x,u.z-h.z)<3)left++;
+    assert.ok(w.joined>0);assert.ok(left<6,'only those closing up from behind are still pictures: '+left)}
+  w.rear=[{side:1,kind:'spear',x:h.x+1,z:h.z,yaw:0,size:1}];const n=w.units.length;w.burst(h.x,h.z,3,1,0,0);assert.equal(w.rear.length,0);assert.ok(w.units.length>n);
+});
+
+test('the three brothers lie where the marker says, and walking up to each finds him',()=>{
+  const b=battles.find(b=>b.id==='yecheng'),[w]=open(b,{from:b.parts.findIndex(p=>p.id==='find')}),h=w.hero;h.hp=h.max=1e6;let found=0;
+  for(let i=0;i<60*120&&w.script.phase==='find';i++){const m=w.script.mark,k={x:0,z:0};
+    if(m){if(!found)assert.ok(w.units.some(u=>u.dead&&u.kind==='folk'&&Math.hypot(u.x-m.x,u.z-m.z)<.5),'someone is lying at the marker');found=1;const d=Math.hypot(m.x-h.x,m.z-h.z)||1;k.x=(m.x-h.x)/d;k.z=(m.z-h.z)/d}w.step(1/60,k)}
+  assert.notEqual(w.script.phase,'find');
+});
+
+test('in a great battle the two armies really fight each other, in the line and on the flank beside the hero',()=>{
+  const b=battles.find(b=>b.id==='zhaojue'),[w]=open(b,{from:b.parts.findIndex(p=>p.id==='rout'),crowd:210}),h=w.hero;h.hp=h.max=1e6;const dead=[0,0],seen=new Set();let wing=[0,0];
+  while(w.real<40&&!w.over){h.x=w.field.w+10;h.z=w.lanes[2].front+3;h.invuln=1;w.step(1/60,{});w.host?.tick(1/60);for(const u of w.units){if(u.wing&&u.alive)wing[u.side]++;if(u.dead&&!seen.has(u)){seen.add(u);dead[u.side]++}}}
+  assert.ok(dead[0]>60&&dead[1]>60,'men fall on both sides without her: '+dead);assert.ok(wing[0]&&wing[1]);
+});

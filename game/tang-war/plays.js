@@ -321,25 +321,28 @@ export const cover=(id,goal,{n=16,need=8,path,archers=[],first,lines=[],enter,ex
   bar:m=>m.saved/m.need,need:m=>m.saved>=m.need&&!m.walkers.some(u=>u.alive&&!u.leave),fail:m=>m.tooFew()&&'倒下的人太多了。看到紅旗就站過去，或先砍掉弓手。',
   exit(m){for(const s of m.shots)s.flag.gone=s.flag.broken=true;m.s.tip=null;if(!m.gone){m.h.gauge=100;m.cheer('一個都沒倒下！大招全滿')}exit?.(m)},...more});
 
-// 風沙找人: the storm has put out the day. Nobody can be seen, only heard. The words say how near and which
-// way; walk onto each one. Some are found alive and follow her; some are found too late.
-export const search=(id,goal,spots,{alive=1,who='folk',first,found=[],late=[],enter,exit,...more}={})=>({id,goal,tide:{yan:.16,tang:.06,chase:.3,quiet:true},rest:2.4,
+// 風沙找人: the storm has put out the day. They lie where they fell, and can be seen from a few paces off. The
+// marker and the map lead to the nearest one, the words say which way as the player sees it; walk up to each. Some are found alive and follow her; some are found too late.
+export const search=(id,goal,spots,{alive=1,who='folk',first,found=[],late=[],enter,exit,...more}={})=>({id,goal,ring:true,tide:{yan:.16,tang:.06,chase:.3,quiet:true},rest:2.4,
   enter(m){const {w,h}=m;m.lost=spots.map(([x,z],i)=>{const [cx,cz]=w.clear(x,z);return {x:cx,z:cz,i,live:i<alive,found:false}});m.got=0;m.call=0;
+    for(const p of m.lost)p.body=w.spawn(TANG,who,p.x,p.z,{state:'down',alive:false,dead:true,deadT:0,t:9,yaw:w.r(6)});
     w.wind=w.wind||{x:0,z:0};w.emit('storm',{on:true});if(first)m.say(...first,.4);
-    m.hint('風沙裡看不見人，只聽得到喊聲。照著「近／遠、前／左／右／後」走過去','跟著喊聲找人');enter?.(m)},
+    m.hint('跟著黃色記號走，走到人旁邊就找到了','在風沙裡找人');enter?.(m)},
   step(m,dt){const {w,h}=m,t=w.time;w.wind.x=3*sin(t*.5)+1.2*sin(t*1.7);w.wind.z=1.2*sin(t*.31);
     const open=m.lost.filter(p=>!p.found);
-    for(const p of open)if(hypot(h.x-p.x,h.z-p.z)<2.6){p.found=true;m.got++;const F=w.field;m.squad(YAN,round(8*m.size),max(-F.w+3,min(F.w-3,p.x+w.r(-12,12))),max(F.n+3,p.z-12),{spread:4,mix:['rider','spear','blade'],chase:true});
-      if(p.live){const u=w.spawn(TANG,who==='folk'?'folk':who,p.x,p.z,{state:'stand',hp:160,max:160});u.goal={get x(){return h.x},get z(){return h.z+4}};u.chase=false;m.kid=u;w.emit('rally',{text:'找到了！還活著'});w.emit('cheer')}
+    // They do not fade away like the rest of the fallen.
+    for(const p of m.lost)if(p.body){p.body.deadT=0;p.body.fade=1;p.body.x=p.x;p.body.z=p.z}
+    for(const p of open)if(hypot(h.x-p.x,h.z-p.z)<4.5){p.found=true;m.got++;const F=w.field;m.squad(YAN,round(8*m.size),max(-F.w+3,min(F.w-3,p.x+w.r(-12,12))),max(F.n+3,p.z-12),{spread:4,mix:['rider','spear','blade'],chase:true});
+      if(p.live){p.body.done=true;p.body=null;const u=w.spawn(TANG,who==='folk'?'folk':who,p.x,p.z,{state:'stand',hp:160,max:160});u.goal={get x(){return h.x},get z(){return h.z+4}};u.chase=false;m.kid=u;w.emit('rally',{text:'找到了！還活著'});w.emit('cheer')}
       else{m.target('mark',p.x,p.z,{r:.3,hp:1,safe:true});w.emit('rally',{text:'找到了……來不及了'})}
       const L=(p.live?found:late)[p.live?m.got-1:m.got-1-alive];if(L)m.say(...L)}
     // Now and then a call comes through the wind.
     if(open.length&&(m.call-=dt)<0){m.call=5;const p=m.near(open);if(p.live||m.got>=alive)w.emit('call',{x:p.x,z:p.z})}
-    const p=m.near(open);m.s.tip=p?{x:p.x,z:p.z,r:1.6}:null;m.s.mark=null},
+    const p=m.near(open);m.s.tip=p?{x:p.x,z:p.z,r:1.6}:null;m.s.mark=p?{x:p.x,z:p.z,r:4.5}:null},
   detail:m=>{const open=m.lost.filter(p=>!p.found),p=m.near(open);if(!p)return `找到 ${m.got} 個`;
-    const d=m.dist(p),a=Math.atan2(p.x-m.h.x,p.z-m.h.z),way=((a-m.h.yaw)%(2*PI)+3*PI)%(2*PI)-PI;
+    const d=m.dist(p),a=Math.atan2(p.x-m.h.x,p.z-m.h.z),look=m.w.view===undefined?m.h.yaw:m.w.view+PI,way=((a-look)%(2*PI)+3*PI)%(2*PI)-PI;
     const side=abs(way)<.6?'前面':abs(way)>2.5?'後面':way>0?'左邊':'右邊';
-    return `${d<8?'喊聲就在旁邊':d<22?'喊聲很近':d<45?'聽得到喊聲':'喊聲很遠'}・${d<8?'':'從'+side+'來'}・找到 ${m.got}／${m.lost.length}`},
+    return `${d<9?'就在旁邊':`喊聲從${side}來，${round(d)} 步`}・找到 ${m.got}／${m.lost.length}`},
   bar:m=>m.got/m.lost.length,need:m=>m.got>=m.lost.length,
   exit(m){m.s.tip=null;exit?.(m)},...more});
 
@@ -367,8 +370,12 @@ export const shieldwall=(id,goal,{z0=-6,half=26,rows=2,need=.6,first,lines=[],en
 
 // 大會戰: three fronts at once. Each is a tug of war; the line moves as it goes. Where you fight, it pushes
 // forward; where you are not, the enemy slowly wins. Break all three. Let one collapse and they pour round it.
-export const clash=(id,goal,fronts,{net=240,men=[40,54],tough=1.9,steps=[],first,won=[],fell=[],help=[],beaten=[],enter,exit,...more}={})=>({id,goal,clash:true,rush:true,tide:{off:true},rest:2.4,
-  enter(m){const {w}=m;m.base=w.lanes.map(L=>L.front);m.fell=0;m.ev=0;m.tick=0;w.host??=host(w,{small:w.crowd<150});w.host.join=(v,i)=>{v.hp=v.max=v.max*tough;const F=m.F?.[i];if(F&&!F.won){F.Y.push(v);F.sY++}};
+// In the press men strike twice as often, so ours must hit harder to hold a line of tougher men (war.js, soldier).
+const DEEP=.45,even=1.9,PACE=1.8;
+export const clash=(id,goal,fronts,{net=240,men=[54,70],tough=1.9,steps=[],first,won=[],fell=[],help=[],beaten=[],enter,exit,...more}={})=>({id,goal,clash:true,rush:true,tide:{off:true},rest:2.4,
+  enter(m){const {w}=m;m.base=w.lanes.map(L=>L.front);m.fell=0;m.ev=0;m.tick=0;w.melee=even;w.host??=host(w,{small:w.crowd<150});w.reach={w:w.field.w+(w.field.wing||0),n:min(w.reach.n,w.field.n-8)};
+    // Men called out of the great army count for the front they came from; those who go back to it do not.
+    w.host.join=(v,i,n)=>{const F=m.F?.[i];if(n<0){if(F){const k=F.Y.indexOf(v);if(k>=0){F.Y.splice(k,1);F.sY--}}return}if(v.side!==YAN)return;v.hp=v.max=v.max*tough;if(F&&!F.won){F.Y.push(v);F.sY++}};
     m.F=fronts.map((f,i)=>({mix:['spear','guard','spear','blade','archer'],foes:['spear','spear','guard','blade','archer'],...f,i,pw:50,won:false,sT:0,sY:0,T:[],Y:[],off:0}));
     // Each front has its own general. Left alone on a losing front he is worn down; stand by him and he gets his breath back.
     for(const F of m.F){const L=w.lanes[F.i];if(!F.who||!L)continue;
@@ -381,10 +388,12 @@ export const clash=(id,goal,fronts,{net=240,men=[40,54],tough=1.9,steps=[],first
     if((m.tick-=dt)>0)return;m.tick=.5;
     let worst=null;
     for(const F of m.F){const L=w.lanes[F.i];if(!L)continue;
+      for(const u of F.Y)if(!u.alive&&u.joined)F.deep=(F.deep||0)+1;
       F.T=F.T.filter(u=>u.alive);F.Y=F.Y.filter(u=>u.alive);
-      const dT=F.sT-F.T.length,dY=F.sY-F.Y.length;
+      // A man cut down in the great army behind counts for less than one in the line, or wading in would end it in a minute.
+      const dT=F.sT-F.T.length,dY=F.sY-F.Y.length-(F.deep||0)*(1-DEEP);
       if(!F.won){
-        F.pw=min(100,max(0,50+F.off+(dY-dT*1.25)*50/(net*sz)));
+        F.pw=min(100,max(0,50+F.off+(dY-dT*1.25)*50/(net*PACE*sz)));
         if(F.pw>=100){F.won=true;w.host?.rout(F.i);w.emit('cheer');w.morale=min(100,w.morale+12);if(won[F.i])m.say(...won[F.i]);
           for(const u of F.Y){u.leave=w.time+w.r(.3,1.6);u.hunting=u.claimed=false;u.fade=1.6}L.goal=m.base[F.i]-30;continue}
         if(F.pw<=0){m.fell++;F.hitT=w.time;F.off+=34;w.morale=max(0,w.morale-10);w.emit('horn',{foe:true});if(fell[F.i])m.say(...fell[F.i]);
@@ -400,8 +409,8 @@ export const clash=(id,goal,fronts,{net=240,men=[40,54],tough=1.9,steps=[],first
           if(o.routed){F.out=true;m.beaten++;m.fell++;F.hitT=w.time;F.off-=26;if(beaten[F.i])m.say(...beaten[F.i]);
             w.squad(YAN,ceil(16*sz),L.x,L.front-6,{lane:F.i,spread:7,chase:true,mix:['rider','blade','spear','rider']})}}
         const nY=round(men[1]*sz),nT=round(men[0]*sz);
-        if(F.Y.length<nY-5){const g=w.squad(YAN,8,L.x+w.r(-7,7),L.front-20-w.r(0,8),{lane:F.i,spread:5,mix:F.foes});for(const u of g)u.hp=u.max=u.max*tough;F.Y.push(...g);F.sY+=g.length}
-        if(F.T.length<nT-5){const g=w.squad(TANG,8,L.x+w.r(-6,6),L.front+14+w.r(0,6),{lane:F.i,spread:5,mix:F.mix});F.T.push(...g);F.sT+=g.length}
+        if(F.Y.length<nY-5){const g=w.host.send(YAN,F.i,round(10*sz),L.x+w.r(-7,7));for(const u of g)u.hp=u.max=u.max*tough;F.Y.push(...g);F.sY+=g.length}
+        if(F.T.length<nT-5){const g=w.host.send(TANG,F.i,round(10*sz),L.x+w.r(-7,7));F.T.push(...g);F.sT+=g.length}
         const risk=F.pw-(F.lead&&!F.out?(1-F.lead.hp/F.lead.max)*70:0);if(!worst||risk<worst.risk){worst=F;F.risk=risk}else F.risk=risk}
     }
     const L=worst&&w.lanes[worst.i],o=worst?.lead;m.s.tip=L?(o&&!worst.out&&o.hp<o.max*.7?{x:o.x,z:o.z-2,r:6}:{x:L.x,z:L.front-1,r:7}):null},
@@ -410,4 +419,4 @@ export const clash=(id,goal,fronts,{net=240,men=[40,54],tough=1.9,steps=[],first
   bar:m=>(m.F||[]).reduce((a,F)=>a+(F.won?1:F.pw/100),0)/max(1,(m.F||[]).length),
   need:m=>m.F?.every(F=>F.won),
   fail:m=>m.fell>=4&&'戰線崩了太多次。哪一條快撐不住，就先去救那一條。',
-  exit(m){m.s.tip=null;for(const F of m.F||[]){const o=F.lead;if(o&&!o.routed)o.home=F.home0}exit?.(m)},...more});
+  exit(m){m.s.tip=null;m.w.melee=false;for(const F of m.F||[]){const o=F.lead;if(o&&!o.routed)o.home=F.home0}exit?.(m)},...more});

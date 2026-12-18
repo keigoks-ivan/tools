@@ -202,10 +202,11 @@ export function createTroops(scene,rig,horseMaterial,{size=260,quality=1,host=1}
     for(const r of Object.values(ranks))for(const x of r)x.clear();horses.clear();
     for(const u of war.units)place(u,u.side?foes:'tang',camera,war);
     for(const u of reserve)place(u,u.side?foes:'tang',camera,war);
+    for(const u of rear)place(u,foes,camera,war);
     if(war.host)for(const u of war.host.all())place(u,u.side?foes:'tang',camera,war);
     for(const r of Object.values(ranks))for(const x of r)x.flush();horses.flush();
   }
-  let reserve=[];
+  let reserve=[],rear=[];
   // Blocks of men held back out of reach. They only breathe and wait.
   function stand(blocks){
     reserve=[];let id=1;
@@ -214,8 +215,10 @@ export function createTroops(scene,rig,horseMaterial,{size=260,quality=1,host=1}
       reserve.push({id:id++,side:b.side,kind:b.kind||'spear',k:{dur:1},state:'stand',x:b.x+(j-(b.cols-1)/2)*1.25+Math.sin(seed*9)*.14,z:b.z+i*1.5+Math.cos(seed*5)*.16,y:0,yaw:b.side?0:PI,
         size:.97+seed*.006,seed,t:seed,flash:0,fade:1});
     }
+    // The enemy among them, for war.js: touched, they step out and fight.
+    rear=reserve.filter(u=>u.side);reserve=reserve.filter(u=>!u.side);return rear;
   }
   // One of everybody in front of the lens behind the loading page, so nothing has to be prepared mid-battle.
   function warm(x,z){m.makeTranslation(x,0,z);const all=[horses,...Object.values(ranks).flat().flatMap(r=>r.parts||r)];f[0]=f[1]=f[2]=0;for(const r of all){r.clear();r.push(m,f,0,white);r.flush()}}
-  return {warm,async ready(side,people){foes=side==='tib'?'tib':'yan';await enlist('tang');await enlist(foes);if(people)await enlist('folk')},update,stand,tick(dt){for(const u of reserve)u.t+=dt},ranks,moves,ride};
+  return {warm,async ready(side,people){foes=side==='tib'?'tib':'yan';await enlist('tang');await enlist(foes);if(people)await enlist('folk')},update,stand,tick(dt){for(const u of reserve)u.t+=dt;for(const u of rear)u.t+=dt},ranks,moves,ride};
 }

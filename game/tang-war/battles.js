@@ -300,7 +300,7 @@ export const battles=[
     {art:'story/prisoners',head:'他在洛陽',text:'燕軍逃走時丟下一批俘虜。照月一個一個問，終於有人認得阿七。\n「他在洛陽。燕軍說，要走的時候，把抓來的人全殺了。」\n照月把那雙鞋從包袱裡拿出來，又放回去。'},
     {art:'story/string',head:'三天',text:'十月，睢陽破了。救兵只晚到三天。張巡、南霽雲、雷萬春都死了。青蘿的爸爸也沒有出來。\n她坐了一晚上，早上把弓弦換新。\n「走吧。先把你弟弟帶回來。」'}],
   fact:'真的：廣平王李俶帶十五萬人從鳳翔出發，回紇葉護帶四千騎兵來幫忙，肅宗答應打下長安後土地百姓歸唐、金帛歸回紇。李嗣業說「今天不拿自己去擋，全軍都完了」，脫掉盔甲拿長刀站在最前面，陌刀隊像牆一樣往前推，把快垮的唐軍擋住。敵人的伏兵被僕固懷恩和回紇騎兵打掉。王難得眉毛中箭，自己把箭和皮拔掉再打。兩軍從中午打到傍晚（「自午及酉」），斬首六萬。睢陽城破三天後，救兵才到。編的：四個人和阿七、三條戰線怎麼分、各翼由誰帶。',
-  field:{w:46,n:-74,s:66},lanes:[-26,0,26],start:{x:0,z:44},tide:{yan:.48,tang:.36},
+  field:{w:46,n:-74,s:66,wing:22},lanes:[-26,0,26],start:{x:0,z:44},tide:{yan:.48,tang:.36},
   setup(m){const {w}=m;m.li=m.lead('li',-7,34,{hp:900,home:{x:-6,z:30}});m.guo=m.lead('guo',0,57,{hp:900,style:'short',home:{x:0,z:57}});
     w.morale=24;for(let i=0;i<3;i++)w.squad(TANG,14,w.lanes[i].x*.8,40,{lane:i,spread:8,mix:['spear','guard','spear','archer']});
     const fell=w.fell.bind(w);w.fell=(u,by)=>{if(u.raid&&u.side===YAN)m.slain=(m.slain||0)+(by?.hero?1:.5);fell(u,by)}},
@@ -383,7 +383,7 @@ export const battles=[
     {art:'storm',head:'誰也沒贏',text:'風太大，天全黑了，兩邊都嚇得往後跑。唐軍往南，敵人往北。丟在路上的盔甲堆得像山。\n後面的人過了河，郭子儀就帶朔方軍把河陽橋拆斷，擋住敵人。'},
     {art:'four',head:'王伯的兒子',text:'三個去，回來一個。\n行川把另外兩個的名字寫在刀柄上。'}],
   fact:'真的：九個節度使、六十萬人圍鄴城，肅宗不設元帥，只派宦官魚朝恩當觀軍容使；城裡糧盡，一隻老鼠值四千錢。史思明自己帶精兵五萬來打，李光弼、王思禮、許叔冀、魯炅先接戰，死傷差不多，魯炅中了流箭；郭子儀還沒排好陣，忽然大風，沙子吹起、樹被拔起，白天變黑夜，兩邊都潰散。開打前，史思明派人穿唐軍衣服燒糧，又用一隊隊騎兵一直騷擾。郭子儀帶朔方軍拆斷河陽橋，守住後面的城。編的：王伯一家、四人守橋口、三條戰線怎麼分。',
-  field:{w:44,n:-70,s:104,clip(o){if(o.z>84)o.x=max(-6,min(6,o.x))}},lanes:[-26,0,26],start:{x:0,z:20},tide:{yan:.48,tang:.40},
+  field:{w:44,n:-70,s:104,wing:40,clip(o){if(o.z>84)o.x=max(-6,min(6,o.x))}},lanes:[-26,0,26],start:{x:0,z:20},tide:{yan:.48,tang:.40},
   setup(m){m.bi=m.lead('bi',-8,22,{hp:900,home:{x:-8,z:10}});m.guo=m.lead('guo',9,30,{hp:900,style:'short',home:{x:8,z:18}})},
   people:['wangda'],
   parts:[
@@ -482,7 +482,7 @@ export const battles=[
     {art:'four',head:'牆倒了',text:'敵人的大旗倒了，十萬人一起往後跑。洛陽第二次拿回來了。'},
     {art:'chuan',head:'可是他跑了',text:'史朝義帶著幾百個人，騎馬往東逃。\n照月看著那道灰塵：「他不停，仗就不會停。」\n行川已經在換馬了。'}],
   fact:'真的：762 年四月玄宗、肅宗先後去世，代宗即位，派雍王李适當元帥，向回紇借兵。史朝義十萬人在昭覺寺排陣，唐軍怎麼衝都不動，殺傷很多，陣還是不動。馬璘一個人騎馬衝進去，搶走敵人兩面盾牌，大軍跟著衝，敵人大敗，又在石榴園、老君廟再敗，人馬擠進尚書谷。編的：四個人跟在他後面、拿大盾的將領、堵山谷口、破陣後三路的分法（回紇確實同在唐軍中，通鑑記回紇與唐軍一起追擊）。',
-  field:{w:48,n:-96,s:60},lanes:[-28,0,28],start:{x:0,z:38},tide:{yan:.56,tang:.40},
+  field:{w:48,n:-96,s:60,wing:40},lanes:[-28,0,28],start:{x:0,z:38},tide:{yan:.56,tang:.40},
   setup(m){m.ma=m.lead('malin',6,40,{hp:1000,style:'long',home:{x:5,z:26}});m.pugu=m.lead('pugu',-14,42,{hp:900,style:'twin',home:{x:-16,z:24}})},
   parts:[
     {id:'wall',goal:'衝向敵陣',kills:60,front:16,

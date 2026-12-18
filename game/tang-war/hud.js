@@ -6,7 +6,7 @@ export function createHud(portraits){
   const map=$('map'),g=map.getContext('2d');let sayT=0,queue=[],bannerT=0,lag=1,koBig=0,hintT=0,clock=0,calls=[],field={w:46,n:-74,s:66};
   // The whole field, whatever its shape, centred in the same frame.
   let k=1,ox=0,oz=0;const fit=()=>{const w=field.w*2+8,h=field.s-field.n+4;k=Math.min(map.width/w,map.height/h);ox=(map.width-w*k)/2;oz=(map.height-h*k)/2};
-  const px=x=>ox+(x+field.w+4)*k,pz=z=>oz+(z-field.n+2)*k;
+  const edge=(v,a,b)=>Math.min(b,Math.max(a,v)),px=x=>ox+(edge(x,-field.w-3,field.w+3)+field.w+4)*k,pz=z=>oz+(edge(z,field.n-1,field.s+1)-field.n+2)*k;
   function drawMap(w){
     g.clearRect(0,0,map.width,map.height);
     g.fillStyle='rgba(28,20,14,.72)';g.fillRect(0,0,map.width,map.height);

@@ -108,14 +108,14 @@ async function newWar(id,heroId,again){
   place.probe.bases.forEach((c,i)=>Object.defineProperty(c,'flag',{configurable:true,get:()=>war.bases[i]?.flag??1,set(){}}));
   hero=person(heroId);hero.play(arts[heroId].idle,{loop:true});hero.edge?.(E.level,cast[heroId].tint??0xffffff);
   audio.lines(books[b.id]);{const L=books[b.id];if(L)for(const p of b.parts)for(const s of scenes[p.scene]?.shots||[]){for(const u of [s.art&&`art/${s.art}.webp`,s.line&&faceOf(s.line[0],s.line[2])])if(u){const i=new Image();i.src=u}}}
-  props.reset();troops.stand(place.reserve?reserves(b):[]);hud.start(w,cast[heroId]);
+  props.reset();w.rear=troops.stand(place.reserve?reserves(b):[]);if(w.rear.length)w.reach.n=b.field.n-14;hud.start(w,cast[heroId]);
   Object.assign(eye,{yaw:0,pitch:.23,free:0,shake:0,close:null,was:false,x:w.hero.x,z:w.hero.z,near:undefined});
   camera.far=place.reserve?600:420;camera.updateProjectionMatrix();
   return true;
 }
 function reserves(b){
   const F=b.field,k=small?.5:1,L=[];if(F.clip||/canyon|ward|shoal/.test(b.place))return L;
-  for(const x of [-.72,-.26,.26,.72].map(v=>v*F.w)){if(!place.theme.wall&&!place.theme.siege)L.push({side:0,x,z:F.s+10,cols:Math.round(11*k)+1,rows:small?2:4,kind:Math.abs(x)<20?'blade':'spear'});if(place.theme.river!=='north')L.push({side:1,x,z:F.n-16,cols:Math.round(12*k)+1,rows:small?2:4})}
+  for(const x of [-.72,-.26,.26,.72].map(v=>v*F.w)){if(!place.theme.wall&&!place.theme.siege)L.push({side:0,x,z:F.s+10,cols:Math.round(11*k)+1,rows:small?2:4,kind:Math.abs(x)<20?'blade':'spear'});if(place.theme.river!=='north')L.push({side:1,x,z:F.n-12,cols:Math.round(12*k)+1,rows:small?2:4})}
   return L;
 }
 
@@ -385,7 +385,7 @@ function hear(events){
     case 'arrow':if(random()<.4)audio.play('bow',{gain:.4*pan(e.x,e.z)});break;
   }
   if(ko){if(ko>1||random()<.5)audio.play('death',{gain:.32});if(ko>3)audio.play('grunt',{gain:.4,delay:.06});
-    const n=war.stats.ko,k=Math.floor(n/100);if(k>koMark){koMark=k;hud.banner(k*100+' 人擊破','體力、大招都補了一些',k%5?'':'big',1.8);audio.play('gong',{gain:.8});audio.play('bo',{gain:.7});audio.play(k%5?'hey':'cheer',{gain:.9,delay:.1})}}
+    const n=war.stats.ko,k=Math.floor(n/100);if(k>koMark){koMark=k;if(k<10||k%5===0)hud.banner(k*100+' 人擊破',k<10?'體力、大招都補了一些':'',k%5?'':'big',1.8);audio.play('gong',{gain:.8});audio.play('bo',{gain:.7});audio.play(k%5?'hey':'cheer',{gain:.9,delay:.1})}}
 }
 
 // ---- the marker -------------------------------------------------------
@@ -550,7 +550,7 @@ export function frame(real,command){
     if(war.hero.rage>0){const h=war.hero;for(let i=0;i<3;i++)fx.aura(h.x,h.y+.1,h.z,[1,.72,.22]);if(random()<.5)fx.ember(h.x+random()-.5,h.y+1,h.z+random()-.5)}
     props.update(war,dt);
     // The ground she has to hold, drawn in sparks.
-    if(war.script.part?.hold&&war.script.mark&&dt)for(let i=0;i<4;i++){const c=war.script.mark,t=random()*6.283;fx.aura(c.x+sin(t)*(c.r+3),.1,c.z+cos(t)*(c.r+3),[1,.3,.12])}
+    if((war.script.part?.hold||war.script.part?.ring)&&war.script.mark&&dt)for(let i=0;i<4;i++){const c=war.script.mark,t=random()*6.283;fx.aura(c.x+sin(t)*(c.r+3),.1,c.z+cos(t)*(c.r+3),[1,.3,.12])}
   }else if(mode==='scene'){
     drama.update(real);fx.update(real);troops.tick(real);
   }else if(mode==='result'){

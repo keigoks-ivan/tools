@@ -9,6 +9,7 @@ const foes=w=>w.officers.filter(o=>o.alive&&!o.gone&&o.side===YAN);
 function strip(w,x,z,yaw,from,to,half,dmg,{push=6,side=0,up=5,named=1}={}){
   const fx=sin(yaw),fz=cos(yaw),h=w.hero;let n=0;
   const at=v=>{const dx=v.x-x,dz=v.z-z,f=dx*fx+dz*fz,s=dx*fz-dz*fx;return f>from&&f<to&&abs(s)<half+(v.named?.5:0)?(s>=0?1:-1):0};
+  w.meet(x,z,hypot(to,half),at);
   for(const u of w.units)if(u.alive&&u.side===YAN){const s=at(u);if(s){n++;w.harm(u,dmg,fx*push+fz*side*s+w.r(-1.5,1.5),fz*push-fx*side*s+w.r(-1.5,1.5),up*w.r(.75,1.2),h)}}
   for(const g of w.targets)if(!g.broken&&at(g)){n++;w.smash(g,dmg)}
   for(const o of foes(w))if(at(o)){n++;w.wound(o,dmg*.7*named,{push:4,heavy:true,up:0},h)}
@@ -44,7 +45,7 @@ export const musou={
   // 沈照月: she is simply where the next of them stands.
   moon:{glow:[.72,.45,1],bite:1.4,go:4.5,hit(w,e){
     const h=w.hero;if(e.last){ahead(w,e);return sky(w,e.G)}
-    let best=null,bd=1e9;for(const u of w.units)if(u.alive&&u.side===YAN){const d=hypot(u.x-h.x,u.z-h.z),s=abs(d-5.5);if(d<12&&s<bd){bd=s;best=u}}
+    w.meet(h.x,h.z,6);let best=null,bd=1e9;for(const u of w.units)if(u.alive&&u.side===YAN){const d=hypot(u.x-h.x,u.z-h.z),s=abs(d-5.5);if(d<12&&s<bd){bd=s;best=u}}
     best=foes(w).find(o=>hypot(o.x-h.x,o.z-h.z)<12)||best;
     const x0=h.x,z0=h.z;if(best){h.yaw=atan2(best.x-h.x,best.z-h.z);const d=hypot(best.x-h.x,best.z-h.z);w.slide(h,sin(h.yaw)*max(0,d-1),cos(h.yaw)*max(0,d-1))}
     w.emit('blink',{x0,z0,x:h.x,z:h.z,yaw:h.yaw});w.burst(h.x,h.z,6*e.big,e.dmg*1.25,7,6)}},
