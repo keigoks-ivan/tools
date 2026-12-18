@@ -112,9 +112,19 @@ function steelMaterial({color=0xe2e6ec,fuller=false,inlay=null}={}){
         roughnessFactor=clamp(roughnessFactor+.25*hamon*(1.-keen)+.25*groove,.04,1.);`)
       .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
         totalEmissiveRadiance+=glow*(.15+1.2*keen+.4*hamon)+${inlay?`vec3(${(c=>[c.r,c.g,c.b].map(v=>(v*2.2).toFixed(3)).join(','))(new T.Color(inlay??0))})`:'vec3(0.)'}*thread;`)
-      .replace('#include <opaque_fragment>',`${mirror('.78*(1.-.55*hamon*(1.-keen))','(1.-.45*groove)')}
+      .replace('#include <opaque_fragment>',`
+        // Steel: a cold, hard mirror. Dark earth below, a blazing horizon line, a blue-grey sky above.
+        // The flat is never quite flat, so the bright line slides along the blade as it moves.
+        vec3 Nw=normalize((vec4(normal,0.)*viewMatrix).xyz),Vw=normalize((vec4(normalize(vViewPosition),0.)*viewMatrix).xyz);
+        vec3 Rw=reflect(-Vw,Nw);float wob=.09*sin(vL*7.+vA*2.5)+.05*sin(vL*17.-vA*4.);float ry=Rw.y+wob;
+        float f=pow(1.-clamp(dot(Nw,Vw),0.,1.),3.),sky=smoothstep(-.03,.06,ry);
+        float line=exp(-pow((ry-.03)/.035,2.)),high=exp(-pow((ry-.45)/.12,2.));
+        float brush=.82+.36*fract(sin(floor(vA*260.)*12.9898)*43758.5)*(1.-smoothstep(.3,.9,fwidth(vA*260.)));
+        vec3 steelC=mix(vec3(.06,.055,.05),mix(vec3(.42,.47,.55),vec3(.2,.24,.31),smoothstep(.1,.7,ry)),sky)*brush;
+        steelC+=vec3(1.9,1.85,1.75)*line+vec3(.32,.34,.38)*high;steelC*=(1.-.45*groove)*(.8+.5*f);
+        outgoingLight=mix(outgoingLight,steelC,.86*(1.-.35*hamon*(1.-keen)));
         outgoingLight*=.95+.09*grain*(1.-keen);
-        outgoingLight=mix(outgoingLight,vec3(.92,.92,.9)*(.6+.4*sky),.45*hamon*(1.-keen));outgoingLight+=keen*vec3(.35)*(.4+sky);
+        outgoingLight=mix(outgoingLight,outgoingLight*.7+vec3(.42,.43,.45)*(.5+.5*sky),.32*hamon*(1.-keen));outgoingLight+=keen*vec3(.3)*(.2+sky+line);
         ${inlay?`vec3 lac=vec3(${(c=>[c.r,c.g,c.b].map(v=>v.toFixed(3)).join(','))(new T.Color(inlay??0))});
         outgoingLight=mix(outgoingLight,lac*(.75+1.1*sky+.8*f)+totalEmissiveRadiance*.6,band*(1.-rim));
         outgoingLight=mix(outgoingLight,mix(vec3(.35,.22,.08),vec3(1.5,1.12,.55),sky),max(max(rim,spine),max(pearl,roundel))*.92);`:''}
@@ -163,7 +173,7 @@ export const SIG={
 };
 // A cut stone in a gilt collar: flat facets that each catch the light.
 function jewel(add,x,y,z,r,axis='x'){
-  const g=new T.IcosahedronGeometry(r,0).toNonIndexed();g.scale(axis==='x'?.7:1,1,axis==='z'?.7:1);g.computeVertexNormals();g.translate(x,y,z);add(g,'gem');
+  const g=new T.IcosahedronGeometry(r,0);g.scale(axis==='x'?.7:1,1,axis==='z'?.7:1);g.computeVertexNormals();g.translate(x,y,z);add(g,'gem');
   const b=new T.TorusGeometry(r*1.02,r*.2,6,18);if(axis==='x')b.rotateY(PI/2);b.translate(x,y,z);add(b,'gold');
 }
 const gemMaterial=c=>new T.MeshPhysicalMaterial({color:c,emissive:c,emissiveIntensity:1.5,roughness:.04,metalness:.1,clearcoat:1,flatShading:true,ior:2.2,specularIntensity:1});
