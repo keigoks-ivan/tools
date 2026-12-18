@@ -93,7 +93,9 @@ class Band{
   flush(){for(const p of this.parts)p.flush()}
 }
 
-export function createTroops(scene,rig,horseMaterial,{size=260,quality=1}={}){
+export function createTroops(scene,rig,horseMaterial,{size=260,quality=1,host=1}={}){
+  // The far armies of a great battle (host.js) draw into their own, larger band of the plainest bodies.
+  const many=kind=>Math.round((kind==='spear'?2900:1100)*host);
   const list={};
   for(const [k,t] of Object.entries(takes))Object.assign(list,{
     [k+'Idle']:{clip:t.idle,loop:true},[k+'Run']:{clip:t.run,loop:true},[k+'Attack']:{clip:t.attack}});
@@ -106,7 +108,8 @@ export function createTroops(scene,rig,horseMaterial,{size=260,quality=1}={}){
     ranks[team+kind]=[
       new Rank(scene,soldier(kind,team,quality,quality<1?1:.8),texture,quality<1?8:16,true),
       new Rank(scene,soldier(kind,team,.5,.75),texture,Math.round(n*.5),true),
-      new Rank(scene,soldier(kind,team,.4,.42),texture,n,false)];
+      new Rank(scene,soldier(kind,team,.4,.42),texture,n,false),
+      new Rank(scene,soldier(kind,team,.4,.42),texture,many(kind),false)];
   }
   ranks[team+'rider']=[new Rank(scene,soldier('rider',team,.5,.8),ride.man,80,true)]};
   const share=g=>{const x=new T.BufferGeometry();for(const k in g.attributes)x.setAttribute(k,g.attributes[k]);x.setIndex(g.index);return x};
@@ -121,7 +124,7 @@ export function createTroops(scene,rig,horseMaterial,{size=260,quality=1}={}){
       const looks=[geometry,...lighter],n=kind==='spear'?size:team==='folk'?60:Math.round(size*.6),low=quality<1;
       const band=(lod,count,shadow,q,detail)=>new Band(new Rank(scene,share(looks[min(lod,looks.length-1)]),bones,count,shadow,bodyMaterial(id,bones,lod>1),bodyShadow(bones)),
         ...gear(rig,who,team==='tang',q,detail).map(g=>new Rank(scene,g,bones,count,shadow)));
-      ranks[team+kind]=rider?[band(low?1:0,low?6:12,true,.7,.8),band(1,80,true,.5,.7)]:[band(low?1:0,low?8:16,true,quality,.8),band(1,Math.round(n*.5),true,.5,.7),band(2,n,false,.4,.42)];
+      ranks[team+kind]=rider?[band(low?1:0,low?6:12,true,.7,.8),band(1,80,true,.5,.7)]:[band(low?1:0,low?8:16,true,quality,.8),band(1,Math.round(n*.5),true,.5,.7),band(2,n,false,.4,.42),...(team==='folk'?[]:[band(2,many(kind),false,.4,.42)])];
       b.dispose();
       await new Promise(r=>setTimeout(r));
     }
@@ -162,7 +165,7 @@ export function createTroops(scene,rig,horseMaterial,{size=260,quality=1}={}){
   function place(u,team,camera,war){
     const lift=u.y||0,sink=u.dead&&u.state==='down'?max(0,u.deadT-2.8)*.5:0;
     // Whoever wanders in front of the lens ducks out of the picture.
-    const near=hypot(u.x-camera.position.x,u.z-camera.position.z),thin=war.scene?2.7:u.ghost?1.1:u.side?3.3:4.2,duck=lift+3<camera.position.y?0:max(0,min(1,(thin-near)/1.2));if(duck>=1)return;
+    const near=hypot(u.x-camera.position.x,u.z-camera.position.z),thin=war.scene?2.7:u.ghost?1.1:u.side?3.3:4.2,duck=lift+3<camera.position.y?0:max(0,min(1,(thin-near)/1.2));if(duck>=1||u.host&&near>170)return;
     p.set(u.x,lift-sink-duck*1.5,u.z);
     ball.center.set(u.x,lift+1,u.z);
     if(!frustum.intersectsSphere(ball))return;
@@ -181,6 +184,7 @@ export function createTroops(scene,rig,horseMaterial,{size=260,quality=1}={}){
     if(u.ghost){c.setRGB(.85,.20,.05);flash=.10+.05*Math.sin(war.time*14+u.seed);tint.setRGB(1.5,.42,.2)}
     if(u.captain){c.lerp(gold,.35);tint.setRGB(1.5,1.2,.7)}
     if(u.fade<1)flash=-max(0,min(1,1-u.fade));
+    if(u.host){if(!(d<22&&set[1].push(m,f,flash,c,tint)))set[3]?.push(m,f,flash,c,tint);return}
     if(u.kind==='rider'){
       if(fly||u.state==='down')return void(set[1].push(m,f,flash,c,tint)||set[2].push(m,f,flash,c,tint));
       for(let i=d<9?0:set.length-1;i<set.length;i++)if(set[i].push(m,f,flash,c,tint))break;
@@ -198,6 +202,7 @@ export function createTroops(scene,rig,horseMaterial,{size=260,quality=1}={}){
     for(const r of Object.values(ranks))for(const x of r)x.clear();horses.clear();
     for(const u of war.units)place(u,u.side?foes:'tang',camera,war);
     for(const u of reserve)place(u,u.side?foes:'tang',camera,war);
+    if(war.host)for(const u of war.host.all())place(u,u.side?foes:'tang',camera,war);
     for(const r of Object.values(ranks))for(const x of r)x.flush();horses.flush();
   }
   let reserve=[];

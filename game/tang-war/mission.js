@@ -21,11 +21,13 @@ export function begin(w,battle,{from=0,taken=[],mates=[]}={}){
   const lord=cast[h.id].hero?null:h.id,[first,second=first]=battle.heroes,me=lord?first:h.id,twin=lord&&(called(battle.setup,lord)||called(battle.parts,lord));
   const who_=id=>id===lord?second:id,words=t=>twin&&typeof t==='string'?t.replaceAll(cast[lord].name,cast[second].name):t;
   if(lord){const say=w.say.bind(w),emit=w.emit.bind(w);w.say=(who,text,o)=>say(who_(who),text,o);w.emit=(type,e)=>emit(type,type!=='say'&&e&&typeof e.text==='string'?{...e,text:words(e.text),...(e.detail?{detail:words(e.detail)}:{})}:e)}
+  // Our generals can be beaten and carried off; the one named battle.chief must not fall at all.
+  const mark=o=>{const c=cast[o.who];if(o.side===TANG&&!o.mate&&!o.cage&&c?.side==='tang'&&!c.hero){o.general=true;if(o.who===battle.chief)o.chief=true}return o};
   const m=s.m={w,h,s,TANG,YAN,hard:w.hard,
     say:(who,text,after=0)=>m.later(after,()=>w.say(who==='me'?me:who,text,{side:cast[who==='me'?me:who].side==='yan'?YAN:TANG})),
     later(t,fn){const i=s.index;w.later(t,()=>{if(s.index===i&&!w.over)fn()})},
     // Someone with a name.
-    lead(id,x,z,more={}){id=who_(id);const c=cast[id],side=c.side==='yan'?YAN:TANG;return w.officer(id,side,x,z,{name:c.name,title:battle.titles?.[id]||c.title,style:c.style||'long',hp:side?1600:900,...more,...(spears.has(c.look?.weapon)&&(more.style||c.style||'long')==='long'?{style:'spear'}:c.hero?{style:c.style}:{}),...(side?{hp:round((more.hp||1600)*weight.foe*(w.hard?1.15:1))}:{})})},
+    lead(id,x,z,more={}){id=who_(id);const c=cast[id],side=c.side==='yan'?YAN:TANG;return mark(w.officer(id,side,x,z,{name:c.name,title:battle.titles?.[id]||c.title,style:c.style||'long',hp:side?1600:900,...more,...(spears.has(c.look?.weapon)&&(more.style||c.style||'long')==='long'?{style:'spear'}:c.hero?{style:c.style}:{}),...(side?{hp:round((more.hp||1600)*weight.foe*(w.hard?1.15:1))}:{})}))},
     // up: what he shouts when half his blood is gone. He throws everyone off and comes back angrier.
     foe(id,x,z,{line='',wait=0,up='',guard=16,...more}={}){
       if(up)more.onRise=o=>{w.say(o.who,up,{side:YAN});const a=w.r(6.28);w.squad(YAN,round(guard*m.size),o.x+Math.sin(a)*9,o.z+Math.cos(a)*9,{spread:6,chase:true,mix:battle.side==='tib'?['rider','blade','guard']:['blade','guard','blade','spear']})};
@@ -81,6 +83,7 @@ export function begin(w,battle,{from=0,taken=[],mates=[]}={}){
   for(const c of battle.camps||[]){const b=w.base(c.id,c.name,c.x,c.z,{guards:round((c.guards||30)*(w.hard?1.25:1)*1.3),r:c.r||9});b.lane=c.lane??1;b.boss=round((c.boss||330)*w.tier)}
   const offs=[{x:-5,z:-1},{x:5,z:-1},{x:0,z:-6}];
   m.mates=mates.filter(id=>id!==h.id&&!(twin&&id===second)).slice(0,3).map((id,i)=>m.lead(id,h.x+offs[i].x,h.z+offs[i].z*-1,{hp:700,follow:offs[i],style:cast[id].style,mate:true,foot:false}));
+  w.morale=battle.morale??50;w.ground=battle.ground||1;
   battle.setup?.(m);
   const parts=battle.parts;
 
@@ -126,13 +129,25 @@ export function begin(w,battle,{from=0,taken=[],mates=[]}={}){
     if(w.over)return;
     tide(dt);for(const L of w.lanes)if(L.goal!==undefined)L.front+=sign(L.goal-L.front)*min(abs(L.goal-L.front),dt*2.4);
     const p=s.part;
+    // 氣勢 drifts slowly back toward where this battle began, so it rises and sinks instead of sitting at the top.
+    w.morale+=((battle.morale??50)-w.morale)*min(1,dt*.006);
+    // Now and then a band breaks off and goes for our chief. Whoever is near him turns on the player when she comes.
+    if(!p.sneak&&!p.talk&&!p.ride&&!p.clash&&!p.peace&&!w.peace&&!p.scene0){s.raidT=(s.raidT??w.r(45,65))-dt;
+      if(s.raidT<=0){const c=w.officers.find(o=>o.chief&&o.alive&&!o.gone),F=w.field;s.raidT=w.r(70,100);
+        if(c&&hypot(c.x-h.x,c.z-h.z)>18){const x=min(F.w-3,max(-F.w+3,c.x+w.r(-8,8))),z=max(F.n+3,c.z-14);
+          const g=w.squad(YAN,round(9*(w.crowd<150?.7:1)*(w.hard?1.3:1)),x,z,{spread:4,mix:['blade','spear','guard','blade']});for(const u of g)u.quarry=c;
+          w.emit('raid',{o:c})}}}
+    // Only when a general is really in trouble does the player hear of it.
+    for(const o of w.officers){if(!o.general||!o.alive||o.gone||o.routed)continue;const k=o.hp/o.max,low=o.chief?.5:.4;
+      if(!o.warned&&k<low){o.warned=true;w.emit('generalLow',{o})}else if(o.warned&&k>.75)o.warned=false}
     p.step?.(m,dt);
     if(s.foes.length&&!p.mark)s.mark=m.near(s.foes.filter(o=>o.alive&&!o.fled&&!o.cage))||s.mark;
     if(p.camps)camps();
     if(p.targets){const left=w.targets.filter(g=>g.part===p.id&&!g.broken);s.mark=m.near(left);if(!p.detail)s.detail='還剩 '+left.length+' 個';s.bar=()=>1-left.length/max(1,w.targets.filter(g=>g.part===p.id).length)}
     if(p.kills){s.left=round(p.kills*weight.kills)-(w.stats.ko-s.ko0);s.detail=`再打倒 ${max(0,s.left)} 個敵兵`+(p.detail||'');s.bar=()=>1-s.left/(p.kills*weight.kills)}
     else if(typeof p.detail==='function')s.detail=words(p.detail(m));
-    if(p.bar)s.bar=()=>p.bar(m);
+    if(p.bar)s.bar=()=>p.bar(m);s.fronts=p.fronts?()=>p.fronts(m):null;
+    if(w.chiefDown){s.lost=`${w.chiefDown.name}倒下了。主將不能倒：看到他頭上的血在掉，就趕快過去幫他。`;w.over='lost';return}
     const why=p.fail?.(m);if(why){s.lost=why;w.over='lost';return}
     if(p.need?p.need(m):done(p))next();
   }

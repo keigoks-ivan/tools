@@ -7,7 +7,10 @@ export function pilot(w,rand,{dodge=.07}={}){
     const h=w.hero,s=w.script,i={x:0,z:0},m=s.mark;let d=0;n++;
     const danger=w.officers.some(o=>o.alive&&!o.gone&&o.side===YAN&&o.move?.hard&&(o.state==='tell'||o.state==='attack'&&!o.struck)&&Math.hypot(o.x-h.x,o.z-h.z)<o.move.reach+1);
     let near=null,nd=1e9;for(const u of w.units)if(u.alive&&u.side===YAN&&!u.wary){const q=Math.hypot(u.x-h.x,u.z-h.z);if(q<nd){nd=q;near=u}}
-    const P=s.part||{},tip=s.tip;let t=tip||m||near;
+    const P=s.part||{};let tip=s.tip;
+    // A general of ours in trouble comes first; the one who must not fall, before anyone.
+    if(!P.sneak&&!P.talk&&!w.peace){let g=null,gk=1;for(const o of w.officers)if(o.general&&o.alive&&!o.routed&&!o.gone){const k=o.hp/o.max-(o.chief?.25:0);if(k<(o.chief?.55:.35)&&k<gk&&Math.hypot(o.x-h.x,o.z-h.z)>6){gk=k;g=o}}if(g)tip={x:g.x,z:g.z,r:5}}
+    let t=tip||m||near;
     // With people to bring home, stay with them and fight what is close to them.
     const folk=s.part?.id&&!w.peace&&w.units.filter(u=>u.alive&&u.path&&!u.arrived&&!u.wait);
     if(!tip&&folk?.length&&/out|escort|back|storm/.test(s.phase)){let fx=0,fz=0;for(const u of folk){fx+=u.x/folk.length;fz+=u.z/folk.length}let e=null,ed=15;for(const u of w.units)if(u.alive&&u.side===YAN){const q=Math.hypot(u.x-fx,u.z-fz);if(q<ed){ed=q;e=u}}t=e||{x:fx,z:fz}}

@@ -79,7 +79,7 @@ function shoot(){
 const crowd=x=>typeof x==='function'?/\.(folk|convoy)\(/.test(String(x)):!!x&&typeof x==='object'&&Object.values(x).some(crowd);
 const calls=(x,seen=new Set())=>{if(typeof x==='function'||typeof x==='string'){for(const m of String(x).matchAll(/[a-z]+\d?/g)){const b=cast[m[0]]?.like||m[0];if(sculpted[b])seen.add(b)}}else if(x&&typeof x==='object')for(const k in x)calls(x[k],seen);return seen};
 // Faces in the panels are cut from the same drawings the bodies were made from.
-const drawn='po su yancap nan yao zanmo guo li bi pugu wang xun bai cheng nanj lei cuig malin luo cui tian anshou lirg sun shi hong chuan qi yue yehu menwu gai linghu cai zhang yang mazh antq zhou xud chaoyi longx kid dreamer kang baba digger doc helan wangda'.split(' ');
+const drawn='po su yancap nan yao zanmo guo li bi pugu wang xun bai cheng nanj lei cuig malin luo cui tian anshou lirg sun shi hong chuan qi yue yehu menwu gai linghu cai zhang yang mazh antq zhou xud chaoyi longx kid dreamer kang baba digger doc helan wangda quanx riyueb gaohui'.split(' ');
 async function faces(){await Promise.all(drawn.map(async id=>{const i=new Image();i.src='art/faces/'+id+'.webp';await i.decode();portraits[id]=i.src}))}
 function clearField(){for(const a of actors.values())a.dispose();actors.clear();hero?.dispose();hero=null}
 const person=id=>{if(women[id]){const w=women[id];w.enter(stage);return w}return createGeneral(stage,rig,id,horseMat)};
@@ -334,6 +334,8 @@ function hear(events){
     case 'rage':follow();hud.banner('狂！','砍更快，打更痛，停不下來','art',1.5);audio.play(throat()+'_big',{gain:1,rate:.94});shouted=war.time;audio.play('slam',{gain:.8});audio.play('roar',{gain:.8,delay:.15});audio.play('bo',{gain:.8});fx.burst(e.x,e.z,[1,.8,.3]);fx.pillar(e.x,e.z,{r:2.2,tall:9,life:.8});fx.quake(e.x,e.z,6,{heavy:false});shake(.7);break;
     case 'surge':hud.banner(e.text,'別數了，全部打飛！','big',2.6);peak=1;follow();audio.play('horn',{gain:1,rate:.8});audio.play('horn',{gain:.9,rate:1.1,delay:.5});audio.play('taiko',{gain:1});audio.play('taiko',{gain:1,delay:.3});audio.play('charge',{gain:1,delay:.2});break;
     case 'wave':hud.banner(e.text,e.small||'',e.last?'big':'foe',2.2);if(e.last){peak=1;follow()}audio.play('horn',{gain:1,rate:.8+e.n*.08});audio.play('taiko',{gain:1});audio.play('taiko',{gain:1,delay:.25});if(e.last){audio.play('charge',{gain:1,delay:.3});audio.play('roar',{gain:.8});shake(.4)}break;
+    case 'generalLow':if(e.o.chief){hud.banner('主將危險！','快去救'+e.o.name+'，他倒下這一仗就輸了','foe',2.6);audio.play('horn',{gain:.9,rate:.9});audio.play('taiko',{gain:.9})}else hud.feed(e.o.name+'快撐不住了','foe');break;
+    case 'allyRout':hud.banner(e.o.name+'敗走','我軍氣勢大跌','foe',2.4);audio.play('horn',{gain:.8,rate:.75});break;
     case 'relief':hud.banner('援軍到了！','一起衝','big',2.6);audio.play('horn',{gain:.8,rate:1.12});audio.play('cheer',{gain:1});audio.play('taiko',{gain:1});audio.play('taiko',{gain:1,delay:.2});audio.play('charge',{gain:1,delay:.1});shake(.6);break;
     case 'rise':hud.banner(e.o.name+' 發狠了','只剩一半血，他要拚命','foe',2.6);desperate=true;follow();audio.play('v_man_big',{gain:1,rate:.8});audio.play('slam',{gain:.9});audio.play('bo',{gain:.8});audio.play('taiko',{gain:1});audio.play('boom',{gain:.9,rate:.8});fx.quake(e.x,e.z,7,{foe:true});fx.pillar(e.x,e.z,{r:2.4,tall:10,life:.9,color:[1,.2,.1]});shake(.9);break;
     case 'raider':hud.banner(e.o.name,'帶兵殺過來了','foe',1.8);hud.feed(e.o.name+' 殺進來了');audio.play('horn',{gain:.8,rate:.9});audio.play('taiko',{gain:.9});break;
@@ -442,6 +444,7 @@ function film(dt,real){
   const L=$('lock');L.classList.toggle('on',!!lock&&!eye.close);
   if(lock){camera.updateMatrixWorld();lockAt.set(lock.x,(lock.y||0)+1.15,lock.z).project(camera);const k=min(1.5,max(.45,7/hypot(camera.position.x-lock.x,camera.position.z-lock.z)));
     L.style.transform=`translate(${(lockAt.x*.5+.5)*innerWidth}px,${(.5-lockAt.y*.5)*innerHeight}px) scale(${k})`}
+  tags();
   if(Math.abs(camera.fov-eye.fov)>.02){camera.fov=eye.fov;camera.updateProjectionMatrix()}
 }
 
@@ -522,6 +525,18 @@ function wire(){
 
 // ---- the clock --------------------------------------------------------
 let last=0,over=0,slowFrames=0;
+// Our generals carry their blood over their heads; the one who must not fall wears gold.
+const tagAt=new T.Vector3(),tagEls=new Map();
+function tags(){
+  const box=$('tags'),seen=new Set();
+  if(war&&!drama?.on&&!eye.close)for(const o of war.officers){
+    if(!o.general||!o.alive||o.gone||o.routed)continue;const d=hypot(camera.position.x-o.x,camera.position.z-o.z);if(d>60)continue;
+    tagAt.set(o.x,(o.y||0)+2.5,o.z).project(camera);if(tagAt.z>1||Math.abs(tagAt.x)>1.1||Math.abs(tagAt.y)>1.1)continue;
+    let el=tagEls.get(o.id);if(!el){el=document.createElement('div');el.className='tag'+(o.chief?' chief':'');el.innerHTML=`<b>${o.chief?'主將・':''}${o.name}</b><div><i></i></div>`;box.append(el);tagEls.set(o.id,el)}
+    seen.add(o.id);const k=Math.max(0,o.hp/o.max);el.querySelector('i').style.width=k*100+'%';el.classList.toggle('low',k<.4);
+    el.style.transform=`translate(${(tagAt.x*.5+.5)*innerWidth}px,${(.5-tagAt.y*.5)*innerHeight}px) translate(-50%,-100%) scale(${min(1.1,max(.62,16/d))})`}
+  for(const [id,el] of tagEls)if(!seen.has(id)){el.remove();tagEls.delete(id)}
+}
 export function frame(real,command){
   breeze.value+=real;
   if(mode==='play'){
@@ -529,7 +544,7 @@ export function frame(real,command){
     if(i.guard)i.hold=false;
     const before=war.time;war.view=eye.yaw;war.step(real,i);const dt=war.time-before;
     hear(war.drain());pulse();showHero(dt,real);showOfficers(dt);hud.update(war,real);
-    fx.update(dt+(war.freeze>0?real*.15:0));troops.tick(dt);
+    fx.update(dt+(war.freeze>0?real*.15:0));troops.tick(dt);war.host?.tick(dt);
     if(war.over){over+=real;if(over>(war.over==='won'?4.2:2.6))result()}else over=0;
     document.body.classList.toggle('cine',!!eye.close);document.body.classList.toggle('rage',war.hero.rage>0);
     if(war.hero.rage>0){const h=war.hero;for(let i=0;i<3;i++)fx.aura(h.x,h.y+.1,h.z,[1,.72,.22]);if(random()<.5)fx.ember(h.x+random()-.5,h.y+1,h.z+random()-.5)}

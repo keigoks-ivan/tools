@@ -18,6 +18,19 @@ export function createHud(portraits){
     const m=w.script.mark;if(m){const r=9+3*Math.sin(clock*6);g.strokeStyle='#ffe14a';g.lineWidth=3;g.beginPath();g.arc(px(m.x),pz(m.z),r,0,7);g.stroke()}
     const h=w.hero;g.save();g.translate(px(h.x),pz(h.z));g.rotate(Math.PI-h.yaw);g.fillStyle='#fff';g.strokeStyle='#7a1a12';g.lineWidth=2;g.beginPath();g.moveTo(0,-9);g.lineTo(6.5,7);g.lineTo(0,3.5);g.lineTo(-6.5,7);g.closePath();g.fill();g.stroke();g.restore();
   }
+  // A great battle's fronts, side by side: who leads each, a rope pulled between red and black, and a stamp when it breaks.
+  let frontKey='';
+  function fronts(list,w){
+    const box=$('fronts'),key=list.map(F=>F.name).join('|');
+    if(key!==frontKey){frontKey=key;box.innerHTML=list.map((F,i)=>{const [part,who]=F.name.split('・');const pic=F.who&&portraits[F.who];
+      return `<div class="front" data-i="${i}"><div class="fhead"><i class="fface"${pic?` style="background-image:url(${pic})"`:''}>${pic?'':(part||'')[0]}</i><b>${part||''}</b><small>${who||''}</small><em class="fwarn">快撐不住</em><em class="fsos">救援！</em><em class="fgone">將軍退了</em></div><div class="ftug"><i class="ftang"></i><i class="fknot"></i></div>${F.lead?'<div class="fgen"><i></i></div>':''}<span class="fstamp">破</span><span class="fhere">▼</span></div>`}).join('')}
+    const h=w.hero;let near=0,d=1e9;w.lanes.forEach((L,i)=>{const e=Math.abs(L.x-h.x);if(e<d){d=e;near=i}});
+    box.querySelectorAll('.front').forEach((el,i)=>{const F=list[i];if(!F)return;const k=F.won?100:F.pw;
+      el.querySelector('.ftang').style.width=k+'%';el.querySelector('.fknot').style.left=k+'%';
+      el.classList.toggle('won',!!F.won);el.classList.toggle('danger',!F.won&&F.pw<30);el.classList.toggle('here',!F.won&&i===near);
+      el.classList.toggle('hit',w.time-(F.hitT??-9)<1.2);
+      const o=F.lead,g=el.querySelector('.fgen i');if(o&&g){const k=F.out?0:o.hp/o.max;g.style.width=Math.max(0,(k-.32)/.68*100)+'%';el.classList.toggle('help',!F.won&&!F.out&&k<.6);el.classList.toggle('out',!!F.out)}});
+  }
   const api={
     start(w,info){
       field=w.field;fit();
@@ -40,8 +53,10 @@ export function createHud(portraits){
       for(const b of document.querySelectorAll('[data-do="special"]')){b.classList.toggle('ready',h.gauge>=50);const t=pair?'合體':'大招';if(b.textContent!==t)b.textContent=t}
       text($('ko'),String(w.stats.ko));
       const c=$('combo');c.classList.toggle('on',h.combo>=5);if(h.combo>=5)text($('combon'),String(h.combo));
-      text($('goal'),s.goal);text($('detail'),s.detail||'');const bar=s.bar?.();$('goalbar').style.visibility=bar==null?'hidden':'visible';if(bar!=null)width($('goalfill'),bar);
+      const fr=s.fronts?.();document.body.classList.toggle('clash',!!fr);if(fr)fronts(fr,w);
+      text($('goal'),s.goal);text($('detail'),fr?'':s.detail||'');const bar=s.bar?.();$('goalbar').style.visibility=bar==null?'hidden':'visible';if(bar!=null)width($('goalfill'),bar);
       width($('red-morale'),w.morale/100);
+      if(w.power){const a=w.power(0),g=w.guard(0),f=x=>x.toFixed(2),cls=a>1.04?'up':a<.96?'down':'';text($('might'),`我軍 攻 ×${f(a)}　防 ×${f(g)}`);$('might').className=cls}
       const foe=w.officers.filter(o=>o.alive&&!o.gone&&o.side&&(o.engaged||Math.hypot(o.x-h.x,o.z-h.z)<13)).sort((a,b)=>Math.hypot(a.x-h.x,a.z-h.z)-Math.hypot(b.x-h.x,b.z-h.z))[0];
       const cap=foe?null:w.units.find(u=>u.captain&&u.alive&&Math.hypot(u.x-h.x,u.z-h.z)<15);
       $('foe').classList.toggle('on',!!(foe||cap));

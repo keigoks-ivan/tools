@@ -109,3 +109,40 @@ body:is(.title,.atlas,.story,.loading) #field{visibility:hidden}body:is(.title,.
 #drskip{position:absolute;right:max(16px,env(safe-area-inset-right));top:max(1.6vh,env(safe-area-inset-top));padding:6px 18px;font-size:15px;opacity:.75;z-index:2}
 #duo{z-index:3}body.pairing #banner,body.pairing #art{visibility:hidden}
 @media (max-height:500px){#drface{width:80px}#drtext{font-size:18px}}
+
+/* 大會戰的三條戰線 */
+#fronts{display:none;position:absolute;left:14px;top:98px;flex-direction:column;gap:6px;pointer-events:none}
+body.clash #fronts{display:flex}body.clash #goalbar{display:none}
+.front{position:relative;width:158px;padding:4px 7px 6px;background:linear-gradient(#1c120bd9,#0f0a07e6);border:1px solid #8a6a3a;border-radius:3px;box-shadow:0 3px 14px #000a;transition:transform .25s,border-color .25s}
+.fhead{display:flex;align-items:center;gap:7px;text-shadow:0 1px 3px #000}
+.fface{width:24px;height:24px;flex:none;border-radius:50%;border:2px solid #d9a94f;background:#5b1d14 center/cover;display:grid;place-items:center;font:700 13px "Kaiti TC",serif;color:#ffe9b5;font-style:normal}
+.fhead b{font:700 14px "Kaiti TC","BiauKai",serif;color:#ffe9b5;letter-spacing:2px}.fhead small{font-size:11px;opacity:.85}
+.fhead em{display:none;margin-left:auto;font-style:normal;font-weight:700;font-size:11px;color:#ff8a6a}
+.ftug{position:relative;height:8px;margin-top:4px;background:linear-gradient(#3a4656,#1b222d);border:1px solid #000c;border-radius:2px;overflow:visible}
+.ftang{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(#ff6a48,#a3231a);transition:width .5s}
+.fknot{position:absolute;top:50%;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;background:#ffd86b;border:1px solid #6b4a14;transform:rotate(45deg);box-shadow:0 0 8px #ffcf6a;transition:left .5s}
+.fstamp{position:absolute;right:4px;top:-6px;font:400 30px Brush,"Kaiti TC",serif;color:#ffcf4a;text-shadow:0 0 12px #ff9a2a,0 2px 4px #000;opacity:0;transform:scale(2.2) rotate(-14deg);transition:opacity .25s,transform .35s cubic-bezier(.3,1.6,.5,1)}
+.front.won{border-color:#ffcf4a}.front.won .fstamp{opacity:1;transform:scale(1) rotate(-14deg)}.front.won .fknot{display:none}
+.fhere{position:absolute;left:-13px;top:50%;margin-top:-8px;color:#ffe14a;font-size:12px;transform:rotate(-90deg);opacity:0;text-shadow:0 0 6px #000}
+.front.here{border-color:#ffe14a;transform:translateX(4px)}.front.here .fhere{opacity:1;animation:bob 1s ease-in-out infinite}
+.front.danger{animation:alarm .7s ease-in-out infinite}.front.danger .fwarn{display:block}
+.fgen{height:4px;margin-top:3px;background:#2a1a12;border:1px solid #000a}.fgen i{display:block;height:100%;background:linear-gradient(#9cff8a,#3f9a2e);transition:width .4s}
+.front.help{animation:alarm .5s ease-in-out infinite}.front.help .fwarn{display:none}.front.help .fsos{display:block;color:#ffe14a}.front.help .fface{animation:sos .5s ease-in-out infinite}
+.front.out .fgone{display:block;color:#aaa}.front.out .fwarn,.front.out .fsos{display:none}.front.out .fface{filter:grayscale(1) brightness(.6)}
+@keyframes sos{50%{box-shadow:0 0 0 4px #ff4a2a}}
+.front.hit{animation:shake .12s linear 8}
+@keyframes alarm{50%{border-color:#ff4a2a;box-shadow:0 0 18px #ff3a1acc}}
+@keyframes bob{50%{margin-left:-3px}}
+@keyframes shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+@media (max-height:500px),(max-width:700px){#fronts{top:66px;left:8px;gap:4px}.front{width:104px;padding:3px 5px 4px}.fhead small{display:none}.fhead b{font-size:14px}.fface{width:22px;height:22px;font-size:12px}.fhead em{display:none!important}.fstamp{font-size:30px}}
+
+/* 我方將領頭上的血條 */
+#tags{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.tag{position:absolute;left:0;top:0;text-align:center;white-space:nowrap;text-shadow:0 1px 3px #000,0 0 6px #000a;transform-origin:50% 100%}
+.tag b{font:700 14px "Kaiti TC","BiauKai",serif;color:#d6ecff;letter-spacing:1px}
+.tag div{width:70px;height:7px;margin:2px auto 0;background:#1a120cc8;border:1px solid #000c;border-radius:1px}
+.tag i{display:block;height:100%;background:linear-gradient(#a6ff8e,#3f9a2e);transition:width .25s}
+.tag.chief b{color:#ffd86b}.tag.chief div{width:92px;height:8px;border-color:#d9a94f;box-shadow:0 0 6px #d9a94f88}
+.tag.low i{background:linear-gradient(#ff8a6a,#c0281a)}.tag.low div{animation:alarm .6s ease-in-out infinite}
+#might{font-size:12px;margin-top:3px;opacity:.9;letter-spacing:1px}#might.up{color:#ffd86b}#might.down{color:#ff9a7a}
+body.clash #combo{top:44%}

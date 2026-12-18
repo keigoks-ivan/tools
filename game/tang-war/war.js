@@ -486,9 +486,14 @@ export class War{
     if(gauge&&h.state!=='special')h.gauge=min(100,h.gauge+min(5,.32*n+.35));
   }
   // Returns true when the man will not get up.
+  // 氣勢: our side's attack and defence both run from .75 at 0 to 1.25 at 100, and the enemy's mirror them.
+  // Holding a wall or a pass (battle.ground) adds to our defence. The player's own blows and wounds are left alone.
+  power(side){return .75+(side===TANG?this.morale:100-this.morale)/200}
+  guard(side){return this.power(side)*(side===TANG?this.ground||1:1)}
   harm(u,dmg,kx,kz,up,by){
     if(!u.alive)return false;
     if(u.k.herd)return false;
+    if(by&&!by.hero&&by.named&&by.side!=null&&u.side!=null)dmg*=this.power(by.side)/this.guard(u.side);
     // A shield wall: whatever comes from its front only rings on the shields.
     if(u.shield&&by&&u.shield(by)){if(by.hero&&this.time-(u.rang||-9)>.25){u.rang=this.time;this.emit('block',{x:u.x,z:u.z,yaw:Math.atan2(by.x-u.x,by.z-u.z),hard:false})}return false}
     if(u.march)this.spring(by);
@@ -559,10 +564,11 @@ export class War{
   }
   fell(u,by){
     u.alive=false;u.dead=true;u.deadT=0;
+    if(u.side===TANG&&!u.folk&&u.kind!=='folk')this.morale=max(0,this.morale-.04);
     if(u.side===YAN){
       if(by?.hero){
         const h=this.hero,s=this.stats;s.ko++;
-        this.morale=min(100,this.morale+.018);
+        this.morale=min(100,this.morale+.03*(1-this.morale/120));
         this.emit('ko',{x:u.x,z:u.z,ko:s.ko,captain:!!u.captain});
         // Every hundred men: a breath, and the blood is up.
         if(s.ko%100===0){h.hp=min(h.max,h.hp+h.max*.04);h.gauge=min(100,h.gauge+30);this.emit('hundred',{ko:s.ko})}
@@ -727,9 +733,9 @@ export class War{
         else if(T===h){
           if(hypot(h.x-u.x,h.z-u.z)<k.reach+.35&&h.y<1.2)this.hurt(k.dmg*(u.captain?1.8:1),u.x,u.z,{by:u});
         }else if(T&&T.alive&&hypot(T.x-u.x,T.z-u.z)<k.reach+.6){
-          if(T.named)this.wound(T,2.2,{push:0},u);
+          if(T.named)this.wound(T,T.general?(T.chief?3.6:4.8):2.2,{push:0},u);
           else if(this.rand()<.62){
-            const edge=u.side===TANG?.7+this.morale/90:1.35-this.morale/160;
+            const edge=(u.side===TANG?1.2:1)*this.power(u.side)/this.guard(T.side);
             this.harm(T,this.r(5,11)*edge,(T.x-u.x)*.9,(T.z-u.z)*.9,0,u);
           }else if(this.rand()<.1&&abs(u.x-h.x)+abs(u.z-h.z)<18)this.emit('clash',{x:(u.x+T.x)/2,z:(u.z+T.z)/2,far:true});
         }
@@ -881,6 +887,7 @@ export class War{
     dmg*=(open?1.6:1)*(hero&&by.state==='special'?musou[by.art.special.kind].bite*1.4:1);
     // Friends wear him down, but the last of it belongs to the player.
     if(!hero&&o.side===YAN&&o.hp-dmg<o.max*.35)return;
+    if(!hero&&by&&by.side!=null)dmg*=this.power(by.side)/this.guard(o.side);
     o.hp-=dmg;o.flash=1;o.lastHit=this.time;
     if(hero){
       o.engaged=true;
@@ -901,6 +908,10 @@ export class War{
     }
     if(o.hp<=0){
       if(o.immortal){o.hp=1;return}
+      // The one general who must stand: if he goes down, the battle is lost.
+      if(o.side===TANG&&o.chief){o.hp=0;o.alive=false;this.set(o,'fallen');o.engaged=false;this.chiefDown=o;this.emit('allyDown',{o,chief:true});return}
+      // Any other general is carried off the field, and the army's heart sinks with him.
+      if(o.side===TANG&&o.general&&!o.routed){o.hp=1;o.routed=true;o.fled=true;o.engaged=false;o.ward=true;this.set(o,'flee');this.morale=max(0,this.morale-15);this.emit('allyRout',{o});this.script?.routed?.(o);return}
       if(o.side===TANG&&!o.canFall){o.hp=o.max*.3;return}
       o.hp=0;o.alive=false;this.set(o,'fallen');o.engaged=false;
       if(o.side===YAN){
@@ -917,7 +928,9 @@ export class War{
     }
   }
   stepOfficer(o,dt){
-    o.t+=dt;if(o.duo){if(this.hero.state==='special'&&!this.over){o.flash=0;return}o.duo=false;this.set(o,'idle')}
+    o.t+=dt;
+    // A general with the player beside him gets his breath back.
+    if(o.general&&o.alive&&!o.routed&&o.hp<o.max&&hypot(this.hero.x-o.x,this.hero.z-o.z)<12)o.hp=min(o.max,o.hp+o.max*.02*dt);if(o.duo){if(this.hero.state==='special'&&!this.over){o.flash=0;return}o.duo=false;this.set(o,'idle')}
     o.flash=max(0,o.flash-dt*6);o.gait=0;
     const f=Math.exp(-dt*7);o.vx*=f;o.vz*=f;this.slide(o,o.vx*dt,o.vz*dt);
     if(o.state==='fallen'){if(o.t>3.2)o.gone=true;return}
