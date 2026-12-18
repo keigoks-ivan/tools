@@ -21,7 +21,7 @@ function loft(stations){
 }
 
 // A blade from `from` to `to` along z. One edge (on +y) or two. Curved blades bend toward the spine.
-function blade({from,to,width:w0,thick:t0,both=false,tip=.14,curve=0,belly=0,shoulder=0,n=36}){
+function blade({from,to,width:w0,thick:t0,both=false,tip=.14,curve=0,belly=0,shoulder=0,teeth=0,n=teeth?96:36}){
   const st=[],width=w0*1.3,thick=t0*1.2;
   for(let i=0;i<=n;i++){
     const t=i/n,z=from+(to-from)*t,taper=max(0,min(1,(1-t)/tip)),bend=-curve*t*t;
@@ -32,7 +32,8 @@ function blade({from,to,width:w0,thick:t0,both=false,tip=.14,curve=0,belly=0,sho
       pts=[[-e,-W,1],[-th,0,0],[-e,W,1],[e,W,1],[th,0,0],[e,-W,1]];
     }else{
       // Spine at -w; the edge sweeps up to meet the spine at the point (the clipped tip of a 橫刀).
-      const ys=-w,ye=-w+2*w*taper,yb=ys+(ye-ys)*.62,e=th*.06;
+      // Teeth: a row of flames rising off the spine toward the point.
+      const f=(t*8)%1,win=teeth*max(0,min(1,(t-.28)*6,(.9-t)*8)),ys=-w-win*w*(f<.7?f/.7:(1-f)/.3),ye=-w+2*w*taper,yb=-w+(ye+w)*.62,e=th*.06;
       pts=[[-th,ys,0],[-th*.92,yb,.62],[-e,ye,1],[e,ye,1],[th*.92,yb,.62],[th,ys,0]];
     }
     st.push({z,t,pts:pts.map(([x,y,a])=>[x,y+bend,a])});
@@ -86,7 +87,7 @@ const mirror=(k,tint)=>`vec3 Rw=normalize((vec4(reflect(-normalize(vViewPosition
         float sky=smoothstep(-.04,.1,Rw.y),f=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
         vec3 chrome=mix(vec3(.16,.13,.11),mix(vec3(1.25,1.2,1.12),vec3(.85,.9,1.),smoothstep(.2,.9,Rw.y)),sky)*${tint};
         outgoingLight=mix(outgoingLight,chrome*(.55+.45*f),${k});`;
-function steelMaterial({color=0xe2e6ec,fuller=false}={}){
+function steelMaterial({color=0xe2e6ec,fuller=false,inlay=null}={}){
   const m=new T.MeshPhysicalMaterial({color,metalness:1,roughness:.16,clearcoat:.4,clearcoatRoughness:.08,envMapIntensity:1.6});
   m.glow={value:new T.Color(0)};
   m.onBeforeCompile=s=>{
@@ -96,16 +97,23 @@ function steelMaterial({color=0xe2e6ec,fuller=false}={}){
       .replace('#include <color_fragment>',`#include <color_fragment>
         float hamon=smoothstep(.55,.66,vA+.04*sin(vL*38.)+.015*sin(vL*117.+1.3));
         float keen=smoothstep(.92,.995,vA);
-        float groove=${fuller?'1.':'0.'}*(1.-smoothstep(.0,.06,abs(vA-.28)))*smoothstep(.03,.07,vL)*(1.-smoothstep(.7,.78,vL));`)
+        float groove=${fuller&&!inlay?'1.':'0.'}*(1.-smoothstep(.0,.06,abs(vA-.28)))*smoothstep(.03,.07,vL)*(1.-smoothstep(.7,.78,vL));
+        // A hero's blade: a lacquer band in her colour, gilt borders, a gilt spine, a glowing thread down the middle.
+        float run=${inlay?'1.':'0.'}*smoothstep(.03,.07,vL)*(1.-smoothstep(.6,.66,vL));
+        float band=run*(1.-smoothstep(.0,.02,abs(vA-.28)-.11)),rim=run*(1.-smoothstep(.006,.016,abs(abs(vA-.28)-.12)));
+        float spine=${inlay?'1.':'0.'}*(1.-smoothstep(.03,.07,vA))*smoothstep(.01,.04,vL),thread=run*(1.-smoothstep(.0,.014,abs(vA-.28)));`)
       .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
         roughnessFactor=clamp(roughnessFactor+.25*hamon*(1.-keen)+.25*groove,.04,1.);`)
       .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
-        totalEmissiveRadiance+=glow*(.15+1.2*keen+.4*hamon);`)
+        totalEmissiveRadiance+=glow*(.15+1.2*keen+.4*hamon)+${inlay?`vec3(${(c=>[c.r,c.g,c.b].map(v=>(v*2.2).toFixed(3)).join(','))(new T.Color(inlay??0))})`:'vec3(0.)'}*thread;`)
       .replace('#include <opaque_fragment>',`${mirror('.78*(1.-.55*hamon*(1.-keen))','(1.-.45*groove)')}
         outgoingLight=mix(outgoingLight,vec3(.92,.92,.9)*(.6+.4*sky),.45*hamon*(1.-keen));outgoingLight+=keen*vec3(.35)*(.4+sky);
+        ${inlay?`vec3 lac=vec3(${(c=>[c.r,c.g,c.b].map(v=>v.toFixed(3)).join(','))(new T.Color(inlay??0))});
+        outgoingLight=mix(outgoingLight,lac*(.75+1.1*sky+.8*f)+totalEmissiveRadiance*.6,band*(1.-rim));
+        outgoingLight=mix(outgoingLight,mix(vec3(.35,.22,.08),vec3(1.5,1.12,.55),sky),max(rim,spine)*.92);`:''}
         #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey=()=>'tang-steel'+(fuller?'f':'');
+  m.customProgramCacheKey=()=>'tang-steel'+(fuller?'f':'')+(inlay??'');
   return m;
 }
 const gold=c=>{const m=new T.MeshPhysicalMaterial({color:c,metalness:1,roughness:.28,clearcoat:.5,clearcoatRoughness:.2,envMapIntensity:1.5}),k=new T.Color(c);
@@ -129,20 +137,68 @@ function wrapMaterial(color,turns){
 
 // ---- the weapons -------------------------------------------------------
 // Each returns [geometry, material] pairs around the fist at the origin.
-function parts(kind,{trim=0xd9a441,tassel:hair=0xb3261b,plain:bare=false}){
+// ---- the four heroines ---------------------------------------------------
+// Each carries one of a kind, in her own colour: a lacquer band down the blade, a glowing stone,
+// a silk ribbon, and a guard nobody else has.
+export const SIG={
+  yue:{inlay:0x4a1f86,gem:0xb78cff,silk:0x7a4fd0},
+  chuan:{inlay:0x173a78,gem:0x6cc8ff,silk:0x2f6fd0,pole:0x14213a},
+  hong:{inlay:0x8a1a10,gem:0xff7a2a,silk:0xd0301c,teeth:.42},
+  luo:{inlay:0x145a3c,gem:0x5fe0a0,silk:0x2f9a64,limb:0x1c5a40},
+};
+const gemMaterial=c=>new T.MeshPhysicalMaterial({color:c,emissive:c,emissiveIntensity:1.5,roughness:.08,metalness:.1,clearcoat:1});
+function silk(c){
+  const m=new T.MeshStandardMaterial({color:c,roughness:.5,side:T.DoubleSide,emissive:c,emissiveIntensity:.15}),time={value:0};
+  m.onBeforeCompile=s=>{s.uniforms.time=time;s.vertexShader='uniform float time;attribute float flow;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+    transformed.x+=sin(time*5.-flow*7.)*flow*.05;transformed.z+=cos(time*3.7-flow*5.)*flow*.035;transformed.y+=sin(time*4.3-flow*6.)*flow*.02;`)};
+  m.customProgramCacheKey=()=>'tang-silk';m.time=time;return m;
+}
+// A silk ribbon tied to the weapon. Its points live in the world: they hang, swing behind a blow,
+// and drift in a little wind. The strip turns its face to the camera.
+function liveRibbon(anchor,len,wid,color){
+  const N=16,seg=len/N,pos=new Float32Array((N+1)*6),flow=new Float32Array((N+1)*2),idx=[];
+  for(let i=0;i<=N;i++)flow[i*2]=flow[i*2+1]=i/N;
+  for(let i=0;i<N;i++){const a=i*2;idx.push(a,a+2,a+1,a+1,a+2,a+3)}
+  // A face-on strip from the start, so the first frame has real normals (a zero normal turns the bloom black).
+  for(let i=0;i<=N;i++)pos.set([-wid/2,-i*seg,0,wid/2,-i*seg,0],i*6);
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pos,3));g.setAttribute('flow',new T.BufferAttribute(flow,1));g.setIndex(idx);g.computeVertexNormals();
+  const m=new T.MeshStandardMaterial({color,roughness:.45,side:T.DoubleSide,emissive:color,emissiveIntensity:.22});
+  const mesh=new T.Mesh(g,m);mesh.frustumCulled=false;mesh.matrixAutoUpdate=false;mesh.matrixWorldAutoUpdate=false;
+  const P=[],Q=[],a=new T.Vector3(),d=new T.Vector3(),v=new T.Vector3(),side=new T.Vector3(),eye=new T.Vector3();let last=0;
+  mesh.onBeforeRender=(r,sc,cam)=>{
+    mesh.matrixWorld.identity();anchor.getWorldPosition(a);
+    const now=performance.now()/1000,dt=min(.05,last?now-last:0);last=now;
+    if(!P.length||P[0].distanceToSquared(a)>9){P.length=Q.length=0;for(let i=0;i<=N;i++){P.push(new T.Vector3(a.x,a.y-i*seg,a.z));Q.push(P[i].clone())}}
+    P[0].copy(a);Q[0].copy(a);
+    for(let i=1;i<=N;i++){v.subVectors(P[i],Q[i]).multiplyScalar(.94);Q[i].copy(P[i]);P[i].add(v);P[i].y-=6*dt*dt;
+      P[i].x+=sin(now*2.3+i*.7)*.0007*i;P[i].z+=cos(now*1.9+i*.5)*.0007*i}
+    for(let k=0;k<3;k++)for(let i=1;i<=N;i++){d.subVectors(P[i],P[i-1]);const L=d.length()||1e-6;P[i].copy(P[i-1]).addScaledVector(d,seg/L);if(P[i].y<.02)P[i].y=.02}
+    cam.getWorldPosition(eye);
+    for(let i=0;i<=N;i++){const j=min(i,N-1);d.subVectors(P[j+1],P[j]);v.subVectors(eye,P[i]);side.crossVectors(d,v).normalize().multiplyScalar(wid*.5*(1-.45*i/N));
+      pos.set([P[i].x-side.x,P[i].y-side.y,P[i].z-side.z,P[i].x+side.x,P[i].y+side.y,P[i].z+side.z],i*6)}
+    g.attributes.position.needsUpdate=true;g.computeVertexNormals();
+  };
+  return mesh;
+}
+// A flat flame or wing: a cone pressed thin, pointing along dir in the y-z plane.
+function spike(x,y,z,r,h,ay){const g=new T.ConeGeometry(r,h,6);g.translate(0,h/2,0);g.rotateX(ay);g.scale(.3,1,1);g.translate(x,y,z);return g}
+
+function parts(kind,{trim=0xd9a441,tassel:hair=0xb3261b,plain:bare=false,sig=null}){
+  const H=SIG[sig],R=[];
   // Materials are named here and made per man, so one man's glowing edge stays his own.
   const P=[],add=(g,m)=>P.push([g,m]),G='gold',steel='steel',fuller=kind==='sabre';
-  const make={gold:()=>gold(trim),steel:()=>steelMaterial({fuller,color:kind==='glaive'?0x9aa1aa:0xd3d9e0}),hair:()=>cloth(hair)};
+  const make={gold:()=>gold(trim),steel:()=>steelMaterial({fuller,color:kind==='glaive'?0x9aa1aa:0xd3d9e0,inlay:H?.inlay}),hair:()=>cloth(hair),gem:()=>gemMaterial(H?.gem??0xffffff),silk:()=>silk(H?.silk??hair)};
   const lac=c=>{make['l'+c]=()=>lacquer(c);return 'l'+c},wrap=(c,n)=>{make['w'+c]=()=>wrapMaterial(c,n);return 'w'+c};
   switch(kind){
     case 'modao':{
       // 陌刀: both hands, two edges, as long as the man who swings it.
-      add(turn([[-.70,0],[-.68,.01],[-.62,.019],[.46,.0175],[.47,0]],{sides:14}),lac(bare?0x6b4a2a:0x4a1512));
-      for(const z of [-.62,-.2,.18])add(turn([[z-.012,.0195],[z,.0215],[z+.012,.0195]]),G);
+      add(turn([[-.70,0],[-.68,.01],[-.62,.019],[.46,.0175],[.47,0]],{sides:14}),lac(H?.pole??(bare?0x6b4a2a:0x4a1512)));
+      for(const z of H?[-.62,-.45,-.3,-.2,.0,.18,.3]:[-.62,-.2,.18])add(turn([[z-.012,.0195],[z,.0215],[z+.012,.0195]]),G);
       add(turn([[.40,.019],[.44,.026],[.50,.024],[.505,.012]]),G);
       add(disc(.488,.04,.07,.012),G);
       add(blade({from:.50,to:bare?1.42:1.62,width:bare?.05:.066,thick:.0085,both:true,tip:.2,belly:.16,shoulder:.62}),steel);
-      if(!bare)add(tassel(.42,.18),'hair');
+      if(H){for(const k of [-1,1]){add(spike(0,k*.05,.5,.03,.2,-PI/2+k*.62),G);add(spike(0,k*.032,.47,.018,.11,-PI/2+k*1.1),G);add(ball(k*.024,0,.47,.014),'gem')}R.push([[0,0,.44],1.2,.075])}
+      else if(!bare)add(tassel(.42,.18),'hair');
       break;
     }
     case 'lance':case 'spear':case 'shuo':{
@@ -170,8 +226,9 @@ function parts(kind,{trim=0xd9a441,tassel:hair=0xb3261b,plain:bare=false}){
       add(turn([[-.155,.0],[-.15,.016],[-.135,.019],[-.125,.015]],{ox:.8}),G);
       add(turn([[.068,.016],[.085,.018]],{ox:.8}),G);
       add(sweep([[0,-.055,.075],[0,-.035,.09],[0,0,.093],[0,.035,.09],[0,.055,.075]],{radius:t=>.0075+.004*sin(t*PI),color:()=>0xffffff,sides:8,seg:16}),G);
-      for(const s of [-1,1])add(ball(0,s*.058,.072,.008),G);
-      add(blade({from:.09,to:.80,width:.026,thick:.005,tip:.13,curve:.11,belly:.3}),steel);
+      for(const s of [-1,1])add(ball(0,s*.058,.072,H?.012:.008),H?'gem':G);
+      if(H){for(const k of [-1,1]){add(spike(0,k*.058,.075,.014,.07,PI/2-k*.45),G);add(spike(0,k*.03,.09,.01,.05,PI/2-k*.2),G)}add(ball(0,0,-.155,.012),'gem');R.push([[0,-.01,-.16],.75,.05])}
+      add(blade({from:.09,to:.80,width:.026,thick:.005,tip:.13,curve:.11,belly:.3,teeth:H?(H.teeth||0):0}),steel);
       break;
     }
     case 'sabre':default:{
@@ -182,34 +239,49 @@ function parts(kind,{trim=0xd9a441,tassel:hair=0xb3261b,plain:bare=false}){
       add(disc(.088,.026,.036,.008),G);
       add(turn([[.092,.014],[.12,.0125]],{sides:4,ox:.42}),G);
       add(blade({from:.092,to:.92,width:.021,thick:.0048,tip:.1}),steel);
-      if(!bare)add(sweep([[0,0,-.175],[0,-.03,-.19],[0,-.11,-.2],[0,-.2,-.205]],{radius:t=>.007*(1-t*.6),color:()=>0xffffff,sides:6,seg:12}),'hair');
+      if(H){const arc=PI*1.25,m=new T.TorusGeometry(.052,.0075,8,32,arc);m.rotateZ(-PI/2-arc/2);m.translate(0,-.004,.09);add(m,G);
+        for(const k of [-1,1]){const a=-PI/2+k*arc/2;add(ball(.052*cos(a),.052*sin(a)-.004,.09,.011),G)}
+        add(ball(0,0,-.157,.0145),'gem');add(ball(0,-.052,.09,.011),'gem');R.push([[0,-.015,-.178],1.05,.06])}
+      else if(!bare)add(sweep([[0,0,-.175],[0,-.03,-.19],[0,-.11,-.2],[0,-.2,-.205]],{radius:t=>.007*(1-t*.6),color:()=>0xffffff,sides:6,seg:12}),'hair');
     }
   }
-  return {P,make};
+  return {P,make,R};
 }
 
 // The bow lives in the left hand and runs along z, bending in x.
-function bowParts(trim){
-  const x=frame.hand+.05,cord=[[x-.11,A,Z-.55],[x-.11,A,Z+.61]];
+function bowParts(trim,sig){
+  const H=SIG[sig],R=[],x=frame.hand+.05,cord=[[x-.11,A,Z-.55],[x-.11,A,Z+.61]];
   const path=[[x-.115,A,Z-.62+.07],[x-.05,A,Z-.5],[x-.02,A,Z-.42],[x+.045,A,Z-.2],[x+.005,A,Z+.03],[x+.045,A,Z+.26],[x-.02,A,Z+.48],[x-.05,A,Z+.56],[x-.115,A,Z+.61]];
-  const color=t=>t<.07||t>.93?0xe6dcc4:abs(t-.47)<.06?0x2a1a12:abs(abs(t-.47)-.075)<.012||abs(abs(t-.47)-.27)<.008?trim:0x5a1d12;
-  return {P:[[sweep(path,{radius:t=>.006+.011*sin(min(1,t*1.04)*PI)**.6,color,sides:10,seg:90,ox:.7}),'limb'],[sweep(cord,{radius:()=>.0018,color:()=>0xeee6d2,sides:4,seg:2}),'cord']],
-    make:{limb:()=>new T.MeshPhysicalMaterial({vertexColors:true,roughness:.4,clearcoat:.9,clearcoatRoughness:.2,metalness:.15}),cord:()=>new T.MeshStandardMaterial({vertexColors:true,roughness:.6})}};
+  const color=t=>t<.07||t>.93?(H?trim:0xe6dcc4):abs(t-.47)<.06?0x2a1a12:abs(abs(t-.47)-.075)<.012||abs(abs(t-.47)-.27)<(H?.016:.008)||H&&abs(abs(t-.47)-.17)<.006?trim:H?.limb??0x5a1d12;
+  const P=[[sweep(path,{radius:t=>.006+.011*sin(min(1,t*1.04)*PI)**.6,color,sides:10,seg:90,ox:.7}),'limb'],[sweep(cord,{radius:()=>.0018,color:()=>0xeee6d2,sides:4,seg:2}),'cord']];
+  if(H){const gz=Z+.03,gx=x+.03;
+    for(const k of [-1,1]){P.push([spike(0,0,0,.022,.13,k>0?PI/2:-PI/2).rotateY(0).translate(gx,A,gz+k*.07),'gold']);P.push([spike(0,0,0,.014,.08,k>0?PI/2+.5:-PI/2-.5).translate(gx,A,gz+k*.06),'gold'])}
+    P.push([ball(gx+.004,A,gz,.016),'gem']);
+    for(const k of [-1,1])R.push([[x-.01,A-.02,gz+k*.05],.85,.05]);
+  }
+  return {P,R,make:{limb:()=>new T.MeshPhysicalMaterial({vertexColors:true,roughness:.4,clearcoat:.9,clearcoatRoughness:.2,metalness:.15}),cord:()=>new T.MeshStandardMaterial({vertexColors:true,roughness:.6}),
+    gold:()=>gold(trim),gem:()=>gemMaterial(H?.gem??0xffffff),silk:()=>silk(H?.silk??0xffffff)}};
 }
 
 const shapes=new Map();
 // A group of meshes for one hand. inv carries the T-pose into the hand bone's space.
-export function makeWeapon(kind,hand,inv,{trim,tassel:hair,plain:bare=false,big=1}={}){
-  const key=kind+hand+trim+hair+bare+big;
+export function makeWeapon(kind,hand,inv,{trim,tassel:hair,plain:bare=false,big=1,sig=null}={}){
+  if(!SIG[sig])sig=null;
+  const key=kind+hand+trim+hair+bare+big+sig;
   if(!shapes.has(key)){
     const s=hand==='R'?-1:1,at=new T.Matrix4().makeTranslation(s*(frame.hand+.045),A-.012,Z+.025);
-    const got=kind==='bow'?bowParts(trim??0xd9a441):parts(kind,{trim:trim??0xd9a441,tassel:hair??0xb3261b,plain:bare});
-    for(const [g] of got.P){if(kind!=='bow'){g.scale(big,big,big);g.applyMatrix4(at)}g.applyMatrix4(inv)}
+    const got=kind==='bow'?bowParts(trim??0xd9a441,sig):parts(kind,{trim:trim??0xd9a441,tassel:hair??0xb3261b,plain:bare,sig});
+    // The bow grows about its grip; everything else about the fist.
+    const gx=frame.hand+.055,gz=Z+.03;
+    for(const [g] of got.P){if(kind!=='bow'){g.scale(big,big,big);g.applyMatrix4(at)}else if(big!==1){g.translate(-gx,-A,-gz);g.scale(big,big,big);g.translate(gx,A,gz)}g.applyMatrix4(inv)}
+    // Where each ribbon is tied, carried the same way as the shapes.
+    got.R=(got.R||[]).map(([p,len,wid])=>{const v=new T.Vector3(...p);if(kind!=='bow'){v.multiplyScalar(big);v.applyMatrix4(at)}else if(big!==1){v.x=(v.x-gx)*big+gx;v.y=(v.y-A)*big+A;v.z=(v.z-gz)*big+gz}v.applyMatrix4(inv);return [v,len*big,wid*big]});
     shapes.set(key,got);
   }
-  const {P,make}=shapes.get(key),group=new T.Group(),mats={};
-  for(const [g,k] of P){const m=mats[k]??=make[k]();const x=new T.Mesh(g,m);x.castShadow=true;x.frustumCulled=false;group.add(x)}
-  group.edge=(level,tint)=>{const m=mats.steel;if(m)m.glow.value.set(tint).multiplyScalar(level>=5?.9:level>=4?.6:level>=3?.38:.14)};
-  group.dispose=()=>{for(const m of Object.values(mats))m.dispose()};
+  const {P,make,R}=shapes.get(key),group=new T.Group(),mats={};
+  for(const [g,k] of P){const m=mats[k]??=make[k]();const x=new T.Mesh(g,m);x.castShadow=k!=='silk';x.frustumCulled=false;if(m.time)x.onBeforeRender=()=>{m.time.value=performance.now()/1000};group.add(x)}
+  const silks=R.map(([v,len,wid])=>{const knot=new T.Object3D();knot.position.copy(v);group.add(knot);const r=liveRibbon(knot,len,wid,SIG[sig]?.silk??0xffffff);group.add(r);return r});
+  group.edge=(level,tint)=>{const m=mats.steel;if(m)m.glow.value.set(tint).multiplyScalar(level>=5?.9:level>=4?.6:level>=3?.38:sig?.22:.14);if(mats.gem)mats.gem.emissiveIntensity=level>=5?3:level>=3?2.2:1.5};
+  group.dispose=()=>{for(const m of Object.values(mats))m.dispose();for(const r of silks){r.material.dispose();r.geometry.dispose()}};
   return group;
 }

@@ -69,7 +69,7 @@ function weapon(rig,kind,hand,opt){
 }
 
 // The four heroines carry their weapons a size up, as a hero should.
-export const BIG={yue:1.25,chuan:1.2,hong:1.25,luo:1};
+export const BIG={yue:1.5,chuan:1.3,hong:1.45,luo:1.2};
 export function body(rig,id,look,team){
   const {cape,set,inverses,grip,geometry,sole}=fit(rig,id),src=ready.get(id).skin;
   const model=rig.make();
@@ -88,7 +88,7 @@ export function body(rig,id,look,team){
   mesh.bind(new T.Skeleton(joints.map(n=>rig.bone(model,n)),inverses),new T.Matrix4());
   const steel=armourMaterial(team);steel.hurt=material.hurt;const blades=[];
   for(const [S,w] of [[look.weapon==='bow'?'L':'R',look.weapon],['L',look.off]])if(w){
-    const x=makeWeapon(w,S,rig.inverses[joints.indexOf(S+'_Hand')],{trim:look.trim,tassel:look.tassel??look.crest,big:BIG[id]||1});x.position.copy(grip[S]);rig.bone(model,S+'_Hand').add(x);blades.push(x);
+    const x=makeWeapon(w,S,rig.inverses[joints.indexOf(S+'_Hand')],{trim:look.trim,tassel:look.tassel??look.crest,big:BIG[id]||1,sig:id});x.position.copy(grip[S]);rig.bone(model,S+'_Hand').add(x);blades.push(x);
   }
   model.scale.setScalar(sculpted[id].tall);
   const settle=limbs(rig,model,{grip,sole,both:twoHands.has(look.weapon)&&!look.off,long:look.weapon==='shuo'?.66:.36});
