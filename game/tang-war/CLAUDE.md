@@ -104,5 +104,5 @@
   - `shieldwall` 盾牆（昭覺寺 `front`）：`war.js` 的 `harm()` 看 `u.shield(by)`，從正面打全擋；要繞到旁邊或後面。機器人靠 `s.tip`（`bot.js` 的 `P.flank`）。
 - 其他關沿用原本的玩法（河陽火船、雪原追人、藍田點火、奉天抓人、涇陽走進敵營），只加歷史頁和戲。
 - 新人物：`doc`（蘇大夫）、`helan`（賀蘭進明）、`wangda`（王家老大），都借 `folkm`。藍田的 `quanx`、`riyueb`、`gaohui` 與奉天的 `hunj` 頭像在排隊畫；頭像檔到了才加進 `main.js` 的 `drawn`，沒有的人對話框會用預設頭。
-- 配音：每關 `<戰役>.json` 用 `~/tang-war-tools/mk.py <戰役> <戲,戲> <有表情的人> <語氣.json> [頁:切點]` 產生；`~/tang-war-tools/lines.py` 12-18 起也抓 `rush()` 的喊話和 `pursue()` 的 `lines`。念錯的字只改 `.hans.json`（「李俶」→「李触」、「還給我」→「环给我」）。
+- 配音：每關 `<戰役>.json` 用 `~/tang-war-tools/mk.py <戰役> <戲,戲> <有表情的人> <語氣.json> [頁:切點]` 產生；`~/tang-war-tools/lines.py` 12-18 起也抓 `rush()` 的喊話和 `pursue()` 的 `lines`。念錯的字只改 `.hans.json`（「李俶」→「李触」、「還給我」→「环给我」）。重錄時句子代號一定要兩位數（`speak.py b 04,08yue`），寫 `4` 會被跳過、`choose.py` 也只印舊分數；主角說的 `me` 句要寫成 `08yue,08chuan,…`。改過 `.hans.json` 的句子，舊錄音先移到 `raw2_old/`，不然可能又被挑到。
 - 圖：外接碟 `tang-war-art/story/<戰役>/`，每關一份 `flow_jobs.json` 和 `wait.sh`（agy 額度用完就每 20 分鐘重試）。圖沒到的關不推，不然過場是黑的。
