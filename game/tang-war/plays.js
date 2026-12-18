@@ -298,7 +298,7 @@ export const wall=(id,goal,[z0,z1],{n=22,first,lines=[],left,mix=['spear','guard
 export const cover=(id,goal,{n=16,need=8,path,archers=[],first,lines=[],enter,exit,...more}={})=>({id,goal,tide:{yan:.06,tang:.08,chase:.3,quiet:true},rest:2.4,mark:{x:path[path.length-1].x,z:path[path.length-1].z,r:6},
   enter(m){const {w,h}=m;m.shots=[];m.next=5;m.told=0;m.saved=0;m.gone=0;m.total=0;m.need=need;if(first)m.say(...first,.4);
     m.hint('紅旗插下去的地方，馬上會有箭雨。站過去替他們擋（按住擋更好），或先去砍弓手','站到紅旗那裡替他們擋箭');
-    m.walkers=m.convoy(max(need+5,round(n*max(.8,m.size))),path[0].x,path[0].z,path.slice(1),need,{hp:80});m.total=m.walkers.length;
+    m.walkers=m.convoy(max(need+5,round(n*max(.8,m.size))),path[0].x,path[0].z,path.slice(1),need,{hp:110});m.total=m.walkers.length;
     for(const u of m.walkers)u.pace=.55;
     m.bows=archers.map(([x,z])=>{const [cx,cz]=w.clear(x,z);return m.squad(YAN,3,cx,cz,{spread:1.5,mix:['archer'],goal:{x:cx,z:cz}})}).flat();
     for(const u of m.bows){u.hp=u.max=u.max*1.6}
@@ -310,7 +310,7 @@ export const cover=(id,goal,{n=16,need=8,path,archers=[],first,lines=[],enter,ex
       m.shots.push({x,z,at:w.time+1.5,b,flag:m.target('mark',x,z,{r:.3,hp:1,safe:true})})}
     for(const s of m.shots){if(s.done||w.time<s.at)continue;s.done=true;s.flag.gone=s.flag.broken=true;
       if(s.b?.alive)w.emit('volley',{x:s.b.x,z:s.b.z,yaw:Math.atan2(s.x-s.b.x,s.z-s.b.z),n:9,reach:hypot(s.x-s.b.x,s.z-s.b.z),arc:.12});
-      if(hypot(h.x-s.x,h.z-s.z)<2.8){const up=h.state==='guard';if(!up)w.hurt(m.hard?10:7,s.b?.x??s.x,s.b?.z??s.z-5);else{h.blocks=(h.blocks||0)+1;h.gauge=min(100,h.gauge+6)}
+      if(hypot(h.x-s.x,h.z-s.z)<2.8){const up=h.state==='guard';if(!up)w.hurt(m.hard?3.2:3,s.b?.x??s.x,s.b?.z??s.z-5);else{h.blocks=(h.blocks||0)+1;h.gauge=min(100,h.gauge+6)}
         w.emit('rally',{text:up?'全擋下來了':'替他們挨了這一陣'});continue}
       for(const u of walk)if(hypot(u.x-s.x,u.z-s.z)<2.2)w.harm(u,m.hard?34:28,0,0,0,null)}
     m.shots=m.shots.filter(s=>!s.done);

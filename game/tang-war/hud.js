@@ -29,7 +29,7 @@ export function createHud(portraits){
       el.querySelector('.ftang').style.width=k+'%';el.querySelector('.fknot').style.left=k+'%';
       el.classList.toggle('won',!!F.won);el.classList.toggle('danger',!F.won&&F.pw<30);el.classList.toggle('here',!F.won&&i===near);
       el.classList.toggle('hit',w.time-(F.hitT??-9)<1.2);
-      const o=F.lead,g=el.querySelector('.fgen i');if(o&&g){const k=F.out?0:o.hp/o.max;g.style.width=Math.max(0,(k-.32)/.68*100)+'%';el.classList.toggle('help',!F.won&&!F.out&&k<.6);el.classList.toggle('out',!!F.out)}});
+      const o=F.lead,g=el.querySelector('.fgen i');if(o&&g){const k=F.out?0:o.hp/o.max;g.style.width=Math.max(0,k*100)+'%';el.classList.toggle('help',!F.won&&!F.out&&k<.6);el.classList.toggle('out',!!F.out)}});
   }
   const api={
     start(w,info){
