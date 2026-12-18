@@ -45,6 +45,7 @@ export const cast={
   // 長安的人
   kang:{name:'康老',title:'商隊的老護衛',side:'yan',like:'yspear',look:{hat:'plain',weapon:'sabre',robe:0x6a4a2a,cape:0,sash:0x8a5a2a,steel:0x7a6a55,beard:'full',crest:0x3a2a20}},
   baba:{name:'燕老爹',title:'飛紅的爸爸，西域來的商人',side:'tang',like:'folkm',look:{hat:'plain',robe:0x5a3a2a,cape:0,sash:0xb98a36,steel:0x6a5a48,beard:'full',crest:0x3a2a20}},
+  digger:{name:'挖土的老俘虜',title:'被抓來挖壕溝的人',side:'tang',like:'folkm',look:{hat:'plain',robe:0x5a5650,cape:0,sash:0x3a3630,steel:0x6a5a48,beard:'short',crest:0x4a4640}},
   po:{name:'王婆婆',title:'隔壁的鄰居',side:'tang',like:'folkw',look:{grey:1.42,hat:'plain',robe:0x6a5038,cape:0,sash:0x4a3a2c,steel:0x6a5a48,beard:'none',crest:0x4a3a2c}},
   kid:{name:'燕軍小兵',title:'十五歲，被抓來當兵',side:'yan',like:'yspear',look:{hat:'plain',weapon:'shuo',robe:0x2a3040,cape:0,sash:0x3a3a48,steel:0x5a5560,beard:'none',crest:0x2a3040}},
   dreamer:{name:'被抓來的兵',title:'種田的，被逼著當兵',side:'yan',like:'yspear',look:{hat:'plain',weapon:'shuo',robe:0x3a3a40,cape:0,sash:0x4a4438,steel:0x5a5560,beard:'short',crest:0x2a3040}},

@@ -509,9 +509,9 @@ export class War{
   }
   // Somebody is keeping watch. He sees what is in front of him, not what is behind a tent.
   sentry(u,dt){
-    const h=this.hero,W=u.watch,dx=h.x-u.x,dz=h.z-u.z,d=hypot(dx,dz)||.01,far=h.mounted?13:9.5,off=abs(turn(atan2(dx,dz)-u.yaw));
+    const h=this.hero,W=u.watch,dx=h.x-u.x,dz=h.z-u.z,d=hypot(dx,dz)||.01,far=W.far||(h.mounted?13:9.5),off=abs(turn(atan2(dx,dz)-u.yaw));
     // Down in a tunnel mouth she cannot be seen at all.
-    let sees=!h.hidden&&(d<far&&off<.62||d<1.7);
+    let sees=!h.hidden&&(d<far&&off<(W.wide||.62)||d<1.7);
     if(sees)for(const s of this.solids){const f=((s.x-u.x)*dx+(s.z-u.z)*dz)/d;if(f>0&&f<d&&abs((s.x-u.x)*dz-(s.z-u.z)*dx)/d<s.r){sees=false;break}}
     W.see=sees?min(1,W.see+dt*(d<4?2.2:1.25)):max(0,W.see-dt*.6);
     if(W.see>=1){u.watch=null;u.chase=true;u.cd=1;this.emit('alarm',{x:u.x,z:u.z});this.script?.alarm?.(u);return}

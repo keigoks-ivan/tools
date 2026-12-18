@@ -303,5 +303,30 @@ export const scenes={
     {line:['hong','我站在我家門口這一邊。',3],enter(d){d.pose('hong','fist')},cam:d=>d.near('hong',.4,1.5,1.5,32,{push:.16})},
     {line:['luo','說得好！',1],out:true,enter(d){d.pose('hong','stand');for(const w of ['yue','chuan','luo','hong'])d.at(w).armed=true},cam:[[0,1.2,-10,0,1.8,-26,44],[0,1.3,-11,0,1.8,-26,42]]}
   ]}
-
+,
+  // 太原. 李光弼 says little. 照月 comes one day too late.
+  dig:{music:'night',set(d){d.sky('night',true)},shots:[
+    {line:['yue','李將軍，你為什麼不問我們從哪裡來？',0],wait:.6,fade:true,
+      enter(d){d.put('bi',-4,30,PI);d.put('yue',-6.4,32.6,PI*.8);d.put('chuan',-1.6,32.8,-PI*.8);d.put('hong',-4.6,34.6,PI);d.put('luo',-2.8,35,PI);d.face('bi','yue',true);d.fires=[{x:-4,z:28,y:.15,r:.3,s:.4}]},
+      step(d){d.fires=[{x:-4,z:28,y:.15,r:.3,s:.4}]},cam:d=>d.pair('yue','bi',1,3.4,1.5,38)},
+    {line:['bi','會砍就好。',0],cam:d=>d.over('yue','bi',{dist:2.2,side:.7,fov:38})},
+    {line:['chuan','……我喜歡這個人。',1],enter(d){d.look('chuan','bi')},cam:d=>d.near('chuan',-.42)},
+    {line:['bi','他們每天晚上到城下罵。罵我，罵皇帝。',0],art:'story/tunnel'},
+    {line:['bi','讓他們罵。罵的人，站得最近。',0],cam:d=>d.over('chuan','bi',{dist:2.2,side:.7,fov:38})},
+    {line:['hong','然後呢？',2],enter(d){d.look('hong','bi')},cam:d=>d.near('hong',.4)},
+    {line:['bi','然後，地會吃人。',0],out:true,enter(d){for(const w of ['yue','chuan','hong','luo'])d.at(w).armed=true;d.walk('bi',-4,22,2)},cam:[[2,1.4,36,-4,1.2,26,40],[1.6,1.5,35.4,-4,1.2,24,40]]}
+  ]},
+  worn:{music:'night',shots:[
+    {line:['digger','你是……阿七的姊姊？賣麵的？',2],wait:.6,fade:true,
+      enter(d){d.put('digger',0,-30,0);d.put('yue',0,-27.6,PI);d.face('yue','digger',true);d.put('chuan',2.6,-25.6,-PI*.85);d.put('hong',-2.6,-25.4,PI*.85);d.marks.men=d.men(8,{x:-5,z:-34,cols:4,dx:1.6,dz:1.5,side:0,kind:'folk',yaw:0,jitter:.5})},
+      cam:d=>d.pair('digger','yue',1,3.2,1.5,38)},
+    {line:['yue','你見過阿七？',2],cam:d=>d.near('yue',.42)},
+    {line:['digger','昨天，他被押走了。往洛陽。',2],cam:d=>d.over('digger','yue',{dist:1.6})},
+    {line:['yue','……只差一天。',4],rest:1,cam:d=>d.near('yue',.4,1.5,1.5,32,{push:.15})},
+    {line:['digger','他把這個給我。說是他姊姊縫的，走路不會痛。',4],rest:.8,art:'story/oldshoes'},
+    {line:['digger','我的腳爛了。他說，他年輕，光腳也走得動。',1],cam:d=>d.over('digger','yue',{dist:2,side:.8,fov:38})},
+    {line:['yue','……他就是這樣。',4],rest:1,cam:d=>d.near('yue',-.42,1.5,1.5,32,{push:.14})},
+    {line:['chuan','照月。洛陽，我們會去。',0],enter(d){d.look('chuan','yue')},cam:d=>d.near('chuan',-.42)},
+    {line:['yue','先打完這裡。',3],out:true,enter(d){for(const w of ['yue','chuan','hong'])d.at(w).armed=true;d.walk('yue',0,-40,4.4);d.after(.4,()=>{d.walk('chuan',2,-40,4.4);d.walk('hong',-2,-40,4.4)})},cam:[[4,1.4,-22,0,1.4,-38,40],[3.6,1.5,-22.6,0,1.4,-40,42]]}
+  ]}
 };

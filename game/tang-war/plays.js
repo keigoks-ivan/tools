@@ -213,22 +213,26 @@ export const parley=(id,goal,groups,{talk=4.5,first,lines=[],angry,done,mix=['gu
 
 // 地道: men come under the wall at night to shout. She waits down in a tunnel mouth where nobody can see her
 // and pulls whoever walks past down into the ground. Between the holes she is out in the open.
-export const pull=(id,goal,holes,posts,{first,quiet,lines=[],mix=['spear','blade','guard'],enter,exit,...more}={})=>({id,goal,sneak:true,tide:calm,rest:2.4,
+export const pull=(id,goal,holes,posts,{first,quiet,lines=[],taunts=[],mix=['spear','blade','guard'],enter,exit,...more}={})=>({id,goal,sneak:true,tide:calm,rest:2.4,
   enter(m){const {w,h}=m;gone(m);w.hush=true;m.loud=false;m.heard=0;m.men=[];m.told=0;h.mounted=false;if(first)m.say(...first,.5);
     m.hint('站進紅旗的洞口，誰都看不到你。等他們走到旁邊再出手','站進洞口，等他們走過來');
     m.holes=holes.map(([x,z])=>m.target('mark',...w.clear(x,z),{r:.3,hp:1,safe:true}));
-    m.posts=posts.map(P=>{const path=P.map(([x,z,yaw])=>({x,z,yaw}));return w.spawn(YAN,'blade',path[0].x,path[0].z,{watch:{path,i:0,see:0,rest:0,look:path[0].yaw||0},hp:1,max:1,captain:false})});
-    m.alive=m.posts.length;
+    // They come out a few at a time, from the enemy lines, and stroll up and down shouting.
+    m.queue=posts.map(P=>P.map(([x,z,yaw])=>({x,z,yaw})));m.posts=[];m.next=0;m.shout=4;
+    m.come=()=>{const path=m.queue.shift();if(!path)return;const F=w.field,u=w.spawn(YAN,'blade',path[0].x,max(F.n+3,path[0].z-26),{watch:{path:[{x:path[0].x,z:path[0].z-26},...path],i:0,see:0,rest:0,look:0,far:13,wide:.95},hp:1,max:1,captain:false});m.posts.push(u)};
+    for(let i=0;i<3;i++)m.come();m.alive=3;
     m.s.alarm=u=>{if(m.loud)return;m.loud=true;m.heard++;m.since=0;h.hidden=false;w.hush=false;w.emit('horn',{foe:true});w.emit('surge',{text:'被看到了'});m.men=m.wave(11,'around',{mix})};enter?.(m)},
   step(m,dt){const {w,h}=m,left=living(m.posts);
     const hole=m.holes.find(g=>hypot(h.x-g.x,h.z-g.z)<2.2);h.hidden=!m.loud&&!!hole;
     // Whoever falls while she is down a hole goes into the ground.
+    if(m.queue.length&&left.length<3&&(m.next-=dt)<0){m.next=m.hard?2:3.5;m.come();m.alive++}
+    if(taunts.length&&(m.shout-=dt)<0&&left.length){m.shout=7+w.r(4);const u=w.pick(left);w.say('yancap',w.pick(taunts),{side:YAN})}
     if(left.length<m.alive){for(const u of m.posts)if(!u.alive&&!u.sunk){u.sunk=true;w.emit('quake',{x:u.x,z:u.z,r:2.4});w.emit('rift',{x:u.x,z:u.z,i:0})}
       m.alive=left.length;const L=lines[m.told];if(L&&m.posts.length-left.length>=(m.told+1)*m.posts.length/(lines.length+1)){m.told++;m.say(...L)}}
     if(m.loud&&(m.since+=dt)>2&&(living(m.men).length<=2||m.since>40)){m.loud=false;w.hush=true;for(const u of m.men)if(u.alive)u.leave=w.time;w.emit('rally',{text:'又安靜了'})}
     // The bot: wait in the hole closest to someone, strike when he is next to it.
     const u=m.near(left);let best=null,bd=1e9;if(u)for(const g of m.holes){const d=hypot(g.x-u.x,g.z-u.z);if(d<bd){bd=d;best=g}}
     const close=u&&hypot(u.x-h.x,u.z-h.z)<3.3;m.s.tip=!m.loud&&best&&!close?{x:best.x,z:best.z,r:.9}:null;m.s.mark=m.loud||close?u:null},
-  detail:m=>{const n=living(m.posts).length;return m.loud?'被看到了！先打倒圍過來的人':m.h.hidden?`躲在洞裡・還有 ${n} 個在城下罵`:`還有 ${n} 個・快回洞口`},
-  bar:m=>1-living(m.posts).length/posts.length,need:m=>!m.loud&&!living(m.posts).length,
+  detail:m=>{const n=living(m.posts).length+m.queue.length;return m.loud?'被看到了！先打倒圍過來的人':m.h.hidden?`躲在洞裡・還有 ${n} 個在城下罵`:`還有 ${n} 個・快回洞口`},
+  bar:m=>1-(living(m.posts).length+m.queue.length)/posts.length,need:m=>!m.loud&&!m.queue.length&&!living(m.posts).length,
   exit(m){m.w.hush=false;m.h.hidden=false;m.s.alarm=null;if(!m.heard){m.h.gauge=100;m.cheer('一個都沒看到你！大招全滿');if(quiet)m.say(...quiet)}exit?.(m)},...more});

@@ -2,7 +2,7 @@ import { TANG, YAN, kinds } from './war.js';
 
 // Eighteen real battles of the 安史之亂, in order. People, places and turns of events follow
 //《資治通鑑》卷217–223; the four women and 阿七 are ours. North of the screen is always −z.
-import { all, calm, rush, waves, hold, parley, heads, charge, sneak, ambush, drumming, guess, pursue, grab, herd, lead, beacons, asleep } from './plays.js';
+import { all, calm, rush, waves, hold, parley, pull, heads, charge, sneak, ambush, drumming, guess, pursue, grab, herd, lead, beacons, asleep } from './plays.js';
 import { field as ward } from './ward-plan.js';
 import { field as siege } from './siege-plan.js';
 import { field as shoal } from './shoal-plan.js';
@@ -192,22 +192,28 @@ export const battles=[
 { id:'taiyuan',title:'太原',sub:'地道',year:757,date:'二月',act:'二、撐下去',xy:[533,111],place:'taiyuan',tier:1.05,heroes:all,
   why:'俘虜名單上有阿七。他被押在太原城外。',ally:'李光弼',enemy:'蔡希德',
   pages:[
+    {art:'story/taiyuan',head:'北方的大門',text:'太原在黃河北邊的山裡，是唐朝的老家。一百多年前，唐高祖李淵就是從這裡起兵，打下天下的。\n守住太原，燕軍就不能從北邊繞過來。756 年冬天，安祿山派史思明帶四路大軍，來搶這座城。'},
     {art:'cliff',head:'十萬對一萬',text:'敵人四路大軍，十萬人圍太原。城裡的好兵都被調走了，剩不到一萬，很多是剛拿起武器的百姓。'},
-    {art:'chuan',head:'守城的是李光弼',text:'他話很少。他問：「你們會什麼？」\n行川：「砍。」\n「好。」\n他在城裡挖了很多地道。敵人在外面罵人，地上突然伸出一隻手，把人抓下去。敵人走路都要先看地上。'},
+    {art:'story/tunnel',head:'守城的是李光弼',text:'他話很少。他問：「你們會什麼？」\n行川：「砍。」\n「好。」\n他在城外挖了很多地道。用木頭撐著，一直挖到敵人腳底下。'},
     {art:'chuan',head:'今天的計畫',text:'地道已經挖到敵營下面，用木頭撐著。把敵人引過來，再把木頭抽掉。'}],
   after:[
-    {art:'cliff',head:'晚了一步',text:'照月找遍俘虜營。有人記得阿七：「那個小子？昨天被押走了，往洛陽。他一直在講他姊姊的麵。」'},
+    {art:'story/oldshoes',head:'一雙鞋',text:'照月把那雙鞋洗乾淨，包好，放進包袱。\n她沒有哭。她看著東邊說：「洛陽。」'},
     {art:'luo',head:'青蘿的信',text:'睢陽也被圍了，十三萬人。城裡只有幾千。\n照月看著往洛陽的路，再看看青蘿。\n「先去睢陽。阿七會等我。你爸那邊不能等。」'}],
-  fact:'真的：李光弼用不到一萬人守太原，地道挖到敵營下面，假裝投降那天讓敵營塌下去，死了一千多人。他還做了大砲（丟大石頭的機器），一顆打倒二十幾人，最後帶敢死隊出城大勝。編的：三個圍城的將領、：阿七在那裡挖土。',
+  fact:'真的：李光弼用不到一萬人守太原。敵人在城下罵，他從地道把人拉下去，從此敵人走路都先看地上。地道挖到敵營下面，假裝投降那天讓敵營塌下去，死了一千多人。他還做了大砲（丟大石頭的機器），一顆打倒二十幾人，最後帶敢死隊出城大勝。太原是唐高祖起兵的地方。編的：三個圍城的將領、阿七在那裡挖土、老俘虜和鞋子。',
   field:{w:30,n:-70,s:46},lanes:[-18,0,18],start:{x:0,z:30},tide:{yan:.42,tang:.26},
   setup(m){m.li=m.lead('bi',-5,36,{hp:900,style:'long',home:{x:-4,z:32}})},
+  people:['digger'],
   parts:[
     {id:'towers',goal:'別讓攻城車碰到城牆',targets:true,front:6,tide:{yan:.40,tang:.28},
       detail:m=>{const g=m.w.targets.filter(g=>g.part==='towers'&&!g.broken);return `還剩 ${g.length} 輛・最近的離城牆 ${Math.max(0,Math.round(42-Math.max(-99,...g.map(g=>g.z))))} 步`},
       enter(m){m.say('bi','車到牆下，城就破了。去。',.8);let i=0;for(const [x,z] of [[-16,-18],[15,-30],[-2,-46],[20,-60]])m.target('tower',x,z,{r:1.9,hp:m.hard?420:340,vz:m.hard?1.15:.95,tall:6,seed:i++})},
       fail:m=>m.w.targets.some(g=>g.part==='towers'&&!g.broken&&g.z>41)&&'攻城車碰到城牆了。先打離城牆最近的那一輛。'},
+    pull('taunt','晚上躲在地道口，把城下罵人的拉下去',[[-14,24],[-5,15],[6,23],[15,13],[-9,3],[9,4]],
+      [[[-22,22,PI],[-2,20,PI]],[[2,26,0],[20,18,PI]],[[-16,12,PI],[2,10,0]],[[20,10,PI],[4,16,PI]],[[-16,4,0],[0,6,PI]],[[16,2,PI],[2,0,0]],[[-6,26,0],[-12,8,PI]],[[12,26,PI],[12,6,0]],[[-20,14,PI],[-8,22,0]],[[18,22,PI],[6,12,0]]],
+      {sky:'night',scene:'dig',at:{x:-4,z:32},front:-6,first:['bi','他們來了。罵的人，站得最近。'],taunts:['李光弼！縮在城裡當烏龜嗎？','城裡的人，餓了沒有？','開門投降，饒你們不死！','一萬個新兵，也敢守城？'],quiet:['bi','……他們以後走路，會先看地上。'],
+       lines:[['me','下去吧你！'],['bi','再一個。'],['chuan','他們還沒發現，是從地下來的。']]}),
     waves('stones','大石頭來了！把敵人擋在石頭下面',[['bi','大砲好了。一顆石頭，二十個人。'],['me','石頭從頭上飛過去了！'],['bi','全部一起放。']],
-      {at:{x:0,z:14},front:-4,n:[30,40,52],from:['ahead','ahead','ahead'],captain:'yancap2',enter(m){m.fling=3},
+      {at:{x:0,z:14},front:-4,sky:'day',n:[30,40,52],from:['ahead','ahead','ahead'],captain:'yancap2',enter(m){m.fling=3},
        extra(m,dt){if((m.fling-=dt)>0)return;m.fling=m.turn>2?1.5:2.6;const {w,h}=m,L=w.units.filter(u=>u.alive&&u.side===YAN&&hypot(u.x-h.x,u.z-h.z)<26&&hypot(u.x-h.x,u.z-h.z)>5);if(!L.length)return;const u=w.pick(L),x=u.x,z=u.z;
          w.emit('roll',{x,z});w.later(.35,()=>{w.emit('quake',{x,z,r:5,heavy:true});w.emit('rift',{x,z,i:1});w.burst(x,z,4.4,90,9,10)})}}),
     {id:'lure',goal:'把敵人引到紅旗圈裡打',at:{x:0,z:4},front:-12,tide:{yan:.56,tang:.22,chase:.9},detail:m=>m.in?'就是這裡！繼續打':'站到紅旗圈裡面',
@@ -220,7 +226,7 @@ export const battles=[
     rush('bi','敵營亂了。全部衝進去。',{at:{x:0,z:4},front:-20}),
     hold('mouth','守住地道口，讓大家爬出來',[0,-18],55,{at:{x:0,z:-14},front:-26,help:'人就全出來了',first:['bi','人在地道裡。洞口交給你們。'],late:['me','有手伸出來了！……是自己人！'],relief:['bi','出來了。往前。'],foot:true,tide:{from:'both'}}),
     charge('sally','敢死隊，騎馬衝過去，再衝回來！',[-58,14,-50],{at:{x:0,z:22},front:-34,first:['bi','不怕死的，跟我出城。'],late:['chuan','這句話，我等很久了。']}),
-    heads('camp','打倒三個圍城的將領',[['yancap3',-16,-40,'圍城的將領','一萬人也敢出城！'],['yancap',16,-46,'圍城的將領'],['yancap2',0,-60,'圍城的將領','地……地還會動嗎？']],{at:{x:0,z:-36},front:-44,first:['bi','先打頭，身體自己會倒。'],tide:{yan:.42,tang:.34}}),
+    heads('camp','打倒三個圍城的將領',[['yancap3',-16,-40,'圍城的將領','一萬人也敢出城！'],['yancap',16,-46,'圍城的將領'],['yancap2',0,-60,'圍城的將領','地……地還會動嗎？']],{at:{x:0,z:-36},front:-44,scene:'worn',first:['bi','先打頭，身體自己會倒。'],tide:{yan:.42,tang:.34}}),
     {id:'cai',goal:'打敗蔡希德',at:{x:0,z:0},front:-30,tide:{yan:.40,tang:.34},
       enter(m){m.foe('cai',6,max(-64,m.h.z-24),{hp:2500,style:'long',line:'地會吃人？我不信！',up:'史思明先走了，我可不走！'});m.say('chuan','那你站過來一點。',4)}}
   ],won:'太原守住了'},
