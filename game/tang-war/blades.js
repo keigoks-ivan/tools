@@ -101,23 +101,38 @@ function steelMaterial({color=0xe2e6ec,fuller=false,inlay=null}={}){
         // A hero's blade: a lacquer band in her colour, gilt borders, a gilt spine, a glowing thread down the middle.
         float run=${inlay?'1.':'0.'}*smoothstep(.03,.07,vL)*(1.-smoothstep(.6,.66,vL));
         float band=run*(1.-smoothstep(.0,.02,abs(vA-.28)-.11)),rim=run*(1.-smoothstep(.006,.016,abs(abs(vA-.28)-.12)));
-        float spine=${inlay?'1.':'0.'}*(1.-smoothstep(.03,.07,vA))*smoothstep(.01,.04,vL),thread=run*(1.-smoothstep(.0,.014,abs(vA-.28)));`)
+        float spine=${inlay?'1.':'0.'}*(1.-smoothstep(.03,.07,vA))*smoothstep(.01,.04,vL),thread=run*(1.-smoothstep(.0,.014,abs(vA-.28)));
+        // Folded steel: fine wavy lines down the flat, gone before they can shimmer.
+        float gq=vA*70.+sin(vL*24.+vA*9.)*2.2,grain=(.5+.5*sin(gq))*(1.-smoothstep(.25,.7,fwidth(gq)));
+        // 連珠紋: a row of gilt pearls along each side of the band, a gilt roundel every hand's breadth.
+        float bx=vL*120.,bv=(vA-.28)/.11,px=fract(bx/3.)*3.-1.5,rx=fract(bx/12.+.5)*12.-6.,ff=1.-smoothstep(.4,1.2,fwidth(bx));
+        float pearl=band*ff*(1.-smoothstep(.2,.3,length(vec2(px*.45,(abs(bv)-.74)*1.6))));
+        float roundel=band*ff*max(1.-smoothstep(.06,.12,abs(length(vec2(rx*.3,bv))-.42)),1.-smoothstep(.12,.18,length(vec2(rx*.3,bv))));`)
       .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
         roughnessFactor=clamp(roughnessFactor+.25*hamon*(1.-keen)+.25*groove,.04,1.);`)
       .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
         totalEmissiveRadiance+=glow*(.15+1.2*keen+.4*hamon)+${inlay?`vec3(${(c=>[c.r,c.g,c.b].map(v=>(v*2.2).toFixed(3)).join(','))(new T.Color(inlay??0))})`:'vec3(0.)'}*thread;`)
       .replace('#include <opaque_fragment>',`${mirror('.78*(1.-.55*hamon*(1.-keen))','(1.-.45*groove)')}
+        outgoingLight*=.95+.09*grain*(1.-keen);
         outgoingLight=mix(outgoingLight,vec3(.92,.92,.9)*(.6+.4*sky),.45*hamon*(1.-keen));outgoingLight+=keen*vec3(.35)*(.4+sky);
         ${inlay?`vec3 lac=vec3(${(c=>[c.r,c.g,c.b].map(v=>v.toFixed(3)).join(','))(new T.Color(inlay??0))});
         outgoingLight=mix(outgoingLight,lac*(.75+1.1*sky+.8*f)+totalEmissiveRadiance*.6,band*(1.-rim));
-        outgoingLight=mix(outgoingLight,mix(vec3(.35,.22,.08),vec3(1.5,1.12,.55),sky),max(rim,spine)*.92);`:''}
+        outgoingLight=mix(outgoingLight,mix(vec3(.35,.22,.08),vec3(1.5,1.12,.55),sky),max(max(rim,spine),max(pearl,roundel))*.92);`:''}
         #include <opaque_fragment>`);
   };
   m.customProgramCacheKey=()=>'tang-steel'+(fuller?'f':'')+(inlay??'');
   return m;
 }
 const gold=c=>{const m=new T.MeshPhysicalMaterial({color:c,metalness:1,roughness:.28,clearcoat:.5,clearcoatRoughness:.2,envMapIntensity:1.5}),k=new T.Color(c);
-  m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`${mirror('.6',`vec3(${k.r.toFixed(3)},${k.g.toFixed(3)},${k.b.toFixed(3)})*1.3`)}\n#include <opaque_fragment>`)};
+  // Tang gilt work: a ground of tiny punched rings (魚子紋) under polished scrolls.
+  m.onBeforeCompile=s=>{
+    s.vertexShader='varying vec3 vOP;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvOP=position;');
+    s.fragmentShader='varying vec3 vOP;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`${mirror('.6',`vec3(${k.r.toFixed(3)},${k.g.toFixed(3)},${k.b.toFixed(3)})*1.3`)}
+      vec3 q=vOP*900.;vec2 r2=vec2(q.x+q.z,q.y);float fade=1.-smoothstep(.35,.9,fwidth(r2.y));
+      float roe=1.-smoothstep(.2,.3,abs(length(fract(r2)-.5)-.24));
+      float scroll=1.-smoothstep(.0,.22,abs(sin((r2.x+r2.y)*.18+sin(r2.y*.11)*2.4)));
+      outgoingLight*=mix(1.,mix(.66+.22*(1.-roe),1.12,scroll*.7),fade);
+      #include <opaque_fragment>`)};
   m.customProgramCacheKey=()=>'tang-gilt'+c;return m};
 const lacquer=c=>new T.MeshPhysicalMaterial({color:c,metalness:0,roughness:.42,clearcoat:1,clearcoatRoughness:.18});
 const cloth=c=>new T.MeshStandardMaterial({color:c,roughness:.85});
@@ -146,7 +161,12 @@ export const SIG={
   hong:{inlay:0x8a1a10,gem:0xff7a2a,silk:0xd0301c,teeth:.42},
   luo:{inlay:0x145a3c,gem:0x5fe0a0,silk:0x2f9a64,limb:0x1c5a40},
 };
-const gemMaterial=c=>new T.MeshPhysicalMaterial({color:c,emissive:c,emissiveIntensity:1.5,roughness:.08,metalness:.1,clearcoat:1});
+// A cut stone in a gilt collar: flat facets that each catch the light.
+function jewel(add,x,y,z,r,axis='x'){
+  const g=new T.IcosahedronGeometry(r,0).toNonIndexed();g.scale(axis==='x'?.7:1,1,axis==='z'?.7:1);g.computeVertexNormals();g.translate(x,y,z);add(g,'gem');
+  const b=new T.TorusGeometry(r*1.02,r*.2,6,18);if(axis==='x')b.rotateY(PI/2);b.translate(x,y,z);add(b,'gold');
+}
+const gemMaterial=c=>new T.MeshPhysicalMaterial({color:c,emissive:c,emissiveIntensity:1.5,roughness:.04,metalness:.1,clearcoat:1,flatShading:true,ior:2.2,specularIntensity:1});
 function silk(c){
   const m=new T.MeshStandardMaterial({color:c,roughness:.5,side:T.DoubleSide,emissive:c,emissiveIntensity:.15}),time={value:0};
   m.onBeforeCompile=s=>{s.uniforms.time=time;s.vertexShader='uniform float time;attribute float flow;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
@@ -156,13 +176,21 @@ function silk(c){
 // A silk ribbon tied to the weapon. Its points live in the world: they hang, swing behind a blow,
 // and drift in a little wind. The strip turns its face to the camera.
 function liveRibbon(anchor,len,wid,color){
-  const N=16,seg=len/N,pos=new Float32Array((N+1)*6),flow=new Float32Array((N+1)*2),idx=[];
-  for(let i=0;i<=N;i++)flow[i*2]=flow[i*2+1]=i/N;
+  const N=16,seg=len/N,pos=new Float32Array((N+1)*6),flow=new Float32Array((N+1)*2),hem=new Float32Array((N+1)*2),idx=[];
+  for(let i=0;i<=N;i++){flow[i*2]=flow[i*2+1]=i/N;hem[i*2+1]=1}
   for(let i=0;i<N;i++){const a=i*2;idx.push(a,a+2,a+1,a+1,a+2,a+3)}
   // A face-on strip from the start, so the first frame has real normals (a zero normal turns the bloom black).
   for(let i=0;i<=N;i++)pos.set([-wid/2,-i*seg,0,wid/2,-i*seg,0],i*6);
-  const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pos,3));g.setAttribute('flow',new T.BufferAttribute(flow,1));g.setIndex(idx);g.computeVertexNormals();
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pos,3));g.setAttribute('flow',new T.BufferAttribute(flow,1));g.setAttribute('hem',new T.BufferAttribute(hem,1));g.setIndex(idx);g.computeVertexNormals();
   const m=new T.MeshStandardMaterial({color,roughness:.45,side:T.DoubleSide,emissive:color,emissiveIntensity:.22});
+  // Gold-thread hems down both sides, and a sprinkle of small woven roundels between them.
+  m.onBeforeCompile=s=>{
+    s.vertexShader='attribute float hem;attribute float flow;varying float vH;varying float vF;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvH=hem;vF=flow;');
+    s.fragmentShader='varying float vH;varying float vF;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+      float e=1.-smoothstep(.07,.12,min(vH,1.-vH)),dots=1.-smoothstep(.12,.2,length(vec2(fract(vF*${(len*14).toFixed(1)})-.5,(vH-.5)*1.6)));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.78,.36),max(e,dots*.8));`).replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance*=1.-e;');
+  };
+  m.customProgramCacheKey=()=>'tang-ribbon'+len;
   const mesh=new T.Mesh(g,m);mesh.frustumCulled=false;mesh.matrixAutoUpdate=false;mesh.matrixWorldAutoUpdate=false;
   const P=[],Q=[],a=new T.Vector3(),d=new T.Vector3(),v=new T.Vector3(),side=new T.Vector3(),eye=new T.Vector3();let last=0;
   mesh.onBeforeRender=(r,sc,cam)=>{
@@ -197,7 +225,7 @@ function parts(kind,{trim=0xd9a441,tassel:hair=0xb3261b,plain:bare=false,sig=nul
       add(turn([[.40,.019],[.44,.026],[.50,.024],[.505,.012]]),G);
       add(disc(.488,.04,.07,.012),G);
       add(blade({from:.50,to:bare?1.42:1.62,width:bare?.05:.066,thick:.0085,both:true,tip:.2,belly:.16,shoulder:.62}),steel);
-      if(H){for(const k of [-1,1]){add(spike(0,k*.05,.5,.03,.2,-PI/2+k*.62),G);add(spike(0,k*.032,.47,.018,.11,-PI/2+k*1.1),G);add(ball(k*.024,0,.47,.014),'gem')}R.push([[0,0,.44],1.2,.075])}
+      if(H){for(const k of [-1,1]){add(spike(0,k*.05,.5,.03,.2,-PI/2+k*.62),G);add(spike(0,k*.032,.47,.018,.11,-PI/2+k*1.1),G);jewel(add,k*.026,0,.47,.016)}R.push([[0,0,.44],1.2,.075])}
       else if(!bare)add(tassel(.42,.18),'hair');
       break;
     }
@@ -226,8 +254,8 @@ function parts(kind,{trim=0xd9a441,tassel:hair=0xb3261b,plain:bare=false,sig=nul
       add(turn([[-.155,.0],[-.15,.016],[-.135,.019],[-.125,.015]],{ox:.8}),G);
       add(turn([[.068,.016],[.085,.018]],{ox:.8}),G);
       add(sweep([[0,-.055,.075],[0,-.035,.09],[0,0,.093],[0,.035,.09],[0,.055,.075]],{radius:t=>.0075+.004*sin(t*PI),color:()=>0xffffff,sides:8,seg:16}),G);
-      for(const s of [-1,1])add(ball(0,s*.058,.072,H?.012:.008),H?'gem':G);
-      if(H){for(const k of [-1,1]){add(spike(0,k*.058,.075,.014,.07,PI/2-k*.45),G);add(spike(0,k*.03,.09,.01,.05,PI/2-k*.2),G)}add(ball(0,0,-.155,.012),'gem');R.push([[0,-.01,-.16],.75,.05])}
+      for(const s of [-1,1])if(H)jewel(add,0,s*.058,.072,.013,'y');else add(ball(0,s*.058,.072,.008),G);
+      if(H){for(const k of [-1,1]){add(spike(0,k*.058,.075,.014,.07,PI/2-k*.45),G);add(spike(0,k*.03,.09,.01,.05,PI/2-k*.2),G)}jewel(add,0,0,-.155,.013);R.push([[0,-.01,-.16],.75,.05])}
       add(blade({from:.09,to:.80,width:.026,thick:.005,tip:.13,curve:.11,belly:.3,teeth:H?(H.teeth||0):0}),steel);
       break;
     }
@@ -241,7 +269,8 @@ function parts(kind,{trim=0xd9a441,tassel:hair=0xb3261b,plain:bare=false,sig=nul
       add(blade({from:.092,to:.92,width:.021,thick:.0048,tip:.1}),steel);
       if(H){const arc=PI*1.25,m=new T.TorusGeometry(.052,.0075,8,32,arc);m.rotateZ(-PI/2-arc/2);m.translate(0,-.004,.09);add(m,G);
         for(const k of [-1,1]){const a=-PI/2+k*arc/2;add(ball(.052*cos(a),.052*sin(a)-.004,.09,.011),G)}
-        add(ball(0,0,-.157,.0145),'gem');add(ball(0,-.052,.09,.011),'gem');R.push([[0,-.015,-.178],1.05,.06])}
+        jewel(add,0,0,-.157,.0155);jewel(add,0,-.052,.09,.012,'z');
+        for(let i=0;i<12;i++){const a=i*tau/12;add(ball(0,.0275*sin(a),-.157+.0275*cos(a),.0035),G)}add(disc(.0855,.031,.042,.003),G);R.push([[0,-.015,-.178],1.05,.06])}
       else if(!bare)add(sweep([[0,0,-.175],[0,-.03,-.19],[0,-.11,-.2],[0,-.2,-.205]],{radius:t=>.007*(1-t*.6),color:()=>0xffffff,sides:6,seg:12}),'hair');
     }
   }
@@ -256,7 +285,7 @@ function bowParts(trim,sig){
   const P=[[sweep(path,{radius:t=>.006+.011*sin(min(1,t*1.04)*PI)**.6,color,sides:10,seg:90,ox:.7}),'limb'],[sweep(cord,{radius:()=>.0018,color:()=>0xeee6d2,sides:4,seg:2}),'cord']];
   if(H){const gz=Z+.03,gx=x+.03;
     for(const k of [-1,1]){P.push([spike(0,0,0,.022,.13,k>0?PI/2:-PI/2).rotateY(0).translate(gx,A,gz+k*.07),'gold']);P.push([spike(0,0,0,.014,.08,k>0?PI/2+.5:-PI/2-.5).translate(gx,A,gz+k*.06),'gold'])}
-    P.push([ball(gx+.004,A,gz,.016),'gem']);
+    jewel((g,k)=>P.push([g,k]),gx+.006,A,gz,.017);
     for(const k of [-1,1])R.push([[x-.01,A-.02,gz+k*.05],.85,.05]);
   }
   return {P,R,make:{limb:()=>new T.MeshPhysicalMaterial({vertexColors:true,roughness:.4,clearcoat:.9,clearcoatRoughness:.2,metalness:.15}),cord:()=>new T.MeshStandardMaterial({vertexColors:true,roughness:.6}),
