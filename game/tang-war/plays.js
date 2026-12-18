@@ -363,3 +363,34 @@ export const shieldwall=(id,goal,{z0=-6,half=26,rows=2,need=.6,first,lines=[],en
   detail:m=>{const n=living(m.wall).length;return `盾牆還有 ${n} 人・打倒 ${floor(100*(1-n/m.total))}%（要 ${round(need*100)}%）`},
   bar:m=>(1-living(m.wall).length/m.total)/need,need:m=>1-living(m.wall).length/m.total>=need,
   exit(m){for(const u of m.wall)if(u.alive){u.shield=null;u.chase=true;u.leave=m.w.time+m.w.r(.5,2)}m.w.emit('cheer');exit?.(m)},...more});
+
+// 大會戰: three fronts at once. Each is a tug of war; the line moves as it goes. Where you fight, it pushes
+// forward; where you are not, the enemy slowly wins. Break all three. Let one collapse and they pour round it.
+export const clash=(id,goal,fronts,{net=170,men=[40,54],tough=1.9,steps=[],first,won=[],fell=[],enter,exit,...more}={})=>({id,goal,clash:true,rush:true,tide:{off:true},rest:2.4,
+  enter(m){const {w}=m;m.base=w.lanes.map(L=>L.front);m.fell=0;m.ev=0;m.tick=0;
+    m.F=fronts.map((f,i)=>({mix:['spear','guard','spear','blade','archer'],foes:['spear','spear','guard','blade','archer'],...f,i,pw:50,won:false,sT:0,sY:0,T:[],Y:[],off:0}));
+    if(first)m.say(...first,.4);enter?.(m)},
+  step(m,dt){const {w,h}=m,sz=max(.6,m.size);
+    while(m.ev<steps.length&&m.s.clock-0>=steps[m.ev][0])steps[m.ev++][1](m);
+    if((m.tick-=dt)>0)return;m.tick=.5;
+    let worst=null;
+    for(const F of m.F){const L=w.lanes[F.i];if(!L)continue;
+      F.T=F.T.filter(u=>u.alive);F.Y=F.Y.filter(u=>u.alive);
+      const dT=F.sT-F.T.length,dY=F.sY-F.Y.length;
+      if(!F.won){
+        F.pw=min(100,max(0,50+F.off+(dY-dT*1.25)*50/(net*sz)));
+        if(F.pw>=100){F.won=true;w.emit('cheer');w.morale=min(100,w.morale+12);if(won[F.i])m.say(...won[F.i]);
+          for(const u of F.Y){u.leave=w.time+w.r(.3,1.6);u.hunting=u.claimed=false;u.fade=1.6}L.goal=m.base[F.i]-30;continue}
+        if(F.pw<=0){m.fell++;F.off+=34;w.morale=max(0,w.morale-10);w.emit('horn',{foe:true});if(fell[F.i])m.say(...fell[F.i]);
+          w.squad(YAN,ceil(14*sz),L.x,L.front-6,{lane:F.i,spread:6,chase:true,mix:['rider','blade','spear','rider']})}
+        L.goal=m.base[F.i]-(F.pw-50)*.32;
+        const nY=round(men[1]*sz),nT=round(men[0]*sz);
+        if(F.Y.length<nY-5){const g=w.squad(YAN,8,L.x+w.r(-7,7),L.front-20-w.r(0,8),{lane:F.i,spread:5,mix:F.foes});for(const u of g)u.hp=u.max=u.max*tough;F.Y.push(...g);F.sY+=g.length}
+        if(F.T.length<nT-5){const g=w.squad(TANG,8,L.x+w.r(-6,6),L.front+14+w.r(0,6),{lane:F.i,spread:5,mix:F.mix});F.T.push(...g);F.sT+=g.length}
+        if(!worst||F.pw<worst.pw)worst=F}
+    }
+    const L=worst&&w.lanes[worst.i];m.s.tip=L?{x:L.x,z:L.front-1,r:7}:null},
+  detail:m=>(m.F||[]).map(F=>`${F.name}${F.won?' 破了':' '+'■'.repeat(round(F.pw/20))+'□'.repeat(5-round(F.pw/20))}`).join('　'),
+  bar:m=>(m.F||[]).reduce((a,F)=>a+(F.won?1:F.pw/100),0)/max(1,(m.F||[]).length),
+  need:m=>m.F?.every(F=>F.won),fail:m=>m.fell>=4&&'戰線崩了太多次。哪一條的方塊快沒了，就先去救那一條。',
+  exit(m){m.s.tip=null;exit?.(m)},...more});
