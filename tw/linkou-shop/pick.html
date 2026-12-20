@@ -161,7 +161,7 @@ button.pk-bar{font:inherit;font-size:14px;width:100%;background:none;border:0;bo
 </div>
 <footer class="footer">A project by <span>InvestMQuest</span></footer>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
-<script src="pick-data.js?v=20261220g"></script>
+<script src="pick-data.js?v=20261220h"></script>
 <script>
 (function(){
 var D=window.PICK,$=function(i){return document.getElementById(i)},f=function(n){return Math.round(n).toLocaleString('en-US')};
@@ -222,10 +222,9 @@ function list(){
   a.sort(function(x,y){return k(x)-k(y)});
   var rd={},first=a.filter(function(r){var k=road(r.a);if(rd[k])return false;rd[k]=1;return true}).slice(0,3);
   a=first.concat(a.filter(function(r){return first.indexOf(r)<0}));
-  var nx=RS().filter(function(r){return no(r)&&!(T.min&&r.s<T.min)&&(over||r.r<=mr)&&(!$('pkE').checked||r.st=='空')&&(!$('pkZ').checked||zn(r.z)==best.n)}).length;
   var s=a.slice(0,more?20:first.length);
   $('pkH2').textContent=s.length?(over?'先問最便宜的這 ':'先問這 ')+first.length+' 間，可以的再去看':'現在沒有適合的';
-  $('pkL').innerHTML=(nx?'<p class="pk-cap">另外有 '+nx+' 間，房東寫明不租給這一行，已經拿掉。</p>':'')+(T.tbl?'<p class="pk-cap">只列 '+T.min+' 坪以上的，大約放得下 '+Math.floor(T.min/T.tbl)+' 張桌。只教課不租桌，2 張桌晚上最多開 8 班。林口能打桌球的 '+T.all+' 個地方，有 4 個在地下室或二樓。這裡幾乎都是一樓，所以也去 591 搜「地下室」和「二樓」。</p>':'')+(over?'<p class="pk-warn" style="margin:0 0 10px">'+f(mr)+' 元以內沒有適合的。</p>':'')+(s.length?s.map(function(r,i){var q=pros(r);return '<article class="pk-card" data-i="'+i+'"><div class="pk-num">'+(i+1)+'</div><h3>'+r.a+'</h3><div class="pr">'+f(r.r)+' 元<small>'+r.s+' 坪'+(r.fl?'，'+r.fl:'')+'</small></div><div class="pk-f">'+(r.st=='空'?'<span class="pk-tag">空著</span>':r.st=='用'?'<span class="pk-tag w">還有人在用</span>':'')+(function(l){return '<span class="pk-tag'+(l.k=='o'?'':' w')+'">'+l.s+'</span>'})(lord(r))+(r.rg==0?'<span class="pk-tag w">不能登記營業</span>':'')+'<ul>'+q.g.slice(0,2).map(function(x){return '<li>'+x+'</li>'}).join('')+q.b.slice(0,1).map(function(x){return '<li class="b">'+x+'</li>'}).join('')+'</ul><button type="button" class="pk-go1">照六步檢查這間</button></div></article>'}).join(''):none())+(a.length>first.length?'<button class="pk-more" id="pkM">'+(more?'收起來':'再看其他 '+(a.length-first.length)+' 間')+'</button>':'');
+  $('pkL').innerHTML=(T.tbl?'<p class="pk-cap">只列 '+T.min+' 坪以上的，大約放得下 '+Math.floor(T.min/T.tbl)+' 張桌。只教課不租桌，2 張桌晚上最多開 8 班。林口能打桌球的 '+T.all+' 個地方，有 4 個在地下室或二樓。這裡幾乎都是一樓，所以也去 591 搜「地下室」和「二樓」。</p>':'')+(over?'<p class="pk-warn" style="margin:0 0 10px">'+f(mr)+' 元以內沒有適合的。</p>':'')+(s.length?s.map(function(r,i){var q=pros(r);return '<article class="pk-card" data-i="'+i+'"><div class="pk-num">'+(i+1)+'</div><h3>'+r.a+'</h3><div class="pr">'+f(r.r)+' 元<small>'+r.s+' 坪'+(r.fl?'，'+r.fl:'')+'</small></div><div class="pk-f">'+(r.st=='空'?'<span class="pk-tag">空著</span>':r.st=='用'?'<span class="pk-tag w">還有人在用</span>':'')+(function(l){return '<span class="pk-tag'+(l.k=='o'?'':' w')+'">'+l.s+'</span>'})(lord(r))+(r.rg==0?'<span class="pk-tag w">不能登記營業</span>':'')+'<ul>'+q.g.slice(0,2).map(function(x){return '<li>'+x+'</li>'}).join('')+q.b.slice(0,1).map(function(x){return '<li class="b">'+x+'</li>'}).join('')+'</ul><button type="button" class="pk-go1">照六步檢查這間</button></div></article>'}).join(''):none())+(a.length>first.length?'<button class="pk-more" id="pkM">'+(more?'收起來':'再看其他 '+(a.length-first.length)+' 間')+'</button>':'');
   if($('pkM'))$('pkM').onclick=function(){more=!more;list()};
   [].forEach.call(document.querySelectorAll('#pkL .pk-card'),function(c,i){c.querySelector('.pk-go1').onclick=function(){pack(s[i]);mark(s);$('pkP').scrollIntoView({behavior:'smooth'})}});
   pins.clearLayers();riv.clearLayers();
