@@ -93,6 +93,7 @@ button.pk-bar{font:inherit;font-size:14px;width:100%;background:none;border:0;bo
 @media(max-width:760px){.pk-ans,.pk-two{grid-template-columns:minmax(0,1fr)}#pkMap{height:320px;position:static}.pk-ans h2{font-size:23px}.pk-ans{padding:18px}.pk-tabs button{padding:12px 14px}.pk-tabs b{font-size:16.5px}.pk-bar{grid-template-columns:64px minmax(0,1fr) 98px}.pk-tb td,.pk-tb th{font-size:12.5px;padding:8px 5px!important;}.pk-tb td:first-child,.pk-tb th{white-space:normal!important}}
 .pk-th{font-size:14px;margin:16px 0 8px;color:#2b2419}@media(min-width:761px){.pk-sop .pk-calc.t3{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .pk-mix{width:100%;border-collapse:collapse;font-size:14px;margin:10px 0 4px}.pk-mix th{font-weight:400;color:#6f665a;text-align:left;padding:6px 8px 6px 0;border-bottom:1px solid #eadfce;font-size:13px}.pk-mix td{padding:8px 8px 8px 0;border-bottom:1px solid #f0e9dc}.pk-mix button{white-space:nowrap;font:inherit;font-size:13px;min-height:36px;padding:0 12px;border:1px solid #c8451a;border-radius:999px;background:#fff;color:#c8451a;cursor:pointer}@media(max-width:760px){.pk-mix{font-size:13px}.pk-mix th,.pk-mix td{padding-right:5px}.pk-mix button{padding:0 9px}}@media print{.pk-mix th:last-child,.pk-mix td:last-child{display:none}}
+.pk-msg{border:1px solid #f0d9c6;background:#fffaf4;border-radius:14px;padding:15px 18px;margin:14px 0}.pk-msg h3{font-size:16px;margin:0 0 4px;color:#2b2419}.pk-msg p{font-size:14px;line-height:1.8;margin:0 0 8px;color:#4a4136}#kM{white-space:pre-line;font-size:14.5px;line-height:1.8;background:#fff;border:1px solid #eadfce;border-radius:10px;padding:10px 14px;color:#2b2419}#kMc{font:inherit;font-size:14.5px;min-height:44px;margin-top:10px;padding:0 20px;border:0;border-radius:999px;background:#c8451a;color:#fff;cursor:pointer}@media print{#kMc{display:none}}
 </style>
 </head>
 <body data-view="pick">
@@ -129,6 +130,7 @@ button.pk-bar{font:inherit;font-size:14px;width:100%;background:none;border:0;bo
     <div class="pk-pack" id="pk3">
       <div class="pk-hd"><div id="kH"></div><button type="button" class="pk-prt" id="kP">印出來帶去</button></div>
       <div class="pk-gb" id="kG"></div>
+      <div class="pk-msg"><h3>先別跑一趟，先傳這段話問</h3><p>貼到 591 的訊息，或打電話照著問。房東說可以，再去看。</p><div id="kM"></div><button type="button" id="kMc">複製這段話</button></div>
       <ol class="pk-bar6" id="kB"></ol>
       <ol class="pk-sop"><li class="a" id="sp1"><div class="sh"><i>1</i><h3>先想好賣什麼、賣給誰</h3><em>你選好了</em></div><p class="ch"><b>連鎖店怎麼做</b>替日本 7-11 和 Lawson 開過 2,000 家店的人說，要先想好賣什麼、賣給誰，再去看地點。</p><div id="k0"></div></li><li class="a" id="sp2"><div class="sh"><i>2</i><h3>看附近的人夠不夠</h3><em>幫你查好了</em></div><p class="ch"><b>連鎖店怎麼做</b>寶雅 2020 年說，大約每 4 萬人養得起一家寶雅。店越小，需要的人越少。</p><div id="k1"></div></li><li class="a" id="sp3"><div class="sh"><i>3</i><h3>看對手</h3><em>幫你查好了</em></div><p class="ch"><b>連鎖店怎麼做</b>記下附近有哪些同業、賣多少錢、有沒有人排隊。對手多，代表有人要買。一家都沒有，反而要小心。</p><div id="k2"></div></li><li class="u" id="sp4"><div class="sh"><i>4</i><h3>去門口數人</h3><em>換你做</em></div><p class="ch"><b>連鎖店怎麼做</b>日本的大型連鎖超商會數 17 個小時：數 30 分鐘，休息 30 分鐘，平日和假日都數。你先數 4 次就好。</p><div class="pk-go" id="kF"></div></li><li class="c" id="sp5"><div class="sh"><i>5</i><h3>算一天能賣多少，付不付得起房租</h3><em>自動算</em></div><p class="ch"><b>連鎖店怎麼做</b>經過的人 × 走進來的比例 × 每個人花多少。房租不看貴不貴，看占營業額幾成。</p><div class="pk-calc">
           <label>月租（元）<input id="c1" type="number" inputmode="numeric" step="1000"></label>
@@ -150,7 +152,7 @@ button.pk-bar{font:inherit;font-size:14px;width:100%;background:none;border:0;bo
       <li>一張桌球桌用 15 坪算，走道、廁所和家長等候的地方都含在裡面。<a href="https://www.tabletennisengland.co.uk/content/uploads/2022/05/05-Playing-Grades-and-Space-Requirements.pdf" target="_blank" rel="noopener">英格蘭桌球協會</a>說，光是打球的範圍，一張桌最少要 8 × 4 公尺，走道另外算，天花板至少 3 公尺。俱樂部比賽建議 10 × 5 公尺，約 15 坪。<a href="https://www.facebook.com/p/%E6%B0%B8%E4%BF%A1%E4%B9%92%E4%B9%93-%E5%B0%88%E6%A5%AD%E6%A1%8C%E7%90%83%E9%A4%A8-100075934913284/" target="_blank" rel="noopener">板橋的永信乒乓</a>約 200 坪放 14 張，一張約 14 坪。店面太窄或有柱子，會放得更少。</li>
       <li>白天教大人、晚上教小孩。教課先用這個價錢：一對一一小時 1,000 元；兒童團體一人 400 元，一桌最多 4 個孩子，一個教練顧一桌。一對一的價錢落在<a href="https://backspin.tw/hello-world-1-3/" target="_blank" rel="noopener">新北和桃園的行情 800 到 1,200 元</a>裡。教練一小時拿 500 元。教練如果也是股東，要等付完房租和其他開銷，有剩才分紅。這裡還沒扣稅、裝潢和球桌的錢。</li>
       <li>桌球館的房租先假設占「付完教練後留下的錢」30%。不設櫃台，報名、收費和點名用系統做，所以沒有櫃台的薪水。水電、保險和系統的錢還沒扣。</li>
-      <li>房東不租給哪些行業，照 591 上的「禁用行業」。大約一半的店面沒有寫，要自己問。</li>
+      <li>房東不租給哪些行業，照 591 上的「禁用行業」。沒寫的，再看說明裡有沒有「適合各行各業」這類的話。兩邊都沒寫的約三分之一，要自己問。天花板高度也是從說明裡讀的，現場再量一次。</li>
       <li>591 的位置有些只標到路段，跟實際門口可能差一小段。</li>
       <li>房租占 15% 和先填好的單價都是假設，請換成你自己的數字。</li>
     </ul></details>
@@ -159,7 +161,7 @@ button.pk-bar{font:inherit;font-size:14px;width:100%;background:none;border:0;bo
 </div>
 <footer class="footer">A project by <span>InvestMQuest</span></footer>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
-<script src="pick-data.js?v=20261220f"></script>
+<script src="pick-data.js?v=20261220g"></script>
 <script>
 (function(){
 var D=window.PICK,$=function(i){return document.getElementById(i)},f=function(n){return Math.round(n).toLocaleString('en-US')};
@@ -222,7 +224,7 @@ function list(){
   a=first.concat(a.filter(function(r){return first.indexOf(r)<0}));
   var nx=RS().filter(function(r){return no(r)&&!(T.min&&r.s<T.min)&&(over||r.r<=mr)&&(!$('pkE').checked||r.st=='空')&&(!$('pkZ').checked||zn(r.z)==best.n)}).length;
   var s=a.slice(0,more?20:first.length);
-  $('pkH2').textContent=s.length?(over?'先看最便宜的這 ':'先去看這 ')+first.length+' 間':'現在沒有適合的';
+  $('pkH2').textContent=s.length?(over?'先問最便宜的這 ':'先問這 ')+first.length+' 間，可以的再去看':'現在沒有適合的';
   $('pkL').innerHTML=(nx?'<p class="pk-cap">另外有 '+nx+' 間，房東寫明不租給這一行，已經拿掉。</p>':'')+(T.tbl?'<p class="pk-cap">只列 '+T.min+' 坪以上的，大約放得下 '+Math.floor(T.min/T.tbl)+' 張桌。只教課不租桌，2 張桌晚上最多開 8 班。林口能打桌球的 '+T.all+' 個地方，有 4 個在地下室或二樓。這裡幾乎都是一樓，所以也去 591 搜「地下室」和「二樓」。</p>':'')+(over?'<p class="pk-warn" style="margin:0 0 10px">'+f(mr)+' 元以內沒有適合的。</p>':'')+(s.length?s.map(function(r,i){var q=pros(r);return '<article class="pk-card" data-i="'+i+'"><div class="pk-num">'+(i+1)+'</div><h3>'+r.a+'</h3><div class="pr">'+f(r.r)+' 元<small>'+r.s+' 坪'+(r.fl?'，'+r.fl:'')+'</small></div><div class="pk-f">'+(r.st=='空'?'<span class="pk-tag">空著</span>':r.st=='用'?'<span class="pk-tag w">還有人在用</span>':'')+(function(l){return '<span class="pk-tag'+(l.k=='o'?'':' w')+'">'+l.s+'</span>'})(lord(r))+(r.rg==0?'<span class="pk-tag w">不能登記營業</span>':'')+'<ul>'+q.g.slice(0,2).map(function(x){return '<li>'+x+'</li>'}).join('')+q.b.slice(0,1).map(function(x){return '<li class="b">'+x+'</li>'}).join('')+'</ul><button type="button" class="pk-go1">照六步檢查這間</button></div></article>'}).join(''):none())+(a.length>first.length?'<button class="pk-more" id="pkM">'+(more?'收起來':'再看其他 '+(a.length-first.length)+' 間')+'</button>':'');
   if($('pkM'))$('pkM').onclick=function(){more=!more;list()};
   [].forEach.call(document.querySelectorAll('#pkL .pk-card'),function(c,i){c.querySelector('.pk-go1').onclick=function(){pack(s[i]);mark(s);$('pkP').scrollIntoView({behavior:'smooth'})}});
@@ -254,11 +256,12 @@ function V(i){return Math.max(0,+$(i).value||0)}
 function need(r){return Math.ceil(day(r.r)/(4*400-500))}
 function pros(r){var g=[],b=[],v=rivs(r),n=v.filter(function(x){return x.d<=T.rad}).length,s=ppl(r)/(n+1),u=r.r/r.s,mu=umed(r),w=near();
   g.push(w+(T.kid?'有 '+ap(ppl(r))+' 個孩子':'住 '+ap(ppl(r))+' 人')+(n?'，有 '+n+' 家'+LB():''));
-  if(T.tbl){g.push('約放得下 '+tabs(r)+' 張桌');if(r.fl)g.push('這間是'+r.fl)}
+  if(T.tbl){g.push('約放得下 '+tabs(r)+' 張桌'+(r.ch>=3?'，天花板約 '+r.ch+' 公尺':''));if(r.fl)g.push('這間是'+r.fl)}
   if(u<mu*.9)g.push('每坪 '+f(u)+' 元，比這一區便宜約 '+Math.round((1-u/mu)*100)+'%');
   if(r.mr[0]&&r.mr[0][0]<=500)g.push('離'+r.mr[0][1]+m10(r.mr[0][0]));
   if(r.sc[0]&&r.sc[0][0]<=300)g.push('離'+r.sc[0][1]+m10(r.sc[0][0])+'，有 '+f(r.sc[0][2])+' 個學生');
   if(r.dl>=60)g.push('掛了 '+r.dl+' 天還沒租掉，可以試著談價');
+  if(T.tbl&&r.ch&&r.ch<3)b.push('天花板約 '+r.ch+' 公尺，打桌球要 3 公尺以上');
   if(T.tbl&&r.z=='LK08')b.push('在工業區，先問能不能開球館');
   if(T.tbl)b.push(need(r)>tabs(r)*4?'晚上的課開滿也付不起這個房租':'只靠兒童班付房租，一天要開 '+need(r)+' 班，每 '+f(Math.round(r.es/(need(r)*28)))+' 個國小生要有 1 個來');
   if(T.food&&r.b)b.push('房東不要油煙，只能做輕食');
@@ -277,7 +280,18 @@ function pros(r){var g=[],b=[],v=rivs(r),n=v.filter(function(x){return x.d<=T.ra
 function K(){return 'lkpick:'+T.k+':'+R0.id}
 function load(){try{return JSON.parse(localStorage.getItem(K()))||{}}catch(e){return{}}}
 function save(o){try{localStorage.setItem(K(),JSON.stringify(o))}catch(e){}}
-function pack(r){R0=r;RT=T;$('c1').value=r.r;
+function msg(r){var l=lord(r),q=[];
+  q.push('可以開'+T.k+'嗎？'+(T.tbl?'我是教課用，白天教大人，晚上教小孩。':'')+(l.k=='a'&&l.t&&r.bn?'我看到您不租'+r.bn.split('·').filter(function(x){return x.indexOf(T.ask)>=0})[0].replace('（輕食可）','')+'，想確認'+T.k+'算不算。':''));
+  if(T.oil)q.push('可以裝排油煙管嗎？管子從哪裡出去？');else if(T.food&&r.b)q.push('我不做油煙，只做輕食，可以嗎？');
+  if(T.tbl)q.push('室內長和寬各幾公尺？'+(r.ch?'':'天花板多高？')+'中間有柱子嗎？','晚上開到 9 點可以嗎？');
+  if(r.rg!=1)q.push('可以登記營業嗎？');
+  if(r.st=='用')q.push('現在的店什麼時候搬走？');
+  if(!r.mf)q.push('有管理費嗎？一個月多少？');
+  q.push('租約可以簽 3 年以上嗎？裝潢期間可以先不收租嗎？');
+  return '您好，我在 591 看到'+r.a+'的店面（編號 '+r.id+'），月租 '+f(r.r)+' 元，想租來開'+T.k+'。想先請問：\n'+q.map(function(x,i){return (i+1)+'. '+x}).join('\n')+'\n可以的話，我再約時間過去看，謝謝。'}
+$('kMc').onclick=function(){var b=this,x=$('kM').textContent,done=function(k){b.textContent=k?'複製好了':'請長按上面的字複製';setTimeout(function(){b.textContent='複製這段話'},2500)};
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(x).then(function(){done(1)},function(){done(0)});else{var s=getSelection(),g=document.createRange();g.selectNodeContents($('kM'));s.removeAllRanges();s.addRange(g);var k=false;try{k=document.execCommand('copy')}catch(e){}done(k)}};
+function pack(r){R0=r;RT=T;$('kM').textContent=msg(r);$('c1').value=r.r;
   var v=rivs(r),inr=v.filter(function(x){return x.d<=T.rad}),q=pros(r),o=load(),cp=T.tbl?v.filter(function(x){return x.v})[0]:v[0];
   $('kH').innerHTML='<h2>'+r.a+'，開'+T.k+'</h2><p>月租 '+f(r.r)+' 元，'+r.s+' 坪。<a href="https://business.591.com.tw/rent/'+r.id+'" target="_blank" rel="noopener">看 591 照片和電話 ↗</a></p>';
   $('kG').innerHTML='<div><b>看起來不錯</b><ul>'+q.g.map(function(x){return '<li>'+x+'</li>'}).join('')+'</ul></div><div class="b"><b>要小心</b><ul>'+q.b.map(function(x){return '<li>'+x+'</li>'}).join('')+'</ul></div>';
@@ -299,7 +313,7 @@ function pack(r){R0=r;RT=T;$('c1').value=r.r;
   var L4=[];
   if(T.oil)L4.push(r.b==1?'房東寫明不要油煙，輕食可以。':'591 沒寫能不能有油煙，要問。');
   L4.push(r.rg==1?'可以登記營業。':r.rg==0?'591 寫不能登記營業。開店要先辦登記，這點先問。':'能不能登記營業，591 寫不確定，要問。');
-  var ld=lord(r);L4.push(r.bn?'房東不租給：'+r.bn.replace(/·/g,'、')+'。'+(ld.k=='o'?'你開的'+T.k+'不在裡面。':ld.t?ld.t+'。':''):r.bk?'房東寫「不限行業」，簽約前再問一次。':'591 沒寫哪些行業不能租，打電話時先問。');
+  var ld=lord(r);L4.push(r.bn?'房東不租給：'+r.bn.replace(/·/g,'、')+'。'+(ld.k=='o'?'你開的'+T.k+'不在裡面。':ld.t?ld.t+'。':''):r.bk==2?'說明寫「適合各行各業」，簽約前再問一次。':r.bk?'房東寫「不限行業」，簽約前再問一次。':'591 沒寫哪些行業不能租，打電話時先問。');
   L4.push(r.mf?'管理費每月 '+f(r.mf)+' 元，要加進房租一起算。':'591 沒寫管理費，要問。');
   L4.push('已經掛了 '+r.dl+' 天'+(r.dl>=60?'，可以試著談價。':'。'));
   L4.push('這一區每坪月租的中間價是 '+f(umed(r))+' 元，這間是 '+f(r.r/r.s)+' 元。');
