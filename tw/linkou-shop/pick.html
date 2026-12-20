@@ -134,6 +134,8 @@ button.pk-bar{font:inherit;font-size:14px;width:100%;background:none;border:0;bo
           <label>房租占營業額（%）<input id="c3" type="number" inputmode="numeric" value="15"></label>
           <label id="c4L">路過的人有幾 % 會買<input id="c4" type="number" inputmode="decimal" value="3" step="0.5"></label>
           <label>一天開幾小時<input id="c5" type="number" inputmode="numeric"></label>
+          <label id="c6L" hidden>一天教幾堂課<input id="c6" type="number" inputmode="numeric" min="0" value="0"></label>
+          <label id="c7L" hidden>一堂課你留下多少（元）<input id="c7" type="number" inputmode="numeric" min="0" value="500" step="100"></label>
           </div><div class="pk-out" id="cO" aria-live="polite"></div></li><li class="u" id="sp6"><div class="sh"><i>6</i><h3>簽約前問清楚</h3><em>換你做</em></div><p class="ch"><b>連鎖店怎麼做</b>租約至少簽 3 到 5 年。裝潢期間不收租，通常談 15 到 45 天。押金通常 2 到 3 個月。</p><div id="k4"></div><div class="pk-ck" id="kC"></div></li></ol>
       <div class="pk-res" id="kR" aria-live="polite"></div>
     </div>
@@ -144,6 +146,9 @@ button.pk-bar{font:inherit;font-size:14px;width:100%;background:none;border:0;bo
       <li>路過的人有 1% 到 6% 會走進店裡，出自台灣一份連鎖加盟教材，這裡先填 3%。去同業門口數過，就會換成你數到的比例。</li>
       <li>逛三井的客人沒有算進去。他們很可能在商場裡就買完了。上班族和路過的人沒有分區資料，也沒有算進去。</li>
       <li>同業來自稅籍登記，名稱是登記的名字，可能跟招牌不同。商場裡的店可能沒算到。</li>
+      <li>桌球館在登記資料裡分不出來，改用<a href="https://tain.tw/courts/new-taipei-city" target="_blank" rel="noopener">桌球球館名單</a>、<a href="https://www.t-sports.ntpc.gov.tw/home.jsp?id=2abb71766f9764ee&amp;act=be4f48068b2b0031&amp;dataserno=640fe8329a8121573bc6675990c88fc7" target="_blank" rel="noopener">林口國民運動中心</a>和<a href="https://sportmeow.com.tw/place/v7a8d8c04c4/" target="_blank" rel="noopener">林口國小</a>的公開資料。先填的每桌每小時 95 元，是運動中心的價錢。大家會騎車去打球，所以看 2 公里，而且只算住在林口區的人。</li>
+      <li>一張桌球桌用 10 坪算，因為<a href="https://www.playspherely.com/zh-hant/tools/table-tennis-table-dimensions/" target="_blank" rel="noopener">球館建議</a>一張桌留 8 × 4 公尺。591 的坪數可能含公設，真的能放幾張要現場量。</li>
+      <li>桌球一對一教課，<a href="https://backspin.tw/hello-world-1-3/" target="_blank" rel="noopener">新北和桃園一堂約 800 到 1,200 元</a>。一堂留下 500 元是假設教練分走一半，請換成你自己的數字。桌球館不用進貨，房租先假設占營業額 30%。</li>
       <li>591 的位置有些只標到路段，跟實際門口可能差一小段。</li>
       <li>房租占 15% 和先填好的單價都是假設，請換成你自己的數字。</li>
     </ul></details>
@@ -152,7 +157,7 @@ button.pk-bar{font:inherit;font-size:14px;width:100%;background:none;border:0;bo
 </div>
 <footer class="footer">A project by <span>InvestMQuest</span></footer>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
-<script src="pick-data.js?v=20261220a"></script>
+<script src="pick-data.js?v=20261220b"></script>
 <script>
 (function(){
 var D=window.PICK,$=function(i){return document.getElementById(i)},f=function(n){return Math.round(n).toLocaleString('en-US')};
@@ -161,25 +166,27 @@ D.types.forEach(function(x){if(x.par!=null)x.pts=D.types[x.par].pts});
 var R0=null,T=D.types[0],sort='m',more=false,best,map,pins=L.layerGroup(),riv=L.layerGroup();
 function dist(a,b,c,d){return Math.hypot((a-c)*110900,(b-d)*100800)}
 var sel=0,G=[],grp=D.types[0].g,A9=[25.06578,121.36144],MOP=[25.071726,121.364577];
-function near(){return T.rad==300?'走路 5 分鐘內':'1 公里內'}
+function near(){return T.rad==300?'走路 5 分鐘內':T.rad==2000?'2 公里內':'1 公里內'}
 function ap(n){return f(n>=1000?Math.round(n/100)*100:Math.round(n/10)*10)}
 function cnt(r){return T.pts.filter(function(p){return dist(r.la,r.lo,p[0],p[1])<=T.rad}).length}
-function ppl(r){return T.kid?r.kd:T.rad==300?r.p:r.q}
+function ppl(r){return T.kid?r.kd:T.rad==300?r.p:T.rad==2000?r.q2:r.q}
 function LB(){return T.sub||T.k}
 function U(){return T.kid?'個孩子':'人'}
 function bar(o){return '<'+(o.i==null?'div':'button type="button" data-i="'+o.i+'"')+' class="pk-bar'+(o.on?' on':'')+'"><span>'+o.n+'</span><div class="pk-trk">'+o.h+'</div><small>'+o.t+'</small></'+(o.i==null?'div':'button')+'>'}
 function rank(){return D.zones.map(function(z){
-  var a=D.rent.filter(function(r){return zn(r.z)==z.name&&okRent(r)}).map(function(r){var n=cnt(r);return{p:ppl(r),n:n,s:ppl(r)/(n+1),u:r.r/r.s}}).sort(function(x,y){return x.s-y.s}),m=a[Math.floor(a.length/2)]||{p:0,n:0,s:0};
+  var a=RS().filter(function(r){return zn(r.z)==z.name&&okRent(r)}).map(function(r){var n=cnt(r);return{p:ppl(r),n:n,s:ppl(r)/(n+1),u:r.r/r.s}}).sort(function(x,y){return x.s-y.s}),m=a[Math.floor(a.length/2)]||{p:0,n:0,s:0};
   return{n:z.name,k:a.length,p:m.p,c:m.n,s:m.s,u:med(a.map(function(x){return x.u})),ok:a.length>=5}}).sort(function(a,b){return b.ok-a.ok||b.s-a.s})}
 function med(a){a=a.slice().sort(function(x,y){return x-y});return a.length?a[Math.floor(a.length/2)]:0}
-function okRent(r){return !(T.food&&r.b==2)&&!(T.oil&&r.b)&&!(T.ban&&r.bn.indexOf(T.ban)>=0)}
+function RS(){return T.min?D.rent.concat(D.up):D.rent}
+function tabs(r){return Math.floor(r.s/T.tbl)}
+function okRent(r){return !(T.min&&r.s<T.min)&&!(T.food&&r.b==2)&&!(T.oil&&r.b)&&!(T.ban&&r.bn.indexOf(T.ban)>=0)}
 function gap(){
   G=rank();best=G[sel];var mx=Math.max.apply(0,G.map(function(x){return x.ok?x.s:1})),ok=G.filter(function(x){return x.ok}).length;
   function rv(x){return x.c?'已經有 '+x.c+' 家':'還沒有同業'}
   $('pkK').innerHTML=G.slice(0,3).map(function(x,i){return '<button type="button" data-i="'+i+'" class="'+(i==sel?'on':'')+'" aria-pressed="'+(i==sel)+'"><small>'+(x.ok?'第 '+(i+1)+' 名':'店面太少，不排名')+'</small><b>'+x.n+'</b><span>加上你，一家分到約 '+ap(x.s)+' '+U()+'</span><span>'+x.k+' 間在租，每坪約 '+f(x.u)+' 元</span></button>'}).join('');
   $('pkCap').textContent='加上你這一家，每家'+LB()+'分到幾個'+(T.kid?' 0～19 歲的孩子':'住戶')+'（'+near()+'）。點一區就換成那一區。';
   $('pkGap').innerHTML=G.map(function(x,i){return bar({i:i,on:i==sel,n:x.n,h:x.ok?'<i style="left:0;width:'+x.s/mx*100+'%;background:'+(i==sel?'#c8451a':'#f3b79c')+'"></i>':'',t:x.ok?'約 '+ap(x.s)+' '+(T.kid?'個':'人'):x.k?'只有 '+x.k+' 間在租':'沒有在租的'})}).join('');
-  [].forEach.call(document.querySelectorAll('#pkK button,#pkGap button'),function(b){b.onclick=function(){sel=+b.dataset.i;more=false;gap();list()}});
+  [].forEach.call(document.querySelectorAll('#pkK button,#pkGap button'),function(b){b.onclick=function(){sel=+b.dataset.i;more=false;if(T.tbl)$('pkZ').checked=true;gap();list()}});
   var h=sel==0?T.k+'，先看<em>'+best.n+'</em>':best.ok?'第 '+(sel+1)+' 名是<em>'+best.n+'</em>':'<em>'+best.n+'</em>，店面太少';
   var s=best.k?'<p>在'+best.n+'租店，'+near()+(T.kid?'大約有 '+ap(best.p)+' 個 0～19 歲的孩子，':'大約住 '+ap(best.p)+' 人，')+rv(best)+(best.c?LB():'')+'。加上你，一家分到約 '+ap(best.s)+' '+U()+'。</p>':'<p>這一區現在沒有適合的店面在租。</p>';
   if(sel>0&&best.ok){var d=1-best.s/G[0].s;s+='<p>'+(d<.08?'跟第 1 名'+G[0].n+'差不多。':'比第 1 名'+G[0].n+'少約 '+Math.round(d*100)+'%。')+(best.u<G[0].u*.97?'每坪月租便宜約 '+f(Math.round((G[0].u-best.u)/100)*100)+' 元。':best.u>G[0].u*1.03?'每坪月租也比較貴，約多 '+f(Math.round((best.u-G[0].u)/100)*100)+' 元。':'月租也差不多。')+'</p>'}
@@ -188,6 +195,7 @@ function gap(){
   if(!best.ok&&best.k)s+='<p class="pk-warn">這區現在只有 '+best.k+' 間在租，選擇太少，所以不排名。</p>';
   if(T.sub)s+='<p class="pk-warn">店家登記只寫「'+T.sub+'」，分不出誰賣什麼。所以附近的'+T.sub+'都算對手，名次也跟「'+T.sub+'」一樣。'+(T.nm?'店名看得出是這一種的，全林口有 '+T.nm+' 家。':'')+'</p>';
   if(T.n0>=10)s+='<p>林口 2024 年 11 月有 '+T.n0+' 家'+LB()+'，兩年裡關了 '+T.closed+' 家。</p>';
+  if(T.tbl)s+='<p>林口高中也有桌球教室，但沒查到開放時間，沒有算進去。</p>';
   if(T.src)s+='<p>同業用'+T.src+'。</p>';
   if(T.all<15)s+='<p class="pk-warn">全林口只有 '+T.all+' 家，家數太少，名次只能參考。</p>';
   if(T.up>=25)s+='<p class="pk-warn">約 '+T.up+'% 登記在二樓以上，可能是網路賣家，這裡沒有算進同業。</p>';
@@ -199,16 +207,16 @@ function none(){return '<p class="st-intro">現在沒有適合的店面在租。
 function list(){
   var mr=+$('pkR').value;$('pkRv').textContent=f(mr)+' 元';
   function pass(r){return okRent(r)&&(!$('pkE').checked||r.st=='空')&&(!$('pkZ').checked||zn(r.z)==best.n)}
-  var a=D.rent.filter(function(r){return r.r<=mr&&pass(r)}),over=0;
-  if(!a.length){a=D.rent.filter(pass).sort(function(x,y){return x.r-y.r}).slice(0,5);over=a.length}
+  var a=RS().filter(function(r){return r.r<=mr&&pass(r)}),over=0;
+  if(!a.length){a=RS().filter(pass).sort(function(x,y){return x.r-y.r}).slice(0,5);over=a.length}
   a.forEach(function(r){r.n=cnt(r)});
-  var k={m:function(r){return -ppl(r)/(r.n+1)},r:function(r){return r.r},f:function(r){return -r.f}}[sort];
+  var k={m:function(r){return -ppl(r)/(r.n+1)},r:function(r){return r.r},f:function(r){return T.tbl?r.r/tabs(r):-r.f}}[sort];
   a.sort(function(x,y){return k(x)-k(y)});
   var rd={},first=a.filter(function(r){var k=road(r.a);if(rd[k])return false;rd[k]=1;return true}).slice(0,3);
   a=first.concat(a.filter(function(r){return first.indexOf(r)<0}));
   var s=a.slice(0,more?20:first.length);
   $('pkH2').textContent=s.length?(over?'先看最便宜的這 ':'先去看這 ')+first.length+' 間':'現在沒有適合的';
-  $('pkL').innerHTML=(over?'<p class="pk-warn" style="margin:0 0 10px">'+f(mr)+' 元以內沒有適合的。</p>':'')+(s.length?s.map(function(r,i){var q=pros(r);return '<article class="pk-card" data-i="'+i+'"><div class="pk-num">'+(i+1)+'</div><h3>'+r.a+'</h3><div class="pr">'+f(r.r)+' 元<small>'+r.s+' 坪</small></div><div class="pk-f">'+(r.st=='空'?'<span class="pk-tag">空著</span>':r.st=='用'?'<span class="pk-tag w">還有人在用</span>':'')+'<ul>'+q.g.slice(0,2).map(function(x){return '<li>'+x+'</li>'}).join('')+q.b.slice(0,1).map(function(x){return '<li class="b">'+x+'</li>'}).join('')+'</ul><button type="button" class="pk-go1">照六步檢查這間</button></div></article>'}).join(''):none())+(a.length>first.length?'<button class="pk-more" id="pkM">'+(more?'收起來':'再看其他 '+(a.length-first.length)+' 間')+'</button>':'');
+  $('pkL').innerHTML=(T.tbl?'<p class="pk-cap">只列 '+T.min+' 坪以上的，大約放得下 4 張桌。林口能打桌球的 '+T.all+' 個地方，有 4 個在地下室或二樓。這裡幾乎都是一樓，所以也去 591 搜「地下室」和「二樓」。</p>':'')+(over?'<p class="pk-warn" style="margin:0 0 10px">'+f(mr)+' 元以內沒有適合的。</p>':'')+(s.length?s.map(function(r,i){var q=pros(r);return '<article class="pk-card" data-i="'+i+'"><div class="pk-num">'+(i+1)+'</div><h3>'+r.a+'</h3><div class="pr">'+f(r.r)+' 元<small>'+r.s+' 坪</small></div><div class="pk-f">'+(r.st=='空'?'<span class="pk-tag">空著</span>':r.st=='用'?'<span class="pk-tag w">還有人在用</span>':'')+'<ul>'+q.g.slice(0,2).map(function(x){return '<li>'+x+'</li>'}).join('')+q.b.slice(0,1).map(function(x){return '<li class="b">'+x+'</li>'}).join('')+'</ul><button type="button" class="pk-go1">照六步檢查這間</button></div></article>'}).join(''):none())+(a.length>first.length?'<button class="pk-more" id="pkM">'+(more?'收起來':'再看其他 '+(a.length-first.length)+' 間')+'</button>':'');
   if($('pkM'))$('pkM').onclick=function(){more=!more;list()};
   [].forEach.call(document.querySelectorAll('#pkL .pk-card'),function(c,i){c.querySelector('.pk-go1').onclick=function(){pack(s[i]);mark(s);$('pkP').scrollIntoView({behavior:'smooth'})}});
   pins.clearLayers();riv.clearLayers();
@@ -222,24 +230,28 @@ function list(){
 var RT=null;
 function road(a){return a.replace(/\d.*$/,'')}
 function mark(s){[].forEach.call(document.querySelectorAll('#pkL .pk-card'),function(c,i){var on=s[i]==R0;c.classList.toggle('hit',on);c.querySelector('.pk-go1').textContent=on?'下面正在看這間':'照六步檢查這間'})}
-function rivs(r){return T.pts.map(function(p){return{d:dist(r.la,r.lo,p[0],p[1]),n:p[2],y:p[3],a:p[4],u:'https://www.google.com/maps/search/?api=1&query='+p[0]+','+p[1]}}).sort(function(a,b){return a.d-b.d})}
+function rivs(r){return T.pts.map(function(p){return{d:dist(r.la,r.lo,p[0],p[1]),n:p[2],y:p[3],a:p[4],i:p[5],v:p[6],u:'https://www.google.com/maps/search/?api=1&query='+p[0]+','+p[1]}}).sort(function(a,b){return a.d-b.d})}
 function m10(d){return d<10?'旁邊':'約 '+f(Math.round(d/10)*10)+' 公尺'}
 function umed(r){return med(D.rent.filter(function(x){return x.z==r.z}).map(function(x){return x.r/x.s}))}
 var WALK=function(){return T.rad==300};
 // 現場數人的時段
 function slots(){var k=T.k,g=T.g;
   if(/早餐/.test(k))return['平日早上 7 點','平日早上 8 點','平日早上 10 點','週六早上 9 點'];
+  if(T.tbl)return['平日下午 3 點','平日晚上 7 點','平日晚上 9 點','週六下午 3 點'];
   if(g=='吃的喝的'&&/手搖|咖啡|冰店/.test(k))return['平日中午 12 點','平日下午 2 點半','平日下午 5 點','週六下午 3 點'];
   if(g=='吃的喝的')return['平日中午 12 點','平日下午 3 點','平日晚上 6 點','週六晚上 6 點'];
   if(g=='教學、安親')return['平日下午 4 點','平日晚上 6 點','平日晚上 8 點','週六早上 10 點'];
   if(g=='看診')return['平日早上 10 點','平日下午 4 點','平日晚上 7 點','週六早上 10 點'];
   return['平日中午 12 點','平日下午 3 點','平日晚上 7 點','週六下午 3 點']}
+function less(r){var h=T.hr,s=day(r.r)-tabs(r)*h*T.price;return s<=0?0:Math.ceil(s/(500-T.price))}
 function pros(r){var g=[],b=[],v=rivs(r),n=v.filter(function(x){return x.d<=T.rad}).length,s=ppl(r)/(n+1),u=r.r/r.s,mu=umed(r),w=near();
   g.push(w+(T.kid?'有 '+ap(ppl(r))+' 個孩子':'住 '+ap(ppl(r))+' 人')+(n?'，有 '+n+' 家'+LB():''));
+  if(T.tbl){g.push('約放得下 '+tabs(r)+' 張桌');if(r.fl)g.push('這間是'+r.fl)}
   if(u<mu*.9)g.push('每坪 '+f(u)+' 元，比這一區便宜約 '+Math.round((1-u/mu)*100)+'%');
   if(r.mr[0]&&r.mr[0][0]<=500)g.push('離'+r.mr[0][1]+m10(r.mr[0][0]));
   if(r.sc[0]&&r.sc[0][0]<=300)g.push('離'+r.sc[0][1]+m10(r.sc[0][0])+'，有 '+f(r.sc[0][2])+' 個學生');
   if(r.dl>=60)g.push('掛了 '+r.dl+' 天還沒租掉，可以試著談價');
+  if(T.tbl){var ls=less(r);if(ls>tabs(r)*T.hr)b.push('桌子全滿再加教課，也付不起這個房租');else if(ls)b.push('桌子全租滿還不夠，一天要再教約 '+ls+' 堂課')}
   if(T.food&&r.b)b.push('房東不要油煙，只能做輕食');
   if(r.rg==0)b.push('不能登記營業，多半不能開店');
   if(u>mu*1.15)b.push('每坪 '+f(u)+' 元，比這一區貴約 '+Math.round((u/mu-1)*100)+'%');
@@ -255,7 +267,7 @@ function K(){return 'lkpick:'+T.k+':'+R0.id}
 function load(){try{return JSON.parse(localStorage.getItem(K()))||{}}catch(e){return{}}}
 function save(o){try{localStorage.setItem(K(),JSON.stringify(o))}catch(e){}}
 function pack(r){R0=r;RT=T;$('c1').value=r.r;
-  var v=rivs(r),inr=v.filter(function(x){return x.d<=T.rad}),q=pros(r),o=load(),cp=v[0];
+  var v=rivs(r),inr=v.filter(function(x){return x.d<=T.rad}),q=pros(r),o=load(),cp=T.tbl?v.filter(function(x){return x.v})[0]:v[0];
   $('kH').innerHTML='<h2>'+r.a+'，開'+T.k+'</h2><p>月租 '+f(r.r)+' 元，'+r.s+' 坪。<a href="https://business.591.com.tw/rent/'+r.id+'" target="_blank" rel="noopener">看 591 照片和電話 ↗</a></p>';
   $('kG').innerHTML='<div><b>看起來不錯</b><ul>'+q.g.map(function(x){return '<li>'+x+'</li>'}).join('')+'</ul></div><div class="b"><b>要小心</b><ul>'+q.b.map(function(x){return '<li>'+x+'</li>'}).join('')+'</ul></div>';
   var A=D.age,nm=['0～19 歲','20～39 歲','40～59 歲','60 歲以上'],df=r.ag.map(function(x,i){return x-A[i]}),mx=df.indexOf(Math.max.apply(0,df)),h='<p>走路 5 分鐘內住 '+f(r.p)+' 人，1 公里內住 '+f(r.q)+' 人。</p><ul>';
@@ -270,7 +282,7 @@ function pack(r){R0=r;RT=T;$('c1').value=r.r;
   $('k0').innerHTML='<p>你選的是'+T.k+'。這附近最多的是 '+nm[tp]+'的人，占 '+r.ag[tp]+'%。想一下，你的客人是不是他們？</p>';
   // 會跟誰搶
   var nw=inr.filter(function(x){return x.y>=2024}).length;
-  $('k2').innerHTML='<p>'+near()+(inr.length?'有 '+inr.length+' 家'+LB()+(nw?'，其中 '+nw+' 家是 2024 年以後開的':'')+'。':'沒查到'+LB()+'。')+(inr.length?'最近的是：':cp?'比較遠的有：':'')+'</p><table class="pk-ri"><tbody>'+v.slice(0,5).map(function(x){return '<tr><td>'+(x.n||LB())+'<small><a href="'+x.u+'" target="_blank" rel="noopener">'+(x.a||'看地圖')+' ↗</a></small></td><td>'+m10(x.d)+(x.y?'，'+x.y+' 年登記':'')+'</td></tr>'}).join('')+'</tbody></table>'+(T.sub?'<p>店家登記只寫「'+T.sub+'」，看不出誰賣'+T.k+'。去現場時看招牌，把真的對手圈出來。</p>':'')+(T.sv&&T.sv[1]-T.sv[0]<=5?'<p>林口以前開的'+LB()+'，3 年後還在的約 '+Math.round((T.sv[0]+T.sv[1])/2)+'%。算了 '+T.sv[2]+' 家。</p>':T.n0>=10?'<p>林口 2024 年 11 月有 '+T.n0+' 家'+LB()+'，兩年裡關了 '+T.closed+' 家。</p>':'');
+  $('k2').innerHTML='<p>'+near()+(inr.length?'有 '+inr.length+' 家'+LB()+(nw?'，其中 '+nw+' 家是 2024 年以後開的':'')+'。':'沒查到'+LB()+'。')+(inr.length?'最近的是：':cp?'比較遠的有：':'')+'</p><table class="pk-ri"><tbody>'+v.slice(0,5).map(function(x){return '<tr><td>'+(x.n||LB())+'<small><a href="'+x.u+'" target="_blank" rel="noopener">'+(x.a||'看地圖')+' ↗</a></small>'+(x.i?'<small>'+x.i+'</small>':'')+'</td><td>'+m10(x.d)+(x.y?'，'+x.y+' 年登記':'')+'</td></tr>'}).join('')+'</tbody></table>'+(T.sub?'<p>店家登記只寫「'+T.sub+'」，看不出誰賣'+T.k+'。去現場時看招牌，把真的對手圈出來。</p>':'')+(T.sv&&T.sv[1]-T.sv[0]<=5?'<p>林口以前開的'+LB()+'，3 年後還在的約 '+Math.round((T.sv[0]+T.sv[1])/2)+'%。算了 '+T.sv[2]+' 家。</p>':T.n0>=10?'<p>林口 2024 年 11 月有 '+T.n0+' 家'+LB()+'，兩年裡關了 '+T.closed+' 家。</p>':'');
   // 租約
   var L4=[];
   if(T.oil)L4.push(r.b==1?'房東寫明不要油煙，輕食可以。':'591 沒寫能不能有油煙，要問。');
@@ -289,17 +301,27 @@ function pack(r){R0=r;RT=T;$('c1').value=r.r;
   ck.push('問房東：水電夠不夠，租約能不能簽 3 年以上，裝潢期間收不收租');
   ck.push('站在對面看：招牌看不看得到，有沒有被樹或車擋住');
   ck.push('看門口：機車停不停得下來，'+(T.food?'外送員好不好停':'客人好不好進來'));
+  if(T.tbl)ck.push('問房東：天花板多高、中間有沒有柱子，真的能放幾張桌','問房東：開到晚上 10 點，樓上樓下會不會嫌吵');
   var inp=function(id,l,ph){return '<label>'+l+'<input type="number" inputmode="numeric" min="0" data-k="'+id+'" value="'+(o[id]!=null?o[id]:'')+'" placeholder="'+(ph||'幾人')+'"></label>'};
-  $('kF').innerHTML='<section><h4>1. '+(WALK()?'站在這間門口，數經過的人':'站在最近的同業門口，數走進去的客人')+'</h4><p>'+(WALK()?'每次數 30 分鐘，兩個方向都算。下雨天不要數。':'客人會專程來，所以門口路過多少人比較不重要。'+(cn?'最近的是「'+cn+'」，'+(cp.a?'在'+cp.a+'，':'')+m10(cp.d)+'。':'')+'每次數 30 分鐘。')+'</p><div class="pk-sl">'+sl.map(function(x,i){return inp('s'+i,x)}).join('')+'</div></section>'+
+  $('kF').innerHTML=T.tbl?'<section><h4>去別人的球館，數幾張桌有人在打</h4><p>最近的私人球館是「'+cn+'」，在'+cp.a+'，'+m10(cp.d)+'。'+cp.i+'。去之前先看它有沒有開。</p><div class="pk-sl">'+sl.map(function(x,i){return inp('s'+i,x,'幾張桌')}).join('')+'</div><p>順便問三件事：租桌一小時多少、有幾個教練、晚上要不要排隊。</p></section>':'<section><h4>1. '+(WALK()?'站在這間門口，數經過的人':'站在最近的同業門口，數走進去的客人')+'</h4><p>'+(WALK()?'每次數 30 分鐘，兩個方向都算。下雨天不要數。':'客人會專程來，所以門口路過多少人比較不重要。'+(cn?'最近的是「'+cn+'」，'+(cp.a?'在'+cp.a+'，':'')+m10(cp.d)+'。':'')+'每次數 30 分鐘。')+'</p><div class="pk-sl">'+sl.map(function(x,i){return inp('s'+i,x)}).join('')+'</div></section>'+
    (WALK()&&cp?'<section><h4>2. 去最近的同業門口，再數一次</h4><p>「'+cn+'」，'+(cp.a?'在'+cp.a+'，':'')+m10(cp.d)+'。這是登記的名字，招牌可能不一樣。'+(T.sub?'如果它不是賣'+T.k+'，換一家真的對手。':'')+'數 30 分鐘，就知道路過的人有幾成會買。順便記下賣多少錢、有沒有人排隊。</p><div class="pk-sl">'+inp('cp','經過幾人')+inp('ci','走進去幾人')+'</div></section>':'')+
    '';$('kC').innerHTML='<p>要你去問、去看的。沒問題就打勾：</p>'+ck.map(function(x,i){return '<label><input type="checkbox" data-k="q'+i+'"'+(o['q'+i]?' checked':'')+'><span>'+x+'</span></label>'}).join('');
-  $('c5').value=o.h||(/早餐/.test(T.k)?7:10);
+  $('c5').value=o.h||T.hr||(/早餐/.test(T.k)?7:10);$('c6L').hidden=$('c7L').hidden=!T.tbl;
   [].forEach.call($('pk3').querySelectorAll('[data-k]'),function(e){e.oninput=e.onchange=function(){var o=load();if(e.type=='checkbox')o[e.dataset.k]=e.checked?1:0;else if(e.value==='')delete o[e.dataset.k];else o[e.dataset.k]=+e.value;save(o);OO=o;calc()}});
   OO=o;calc()}
 var OO={};
 function bar6(n,c,left){var q=$('kC').querySelectorAll('input').length,S=[['賣什麼','你選好了',1],['附近的人','查好了',1],['對手','查好了',1],['數人',n?'數了 '+n+' 次，共 4 次':'換你做',n>=4],['算錢',!c?'等你填單價':n?'算好了':'等你數人',c&&n],['簽約前',left?'還有 '+left+' 件要問':'都問過了',!left]];
   $('kB').innerHTML=S.map(function(x,i){return '<li><a href="#sp'+(i+1)+'" class="'+(x[2]?'ok':'')+'"><b>'+(i+1)+' '+x[0]+'</b>'+(x[2]?'✓ ':'')+x[1]+'</a></li>'}).join('')}
-function calc(){if(!R0)return;var r=+$('c1').value,pr=+$('c2').value,sh=+$('c3').value,d=day(r),c=cups(r),o=OO,W=WALK(),cr=+$('c4').value,own=W&&o.cp>0&&o.ci>=0&&o.ci<=o.cp;
+// 桌球館：桌子租出幾小時＋教課
+function calcT(){var r=+$('c1').value,pr=+$('c2').value,sh=+$('c3').value,h=+$('c5').value,les=Math.max(0,+$('c6').value),lp=Math.max(0,+$('c7').value),d=day(r),o=OO,n=tabs(R0),L1=les*lp,cap=n*h,full=Math.max(0,cap-les),E=$('kR'),left=$('kC').querySelectorAll('input:not(:checked)').length,
+  a=[0,1,2,3].map(function(i){return o['s'+i]}).filter(function(x){return x!=null}),ok=r>0&&sh>0&&pr>0&&h>0&&isFinite(d);$('c4L').hidden=true;E.className='pk-res';bar6(a.length,ok,left);
+  if(!ok){$('cO').innerHTML='先把月租、單價、房租比例和營業時間填好。';E.innerHTML='<h4>還差幾個數字</h4><p>先把第 5 步填完。</p>';return}
+  var need=Math.max(0,d-L1)/pr,short=d-L1-full*pr;
+  $('cO').innerHTML='一天要收約 <b>'+f(Math.round(d/100)*100)+'</b> 元。'+(L1?'教課一天收 '+f(L1)+' 元，剩下的靠租桌。':'')+'<br>桌子要租出 <b>'+f(Math.ceil(need))+'</b> 小時。這裡約放 '+n+' 張桌，一天開 '+h+' 小時，'+(les?'扣掉教課，最多租 ':'全部租滿也只有 ')+f(full)+' 小時。'+(short>0?'<br><b>就算全滿也不夠。</b>'+(lp>pr&&Math.ceil(short/(lp-pr))<=full?'一天'+(les?'還要多教':'要教')+'約 '+Math.ceil(short/(lp-pr))+' 堂課，或找更便宜的場地。':'要找更便宜的場地。'):'');
+  if(!a.length){E.innerHTML='<h4>回來把數字填進去</h4><p>填好就會告訴你：客人夠不夠，房租最多可以付多少。填的數字只存在你這台手機或電腦裡。</p>';return}
+  var avg=a.reduce(function(x,y){return x+y},0)/a.length,use=Math.min(avg,n),inc=Math.max(0,use*h-les)*pr+L1,q=Math.round(inc/d*100),k=q>=120?'g':q>=80?'m':'n',mx=inc*30*sh/100;E.className='pk-res '+k;
+  E.innerHTML='<h4>'+(k=='g'?'客人夠，可以往下談':k=='m'?'差不多剛好，房租要再談低一點':'客人不夠，這個房租太貴')+'</h4><p>同業平均有 '+(Math.round(avg*10)/10)+' 張桌在用。你的生意如果跟它一樣好，租桌加教課一天約收 '+f(Math.round(inc/100)*100)+' 元。你需要 '+f(Math.round(d/100)*100)+' 元。</p><p>照這個收入，房租最多付 <b>'+f(Math.round(mx/1000)*1000)+'</b> 元。</p>'+(a.length<4?'<p>才數了 '+a.length+' 次，數滿 4 次會比較準。</p>':'')+(left?'<p>還有 '+left+' 件事沒問清楚，先不要簽約。</p>':k=='n'?'':'<p>要問的都問過了。</p>')+'<p>這是粗估，4 個時段的平均不等於一整天。</p>'}
+function calc(){if(!R0)return;if(T.tbl)return calcT();var r=+$('c1').value,pr=+$('c2').value,sh=+$('c3').value,d=day(r),c=cups(r),o=OO,W=WALK(),cr=+$('c4').value,own=W&&o.cp>0&&o.ci>=0&&o.ci<=o.cp;
   if(own)cr=o.ci/o.cp*100;$('c4L').hidden=!W||own;
   var ok=r>0&&sh>0&&isFinite(d);
   $('cO').innerHTML=!ok?'先填月租和房租比例。':'一天要做約 <b>'+f(Math.round(d/100)*100)+'</b> 元'+(c?'，也就是 <b>'+f(Math.ceil(c))+'</b> '+T.unit:'')+'。'+(c&&W&&cr>0?'<br>'+(own?'照你在同業門口數到的 '+cr.toFixed(1)+'%':'如果每 100 個路過的人有 '+cr+' 個會買')+'，門口一天要有約 <b>'+ap(c/cr*100)+'</b> 人經過。':'')+(c?'':'<br>填上'+$('cU').parentNode.firstChild.textContent+$('cU').textContent+'，才能算要幾個客人。');
@@ -310,7 +332,7 @@ function calc(){if(!R0)return;var r=+$('c1').value,pr=+$('c2').value,sh=+$('c3')
   var avg=a.reduce(function(x,y){return x+y},0)/a.length*2*h,cu=W?avg*cr/100:avg,q=Math.round(cu/c*100),mxr=cu*pr*30*sh/100,k=q>=120?'g':q>=80?'m':'n';E.className='pk-res '+k;
   E.innerHTML='<h4>'+(k=='g'?'客人夠，可以往下談':k=='m'?'差不多剛好，房租要再談低一點':'客人不夠，這個房租太貴')+'</h4><p>'+(W?'一天大約有 '+ap(avg)+' 人經過，會買的約 '+f(cu)+' '+T.unit+'。':'同業一天大約有 '+f(cu)+' 人走進去。你的生意如果跟它一樣好，也是這個數字。')+'你需要 '+f(Math.ceil(c))+' '+T.unit+'。</p><p>照這個人數，房租最多付 <b>'+f(Math.round(mxr/1000)*1000)+'</b> 元。</p>'+(a.length<4?'<p>才數了 '+a.length+' 次，數滿 4 次會比較準。</p>':'')+(left?'<p>還有 '+left+' 件事沒問清楚，先不要簽約。</p>':k=='n'?'':'<p>要問的都問過了。</p>')+(W&&!own?'<p>這裡先當作每 100 人有 '+cr+' 個會買。去同業門口數過會更準。</p>':'')+'<p>這是粗估，4 個時段的平均不等於一整天。</p>'}
 $('kP').onclick=function(){window.print()};
-function pick(x){T=x;sel=0;more=false;grp=T.g;$('c2').value=T.price||'';$('cU').textContent=T.unit+(/^(位|組)/.test(T.unit)?'花多少':'賣多少');chips();gap();list()}
+function pick(x){var w=T&&T.min;T=x;if(!!w!=!!x.min){$('pkR').value=x.min?100000:60000;$('c3').value=x.min?30:15;sort=x.tbl?'f':'m';$('pkZ').checked=!x.tbl;var sb=$('pkS').children;sb[2].textContent=x.tbl?'每張桌房租低':'餐飲店多';[].forEach.call(sb,function(q){q.classList.toggle('on',q.dataset.s==sort)})}sel=0;more=false;grp=T.g;$('c2').value=T.price||'';$('cU').textContent=T.unit+(T.tbl?'收多少':/^(位|組)/.test(T.unit)?'花多少':'賣多少');chips();gap();list()}
 var GS=D.types.map(function(x){return x.g}).filter(function(g,i,a){return a.indexOf(g)==i});
 function chips(){var q=$('pkQ').value.trim().toLowerCase();
   $('pkG').innerHTML='';GS.forEach(function(g){var b=document.createElement('button');b.type='button';b.textContent=g;b.className=!q&&g==grp?'on':'';b.onclick=function(){$('pkQ').value='';grp=g;chips()};$('pkG').appendChild(b)});
@@ -323,7 +345,7 @@ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,referre
 L.geoJSON(D.geo,{style:{color:'#8a6440',weight:1.5,fillOpacity:.03},interactive:false}).addTo(map);riv.addTo(map);pins.addTo(map);
 $('pkR').oninput=$('pkZ').onchange=$('pkE').onchange=list;
 [].forEach.call($('pkS').children,function(b){b.onclick=function(){sort=b.dataset.s;[].forEach.call($('pkS').children,function(x){x.classList.toggle('on',x==b)});list()}});
-$('c1').oninput=$('c2').oninput=$('c3').oninput=$('c4').oninput=$('c5').oninput=calc;
+$('c1').oninput=$('c2').oninput=$('c3').oninput=$('c4').oninput=$('c5').oninput=$('c6').oninput=$('c7').oninput=calc;
 pick(D.types.filter(function(x){return x.k=='手搖飲店'})[0]);
 })();
 </script>
