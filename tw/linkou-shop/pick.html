@@ -136,7 +136,7 @@ button.pk-bar{font:inherit;font-size:14px;width:100%;background:none;border:0;bo
           <label>房租占營業額（%）<input id="c3" type="number" inputmode="numeric" value="15"></label>
           <label id="c4L">路過的人有幾 % 會買<input id="c4" type="number" inputmode="decimal" value="3" step="0.5"></label>
           <label>一天開幾小時<input id="c5" type="number" inputmode="numeric"></label>
-          </div><div id="cT" hidden><h4 class="pk-th">白天：教大人，一對一</h4><div class="pk-calc t3"><label>一天幾堂<input id="c6" type="number" inputmode="numeric" min="0" value="0"></label><label>一堂收多少（元）<input id="c7" type="number" inputmode="numeric" min="0" value="1000" step="100"></label><label>教練一小時拿多少（元）<input id="c11" type="number" inputmode="numeric" min="0" value="500" step="50"></label></div><h4 class="pk-th">晚上：教小孩，團體班（下午 5 點到 9 點）</h4><div class="pk-calc t3"><label>一天開幾班<input id="c8" type="number" inputmode="numeric" min="0" value="0"></label><label>一班幾個孩子（最多 4 個）<input id="c9" type="number" inputmode="numeric" min="0" value="4" max="4"></label><label>每個孩子收多少（元）<input id="c10" type="number" inputmode="numeric" min="0" value="400" step="50"></label></div><h4 class="pk-th">賺多少、怎麼分</h4><div class="pk-calc t3"><label>每月其他開銷：水電、櫃台、保險（元）<input id="c12" type="number" inputmode="numeric" min="0" step="1000" placeholder="還不知道就空著"></label><label>教練也是股東，分紅多少（%）<input id="c13" type="number" inputmode="numeric" min="0" max="100" value="0" step="5"></label></div></div><div class="pk-out" id="cO" aria-live="polite"></div></li><li class="u" id="sp6"><div class="sh"><i>6</i><h3>簽約前問清楚</h3><em>換你做</em></div><p class="ch"><b>連鎖店怎麼做</b>租約至少簽 3 到 5 年。裝潢期間不收租，通常談 15 到 45 天。押金通常 2 到 3 個月。</p><div id="k4"></div><div class="pk-ck" id="kC"></div></li></ol>
+          </div><div id="cT" hidden><h4 class="pk-th">白天：教大人，一對一</h4><div class="pk-calc t3"><label>一天幾堂<input id="c6" type="number" inputmode="numeric" min="0" value="0"></label><label>一堂收多少（元）<input id="c7" type="number" inputmode="numeric" min="0" value="1000" step="100"></label><label>教練一小時拿多少（元）<input id="c11" type="number" inputmode="numeric" min="0" value="500" step="50"></label></div><h4 class="pk-th">晚上：教小孩，團體班（下午 5 點到 9 點）</h4><div class="pk-calc t3"><label>一天開幾班<input id="c8" type="number" inputmode="numeric" min="0" value="0"></label><label>一班幾個孩子（最多 4 個）<input id="c9" type="number" inputmode="numeric" min="0" value="4" max="4"></label><label>每個孩子收多少（元）<input id="c10" type="number" inputmode="numeric" min="0" value="400" step="50"></label></div><h4 class="pk-th">賺多少、怎麼分</h4><div class="pk-calc t3"><label>每月其他開銷：水電、保險、系統（元）<input id="c12" type="number" inputmode="numeric" min="0" step="1000" placeholder="還不知道就空著"></label><label>教練也是股東，分紅多少（%）<input id="c13" type="number" inputmode="numeric" min="0" max="100" value="0" step="5"></label></div></div><div class="pk-out" id="cO" aria-live="polite"></div></li><li class="u" id="sp6"><div class="sh"><i>6</i><h3>簽約前問清楚</h3><em>換你做</em></div><p class="ch"><b>連鎖店怎麼做</b>租約至少簽 3 到 5 年。裝潢期間不收租，通常談 15 到 45 天。押金通常 2 到 3 個月。</p><div id="k4"></div><div class="pk-ck" id="kC"></div></li></ol>
       <div class="pk-res" id="kR" aria-live="polite"></div>
     </div>
     <details class="pk-why"><summary>步驟和數字怎麼來的</summary><ul class="pk-note">
@@ -147,9 +147,9 @@ button.pk-bar{font:inherit;font-size:14px;width:100%;background:none;border:0;bo
       <li>逛三井的客人沒有算進去。他們很可能在商場裡就買完了。上班族和路過的人沒有分區資料，也沒有算進去。</li>
       <li>同業來自稅籍登記，名稱是登記的名字，可能跟招牌不同。商場裡的店可能沒算到。</li>
       <li>桌球館在登記資料裡分不出來，改用<a href="https://tain.tw/courts/new-taipei-city" target="_blank" rel="noopener">桌球球館名單</a>、<a href="https://www.t-sports.ntpc.gov.tw/home.jsp?id=2abb71766f9764ee&amp;act=be4f48068b2b0031&amp;dataserno=640fe8329a8121573bc6675990c88fc7" target="_blank" rel="noopener">林口國民運動中心</a>和<a href="https://sportmeow.com.tw/place/v7a8d8c04c4/" target="_blank" rel="noopener">林口國小</a>的公開資料。只算教課，不算租桌的收入。大家會騎車去打球，所以看 2 公里，而且只算住在林口區的人。</li>
-      <li>一張桌球桌用 15 坪算，櫃台、走道、廁所和休息區都含在裡面。<a href="https://www.tabletennisengland.co.uk/content/uploads/2022/05/05-Playing-Grades-and-Space-Requirements.pdf" target="_blank" rel="noopener">英格蘭桌球協會</a>說，光是打球的範圍，一張桌最少要 8 × 4 公尺，走道另外算，天花板至少 3 公尺。俱樂部比賽建議 10 × 5 公尺，約 15 坪。<a href="https://www.facebook.com/p/%E6%B0%B8%E4%BF%A1%E4%B9%92%E4%B9%93-%E5%B0%88%E6%A5%AD%E6%A1%8C%E7%90%83%E9%A4%A8-100075934913284/" target="_blank" rel="noopener">板橋的永信乒乓</a>約 200 坪放 14 張，一張約 14 坪。店面太窄或有柱子，會放得更少。</li>
+      <li>一張桌球桌用 15 坪算，走道、廁所和家長等候的地方都含在裡面。<a href="https://www.tabletennisengland.co.uk/content/uploads/2022/05/05-Playing-Grades-and-Space-Requirements.pdf" target="_blank" rel="noopener">英格蘭桌球協會</a>說，光是打球的範圍，一張桌最少要 8 × 4 公尺，走道另外算，天花板至少 3 公尺。俱樂部比賽建議 10 × 5 公尺，約 15 坪。<a href="https://www.facebook.com/p/%E6%B0%B8%E4%BF%A1%E4%B9%92%E4%B9%93-%E5%B0%88%E6%A5%AD%E6%A1%8C%E7%90%83%E9%A4%A8-100075934913284/" target="_blank" rel="noopener">板橋的永信乒乓</a>約 200 坪放 14 張，一張約 14 坪。店面太窄或有柱子，會放得更少。</li>
       <li>白天教大人、晚上教小孩。教課先用這個價錢：一對一一小時 1,000 元；兒童團體一人 400 元，一桌最多 4 個孩子，一個教練顧一桌。一對一的價錢落在<a href="https://backspin.tw/hello-world-1-3/" target="_blank" rel="noopener">新北和桃園的行情 800 到 1,200 元</a>裡。教練一小時拿 500 元。教練如果也是股東，要等付完房租和其他開銷，有剩才分紅。這裡還沒扣稅、裝潢和球桌的錢。</li>
-      <li>桌球館的房租先假設占「付完教練後留下的錢」30%。水電、保險和櫃台的薪水還沒扣。</li>
+      <li>桌球館的房租先假設占「付完教練後留下的錢」30%。不設櫃台，報名、收費和點名用系統做，所以沒有櫃台的薪水。水電、保險和系統的錢還沒扣。</li>
       <li>591 的位置有些只標到路段，跟實際門口可能差一小段。</li>
       <li>房租占 15% 和先填好的單價都是假設，請換成你自己的數字。</li>
     </ul></details>
@@ -158,7 +158,7 @@ button.pk-bar{font:inherit;font-size:14px;width:100%;background:none;border:0;bo
 </div>
 <footer class="footer">A project by <span>InvestMQuest</span></footer>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
-<script src="pick-data.js?v=20261220d"></script>
+<script src="pick-data.js?v=20261220e"></script>
 <script>
 (function(){
 var D=window.PICK,$=function(i){return document.getElementById(i)},f=function(n){return Math.round(n).toLocaleString('en-US')};
@@ -305,7 +305,7 @@ function pack(r){R0=r;RT=T;$('c1').value=r.r;
   ck.push('問房東：水電夠不夠，租約能不能簽 3 年以上，裝潢期間收不收租');
   ck.push('站在對面看：招牌看不看得到，有沒有被樹或車擋住');
   ck.push('看門口：機車停不停得下來，'+(T.food?'外送員好不好停':'客人好不好進來'));
-  if(T.tbl)ck.push('自己量：一張桌要長 8 公尺、寬 4 公尺，靠牆再多留 1 公尺。天花板至少 3 公尺，中間不能有柱子','問房東：開到晚上 10 點，樓上樓下會不會嫌吵','問新北市教育局：收孩子上團體課，要不要辦補習班立案');
+  if(T.tbl)ck.push('自己量：一張桌要長 8 公尺、寬 4 公尺，靠牆再多留 1 公尺。天花板至少 3 公尺，中間不能有柱子','問房東：開到晚上 10 點，樓上樓下會不會嫌吵','問新北市教育局：收孩子上團體課，要不要辦補習班立案','先想好：沒有櫃台，孩子誰接誰送、晚上誰關門');
   var inp=function(id,l,ph){return '<label>'+l+'<input type="number" inputmode="numeric" min="0" data-k="'+id+'" value="'+(o[id]!=null?o[id]:'')+'" placeholder="'+(ph||'幾人')+'"></label>'};
   $('kF').innerHTML=T.tbl?'<section><h4>去別人的球館，數幾桌在上課</h4><p>先去這兩家私人球館：</p><ul>'+v.filter(function(x){return x.v}).map(function(x){return '<li>「'+x.n+'」，在'+x.a+'，'+m10(x.d)+'。'+x.i+'。</li>'}).join('')+'</ul><p>只數有教練在教的桌子，自己打球的不算。沒開門的時段就空著。</p><div class="pk-sl">'+sl.map(function(x,i){return inp('s'+i,x,'幾桌')}).join('')+'</div><p>順便問三件事：一對一收多少、兒童團體一個人收多少、一班幾個孩子。</p></section>':'<section><h4>1. '+(WALK()?'站在這間門口，數經過的人':'站在最近的同業門口，數走進去的客人')+'</h4><p>'+(WALK()?'每次數 30 分鐘，兩個方向都算。下雨天不要數。':'客人會專程來，所以門口路過多少人比較不重要。'+(cn?'最近的是「'+cn+'」，'+(cp.a?'在'+cp.a+'，':'')+m10(cp.d)+'。':'')+'每次數 30 分鐘。')+'</p><div class="pk-sl">'+sl.map(function(x,i){return inp('s'+i,x)}).join('')+'</div></section>'+
    (WALK()&&cp?'<section><h4>2. 去最近的同業門口，再數一次</h4><p>「'+cn+'」，'+(cp.a?'在'+cp.a+'，':'')+m10(cp.d)+'。這是登記的名字，招牌可能不一樣。'+(T.sub?'如果它不是賣'+T.k+'，換一家真的對手。':'')+'數 30 分鐘，就知道路過的人有幾成會買。順便記下賣多少錢、有沒有人排隊。</p><div class="pk-sl">'+inp('cp','經過幾人')+inp('ci','走進去幾人')+'</div></section>':'')+
@@ -319,7 +319,7 @@ function bar6(n,c,left){var q=$('kC').querySelectorAll('input').length,S=[['賣�
 // 桌球館：桌子租出幾小時＋教課
 // 一個月剩多少；day1 是付完教練後一天留下的錢
 function left1(day1,r,w){var ot=V('c12'),fill=$('c12').value!=='',dv=Math.min(100,V('c13')),m=day1*30-r-ot,k=function(x){return f(Math.round(x/1000)*1000)};
-  return w+'，一個月付完教練'+(fill?'、房租和其他開銷':'和房租')+'，'+(m>0?'約剩 <b>'+k(m)+'</b> 元。':'<b>不夠 '+k(-m)+'</b> 元，沒有紅可以分。')+(fill?'':m>0?'水電、櫃台和保險還沒扣。':'')+(m>0&&dv?'<br>分紅 '+dv+'%，教練股東每月約 <b>'+k(m*dv/100)+'</b> 元，其他人留下約 '+f(Math.round(m/1000)*1000-Math.round(m*dv/100/1000)*1000)+' 元。'+(fill?'':'先填其他開銷，才不會分太多。'):'')}
+  return w+'，一個月付完教練'+(fill?'、房租和其他開銷':'和房租')+'，'+(m>0?'約剩 <b>'+k(m)+'</b> 元。':'<b>不夠 '+k(-m)+'</b> 元，沒有紅可以分。')+(fill?'':m>0?'水電、保險和系統的錢還沒扣。':'')+(m>0&&dv?'<br>分紅 '+dv+'%，教練股東每月約 <b>'+k(m*dv/100)+'</b> 元，其他人留下約 '+f(Math.round(m/1000)*1000-Math.round(m*dv/100/1000)*1000)+' 元。'+(fill?'':'先填其他開銷，才不會分太多。'):'')}
 function calcT(){var r=V('c1'),sh=V('c3'),h=V('c5'),one=V('c6'),op=V('c7'),g=V('c8'),gn=Math.min(4,V('c9')),gp=V('c10'),co=V('c11'),d=day(r),o=OO,n=tabs(R0),
   kg=gn*gp-co,ko=op-co,L1=g*kg+one*ko,EV=Math.min(4,h),dh=Math.max(0,h-4),dmax=n*dh,gmax=n*EV,bad=one>dmax||g>gmax,E=$('kR'),left=$('kC').querySelectorAll('input:not(:checked)').length,
   S=function(i){return [o['s'+i],o['s'+(i+1)]].filter(function(x){return x!=null})},A=S(0),B=S(2),cnt=A.length+B.length,av=function(x){return x.length?x.reduce(function(p,q){return p+q},0)/x.length:0},ok=r>0&&sh>0&&h>0&&gn>0&&isFinite(d);
