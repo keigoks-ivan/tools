@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-art="a" data-tone="warm">
+<head>
+<meta charset="UTF-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>林口店面選址・幫我挑店面</title>
+<meta name="description" content="選好想開的店，照連鎖店開店的六個步驟，檢查林口現在在租的店面。附近住戶、同業和房租先查好，你只要去現場數人和問房東。">
+<link rel="stylesheet" href="../../css/style.css">
+<link rel="stylesheet" href="../tw.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&display=swap">
+<link rel="stylesheet" href="linkou.css?v=20261207e">
+<link rel="stylesheet" href="site.css?v=20261207h">
+<style>
+.pk-ans{background:#fff;border:1px solid #eadfce;border-radius:18px;padding:22px 24px;margin:16px 0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:20px 32px;align-items:center}
+.pk-ans h2{font-size:27px;line-height:1.35;margin:0 0 10px;color:#2b2419;border:0;padding:0}
+.pk-ans h2 em{font-style:normal;color:#c8451a}
+.pk-ans p{font-size:15.5px;line-height:1.85;margin:0 0 8px;color:#3a342c}
+.pk-bar{display:grid;grid-template-columns:72px minmax(0,1fr) 112px;gap:10px;align-items:center;font-size:14px;padding:5px 0;color:#2b2419}
+.pk-bar small{color:#6f665a;font-size:12.5px;text-align:right;font-variant-numeric:tabular-nums}
+.pk-trk{position:relative;height:18px;background:#f7f1e7;border-radius:4px}
+.pk-trk i{position:absolute;top:0;bottom:0;border-radius:4px}
+.pk-trk u{position:absolute;top:-4px;bottom:-4px;width:2px;background:#2b2419}
+.pk-cap{font-size:12.5px;color:#6f665a;margin:0 0 6px}
+.pk-ctl{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;margin:8px 0 12px;font-size:14px;color:#3a342c}
+.pk-ctl input[type=range]{width:170px;vertical-align:middle;accent-color:#f0643a}
+.pk-sort{display:inline-flex;gap:6px;flex-wrap:wrap}
+.pk-sort button{font:inherit;font-size:13px;min-height:36px;padding:0 13px;border-radius:999px;border:1px solid #d8cdbb;background:#fff;color:#4a3b2a;cursor:pointer}
+.pk-sort button.on{background:#2b2419;border-color:#2b2419;color:#fff}
+.pk-two{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;align-items:start}
+#pkMap{height:470px;border-radius:16px;border:1px solid #eadfce;position:sticky;top:12px;z-index:0}
+.pk-card{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:4px 12px;background:#fff;border:1px solid #eadfce;border-radius:14px;padding:13px 15px;margin:0 0 10px}
+.pk-card.hit{border-color:#f0643a;box-shadow:0 0 0 1px #f0643a}
+.pk-num{width:28px;height:28px;border-radius:50%;background:#c8451a;color:#fff;font-weight:700;font-size:14px;display:grid;place-items:center}
+.pk-card h3{font-size:16px;margin:2px 0 0;color:#2b2419;border:0;padding:0}
+.pk-card .pr{font-size:17px;font-weight:700;color:#2b2419;text-align:right;white-space:nowrap}.pk-card .pr small{display:block;font-size:12px;font-weight:400;color:#6f665a}
+.pk-f{grid-column:2/4;font-size:13.5px;line-height:1.75;color:#3a342c}.pk-f b{color:#2b2419}
+.pk-tag{display:inline-block;font-size:12px;border-radius:6px;padding:1px 8px;margin-right:6px;background:#e4f3ee;color:#0f5f54}.pk-tag.w{background:#fdebd3;color:#7c3a06}
+.pk-f a{color:#b23c14;font-weight:700}
+.pk-more{font:inherit;width:100%;min-height:44px;border:1px dashed #d8cdbb;border-radius:12px;background:none;color:#8a4a22;cursor:pointer}
+.pk-calc{background:#fff;border:1px solid #eadfce;border-radius:16px;padding:18px 22px;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px 20px}
+.pk-calc label{font-size:13px;color:#6f665a}.pk-calc input{display:block;font:inherit;font-size:17px;width:100%;box-sizing:border-box;min-height:44px;margin-top:4px;padding:0 12px;border:1px solid #d8cdbb;border-radius:10px;color:#2b2419;background:#fffdf8}
+.pk-out{grid-column:1/-1;font-size:16px;line-height:1.85;border-top:1px solid #f0e9dc;padding-top:12px;color:#2b2419}.pk-out b{font-size:19px;color:#c8451a}.pk-out b.ok{color:#0f766e}
+.pk-note{font-size:14px;line-height:1.85;color:#4a4136;margin:18px 0 40px;padding-left:20px}.pk-note li{margin-bottom:4px}
+.pk-why{margin:12px 0 4px}.pk-why summary{cursor:pointer;font-size:14.5px;color:#8a4a22;font-weight:700;padding:10px 0;min-height:24px}.pk-why .pk-ans{margin-top:6px}
+.ind-step span.pk-st{all:unset!important}
+button.pk-go1{font:inherit;font-size:14.5px;font-weight:700;min-height:44px;width:100%;margin-top:10px;border-radius:10px;border:1.5px solid #c8451a;background:#fff;color:#b23c14;cursor:pointer}.pk-card.hit .pk-go1{background:#c8451a;color:#fff}
+.pk-f ul{list-style:none;margin:4px 0 0;padding:0}.pk-f li,.pk-gb li{padding-left:22px;position:relative}.pk-f li:before,.pk-gb li:before{content:"＋";position:absolute;left:0;color:#0f766e;font-weight:700}.pk-f li.b:before,.pk-gb .b li:before{content:"！";color:#b45309}
+.pk-pack{background:#fff;border:1px solid #eadfce;border-radius:20px;padding:24px 26px;scroll-margin-top:12px}#pkP{scroll-margin-top:10px}
+.pk-hd{display:flex;justify-content:space-between;gap:16px;align-items:flex-start}.pk-hd h2{font-size:25px;line-height:1.4;margin:0 0 4px;padding:0;border:0;color:#2b2419}.pk-hd p{margin:0;font-size:14.5px;color:#4a4136;line-height:1.8}.pk-hd a{color:#b23c14;font-weight:700}
+.pk-prt{font:inherit;font-size:14px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid #d8cdbb;background:#fffdf8;color:#2b2419;cursor:pointer;white-space:nowrap}
+.pk-gb{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0 4px}.pk-gb div{border-radius:14px;padding:13px 16px;background:#eaf6f1}.pk-gb .b{background:#fff4e5}.pk-gb b{font-size:14.5px;color:#0f5f54}.pk-gb .b b{color:#7c3a06}.pk-gb ul{list-style:none;margin:5px 0 0;padding:0;font-size:14.5px;line-height:1.8;color:#2b2419}
+.pk-lab{font-size:15px;font-weight:700;color:#0f5f54;margin:24px 0 10px;padding-bottom:7px;border-bottom:2px solid #0f766e}.pk-lab.go{color:#b23c14;border-color:#c8451a}
+.pk-q4{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px 36px}.pk-q4 h3{font-size:17.5px;margin:0 0 6px;padding:0;border:0;color:#2b2419}.pk-q4 p,.pk-q4 li{font-size:14.5px;line-height:1.85;color:#3a342c}.pk-q4 p{margin:0 0 6px}.pk-q4 ul{margin:4px 0 8px;padding-left:20px}
+.pk-q4 .pk-calc{border:0;padding:0;grid-template-columns:1fr 1fr;gap:10px 14px}.pk-q4 .pk-out{border:0;font-size:14.5px;padding-top:10px}.pk-q4 .pk-out b{font-size:18px}
+.pk-ri{width:100%;border-collapse:collapse;font-size:14px;margin:6px 0 8px}.pk-ri td{padding:6px 0;border-bottom:1px solid #f0e9dc;color:#2b2419}.pk-ri small{display:block;font-size:13px}.pk-ri a{color:#b23c14}.pk-ri td+td{text-align:right;color:#6f665a;white-space:nowrap;padding-left:10px}
+.pk-go{display:grid;gap:14px}.pk-go section{border:1px solid #f0d9c6;background:#fffaf4;border-radius:14px;padding:15px 18px}.pk-go h4{font-size:16px;margin:0 0 4px;color:#2b2419}.pk-go p{font-size:14px;line-height:1.8;margin:0 0 8px;color:#4a4136}
+.pk-sl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 14px}.pk-sl label{font-size:13.5px;color:#4a4136;line-height:1.5}.pk-sl input{display:block;box-sizing:border-box;width:100%;font:inherit;font-size:17px;min-height:46px;margin-top:4px;padding:0 12px;border:1.5px solid #d8cdbb;border-radius:10px;background:#fff;color:#2b2419}
+.pk-ck label{display:flex;gap:10px;align-items:flex-start;font-size:14.5px;line-height:1.7;padding:6px 0;color:#2b2419;cursor:pointer}.pk-ck input{width:20px;height:20px;margin:3px 0 0;flex:none;accent-color:#0f766e}
+.pk-res{margin-top:16px;border-radius:14px;padding:17px 20px;background:#f7f1e7;font-size:15.5px;line-height:1.85;color:#2b2419}.pk-res h4{font-size:20px;margin:0 0 4px}.pk-res.g{background:#dff1ea}.pk-res.m{background:#fdebd3}.pk-res.n{background:#fbdcd2}.pk-res p{margin:0 0 4px}
+.pk-prt:focus-visible,.pk-go1:focus-visible,.pk-why summary:focus-visible{outline:2px solid #c2410c;outline-offset:2px}
+@media(max-width:760px){.pk-q4,.pk-gb{grid-template-columns:minmax(0,1fr)}.pk-sl{grid-template-columns:1fr 1fr}.pk-pack{padding:18px 16px}.pk-hd{flex-direction:column}.pk-hd h2{font-size:21px}}
+@media print{body *{visibility:hidden}#pk3,#pk3 *{visibility:visible}#pk3{position:absolute;left:0;top:0;width:100%;border:0;padding:0}.pk-prt{display:none}.pk-go section,.pk-q4 section{break-inside:avoid}}
+.pk-sop,.pk-bar6{list-style:none;margin:0;padding:0}.pk-sop>li{position:relative;padding:22px 0 22px 50px;border-top:1px solid #eadfce}.pk-sop>li:first-child{border-top:0}
+.pk-sop .sh{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}.pk-sop .sh i{position:absolute;left:0;top:20px;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:16px;background:#0f766e;color:#fff}.pk-sop .u .sh i{background:#c8451a}.pk-sop .c .sh i{background:#2b2419}
+.pk-sop h3{font-size:19px;margin:0;padding:0;border:0;color:#2b2419}.pk-sop .sh em{font-style:normal;font-size:13px;font-weight:700;border-radius:6px;padding:2px 9px;background:#e4f3ee;color:#0f5f54}.pk-sop .u .sh em{background:#fde3d8;color:#a33412}.pk-sop .c .sh em{background:#efe8dc;color:#4a3b2a}
+.pk-sop p,.pk-sop li li{font-size:15px;line-height:1.85;color:#3a342c}.pk-sop p{margin:0 0 6px}.pk-sop ul{margin:4px 0 8px;padding-left:20px}
+.pk-sop .ch{background:#f7f1e7;border-radius:10px;padding:8px 14px;margin:9px 0 12px;font-size:14px;color:#4a4136}.pk-sop .ch b{color:#8a4a22;margin-right:10px}
+.pk-sop .pk-calc{border:0;padding:0;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px 14px;align-items:end}.pk-sop .pk-out{border:0;padding-top:10px;font-size:15.5px}
+.pk-bar6{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:18px 0 6px}.pk-bar6 a{display:block;text-decoration:none;border-radius:10px;padding:8px 10px;background:#fff4e5;color:#7c3a06;font-size:12.5px;line-height:1.5}.pk-bar6 a b{display:block;font-size:13.5px;color:#2b2419}.pk-bar6 a.ok{background:#e4f3ee;color:#0f5f54}
+@media(max-width:760px){.pk-sop>li{padding-left:0}.pk-sop .sh{padding-left:44px;min-height:36px}.pk-sop .sh i{top:21px}.pk-sop .pk-calc{grid-template-columns:1fr 1fr}.pk-bar6{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.pk-demo{background:#2b2419;color:#fff;text-align:center;font-size:13px;padding:7px 12px}
+.pk-pin{background:#c8451a;color:#fff;border:2px solid #fff;border-radius:50%;font-weight:700;font-size:13px;display:grid;place-items:center;box-shadow:0 1px 5px rgba(0,0,0,.35)}
+.pk-leg{font-size:12.5px;color:#6f665a;margin:8px 0 0}.pk-leg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin:0 5px 0 10px}
+.pk-tb{width:100%;min-width:0!important}.pk-tb td,.pk-tb th{font-size:14px}
+
+.pk-tb a{color:#b23c14;font-weight:700}.pk-tb td:not(:first-child){white-space:nowrap!important}
+.pk-grp{display:flex;flex-wrap:wrap;gap:4px 18px;margin:14px 0 2px;border-bottom:1px solid #eadfce}
+.pk-grp button{font:inherit;font-size:14.5px;background:none;border:0;border-bottom:3px solid transparent;padding:8px 2px;min-height:42px;color:#6f665a;cursor:pointer}.pk-grp button.on{color:#2b2419;font-weight:700;border-color:#f0643a}
+.pk-rank{margin-top:16px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.pk-rank button{font:inherit;text-align:left;background:#fff;border:1.5px solid #eadfce;border-radius:16px;padding:13px 16px;color:#3a342c;cursor:pointer}
+.pk-rank button.on{border-color:#f0643a;background:#fff3ec;box-shadow:0 0 0 1px #f0643a}.pk-rank small{font-size:12.5px;color:#6f665a}
+.pk-rank b{display:block;font-size:20px;color:#2b2419;margin:1px 0 3px}.pk-rank span{display:block;font-size:13.5px;line-height:1.65}
+button.pk-bar{font:inherit;font-size:14px;width:100%;background:none;border:0;border-radius:8px;text-align:left;cursor:pointer;padding:5px 6px}button.pk-bar:hover{background:#fbf3e8}button.pk-bar.on{background:#fff0e7;font-weight:700}
+.pk-sub{flex-basis:100%;margin-top:6px}
+.pk-warn{font-size:13.5px!important;background:#fff4e5;border-radius:8px;padding:7px 12px;color:#7c3a06!important}
+.pk-grp button:focus-visible,.pk-rank button:focus-visible,button.pk-bar:focus-visible{outline:2px solid #c2410c;outline-offset:1px}
+@media(max-width:760px){.pk-rank{gap:8px}.pk-rank button{padding:10px}.pk-rank b{font-size:17px}.pk-rank span{font-size:12.5px}.pk-grp{gap:2px 14px}}
+[hidden]{display:none!important}
+@media(max-width:760px){.pk-ans,.pk-two{grid-template-columns:minmax(0,1fr)}#pkMap{height:320px;position:static}.pk-ans h2{font-size:23px}.pk-ans{padding:18px}.pk-tabs button{padding:12px 14px}.pk-tabs b{font-size:16.5px}.pk-bar{grid-template-columns:64px minmax(0,1fr) 98px}.pk-tb td,.pk-tb th{font-size:12.5px;padding:8px 5px!important;}.pk-tb td:first-child,.pk-tb th{white-space:normal!important}}
+</style>
+</head>
+<body data-view="pick">
+<div id="nav-root"></div>
+<script src="../../js/navbar.js"></script>
+
+<div class="container">
+  <section class="lk-hero solo"><div class="lk-hero-txt"><div class="page-header">
+    <div class="eyebrow">新北市林口區・店面研究｜資料更新 2026 年 12 月</div>
+    <h1><span class="h1a">幫我挑店面</span><span class="h1c">：</span><span class="h1b">開店租哪裡</span></h1>
+    <div class="subtitle">照連鎖店開店的步驟走。能查的先幫你查完，剩下的你去現場做。</div>
+    <div class="pg-links"><a href="index.html">← 林口店面選址</a><a href="map.html">點地圖找位置</a><a href="industry.html">我要開某種店</a><a href="area.html">看某個商圈</a><a href="site.html">開店選址</a><span class="cur">幫我挑店面</span></div>
+  </div></div></section>
+
+  <div id="pA">
+    <div class="ind-step"><span>1</span>想開哪一種店</div>
+    <div class="st-find"><label for="pkQ" class="st-sr">找店的種類</label><input id="pkQ" type="search" autocomplete="off" placeholder="直接打字找，例如：火鍋、牙醫、自助洗衣"></div>
+    <div class="pk-grp" id="pkG" role="group" aria-label="分類"></div>
+    <div class="st-quick" id="pkT"></div>
+    <div class="pk-rank" id="pkK" role="group" aria-label="商圈名次"></div>
+    <details class="pk-why"><summary id="pkWhy"></summary><div class="pk-ans"><div id="pkAns"></div><div><p class="pk-cap" id="pkCap"></p><div id="pkGap"></div></div></div></details>
+
+    <div class="ind-step"><span>2</span><span class="pk-st" id="pkH2"></span></div>
+    <div class="pk-ctl">
+      <label>月租最多 <input type="range" id="pkR" min="30000" max="200000" step="5000" value="60000"> <b id="pkRv"></b></label>
+      <label><input type="checkbox" id="pkZ" checked> 只看<span id="pkZn"></span></label>
+      <label><input type="checkbox" id="pkE"> 只看空著的</label>
+      <span class="pk-sort" id="pkS"><button data-s="m" class="on">人多對手少</button><button data-s="r">月租低</button><button data-s="f">餐飲店多</button></span>
+    </div>
+    <p class="pk-cap">在租的店面是 2026 年 12 月 18 日從 591 抓的，12 月 20 日確認過還在。點進去找不到，就是租掉或下架了。</p>
+    <div class="pk-two"><div id="pkL"></div><div><div id="pkMap"></div><p class="pk-leg"><i style="background:#c8451a;margin-left:0"></i>在租的店面<i style="background:#1d4ed8"></i><span id="pkLg"></span></p></div></div>
+
+    <div class="ind-step" id="pkP"><span>3</span>照連鎖店的六個步驟，檢查這一間</div>
+    <div class="pk-pack" id="pk3">
+      <div class="pk-hd"><div id="kH"></div><button type="button" class="pk-prt" id="kP">印出來帶去</button></div>
+      <div class="pk-gb" id="kG"></div>
+      <ol class="pk-bar6" id="kB"></ol>
+      <ol class="pk-sop"><li class="a" id="sp1"><div class="sh"><i>1</i><h3>先想好賣什麼、賣給誰</h3><em>你選好了</em></div><p class="ch"><b>連鎖店怎麼做</b>替日本 7-11 和 Lawson 開過 2,000 家店的人說，要先想好賣什麼、賣給誰，再去看地點。</p><div id="k0"></div></li><li class="a" id="sp2"><div class="sh"><i>2</i><h3>看附近的人夠不夠</h3><em>幫你查好了</em></div><p class="ch"><b>連鎖店怎麼做</b>寶雅 2020 年說，大約每 4 萬人養得起一家寶雅。店越小，需要的人越少。</p><div id="k1"></div></li><li class="a" id="sp3"><div class="sh"><i>3</i><h3>看對手</h3><em>幫你查好了</em></div><p class="ch"><b>連鎖店怎麼做</b>記下附近有哪些同業、賣多少錢、有沒有人排隊。對手多，代表有人要買。一家都沒有，反而要小心。</p><div id="k2"></div></li><li class="u" id="sp4"><div class="sh"><i>4</i><h3>去門口數人</h3><em>換你做</em></div><p class="ch"><b>連鎖店怎麼做</b>日本的大型連鎖超商會數 17 個小時：數 30 分鐘，休息 30 分鐘，平日和假日都數。你先數 4 次就好。</p><div class="pk-go" id="kF"></div></li><li class="c" id="sp5"><div class="sh"><i>5</i><h3>算一天能賣多少，付不付得起房租</h3><em>自動算</em></div><p class="ch"><b>連鎖店怎麼做</b>經過的人 × 走進來的比例 × 每個人花多少。房租不看貴不貴，看占營業額幾成。</p><div class="pk-calc">
+          <label>月租（元）<input id="c1" type="number" inputmode="numeric" step="1000"></label>
+          <label>平均一<span id="cU"></span>（元）<input id="c2" type="number" inputmode="numeric"></label>
+          <label>房租占營業額（%）<input id="c3" type="number" inputmode="numeric" value="15"></label>
+          <label id="c4L">路過的人有幾 % 會買<input id="c4" type="number" inputmode="decimal" value="3" step="0.5"></label>
+          <label>一天開幾小時<input id="c5" type="number" inputmode="numeric"></label>
+          </div><div class="pk-out" id="cO" aria-live="polite"></div></li><li class="u" id="sp6"><div class="sh"><i>6</i><h3>簽約前問清楚</h3><em>換你做</em></div><p class="ch"><b>連鎖店怎麼做</b>租約至少簽 3 到 5 年。裝潢期間不收租，通常談 15 到 45 天。押金通常 2 到 3 個月。</p><div id="k4"></div><div class="pk-ck" id="kC"></div></li></ol>
+      <div class="pk-res" id="kR" aria-live="polite"></div>
+    </div>
+    <details class="pk-why"><summary>步驟和數字怎麼來的</summary><ul class="pk-note">
+      <li>六個步驟整理自<a href="https://nabi.104.com.tw/posts/nabi_post_fd82b816-193d-40e3-adb7-faba01014660" target="_blank" rel="noopener">台灣的連鎖加盟教材</a>、<a href="https://news.mynavi.jp/article/20260831-4867053/" target="_blank" rel="noopener">替日本 7-11 和 Lawson 展店的人寫的書</a>、<a href="https://www.businessweekly.com.tw/careers/blog/23410" target="_blank" rel="noopener">日本超商數 17 小時的做法</a>、<a href="https://ec.ltn.com.tw/article/paper/1366526" target="_blank" rel="noopener">寶雅的說法</a>和<a href="https://www.ithome.com.tw/news/136052" target="_blank" rel="noopener">全家的做法</a>。這是整理過的簡單版，不是某一家公司的內部文件。</li>
+      <li>先看哪一區：拿這一區每間在租的店面，算附近住幾人、有幾家同業，再看加上你以後一家分到幾人，取中間那一間。吃的喝的和日常小店看 300 公尺，大約走路 5 分鐘。會專程去的店看 1 公里。補習班、才藝教室和小兒科改看 0 到 19 歲的孩子。都是直線距離。在租的不到 5 間就不排名。</li>
+      <li>這個名次只用來決定先去看哪幾間。開不開，要看現場數到的人數。</li>
+      <li>路過的人有 1% 到 6% 會走進店裡，出自台灣一份連鎖加盟教材，這裡先填 3%。去同業門口數過，就會換成你數到的比例。</li>
+      <li>逛三井的客人沒有算進去。他們很可能在商場裡就買完了。上班族和路過的人沒有分區資料，也沒有算進去。</li>
+      <li>同業來自稅籍登記，名稱是登記的名字，可能跟招牌不同。商場裡的店可能沒算到。</li>
+      <li>591 的位置有些只標到路段，跟實際門口可能差一小段。</li>
+      <li>房租占 15% 和先填好的單價都是假設，請換成你自己的數字。</li>
+    </ul></details>
+  </div>
+
+</div>
+<footer class="footer">A project by <span>InvestMQuest</span></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script src="pick-data.js?v=20261220a"></script>
+<script>
+(function(){
+var D=window.PICK,$=function(i){return document.getElementById(i)},f=function(n){return Math.round(n).toLocaleString('en-US')};
+var AL={'舊街':'林口舊街','麗園':'麗園東勢','LK04':'選手村一帶','LK08':'工二','-':'其他地方'},zn=function(z){return AL[z]||z};
+D.types.forEach(function(x){if(x.par!=null)x.pts=D.types[x.par].pts});
+var R0=null,T=D.types[0],sort='m',more=false,best,map,pins=L.layerGroup(),riv=L.layerGroup();
+function dist(a,b,c,d){return Math.hypot((a-c)*110900,(b-d)*100800)}
+var sel=0,G=[],grp=D.types[0].g,A9=[25.06578,121.36144],MOP=[25.071726,121.364577];
+function near(){return T.rad==300?'走路 5 分鐘內':'1 公里內'}
+function ap(n){return f(n>=1000?Math.round(n/100)*100:Math.round(n/10)*10)}
+function cnt(r){return T.pts.filter(function(p){return dist(r.la,r.lo,p[0],p[1])<=T.rad}).length}
+function ppl(r){return T.kid?r.kd:T.rad==300?r.p:r.q}
+function LB(){return T.sub||T.k}
+function U(){return T.kid?'個孩子':'人'}
+function bar(o){return '<'+(o.i==null?'div':'button type="button" data-i="'+o.i+'"')+' class="pk-bar'+(o.on?' on':'')+'"><span>'+o.n+'</span><div class="pk-trk">'+o.h+'</div><small>'+o.t+'</small></'+(o.i==null?'div':'button')+'>'}
+function rank(){return D.zones.map(function(z){
+  var a=D.rent.filter(function(r){return zn(r.z)==z.name&&okRent(r)}).map(function(r){var n=cnt(r);return{p:ppl(r),n:n,s:ppl(r)/(n+1),u:r.r/r.s}}).sort(function(x,y){return x.s-y.s}),m=a[Math.floor(a.length/2)]||{p:0,n:0,s:0};
+  return{n:z.name,k:a.length,p:m.p,c:m.n,s:m.s,u:med(a.map(function(x){return x.u})),ok:a.length>=5}}).sort(function(a,b){return b.ok-a.ok||b.s-a.s})}
+function med(a){a=a.slice().sort(function(x,y){return x-y});return a.length?a[Math.floor(a.length/2)]:0}
+function okRent(r){return !(T.food&&r.b==2)&&!(T.oil&&r.b)&&!(T.ban&&r.bn.indexOf(T.ban)>=0)}
+function gap(){
+  G=rank();best=G[sel];var mx=Math.max.apply(0,G.map(function(x){return x.ok?x.s:1})),ok=G.filter(function(x){return x.ok}).length;
+  function rv(x){return x.c?'已經有 '+x.c+' 家':'還沒有同業'}
+  $('pkK').innerHTML=G.slice(0,3).map(function(x,i){return '<button type="button" data-i="'+i+'" class="'+(i==sel?'on':'')+'" aria-pressed="'+(i==sel)+'"><small>'+(x.ok?'第 '+(i+1)+' 名':'店面太少，不排名')+'</small><b>'+x.n+'</b><span>加上你，一家分到約 '+ap(x.s)+' '+U()+'</span><span>'+x.k+' 間在租，每坪約 '+f(x.u)+' 元</span></button>'}).join('');
+  $('pkCap').textContent='加上你這一家，每家'+LB()+'分到幾個'+(T.kid?' 0～19 歲的孩子':'住戶')+'（'+near()+'）。點一區就換成那一區。';
+  $('pkGap').innerHTML=G.map(function(x,i){return bar({i:i,on:i==sel,n:x.n,h:x.ok?'<i style="left:0;width:'+x.s/mx*100+'%;background:'+(i==sel?'#c8451a':'#f3b79c')+'"></i>':'',t:x.ok?'約 '+ap(x.s)+' '+(T.kid?'個':'人'):x.k?'只有 '+x.k+' 間在租':'沒有在租的'})}).join('');
+  [].forEach.call(document.querySelectorAll('#pkK button,#pkGap button'),function(b){b.onclick=function(){sel=+b.dataset.i;more=false;gap();list()}});
+  var h=sel==0?T.k+'，先看<em>'+best.n+'</em>':best.ok?'第 '+(sel+1)+' 名是<em>'+best.n+'</em>':'<em>'+best.n+'</em>，店面太少';
+  var s=best.k?'<p>在'+best.n+'租店，'+near()+(T.kid?'大約有 '+ap(best.p)+' 個 0～19 歲的孩子，':'大約住 '+ap(best.p)+' 人，')+rv(best)+(best.c?LB():'')+'。加上你，一家分到約 '+ap(best.s)+' '+U()+'。</p>':'<p>這一區現在沒有適合的店面在租。</p>';
+  if(sel>0&&best.ok){var d=1-best.s/G[0].s;s+='<p>'+(d<.08?'跟第 1 名'+G[0].n+'差不多。':'比第 1 名'+G[0].n+'少約 '+Math.round(d*100)+'%。')+(best.u<G[0].u*.97?'每坪月租便宜約 '+f(Math.round((G[0].u-best.u)/100)*100)+' 元。':best.u>G[0].u*1.03?'每坪月租也比較貴，約多 '+f(Math.round((best.u-G[0].u)/100)*100)+' 元。':'月租也差不多。')+'</p>'}
+  if(sel==0&&ok>1){var e=1-G[1].s/best.s;s+='<p>'+(e<.08?'第 2 名'+G[1].n+'幾乎一樣多，兩區都值得看。':'第 2 名'+G[1].n+'少約 '+Math.round(e*100)+'%。')+'</p>'}
+  if(best.ok&&!best.c)s+='<p class="pk-warn">附近沒有同業，可能是機會，也可能是客人不夠。先去現場數人。</p>';
+  if(!best.ok&&best.k)s+='<p class="pk-warn">這區現在只有 '+best.k+' 間在租，選擇太少，所以不排名。</p>';
+  if(T.sub)s+='<p class="pk-warn">店家登記只寫「'+T.sub+'」，分不出誰賣什麼。所以附近的'+T.sub+'都算對手，名次也跟「'+T.sub+'」一樣。'+(T.nm?'店名看得出是這一種的，全林口有 '+T.nm+' 家。':'')+'</p>';
+  if(T.n0>=10)s+='<p>林口 2024 年 11 月有 '+T.n0+' 家'+LB()+'，兩年裡關了 '+T.closed+' 家。</p>';
+  if(T.src)s+='<p>同業用'+T.src+'。</p>';
+  if(T.all<15)s+='<p class="pk-warn">全林口只有 '+T.all+' 家，家數太少，名次只能參考。</p>';
+  if(T.up>=25)s+='<p class="pk-warn">約 '+T.up+'% 登記在二樓以上，可能是網路賣家，這裡沒有算進同業。</p>';
+  $('pkAns').innerHTML='<h2>'+h+'</h2>'+s;$('pkZn').textContent=best.n;$('pkWhy').textContent=(sel==0?'為什麼先看':'怎麼看')+best.n+'？看六個商圈的比較';
+}
+function day(r){return r/(+$('c3').value/100)/30}
+function cups(r){return +$('c2').value>0?day(r)/+$('c2').value:0}
+function none(){return '<p class="st-intro">現在沒有適合的店面在租。換一區，或取消「只看空著的」。</p>'}
+function list(){
+  var mr=+$('pkR').value;$('pkRv').textContent=f(mr)+' 元';
+  function pass(r){return okRent(r)&&(!$('pkE').checked||r.st=='空')&&(!$('pkZ').checked||zn(r.z)==best.n)}
+  var a=D.rent.filter(function(r){return r.r<=mr&&pass(r)}),over=0;
+  if(!a.length){a=D.rent.filter(pass).sort(function(x,y){return x.r-y.r}).slice(0,5);over=a.length}
+  a.forEach(function(r){r.n=cnt(r)});
+  var k={m:function(r){return -ppl(r)/(r.n+1)},r:function(r){return r.r},f:function(r){return -r.f}}[sort];
+  a.sort(function(x,y){return k(x)-k(y)});
+  var rd={},first=a.filter(function(r){var k=road(r.a);if(rd[k])return false;rd[k]=1;return true}).slice(0,3);
+  a=first.concat(a.filter(function(r){return first.indexOf(r)<0}));
+  var s=a.slice(0,more?20:first.length);
+  $('pkH2').textContent=s.length?(over?'先看最便宜的這 ':'先去看這 ')+first.length+' 間':'現在沒有適合的';
+  $('pkL').innerHTML=(over?'<p class="pk-warn" style="margin:0 0 10px">'+f(mr)+' 元以內沒有適合的。</p>':'')+(s.length?s.map(function(r,i){var q=pros(r);return '<article class="pk-card" data-i="'+i+'"><div class="pk-num">'+(i+1)+'</div><h3>'+r.a+'</h3><div class="pr">'+f(r.r)+' 元<small>'+r.s+' 坪</small></div><div class="pk-f">'+(r.st=='空'?'<span class="pk-tag">空著</span>':r.st=='用'?'<span class="pk-tag w">還有人在用</span>':'')+'<ul>'+q.g.slice(0,2).map(function(x){return '<li>'+x+'</li>'}).join('')+q.b.slice(0,1).map(function(x){return '<li class="b">'+x+'</li>'}).join('')+'</ul><button type="button" class="pk-go1">照六步檢查這間</button></div></article>'}).join(''):none())+(a.length>first.length?'<button class="pk-more" id="pkM">'+(more?'收起來':'再看其他 '+(a.length-first.length)+' 間')+'</button>':'');
+  if($('pkM'))$('pkM').onclick=function(){more=!more;list()};
+  [].forEach.call(document.querySelectorAll('#pkL .pk-card'),function(c,i){c.querySelector('.pk-go1').onclick=function(){pack(s[i]);mark(s);$('pkP').scrollIntoView({behavior:'smooth'})}});
+  pins.clearLayers();riv.clearLayers();
+  T.pts.forEach(function(p){L.circleMarker([p[0],p[1]],{radius:5,weight:1,color:'#fff',fillColor:'#1d4ed8',fillOpacity:.85}).bindTooltip(p[2]||LB()).addTo(riv)});
+  s.slice().reverse().forEach(function(r,j){var i=s.length-1-j;L.marker([r.la,r.lo],{zIndexOffset:1000-i,icon:L.divIcon({className:'',html:'<div class="pk-pin" style="width:26px;height:26px">'+(i+1)+'</div>',iconSize:[26,26]})}).on('click',function(){pack(s[i]);mark(s);document.querySelector('.pk-card[data-i="'+i+'"]').scrollIntoView({block:'nearest'})}).addTo(pins)});
+  $('pkLg').textContent=LB();
+  if(s.length){map.fitBounds(L.latLngBounds(s.map(function(r){return[r.la,r.lo]})).pad(.35),{maxZoom:16})}
+  $('pkP').hidden=$('pk3').hidden=!s.length;
+  if(s.length){if(s.indexOf(R0)<0||RT!=T)pack(s[0]);mark(s)}
+}
+var RT=null;
+function road(a){return a.replace(/\d.*$/,'')}
+function mark(s){[].forEach.call(document.querySelectorAll('#pkL .pk-card'),function(c,i){var on=s[i]==R0;c.classList.toggle('hit',on);c.querySelector('.pk-go1').textContent=on?'下面正在看這間':'照六步檢查這間'})}
+function rivs(r){return T.pts.map(function(p){return{d:dist(r.la,r.lo,p[0],p[1]),n:p[2],y:p[3],a:p[4],u:'https://www.google.com/maps/search/?api=1&query='+p[0]+','+p[1]}}).sort(function(a,b){return a.d-b.d})}
+function m10(d){return d<10?'旁邊':'約 '+f(Math.round(d/10)*10)+' 公尺'}
+function umed(r){return med(D.rent.filter(function(x){return x.z==r.z}).map(function(x){return x.r/x.s}))}
+var WALK=function(){return T.rad==300};
+// 現場數人的時段
+function slots(){var k=T.k,g=T.g;
+  if(/早餐/.test(k))return['平日早上 7 點','平日早上 8 點','平日早上 10 點','週六早上 9 點'];
+  if(g=='吃的喝的'&&/手搖|咖啡|冰店/.test(k))return['平日中午 12 點','平日下午 2 點半','平日下午 5 點','週六下午 3 點'];
+  if(g=='吃的喝的')return['平日中午 12 點','平日下午 3 點','平日晚上 6 點','週六晚上 6 點'];
+  if(g=='教學、安親')return['平日下午 4 點','平日晚上 6 點','平日晚上 8 點','週六早上 10 點'];
+  if(g=='看診')return['平日早上 10 點','平日下午 4 點','平日晚上 7 點','週六早上 10 點'];
+  return['平日中午 12 點','平日下午 3 點','平日晚上 7 點','週六下午 3 點']}
+function pros(r){var g=[],b=[],v=rivs(r),n=v.filter(function(x){return x.d<=T.rad}).length,s=ppl(r)/(n+1),u=r.r/r.s,mu=umed(r),w=near();
+  g.push(w+(T.kid?'有 '+ap(ppl(r))+' 個孩子':'住 '+ap(ppl(r))+' 人')+(n?'，有 '+n+' 家'+LB():''));
+  if(u<mu*.9)g.push('每坪 '+f(u)+' 元，比這一區便宜約 '+Math.round((1-u/mu)*100)+'%');
+  if(r.mr[0]&&r.mr[0][0]<=500)g.push('離'+r.mr[0][1]+m10(r.mr[0][0]));
+  if(r.sc[0]&&r.sc[0][0]<=300)g.push('離'+r.sc[0][1]+m10(r.sc[0][0])+'，有 '+f(r.sc[0][2])+' 個學生');
+  if(r.dl>=60)g.push('掛了 '+r.dl+' 天還沒租掉，可以試著談價');
+  if(T.food&&r.b)b.push('房東不要油煙，只能做輕食');
+  if(r.rg==0)b.push('不能登記營業，多半不能開店');
+  if(u>mu*1.15)b.push('每坪 '+f(u)+' 元，比這一區貴約 '+Math.round((u/mu-1)*100)+'%');
+  if(!n)b.push(w+'沒查到'+LB()+'，可能是機會，也可能是客人不夠');
+  if(n&&v[0].d<=60)b.push('最近的同業只離'+m10(v[0].d));
+  if(T.sub)b.push('分不出誰也賣'+T.k+'，附近的'+T.sub+'都先當對手');
+  if(T.all<15)b.push('全林口只有 '+T.all+' 家，比較的資料太少');
+  if(r.st=='用')b.push('現在還有人在用，要問什麼時候搬');
+  if(r.dl>=60)b.push('掛這麼久，要問清楚為什麼租不掉');
+  if(!b.length)b.push('門口有多少人經過，還不知道');
+  return{g:g,b:b}}
+function K(){return 'lkpick:'+T.k+':'+R0.id}
+function load(){try{return JSON.parse(localStorage.getItem(K()))||{}}catch(e){return{}}}
+function save(o){try{localStorage.setItem(K(),JSON.stringify(o))}catch(e){}}
+function pack(r){R0=r;RT=T;$('c1').value=r.r;
+  var v=rivs(r),inr=v.filter(function(x){return x.d<=T.rad}),q=pros(r),o=load(),cp=v[0];
+  $('kH').innerHTML='<h2>'+r.a+'，開'+T.k+'</h2><p>月租 '+f(r.r)+' 元，'+r.s+' 坪。<a href="https://business.591.com.tw/rent/'+r.id+'" target="_blank" rel="noopener">看 591 照片和電話 ↗</a></p>';
+  $('kG').innerHTML='<div><b>看起來不錯</b><ul>'+q.g.map(function(x){return '<li>'+x+'</li>'}).join('')+'</ul></div><div class="b"><b>要小心</b><ul>'+q.b.map(function(x){return '<li>'+x+'</li>'}).join('')+'</ul></div>';
+  var A=D.age,nm=['0～19 歲','20～39 歲','40～59 歲','60 歲以上'],df=r.ag.map(function(x,i){return x-A[i]}),mx=df.indexOf(Math.max.apply(0,df)),h='<p>走路 5 分鐘內住 '+f(r.p)+' 人，1 公里內住 '+f(r.q)+' 人。</p><ul>';
+  h+='<li>'+(df[mx]>=3?nm[mx]+'的人特別多，占 '+r.ag[mx]+'%，全林口是 '+A[mx]+'%。':'年齡跟全林口差不多，40～59 歲最多。'.replace('40～59 歲',nm[r.ag.indexOf(Math.max.apply(0,r.ag))]))+'</li>';
+  if(Math.abs(r.g5)>=100)h+='<li>500 公尺內的住戶，2019 到 2025 年'+(r.g5>0?'多':'少')+'了 '+f(Math.abs(r.g5))+' 人。</li>';
+  if(r.pi[1])h+='<li>500 公尺內還有 '+r.pi[0]+' 個蓋好會搬進來的建案，約 '+f(r.pi[1])+' 戶。</li>';
+  var mg=[];r.mr.forEach(function(x){mg.push(x[1]+m10(x[0])+'，一天約 '+f(Math.round(x[2]/100)*100)+' 人次')});r.sc.forEach(function(x){mg.push(x[1]+m10(x[0])+'，'+f(x[2])+' 個學生')});
+  mg.forEach(function(x){h+='<li>'+x+'。</li>'});
+  h+='<li>'+(r.bu[0]?'200 公尺內有 '+r.bu[0]+' 個公車站名，最近的是「'+r.bu[2]+'」。':'200 公尺內沒有公車站。')+'</li>';
+  h+='<li>'+(r.cv?'150 公尺內有 '+r.cv+' 家便利商店'+(r.sm?'，300 公尺內有 '+r.sm+' 家超市':'')+'。超商開店前會先來數人，所以這是好兆頭。':r.sm?'300 公尺內有 '+r.sm+' 家超市，平常就有人來買東西。':'150 公尺內沒查到便利商店，路過的人可能不多。')+'</li></ul>';
+  $('k1').innerHTML=h;var tp=r.ag.indexOf(Math.max.apply(0,r.ag));
+  $('k0').innerHTML='<p>你選的是'+T.k+'。這附近最多的是 '+nm[tp]+'的人，占 '+r.ag[tp]+'%。想一下，你的客人是不是他們？</p>';
+  // 會跟誰搶
+  var nw=inr.filter(function(x){return x.y>=2024}).length;
+  $('k2').innerHTML='<p>'+near()+(inr.length?'有 '+inr.length+' 家'+LB()+(nw?'，其中 '+nw+' 家是 2024 年以後開的':'')+'。':'沒查到'+LB()+'。')+(inr.length?'最近的是：':cp?'比較遠的有：':'')+'</p><table class="pk-ri"><tbody>'+v.slice(0,5).map(function(x){return '<tr><td>'+(x.n||LB())+'<small><a href="'+x.u+'" target="_blank" rel="noopener">'+(x.a||'看地圖')+' ↗</a></small></td><td>'+m10(x.d)+(x.y?'，'+x.y+' 年登記':'')+'</td></tr>'}).join('')+'</tbody></table>'+(T.sub?'<p>店家登記只寫「'+T.sub+'」，看不出誰賣'+T.k+'。去現場時看招牌，把真的對手圈出來。</p>':'')+(T.sv&&T.sv[1]-T.sv[0]<=5?'<p>林口以前開的'+LB()+'，3 年後還在的約 '+Math.round((T.sv[0]+T.sv[1])/2)+'%。算了 '+T.sv[2]+' 家。</p>':T.n0>=10?'<p>林口 2024 年 11 月有 '+T.n0+' 家'+LB()+'，兩年裡關了 '+T.closed+' 家。</p>':'');
+  // 租約
+  var L4=[];
+  if(T.oil)L4.push(r.b==1?'房東寫明不要油煙，輕食可以。':'591 沒寫能不能有油煙，要問。');
+  L4.push(r.rg==1?'可以登記營業。':r.rg==0?'591 寫不能登記營業。開店要先辦登記，這點先問。':'能不能登記營業，591 寫不確定，要問。');
+  if(r.bn)L4.push('房東不租給：'+r.bn.replace(/·/g,'、')+'。');
+  L4.push(r.mf?'管理費每月 '+f(r.mf)+' 元，要加進房租一起算。':'591 沒寫管理費，要問。');
+  L4.push('已經掛了 '+r.dl+' 天'+(r.dl>=60?'，可以試著談價。':'。'));
+  L4.push('這一區每坪月租的中間價是 '+f(umed(r))+' 元，這間是 '+f(r.r/r.s)+' 元。');
+  L4.push(r.pk[0]?'250 公尺內有 '+r.pk[0]+' 個登記的停車場，共 '+f(r.pk[1])+' 個汽車位。':'250 公尺內沒查到停車場。');
+  $('k4').innerHTML='<p>先查到的：</p><ul>'+L4.map(function(x){return '<li>'+x+'</li>'}).join('')+'</ul>';
+  $('c4L').hidden=!WALK();
+  // 現場
+  var sl=slots(),cn=cp?(cp.n||LB()):'',ck=[];
+  if(T.oil)ck.push(r.b==1?'問房東：'+T.k+'算不算輕食，能不能做':'問房東：能不能裝排油煙管，管子從哪裡出去');else ck.push('問房東：這裡能不能開'+T.k);
+  ck.push('問房東：'+(r.st=='用'?'現在的店什麼時候搬、為什麼不租了':'上一家是什麼店、為什麼走'));
+  ck.push('問房東：水電夠不夠，租約能不能簽 3 年以上，裝潢期間收不收租');
+  ck.push('站在對面看：招牌看不看得到，有沒有被樹或車擋住');
+  ck.push('看門口：機車停不停得下來，'+(T.food?'外送員好不好停':'客人好不好進來'));
+  var inp=function(id,l,ph){return '<label>'+l+'<input type="number" inputmode="numeric" min="0" data-k="'+id+'" value="'+(o[id]!=null?o[id]:'')+'" placeholder="'+(ph||'幾人')+'"></label>'};
+  $('kF').innerHTML='<section><h4>1. '+(WALK()?'站在這間門口，數經過的人':'站在最近的同業門口，數走進去的客人')+'</h4><p>'+(WALK()?'每次數 30 分鐘，兩個方向都算。下雨天不要數。':'客人會專程來，所以門口路過多少人比較不重要。'+(cn?'最近的是「'+cn+'」，'+(cp.a?'在'+cp.a+'，':'')+m10(cp.d)+'。':'')+'每次數 30 分鐘。')+'</p><div class="pk-sl">'+sl.map(function(x,i){return inp('s'+i,x)}).join('')+'</div></section>'+
+   (WALK()&&cp?'<section><h4>2. 去最近的同業門口，再數一次</h4><p>「'+cn+'」，'+(cp.a?'在'+cp.a+'，':'')+m10(cp.d)+'。這是登記的名字，招牌可能不一樣。'+(T.sub?'如果它不是賣'+T.k+'，換一家真的對手。':'')+'數 30 分鐘，就知道路過的人有幾成會買。順便記下賣多少錢、有沒有人排隊。</p><div class="pk-sl">'+inp('cp','經過幾人')+inp('ci','走進去幾人')+'</div></section>':'')+
+   '';$('kC').innerHTML='<p>要你去問、去看的。沒問題就打勾：</p>'+ck.map(function(x,i){return '<label><input type="checkbox" data-k="q'+i+'"'+(o['q'+i]?' checked':'')+'><span>'+x+'</span></label>'}).join('');
+  $('c5').value=o.h||(/早餐/.test(T.k)?7:10);
+  [].forEach.call($('pk3').querySelectorAll('[data-k]'),function(e){e.oninput=e.onchange=function(){var o=load();if(e.type=='checkbox')o[e.dataset.k]=e.checked?1:0;else if(e.value==='')delete o[e.dataset.k];else o[e.dataset.k]=+e.value;save(o);OO=o;calc()}});
+  OO=o;calc()}
+var OO={};
+function bar6(n,c,left){var q=$('kC').querySelectorAll('input').length,S=[['賣什麼','你選好了',1],['附近的人','查好了',1],['對手','查好了',1],['數人',n?'數了 '+n+' 次，共 4 次':'換你做',n>=4],['算錢',!c?'等你填單價':n?'算好了':'等你數人',c&&n],['簽約前',left?'還有 '+left+' 件要問':'都問過了',!left]];
+  $('kB').innerHTML=S.map(function(x,i){return '<li><a href="#sp'+(i+1)+'" class="'+(x[2]?'ok':'')+'"><b>'+(i+1)+' '+x[0]+'</b>'+(x[2]?'✓ ':'')+x[1]+'</a></li>'}).join('')}
+function calc(){if(!R0)return;var r=+$('c1').value,pr=+$('c2').value,sh=+$('c3').value,d=day(r),c=cups(r),o=OO,W=WALK(),cr=+$('c4').value,own=W&&o.cp>0&&o.ci>=0&&o.ci<=o.cp;
+  if(own)cr=o.ci/o.cp*100;$('c4L').hidden=!W||own;
+  var ok=r>0&&sh>0&&isFinite(d);
+  $('cO').innerHTML=!ok?'先填月租和房租比例。':'一天要做約 <b>'+f(Math.round(d/100)*100)+'</b> 元'+(c?'，也就是 <b>'+f(Math.ceil(c))+'</b> '+T.unit:'')+'。'+(c&&W&&cr>0?'<br>'+(own?'照你在同業門口數到的 '+cr.toFixed(1)+'%':'如果每 100 個路過的人有 '+cr+' 個會買')+'，門口一天要有約 <b>'+ap(c/cr*100)+'</b> 人經過。':'')+(c?'':'<br>填上'+$('cU').parentNode.firstChild.textContent+$('cU').textContent+'，才能算要幾個客人。');
+  // 回來填數字
+  var a=[0,1,2,3].map(function(i){return o['s'+i]}).filter(function(x){return x!=null}),h=+$('c5').value||10,E=$('kR'),left=$('kC').querySelectorAll('input:not(:checked)').length;E.className='pk-res';bar6(a.length,c>0,left);
+  if(!a.length){E.innerHTML='<h4>回來把數字填進去</h4><p>填好就會告訴你：客人夠不夠，房租最多可以付多少。填的數字只存在你這台手機或電腦裡。</p>';return}
+  if(!c){E.innerHTML='<h4>還差一個數字</h4><p>先在第 5 步填平均一'+$('cU').textContent+'。</p>';return}
+  var avg=a.reduce(function(x,y){return x+y},0)/a.length*2*h,cu=W?avg*cr/100:avg,q=Math.round(cu/c*100),mxr=cu*pr*30*sh/100,k=q>=120?'g':q>=80?'m':'n';E.className='pk-res '+k;
+  E.innerHTML='<h4>'+(k=='g'?'客人夠，可以往下談':k=='m'?'差不多剛好，房租要再談低一點':'客人不夠，這個房租太貴')+'</h4><p>'+(W?'一天大約有 '+ap(avg)+' 人經過，會買的約 '+f(cu)+' '+T.unit+'。':'同業一天大約有 '+f(cu)+' 人走進去。你的生意如果跟它一樣好，也是這個數字。')+'你需要 '+f(Math.ceil(c))+' '+T.unit+'。</p><p>照這個人數，房租最多付 <b>'+f(Math.round(mxr/1000)*1000)+'</b> 元。</p>'+(a.length<4?'<p>才數了 '+a.length+' 次，數滿 4 次會比較準。</p>':'')+(left?'<p>還有 '+left+' 件事沒問清楚，先不要簽約。</p>':k=='n'?'':'<p>要問的都問過了。</p>')+(W&&!own?'<p>這裡先當作每 100 人有 '+cr+' 個會買。去同業門口數過會更準。</p>':'')+'<p>這是粗估，4 個時段的平均不等於一整天。</p>'}
+$('kP').onclick=function(){window.print()};
+function pick(x){T=x;sel=0;more=false;grp=T.g;$('c2').value=T.price||'';$('cU').textContent=T.unit+(/^(位|組)/.test(T.unit)?'花多少':'賣多少');chips();gap();list()}
+var GS=D.types.map(function(x){return x.g}).filter(function(g,i,a){return a.indexOf(g)==i});
+function chips(){var q=$('pkQ').value.trim().toLowerCase();
+  $('pkG').innerHTML='';GS.forEach(function(g){var b=document.createElement('button');b.type='button';b.textContent=g;b.className=!q&&g==grp?'on':'';b.onclick=function(){$('pkQ').value='';grp=g;chips()};$('pkG').appendChild(b)});
+  var a=D.types.filter(function(x){return q?x.k.toLowerCase().indexOf(q)>=0||x.syn.some(function(s){s=s.toLowerCase();return s.indexOf(q)>=0||(s.length>1&&q.indexOf(s)>=0)}):x.g==grp}).sort(function(x,y){return !!x.sub-!!y.sub||y.all-x.all});
+  $('pkT').innerHTML=a.length?'':'<span class="st-ql">找不到，換個說法試試。</span>';
+  var lab=0;a.forEach(function(x){if(x.sub&&!lab){lab=1;var s=document.createElement('span');s.className='st-ql pk-sub';s.textContent='再細分：';$('pkT').appendChild(s)}var b=document.createElement('button');b.type='button';b.textContent=x.k;b.className=x==T?'on':'';b.onclick=function(){$('pkQ').value='';pick(x)};$('pkT').appendChild(b)})}
+$('pkQ').oninput=chips;
+map=L.map('pkMap',{scrollWheelZoom:false}).setView([25.076,121.371],15);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,referrerPolicy:'strict-origin',attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 貢獻者'}).addTo(map);
+L.geoJSON(D.geo,{style:{color:'#8a6440',weight:1.5,fillOpacity:.03},interactive:false}).addTo(map);riv.addTo(map);pins.addTo(map);
+$('pkR').oninput=$('pkZ').onchange=$('pkE').onchange=list;
+[].forEach.call($('pkS').children,function(b){b.onclick=function(){sort=b.dataset.s;[].forEach.call($('pkS').children,function(x){x.classList.toggle('on',x==b)});list()}});
+$('c1').oninput=$('c2').oninput=$('c3').oninput=$('c4').oninput=$('c5').oninput=calc;
+pick(D.types.filter(function(x){return x.k=='手搖飲店'})[0]);
+})();
+</script>
+</body></html>
