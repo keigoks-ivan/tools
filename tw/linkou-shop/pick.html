@@ -150,6 +150,7 @@ button.pk-bar{font:inherit;font-size:14px;width:100%;background:none;border:0;bo
       <li>一張桌球桌用 15 坪算，走道、廁所和家長等候的地方都含在裡面。<a href="https://www.tabletennisengland.co.uk/content/uploads/2022/05/05-Playing-Grades-and-Space-Requirements.pdf" target="_blank" rel="noopener">英格蘭桌球協會</a>說，光是打球的範圍，一張桌最少要 8 × 4 公尺，走道另外算，天花板至少 3 公尺。俱樂部比賽建議 10 × 5 公尺，約 15 坪。<a href="https://www.facebook.com/p/%E6%B0%B8%E4%BF%A1%E4%B9%92%E4%B9%93-%E5%B0%88%E6%A5%AD%E6%A1%8C%E7%90%83%E9%A4%A8-100075934913284/" target="_blank" rel="noopener">板橋的永信乒乓</a>約 200 坪放 14 張，一張約 14 坪。店面太窄或有柱子，會放得更少。</li>
       <li>白天教大人、晚上教小孩。教課先用這個價錢：一對一一小時 1,000 元；兒童團體一人 400 元，一桌最多 4 個孩子，一個教練顧一桌。一對一的價錢落在<a href="https://backspin.tw/hello-world-1-3/" target="_blank" rel="noopener">新北和桃園的行情 800 到 1,200 元</a>裡。教練一小時拿 500 元。教練如果也是股東，要等付完房租和其他開銷，有剩才分紅。這裡還沒扣稅、裝潢和球桌的錢。</li>
       <li>桌球館的房租先假設占「付完教練後留下的錢」30%。不設櫃台，報名、收費和點名用系統做，所以沒有櫃台的薪水。水電、保險和系統的錢還沒扣。</li>
+      <li>房東不租給哪些行業，照 591 上的「禁用行業」。大約一半的店面沒有寫，要自己問。</li>
       <li>591 的位置有些只標到路段，跟實際門口可能差一小段。</li>
       <li>房租占 15% 和先填好的單價都是假設，請換成你自己的數字。</li>
     </ul></details>
@@ -158,7 +159,7 @@ button.pk-bar{font:inherit;font-size:14px;width:100%;background:none;border:0;bo
 </div>
 <footer class="footer">A project by <span>InvestMQuest</span></footer>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
-<script src="pick-data.js?v=20261220e"></script>
+<script src="pick-data.js?v=20261220f"></script>
 <script>
 (function(){
 var D=window.PICK,$=function(i){return document.getElementById(i)},f=function(n){return Math.round(n).toLocaleString('en-US')};
@@ -180,7 +181,11 @@ function rank(){return D.zones.map(function(z){
 function med(a){a=a.slice().sort(function(x,y){return x-y});return a.length?a[Math.floor(a.length/2)]:0}
 function RS(){return T.min?D.rent.concat(D.up):D.rent}
 function tabs(r){return Math.floor(r.s/T.tbl)}
-function okRent(r){return !(T.min&&r.s<T.min)&&!(T.food&&r.b==2)&&!(T.oil&&r.b)&&!(T.ban&&r.bn.indexOf(T.ban)>=0)}
+function no(r){return !!(T.food&&r.b==2||T.oil&&r.b||T.ban&&T.ban.split('|').some(function(w){return r.bn.indexOf(w)>=0}))}
+function okRent(r){return !(T.min&&r.s<T.min)&&!no(r)}
+// 房東怎麼說：a 要問、u 沒寫、o 沒有禁止
+function lord(r){var w=T.ask&&r.bn.split('·').filter(function(x){return x.indexOf(T.ask)>=0})[0];
+  return w?{k:'a',s:'房東不租'+w.replace('（輕食可）','')+'，要先問',t:'房東不租'+w.replace('（輕食可）','')+'，先問'+T.k+'算不算'}:T.food&&r.b?{k:'a',s:'房東只收輕食',t:''}:r.bk?{k:'o',s:'房東沒禁止這一行'}:{k:'u',s:'沒寫禁止哪些行業，要問'}}
 function gap(){
   G=rank();best=G[sel];var mx=Math.max.apply(0,G.map(function(x){return x.ok?x.s:1})),ok=G.filter(function(x){return x.ok}).length;
   function rv(x){return x.c?'已經有 '+x.c+' 家':'還沒有同業'}
@@ -215,9 +220,10 @@ function list(){
   a.sort(function(x,y){return k(x)-k(y)});
   var rd={},first=a.filter(function(r){var k=road(r.a);if(rd[k])return false;rd[k]=1;return true}).slice(0,3);
   a=first.concat(a.filter(function(r){return first.indexOf(r)<0}));
+  var nx=RS().filter(function(r){return no(r)&&!(T.min&&r.s<T.min)&&(over||r.r<=mr)&&(!$('pkE').checked||r.st=='空')&&(!$('pkZ').checked||zn(r.z)==best.n)}).length;
   var s=a.slice(0,more?20:first.length);
   $('pkH2').textContent=s.length?(over?'先看最便宜的這 ':'先去看這 ')+first.length+' 間':'現在沒有適合的';
-  $('pkL').innerHTML=(T.tbl?'<p class="pk-cap">只列 '+T.min+' 坪以上的，大約放得下 '+Math.floor(T.min/T.tbl)+' 張桌。只教課不租桌，2 張桌晚上最多開 8 班。林口能打桌球的 '+T.all+' 個地方，有 4 個在地下室或二樓。這裡幾乎都是一樓，所以也去 591 搜「地下室」和「二樓」。</p>':'')+(over?'<p class="pk-warn" style="margin:0 0 10px">'+f(mr)+' 元以內沒有適合的。</p>':'')+(s.length?s.map(function(r,i){var q=pros(r);return '<article class="pk-card" data-i="'+i+'"><div class="pk-num">'+(i+1)+'</div><h3>'+r.a+'</h3><div class="pr">'+f(r.r)+' 元<small>'+r.s+' 坪'+(r.fl?'，'+r.fl:'')+'</small></div><div class="pk-f">'+(r.st=='空'?'<span class="pk-tag">空著</span>':r.st=='用'?'<span class="pk-tag w">還有人在用</span>':'')+'<ul>'+q.g.slice(0,2).map(function(x){return '<li>'+x+'</li>'}).join('')+q.b.slice(0,1).map(function(x){return '<li class="b">'+x+'</li>'}).join('')+'</ul><button type="button" class="pk-go1">照六步檢查這間</button></div></article>'}).join(''):none())+(a.length>first.length?'<button class="pk-more" id="pkM">'+(more?'收起來':'再看其他 '+(a.length-first.length)+' 間')+'</button>':'');
+  $('pkL').innerHTML=(nx?'<p class="pk-cap">另外有 '+nx+' 間，房東寫明不租給這一行，已經拿掉。</p>':'')+(T.tbl?'<p class="pk-cap">只列 '+T.min+' 坪以上的，大約放得下 '+Math.floor(T.min/T.tbl)+' 張桌。只教課不租桌，2 張桌晚上最多開 8 班。林口能打桌球的 '+T.all+' 個地方，有 4 個在地下室或二樓。這裡幾乎都是一樓，所以也去 591 搜「地下室」和「二樓」。</p>':'')+(over?'<p class="pk-warn" style="margin:0 0 10px">'+f(mr)+' 元以內沒有適合的。</p>':'')+(s.length?s.map(function(r,i){var q=pros(r);return '<article class="pk-card" data-i="'+i+'"><div class="pk-num">'+(i+1)+'</div><h3>'+r.a+'</h3><div class="pr">'+f(r.r)+' 元<small>'+r.s+' 坪'+(r.fl?'，'+r.fl:'')+'</small></div><div class="pk-f">'+(r.st=='空'?'<span class="pk-tag">空著</span>':r.st=='用'?'<span class="pk-tag w">還有人在用</span>':'')+(function(l){return '<span class="pk-tag'+(l.k=='o'?'':' w')+'">'+l.s+'</span>'})(lord(r))+(r.rg==0?'<span class="pk-tag w">不能登記營業</span>':'')+'<ul>'+q.g.slice(0,2).map(function(x){return '<li>'+x+'</li>'}).join('')+q.b.slice(0,1).map(function(x){return '<li class="b">'+x+'</li>'}).join('')+'</ul><button type="button" class="pk-go1">照六步檢查這間</button></div></article>'}).join(''):none())+(a.length>first.length?'<button class="pk-more" id="pkM">'+(more?'收起來':'再看其他 '+(a.length-first.length)+' 間')+'</button>':'');
   if($('pkM'))$('pkM').onclick=function(){more=!more;list()};
   [].forEach.call(document.querySelectorAll('#pkL .pk-card'),function(c,i){c.querySelector('.pk-go1').onclick=function(){pack(s[i]);mark(s);$('pkP').scrollIntoView({behavior:'smooth'})}});
   pins.clearLayers();riv.clearLayers();
@@ -256,6 +262,8 @@ function pros(r){var g=[],b=[],v=rivs(r),n=v.filter(function(x){return x.d<=T.ra
   if(T.tbl&&r.z=='LK08')b.push('在工業區，先問能不能開球館');
   if(T.tbl)b.push(need(r)>tabs(r)*4?'晚上的課開滿也付不起這個房租':'只靠兒童班付房租，一天要開 '+need(r)+' 班，每 '+f(Math.round(r.es/(need(r)*28)))+' 個國小生要有 1 個來');
   if(T.food&&r.b)b.push('房東不要油煙，只能做輕食');
+  if(lord(r).k=='a'&&lord(r).t)b.push(lord(r).t);
+  if(r.su)b.push('房東想租給：'+r.su.replace(/·/g,'、')+'。你不是的話先問');
   if(r.rg==0)b.push('不能登記營業，多半不能開店');
   if(u>mu*1.15)b.push('每坪 '+f(u)+' 元，比這一區貴約 '+Math.round((u/mu-1)*100)+'%');
   if(!n)b.push(w+'沒查到'+LB()+'，可能是機會，也可能是客人不夠');
@@ -291,7 +299,7 @@ function pack(r){R0=r;RT=T;$('c1').value=r.r;
   var L4=[];
   if(T.oil)L4.push(r.b==1?'房東寫明不要油煙，輕食可以。':'591 沒寫能不能有油煙，要問。');
   L4.push(r.rg==1?'可以登記營業。':r.rg==0?'591 寫不能登記營業。開店要先辦登記，這點先問。':'能不能登記營業，591 寫不確定，要問。');
-  if(r.bn)L4.push('房東不租給：'+r.bn.replace(/·/g,'、')+'。');
+  var ld=lord(r);L4.push(r.bn?'房東不租給：'+r.bn.replace(/·/g,'、')+'。'+(ld.k=='o'?'你開的'+T.k+'不在裡面。':ld.t?ld.t+'。':''):r.bk?'房東寫「不限行業」，簽約前再問一次。':'591 沒寫哪些行業不能租，打電話時先問。');
   L4.push(r.mf?'管理費每月 '+f(r.mf)+' 元，要加進房租一起算。':'591 沒寫管理費，要問。');
   L4.push('已經掛了 '+r.dl+' 天'+(r.dl>=60?'，可以試著談價。':'。'));
   L4.push('這一區每坪月租的中間價是 '+f(umed(r))+' 元，這間是 '+f(r.r/r.s)+' 元。');
