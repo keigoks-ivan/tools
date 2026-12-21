@@ -105,7 +105,7 @@ button.pk-bar{font:inherit;font-size:14px;width:100%;background:none;border:0;bo
     <div class="eyebrow">新北市林口區・店面研究｜資料更新 2026 年 12 月</div>
     <h1><span class="h1a">幫我挑店面</span><span class="h1c">：</span><span class="h1b">開店租哪裡</span></h1>
     <div class="subtitle">照連鎖店開店的步驟走。能查的先幫你查完，剩下的你去現場做。</div>
-    <div class="pg-links"><a href="index.html">← 林口店面選址</a><a href="map.html">點地圖找位置</a><a href="industry.html">我要開某種店</a><a href="area.html">看某個商圈</a><a href="site.html">開店選址</a><span class="cur">幫我挑店面</span></div>
+    <div class="pg-links"><a href="index.html">← 林口店面選址</a><a href="map.html">點地圖找位置</a><a href="industry.html">我要開某種店</a><a href="area.html">看某個商圈</a><a href="site.html">開店選址</a><span class="cur">幫我挑店面</span><a href="office.html">樓上辦公室能開什麼</a></div>
   </div></div></section>
 
   <div id="pA">
@@ -161,7 +161,8 @@ button.pk-bar{font:inherit;font-size:14px;width:100%;background:none;border:0;bo
 </div>
 <footer class="footer">A project by <span>InvestMQuest</span></footer>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
-<script src="pick-data.js?v=20261220i"></script>
+<script>window.L||document.write('<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"><\/script>')</script>
+<script src="pick-data.js?v=20261221a"></script>
 <script>
 (function(){
 var D=window.PICK,$=function(i){return document.getElementById(i)},f=function(n){return Math.round(n).toLocaleString('en-US')};
@@ -224,7 +225,7 @@ function list(){
   a=first.concat(a.filter(function(r){return first.indexOf(r)<0}));
   var s=a.slice(0,more?20:first.length);
   $('pkH2').textContent=s.length?(over?'先問最便宜的這 ':'先問這 ')+first.length+' 間，可以的再去看':'現在沒有適合的';
-  $('pkL').innerHTML=(T.tbl?'<p class="pk-cap">只列 '+T.min+' 坪以上的，大約放得下 '+Math.floor(T.min/T.tbl)+' 張桌。只教課不租桌，一個教練用一張桌，2 張桌就夠開始。林口能打桌球的 '+T.all+' 個地方，有 4 個在地下室或二樓。這裡幾乎都是一樓，所以也去 591 搜「地下室」和「二樓」。</p>':'')+(over?'<p class="pk-warn" style="margin:0 0 10px">'+f(mr)+' 元以內沒有適合的。</p>':'')+(s.length?s.map(function(r,i){var q=pros(r);return '<article class="pk-card" data-i="'+i+'"><div class="pk-num">'+(i+1)+'</div><h3>'+r.a+'</h3><div class="pr">'+f(r.r)+' 元<small>'+r.s+' 坪'+(r.fl?'，'+r.fl:'')+'</small></div><div class="pk-f">'+(r.st=='空'?'<span class="pk-tag">空著</span>':r.st=='用'?'<span class="pk-tag w">還有人在用</span>':'')+(function(l){return '<span class="pk-tag'+(l.k=='o'?'':' w')+'">'+l.s+'</span>'})(lord(r))+(r.rg==0?'<span class="pk-tag w">不能登記營業</span>':'')+'<ul>'+q.g.slice(0,2).map(function(x){return '<li>'+x+'</li>'}).join('')+q.b.slice(0,1).map(function(x){return '<li class="b">'+x+'</li>'}).join('')+'</ul><button type="button" class="pk-go1">照六步檢查這間</button></div></article>'}).join(''):none())+(a.length>first.length?'<button class="pk-more" id="pkM">'+(more?'收起來':'再看其他 '+(a.length-first.length)+' 間')+'</button>':'');
+  $('pkL').innerHTML=(T.tbl?'<p class="pk-cap">只列 '+T.min+' 坪以上的，大約放得下 '+Math.floor(T.min/T.tbl)+' 張桌。只教課不租桌，一個教練用一張桌，2 張桌就夠開始。林口能打桌球的 '+T.all+' 個地方，有 4 個在地下室或二樓。這裡幾乎都是一樓，所以也去 591 搜「地下室」和「二樓」。樓上如果登記成辦公室，先看<a href="office.html">能不能開</a>。</p>':'')+(over?'<p class="pk-warn" style="margin:0 0 10px">'+f(mr)+' 元以內沒有適合的。</p>':'')+(s.length?s.map(function(r,i){var q=pros(r);return '<article class="pk-card" data-i="'+i+'"><div class="pk-num">'+(i+1)+'</div><h3>'+r.a+'</h3><div class="pr">'+f(r.r)+' 元<small>'+r.s+' 坪'+(r.fl?'，'+r.fl:'')+'</small></div><div class="pk-f">'+(r.st=='空'?'<span class="pk-tag">空著</span>':r.st=='用'?'<span class="pk-tag w">還有人在用</span>':'')+(function(l){return '<span class="pk-tag'+(l.k=='o'?'':' w')+'">'+l.s+'</span>'})(lord(r))+(r.rg==0?'<span class="pk-tag w">不能登記營業</span>':'')+'<ul>'+q.g.slice(0,2).map(function(x){return '<li>'+x+'</li>'}).join('')+q.b.slice(0,1).map(function(x){return '<li class="b">'+x+'</li>'}).join('')+'</ul><button type="button" class="pk-go1">照六步檢查這間</button></div></article>'}).join(''):none())+(a.length>first.length?'<button class="pk-more" id="pkM">'+(more?'收起來':'再看其他 '+(a.length-first.length)+' 間')+'</button>':'');
   if($('pkM'))$('pkM').onclick=function(){more=!more;list()};
   [].forEach.call(document.querySelectorAll('#pkL .pk-card'),function(c,i){c.querySelector('.pk-go1').onclick=function(){pack(s[i]);mark(s);$('pkP').scrollIntoView({behavior:'smooth'})}});
   pins.clearLayers();riv.clearLayers();
@@ -326,7 +327,7 @@ function pack(r){R0=r;RT=T;$('kM').textContent=msg(r);$('c1').value=r.r;
   ck.push('問房東：水電夠不夠，租約能不能簽 3 年以上，裝潢期間收不收租');
   ck.push('站在對面看：招牌看不看得到，有沒有被樹或車擋住');
   ck.push('看門口：機車停不停得下來，'+(T.food?'外送員好不好停':'客人好不好進來'));
-  if(T.tbl)ck.push('自己量：一張桌要長 8 公尺、寬 4 公尺，靠牆再多留 1 公尺。天花板至少 3 公尺，中間不能有柱子','問房東：開到晚上 10 點，樓上樓下會不會嫌吵','問新北市教育局：收孩子上團體課，要不要辦補習班立案','先想好：沒有櫃台，孩子誰接誰送、晚上誰關門');
+  if(T.tbl)ck.push('自己量：一張桌要長 8 公尺、寬 4 公尺，靠牆再多留 1 公尺。天花板至少 3 公尺，中間不能有柱子','問房東：開到晚上 10 點，樓上樓下會不會嫌吵','問新北市教育局：收孩子上團體課，要不要辦補習班立案','請建築師看使用執照：這一層能不能改成「運動訓練班」，改不成就不要租','先想好：沒有櫃台，孩子誰接誰送、晚上誰關門');
   var inp=function(id,l,ph){return '<label>'+l+'<input type="number" inputmode="numeric" min="0" data-k="'+id+'" value="'+(o[id]!=null?o[id]:'')+'" placeholder="'+(ph||'幾人')+'"></label>'};
   $('kF').innerHTML=T.tbl?'<section><h4>去別人的球館，數幾桌在上課</h4><p>先去這兩家私人球館：</p><ul>'+v.filter(function(x){return x.v}).map(function(x){return '<li>「'+x.n+'」，在'+x.a+'，'+m10(x.d)+'。'+x.i+'。</li>'}).join('')+'</ul><p>只數有教練在教的桌子，自己打球的不算。沒開門的時段就空著。</p><div class="pk-sl">'+sl.map(function(x,i){return inp('s'+i,x,'幾桌')}).join('')+'</div><p>順便問三件事：一對一收多少、兒童團體一個人收多少、一班幾個孩子。</p></section>':'<section><h4>1. '+(WALK()?'站在這間門口，數經過的人':'站在最近的同業門口，數走進去的客人')+'</h4><p>'+(WALK()?'每次數 30 分鐘，兩個方向都算。下雨天不要數。':'客人會專程來，所以門口路過多少人比較不重要。'+(cn?'最近的是「'+cn+'」，'+(cp.a?'在'+cp.a+'，':'')+m10(cp.d)+'。':'')+'每次數 30 分鐘。')+'</p><div class="pk-sl">'+sl.map(function(x,i){return inp('s'+i,x)}).join('')+'</div></section>'+
    (WALK()&&cp?'<section><h4>2. 去最近的同業門口，再數一次</h4><p>「'+cn+'」，'+(cp.a?'在'+cp.a+'，':'')+m10(cp.d)+'。這是登記的名字，招牌可能不一樣。'+(T.sub?'如果它不是賣'+T.k+'，換一家真的對手。':'')+'數 30 分鐘，就知道路過的人有幾成會買。順便記下賣多少錢、有沒有人排隊。</p><div class="pk-sl">'+inp('cp','經過幾人')+inp('ci','走進去幾人')+'</div></section>':'')+
