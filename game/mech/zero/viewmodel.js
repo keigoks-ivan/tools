@@ -123,7 +123,7 @@ export class ViewModel {
     if (wantFire && !this.busy && this.cd <= 0 && p.sprintK < 0.35) {
       if (this.ammo[this.cur] <= 0) { if (press) { this.audio.dry(); this.reload(); } }
       else {
-        this.ammo[this.cur]--; this.cd = W.rof;
+        this.ammo[this.cur]--; this.cd = W.rof; this.cycleT = 0;
         const spread = this.spreadNow;
         bl[this.cur] = Math.min(W.bloomMax, bl[this.cur] + W.bloom);
         shot = { weapon: this.cur, spread, W };
@@ -260,6 +260,7 @@ export class ViewModel {
     }
     H.position.lerp(pos, 1); H.rotation.copy(rot);
     for (const k in this.g) { this.g[k].position.set(0, 0, 0); this.g[k].rotation.set(0, 0, 0); }
+    this._action(dt);
     ud.mag.position.copy(ud.magHome); ud.mag.visible = true;
     ud.mag.position.y -= magOff;
     if (lh !== null) ud.mag.visible = !(lh > 0.27 && lh < 0.32);
@@ -268,6 +269,21 @@ export class ViewModel {
     // 狙擊鏡裡：手和槍都不畫
     const vis = !this.scoped;
     H.visible = vis; this.arms.root.visible = vis;
+  }
+
+  // 槍機、滑套、扳機：開一槍往復一次；打空時滑套停在後面；換彈拉柄跟著左手走
+  _action(dt) {
+    const ud = this.model.userData, A = ud.moving; if (!A) return;
+    this.cycleT = (this.cycleT ?? 9) + dt; const t = this.cycleT;
+    const slow = this.cur === 'rifle', back = slow ? 0.07 : 0.028, fwd = slow ? 0.24 : 0.075;
+    let k = t < back ? ease(t / back) : t < fwd ? 1 - ease((t - back) / (fwd - back)) : 0;
+    const u = this.reloadT >= 0 ? this.reloadT / this.W.reload : -1;
+    if (u > 0.58 && u < 0.66) k = Math.sin((u - 0.58) / 0.08 * Math.PI) * (A.bolt ? 0.9 : 1);
+    else if (this.cur === 'pistol' && this.ammo.pistol === 0 && u < 0.62 && t > back) k = 1;
+    if (A.bolt) A.bolt.o.position.z = A.bolt.z - k * (slow ? 0.082 : 0.036);
+    if (A.slide) A.slide.o.position.z = A.slide.z - k * 0.031;
+    this.trigK = lerp(this.trigK || 0, this.lastTrigger && !this.busy ? 1 : 0, 1 - Math.exp(-dt * 45));
+    if (A.trigger) A.trigger.o.rotation.x = this.trigK * 0.24;
   }
 
   _hands(lh, magOff) {
@@ -287,7 +303,7 @@ export class ViewModel {
     if (lh !== null) {
       const u = lh;
       const magP = ud.mag.position.clone().add(new THREE.Vector3(0.14, -0.055, 0.04));
-      const charge = this.cur === 'smg' ? new THREE.Vector3(0.045, 0.035, 0.31) : rifle ? new THREE.Vector3(0.05, 0.045, 0.56) : new THREE.Vector3(0.026, 0.035, -0.015);
+      const charge = ud.charge ? ud.charge.clone() : this.cur === 'smg' ? new THREE.Vector3(0.045, 0.035, 0.31) : rifle ? new THREE.Vector3(0.05, 0.045, 0.56) : new THREE.Vector3(0.026, 0.035, -0.015);
       const home = ud.magHome.clone().add(new THREE.Vector3(0.14, -0.055, 0.04));
       let target;
       if (u < 0.12) target = lp.clone().lerp(home, ease(u / 0.12));

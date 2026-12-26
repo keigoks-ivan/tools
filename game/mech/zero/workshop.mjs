@@ -71,7 +71,7 @@ export function buildWorkshop(scene,M,b,P,solid,mats) {
   let ventilate;
   function dress() {
     const mesh=new Builder(mats,solid),v=car(1,false,false);
-    for(const [key,g]of [['carPaint',v.body],['carDark',v.dark],['carMetal',v.metal],['carGlass',v.glass],['carLights',v.lights]]) {
+    for(const [key,g]of [['carPaint',v.body],['carDark',v.dark],['carMetal',v.metal],[v.hull?'carWindow':'carGlass',v.glass],['carLights',v.lights]]) {
       if(g)mesh.mesh(key,g,-102,.94,-86.4,Math.PI,{shade:.98,tint:key==='carPaint'?[.06,.205,.34]:undefined});
     }
     const line=(mat,x0,x1,z0,z1,tint)=>mesh.deco(mat,x0,x1,.035,.042,z0,z1,{tint});

@@ -130,7 +130,7 @@ _font = None
 # 雷射刻字：side=1 刻在左側面（朝 +X），-1 右側，0 朝上
 def text(s, x, y, z, size, side=1, group='body', mat='mark', font=None):
     global _font
-    cu = bpy.data.curves.new('t', 'FONT'); cu.body = s; cu.size = size; cu.resolution_u = 2
+    cu = bpy.data.curves.new('t', 'FONT'); cu.body = s; cu.size = size; cu.resolution_u = 1
     if _font is None and os.path.exists(FONT): _font = bpy.data.fonts.load(FONT)
     if font or _font: cu.font = font or _font
     o = bpy.data.objects.new('t', cu); bpy.context.scene.collection.objects.link(o)
@@ -152,9 +152,104 @@ def text(s, x, y, z, size, side=1, group='body', mat='mark', font=None):
     bm.to_mesh(me); bm.free()
     return n
 
-# ---------------------------------------------------------------- 收尾：倒角、合併、展 UV、烘 AO／邊緣、輸出
+# ---------------------------------------------------------------- 表面：磨亮的稜角、刮痕、油泥、手汗，全部烘進貼圖
+#   底色、粗糙、金屬、磨損後露出的顏色、磨損量、顆粒凹凸（公尺）、刮痕量
+SURF = {
+    'rec':    ((.092, .094, .099), .37, 1.0, (.62, .61, .59), .95, .000014, .75),   # 硬陽極鋁
+    'steel':  ((.125, .126, .131), .30, 1.0, (.56, .55, .53), .80, .000006, .50),   # 磷化鋼
+    'bright': ((.52, .51, .49), .24, 1.0, (.70, .69, .67), .30, .000004, .60),
+    'fde':    ((.205, .150, .088), .52, 0.0, (.55, .54, .52), .90, .000014, .65),   # 沙色陶瓷烤漆
+    'poly':   ((.022, .022, .023), .50, 0.0, (.060, .060, .060), .35, .000030, .35),
+    'rubber': ((.013, .013, .013), .80, 0.0, (.035, .035, .035), .20, .000030, .10),
+    'grip':   ((.150, .112, .068), .62, 0.0, (.210, .165, .110), .30, .000110, .15),
+    'red':    ((.330, .018, .014), .38, 0.0, (.50, .49, .47), .50, .000008, .30),
+    'brass':  ((.62, .42, .16), .27, 1.0, (.80, .60, .28), .30, .000004, .40),
+}
+def surface(m, name):
+    base, rough, metal, bare, wear, grain, scratch = SURF[name]
+    m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); L = nt.links.new
+    def N(t, **k):
+        n = nt.nodes.new('ShaderNode' + t)
+        for a, v in k.items(): setattr(n, a, v)
+        return n
+    def sock(v, inp):
+        if hasattr(v, 'is_output'): L(v, inp)
+        else: inp.default_value = v
+    def M(op, a, b=0., c=0.):
+        n = N('Math', operation=op); n.use_clamp = op in ('ADD', 'SUBTRACT', 'MULTIPLY')
+        for v, q in zip((a, b, c), n.inputs): sock(v, q)
+        return n.outputs[0]
+    def ramp(v, a, b, lo=0., hi=1.):
+        n = N('MapRange', interpolation_type='SMOOTHSTEP')
+        for q, x in zip(('Value', 'From Min', 'From Max', 'To Min', 'To Max'), (v, a, b, lo, hi)): sock(x, n.inputs[q])
+        return n.outputs['Result']
+    def mixc(f, a, b):
+        n = N('Mix', data_type='RGBA'); sock(f, n.inputs[0]); sock(a if hasattr(a, 'is_output') else (*a, 1), n.inputs[6]); sock(b if hasattr(b, 'is_output') else (*b, 1), n.inputs[7]); return n.outputs[2]
+    co = N('TexCoord').outputs['Object']
+    def noise(scale, detail=3., rot=(0, 0, 0), sc=(1, 1, 1), dist=0.):
+        mp = N('Mapping'); L(co, mp.inputs[0]); mp.inputs['Rotation'].default_value = rot; mp.inputs['Scale'].default_value = sc
+        n = N('TexNoise'); L(mp.outputs[0], n.inputs['Vector']); n.inputs['Scale'].default_value = scale; n.inputs['Detail'].default_value = detail; n.inputs['Distortion'].default_value = dist
+        return n.outputs[0]
+    geo = N('NewGeometry')
+    def edge(radius, a, b):   # 圓角法線與面法線差多少＝離稜角多近
+        bv = N('Bevel', samples=12); bv.inputs[0].default_value = radius
+        d = N('VectorMath', operation='DOT_PRODUCT'); L(bv.outputs[0], d.inputs[0]); L(geo.outputs['Normal'], d.inputs[1])
+        return ramp(d.outputs['Value'], a, b), bv.outputs[0]
+    sharp, bevn = edge(.0011, .992, .90); soft, _ = edge(.0045, .998, .90)
+    def cavity(dist):
+        ao = N('AmbientOcclusion', samples=16); ao.inputs['Distance'].default_value = dist; return ao.outputs['AO']
+    deep = ramp(cavity(.010), .85, .30); wide = ramp(cavity(.035), .9, .25)
+    blotch, mid, fine = noise(26, 4), noise(95, 5, dist=.4), noise(520, 4)
+    # 稜角：只有手和槍套會磨到的地方才露底，邊緣咬成不規則
+    patch = ramp(blotch, .40, .66)
+    chip = M('MULTIPLY', sharp, ramp(M('ADD', M('MULTIPLY', mid, .55), M('MULTIPLY', fine, .45)), .62 - wear * .24, .70 - wear * .16))
+    chip = M('MULTIPLY', chip, M('ADD', M('MULTIPLY', patch, .75), .25))
+    # 刮痕：四個方向的細長雜訊取最尖的峰
+    sc = 0.
+    for k, (rot, sx) in enumerate((((.3, .1, .2), (40, 1400, 1400)), ((1.2, .5, 1.1), (55, 1700, 1700)), ((.1, 1.0, 2.0), (70, 1500, 1500)), ((.05, .02, .03), (1500, 1500, 34)))):
+        line = ramp(noise(1., 1., rot, sx), .735, .80); sc = M('ADD', sc, M('MULTIPLY', line, ramp(noise(34 + k * 13, 2, (k, k, 0)), .53, .68)))
+    sc = M('MULTIPLY', sc, scratch)
+    bareK = M('MULTIPLY', M('ADD', chip, M('MULTIPLY', sc, .55)), M('SUBTRACT', 1., M('MULTIPLY', deep, .9)))
+    # 底色：大片深淺、手摸亮的地方、縫裡的油泥和灰
+    c = mixc(ramp(blotch, .3, .7), tuple(x * .80 for x in base), tuple(min(1, x * 1.16) for x in base))
+    c = mixc(M('MULTIPLY', soft, .28), c, tuple(min(1, x * 1.7 + .01) for x in base))
+    c = mixc(bareK, c, bare)
+    dirt = M('MULTIPLY', M('ADD', deep, M('MULTIPLY', wide, .35)), ramp(mid, .30, .62))
+    c = mixc(M('MULTIPLY', dirt, .72), c, (.020, .016, .011))
+    dust = M('MULTIPLY', ramp(wide, .15, .8), ramp(noise(60, 5), .52, .72)); c = mixc(M('MULTIPLY', dust, .16), c, (.20, .165, .12))
+    # 粗糙度：手汗油漬一片片發亮，刮痕和裸金屬更亮，油泥最霧
+    r = M('ADD', rough, M('MULTIPLY', M('SUBTRACT', mid, .5), .0))
+    smear = noise(48, 6, (.4, .2, .9), (1, 1, .35), 1.2)
+    r = M('ADD', rough - .13, M('MULTIPLY', ramp(smear, .30, .72), .24)); r = M('SUBTRACT', r, M('MULTIPLY', soft, .07))
+    r = M('ADD', M('MULTIPLY', r, M('SUBTRACT', 1., bareK)), M('MULTIPLY', bareK, .27)); r = M('ADD', r, M('MULTIPLY', dirt, .30))
+    mt = metal
+    if metal < .5 and bare[0] > .3: mt = ramp(bareK, .35, .6)
+    if metal > .5: mt = M('SUBTRACT', 1., M('MULTIPLY', dirt, .8))
+    # 凹凸：噴砂顆粒、車刀紋、掉漆的台階
+    h = M('MULTIPLY', noise(1500 if name != 'grip' else 620, 2), 1.)
+    if name in ('steel', 'bright'): h = M('ADD', M('MULTIPLY', h, .4), M('MULTIPLY', noise(1., 1, (0, 0, 0), (8, 2600, 8)), .6))   # Blender 的 Y＝槍管方向：一圈圈車削紋
+    b1 = N('Bump'); b1.inputs['Strength'].default_value = 1.; b1.inputs['Distance'].default_value = grain * 6; L(h, b1.inputs['Height']); L(bevn, b1.inputs['Normal'])
+    b2 = N('Bump', invert=True); b2.inputs['Strength'].default_value = 1.; b2.inputs['Distance'].default_value = .00007; L(bareK, b2.inputs['Height']); L(b1.outputs[0], b2.inputs['Normal'])
+    p = N('BsdfPrincipled'); o = N('OutputMaterial'); L(p.outputs[0], o.inputs[0])
+    sock(c, p.inputs['Base Color']); sock(r, p.inputs['Roughness']); sock(mt, p.inputs['Metallic']); L(b2.outputs[0], p.inputs['Normal'])
+
+# ---------------------------------------------------------------- 收尾：倒角、合併、展 UV、烘焙、輸出
 NO_BAKE = ('glow', 'glass', 'mark')
-def finalize(glb, maps_png, size=2048, samples=24, origins=None):
+def tris(o): return sum(len(p.vertices) - 2 for p in o.data.polygons)
+def select(objs):
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in objs: o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]
+def gpu():
+    sc = bpy.context.scene; sc.render.engine = 'CYCLES'
+    prefs = bpy.context.preferences.addons['cycles'].preferences
+    for kind in ('METAL', 'OPTIX', 'CUDA'):
+        try: prefs.compute_device_type = kind; break
+        except TypeError: pass
+    prefs.get_devices()
+    for d in prefs.devices: d.use = d.type != 'CPU'
+    sc.cycles.device = 'GPU'
+def finalize(glb, size=2048, origins=None, quality=88):
     sc = bpy.context.scene
     objs = [o for o in sc.objects if o.type == 'MESH']
     for o in objs:
@@ -163,82 +258,86 @@ def finalize(glb, maps_png, size=2048, samples=24, origins=None):
             m = o.modifiers.new('bev', 'BEVEL'); m.width = o['bevel']; m.segments = o['seg']; m.limit_method = 'ANGLE'
             m.angle_limit = math.radians(34); m.harden_normals = False
             apply_mod(o, m)
-        bpy.ops.object.select_all(action='DESELECT'); o.select_set(True)
+        select([o])
         if o.name.startswith('text'): o.data.shade_flat()
         else: bpy.ops.object.shade_auto_smooth(angle=math.radians(38))
         for mod in list(o.modifiers): apply_mod(o, mod)
         wn = o.modifiers.new('wn', 'WEIGHTED_NORMAL'); wn.keep_sharp = True; wn.weight = 60
         apply_mod(o, wn)
-    # 依（群組, 材質）合併
+    # 要烘焙的每個群組合成一個網格（多材質槽）；發光、玻璃、刻字各自一個
     groups = {}
     for o in objs:
-        groups.setdefault((o['group'], o.data.materials[0].name), []).append(o)
+        mn = o.data.materials[0].name
+        groups.setdefault((o['group'], mn if mn in NO_BAKE else 'baked'), []).append(o)
     merged = []
     for (g, mname), lst in groups.items():
-        bpy.ops.object.select_all(action='DESELECT')
-        for o in lst: o.select_set(True)
-        bpy.context.view_layer.objects.active = lst[0]
+        select(lst)
         if len(lst) > 1: bpy.ops.object.join()
-        o = bpy.context.view_layer.objects.active
-        o.name = f'{g}__{mname}'; o['group'] = g
+        o = bpy.context.view_layer.objects.active; o.name = o.data.name = f'{g}__{mname}'; o['group'] = g
         for uv in list(o.data.uv_layers): o.data.uv_layers.remove(uv)
-        o.data.uv_layers.new(name='UVMap')
-        merged.append(o)
-    baked = [o for o in merged if o.name.split('__')[1] not in NO_BAKE]
-    bpy.ops.object.select_all(action='DESELECT')
-    for o in baked: o.select_set(True)
-    bpy.context.view_layer.objects.active = baked[0]
+        o.data.uv_layers.new(name='UVMap'); merged.append(o)
+    baked = [o for o in merged if o.name.endswith('__baked')]
+    select(baked)
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
-    bpy.ops.uv.smart_project(angle_limit=math.radians(62), island_margin=.0015, area_weight=0, correct_aspect=True, scale_to_bounds=False)
+    bpy.ops.uv.smart_project(angle_limit=math.radians(62), island_margin=4.5 / size, area_weight=0, correct_aspect=True, scale_to_bounds=False)
     bpy.ops.object.mode_set(mode='OBJECT')
-    bake(baked, maps_png, size, samples)
+    for m in {s.material for o in baked for s in o.material_slots}: surface(m, m.name)
+    final = bake(baked, size)
+    for o in baked: o.data.materials.clear(); o.data.materials.append(final)
     for o in merged:
-        if o.name.split('__')[1] in NO_BAKE:
+        if o not in baked:
             while o.data.uv_layers: o.data.uv_layers.remove(o.data.uv_layers[0])
+    print('TRIS', sum(map(tris, merged)), {o.name: tris(o) for o in merged})
     # 群組空物件（原點＝活動軸心）
     for g in sorted({o['group'] for o in merged}):
         e = bpy.data.objects.new(g, None); sc.collection.objects.link(e)
         org = B(*(origins or {}).get(g, (0, 0, 0))); e.location = org
         for o in merged:
-            if o['group'] == g:
-                o.data.transform(Matrix.Translation(-org)); o.parent = e
-    bpy.ops.export_scene.gltf(filepath=glb, export_format='GLB', export_apply=True, export_materials='PLACEHOLDER',
-                              export_image_format='NONE', export_yup=True)
-    print('TRIS', sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in merged), {o.name: len(o.data.polygons) for o in merged})
+            if o['group'] == g: o.data.transform(Matrix.Translation(-org)); o.parent = e
+    bpy.ops.export_scene.gltf(filepath=glb, export_format='GLB', export_apply=True, export_image_format='WEBP', export_image_quality=quality, export_yup=True, export_animations=False)
 
-def bake(objs, path, size, samples):
-    sc = bpy.context.scene
-    sc.render.engine = 'CYCLES'; sc.cycles.samples = samples
-    try:
-        prefs = bpy.context.preferences.addons['cycles'].preferences
-        for kind in ('METAL', 'OPTIX', 'CUDA'):
-            try: prefs.compute_device_type = kind; break
-            except TypeError: pass
-        prefs.get_devices()
-        for d in prefs.devices: d.use = d.type != 'CPU'
-        sc.cycles.device = 'GPU'
-    except Exception as e: print('gpu', e)
-    img = bpy.data.images.new('maps', size, size, alpha=False, float_buffer=False)
-    img.colorspace_settings.name = 'Non-Color'
-    mats = {o.data.materials[0].name: o.data.materials[0] for o in objs}
-    for name, m in mats.items():
-        m.use_nodes = True; nt = m.node_tree; nt.nodes.clear()
-        out = nt.nodes.new('ShaderNodeOutputMaterial'); em = nt.nodes.new('ShaderNodeEmission')
-        ao = nt.nodes.new('ShaderNodeAmbientOcclusion'); ao.inputs['Distance'].default_value = .022; ao.samples = 24
-        bev = nt.nodes.new('ShaderNodeBevel'); bev.inputs['Radius'].default_value = .0017; bev.samples = 12
-        geo = nt.nodes.new('ShaderNodeNewGeometry')
-        dot = nt.nodes.new('ShaderNodeVectorMath'); dot.operation = 'DOT_PRODUCT'
-        nt.links.new(bev.outputs['Normal'], dot.inputs[0]); nt.links.new(geo.outputs['Normal'], dot.inputs[1])
-        mr = nt.nodes.new('ShaderNodeMapRange'); mr.inputs['From Min'].default_value = .995; mr.inputs['From Max'].default_value = .90
-        nt.links.new(dot.outputs['Value'], mr.inputs['Value'])
-        comb = nt.nodes.new('ShaderNodeCombineColor')
-        nt.links.new(ao.outputs['AO'], comb.inputs['Red']); nt.links.new(mr.outputs['Result'], comb.inputs['Green'])
-        comb.inputs['Blue'].default_value = 1 if name == 'grip' else 0
-        nt.links.new(comb.outputs['Color'], em.inputs['Color']); nt.links.new(em.outputs['Emission'], out.inputs['Surface'])
-        tx = nt.nodes.new('ShaderNodeTexImage'); tx.image = img; nt.nodes.active = tx
-    bpy.ops.object.select_all(action='DESELECT')
-    for o in objs: o.select_set(True)
-    bpy.context.view_layer.objects.active = objs[0]
-    sc.render.bake.margin = 6
-    bpy.ops.object.bake(type='EMIT')
-    img.filepath_raw = path; img.file_format = 'PNG'; img.save()
+def bake(objs, size):
+    import numpy as np
+    gpu(); sc = bpy.context.scene; mats = list({s.material for o in objs for s in o.material_slots}); tg = {}
+    sc.render.bake.margin = 4; sc.world = sc.world or bpy.data.worlds.new('w')
+    for m in mats: tg[m] = m.node_tree.nodes.new('ShaderNodeTexImage')
+    def run(kind, name, srgb, samples, socket=None):
+        im = bpy.data.images.new(name, size, size, alpha=False); im.colorspace_settings.name = 'sRGB' if srgb else 'Non-Color'
+        for m in mats:
+            nt = m.node_tree; tg[m].image = im; nt.nodes.active = tg[m]
+            p = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'); u = next(n for n in nt.nodes if n.type == 'OUTPUT_MATERIAL')
+            if socket:
+                e = nt.nodes.get('bk') or nt.nodes.new('ShaderNodeEmission'); e.name = 'bk'; s = p.inputs[socket]
+                for k in list(e.inputs[0].links): nt.links.remove(k)
+                if s.links: nt.links.new(s.links[0].from_socket, e.inputs[0])
+                else: e.inputs[0].default_value = (s.default_value,) * 3 + (1,)
+                nt.links.new(e.outputs[0], u.inputs[0])
+            else: nt.links.new(p.outputs[0], u.inputs[0])
+        select(objs); sc.cycles.samples = samples; bpy.ops.object.bake(type=kind)
+        px = np.empty(size * size * 4, np.float32); im.pixels.foreach_get(px); return im, px.reshape(size, size, 4)
+    nor, _ = run('NORMAL', 'nor', False, 24); col, _ = run('EMIT', 'col', True, 20, 'Base Color')
+    _, R = run('EMIT', 'r', False, 16, 'Roughness'); _, Mt = run('EMIT', 'm', False, 16, 'Metallic')
+    sc.world.light_settings.distance = .05; _, A = run('AO', 'a', False, 96)
+    Q = np.ones((size, size, 4), np.float32); Q[..., 0] = np.clip(A[..., 0], .06, 1); Q[..., 1] = np.clip(R[..., 0], .08, 1); Q[..., 2] = np.clip(Mt[..., 0], 0, 1)
+    orm = bpy.data.images.new('orm', size, size, alpha=False); orm.colorspace_settings.name = 'Non-Color'; orm.pixels.foreach_set(Q.ravel())
+    grp = bpy.data.node_groups.new('glTF Material Output', 'ShaderNodeTree'); grp.interface.new_socket('Occlusion', in_out='INPUT', socket_type='NodeSocketFloat')
+    m = bpy.data.materials.new('baked'); m.use_nodes = True; nt = m.node_tree; P = nt.nodes['Principled BSDF']; m.use_backface_culling = True
+    def tex(im): t = nt.nodes.new('ShaderNodeTexImage'); t.image = im; return t
+    c, r, n = tex(col), tex(orm), tex(nor); sp = nt.nodes.new('ShaderNodeSeparateColor'); nm = nt.nodes.new('ShaderNodeNormalMap'); gn = nt.nodes.new('ShaderNodeGroup'); gn.node_tree = grp
+    for a, b in ((c.outputs[0], P.inputs['Base Color']), (r.outputs[0], sp.inputs[0]), (sp.outputs[0], gn.inputs[0]), (sp.outputs[1], P.inputs['Roughness']), (sp.outputs[2], P.inputs['Metallic']), (n.outputs[0], nm.inputs['Color']), (nm.outputs[0], P.inputs['Normal'])): nt.links.new(a, b)
+    return m
+
+# 檢查圖：攝影棚燈光，第一人稱會看到的角度和側面特寫各一張
+def preview(path, eye, at, eye2, at2, lens=48):
+    sc = bpy.context.scene; gpu(); w = sc.world; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (.32, .36, .42, 1); w.node_tree.nodes['Background'].inputs[1].default_value = .55
+    for n, col, met, em in (('mark', (.55, .55, .52), 0, 0), ('glow', (.1, .7, 1), 0, 6), ('glass', (.01, .02, .03), .4, 0)):
+        m = bpy.data.materials.get(n)
+        if m:
+            m.use_nodes = True; p = m.node_tree.nodes['Principled BSDF']; p.inputs['Base Color'].default_value = (*col, 1); p.inputs['Roughness'].default_value = .5 if n == 'mark' else .06; p.inputs['Metallic'].default_value = met
+            p.inputs['Emission Color'].default_value = (*col, 1); p.inputs['Emission Strength'].default_value = em
+    for loc, size, e in (((.9, -.3, 1.0), .5, 22), ((-1.0, -.9, .5), .25, 12), ((.2, .6, .9), 1.2, 9)):
+        l = bpy.data.objects.new('l', bpy.data.lights.new('l', 'AREA')); l.data.energy = e; l.data.size = size; l.location = loc; l.rotation_euler = (Vector((0, -.5, 0)) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler(); sc.collection.objects.link(l)
+    c = bpy.data.objects.new('c', bpy.data.cameras.new('c')); sc.collection.objects.link(c); sc.camera = c; c.data.clip_start = .01; c.data.lens = lens
+    sc.cycles.samples = 48; sc.cycles.use_denoising = True; sc.render.resolution_x, sc.render.resolution_y = 1500, 850; sc.view_settings.view_transform = 'AgX'
+    for i, (e, a) in enumerate(((eye, at), (eye2, at2))):
+        e, a = B(*e), B(*a); c.location = e; c.rotation_euler = (a - e).to_track_quat('-Z', 'Y').to_euler(); sc.render.filepath = f'{path}_{i}.png'; bpy.ops.render.render(write_still=True)

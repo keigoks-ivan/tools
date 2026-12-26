@@ -54,13 +54,12 @@ python game/mech/dev/realism/shot.py shots/first "z3=zero/?mute&ch=3&god@5" "her
 - 前傳第 1–6 章、續作第 1–2 章都能開，烘焙光照有作用。前傳倍率 2.6、保底 .26；續作 1.8、.2。
 - 本篇第 1、10 關正常。第 10 關不是全黑，draw call 和三角形跟 main 一樣。
 - 主角機的分件改疏改淡，遠看不再像格子。敵機在展示間與實戰看過。
-- `node --test` 656 項全過，跟 main 一樣。
+- `node --test` 659 項全過。
 
 還沒確認：
-- 只看過截圖，沒有實際玩過整關。前傳與續作沒量 draw call；M1／M2 上的速度沒量。
+- 只看過截圖，沒有實際玩過整關。M1／M2 上的速度沒量。
 - 第 10 關全黑是在 Mac 上看到的，Mac 還沒重拍。
 - 僚機的實戰畫面沒看。
-- 槍的 Blender 腳本沒跑，沒有產出模型。
 
 測試需要 `three` 套件。在 repo 外的上一層建 `node_modules/three/`，放 `game/lib/three.module.js`、`game/lib/addons`，加一個 `package.json`：
 `{"name":"three","type":"module","exports":{".":"./three.module.js","./addons/*":"./addons/*"}}`
@@ -81,16 +80,24 @@ JSON 參數的單引號在 Git Bash 可以直接用；PowerShell 可能會吃掉
 接法在 `zero/main.js`：`lightVolume?.install({ gain, floor })`，原本燈位的強度乘 0.6，`handLight()` 讓手上的槍跟著房間變亮變暗。
 
 ## 4. 還要做的
-- **前傳室內**：貨架、倒地販賣機、工廠機台已換成烘焙模型（`zero/dev/props-src/`）。還是方塊的有：櫃台、病床、店內玻璃隔間、修車場的車。
+- **前傳室內**：貨架、倒地販賣機、工廠機台已換成烘焙模型（`zero/dev/props-src/`）。還是方塊的有：櫃台、病床、店內玻璃隔間。
 - **破壞**：前傳的道具都打得壞。掃描模型在 `zero/destruct.js` 的 `BRK` 登記耐久與破法；用 `Builder` 蓋的家具、燈管由 `kit.js` 的 `furniture()` 自動認出來（碰撞盒大小像家具、不是結構材質）。牆會破洞，但柱子、樓梯、平台、貨櫃、整片門板刻意打不壞，不然關卡路線會斷。
 - **敵人判斷**：`zero/ai.js`＋`tactics.js`。掩體爛了或被繞側就換位、重傷後退、最多兩人搜索其他人壓制、會射玩家旁邊的油桶。血量、傷害、準度沒動。
-- **槍與手**：跑 `zero/dev/guns-src/rifle.py` 產出 glb 並接進遊戲；其他槍；手的模型；換彈、後座、走路晃動的動作。
-  `blender -b -P rifle.py -- <輸出資料夾>`，檢查用 `view.py`。
+- **手與動作**：長槍、手槍、衝鋒槍已換成 Blender 模型（`zero/dev/guns-src/`，`blender -b --factory-startup -P rifle.py -- <輸出資料夾>`）。手和手套還很粗；換彈、後座、走路晃動的動作還沒做。
 - **機甲動作**：`anim.js` 還沒動。要有重量感：重心轉移、腳踩實、起步與煞車的慣性、落地下沉、裝甲的細微晃動。
-- **城市**：大樓外牆、車、樹、天空、爆炸與煙。
+- **城市**：樹、爆炸；近處建築的水泥牆還偏平。遠景大樓、天空、山、煙柱、車已重做（見下面「遠景怎麼做」）。
+- **機甲關卡的路線**：持有人說「一直在同一個場景裡面繞來繞去」。第 2 關路線長 2220 m、起訖直線只有 891 m；第 1、2、10 關共用同一塊街區。持有人決定：每關做一條三、四公里長的全新長條地圖，全程不斷景、一路往前推，先做第 1 關。
 - **敵人**：子彈的光、士兵動作。
 - **後製** `post.js`：調色與曝光。
 - 最後三部整體檢查，才進 `main`。
+
+### 遠景怎麼做
+都是離線算好再載入，重做時跑腳本；Blender 用 5.2 或 5.3，天空和煙要有獨立顯卡。
+- **天空** `dev/sky-src/bake.py`：WebGL 立體雲 → `assets/sky-dusk.webp`，存的是亮度除以 2.2（`env.js` 的 `SKY_RANGE`）。
+- **山** `dev/ridge-src/ridge.py`：高程加河流侵蝕 → `ridge.bin`、`ridge-c/n.webp`，`ridge.js` 建網格；150 m 以上的原地形由 `ridgeSink` 往下沉。
+- **煙柱** `dev/sky-src/plume.py` → `zero/assets/plume.webp`，左、右、上三個受光方向，遊戲裡依太陽混合。
+- **立面** `zero/dev/facades-src/`：`facades.py` 建模烘焙，`pack.py` 產出前傳圖集與本篇四種外牆；`zero/skyline.js` 排前傳外圍街廓、近窗的室內深度，`tower.js` 加高樓的鰭板、設備層、屋頂。
+- **車** `zero/dev/cars-src/`：`cars.py` 三款乘用車，`van.py` 救護車。
 
 檔案分工（要分頭做時照這個切，避免互撞）：
 - 室內與光照：`zero/main.js`、`zero/kit.js`、`light-volume.mjs`、`dev/bake/`

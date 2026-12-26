@@ -1,8 +1,9 @@
-// 槍械模型（全部程序生成，同材質合併成一個網格，每把至多 18 個網格）
+// 槍械模型：主角三把槍是 Blender 建模＋烘焙貼圖的 glb（dev/guns-src），載入失敗或不需要細節時用這裡程序生成的版本
 //   座標：原點＝槍托底，+Z＝槍口方向，+Y＝上，+X＝左（和人物一樣：右手在 −X）
 //   userData：muzzle 槍口、gripR/gripL 雙手手腕位置、scopeEye 瞄準鏡後端、glow 能量發光材質、ammoBar 彈量燈
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { detailMaps } from '../textures.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -171,9 +172,39 @@ function decal(texture, w, h, x, y, z, side = 1, color = 0xffffff) {
   return m;
 }
 
+// ---------------------------------------------------------------- 烘焙槍模
+const GUNS = {};
+export async function loadGuns(names = ['rifle', 'pistol', 'smg']) {
+  const L = new GLTFLoader();
+  await Promise.all(names.map(async (n) => {
+    if (GUNS[n]) return;
+    try { GUNS[n] = (await L.loadAsync(new URL(`./assets/models/gun_${n}.glb`, import.meta.url).href)).scene; }
+    catch (e) { console.warn('[guns] 載入失敗，改用程序模型', n, e); }
+  }));
+}
+// 群組（mag 彈匣、bolt 拉柄、slide 滑套、trigger 扳機）的原點就是活動軸心；彈量燈另外疊上去
+function baked(kind, data, bar) {
+  const base = mats('gov'), glow = base.glow.clone(), g = GUNS[kind].clone(true), part = (n) => g.getObjectByName(n) || null;
+  const mark = (MATS.mark ||= new THREE.MeshStandardMaterial({ color: 0x9a988f, roughness: 0.6 }));
+  g.traverse((o) => {
+    if (!o.isMesh) return;
+    const k = o.name.split('__')[1] || '';
+    if (k.startsWith('glow')) o.material = glow; else if (k.startsWith('glass')) o.material = base.glass; else if (k.startsWith('mark')) o.material = mark;
+    else { const m = o.material; m.envMapIntensity = 1.35; for (const t of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']) if (m[t]) m[t].anisotropy = 8; }
+    o.castShadow = !/glow|glass|mark/.test(k); o.receiveShadow = true;
+  });
+  const mag = part('mag'), lights = ammoLights(bar.on === 'mag' ? mag : g, bar.n, new THREE.BoxGeometry(...bar.size), glow, bar.at);
+  const moving = {}; for (const n of ['bolt', 'slide', 'trigger']) { const o = part(n); if (o) moving[n] = { o, z: o.position.z }; }
+  g.userData = { ...data, kind, mag, magHome: mag.position.clone(), moving, glow, glowBase: base.glowBase, ammoBar: lights.bars, ammoInstances: lights.mesh };
+  return g;
+}
+
 // ---------------------------------------------------------------- XLR-7「破城弩」雷射長槍（自己的）
 // 彈量燈：8 格，在彈匣左側
 export function makeRifle(o = {}) {
+  if (GUNS.rifle) return baked('rifle', { muzzle: new THREE.Vector3(0, 0, 1.25), scopeEye: new THREE.Vector3(0, 0.122, 0.2), scopeY: 0.122, charge: new THREE.Vector3(0.055, 0.045, 0.418),
+    gripR: new THREE.Vector3(-0.031, -0.028, 0.238), gripL: new THREE.Vector3(0.098, -0.078, 0.62) },
+  { on: 'mag', n: 8, size: [0.0014, 0.0068, 0.0052], at: (i) => [0.0184, -0.030 - i * 0.0105, 0.0112 + i * 0.0007] });
   const base = mats('gov'), M = { ...base, glow: base.glow.clone() };
   const P = { shell: [], dark: [], accent: [], metal: [], red: [], glow: [], glass: [] };
   const W = 0.058;
@@ -297,6 +328,8 @@ export function makeRifle(o = {}) {
 // ---------------------------------------------------------------- XP-2 雷射手槍（自己的）
 // 原點＝握把中心（手的位置），+Z 槍口
 export function makePistol() {
+  if (GUNS.pistol) return baked('pistol', { muzzle: new THREE.Vector3(0, 0.04, 0.185), sightY: 0.068, gripR: new THREE.Vector3(-0.026, 0.016, -0.105), gripL: new THREE.Vector3(0.018, -0.07, -0.045) },
+    { n: 7, size: [0.0008, 0.0028, 0.0038], at: (i) => [0.0132, -0.0050, 0.0965 + i * 0.0062] });
   const base = mats('gov'), M = { ...base, glow: base.glow.clone() };
   const P = { shell: [], dark: [], accent: [], metal: [], red: [], glow: [], glass: [] };
   // 薄壁滑套、內部鋼製發射器與側面散熱開口。
@@ -344,6 +377,9 @@ export function makePistol() {
 
 // ---------------------------------------------------------------- XSM-9：短槍管、骨架托、垂直彈匣，近中距離連射
 export function makeSMG() {
+  if (GUNS.smg) return baked('smg', { muzzle: new THREE.Vector3(0, 0, 0.667), sightY: 0.122, sightZ: 0.285, charge: new THREE.Vector3(0.05, 0.036, 0.312),
+    gripR: new THREE.Vector3(-0.03, -0.016, 0.135), gripL: new THREE.Vector3(0.079, -0.076, 0.43) },
+  { on: 'mag', n: 8, size: [0.0012, 0.0088, 0.0056], at: (i) => [0.0178, -0.040 - i * 0.0136, 0.0005 + i * 0.0010] });
   const base = mats('gov'), M = { ...base, glow: base.glow.clone() };
   const P = { shell: [], dark: [], accent: [], metal: [], red: [], glow: [], glass: [] };
   P.dark.push(rbox(0.041, 0.12, 0.021, 0.005, 0, -0.015, 0.01));

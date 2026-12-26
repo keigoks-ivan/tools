@@ -1,0 +1,72 @@
+<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>天空烘焙</title><canvas id="c"></canvas><script type="module">
+// 黃昏戰場的天空：在顯示卡上逐像素穿過立體雲層算光，輸出跟遊戲相同的經緯圖（橫向 360 度、縱向仰角 -10～90 度）
+const VS=`#version 300 es
+in vec2 p;void main(){gl_Position=vec4(p,0.,1.);}`;
+const HASH=`vec3 h3(uvec3 v){v=v*1664525u+1013904223u;v.x+=v.y*v.z;v.y+=v.z*v.x;v.z+=v.x*v.y;v^=v>>16u;v.x+=v.y*v.z;v.y+=v.z*v.x;v.z+=v.x*v.y;return vec3(v)*(1./4294967295.);}`;
+const NOISE=`#version 300 es
+precision highp float;precision highp int;uniform float layer;out vec4 o;${HASH}
+const float N=128.;
+float perlin(vec3 p,int f){vec3 i=floor(p*float(f)),w=fract(p*float(f)),u=w*w*w*(w*(w*6.-15.)+10.);float s=0.;for(int k=0;k<8;k++){vec3 c=vec3(k&1,(k>>1)&1,(k>>2)&1);vec3 g=h3(uvec3(ivec3(mod(i+c,float(f)))+ivec3(f*7)))*2.-1.;s+=dot(g,w-c)*mix(1.-u.x,u.x,c.x)*mix(1.-u.y,u.y,c.y)*mix(1.-u.z,u.z,c.z);}return s;}
+float worley(vec3 p,int f){vec3 i=floor(p*float(f)),w=fract(p*float(f));float d=9.;for(int x=-1;x<2;x++)for(int y=-1;y<2;y++)for(int z=-1;z<2;z++){vec3 c=vec3(x,y,z);vec3 q=c+h3(uvec3(ivec3(mod(i+c,float(f)))+ivec3(f*13)))-w;d=min(d,dot(q,q));}return 1.-clamp(sqrt(d),0.,1.);}
+void main(){vec3 p=vec3(gl_FragCoord.xy,layer)/N;float pf=0.,a=1.,n=0.;int f=4;for(int i=0;i<5;i++){pf+=a*perlin(p,f);n+=a;a*=.55;f*=2;}pf=clamp(pf/n*1.6+.5,0.,1.);
+ float w1=worley(p,4)*.625+worley(p,8)*.25+worley(p,16)*.125,w2=worley(p,8)*.625+worley(p,16)*.25+worley(p,32)*.125,w3=worley(p,16)*.625+worley(p,32)*.25+worley(p,48)*.125;
+ o=vec4(clamp((pf-(1.-w1)*.62)/(1.-(1.-w1)*.62),0.,1.),w1,w2,w3);}`;
+const SKY=`#version 300 es
+precision highp float;precision highp int;precision highp sampler3D;uniform sampler3D T;uniform vec2 size,off;uniform vec3 sun;uniform float seed;out vec4 o;${HASH}
+#define PI 3.14159265
+const float R=6371000.,B0=1500.,B1=6200.;
+float h2(vec2 p){return h3(uvec3(ivec3(floor(p)+70000.,17))).x;}
+float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*f*(f*(f*6.-15.)+10.);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
+float fb(vec2 p,int k){float s=0.,a=.5,n=0.;for(int i=0;i<k;i++){s+=a*n2(p);n+=a;a*=.5;p=mat2(.8,.6,-.6,.8)*p*2.03+7.3;}return s/n;}
+float rm(float x,float a,float b){return clamp((x-a)/(b-a),0.,1.);}
+float alt(vec3 p){return length(p+vec3(0,R,0))-R;}
+// 天氣圖：雲帶從逆光側鋪過來，頭頂留破口，太陽旁邊半遮半露
+float cover(vec2 q){vec2 k=q/1000.+seed*61.7;vec2 w=vec2(fb(k/19.+3.,4),fb(k/19.+31.,4))-.5;float big=fb(k/27.+w*1.4+11.,5),mid=fb(k/7.5+w*2.2+53.,4);
+ float side=dot(normalize(q+1.),normalize(sun.xz));float d=length(q)/1000.;
+ float c=big*.72+mid*.34;c+=.030*smoothstep(14.,50.,d)-.035*smoothstep(3.5,0.,d);c-=.050*smoothstep(.86,.99,side)*smoothstep(1.,4.,d)*smoothstep(26.,9.,d);return rm(c,.355,.60);}
+float dens(vec3 p,float h,bool fine){if(h<0.||h>1.)return 0.;float c=cover(p.xz);if(c<=.001)return 0.;float tall=mix(.30,1.,smoothstep(.25,.95,c));
+ float g=smoothstep(0.,.07,h)*(1.-smoothstep(tall*.42,tall,h));vec3 q=p/1000.;q.x+=h*.9;vec4 n=textureLod(T,q/12.5,0.);float b=rm(n.r*.80+textureLod(T,q/23.+.37,0.).r*.34,.0,1.)*g;
+ float d=rm(b,1.-c*.86,1.)*mix(.55,1.,h);if(d<=0.||!fine)return d;
+ vec3 wv=(textureLod(T,q/2.9+.61,0.).gba-.5)*.10;vec4 e=textureLod(T,q/1.55+wv,0.),e2=textureLod(T,q/.47+wv*2.,0.),e3=textureLod(T,q/.139+wv*5.,0.);float er=e.g*.42+e.b*.24+e.a*.12+e2.g*.15+e3.g*.07;er=mix(1.-er,er,smoothstep(.02,.30,h));
+ return rm(d,(1.-er)*.60*(1.-d*.45),1.);}
+float hg(float c,float g){float k=1.+g*g-2.*g*c;return (1.-g*g)/(4.*PI*k*sqrt(k));}
+vec3 base(vec3 d){ // 沒有雲的天空：上方鋼藍，太陽側杏金，背側灰紫，貼地一層硝煙
+ float s=max(dot(d,sun),0.),e=max(d.y,0.),az=clamp(dot(normalize(d.xz+1e-5),normalize(sun.xz))*.5+.5,0.,1.);
+ vec3 zen=vec3(.050,.098,.178),midc=mix(vec3(.128,.166,.228),vec3(.300,.262,.245),az*az),hor=mix(vec3(.300,.232,.222),vec3(1.02,.555,.250),pow(az,3.0));
+ vec3 c=mix(midc,zen,smoothstep(.10,.80,e));c=mix(hor,c,1.-exp(-pow(e/.17,.92)));
+ c+=vec3(1.,.60,.27)*(pow(s,6.)*.16+pow(s,40.)*.34+pow(s,420.)*1.1);return c;}
+void main(){vec2 px=gl_FragCoord.xy+off;vec3 tot=vec3(0);const int AA=3;
+ for(int j=0;j<AA;j++){vec3 r=h3(uvec3(ivec3(px,j+9)));vec2 q=(px+r.xy-.5+.5)/size;float a=(q.x-.5)*2.*PI,el=radians(90.-q.y*100.);vec3 d=vec3(cos(a)*cos(el),sin(el),sin(a)*cos(el));
+ vec3 bg=base(d);float cs=dot(d,sun);
+ if(d.y>.004){ // 高空卷雲與魚鱗雲
+  float t=(sqrt(R*R*d.y*d.y+2.*R*9000.+81e6)-R*d.y);vec2 k=(d*t).xz/1000.;vec2 w=vec2(fb(k/16.+5.,4),fb(k/16.+25.,4))-.5;vec2 s=mat2(.86,.5,-.5,.86)*(k+w*4.2);
+  float ci=rm(fb(vec2(s.x/30.,s.y/4.6)+w*.7,6)*.55+fb(vec2(s.x/9.,s.y/.75)+w*1.1,5)*.45,.47,.82)*smoothstep(.46,.72,fb(k/14.+w*1.6+77.,4));
+  float t2=(sqrt(R*R*d.y*d.y+2.*R*6200.+38e6)-R*d.y);vec2 k2=(d*t2).xz/1000.;vec2 w2=vec2(fb(k2/9.+45.,4),fb(k2/9.+95.,4))-.5;
+  float cell=textureLod(T,vec3(k2/7.4+w2*.5,.23),0.).g*.6+textureLod(T,vec3(k2/2.6+w2*.8,.61),0.).b*.4;float ac=rm(cell,.50,.80)*smoothstep(.50,.68,fb(k2/21.+135.,4));
+  float fade=smoothstep(.01,.13,d.y);float ph=hg(cs,.62)*3.4+.42;vec3 lit=mix(vec3(.60,.52,.50),vec3(1.05,.72,.46),pow(cs*.5+.5,2.));bg=mix(bg,lit*ph,ci*.42*fade);bg=mix(bg,bg*.55+lit*(ph*.95)*(1.-ac*.30),ac*.60*fade);}
+ vec3 L=vec3(0);float Tr=1.,dist=0.,wsum=0.;
+ float up=max(d.y,-.02),bA=R*up,t0=sqrt(max(bA*bA+2.*R*B0+B0*B0,0.))-bA,t1=sqrt(max(bA*bA+2.*R*B1+B1*B1,0.))-bA;
+ if(d.y>-.004&&t0<150000.){t1=min(t1,t0+42000.);float n=mix(300.,330.,clamp(d.y*2.,0.,1.)),st=(t1-t0)/n,t=t0+st*r.z;
+  float p0=hg(cs,.78),p1=hg(cs,.40),p2=hg(cs,.12),pb=hg(cs,-.25);vec3 sc=vec3(1.,.655,.375)*13.5;
+  for(int i=0;i<700;i++){if(t>t1||Tr<.006)break;vec3 p=d*t;float al=alt(p),h=(al-B0)/(B1-B0);float dn=dens(p,h,true);
+   if(dn>.002){float od=0.,ls=70.;vec3 lp=p;for(int k=0;k<9;k++){lp+=sun*ls;float lh=(alt(lp)-B0)/(B1-B0);od+=dens(lp,lh,k<5)*ls;ls*=1.5;}
+    float ext=.042,ta=od*ext;vec3 E=vec3(0);float A=1.,Bk=1.;for(int k=0;k<4;k++){float ph=k==0?mix(p0,pb,.22)*.75+p1*.25:k==1?p1:k==2?p2:1./(4.*PI);E+=sc*A*exp(-ta*Bk)*ph;A*=.48;Bk*=.30;}
+    E*=mix(1.,1.-exp(-dn*9.),.45);
+    vec3 am=mix(vec3(.050,.053,.066),vec3(.100,.132,.195),smoothstep(0.,.75,h))*mix(.60,1.15,smoothstep(0.,.6,h));am+=vec3(.16,.085,.040)*pow(max(dot(normalize(d.xz),normalize(sun.xz)),0.),3.)*(1.-h)*.45;
+    float a=1.-exp(-dn*ext*st);L+=Tr*a*(E+am);dist+=Tr*a*t;wsum+=Tr*a;Tr*=1.-a;t+=st;}
+   else t+=st*(dens(p,h,false)>0.?1.:1.8);}
+  if(wsum>0.){float D=dist/wsum;vec3 hz=base(normalize(vec3(d.x,max(d.y,.015),d.z)));float f=1.-exp(-max(0.,D-6000.)/52000.);L=mix(L,hz*(1.-Tr),f);}}
+ vec3 c=bg*Tr+L;
+ // 低空硝煙帶
+ float sm=textureLod(T,vec3(cos(a)*.42,el*.9,sin(a)*.42)+.3,0.).r*.6+textureLod(T,vec3(cos(a)*1.3,el*3.1,sin(a)*1.3)+.7,0.).r*.4;float band=exp(-max(d.y,0.)*mix(17.,8.,sm))*smoothstep(.28,.72,sm);vec3 smk=base(normalize(vec3(d.x,.03,d.z)))*vec3(.56,.52,.50);c=mix(c,smk,band*.62);
+ tot+=max(c,vec3(0));}
+ tot/=float(AA);tot=clamp(tot/2.2,0.,1.);vec3 sr=mix(12.92*tot,1.055*pow(tot,vec3(1./2.4))-.055,step(.0031308,tot));o=vec4(sr+(h3(uvec3(ivec3(px,5)))-.5)/255.,1.);}`;
+window.bake=(W,H,sun,tile=256)=>{const c=document.getElementById('c');c.width=W;c.height=H;const g=c.getContext('webgl2',{preserveDrawingBuffer:true,antialias:false});g.getExtension('EXT_color_buffer_float');
+ const prog=f=>{const p=g.createProgram();for(const[t,s]of[[g.VERTEX_SHADER,VS],[g.FRAGMENT_SHADER,f]]){const h=g.createShader(t);g.shaderSource(h,s);g.compileShader(h);if(!g.getShaderParameter(h,g.COMPILE_STATUS))throw new Error(g.getShaderInfoLog(h));g.attachShader(p,h);}g.bindAttribLocation(p,0,'p');g.linkProgram(p);if(!g.getProgramParameter(p,g.LINK_STATUS))throw new Error(g.getProgramInfoLog(p));return p;};
+ g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),g.STATIC_DRAW);g.enableVertexAttribArray(0);g.vertexAttribPointer(0,2,g.FLOAT,false,0,0);
+ const tx=g.createTexture();g.bindTexture(g.TEXTURE_3D,tx);g.texStorage3D(g.TEXTURE_3D,1,g.RGBA8,128,128,128);for(const k of[g.TEXTURE_MIN_FILTER,g.TEXTURE_MAG_FILTER])g.texParameteri(g.TEXTURE_3D,k,g.LINEAR);for(const k of[g.TEXTURE_WRAP_S,g.TEXTURE_WRAP_T,g.TEXTURE_WRAP_R])g.texParameteri(g.TEXTURE_3D,k,g.REPEAT);
+ const np=prog(NOISE),fb=g.createFramebuffer();g.useProgram(np);g.bindFramebuffer(g.FRAMEBUFFER,fb);g.viewport(0,0,128,128);const ul=g.getUniformLocation(np,'layer');for(let i=0;i<128;i++){g.framebufferTextureLayer(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,tx,0,i);g.uniform1f(ul,i+.5);g.drawArrays(g.TRIANGLES,0,3);}
+ g.bindFramebuffer(g.FRAMEBUFFER,null);const p=prog(SKY);g.useProgram(p);g.viewport(0,0,W,H);const u=n=>g.getUniformLocation(p,n);g.uniform2f(u('size'),W,H);g.uniform2f(u('off'),0,0);g.uniform3fv(u('sun'),sun);g.uniform1f(u('seed'),window.SEED??1);g.enable(g.SCISSOR_TEST);
+ const L=[];for(let y=0;y<H;y+=tile)for(let x=0;x<W;x+=tile)L.push([x,y]);window.bakeTiles=L;window.bakeStep=n=>{const px=new Uint8Array(4);for(let i=0;i<n&&L.length;i++){const[x,y]=L.shift();g.scissor(x,y,tile,tile);g.drawArrays(g.TRIANGLES,0,3);g.readPixels(x,y,1,1,g.RGBA,g.UNSIGNED_BYTE,px);}return L.length;};
+ window.bakeRow=(y,h)=>{const b=new Uint8Array(W*h*4);g.readPixels(0,y,W,h,g.RGBA,g.UNSIGNED_BYTE,b);let s='';for(let i=0;i<b.length;i+=32768)s+=String.fromCharCode.apply(null,b.subarray(i,i+32768));return btoa(s);};return g.getParameter(g.VERSION)+' '+g.getError();};
+</script>

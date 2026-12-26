@@ -1,5 +1,6 @@
 // 續作獨立港區：實際可通行的海關、冷藏場、修船棚與貨運碼頭。
 // 共用掃描材質；靜態結構按材質合併，海面不建立反射攝影機。
+import * as ridgeModule from '../ridge.js';
 import * as THREE from 'three';
 import { Builder } from '../zero/kit.js';
 import { car, carMaterials } from '../zero/props.js';
@@ -395,16 +396,17 @@ export function buildMap(scene, mats, solid, PL, A, world) {
   function prop(name, x, z, y = 0, ry = 0, extra = {}) { return PL.add(name, x, y, z, ry, { solid: true, ...extra }); }
   function civilianCar(x, z, ry = 0) {
     const g = car(1, false), materials = carMaterials(), group = new THREE.Group(), meshes = [];
-    for (const [key, mat] of [['body', 'carPaint'], ['dark', 'carDark'], ['metal', 'carMetal'], ['glass', 'carGlass'], ['lights', 'carLights']]) if (g[key]) {
+    for (const [key, mat] of [['body', 'carPaint'], ['dark', 'carDark'], ['metal', 'carMetal'], ['glass', g.hull ? 'carWindow' : 'carGlass'], ['lights', 'carLights']]) if (g[key]) {
       const m = new THREE.Mesh(g[key], materials[mat]); m.name = 'civilian-car-' + key;
       m.castShadow = !materials[mat].userData.noCast; m.receiveShadow = true; group.add(m); meshes.push(m);
     }
     group.position.set(x, 0, z); group.rotation.y = ry; group.updateMatrix(); group.matrixAutoUpdate = false; scene.add(group);
     const bb = new THREE.Box3();
-    for (const m of meshes) { m.geometry.computeBoundingBox(); bb.union(m.geometry.boundingBox); }
+    const hulls = g.hull ? ['body', 'dark', 'metal', 'glass', 'lights'].map(k => g.hull[k]).filter(Boolean) : meshes.map(m => m.geometry);   // 碰撞與子彈判定用 hull
+    for (const h of hulls) { h.computeBoundingBox(); bb.union(h.boundingBox); }
     bb.applyMatrix4(group.matrix);
     const box = solid.add({ x0: bb.min.x, x1: bb.max.x, y0: bb.min.y, y1: bb.max.y, z0: bb.min.z, z1: bb.max.z, mat: 'metal' });
-    if (PL.reg) PL.reg.push({ name: 'covered_car', h: { mat: group.matrix, geometries: meshes.map(mesh => mesh.geometry), hide() { group.visible = false; box.dead = true; } }, box });
+    if (PL.reg) PL.reg.push({ name: 'covered_car', h: { mat: group.matrix, geometries: hulls, hide() { group.visible = false; box.dead = true; } }, box });
     const triangles = meshes.reduce((sum, mesh) => sum + (mesh.geometry.index?.count || mesh.geometry.attributes.position.count) / 3, 0);
     M.cars.push({ x, y: 0, z, ry, profile: g.profile, meshes, triangles });
   }
@@ -625,6 +627,7 @@ export function buildMap(scene, mats, solid, PL, A, world) {
     scene.environmentIntensity = .7;
     world.skyDome.material.uniforms.fogCol.value.copy(scene.fog.color);
     world.buildKobeBackdrop({harbor:true});
+    if (A.ridge && A.relief) { const r = ridgeModule.buildRidge(A.ridge, A.relief); r.rotation.y = Math.PI / 2; r.position.set(SHORE - KOBE_RELIEF.anchorZ, 0, KOBE_RELIEF.anchorX); scene.add(r); world.ridge = r; world.terrainMesh.material.userData.ridgeSink.value = 1; }
   }
   b.B.portGround.quad([-250,.025,320], [SHORE,.025,320], [SHORE,.025,-590], [-250,.025,-590], [0,1,0]);
   // 海堤有厚度與潮痕，沒有穿越海面的隱形地板。

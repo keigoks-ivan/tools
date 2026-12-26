@@ -74,6 +74,7 @@ const [A, SURF, MODELS, kit, , lightVolume] = await Promise.all([
   loadAssets(renderer, () => step(0.008)), loadSurfaces(renderer, () => step(0.008)), Models.load(() => step(0.008), Math.min(8, renderer.capabilities.getMaxAnisotropy())),
   HumanKit.load(new URL('./assets/soldier.glb', import.meta.url).href).then((k) => { step(0.1); return k; }), loadHeroMech(),
   q.has('nogi') ? null : LightVolume.load(new URL(campaign ? './assets/light-port.bin' : './assets/light-zero.bin', import.meta.url).href).catch((e) => { console.warn('[zero] 光照格點載入失敗，改用原本的環境光', e); return null; }),
+  import('./guns.js').then((m) => m.loadGuns()), import('./car-models.js').then((m) => m.loadCars()), import('./skyline.js').then((m) => m.loadFacades()), import('./props.js').then((m) => m.loadPlumes()),
 ]);
 lightVolume?.install(campaign ? { gain: 1.8, floor: .2 } : { gain: 2.6, floor: .26 });   // 要在任何材質編譯之前接上
 status.textContent = campaign ? '建立港區' : '建立街區';
@@ -126,9 +127,9 @@ scene.traverse((o) => {
     o.material.fragmentShader = o.material.fragmentShader
       .replace('float sd = max(dot(d, sunDir), 0.0);','float sd = max(dot(d, sunDir), 0.) * smoothstep(.18,.54,gain);')
       .replace('gl_FragColor = vec4(c, 1.0);', `
-        float hz = 1.0 - smoothstep(-1.0, 30.0, el);
-        c = mix(vec3(dot(c, vec3(0.3, 0.55, 0.15))), c, 0.8) * vec3(1.02, 0.97, 0.9);   // 褪色、偏暖：下午的藍天變成煙塵裡的黃昏
-        c = mix(c, fogCol * (1.0 + s * 1.6), hz * 0.8);
+        float hz = 1.0 - smoothstep(-1.0, 9.0, el);
+        c = mix(vec3(dot(c, vec3(0.3, 0.55, 0.15))), c, 0.9);
+        c = mix(c, fogCol * (1.0 + s * 1.6), hz * 0.55);
         // Rainy Kobe uses the same cloud panorama. Suppress the daylight
         // disc and warm horizon as the chapter's sky exposure falls.
         float overcast = 1.0-smoothstep(.18,.54,gain);
@@ -192,8 +193,8 @@ if (lightVolume) vScene.add(roomFill);
 function handLight() {
   lightVolume.at(camera.position, roomLight);
   roomNow.lamp.lerp(roomLight.lamp, .12); roomNow.axis.lerp(roomLight.axis, .12); roomNow.sky += (roomLight.sky - roomNow.sky) * .12;
-  const r = Math.min(1, roomNow.axis.length()), L = roomNow.lamp, peak = Math.max(L.r, L.g, L.b, 1e-4);
-  roomFill.color.setRGB(L.r / peak, L.g / peak, L.b / peak); roomFill.intensity = peak * r;
+  const r = Math.min(1, roomNow.axis.length()), L = roomNow.lamp, raw = Math.max(L.r, L.g, L.b, 1e-4), peak = raw / (1 + raw * .55);   // 站在燈下時壓住，手套和槍身才不會死白
+  roomFill.color.setRGB(L.r / raw, L.g / raw, L.b / raw); roomFill.intensity = peak * r;
   roomFill.position.copy(roomNow.axis).applyQuaternion(_hq.copy(camera.quaternion).invert());
   vm.hemi.intensity = vm.hemi.intensity * (.2 + .8 * roomNow.sky) + peak * .28 * (1 - r * .5);
   vScene.environmentIntensity *= .22 + .78 * roomNow.sky;
@@ -1528,7 +1529,7 @@ function frame(now = performance.now()) {
   for(const e of G.enemies)G.ground.blockFoot(e);
   updateBolts(dt);
   updateGrenades(dt);
-  D.update(dt);
+  D.update(dt); placer.update(camera, performance.now() / 1000);
   if (stage === 'play' && !finale) {
     if(!G.ground.occupied){updateEncounters();updateHatch(dt);updateMissions(dt);updatePickup();updateLoot();G.field.update(input);journey?.assist?.(dt,G,input,done);}
     else hud.prompt=null;

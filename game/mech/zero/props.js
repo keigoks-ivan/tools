@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { grimeTex } from './kit.js';
 import { buildJapaneseCar } from '../japanese-cars.mjs';
+import { carModel, vanModel } from './car-models.js';
 import { carReflectionShader } from '../car-material.js';
 
 const cache = {};
@@ -96,21 +97,49 @@ const liner = (x, z, r, w, y = 0.3) => tint(flip(new THREE.CylinderGeometry(r, r
 
 // ---------------------------------------------------------------- 日本乘用車（面向 +Z）；保留舊的撞車 variant 2
 export function car(variant = 0, burned = true, detail = true) {
-  return buildJapaneseCar(variant === 2 ? 0 : variant === 3 ? 2 : variant, { burned, crashed: variant === 2, detail });
+  const shape = variant === 2 ? 0 : variant === 3 ? 2 : variant, crashed = variant === 2, hull = buildJapaneseCar(shape, { burned, crashed, detail });
+  return carModel(shape, { burned, crashed }, hull) || hull;
 }
 
 // 乘用車的烤漆、橡膠、輪圈與玻璃不套建築窗簾或鏽鐵照片；全車共用五個材質。
+// 停在街上沒人洗的車：頂面積灰、下緣泥垢、雨水流痕（世界座標雜訊，不用貼圖）
+function carGrime(sh, kind) {
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGrimeP, vGrimeN;')
+    .replace('#include <project_vertex>', '#include <project_vertex>\nvGrimeP = (modelMatrix * vec4(transformed, 1.0)).xyz; vGrimeN = normalize(mat3(modelMatrix) * objectNormal);');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+    varying vec3 vGrimeP, vGrimeN;
+    float gH(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+    float gN(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(mix(gH(i), gH(i + vec3(1,0,0)), f.x), mix(gH(i + vec3(0,1,0)), gH(i + vec3(1,1,0)), f.x), f.y), mix(mix(gH(i + vec3(0,0,1)), gH(i + vec3(1,0,1)), f.x), mix(gH(i + vec3(0,1,1)), gH(i + vec3(1,1,1)), f.x), f.y), f.z); }
+    float carGrimeK;`)
+    .replace('#include <color_fragment>', `#include <color_fragment>
+      { float nA = gN(vGrimeP * 2.7), nB = gN(vGrimeP * vec3(23.0, 3.1, 23.0)), nC = gN(vGrimeP * 41.0);
+        float up = smoothstep(.35, .95, vGrimeN.y), side = 1.0 - up;
+        float low = smoothstep(.75, .18, vGrimeP.y + nA * .25) * side;
+        float run = smoothstep(.60, .85, nB) * side * smoothstep(.2, .6, nA) * .45;
+        carGrimeK = clamp(up * (.18 + .42 * nA) * (.75 + .5 * nC) + low * .75 + run, 0.0, .85);
+        ${kind === 2 ? 'carGrimeK *= .8; diffuseColor.a = mix(diffuseColor.a, .93, carGrimeK);' : ''}
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.155, .135, .11) * (.8 + .4 * nC), carGrimeK * .72); }`)
+    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, .82, carGrimeK);')
+    .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor *= 1.0 - carGrimeK;')
+    .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n #ifdef USE_CLEARCOAT\n material.clearcoat *= 1.0 - carGrimeK * .85; material.clearcoatRoughness = min(1.0, material.clearcoatRoughness + carGrimeK * .3);\n #endif');
+}
+
 export function carMaterials() {
   if (cache.carMaterials) return cache.carMaterials;
   const material = (opts) => new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, ...opts });
   const carPaint = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: .24, metalness: .24, clearcoat: 1, clearcoatRoughness: .07, ior: 1.5, specularIntensity: 1, envMapIntensity: 1, vertexColors: true });
   const carGlass = new THREE.MeshPhysicalMaterial({ color: 0x7b8589, roughness: .045, metalness: 0, clearcoat: 1, clearcoatRoughness: .035, ior: 1.52, specularIntensity: 1, transparent: false, opacity: 1, transmission: 0, envMapIntensity: 1.2, vertexColors: true });
-  carPaint.onBeforeCompile = sh => { sh.fragmentShader = carReflectionShader(sh.fragmentShader, 1.25); };
+  carPaint.onBeforeCompile = sh => { carGrime(sh, 1); sh.fragmentShader = carReflectionShader(sh.fragmentShader, 1.25); };
   carGlass.onBeforeCompile = sh => { sh.fragmentShader = carReflectionShader(sh.fragmentShader, 1.4); };
-  carPaint.customProgramCacheKey = () => 'japanese-car-paint-reflection-v2';
+  // 看得到內裝的車窗：深色隔熱玻璃，帶一層灰
+  const carWindow = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: .05, metalness: 0, clearcoat: 1, clearcoatRoughness: .04, ior: 1.52, transparent: true, opacity: .58, depthWrite: false, vertexColors: true });
+  carWindow.onBeforeCompile = sh => { carGrime(sh, 2); sh.fragmentShader = carReflectionShader(sh.fragmentShader, 1.4); };
+  carWindow.customProgramCacheKey = () => 'japanese-car-window-v1'; carWindow.userData.noCast = true;
+  carPaint.customProgramCacheKey = () => 'japanese-car-paint-reflection-v3';
   carGlass.customProgramCacheKey = () => 'japanese-car-glass-reflection-v2';
   carGlass.userData.noCast = true;
-  const materials = (cache.carMaterials = { carPaint, carDark: material({ roughness: .94 }), carMetal: material({ roughness: .24, metalness: .7 }), carGlass, carLights: material({ roughness: .18, metalness: .05 }) });
+  const materials = (cache.carMaterials = { carPaint, carDark: material({ roughness: .94 }), carMetal: material({ roughness: .24, metalness: .7 }), carGlass, carLights: material({ roughness: .18, metalness: .05 }), carWindow });
   for (const m of Object.values(materials)) m.userData.carSurface = true;
   return materials;
 }
@@ -152,6 +181,7 @@ export function bus() {
 
 // ---------------------------------------------------------------- 救護車（廂型：長 6、寬 2.4、高 2.6 m，面向 +Z）：白漆、紅色腰帶、車頭玻璃
 export function van() {
+  const model = vanModel(); if (model) return model;
   if (cache.van) return cache.van;
   const AX = [2.0, -1.9], AR = 0.45;
   const zs = [-3, -2.96, -2.88, -2.7, -2.4, -2.1, -1.9, -1.7, -1.4, -1, -0.5, 0, 0.5, 0.9, 1.15, 1.25, 1.45, 1.65, 1.8, 2.0, 2.2, 2.4, 2.6, 2.78, 2.9, 2.96, 3];
@@ -267,43 +297,58 @@ export function lightCone(len, r0, r1, color, opacity = 0.12) {
 
 // ---------------------------------------------------------------- 遠方的濃煙柱（城裡其他地方在燒）：一片片面向鏡頭的長條，雜訊往上捲；全部一個網格、一次畫完
 //   list：[[x, 底部 y, z, 寬, 高], ...]；霧照一般材質算（離越遠越淡）
+let plumeMap = null;
+export function loadPlumes() {
+  return new THREE.TextureLoader().loadAsync(new URL('./assets/plume.webp', import.meta.url).href).then((t) => { t.anisotropy = 4; plumeMap = t; }).catch(() => {});
+}
 export function smokePlumes(list) {
-  const P = [], B = [], S = [], I = [];
+  const P = [], B = [], S = [], I = [], N = 10;
   list.forEach(([x, y, z, w, h], i) => {
     const k = P.length / 3;
-    for (const [u, v] of [[-0.5, 0], [0.5, 0], [0.5, 1], [-0.5, 1]]) { P.push(u, v, 0); B.push(x, y, z); S.push(w, h, i * 0.137); }
-    I.push(k, k + 1, k + 2, k, k + 2, k + 3);
+    for (let r = 0; r <= N; r++) for (const u of [-.5, .5]) { P.push(u, r / N, 0); B.push(x, y, z); S.push(h * .8333, h, i); }   // 分段：讓煙柱順著風彎
+    for (let r = 0; r < N; r++) { const q = k + r * 2; I.push(q, q + 1, q + 3, q, q + 3, q + 2); }
   });
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('base', new THREE.Float32BufferAttribute(B, 3)); g.setAttribute('prm', new THREE.Float32BufferAttribute(S, 3)); g.setIndex(I);
   g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
   const m = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, fog: true,
-    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { noise: { value: null }, time: { value: 0 } }]),
-    vertexShader: `attribute vec3 base, prm; varying vec2 vUv; varying float vSeed, vDist;
+    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { map: { value: null }, noise: { value: null }, time: { value: 0 }, sunCol: { value: new THREE.Color(1, .8, .6) }, skyCol: { value: new THREE.Color(.3, .33, .4) }, sun: { value: new THREE.Vector3(.7, .4, .5) } }]),
+    vertexShader: `attribute vec3 base, prm; varying vec2 vUv; varying float vSeed, vDist, vSide, vBack; uniform vec3 sun;
       void main() {
-        vec3 to = cameraPosition - base; to.y = 0.0; vec3 rt = normalize(vec3(to.z, 0.0, -to.x));
-        float v = position.y, wid = prm.x * (0.55 + 0.9 * v * v);
-        vec3 transformed = base + rt * position.x * wid + vec3(0.0, v * prm.y, 0.0) + vec3(0.26, 0.0, 0.1) * v * v * prm.y;   // 往上散開、被風吹斜
+        vec3 to = cameraPosition - base; to.y = 0.0; to = normalize(to); vec3 rt = vec3(to.z, 0.0, -to.x);
+        float v = position.y;
+        vec3 transformed = base + rt * position.x * prm.x + vec3(0.0, v * prm.y, 0.0) + vec3(0.34, 0.0, 0.13) * v * v * prm.y;   // 往上被風吹斜
         vec4 mvPosition = viewMatrix * vec4(transformed, 1.0);
-        vUv = vec2(position.x, v); vSeed = prm.z; vDist = length(transformed - cameraPosition);
+        vec3 s = normalize(vec3(sun.x, 0.0, sun.z)); vSide = dot(s, rt); vBack = max(0.0, -dot(s, to));
+        vUv = vec2(position.x + .5, v); vSeed = prm.z; vDist = length(transformed - cameraPosition);
         gl_Position = projectionMatrix * mvPosition;
       }`,
-    fragmentShader: `uniform sampler2D noise; uniform float time; uniform vec3 fogColor; uniform float fogDensity; varying vec2 vUv; varying float vSeed, vDist;
+    fragmentShader: `uniform sampler2D map, noise; uniform float time; uniform vec3 fogColor, sunCol, skyCol; uniform float fogDensity; varying vec2 vUv; varying float vSeed, vDist, vSide, vBack;
+      vec4 look(vec2 q, float cell) { q = clamp(q, .004, .996); return texture2D(map, vec2((cell + q.x) / 3.0, q.y)); }
       void main() {
-        float t = time * 0.012, v = vUv.y;
-        float n = texture2D(noise, vec2(vUv.x * 0.45 + vSeed, v * 0.6 - t)).r * 0.6 + texture2D(noise, vec2(vUv.x * 0.28 - vSeed * 3.0, v * 0.38 - t * 0.5)).b * 0.4;
-        float edge = 1.0 - smoothstep(0.08, 0.5, abs(vUv.x) + (n - 0.5) * 0.4);
-        float a = edge * smoothstep(0.0, 0.05, v) * (1.0 - smoothstep(0.45, 1.0, v)) * smoothstep(0.18, 0.42, n + (1.0 - v) * 0.22);
-        vec3 c = mix(vec3(0.04, 0.036, 0.032), vec3(0.17, 0.155, 0.14), v) * (0.75 + n * 0.5);
-        c = mix(c, fogColor, (1.0 - exp(-vDist * fogDensity * 0.35)) * 0.8);   // 霧只算一部分：煙柱在高空，不然整柱被霧洗白
-        gl_FragColor = vec4(c, min(1.0, a * 1.15));
+        // 兩段交替往上推，再加低頻扭動：煙一直在翻，但不會看到接縫
+        float cell = mod(floor(vSeed + .5), 3.0), v = vUv.y, amp = smoothstep(0.0, .5, v);
+        vec2 w = (vec2(texture2D(noise, vec2(vUv.x * .5 + vSeed * .21, v * .5 - time * .006)).r, texture2D(noise, vec2(vUv.x * .5 - vSeed * .37, v * .5 - time * .008 + .4)).b) - .5) * vec2(.10, .07) * amp;
+        float p0 = fract(time * .035 + vSeed * .31), p1 = fract(p0 + .5), k = abs(p0 * 2.0 - 1.0);
+        vec4 t = mix(look(vUv + w - vec2(0.0, (p0 - .5) * .085 * amp), cell), look(vUv + w * .8 - vec2(0.0, (p1 - .5) * .085 * amp), cell), k);
+        float a = t.a * (1.0 - smoothstep(.50, .98, v + (texture2D(noise, vec2(vUv.x * .7 + vSeed, v * .4)).r - .5) * .35)) * mix(1.0, .82, v);
+        float side = mix(t.r, t.g, vSide * .5 + .5), rim = pow(1.0 - t.a, 1.5) * .9 + t.b * .25;
+        vec3 alb = mix(vec3(.026, .025, .025), vec3(.118, .117, .118), smoothstep(.05, .85, v)), sunC = mix(vec3(dot(sunCol, vec3(.33))), sunCol, .5);
+        vec3 c = alb * (sunC * mix(side * 1.35, rim, vBack * .75) + skyCol * (.35 + .9 * t.b));
+        c += vec3(1.3, .34, .06) * smoothstep(.055, .0, v - (t.b - .4) * .05) * (.2 + side) * .32;   // 底部被火光照亮
+        c = mix(c, fogColor * vec3(.70, .78, .90), (1.0 - exp(-vDist * fogDensity * 0.35)) * 0.42);
+        gl_FragColor = vec4(c, a);
       }`,
   });
-  m.uniforms.noise.value = grimeTex();
-  const mesh = new THREE.Mesh(g, m);
+  m.uniforms.noise.value = grimeTex(); m.uniforms.map.value = plumeMap;
+  const mesh = new THREE.Mesh(g, m); let day = null, hemi = null;
   mesh.frustumCulled = false; mesh.renderOrder = -1; mesh.userData.noAO = true; mesh.name = 'plumes';
-  mesh.onBeforeRender = () => { m.uniforms.time.value = performance.now() / 1000; };
+  mesh.onBeforeRender = (r, scene) => {
+    m.uniforms.time.value = performance.now() / 1000;
+    if (!day) scene.traverse((o) => { if (o.isDirectionalLight && (!day || o.intensity > day.intensity)) day = o; if (o.isHemisphereLight && !hemi) hemi = o; });
+    if (day) { m.uniforms.sunCol.value.copy(day.color).multiplyScalar(day.intensity * .95); m.uniforms.sun.value.subVectors(day.position, day.target.position).normalize(); } if (hemi) m.uniforms.skyCol.value.copy(hemi.color).multiplyScalar(hemi.intensity * .75);
+  };
   return mesh;
 }
 

@@ -19,11 +19,14 @@ import { kitanoBuilder, kitanoSignMaterial, kitanoSignUV } from '../kobe-kitano.
 import { kitanoGardenMaterial } from '../kobe-garden.mjs';
 import { kitanoHeritageMaterial } from '../kobe-heritage.mjs';
 
+import { facadeMaterial, cityWall, canDress, sideWall, shedWall, windowPane, windowGlass, paneFace } from './skyline.js';
+import { dressRoof } from '../tower.js';
+
 const H1 = 3.4;   // 一層樓高
 
 export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
   // 額外的純色材質：玻璃、窗洞深處、燈、警示漆
-  mats.glass = streetGlassMaterial();
+  mats.glass = windowGlass(streetGlassMaterial());
   mats.void = new THREE.MeshStandardMaterial({ color: 0x0b0b0c, roughness: 1, vertexColors: true });
   mats.lamp = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 2.4, 2.0), vertexColors: true });
   mats.warm = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.2, 0.5), vertexColors: true });
@@ -56,6 +59,7 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
   mats.warm.userData.alias = 'lamp'; mats.warm.userData.aliasTint = [2.2 / 2.6, 1.2 / 2.4, 0.5 / 2.0];   // 暖色窗燈＝日光燈的桶染橘
   for (const k of ['lamp', 'glass', 'hazard']) mats[k].userData.noCast = true;
   Object.assign(mats, PR.carMaterials());
+  const fac = facadeMaterial(); if (fac) mats.facade = fac;
   mats.kitanoSigns = kitanoSignMaterial();
   mats.kitanoGarden=kitanoGardenMaterial();
   mats.kitanoHeritage=kitanoHeritageMaterial();
@@ -177,6 +181,8 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
   const DEC = [];
   const decal = (tile, cx, cy, cz, u, v) => DEC.push([tile, cx, cy, cz, u, v]);
   function scorch(x, y, z, r, ry = 0, tile = 0) { const c = Math.cos(ry), s = Math.sin(ry); decal(tile, x, y + 0.045, z, [r * 0.5 * c, 0, -r * 0.5 * s], [r * 0.85 * s, 0, r * 0.85 * c]); }
+  // 車底的接觸陰影：圖集第 4 格，中間最黑、往外約 20 公分淡掉
+  function contact(x, y, z, hl, hw, ry) { const c = Math.cos(ry), s = Math.sin(ry), w = hw + .22, l = hl + .24; decal(4, x, y + 0.03, z, [w * c, 0, -w * s], [l * s, 0, l * c]); }
   // 牆上（side＝牆面朝向；a＝沿牆位置）
   function wallDecal(tile, side, fix, a, y, w, h) {
     const o = side === 'n' || side === 'e' ? 0.02 : -0.02, al = side === 'n' || side === 's';
@@ -191,11 +197,16 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
     if (win && !o.historic && !o.y0 && ['wall','brick','concrete'].includes(mat)) mat='jpconcrete';
     const y0 = o.y0 || 0;
     const f0 = Math.max(o.shop ? 1 : 0, Math.ceil(y0 / H1));
-    if (!win) b.block(mat, x0, x1, y0, h, z0, z1, { skip: 'ny', ground: y0 });
+    if (!win) {
+      const f = 'nsew'.split('').filter((s) => canDress(b, mat, s === 'n' || s === 's' ? x1 - x0 : z1 - z0, h - y0, o));
+      b.block(mat, x0, x1, y0, h, z0, z1, { skip: ['ny', ...f.map((s) => ({ n: 'pz', s: 'nz', e: 'px', w: 'nx' })[s])].join(' '), ground: y0 });
+      for (const s of f) sideWall(b, s, x0, x1, z0, z1, y0, h, mat);
+    }
     else {
       // 碰撞仍是一整棟；外觀改成有厚度、真正開洞的外牆，玻璃退到牆裡。
       solid.add({ x0, x1, y0, y1: h, z0, z1, mat });
-      b.deco(mat, x0, x1, h - 0.2, h, z0, z1, { skip: 'ny', ground: y0 });
+      b.deco('concrete', x0, x1, h - 0.2, h, z0, z1, { skip: 'ny', ground: y0, tint: [.60, .63, .60] });   // 防水漆屋頂
+      if (h >= 10 && !o.noParapet && !o.historic && x1 - x0 < 60 && z1 - z0 < 60) dressRoof((p, q, r, s, t, u, c) => b.deco('landmarkPaint', p, q, r, s, t, u, { tint: c, skip: 'ny' }), x0 + .4, x1 - .4, z0 + .4, z1 - .4, h);
       for (const sd of 'nsew') skin(sd, x0, x1, z0, z1, y0, h, mat, win.includes(sd), f0, o);
       for (const s of win) windowsOn(s, x0, x1, z0, z1, h, f0, { ...o, recess: true });
     }
@@ -227,7 +238,10 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
       else b.deco(mat, Math.min(p, q), Math.max(p, q), bot, top, lo, hi, opt);
     };
     const sp = o.spacing || 3.2, ww = o.ww || 1.4, wh = o.wh || 1.7, n = Math.floor((a1 - a0 - 1) / sp), start = a0 + (a1 - a0 - n * sp) / 2 + sp / 2;
-    if (!windows || n <= 0) { put(a0, a1, y0, h); return; }
+    if (!windows || n <= 0) {
+      if (!windows && !serviceLane(side, x0, x1, z0) && canDress(b, mat, a1 - a0, h - y0, o)) return sideWall(b, side, x0, x1, z0, z1, y0, h, mat);
+      put(a0, a1, y0, h); if (!windows && mat === 'corr' && !y0 && mats.facade) shedWall(b, side, a0, a1, fix, h); return;
+    }
     let prev = y0;
     for (let f = f0; f * H1 + 2.6 < h; f++) {
       const bot = f * H1 + 0.95, top = Math.min(h, bot + wh);
@@ -423,7 +437,8 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
           b.B.lamp.quad([front,y0,a],[front,y0,d],[front,y1,d],[front,y1,a],[out,0,0],
             [.045,.12,g,g*.61],null,[1.32,.68,.24]);
           for (let j=0;j<2+Math.floor(g*4);j++) face('paint',-.14,-.13,y1-.085*j-.04,y1-.085*j,lo,hi,GL[side]);
-        } else face(lit ? 'warm' : broken ? 'void' : 'glass', o.recess ? -0.17 : 0.0, o.recess ? -0.16 : 0.015, y0, y1, lo, hi, GL[side]);
+        } else if (o.recess && !broken) windowPane(b, side, fix, -0.16, lo, hi, y0, y1, ph(c + f * 3.3, fix), lit);
+        else face(lit ? 'warm' : broken ? 'void' : 'glass', o.recess ? -0.17 : 0.0, o.recess ? -0.16 : 0.015, y0, y1, lo, hi, GL[side]);
         const tm = o.trim || 'concrete';
         face(tm, 0, 0.14, y0 - 0.14, y0, lo - 0.14, hi + 0.14);   // 窗台
         { const hh = ph(c + f * 7.1, fix); if (broken && hh < 0.22) wallDecal(2, side, fix, c, y1 + 1.3, ww * 2.1, 2.8); else if (hh > 0.8) wallDecal(3, side, fix, c, y0 - 1.05, ww * 1.25, 1.9); }   // 燒過的窗上面一片黑；窗台下的水痕
@@ -485,9 +500,10 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
       if (sk(side)) continue;
       const along = side === 's' || side === 'n', fixed = side === 's' ? z0 - t / 2 : side === 'n' ? z1 + t / 2 : side === 'w' ? x0 - t / 2 : x1 + t / 2;
       for (const [c, w = 1.4] of Wn[side] || []) {
-        const o = { breakable: 'glass', noMove: true, noFloor: true };
+        const o = { breakable: 'glass', noMove: true, noFloor: true }, at = b.B.glass.p.length;
         if (along) b.block('glass', c - w / 2, c + w / 2, 0.97, 2.28, fixed - 0.012, fixed + 0.012, o);
         else b.block('glass', fixed - 0.012, fixed + 0.012, 0.97, 2.28, c - w / 2, c + w / 2, o);
+        paneFace(b.B.glass, at, side, ph(c, fixed));
       }
     }
     // 踢腳線、門楣和內側框，保持原來的通行洞口。
@@ -734,18 +750,19 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
   }
   const CAR_PAINT = [[.82, .84, .8], [.38, .43, .46], [.06, .12, .17], [.39, .055, .045], [.065, .075, .08]];
   function drawCar(g, x, y, z, ry, burned = false, tint = CAR_PAINT[0]) {
-    const ranges = [], boxes = carBoxes(g, x, y, z, ry);
-    const parts = [[burned ? 'burnt' : 'carPaint', g.body], ['carDark', g.dark], ['carMetal', g.metal], ['carGlass', g.glass], ['carLights', g.lights]];
+    const ranges = [], hull = g.hull || g, boxes = carBoxes(hull, x, y, z, ry);   // 碰撞與子彈判定用 hull，外型只管畫面
+    const parts = [[burned ? 'burnt' : 'carPaint', g.body], ['carDark', g.dark], ['carMetal', g.metal], [g.hull ? 'carWindow' : 'carGlass', g.glass], ['carLights', g.lights]];
     for (const [mat, geometry] of parts) if (geometry) {
       const bucket = b.B[mat], start = bucket.p.length;
       b.mesh(mat, geometry, x, y, z, ry, { shade: 1, tint: mat === 'carPaint' ? tint : undefined });
       ranges.push({ bucket, start, end: bucket.p.length });
     }
-    const h = { mat: new THREE.Matrix4().makeRotationY(ry).setPosition(x, y, z), geometries: parts.map(([, geometry]) => geometry).filter(Boolean), hide() {
+    const h = { mat: new THREE.Matrix4().makeRotationY(ry).setPosition(x, y, z), geometries: [hull.body, hull.dark, hull.metal, hull.glass, hull.lights].filter(Boolean), hide() {
       for (const { bucket, start, end } of ranges) eraseRange(bucket, start, end);
       for (const box of boxes) box.dead = true;
     } };
     for (const box of boxes) Object.defineProperty(box, 'geometryHandle', { value: h });
+    if (g.profile) contact(x, y, z, g.profile.length / 2, (g.profile.width || 1.75) / 2, ry);
     M.cars.push({ x, y, z, ry, burned, profile: g.profile, triangles: parts.reduce((sum, [, geometry]) => sum + (geometry ? (geometry.index?.count || geometry.attributes.position.count) / 3 : 0), 0) });
     return { h, boxes };
   }
@@ -761,14 +778,21 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
   M.P = P;
 
   // ============================================================ 外圍：整個街區四周用高樓圍起來
-  mass(-122, 122, -128, -114, 34, 'wall', 'n');
-  mass(-122, 122, 114, 128, 30, 'wall', 's');
-  mass(-128, -114, -114, 114, 32, 'brick', 'e');
+  // 有立面圖集時：碰撞盒、亂數照舊，外觀換成一棟棟樓
+  const rim = (x0, x1, z0, z1, h, mat, win, o = {}) => {
+    if (!mats.facade) return mass(x0, x1, z0, z1, h, mat, win, o);
+    solid.add({ x0, x1, y0: o.y0 || 0, y1: h, z0, z1, mat: 'jpconcrete' }); burnMass(x0, x1, z0, z1, h, win, o);
+    const al = win === 'n' || win === 's', m = 8;   // 轉角各讓出 8 m，兩邊的樓不重疊
+    cityWall(b, win, al ? x0 + m : z0, al ? x1 - m : z1, win === 'n' ? z1 : win === 's' ? z0 : win === 'e' ? x1 : x0, h - 6, { base: o.y0 });
+  };
+  rim(-122, 122, -128, -114, 34, 'wall', 'n');
+  rim(-122, 122, 114, 128, 30, 'wall', 's');
+  rim(-128, -114, -114, 114, 32, 'brick', 'e');
   {
     const oldSeed=seed;
-    mass(114,128,-114,20,28,'wall','w',{noStreetDetail:true});
-    mass(114,128,32,114,28,'wall','w',{noStreetDetail:true});
-    mass(114,128,20,32,28,'wall','w',{y0:4.2,noStreetDetail:true});
+    rim(114,128,-114,20,28,'wall','w',{noStreetDetail:true});
+    rim(114,128,32,114,28,'wall','w',{noStreetDetail:true});
+    rim(114,128,20,32,28,'wall','w',{y0:4.2,noStreetDetail:true});
     // 洞口上方仍有原屋頂；保留原整棟外樓消耗的亂數，其他街區掩體不變。
     seed=oldSeed;burnMass(114,128,-114,114,28,'w');
   }
@@ -1245,6 +1269,7 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
   wall('corr', 'x', HZ1, 0.5, HX0, HX1, 0, HH, [], { dim: 0.9 });
   wall('corr', 'z', HX0, 0.5, HZ0, HZ1, 0, HH, [], { dim: 0.9 });
   wall('corr', 'z', HX1, 0.5, HZ0, HZ1, 0, HH, [{ a0: 60, a1: 76, y0: 0, y1: 18 }], { dim: 0.9 });
+  if (mats.facade) { shedWall(b, 's', HX0, HX1, HZ0 - .25, HH, [[14, 48]]); shedWall(b, 'n', HX0, HX1, HZ1 + .25, HH); shedWall(b, 'w', HZ0, HZ1, HX0 - .25, HH); shedWall(b, 'e', HZ0, HZ1, HX1 + .25, HH, [[59, 77]]); }
   b.block('metal', HX1 - 0.3, HX1 + 1.5, 0, 18, 76, 88);  // 大門門片（拉開到一邊）
   // 屋頂：鋼樑＋天窗帶
   for (let z = HZ0; z < HZ1; z += 12) {
@@ -1482,7 +1507,7 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
     mass(-60, -36, 34.3, 50, 16, 'concrete', 'e');
     b.block('concrete', -2.3, -2, 0, 3, 20, 40); b.block('concrete', -2.3, -2, 0, 5.4, 40, 50);   // 東側擋土牆（匝道在牆後）
     P.stairs(-32, -29.5, 32, 40, 0, 6, 'z', 1);
-    { const g = PR.van(); b.mesh('paint2', g.body, -14, 0, 30, 0.4, { shade: 1 }); b.mesh('void', g.dark, -14, 0, 30, 0.4, { shade: 1 }); b.mesh('metal', g.metal, -14, 0, 30, 0.4, { shade: 1 }); b.mesh('glass', g.glass, -14, 0, 30, 0.4, { shade: 0.8 }); }
+    { const g = PR.van(); for (const [m, k] of [['carPaint', 'body'], ['carDark', 'dark'], ['carMetal', 'metal'], ['carGlass', 'glass']]) b.mesh(m, g[k], -14, 0, 30, 0.4, { shade: 1 }); contact(-14, 0, 30, 3, 1.2, 0.4); }
     solid.add(aabb(-14, 1.3, 30, 1.2, 1.3, 3, 0.4, 'metal'));   // 救護車（碰撞盒跟原本的方塊一樣）
     P.car(-24, 24, 1.0); P.dumpster(-34.6, 22, Math.PI / 2); P.crate(-6, 36, 1.1); P.crate(-7.2, 35.3, 0.8, 0.6); P.barrel(-4, 23); P.barrel(-4.6, 22.5, 'rust');
     P.rubble(-20, 37, 2, 12); P.puddle(-26, 30, 3, 2, 0.3);
@@ -1633,11 +1658,11 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
   return M;
 }
 
-// 貼花網格：一張程式畫的 2×2 圖集，相乘混色（只會把底下變暗），不投影子、不寫深度
+// 貼花網格：一張程式畫的 2×3 圖集，相乘混色（只會把底下變暗），不投影子、不寫深度
 function buildDecals(scene, list) {
   if (!list.length) return;
-  const cv = document.createElement('canvas'); cv.width = cv.height = 512; const x = cv.getContext('2d');
-  x.fillStyle = '#fff'; x.fillRect(0, 0, 512, 512);
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 768; const x = cv.getContext('2d');
+  x.fillStyle = '#fff'; x.fillRect(0, 0, 512, 768);
   let sd = 3; const r = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
   const blob = (cx, cy, rad, a, col = '20,17,15') => { const g = x.createRadialGradient(cx, cy, 0, cx, cy, rad); g.addColorStop(0, `rgba(${col},${a})`); g.addColorStop(1, `rgba(${col},0)`); x.fillStyle = g; x.fillRect(cx - rad, cy - rad, rad * 2, rad * 2); };
   x.save(); x.beginPath(); x.rect(0, 0, 256, 256); x.clip();
@@ -1655,11 +1680,13 @@ function buildDecals(scene, list) {
   // 3 窗台下往下流的水痕
   for (let i = 0; i < 46; i++) { const px = 270 + r() * 228, len = 60 + r() * 180, g = x.createLinearGradient(0, 262, 0, 262 + len); g.addColorStop(0, `rgba(38,34,30,${0.18 + r() * 0.3})`); g.addColorStop(1, 'rgba(38,34,30,0)'); x.fillStyle = g; x.fillRect(px, 262, 2 + r() * 7, len); }
   x.restore();
+  // 4 車底接觸陰影
+  for (let i = 0; i < 28; i++) { const t = i / 27, dx = 4 + t * 52, dy = 3 + t * 28; x.fillStyle = `rgba(8,8,9,${.012 + .068 * Math.sin(t * Math.PI)})`; x.beginPath(); x.rect(dx, 512 + dy, 256 - dx * 2, 256 - dy * 2); x.fill(); }
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   const P = [], U = [], I = [];
   for (const [t, cx, cy, cz, u, v] of list) {
-    const u0 = (t % 2) * 0.5 + 0.004, v0 = t < 2 ? 0.504 : 0.004, s = 0.492, k = P.length / 3;
-    for (const [a, bb, uu, vv] of [[-1, -1, 0, 0], [1, -1, 1, 0], [1, 1, 1, 1], [-1, 1, 0, 1]]) { P.push(cx + u[0] * a + v[0] * bb, cy + u[1] * a + v[1] * bb, cz + u[2] * a + v[2] * bb); U.push(u0 + uu * s, v0 + vv * s); }
+    const u0 = (t % 2) * 0.5 + 0.004, v0 = (2 - (t >> 1)) / 3 + 0.003, s = 0.492, sv = 0.327, k = P.length / 3;
+    for (const [a, bb, uu, vv] of [[-1, -1, 0, 0], [1, -1, 1, 0], [1, 1, 1, 1], [-1, 1, 0, 1]]) { P.push(cx + u[0] * a + v[0] * bb, cy + u[1] * a + v[1] * bb, cz + u[2] * a + v[2] * bb); U.push(u0 + uu * s, v0 + vv * sv); }
     I.push(k, k + 1, k + 2, k, k + 2, k + 3);
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeBoundingSphere();

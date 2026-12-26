@@ -98,8 +98,9 @@ export class Placer {
     if (o.cast !== false) e.cast = true;
     const i = e.mats.length;
     e.mats.push(mat);
-    const h = { mat, hide() { for (const im of e.ims || []) { im.setMatrixAt(i, ZERO); im.instanceMatrix.needsUpdate = true; } } };
-    if (o.restorable) h.show = () => { for (const im of e.ims || []) { im.setMatrixAt(i, mat); im.instanceMatrix.needsUpdate = true; } };
+    const put = (m) => { if (e.far) { (e.gone ||= new Set())[m === ZERO ? 'add' : 'delete'](i); e.sig = ''; return; } for (const im of e.ims || []) { im.setMatrixAt(i, m); im.instanceMatrix.needsUpdate = true; } };
+    const h = { mat, hide() { put(ZERO); } };
+    if (o.restorable) h.show = () => put(mat);
     let box = null;
     const brk = BRK[name] && !o.noBreak && !o.bag;
     if (o.solid || brk) {
@@ -135,6 +136,9 @@ export class Placer {
     for (const e of this.list.values()) {
       if (e.name.startsWith('facade_')) continue;
       const m = this.M.get(e.name);
+      // 面數多的小型家具（貨架、販賣機）：離遠就不畫，見 update()
+      const heavy = m.parts.reduce((n, p) => n + (p.geo.index ? p.geo.index.count : p.geo.attributes.position.count) / 3, 0);
+      if (heavy >= 1500 && e.mats.length > 1 && Math.max(m.size.x, m.size.y, m.size.z) < 4) { e.far = 46; e.sig = ''; (this.distant ||= []).push(e); }
       for (const p of m.parts) {
         const im = new THREE.InstancedMesh(p.geo, p.mat, e.mats.length);
         (e.ims ||= []).push(im);
@@ -149,6 +153,16 @@ export class Placer {
       }
     }
     return { calls, tris };
+  }
+  // 每 0.2 秒把鏡頭附近的排到前面，其餘不送進顯示卡；打壞的（gone）不再出現
+  update(cam, now) {
+    if (!this.distant || now < (this.next || 0)) return; this.next = now + .2;
+    const e0 = cam.matrixWorld.elements, x = e0[12], z = e0[14];
+    for (const e of this.distant) {
+      const near = []; e.mats.forEach((m, i) => { const q = m.elements; if (!(e.gone && e.gone.has(i)) && Math.hypot(q[12] - x, q[14] - z) < e.far) near.push(i); });
+      const sig = near.join(); if (sig === e.sig) continue; e.sig = sig;
+      for (const im of e.ims) { near.forEach((i, k) => im.setMatrixAt(k, e.mats[i])); im.count = near.length; im.instanceMatrix.needsUpdate = true; }
+    }
   }
 }
 

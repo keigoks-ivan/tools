@@ -13,6 +13,8 @@ import { japaneseScenery } from './japan.js';
 import { recessedFacade, storefrontOpenings, kobeStreetDetails, kobeBlockStreets } from './kobe-street.mjs';
 import { autumnFoliage, autumnTreeTint, autumnTreeGeometry, buildAutumnTrees, forestCanopy } from './kobe-autumn.js';
 import { decodeKobeRelief, kobeCityHeight } from './kobe-relief.mjs';
+import { loadRidge, buildRidge } from './ridge.js';
+import { dressTower, dressRoof, landmarkHeight } from './tower.js';
 import { kobeCityBlocks, kobeRailway, kobeWaterfront, KOBE_CITY } from './kobe-city.mjs';
 import { kitanoScenery, kitanoSignMaterial, kitanoSignUV } from './kobe-kitano.js';
 import { kitanoGardenMaterial } from './kobe-garden.mjs';
@@ -33,6 +35,7 @@ const ASSET = './assets/';
 const COMPACT = new URL('./zero/assets/env/', import.meta.url).href;
 export const CITY = { block: 120, road: 14, walk: 18, half: 740 };
 const KITANO_MAIN = { x: -800, z: -240, yaw: Math.PI };
+const SKY_RANGE = 2.2;    // 天空圖存的是亮度除以這個值，日輪旁的雲邊才不會爆掉
 const SKY_ELEV_MIN = -10; // 天空圖裁到 -10°
 
 function rng(seed) {
@@ -53,7 +56,7 @@ export async function loadAssets(renderer, onProgress = () => {}, compact = true
     return step(t);
   });
   const hdrP = new RGBELoader().setDataType(THREE.FloatType).loadAsync(ASSET + 'env.hdr').then(step);
-  const skyP = tl.loadAsync(ASSET + 'sky.jpg').then((t) => { t.wrapS = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return step(t); });
+  const skyP = tl.loadAsync(ASSET + 'sky-dusk.webp').then((t) => { t.wrapS = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return step(t); });
   const [hdr, sky, grassD, grassN, grassA, asphD, asphN, asphA, rubD, rubN, rockD, rockN, rockA, relief] = await Promise.all([
     hdrP, skyP,
     T('grass_diff.jpg', true), T('grass_nor.jpg'), T('grass_arm.jpg'),
@@ -62,9 +65,14 @@ export async function loadAssets(renderer, onProgress = () => {}, compact = true
     T('rock_diff.jpg', true), T('rock_nor.jpg'), T('rock_arm.jpg'),
     kobe ? fetch(new URL('./assets/kobe-relief-v1.bin',import.meta.url)).then(r=>{if(!r.ok)throw new Error('Kobe relief unavailable');return r.arrayBuffer();}).then(decodeKobeRelief).catch(()=>null) : null,
   ]);
-  const fac = kobe ? FACADES.map((f,i) => japaneseFacade(i).map(step)) : [];
+  const ridge = kobe && relief ? await loadRidge(tl) : null;
+  // 四種立面用離線烘的模型圖（zero/dev/facades-src）；舊居留地石造樓仍用畫的。載入失敗就全部用畫的
+  const bakedFacade = (n) => Promise.all(['c', 'n', 'r'].map((k) => tl.loadAsync(ASSET + `facade-${n}-${k}.webp`).then((t) => {
+    if (k === 'c') t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); t.userData.baked = true; return t; }))).catch(() => null);
+  const baked = kobe ? await Promise.all(['glass', 'office', null, 'mansion', 'corridor'].map((n) => n && bakedFacade(n))) : [];
+  const fac = kobe ? FACADES.map((f,i) => (baked[i] || japaneseFacade(i)).map(step)) : [];
   const [wearM, wearN, frameM, frameN] = await Promise.all([T('wear_mask.jpg'), T('wear_nor.jpg'), T('frame_mask.jpg'), T('frame_nor.jpg')]);
-  return { hdr, sky, grassD, grassN, grassA, asphD, asphN, asphA, rubD, rubN, rockD, rockN, rockA, fac, wearM, wearN, frameM, frameN, relief };
+  return { hdr, sky, grassD, grassN, grassA, asphD, asphN, asphA, rubD, rubN, rockD, rockN, rockA, fac, wearM, wearN, frameM, frameN, relief, ridge };
 }
 
 // 立面：tile＝一張貼圖代表幾公尺；rows/cols＝窗格數（算亮燈用）
@@ -110,7 +118,7 @@ function horizonColors(skyTex, sunDir, gain) {
   }
   const fog = new THREE.Color(all[0] / W, all[1] / W, all[2] / W).multiplyScalar(gain);
   const sunFog = new THREE.Color(near[0] / nn, near[1] / nn, near[2] / nn).multiplyScalar(gain);
-  return { fog, sunFog };
+  return { fog: fog.multiplyScalar(SKY_RANGE), sunFog: sunFog.multiplyScalar(SKY_RANGE) };
 }
 
 // ---------------------------------------------------------------- 高度霧（改寫全域 fog chunk）
@@ -161,10 +169,14 @@ function installHeightFog(sunDir, sunFog) {
       float farAir = smoothstep(45., 720., dist);
       float sunDot = max(dot(dir, sun), 0.);
       float scatter = pow(sunDot, 8.);
-      vec3 ambient = fogColor * mix(vec3(.72,.86,1.04), vec3(.94,.98,1.), farAir);
+      vec3 ambient = fogColor * mix(vec3(.72,.86,1.04), vec3(.66,.74,.86), farAir);
       vec3 fc = mix(ambient, FOG_SUN_COL * vec3(1.18,1.04,.88), scatter);
       fc += vec3(.45,.31,.16) * scatter*scatter*scatter;
       float depth = max(0., od * mix(.65,1.35,farAir) + max(0.,dist-180.)*.000055);
+      #ifdef FOG_EXP2
+        float cap = 1.1 + fogDensity * 220.;   // 再遠也留一點輪廓，不會整片糊成一個顏色；雨霧濃的章節遮得多
+        depth = cap * (1. - exp(-depth / cap));
+      #endif
       vec3 transmit = exp(-depth * vec3(.87,.98,1.13));
       return mix(fc, col, transmit);
     }
@@ -220,23 +232,14 @@ function makeSkyDome(sky, sunDir, fog, sunFog, gain, sourceSun = sunDir) {
         // 經度跨過 0/1 時維持同一層 mip，避免天空出現一條垂直亮線。
         vec2 dx=dFdx(vec2(u,v)),dy=dFdy(vec2(u,v));
         dx.x-=floor(dx.x+.5);dy.x-=floor(dy.x+.5);
-        vec3 c = textureGrad(map,vec2(u,v),dx,dy).rgb * gain;
+        vec3 c = textureGrad(map,vec2(u,v),dx,dy).rgb * (gain * ${SKY_RANGE.toFixed(1)});
         float sd = max(dot(d, sunDir), 0.0);
-        // 地平線和雲層保持水平。日輪周圍六度取原照片的亮部，混合顏色以免扭曲雲形。
-        if(sd>.994){
-          vec3 lightRay=skyRotation*d;
-          float lightU=atan(lightRay.z,lightRay.x)/(2.*PI)+.5;
-          float lightEl=asin(clamp(lightRay.y,-1.,1.))*180./PI;
-          float lightV=(lightEl-(${SKY_ELEV_MIN.toFixed(1)}))/(90.-(${SKY_ELEV_MIN.toFixed(1)}));
-          vec3 halo=textureLod(map,vec2(lightU,lightV),1.).rgb*gain;
-          c=mix(c,halo,smoothstep(.994,1.,sd));
-        }
-        float mass = smoothstep(.18,.73,dot(c,vec3(.2126,.7152,.0722)));
-        c *= mix(vec3(.62,.81,1.04),vec3(1.08,1.04,.99),mass);
-        c += vec3(1.,.85,.64) * (pow(sd, 4700.) * 16. + pow(sd, 145.)*.38 + pow(sd, 12.)*.16);
+        // 日輪：烘好的光暈在圖裡；圓盤只在雲縫露出來，厚雲擋住時看不到
+        float open = smoothstep(.55,1.5,dot(c,vec3(.2126,.7152,.0722))/max(gain,.2));
+        c += vec3(1.,.80,.54) * gain * (pow(sd, 9000.) * 14. + pow(sd, 900.) * .9) * open;
         float s = pow(sd, 7.0);
         vec3 fc = mix(fogCol, sunFog, s);
-        c = mix(c, fc, (1.0 - smoothstep(-.017,.105,d.y)) * .94);
+        c = mix(c, fc, (1.0 - smoothstep(-.012,.052,d.y)) * .90);
         c=mix(c,vec3(.045,.038,.027),environmentCapture*smoothstep(0.0,.35,-d.y));
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
@@ -371,13 +374,14 @@ function terrainMaterial(A) {
   });
   mat.userData.battlefield = { value: 0 };
   mat.userData.hillside = { value: 0 };
+  mat.userData.ridgeSink = { value: 0 };   // 1＝有遠山網格：150 公尺以上的原地形往下沉，不從山體穿出來
   mat.userData.bayCrossing = { value: 0 };
   mat.userData.fieldMask = { value: null };
   mat.userData.cityLandUse = { value: null };
   mat.userData.canopy = A.forestCanopy;
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, {
-      battlefield: mat.userData.battlefield, hillside: mat.userData.hillside, bayCrossing: mat.userData.bayCrossing, fieldMask: mat.userData.fieldMask,
+      ridgeSink: mat.userData.ridgeSink, ridgeAir: mat.userData.ridgeSink, battlefield: mat.userData.battlefield, hillside: mat.userData.hillside, bayCrossing: mat.userData.bayCrossing, fieldMask: mat.userData.fieldMask,
       cityLandUse: mat.userData.cityLandUse,
       forestCanopy:mat.userData.canopy,forestReady:A.forestReady,
       surfaceAtlas:A.surfaceAtlas, surfaceReady:A.surfaceReady,
@@ -386,14 +390,15 @@ function terrainMaterial(A) {
       rubD: { value: A.rubD }, rubN: { value: A.rubN }, rockD: { value: A.rockD }, rockN: { value: A.rockN },
     });
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vTW;\nvarying vec3 vTN;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vTW;\nvarying vec3 vTN;\nuniform float ridgeSink;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.y -= ridgeSink * clamp((transformed.y - 150.0) * .85, 0.0, 130.0);')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvTW = (modelMatrix * vec4(transformed,1.0)).xyz;\nvTN = normal;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
         uniform sampler2D asphD, asphN, asphA, rubD, rubN, rockD, rockN, surfaceAtlas, forestCanopy;
         uniform float surfaceReady, forestReady;
         vec3 scanned(vec2 uv,vec2 tile){return texture2D(surfaceAtlas,tile+vec2(.008)+fract(uv)*.484).rgb;}
-        uniform float battlefield, hillside, bayCrossing; uniform sampler2D fieldMask, cityLandUse;
+        uniform float ridgeAir, battlefield, hillside, bayCrossing; uniform sampler2D fieldMask, cityLandUse;
         varying vec3 vTW; varying vec3 vTN;
         float th(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
         float tn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
@@ -408,7 +413,7 @@ function terrainMaterial(A) {
           float core = 1.0 - step(${CITY.half.toFixed(1)}, max(abs(p.x), abs(p.y)));
           float developed = texture2D(cityLandUse,p/10000.0+.5).r;
           float inCity = max(core,developed);
-          float extX = step(abs(p.x), R), extZ = step(abs(p.y), R);
+          float onFlat = mix(1.0, 1.0 - step(26.0, vTW.y), ridgeAir), extX = step(abs(p.x), R) * onFlat, extZ = step(abs(p.y), R) * onFlat;   // 幹道不畫上山
           float roadV = max(step(ac.x, R) * inCity, extX);   // 南北向
           float roadH = max(step(ac.y, R) * inCity, extZ);   // 東西向
           float road = max(roadV, roadH);
@@ -678,10 +683,16 @@ function terrainMaterial(A) {
           normal = normalize(mix(normal, rockView, rk * mountain * (1.0 - G.x)));
         }
       `)
-      .replace('#include <fog_fragment>', `#include <fog_fragment>
+      .replace('#include <fog_fragment>', `vec3 clearView = gl_FragColor.rgb;
+        #include <fog_fragment>
         #ifdef USE_FOG
           // 高處仍有空氣散射：補足高度霧在山頂過薄、遠近山黏在一起的問題。
           float mountainAir = (1.0 - exp(-max(0.0,length(vTW - cameraPosition)-1800.0) * .00007)) * mountain;
+          if (ridgeAir > .5) {   // 山麓跟遠山用同一條空氣透視，接縫才不會跳色
+            vec3 rr = vTW - cameraPosition; float rd = length(rr), rT = exp(-rd * (fogDensity * .050 + .000075)) * .80;
+            vec3 rair = mix(fogColor * vec3(.58,.70,.90), FOG_SUN_COL, pow(max(dot(rr / rd, FOG_SUN_DIR), 0.0), 8.0) * .5);
+            gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(rair, clearView, rT), smoothstep(22.0, 110.0, vTW.y)); mountainAir = 0.0;
+          }
           vec3 air = mix(vec3(0.43,0.51,0.59), FOG_SUN_COL, pow(max(dot(normalize(vTW - cameraPosition), FOG_SUN_DIR),0.0),7.0) * 0.55);
           gl_FragColor.rgb = mix(gl_FragColor.rgb, air, mountainAir);
         #endif`);
@@ -967,10 +978,10 @@ function buildingMaterial(A, fi) {
         diffuseColor.rgb *= (1.0 - grime) * mix(1.0, 0.12, soot);
         float bfac = soot;`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        float winMask = 1.0 - smoothstep(0.25, 0.55, texelRoughness.g);
+        float winMask = 1.0 - smoothstep(${A.fac[fi][0].userData.baked ? '0.17, 0.30' : '0.25, 0.55'}, texelRoughness.g);
         vec2 paneCell = floor(vMapUv * vec2(${F.cols.toFixed(1)}, ${F.rows.toFixed(1)}));
         vec2 paneUV = fract(vMapUv * vec2(${F.cols.toFixed(1)}, ${F.rows.toFixed(1)}));
-        float blind = step(0.58, bh(paneCell + 4.3)) * (1.0 - smoothstep(0.28, 0.75, paneUV.y));
+        float blind = ${A.fac[fi][0].userData.baked ? '0.0' : '1.0'} * step(0.58, bh(paneCell + 4.3)) * (1.0 - smoothstep(0.28, 0.75, paneUV.y));
         float room = 0.75 + 0.25 * bh(paneCell + 1.7);
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * room + vec3(0.035, 0.032, 0.024) * blind, winMask * (1.0 - bfac));
         roughnessFactor = mix(roughnessFactor, 0.2 + 0.18 * bh(paneCell), winMask * (1.0 - bfac));
@@ -985,7 +996,7 @@ function buildingMaterial(A, fi) {
         vec3 wc = mix(vec3(1.0, 0.62, 0.3), vec3(0.95, 0.85, 0.7), step(0.7, bh(cell + 3.1)));
         totalEmissiveRadiance = (wc * lit * 0.25 + vec3(3.0, 0.9, 0.2) * fire) * winMask * (0.4 + 0.6 * bh(cell + 9.7));`);
   };
-  m.customProgramCacheKey = () => 'facade-' + fi + '-v4';
+  m.customProgramCacheKey = () => 'facade-' + fi + '-v5' + (A.fac[fi][0].userData.baked ? 'b' : '');
   patchGroundAO(m);
   return m;
 }
@@ -1235,13 +1246,15 @@ export class World {
     const mountains = new THREE.Mesh(this.terrain.backdropGeometry(), tmesh.material);
     mountains.userData.noAO = true;
     scene.add(mountains); this.mountainMesh = mountains;
+    // 遠山：真實海拔加上烘好的侵蝕細節，蓋在原地形上面；沒有碰撞
+    if (A.ridge && city) { this.ridge = buildRidge(A.ridge, A.relief); scene.add(this.ridge); tmesh.material.userData.ridgeSink.value = 1; }
 
     const before = new Set(scene.children);
     if (city) {
       this.buildCity();
       this.cityFacadeReady = false;
       surfacesLoaded.then(scan => {
-        for (const i of [2, 3, 4]) {
+        for (const i of [2, 3, 4].filter((i) => !A.fac[i][0].userData.baked)) {
           const old = A.fac[i], maps = japaneseFacade(i, scan), mat = this.cityFacadeMaterials[i];
           A.fac[i] = maps; [mat.map, mat.normalMap, mat.roughnessMap] = maps; mat.aoMap = maps[2]; mat.needsUpdate = true;
           for (const t of maps) t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
@@ -1347,6 +1360,7 @@ export class World {
     }
     this.battlefield = profile; this.fieldRoute = route;
     this.bearingOffset = profile === 'tokyo' ? 180 : 0;
+    if (this.ridge) { this.ridge.visible = profile === 'city'; this.terrainMesh.material.userData.ridgeSink.value = profile === 'city' ? 1 : 0; }
     this.mountainMesh.visible = profile !== 'tokyo' && profile !== 'kl' && profile !== 'simulation';
     const F = BATTLEFIELDS[profile], layout = F.mode ? fieldLayout(profile, route) : null;
     const bay=layout?.bayCrossing;
@@ -1884,6 +1898,7 @@ export class World {
             addBox(bk.roof, (x0 + x1) / 2 - 0.3, (x0 + x1) / 2 + 0.3, H2, H2 + 8, (z0 + z1) / 2 - 0.3, (z0 + z1) / 2 + 0.3, [0.4, 0.4, 0.4]);
           }
           architecture(bk.roof, bk.signs, x0, x1, z0, z1, H, style, F, district, roofTop, crown, exposed, uo);
+          if (H >= 45) dressTower((...a) => addBox(bk.roof, ...a, 4), x0, x1, z0, z1, 7.2, H, roofTop, crown, style);
           rec.box = { x0, x1, z0, z1, top: H + 0.2 };
           this.addCollider(rec.box);
           rec.f1 = rec.fB.p.length / 3; rec.r1 = rec.rB.p.length / 3; rec.H = H;
@@ -1945,7 +1960,7 @@ export class World {
     if(!this.cityFacadeMaterials) {
       this.cityFacadeMaterials=FACADES.map((f,i)=>buildingMaterial(this.A,i));this.cityFacadeReady=false;
       this.surfacesLoaded.then(scan=>{
-        for(const i of [2,3,4]) {
+        for(const i of [2,3,4].filter((i)=>!this.A.fac[i][0].userData.baked)) {
           const old=this.A.fac[i],maps=japaneseFacade(i,scan),mat=this.cityFacadeMaterials[i];
           this.A.fac[i]=maps;[mat.map,mat.normalMap,mat.roughnessMap]=maps;mat.aoMap=maps[2];mat.needsUpdate=true;
           for(const t of maps)t.anisotropy=Math.min(8,this.renderer.capabilities.getMaxAnisotropy());
@@ -1960,7 +1975,8 @@ export class World {
     const blocks=kobeCityBlocks((x,z)=>this.terrain.height(...toWorld(x,z)),reserve);
     const buckets=FACADES.map(()=>new GeoBucket()),roof=new GeoBucket();
     for(const bl of blocks)for(const lot of bl.lots) {
-      const {x0,x1,z0,z1,ground,H,style,tint,pitched}=lot;
+      const {x0,x1,z0,z1,ground,tint,pitched}=lot,far=Math.hypot((x0+x1)/2,(z0+z1)/2);
+      const tall=bl.hillside?0:landmarkHeight(lot,far),H=tall?ground+tall:lot.H,style=tall?(tall>105?0:1):lot.style;
       addWalls(buckets[style],x0,x1,z0,z1,ground-2,H,[tint,tint*.98,tint*.93,0],0,-ground/FACADES[style].h,null,FACADES[style]);
       const col=pitched?[.24,.27,.28,0,3]:[.48,.5,.49,0,1],w=x1-x0,d=z1-z0;
       if(pitched) {
@@ -1971,7 +1987,9 @@ export class World {
           roof.quad(...p,n,p.map(q=>[q[0]/3,q[2]/3]),col);
         }
       } else roof.quad([x0,H,z1],[x1,H,z1],[x1,H,z0],[x0,H,z0],[0,1,0],[[0,0],[w/4,0],[w/4,d/4],[0,d/4]],col);
-      if(style===0)addBox(roof,x0+w*.2,x1-w*.2,H,H+3.4,z0+d*.2,z1-d*.2,[.36,.39,.4,0,2],4);
+      if(tall)dressTower((...a)=>addBox(roof,...a,4),x0,x1,z0,z1,ground+7.2,H,H,[x0,x1,z0,z1],style,false);
+      else if(!pitched&&far<1250)dressRoof((...a)=>addBox(roof,...a,4),x0,x1,z0,z1,H);
+      if(style===0&&!tall)addBox(roof,x0+w*.2,x1-w*.2,H,H+3.4,z0+d*.2,z1-d*.2,[.36,.39,.4,0,2],4);
       if(style===2)for(const z of [z0,z1])addBox(roof,x0-.2,x1+.2,H-.2,H,z-.2,z+.2,[.74,.71,.64,0,1],4);
       if(style>=3&&!pitched&&Math.hypot((x0+x1)/2,(z0+z1)/2)<2200)for(let y=ground+3.4;y<Math.min(H-1,ground+6);y+=3.4) {
         roof.quad([x0,y,z1+.5],[x1,y,z1+.5],[x1,y,z1],[x0,y,z1],[0,1,0],[[0,0],[w/4,0],[w/4,.125],[0,.125]],[.66,.68,.66,0,1]);
@@ -2727,7 +2745,7 @@ export class World {
     for (let k = 0; k < 13; k++) addWires(pyl[k], pyl[k + 1], false);
     for (let k = 14; k < pyl.length - 1; k++) addWires(pyl[k], pyl[k + 1], true);
     const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wirePts, 3));
-    scene.add(new THREE.LineSegments(wg, new THREE.LineBasicMaterial({ color: 0x1a1a1a, transparent: true, opacity: 0.8 })));
+    scene.add(new THREE.LineSegments(wg, new THREE.LineBasicMaterial({ color: 0x14171b, transparent: true, opacity: 0.34, fog: false, depthWrite: false })));
 
     // 大樓屋頂航空障礙燈
     if (this.lampSites.length) {
