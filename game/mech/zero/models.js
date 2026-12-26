@@ -14,7 +14,7 @@ export const PROPS = ['Barrel_01', 'barrel_03', 'cardboard_box_01', 'cement_bag'
   'metal_jerrycan_green', 'metal_office_desk', 'metal_trash_can', 'modular_airduct_circular_01', 'modular_chainlink_fence', 'modular_fire_escape',
   'mounted_fluorescent_lights', 'old_military_crate', 'old_tyre', 'plastic_crate_02', 'portable_generator',
   'propane_tank', 'rollershutter_door', 'security_light', 'sofa_03', 'steel_frame_shelves_01',
-  'tool_cart', 'trashbag', 'utility_box_02', 'water_manhole_cover', 'wooden_military_crate', 'facade_apartments', 'facade_factory'];
+  'tool_cart', 'trashbag', 'utility_box_02', 'water_manhole_cover', 'wooden_military_crate', 'rack_set', 'machine_set', 'facade_apartments', 'facade_factory'];
 
 const SOLID1 = new Set(['Barrel_01', 'barrel_03', 'cement_bag', 'concrete_road_barrier_02', 'covered_car', 'metal_jerrycan_green', 'old_military_crate', 'old_tyre', 'portable_generator', 'propane_tank', 'trashbag', 'utility_box_02', 'water_manhole_cover', 'wooden_military_crate']);
 
@@ -31,6 +31,7 @@ export class Models {
   constructor() { this.lib = {}; this.nodes = {}; }
   // 整個模型烤成一組零件（道具）；外牆套件另外把每個模組分開存（去掉展示用的位移）
   _add(name, scene, aniso) {
+    if (name.endsWith('_set')) { for (const o of [...scene.children]) { const g = new THREE.Group(); g.add(o); this._add(o.name, g, aniso); } return; }   // 一個檔裝好幾種道具、共用貼圖
     scene.updateMatrixWorld(true);
     const parts = [], kit = name.startsWith('facade_');
     scene.traverse((o) => {
@@ -44,6 +45,7 @@ export class Models {
       // 外牆模組：套上風化髒污（水痕、大範圍明暗）；灰泥的橘色壓暗、褪色一點
       if (kit && !mat.userData.grime && !/glass/i.test(mat.name)) { mat.userData.grime = 0.85; mat.side = THREE.FrontSide; if (/plaster/i.test(mat.name)) mat.color.setRGB(0.8, 0.8, 0.86); mat.onBeforeCompile = (sh) => grimeShader(sh, mat); }   // 外牆只從外面看：背面不畫
       if (name === 'rollershutter_door' && !mat.userData.grime) { mat.color.multiplyScalar(0.62); mat.userData.grime = 0.9; mat.onBeforeCompile = (sh) => grimeShader(sh, mat); }   // 鐵捲門原本白得發亮：壓暗、加髒污
+      if (name === 'vending') mat.color.setScalar(0.5);   // 褪色的紅，不搶畫面
       if (SOLID1.has(name)) mat.side = THREE.FrontSide;   // 封閉的實心道具：背面看不到，不畫（省一半三角形的點陣化）
       if (name === 'cement_bag') { mat.color.set(0x5f5443); mat.map = null; mat.userData.grime = 0.8; mat.onBeforeCompile = (sh) => grimeShader(sh, mat); }   // 水泥袋改成沙包色（麻布）：拿掉印著 CEMENT 字和紅條的貼圖，只留布紋凹凸
       // 壓縮過的頂點（int16 正規化）先轉回浮點數，不然套矩陣會被截在 ±1
@@ -103,7 +105,7 @@ export class Placer {
     if (o.solid || brk) {
       _b.copy(m.box).applyMatrix4(mat);
       // 可破壞但不擋路的小東西：只接子彈
-      box = this.solid.add({ x0: _b.min.x + (o.inset || 0), x1: _b.max.x - (o.inset || 0), y0: _b.min.y, y1: o.top ?? _b.max.y, z0: _b.min.z + (o.inset || 0), z1: _b.max.z - (o.inset || 0), mat: o.hit || 'metal', noMove: !o.solid, noFloor: !o.solid });
+      box = this.solid.add(o.bounds ? { mat: o.hit || 'metal', ...o.bounds } : { x0: _b.min.x + (o.inset || 0), x1: _b.max.x - (o.inset || 0), y0: _b.min.y, y1: o.top ?? _b.max.y, z0: _b.min.z + (o.inset || 0), z1: _b.max.z - (o.inset || 0), mat: o.hit || 'metal', noMove: !o.solid, noFloor: !o.solid });
     }
     if (brk) this.reg.push({ name, h, box });
     return h;

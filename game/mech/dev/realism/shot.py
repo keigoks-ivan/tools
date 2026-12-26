@@ -12,6 +12,8 @@ out = sys.argv[1]; os.makedirs(out, exist_ok=True)
 # 雙顯卡筆電預設會用內顯，慢到逾時，所以指定獨顯
 ARGS = [f'--use-angle={angle}', '--enable-gpu', '--ignore-gpu-blocklist', '--force_high_performance_gpu']
 HIDE = 'document.querySelectorAll("#title,#hud,.screen").forEach(e=>e.style.display="none")'
+# 遊戲會鎖滑鼠；背景瀏覽器在 Windows 上會把真的游標框在 1600×900 裡、關掉也不放，所以測試時一律擋掉
+NOLOCK = 'Element.prototype.requestPointerLock = function () { return Promise.resolve(); };'
 def msg(t): return t[:80] + ' .. ' + t[t.find('ERROR'):][:260] if 'ERROR' in t else t[:200]
 # 設定檔留著，shader 編譯過一次就不用重來（同一頁 35 秒變 7 秒）；每個瀏覽器各用一份
 JOBS = int(os.environ.get('JOBS', '2')); slots = queue.Queue()
@@ -27,7 +29,7 @@ def page(a, slot):
     errs = []; t = time.time()
     with sync_playwright() as p:
         b = p.chromium.launch_persistent_context(slot, headless=True, args=ARGS, viewport={'width': 1600, 'height': 900})
-        pg = b.new_page()
+        b.add_init_script(NOLOCK); pg = b.new_page()
         pg.on('pageerror', lambda e: errs.append(str(e)[:300]))
         pg.on('console', lambda m: errs.append(msg(m.text)) if m.type == 'error' else None)
         try:

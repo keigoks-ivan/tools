@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { streetFloor, serviceRail } from './service-levels.mjs';
 import { buildZeroJourney } from './zero-journey.mjs';
-import { Builder, grimeShader } from './kit.js';
+import { Builder, eraseRange, grimeShader } from './kit.js';
 import * as PR from './props.js';
 import { facade, FLOOR } from './models.js';
 import { shopMaterial, shopUV, civicMaterial, japaneseWall, kobeRoadMaterial, streetGlassMaterial } from '../urban.js';
@@ -47,7 +47,7 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
   for (const k of ['glass', 'void', 'lamp', 'warm', 'olive', 'canvas', 'sand', 'paint', 'paint2', 'red', 'burnt']) mats[k].userData.tile = 2;
   // 烤漆類（綠灰漆、白漆、燒過的鐵皮、紅漆、軍綠）共用一個材質：同一張鏽鐵照片，顏色改用頂點色 → 五個 draw call 變一個
   mats.painted = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.75, metalness: 0.25, vertexColors: true, map: mats.rust.map, normalMap: mats.rust.normalMap, roughnessMap: mats.rust.roughnessMap });
-  mats.painted.userData.tile = 2;
+  mats.painted.userData.tile = 2; mats.painted.userData.fade = .8;   // 只借鏽底片的斑駁，不要它的黃綠色
   // 風化髒污（kit.js）：純色材質也套上，才不會一整片同一個顏色
   for (const [k, g] of [['sand', 0.6], ['painted', 0.65]]) { const m = mats[k]; m.userData.grime = g; m.onBeforeCompile = (sh) => grimeShader(sh, m); }
   const alias = (k, to, g = 1) => { const c = mats[k].color; mats[k].userData.alias = to; mats[k].userData.aliasTint = [c.r * g, c.g * g, c.b * g]; };
@@ -444,7 +444,7 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
     const ops = openings.slice().sort((p, q) => p.a0 - q.a0);
     const put = (s0, s1, yy0, yy1) => {
       if (s1 - s0 < 0.01 || yy1 - yy0 < 0.01) return;
-      const opts = { ...o, breakable: yy1 - yy0 > 0.5 && /plaster|brick|concrete|wall/.test(mat) ? 'wall' : null };
+      const opts = { ...o, struct: true, breakable: yy1 - yy0 > 0.5 && /plaster|brick|concrete|wall/.test(mat) ? 'wall' : null };
       if (axis === 'x') b.block(mat, s0, s1, yy0, yy1, fixed - t / 2, fixed + t / 2, opts);
       else b.block(mat, fixed - t / 2, fixed + t / 2, yy0, yy1, s0, s1, opts);
     };
@@ -587,7 +587,7 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
       // 舊覆蓋車只抽一次；改成可見車後仍沿用那次亂數，下游的場景配置不變。
       const r = covered < 0.55 ? (covered - 0.15) / 0.4 : rnd(), burned = r >= 0.6;
       const g = PR.car([0, 1, 3][Math.floor(r * 97) % 3], burned), drawn = drawCar(g, x, y, z, ry, burned, CAR_PAINT[Math.floor(r * 71) % CAR_PAINT.length]);
-      if (covered < 0.55 && PL.reg) registerCar(drawn);
+      if (PL && PL.reg) registerCar(drawn, burned);
       if (burned) scorch(x, y, z, 3.4, ry);
     },
     barrel(x, z, mat = 'olive') { if (PL) { PL.add(mat === 'rust' ? 'barrel_03' : 'Barrel_01', x, 0, z, rnd() * 6, { solid: true, hit: 'metal' }); return; } const g = PR.barrel(); b.mesh(mat, g.body, x, 0, z, rnd() * 3, { solid: true, hitMat: 'metal' }); b.mesh('metal', g.metal, x, 0, z, 0); },
@@ -677,6 +677,17 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
     // 貨架：鐵架（底座、層板、兩端立柱、中間背板）＋層板上的貨（原本是實心鐵塊，貨被包在裡面看不到）；碰撞仍是整塊
     shelf(x0, x1, z0, z1, h, goods, ys) {
       const ax = x1 - x0 > z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+      if (PL && PL.M.has('rack_store')) {
+        // 掃描鐵架一座約 1 m，沿長邊排滿；olive＝倉庫、paint2＝工具油料、paint＝食品，每四座混一座別種
+        const L = ax ? x1 - x0 : z1 - z0, D = ax ? z1 - z0 : x1 - x0, n = Math.max(1, Math.round(L / 0.98)), kinds = ['rack_store', 'rack_tools', 'rack_food'];
+        const own = goods === 'olive' ? 0 : goods === 'paint2' ? 1 : 2;
+        for (let i = 0; i < n; i++) {
+          const a = (ax ? x0 : z0) + (i + 0.5) * L / n, q = ph(a * 3.1, cx + cz), k = q < 0.62 ? own : (own + (q < 0.84 ? 1 : 2)) % 3;
+          const e0 = (ax ? x0 : z0) + i * L / n, e1 = e0 + L / n;   // 每座各有自己的碰撞盒，一座一座打垮
+          PL.add(kinds[k], ax ? a : cx, 0, ax ? cz : a, (ax ? 0 : Math.PI / 2) + (ph(cz, a * 5.3) < 0.5 ? Math.PI : 0), { solid: true, cast: false, bounds: ax ? { x0: e0, x1: e1, y0: 0, y1: h, z0, z1 } : { x0, x1, y0: 0, y1: h, z0: e0, z1: e1 }, scale: [L / n / 0.93, h / 1.9, D / 0.6] });   // 都在室內、陰影已烘進貼圖，不再投影子
+        }
+        return;
+      }
       solid.add({ x0, x1, y0: 0, y1: h, z0, z1, mat: 'metal' });
       // 烤漆鐵架（原本是花紋鋼板）；貨是各色紙箱、包裝（帆布材質染色）
       b.deco('paint', x0, x1, 0, 0.1, z0, z1);
@@ -731,17 +742,17 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
       ranges.push({ bucket, start, end: bucket.p.length });
     }
     const h = { mat: new THREE.Matrix4().makeRotationY(ry).setPosition(x, y, z), geometries: parts.map(([, geometry]) => geometry).filter(Boolean), hide() {
-      for (const { bucket, start, end } of ranges) { const p = bucket.mesh.geometry.attributes.position; p.array.fill(0, start, end); p.needsUpdate = true; }
+      for (const { bucket, start, end } of ranges) eraseRange(bucket, start, end);
       for (const box of boxes) box.dead = true;
     } };
     for (const box of boxes) Object.defineProperty(box, 'geometryHandle', { value: h });
     M.cars.push({ x, y, z, ry, burned, profile: g.profile, triangles: parts.reduce((sum, [, geometry]) => sum + (geometry ? (geometry.index?.count || geometry.attributes.position.count) / 3 : 0), 0) });
     return { h, boxes };
   }
-  function registerCar({ h, boxes }) {
+  function registerCar({ h, boxes }, burned) {
     // 分段碰撞盒都指向同一輛車，保留覆蓋車的耐久、起火與爆炸處理。
     for (const box of boxes.slice(1)) Object.defineProperty(box, 'obj', { get: () => boxes[0].obj });
-    PL.reg.push({ name: 'covered_car', h, box: boxes[0] });
+    PL.reg.push({ name: burned ? 'burnt_car' : 'covered_car', h, box: boxes[0] });
   }
   function aabb(x, y, z, hx, hy, hz, ry, mat) {
     const c = Math.abs(Math.cos(ry)), s = Math.abs(Math.sin(ry)), ex = hx * c + hz * s, ez = hx * s + hz * c;
@@ -1084,9 +1095,13 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
   mass(-5.7, 6, -34, -8, 20, 'wall', 'sn', { shop: true, kit: 'apt' });
   room(-14, -6, -33.7, -8.3, { h: 3.6, floor: 'tile', ext: PL ? 'kplaster' : 'plaster', doors: { s: [[-10, 2.4]], n: [[-10, 2.4]] }, windows: { s: [[-12.6, 1.2], [-7.4, 1.2]] }, upper: 20, upperWin: 's', lightP: 0.6, trim: PL ? 'kplaster' : null });
   for (const z of [-30, -25, -20, -15]) { P.shelf(-13.7, -12.9, z - 1.5, z + 1.5, 1.9, 'olive', [0.6, 1.25]); P.shelf(-7.1, -6.3, z - 1.2, z + 1.2, 1.9, 'paint2', [0.6, 1.25]); }
-  b.obox('red', -9.2, 0.45, -18.5, 0.45, 0.45, 1.0, 0.9);   // 倒下的販賣機：紅色機身、朝上的玻璃窗、投幣面板
-  b.obox('glass', -9.2 + 0.05 * Math.cos(0.9), 0.905, -18.5 - 0.05 * Math.sin(0.9), 0.3, 0.01, 0.6, 0.9, { solid: false });
-  b.obox('void', -9.2 - 0.33 * Math.cos(0.9), 0.905, -18.5 + 0.33 * Math.sin(0.9), 0.07, 0.01, 0.35, 0.9, { solid: false });
+  if (PL && PL.M.has('vending')) {   // 倒下的販賣機：背貼地、展示窗朝上
+    PL.add('vending', -9.2 + Math.sin(0.9), 0.45, -18.5 + Math.cos(0.9), 0.9, { tilt: -Math.PI / 2, solid: true, bounds: aabb(-9.2, 0.45, -18.5, 0.45, 0.45, 1.0, 0.9, 'metal') });
+  } else {
+    b.obox('red', -9.2, 0.45, -18.5, 0.45, 0.45, 1.0, 0.9);   // 倒下的販賣機：紅色機身、朝上的玻璃窗、投幣面板
+    b.obox('glass', -9.2 + 0.05 * Math.cos(0.9), 0.905, -18.5 - 0.05 * Math.sin(0.9), 0.3, 0.01, 0.6, 0.9, { solid: false });
+    b.obox('void', -9.2 - 0.33 * Math.cos(0.9), 0.905, -18.5 + 0.33 * Math.sin(0.9), 0.07, 0.01, 0.35, 0.9, { solid: false });
+  }
   P.rubble(-10.5, -12, 1.4, 8); P.crate(-8, -27, 0.9, 0.4); P.crate(-11.8, -22, 0.6, 1.1);
   M.marks.ch3 = new THREE.Vector3(-10, 0, -30); M.marks.ch3Yaw = 0;
   M.lights.push({ p: new THREE.Vector3(-10, 3, -20), c: 0xe8ecff, i: 30, d: 16 });
@@ -1100,6 +1115,10 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
     // 柱子、機台（半人高，當掩護）
     for (const x of [-29, -21, -13]) P.column(x, -54.2, 5.2, 0.25);
     for (const [x0, x1, z0, z1, h] of [[-33.2, -31, -57.6, -55.6, 1.45], [-26.6, -24.2, -52.6, -50.9, 1.3], [-19.8, -17.4, -57.8, -55.8, 1.55], [-12.2, -10.2, -53.4, -51.6, 1.35]]) {
+      if (PL && PL.M.has('machine')) {
+        PL.add('machine', (x0 + x1) / 2, 0, (z0 + z1) / 2, x0 < -30 || x0 > -15 ? 0 : Math.PI, { solid: true, bounds: { x0, x1, y0: 0, y1: h, z0, z1 }, scale: [(x1 - x0) / 2.2, h / 1.3, (z1 - z0) / 1.9] });
+        continue;
+      }
       b.block('paint', x0, x1, 0, h, z0, z1); b.deco('metal', x0 - 0.04, x1 + 0.04, h, h + 0.05, z0 - 0.04, z1 + 0.04);
       b.deco('void', x0 + 0.2, x0 + 0.7, h - 0.55, h - 0.15, z1, z1 + 0.02); b.deco('olive', x1 - 0.5, x1 - 0.1, h, h + 0.45, z0 + 0.2, z0 + 0.6);
     }

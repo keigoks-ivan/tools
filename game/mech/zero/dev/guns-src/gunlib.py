@@ -122,7 +122,10 @@ def rail(z0, z1, y, mat='rec', group='body', x=0, down=False, pitch=.01):
         section(P([(-.0100, .0050), (.0100, .0050), (.0106, .0060), (.0106, .0068), (.0091, .0085), (-.0091, .0085), (-.0106, .0068), (-.0106, .0060)]),
                 a, a + .0047, mat, group, .00045, 1)
 
-FONT = '/System/Library/Fonts/Supplemental/DIN Alternate Bold.ttf'
+# 兩台機器都能跑：找第一個存在的字型
+def font_file(*names): return next((p for p in names if os.path.exists(p)), '')
+FONT = font_file('/System/Library/Fonts/Supplemental/DIN Alternate Bold.ttf', 'C:/Windows/Fonts/bahnschrift.ttf')
+FONT_ZH = font_file('/System/Library/Fonts/STHeiti Medium.ttc', 'C:/Windows/Fonts/msjhbd.ttc', 'C:/Windows/Fonts/msjh.ttc')
 _font = None
 # 雷射刻字：side=1 刻在左側面（朝 +X），-1 右側，0 朝上
 def text(s, x, y, z, size, side=1, group='body', mat='mark', font=None):
@@ -208,8 +211,11 @@ def bake(objs, path, size, samples):
     sc.render.engine = 'CYCLES'; sc.cycles.samples = samples
     try:
         prefs = bpy.context.preferences.addons['cycles'].preferences
-        prefs.compute_device_type = 'METAL'; prefs.get_devices()
-        for d in prefs.devices: d.use = True
+        for kind in ('METAL', 'OPTIX', 'CUDA'):
+            try: prefs.compute_device_type = kind; break
+            except TypeError: pass
+        prefs.get_devices()
+        for d in prefs.devices: d.use = d.type != 'CPU'
         sc.cycles.device = 'GPU'
     except Exception as e: print('gpu', e)
     img = bpy.data.images.new('maps', size, size, alpha=False, float_buffer=False)

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { steer, flankPoint, squadFlank, searchPoint, coveringFire, segmentBox, planRoute, routeDirection, allyInLane } from '../tactics.js';
+import { steer, flankPoint, squadFlank, searchPoint, coveringFire, segmentBox, planRoute, routeDirection, allyInLane, blastRisk, hazardShot, mayHunt } from '../tactics.js';
 import { Combat } from '../combat.js';
 import { Encounter, parse } from '../encounter.js';
 import { STAGE_DATA } from '../stages.js';
@@ -363,4 +363,25 @@ test('a fresh squad report lets a hidden flank soldier move under covering fire'
 test('a visible change of firing angle makes infantry reassess its old cover', () => {
   const e=soldierFixture();e.cover.protected=true;e.coverTarget=V(0,0,-10);
   let found=0;e.findCover=()=>{found++;return e.cover;};e.update(.1);assert.equal(found,1);
+});
+
+test('選掩體時離油桶越近風險越高，炸掉的油桶不算', () => {
+  const barrel = { alive: true, pos: { x: 0, z: 0 } };
+  assert.ok(blastRisk({ x: 1, z: 0 }, [barrel]) > blastRisk({ x: 4, z: 0 }, [barrel]));
+  assert.equal(blastRisk({ x: 9, z: 0 }, [barrel]), 0);
+  assert.equal(blastRisk({ x: 1, z: 0 }, [{ ...barrel, alive: false }]), 0);
+});
+test('只打目標旁邊、炸不到自己人的油桶', () => {
+  const target = { x: 0, z: 0 }, barrel = { alive: true, pos: { x: 1, z: 0 } }, self = { pos: { x: 15, z: 0 } };
+  assert.equal(hazardShot(target, [barrel], self, []), barrel);
+  assert.equal(hazardShot(target, [barrel], { pos: { x: 5, z: 0 } }, []), null);
+  assert.equal(hazardShot(target, [barrel], self, [{ pos: { x: 3, z: 0 } }]), null);
+  assert.equal(hazardShot(target, [barrel], self, [{ dead: true, pos: { x: 3, z: 0 } }]), barrel);
+  assert.equal(hazardShot({ x: 8, z: 0 }, [barrel], { pos: { x: 20, z: 0 } }, []), null);
+});
+test('搜索最多兩人上前，拖越久上前的越多', () => {
+  const self = {}, two = [{ hunt: true }, { hunt: true }, self];
+  assert.equal(mayHunt(two, self, 4), false);
+  assert.equal(mayHunt(two, self, 11), true);
+  assert.equal(mayHunt([{ hunt: true }, { hunt: true, dead: true }, self], self, 4), true);
 });

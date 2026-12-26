@@ -16,7 +16,7 @@ const SURF = {
   floor: { tex: 'concrete_floor_02', tile: 4.0, color: 0xa39d95 },
   tile: { tex: 'floor_tiles_02', tile: 1.8, color: 0xb8b2a6 },
   metal: { tex: 'metal_plate', tile: 2.0, color: 0x9ca1a6, metal: true },
-  rust: { tex: 'rusty_metal_02', tile: 2.5, color: 0xb0a090, metal: true },
+  rust: { tex: 'rusty_metal_02', tile: 2.5, color: 0xb0a090, metal: true, fade: .62 },
   fabric: { tex: 'fabric_pattern_07', tile: 0.9, color: 0xb5aa92 },
   corr: { tex: 'corrugated_iron_02', tile: 2.2, color: 0xa7aca8, metal: true },
 };
@@ -43,7 +43,7 @@ export async function loadSurfaces(renderer, onStep = () => {}) {
     // aoMap 預設吃第二組 UV：這裡直接用第一組（每個頂點都用同一套世界 UV）
     m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <aomap_fragment>', AO_CHUNK); grimeShader(sh, m); layerShader(sh, clean, ceil); };
     m.customProgramCacheKey = function () { return this.onBeforeCompile.toString() + (clean ? 'c' : '') + (ceil ? 'u' : ''); };
-    m.userData.tile = s.tile; m.userData.grime = s.metal ? 0.6 : 1;
+    m.userData.tile = s.tile; m.userData.grime = s.metal ? 0.6 : 1; m.userData.fade = s.fade || 0;
     out[k] = m;
   }));
   return out;
@@ -127,14 +127,14 @@ export function grimeTex() {
 // 插進任何 MeshStandardMaterial 的 shader（onBeforeCompile 裡呼叫）；m.userData.grime＝強度（0 關掉）
 export function grimeShader(sh, m) {
   const k = m.userData.grime ?? 1; if (!k) return;
-  sh.uniforms.grimeMap = { value: grimeTex() }; sh.uniforms.grimeK = { value: k };
+  sh.uniforms.grimeMap = { value: grimeTex() }; sh.uniforms.grimeK = { value: k }; sh.uniforms.fadeK = { value: m.userData.fade || 0 };
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGW; varying vec3 vGN;').replace('#include <begin_vertex>', `#include <begin_vertex>
     vec4 gw = vec4( transformed, 1.0 ); vec3 gn = objectNormal;
     #ifdef USE_INSTANCING
       gw = instanceMatrix * gw; gn = mat3( instanceMatrix ) * gn;
     #endif
     vGW = ( modelMatrix * gw ).xyz; vGN = mat3( modelMatrix ) * gn;`);
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D grimeMap; uniform float grimeK; varying vec3 vGW; varying vec3 vGN;').replace('#include <map_fragment>', `#include <map_fragment>
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D grimeMap; uniform float grimeK, fadeK; varying vec3 vGW; varying vec3 vGN;').replace('#include <map_fragment>', `#include <map_fragment>
     float surfaceDirt = 0.0, surfaceWet = 0.0;
     {
       vec3 gn = normalize( vGN ); float wallK = 1.0 - abs( gn.y );
@@ -146,6 +146,7 @@ export function grimeShader(sh, m) {
       surfaceDirt = clamp(d * grimeK, 0.0, 0.65);
       // 掃描材質上的薄水膜與灰塵交錯，不將整片地面變成鏡子。
       surfaceWet = (1.0-wallK) * smoothstep(.54,.68,mac) * (1.0-smoothstep(.48,.62,bl));
+      diffuseColor.rgb = mix( diffuseColor.rgb, vec3( dot( diffuseColor.rgb, vec3( 0.3, 0.55, 0.15 ) ) ) * vec3( 0.92, 0.84, 0.76 ), fadeK );   // 褪色：掃描底片的鏽太鮮豔
       diffuseColor.rgb *= clamp( 1.0 - grimeK * d * vec3( 0.88, 1.0, 1.14 ), 0.25, 1.3 );
     }`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
       roughnessFactor = clamp(roughnessFactor + surfaceDirt * 0.2, 0.08, 1.0);
@@ -353,6 +354,14 @@ export class Solid {
 }
 const _v = new THREE.Vector3();
 
+const STRUCT = /concrete|brick|plaster|wall|tile|floor|asph|corr|^c[A-Z]|sand|shutter/;
+const vol = (s) => (s.x1 - s.x0) * (s.y1 - s.y0) * (s.z1 - s.z0);
+// 從合併網格抹掉一段頂點，只上傳那一段
+export function eraseRange(bucket, start, end) {
+  const a = bucket.mesh?.geometry.attributes.position; if (!a) return;
+  a.array.fill(0, start, end); a.addUpdateRange?.(start, end - start); a.needsUpdate = true;
+}
+
 // ---------------------------------------------------------------- 建造器：把積木寫進材質桶＋碰撞
 export class Builder {
   constructor(mats, solid) {
@@ -361,7 +370,7 @@ export class Builder {
     for (const k of Object.keys(mats)) if (!mats[k].userData.alias) this.B[k] = new Bucket(mats[k].userData.tile || 3);
     // 別名：只差顏色的材質共用同一個桶（同一個 draw call），顏色改寫進頂點色（aliasTint）
     for (const k of Object.keys(mats)) { const u = mats[k].userData; if (u.alias) { this.B[k] = this.B[u.alias]; this.T[k] = u.aliasTint; } }
-    this.breakables = [];
+    this.breakables = []; this.pieces = [];
     this.extra = [];   // 其他網格（窗戶玻璃、燈）
   }
   // 實心方塊＋碰撞
@@ -378,13 +387,15 @@ export class Builder {
     if (o.breakable) {
       const count = bucket.p.length - start;
       this.breakables.push({ bounds, box, mat: this.mats[mat], tile: bucket.tile, kind: o.breakable, options: o,
-        hide() { const a = bucket.mesh.geometry.attributes.position; a.array.fill(0, start, start + count); a.needsUpdate = true; } });
-    }
+        hide() { eraseRange(bucket, start, start + count); } });
+    } else if (!o.struct) this._note(bucket, start, mat);
+    if (o.struct && box) box.claimed = true;   // 房間的牆：不當成家具
   }
   // 只有外觀
   deco(mat, x0, x1, y0, y1, z0, z1, o = {}) { this.block(mat, x0, x1, y0, y1, z0, z1, { ...o, solid: false }); }
   obox(mat, cx, cy, cz, hx, hy, hz, ry = 0, o = {}) {
-    this.B[mat].obox(cx, cy, cz, hx, hy, hz, ry, this._t(mat, o));
+    const start = this.B[mat].p.length;
+    this.B[mat].obox(cx, cy, cz, hx, hy, hz, ry, this._t(mat, o)); this._note(this.B[mat], start, mat);
     if (o.solid !== false) {
       // 碰撞用外接 AABB
       const c = Math.abs(Math.cos(ry)), s = Math.abs(Math.sin(ry));
@@ -396,8 +407,45 @@ export class Builder {
   // 任意幾何放到 (x,y,z)、繞 Y 轉 ry；solid＝要不要加外接碰撞盒
   mesh(mat, g, x, y, z, ry = 0, o = {}) {
     const M = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry), new THREE.Vector3(1, 1, 1).multiplyScalar(o.scale || 1));
-    this.B[mat].geo(g, M, o.shade ?? ((yy) => (yy - y < 0.5 ? 0.7 + 0.6 * (yy - y) : 1)), this._t(mat, o).tint);
+    const start = this.B[mat].p.length;
+    this.B[mat].geo(g, M, o.shade ?? ((yy) => (yy - y < 0.5 ? 0.7 + 0.6 * (yy - y) : 1)), this._t(mat, o).tint); this._note(this.B[mat], start, mat);
     if (o.solid) { g.computeBoundingBox(); const bb = g.boundingBox.clone().applyMatrix4(M); this.solid.add({ x0: bb.min.x, x1: bb.max.x, y0: bb.min.y, y1: o.top ?? bb.max.y, z0: bb.min.z, z1: bb.max.z, mat: o.hitMat || mat }); }
+  }
+  // 記下每一筆寫進合併網格的範圍，讓 furniture() 事後認出哪些是同一件家具
+  _note(bucket, start, mat) { if (bucket.p.length > start) this.pieces.push({ bucket, start, end: bucket.p.length, mat }); }
+  // 找出獨立的家具、設備、燈管：碰撞盒大小像家具、不是結構材質的，連同盒子裡的所有外觀算成一件，整件一起打壞。
+  //   牆、柱、樓梯、平台、貨櫃、整片的門板不算：打掉會破壞關卡路線。
+  furniture() {
+    const cell = 3, grid = new Map(), out = [];
+    for (const q of this.pieces) {
+      const p = q.bucket.p; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9;
+      for (let i = q.start; i < q.end; i += 3) { x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); y0 = Math.min(y0, p[i + 1]); y1 = Math.max(y1, p[i + 1]); z0 = Math.min(z0, p[i + 2]); z1 = Math.max(z1, p[i + 2]); }
+      if (x1 - x0 > 5 || z1 - z0 > 5) continue;
+      Object.assign(q, { x0, x1, y0, y1, z0, z1 });
+      const k = Math.floor((x0 + x1) / 2 / cell) + ',' + Math.floor((z0 + z1) / 2 / cell);
+      let l = grid.get(k); if (!l) grid.set(k, (l = [])); l.push(q);
+    }
+    const seeds = this.solid.list.filter((s) => {
+      if (s.obj || s.ramp || s.noRay || s.noMove || s.geometryHandle || s.claimed || STRUCT.test(s.mat || '')) return false;
+      const w = s.x1 - s.x0, d = s.z1 - s.z0, h = s.y1 - s.y0, thin = Math.min(w, d);
+      return Math.max(w, d) <= 4.6 && thin <= 2.7 && h >= 0.3 && h <= 2.2 && !(h > 1.7 && thin < 0.3);
+    }).sort((a, b) => vol(a) - vol(b));
+    for (const s of seeds) {
+      const e = 0.16, got = [];
+      for (let gx = Math.floor((s.x0 - e) / cell); gx <= Math.floor((s.x1 + e) / cell); gx++) for (let gz = Math.floor((s.z0 - e) / cell); gz <= Math.floor((s.z1 + e) / cell); gz++)
+        for (const q of grid.get(gx + ',' + gz) || []) if (!q.used && q.y1 - s.y0 > 0.06 && q.x0 >= s.x0 - e && q.x1 <= s.x1 + e && q.z0 >= s.z0 - e && q.z1 <= s.z1 + e && q.y0 >= s.y0 - e && q.y1 <= s.y1 + 0.6) got.push(q);
+      // 盒子裡的外觀要撐滿盒子的大半，才是這個盒子的本體（不是剛好放在旁邊的小東西）
+      if (!got.length || Math.max(...got.map((q) => q.y1)) - s.y0 < (s.y1 - s.y0) * 0.6) continue;
+      for (const q of got) q.used = true;
+      out.push({ box: s, mat: s.mat, pieces: got });
+    }
+    // 燈管：沒有碰撞，補一個只接子彈的盒子
+    for (const l of grid.values()) for (const q of l) if (!q.used && q.mat === 'lamp' && q.y1 - q.y0 < 0.2 && q.y0 > 1.8) {
+      q.used = true;
+      out.push({ box: this.solid.add({ x0: q.x0, x1: q.x1, y0: q.y0 - 0.02, y1: q.y1, z0: q.z0, z1: q.z1, mat: 'glass', noMove: true, noFloor: true }), mat: 'lamp', pieces: [q] });
+    }
+    this.pieces.length = 0;
+    return out.map((f) => ({ box: f.box, mat: f.mat, hide() { for (const q of f.pieces) eraseRange(q.bucket, q.start, q.end); } }));
   }
   build(scene) {
     const out = [];

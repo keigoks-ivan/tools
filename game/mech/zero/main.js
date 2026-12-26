@@ -293,6 +293,7 @@ const D = (G.destruct = new Destruct(G));
 for (const r of placer.reg) D.register(r.name, r.h, r.box);
 for (const w of placer.bagWalls) D.bagWall(w.box, w.bags);
 for (const s of map.b.breakables) D.surface(s);
+for (const f of map.b.furniture()) D.furniture(f);
 // 任務目標（map.targets）接上對應的可破壞物件
 for (const id in map.targets) { const T = map.targets[id]; T.obj = D.objs.find((o) => o.handle === T.h) || null; }
 const _v = new THREE.Vector3(), _w = new THREE.Vector3();

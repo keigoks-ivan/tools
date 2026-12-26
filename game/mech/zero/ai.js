@@ -3,11 +3,13 @@
 //   狙擊兵：守在高處，瞄準時拉出一條紅色雷射線（玩家看得到），充能 1.1 秒後開槍
 //   聰明的地方：掩護點會避開同伴的方向（分散包抄）、偏好在玩家準心外側；被玩家用瞄準鏡對準會提早縮回；
 //   玩家躲太久就有人摸過去找（往最後看到的位置），步兵／指揮官會丟手榴彈把人逼出來
+//   掩體被打爛或被繞到側面就立刻換位置；同一個位置不連續探頭；受重傷會往後退；
+//   搜索時最多兩人上前，其他人壓制玩家躲藏的掩體（打得爛的就把它打爛）；會射玩家旁邊的油桶，自己不躲在油桶旁
 import * as THREE from 'three';
 import { Soldier, wrap, lerpAngle, damp } from './human.js';
 import { loseContact, watchGesture } from './guard-duty.mjs';
 import { makeEnemyRifle } from './guns.js';
-import { steer, squadFlank, searchPoint, coveringFire, shareContact, flankAvailable, segmentBox, routeDirection, allyInLane } from '../tactics.js';
+import { steer, squadFlank, searchPoint, coveringFire, shareContact, flankAvailable, segmentBox, routeDirection, allyInLane, blastRisk, hazardShot, mayHunt } from '../tactics.js';
 
 const clamp = THREE.MathUtils.clamp, rr = (a, b) => a + Math.random() * (b - a);
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _u = new THREE.Vector3();
@@ -53,6 +55,13 @@ export function spotScout(e, dt) {
 
 const MAG = { trooper: 18, officer: 24, heavy: 40, sniper: 4 };
 const PEEK_SPEED = 1.6;
+const STILL = { vel: new THREE.Vector3(), moveK: 0, crouchK: 0 };   // 打固定的地方：不預判移動
+// 場上會爆的東西，每秒整理一次給所有敵人共用
+function booms(G) {
+  if (!G.destruct) return [];
+  if (!(G.t < G.boomsAt)) { G.boomsAt = G.t + 1; G.booms = G.destruct.objs.filter((o) => o.alive && o.kind === 'boom'); }
+  return G.booms;
+}
 
 export class Trooper {
   constructor(G, def) {
@@ -85,6 +94,7 @@ export class Trooper {
     this.notSeen = 0; this.hunt = false; this.aimedT = 0; this.duckAt = rr(0.3, 0.7);
     this.side = this.id % 2 ? 1 : -1; this.navT = 0; this.nav = new THREE.Vector3(); this.reportT = 0; this.pushCd = 0;
     this.role = this.type === 'heavy' || this.type === 'sniper' ? 'support' : this.id % 3 === 0 || this.type === 'officer' ? 'flank' : 'line';
+    this.exposedT = 0; this.peeks = 0; this.suppressing = false; this.hazard = null; this.hazardCd = rr(1, 4); this.fellBack = false;
     this.path = {}; this.pushT = 0; this.pushSide = this.side; this.reaction = rr(0.2, 0.32);
   }
   get alive() { return !this.dead; }
@@ -259,10 +269,18 @@ export class Trooper {
       const toP = Math.atan2(target.x - this.pos.x, target.z - this.pos.z);
       this.coverT -= dt; this.phaseT -= dt;
       if (this.sees && this.cover?.protected && this.coverTarget && this.coverTarget.distanceTo(target) > 6) this.coverT = 0;
+      // 掩體被打爛，或躲著卻被看見（玩家繞到側面）：不待在原地挨打
+      this.exposedT = this.cover?.protected && this.phase === 'hide' && this.sees && this.pos.distanceToSquared(this.cover) < .3 ? this.exposedT + dt : 0;
+      if (!this.post && this.cover?.protected && (this.cover.box?.dead || this.exposedT > .45)) { this.usedCover = this.cover.clone(); this.cover = null; this.coverT = 0; this.exposedT = 0; }
+      // 重傷且還有同伴：退到後面的掩體，只退一次
+      if (!this.post && !this.fellBack && this.type !== 'heavy' && this.hp < T.hp * .4 && G.enemies.some(e => e !== this && !e.dead && e.state === 'combat')) {
+        this.fellBack = true; this.fallT = 8; this.hunt = false; this.cover = null; this.coverT = 0;
+      }
+      this.fallT = Math.max(0, (this.fallT || 0) - dt);
       const sniper = this.type === 'sniper';
       // 多久沒看到玩家：躲太久就派人摸過去（往最後看到的位置找掩護）、丟手榴彈
       if (targetSeen) { this.notSeen = 0; this.hunt = false; } else this.notSeen += dt;
-      if (!this.post && !sniper && !this.hunt && this.notSeen > (this.role === 'flank' ? 2 : 3.8) && this.type !== 'heavy') { this.hunt = true; this.cover = null; this.coverT = 0; }
+      if (!this.post && !sniper && !this.hunt && this.notSeen > (this.role === 'flank' ? 2 : 3.8) && this.type !== 'heavy' && !(this.fallT > 0) && mayHunt(G.enemies, this, this.notSeen)) { this.hunt = true; this.cover = null; this.coverT = 0; }
       // 有視線才看得出換彈；每側一名側翼兵推進，步槍兵與重裝兵輪流壓制。
       const support = !this.post && this.role === 'flank' && this.pushCd <= 0 && !scout && coveringFire(G.enemies, this);
       const informed = this.sees || support && G.t - (this.contactAt ?? -99) < 1.2;
@@ -289,7 +307,7 @@ export class Trooper {
         }
       }
       if (!this.post && (!this.cover || this.coverT <= 0 || (this.phase !== 'move' && dist < 5))) {
-        this.cover = this.findCover(this.hunt); this.coverT = this.hunt ? rr(4, 7) : rr(6, 11); this.phase = 'move';
+        this.cover = this.findCover(this.hunt); this.peeks = 0; this.coverT = this.hunt ? rr(4, 7) : rr(6, 11); this.phase = 'move';
       }
       if (this.post && !this.cover) { this.cover = this.pos.clone(); this.phase = 'hide'; this.phaseT = rr(0.5, 1.5); }
       if (this.phase === 'move') {
@@ -317,6 +335,8 @@ export class Trooper {
         }
         if (this.phaseT <= 0) {
           this.phase = 'peek';
+          // 同一個位置探頭兩次就換地方，不讓玩家架好等
+          if (++this.peeks > 2 && !this.post) { this.usedCover = this.cover?.clone(); this.coverT = 0; }
           const approach = this.cover?.peek ? this.pos.distanceTo(this.cover.peek) / PEEK_SPEED : 0;
           this.phaseT = rr(2.6, 4.4) + approach;
           if (approach) this.coverT = Math.max(this.coverT, this.phaseT);
@@ -353,20 +373,34 @@ export class Trooper {
         speed = T.walk * 1.6; mode = 'aim'; s.crouchT = 0; this.phase = 'peek'; this.phaseT = Math.max(this.phaseT, 0.5);
       }
       // 瞄準：看得到（或剛看不到）時對準玩家身體
-      const aimTgt = scout ? scout.pos.clone() : this.sees ? eye.clone().add(_w.set(0, -0.35, 0)) : this.lastSeen.clone().add(_w.set(0, 1.2, 0));
+      let aimTgt = scout ? scout.pos.clone() : this.sees ? eye.clone().add(_w.set(0, -0.35, 0)) : this.lastSeen.clone().add(_w.set(0, 1.2, 0));
+      // 看不到人但知道躲在哪：架槍的人壓制那個位置；玩家旁邊有油桶就打油桶
+      const fresh = !targetSeen && G.t - (this.contactAt ?? -99) < 9;
+      this.hazardCd -= dt;
+      if (this.hazardCd <= 0) {
+        this.hazardCd = .8; this.hazard = null;
+        if (!sniper && !scout && (this.sees || fresh) && G.t - (G.lastHazard ?? -99) > 14) {
+          const h = hazardShot(target, booms(G), this, G.enemies);
+          if (h) { const from = s.headPos(new THREE.Vector3()), to = h.pos.clone().add(new THREE.Vector3(0, .5, 0)), L = from.distanceTo(to), hit = G.solid.ray(from, to.clone().sub(from).divideScalar(L), L + .5); if (hit?.b?.obj === h) this.hazard = h; }
+        }
+      }
+      if (this.hazard && !this.hazard.alive) { this.hazard = null; G.lastHazard = G.t; }
+      this.suppressing = !this.hazard && fresh && !this.hunt && !sniper && mode === 'aim' && this.phase === 'peek' && dist < 45 && this._suppress();
+      if (this.hazard) aimTgt = this.hazard.pos.clone().add(new THREE.Vector3(0, .5, 0));
+      const mayFire = targetSeen || this.suppressing || this.hazard;
       const mz = s.chestPos(new THREE.Vector3());
       const dy = aimTgt.y - mz.y, dh = Math.hypot(aimTgt.x - mz.x, aimTgt.z - mz.z);
       s.aimYaw = lerpAngle(s.aimYaw, Math.atan2(aimTgt.x - mz.x, aimTgt.z - mz.z), 1 - Math.exp(-dt * (mode === 'aim' ? 10 : 5)));
       s.aimPitch = damp(s.aimPitch, Math.atan2(dy, dh), 6, dt);
       // 開槍
-      if (mode === 'aim' && targetSeen) {
+      if (mode === 'aim' && mayFire) {
         this.aimT += dt;
         const ready = sniper ? 1.1 : this.reaction ?? 0.28;
         if (this.burst <= 0 && this.aimT > ready && (s.aimW ?? 1) > 0.8 && G.canShoot(this) && s.reloadT < 0 && this.stagger <= 0) { this.burst = Math.min(this.ammo, Math.round(rr(T.burst[0], T.burst[1] + 0.99))); this.shotT = 0; }
         if (this.burst > 0) {
           this.shotT -= dt;
           if (this.shotT <= 0) {
-            const fired = this.fire(aimTgt, attack); this.burst--; if (fired) this.ammo--; this.shotT = T.gap * rr(0.8, 1.3);
+            const fired = this.fire(aimTgt, targetSeen && !this.hazard ? attack : STILL, !targetSeen || !!this.hazard); this.burst--; if (fired) this.ammo--; this.shotT = T.gap * rr(0.8, 1.3);
             if (this.burst <= 0) { this.aimT = sniper ? -0.6 : rr(-0.55, -0.18); }
             // 彈匣打空：蹲回掩護換彈
             if (this.ammo <= 0) { this.burst = 0; s.reloadT = 0; this.ammo = this.mag; if (this.phase === 'peek') { this.phase = 'hide'; this.phaseT = 1.8; } G.audio.reload && Math.random() < 0.5 && this.pos.distanceTo(P.pos) < 18 && G.audio.radio('enemy', this.pos); }
@@ -454,10 +488,21 @@ export class Trooper {
     }
   }
 
-  fire(tgt, target = this.G.player) {
+  // 從現在的位置打得到玩家躲藏的地方，或打得到擋在前面、打得爛的掩體
+  _suppress() {
+    const G = this.G;
+    if (G.t < (this.supAt ?? 0)) return this.supOK;
+    this.supAt = G.t + .4;
+    const from = this.s.headPos(new THREE.Vector3()), to = this.lastSeen.clone().add(new THREE.Vector3(0, 1.1, 0)), L = from.distanceTo(to);
+    const hit = G.solid.ray(from, to.sub(from).divideScalar(Math.max(L, 1e-6)), L);
+    return (this.supOK = !hit || L - hit.t < 3.2 || !!hit.b?.obj?.alive && hit.b.obj.kind !== 'surface' && hit.t > 4);
+  }
+
+  // blind＝壓制或打油桶：彈道本來就會先撞到掩體，不要求看得到目標
+  fire(tgt, target = this.G.player, blind = false) {
     const G = this.G, s = this.s, T = this.T;
     const m = s.muzzle(new THREE.Vector3());
-    if (!G.solid.sees(m, tgt) || allyInLane(m, tgt, G.enemies, this, 0.3, 1.8)) { this.burst = 1; this.coverT = Math.min(this.coverT, 0.8); return false; }
+    if (!blind && !G.solid.sees(m, tgt) || allyInLane(m, tgt, G.enemies, this, 0.3, 1.8)) { this.burst = 1; this.coverT = Math.min(this.coverT, 0.8); return false; }
     const dist = m.distanceTo(tgt);
     // 準度：距離、玩家移動、蹲、難度
     const P = target;
@@ -502,7 +547,7 @@ export class Trooper {
     const mates = [];
     for (const e of G.enemies) if (e !== this && !e.dead && e.state === 'combat' && e.pos) mates.push(Math.atan2(e.pos.x - PP.x, e.pos.z - PP.z));
     const aimA = this.sees && G.aimDir ? Math.atan2(G.aimDir.x, G.aimDir.z) : null;
-    const R = 16, cands = [];
+    const R = this.fallT > 0 ? 22 : 16, cands = [], hazards = booms(G);
     const boxes = S.near(this.pos.x, this.pos.z, R, []);
     for (const b of boxes) {
       const h = b.y1 - b.y0, fx = b.x1 - b.x0, fz = b.z1 - b.z0;
@@ -537,17 +582,20 @@ export class Trooper {
         const dp = p.distanceTo(PP), dm = p.distanceTo(this.pos);
         if (dp < 5) continue;
         if (!hidden || !peekOK) continue;
-        let sc = (hidden ? 3 : 0) + (peekOK ? 2 : 0) - dm * 0.12 - Math.abs(dp - (this.type === 'sniper' ? 30 : hunt ? 8 : 14)) * (hunt ? 0.12 : 0.05) + Math.random() * 0.6;
+        let sc = (hidden ? 3 : 0) + (peekOK ? 2 : 0) - dm * 0.12 - Math.abs(dp - (this.type === 'sniper' ? 30 : this.fallT > 0 ? 26 : hunt ? 8 : 14)) * (hunt ? 0.12 : 0.05) + Math.random() * 0.6;
         const ang = Math.atan2(p.x - PP.x, p.z - PP.z);
         if (this.role === 'flank' && Math.sign(wrap(ang - Math.atan2(this.pos.x - PP.x, this.pos.z - PP.z))) === this.side) sc += 1.1;
         for (const m of mates) { const d = Math.abs(wrap(ang - m)); if (d < 0.6) sc -= (0.6 - d) * 2.5; }
         if (aimA !== null && Math.abs(wrap(ang - aimA)) > 1.0) sc += 0.8;   // 不在玩家準心前面
         for (const e of G.enemies) if (e !== this && !e.dead && e.cover && e.cover.distanceTo(p) < 1.6) sc -= 4;
-        cands.push({ p, sc, crouch: low, peekCrouch: false, peek, side: null });
+        sc -= blastRisk(p, hazards) * 4;                                   // 不躲在油桶旁邊
+        if (b.obj && b.obj.hp < 200) sc -= 0.5;                            // 一打就爛的掩體次之
+        if (this.usedCover && this.usedCover.distanceToSquared(p) < 4) sc -= 2;   // 不回剛離開的位置
+        cands.push({ p, box: b, sc, crouch: low, peekCrouch: false, peek, side: null });
       }
     }
     cands.sort((a, b) => b.sc - a.sc);
-    if (cands.length && cands[0].sc > 1) { const c = cands[0]; const v = c.p; v.crouch = c.crouch; v.peek = c.peek; v.peekCrouch = c.peekCrouch; v.protected = true; return v; }
+    if (cands.length && cands[0].sc > 1) { const c = cands[0]; const v = c.p; v.crouch = c.crouch; v.peek = c.peek; v.peekCrouch = c.peekCrouch; v.box = c.box; v.protected = true; return v; }
     // 沒掩護：往側邊找個位置
     const goal = hunt && this.pos.distanceTo(PP) < 14 ? searchPoint(PP, this.notSeen, this.side, 7, this.id)
       : squadFlank(this.pos, PP, G.enemies, this, this.side, hunt ? 7 : clamp(this.pos.distanceTo(PP), 8, 18), this.role === 'flank' ? 0.8 : 0.3);

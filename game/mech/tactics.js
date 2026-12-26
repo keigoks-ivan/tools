@@ -35,7 +35,7 @@ export function squadFlank(pos, target, allies, self, side, distance, angle = 0.
   return crowd(b) + 0.25 < crowd(a) ? b : a;
 }
 export function coveringFire(allies, self) {
-  return allies.some(e => e !== self && !e.dead && !e.gone && !e.vehicle && e.role !== 'flank' && (e.los || e.sees) && (e.s?.reloadT ?? -1) < 0 && (e.burst > 0 || e.charge > 0 || e.volley > 0 || e.warn > 0.5));
+  return allies.some(e => e !== self && !e.dead && !e.gone && !e.vehicle && e.role !== 'flank' && (e.los || e.sees || e.suppressing) && (e.s?.reloadT ?? -1) < 0 && (e.burst > 0 || e.charge > 0 || e.volley > 0 || e.warn > 0.5));
 }
 export function shareContact(allies, self, range, notify) {
   if (self.dead || self.gone || !(self.los || self.sees)) return;
@@ -43,6 +43,30 @@ export function shareContact(allies, self, range, notify) {
     if (e === self || e.dead || e.gone || e.vehicle || !e.lastSeen || Math.hypot(e.pos.x - self.pos.x, e.pos.z - self.pos.z) > range) continue;
     if (notify) notify(e, self.lastSeen); else e.lastSeen.copy(self.lastSeen);
   }
+}
+// 會爆的東西離這個位置多近：0＝安全，越靠近越高。選掩體時扣分。
+export function blastRisk(p, hazards, radius = 5) {
+  let r = 0;
+  for (const h of hazards) if (h.alive) r = Math.max(r, 1 - Math.hypot(h.pos.x - p.x, h.pos.z - p.z) / radius);
+  return Math.max(0, r);
+}
+// 目標旁邊有沒有值得打的油桶：要貼近目標，而且炸不到自己和同伴。
+export function hazardShot(target, hazards, self, allies, reach = 3, safe = 6.5) {
+  let best = null, bd = reach;
+  for (const h of hazards) {
+    if (!h.alive) continue;
+    const d = Math.hypot(h.pos.x - target.x, h.pos.z - target.z); if (d >= bd) continue;
+    const near = e => !e.dead && !e.gone && e.pos && Math.hypot(e.pos.x - h.pos.x, e.pos.z - h.pos.z) < safe;
+    if (near(self) || allies.some(near)) continue;
+    best = h; bd = d;
+  }
+  return best;
+}
+// 搜索時最多兩人上前，其他人架槍看住最後的位置；拖越久上前的人越多。
+export function mayHunt(allies, self, waited, limit = 2, patience = 10) {
+  limit += Math.max(0, Math.floor((waited - patience) / 4) + 1);
+  let n = 0; for (const e of allies) if (e !== self && !e.dead && !e.gone && e.hunt) n++;
+  return n < limit;
 }
 // 同時最多兩名側翼，每側一名；其餘留在射擊線上。
 export function flankAvailable(allies, self, side) {

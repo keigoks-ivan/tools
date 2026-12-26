@@ -5,6 +5,19 @@ import * as PR from './props.js';
 import { surfaceGeometry } from './kit.js';
 
 const rr = (a, b) => a + Math.random() * (b - a);
+// 撕裂的薄片：不規則外形、凹折、有厚度，鐵皮、紙板、塑膠共用這個做法
+function scrap(seed, w, d, bend, thick = 0.006) {
+  const h = (i) => { const v = Math.sin(seed * 91.7 + i * 47.3) * 43758.5; return v - Math.floor(v); };
+  const n = 7, pts = [];
+  for (let i = 0; i < n; i++) { const a = (i + h(i) * 0.55) / n * Math.PI * 2, r = 0.55 + h(i + 20) * 0.5; pts.push([Math.cos(a) * r * w / 2, Math.sin(a) * r * d / 2]); }
+  const y = (x, z) => bend * (Math.abs(x + z * 0.4) / w) + bend * 0.5 * Math.sin(z / d * 5 + seed), p = [];
+  const P = (q, s) => [q[0], y(q[0], q[1]) + s * thick, q[1]];
+  for (let i = 0; i < n; i++) {
+    const a = pts[i], b = pts[(i + 1) % n], c = [0, 0];
+    p.push(...P(c, 1), ...P(b, 1), ...P(a, 1), ...P(c, -1), ...P(a, -1), ...P(b, -1), ...P(a, 1), ...P(b, 1), ...P(b, -1), ...P(a, 1), ...P(b, -1), ...P(a, -1));
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); return g;
+}
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _s = new THREE.Vector3(), _e = new THREE.Euler();
 
@@ -20,17 +33,19 @@ export const BRK = {
   steel_frame_shelves_01: { hp: 220, kind: 'metal' }, old_tyre: { hp: 60, kind: 'card' },
   concrete_road_barrier_02: { hp: 480, kind: 'concrete' }, covered_car: { hp: 650, kind: 'car' },
   cement_bag: { hp: 35, kind: 'bag' },
+  rack_store: { hp: 170, kind: 'rack' }, rack_tools: { hp: 170, kind: 'rack' }, rack_food: { hp: 170, kind: 'rack' },
+  vending: { hp: 260, kind: 'vend' }, machine: { hp: 900, kind: 'machine' }, burnt_car: { hp: 900, kind: 'husk' },
 };
 
 class Debris {
   constructor(scene, max = 320) {
     this.max = max; this.list = [];
     const mk = (color, rough, metal = 0) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal });
-    this.mats = { concrete: mk(0x8f8a82, 0.95), wood: mk(0x6e5536, 0.85), metal: mk(0x5c6066, 0.45, 0.8), card: mk(0x8c7552, 0.95), plastic: mk(0x2f5d86, 0.6), dark: mk(0x201e1c, 0.9), brick: mk(0x7c4634, 0.95), glass: mk(0x83a4a8, 0.16, 0.25) };
-    this.geo = { chunk: PR.chunk(0).clone().scale(0.5, 0.5, 0.5), plank: new THREE.BoxGeometry(0.06, 0.02, 0.4), plate: new THREE.BoxGeometry(0.18, 0.012, 0.14), shard: new THREE.TetrahedronGeometry(0.06) };
+    this.mats = { concrete: mk(0x57534d, 0.97), wood: mk(0x6e5536, 0.85), metal: mk(0x4c4f52, 0.5, 0.85), card: mk(0x6f5b40, 0.95), plastic: mk(0x34424e, 0.6), dark: mk(0x201e1c, 0.9), brick: mk(0x7c4634, 0.95), glass: mk(0x83a4a8, 0.16, 0.25) };
+    this.geo = { chunk: PR.chunk(0).clone().scale(0.5, 0.5, 0.5), plank: new THREE.BoxGeometry(0.06, 0.02, 0.4), metal: scrap(1, 0.17, 0.12, 0.05), card: scrap(2, 0.2, 0.17, 0.03, 0.009), plastic: scrap(3, 0.1, 0.08, 0.03), shard: new THREE.TetrahedronGeometry(0.06) };
     this.im = {};
     for (const [k, m] of Object.entries(this.mats)) {
-      const g = k === 'glass' ? this.geo.shard : k === 'wood' ? this.geo.plank : k === 'metal' || k === 'plastic' || k === 'card' ? this.geo.plate : this.geo.chunk;
+      const g = k === 'glass' ? this.geo.shard : k === 'wood' ? this.geo.plank : k === 'metal' || k === 'plastic' || k === 'card' ? this.geo[k] : this.geo.chunk;
       const im = new THREE.InstancedMesh(g, m, max); im.count = 0; im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false;
       im.userData.noAO = true;
       scene.add(im); this.im[k] = im;
@@ -134,6 +149,14 @@ export class Destruct {
     for (let i = 0; i < 16; i++) this.debris.spawn(p, new THREE.Vector3(rr(-2, 2), rr(1, 4), rr(-2, 2)).addScaledVector(dir, 2), 'concrete', rr(0.2, 0.65), 8);
   }
 
+  // 程式蓋的家具、設備、燈管（kit.js 的 furniture）：整件一起壞
+  furniture(f) {
+    const b = f.box, v = (b.x1 - b.x0) * (b.y1 - b.y0) * (b.z1 - b.z0), lamp = f.mat === 'lamp';
+    const kind = lamp ? 'glass' : /wood|olive/.test(f.mat) ? 'wood' : /canvas|fabric/.test(f.mat) ? 'card' : /glass/.test(f.mat) ? 'glass' : 'metal';
+    const o = { name: 'furniture', kind, hp: lamp ? 8 : Math.min(420, 90 + v * 130), handle: f, box: b, alive: true, pos: new THREE.Vector3((b.x0 + b.x1) / 2, b.y0, (b.z0 + b.z1) / 2) };
+    o.hp0 = o.hp; b.obj = o; this.objs.push(o); return o;
+  }
+
   // 沙包牆：一整面牆共用一個碰撞盒，打到哪裡掉哪幾袋
   bagWall(box, bags) {
     const w = { kind: 'bagwall', box, bags: bags.map((h) => ({ h, alive: true, pos: new THREE.Vector3().setFromMatrixPosition(h.mat) })), alive: true, hp: 1e9 };
@@ -168,7 +191,9 @@ export class Destruct {
     o.alive = false;
     const G = this.G, p = o.pos.clone(), up = new THREE.Vector3(0, 1, 0);
     this._hide(o.handle); this._unbox(o);
-    const burst = (mat, n, sp, s, y = 0.4) => { for (let i = 0; i < n; i++) this.debris.spawn(p.clone().add(new THREE.Vector3(rr(-0.4, 0.4), y + rr(0, 0.5), rr(-0.4, 0.4))), new THREE.Vector3(rr(-1, 1), rr(0.5, 1.6), rr(-1, 1)).multiplyScalar(sp).addScaledVector(dir, 2), mat, s * rr(0.6, 1.3), rr(8, 14)); };
+    // 有碰撞盒的照盒子大小撒，碎片才像是整件散掉
+    const B = o.box, wx = B ? Math.min(1.4, (B.x1 - B.x0) * 0.45) : 0.4, wz = B ? Math.min(1.4, (B.z1 - B.z0) * 0.45) : 0.4, hy = B ? Math.max(0.3, Math.min(1.8, B.y1 - B.y0)) : 0.5;
+    const burst = (mat, n, sp, s, y = 0.4) => { for (let i = 0; i < n; i++) this.debris.spawn(p.clone().add(new THREE.Vector3(rr(-wx, wx), Math.min(y, hy * 0.5) + rr(0, hy * 0.6), rr(-wz, wz))), new THREE.Vector3(rr(-1, 1), rr(0.5, 1.6), rr(-1, 1)).multiplyScalar(sp).addScaledVector(dir, 2), mat, s * rr(0.6, 1.3), rr(8, 14)); };
     switch (o.kind) {
       case 'wood': burst('wood', 16, 3, 1); G.fx.puff(p.clone().add(up), [0.45, 0.4, 0.33], 1); G.audio.debris && G.audio.debris(p); break;
       case 'card': burst('card', 10, 2, 0.9, 0.2); G.fx.puff(p.clone().add(up.clone().multiplyScalar(0.3)), [0.5, 0.45, 0.38], 0.7); break;
@@ -178,8 +203,17 @@ export class Destruct {
       case 'concrete': burst('concrete', 12, 2.5, 0.8, 0.3); G.fx.puff(p.clone().add(up.clone().multiplyScalar(0.5)), [0.55, 0.53, 0.5], 1.6); G.audio.debris && G.audio.debris(p);
         // 留下一小堆碎塊當矮掩體
         this.G.solid.add({ x0: p.x - 0.7, x1: p.x + 0.7, y0: 0, y1: 0.35, z0: p.z - 0.4, z1: p.z + 0.4, mat: 'concrete' }); break;
+      case 'rack': burst('metal', 9, 1.6, 1.5); burst('card', 9, 1.8, 1.2); burst('plastic', 4, 1.8, 0.8); G.fx.puff(p.clone().add(up), [0.5, 0.47, 0.42], 0.9); G.audio.debris && G.audio.debris(p); break;
+      case 'vend': burst('glass', 14, 2.4, 1.2); burst('metal', 10, 2.6, 1.6); burst('plastic', 5, 2.2, 0.7); G.fx.spray(p.clone().add(up.clone().multiplyScalar(0.6)), up, 22); G.audio.hit && G.audio.hit(p, 'glass'); G.audio.debris && G.audio.debris(p); break;
+      case 'machine': case 'husk': burst('metal', 22, 3, 2.2); burst('dark', 8, 2.2, 0.8); G.fx.spray(p.clone().add(up), up, 26); G.fx.puff(p.clone().add(up), [0.3, 0.29, 0.28], 1.5); G.audio.debris && G.audio.debris(p); break;
       case 'boom': this.explode(p.clone().add(new THREE.Vector3(0, 0.5, 0)), o.small ? 0.7 : 1.1); burst('metal', 8, 6, 1); break;
       case 'car': this.explode(p.clone().add(new THREE.Vector3(0, 1, 0)), 1.6); burst('metal', 14, 7, 1.3); this._wreck(o); break;
+    }
+    // 放在它上面的東西失去支撐，跟著掉下來
+    if (B && o.kind !== 'glass') for (const q of this.objs) {
+      const b = q.box; if (!q.alive || q === o || !b || q.kind === 'surface' || q.kind === 'bagwall' || Math.abs(b.y0 - B.y1) > 0.14) continue;
+      const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
+      if (cx > B.x0 && cx < B.x1 && cz > B.z0 && cz < B.z1) this.queue.push({ t: 0.12, o: q, dmg: 1e6, dir: new THREE.Vector3(0, -1, 0) });
     }
   }
 
@@ -190,7 +224,7 @@ export class Destruct {
     G.splash(p, r, 110 * s);
     for (const o of this.objs) {
       if (!o.alive) continue;
-      const c = o.kind === 'bagwall' ? o.box && _v.set((o.box.x0 + o.box.x1) / 2, 0.4, (o.box.z0 + o.box.z1) / 2) : o.pos;
+      const c = o.kind === 'bagwall' || o.name === 'furniture' ? o.box && _v.set((o.box.x0 + o.box.x1) / 2, o.name === 'furniture' ? (o.box.y0 + o.box.y1) / 2 : 0.4, (o.box.z0 + o.box.z1) / 2) : o.pos;
       const d = c.distanceTo(p); if (d > r) continue;
       const dmg = 260 * s * (1 - d / r);
       const dir = _v.subVectors(c, p).normalize().clone();

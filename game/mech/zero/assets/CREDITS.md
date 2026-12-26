@@ -39,6 +39,11 @@ python3 dev/retarget_motion.py --locomotion 100STYLE/Neutral assets/soldier.glb 
 外牆模組 modular_urban_apartments_facade、modular_factory_facade，以及道具（油桶、紙箱、水泥袋、護欄、蓋布車、冷氣機、推車、垃圾桶、鐵絲網、防火梯、日光燈、軍用木箱、輪胎、發電機、瓦斯桶、鐵捲門、保全燈、沙發、鐵架、工具車、垃圾袋、電箱、人孔蓋、辦公桌、風管）。
 全部來自 https://polyhaven.com ，CC0。用 gltf-transform 簡化、貼圖轉 WebP。
 
+### rack_set.glb（貨架三種擺法）與 machine_set.glb（販賣機、機台）
+- rack_set：Poly Haven（CC0）worn_metal_rack、cardboard_box_01、plastic_container、ammo_box、oil_tin、can_rusted、cleaner_tin_01、multi_cleaner_5_litre、metal_jerrycan、medical_box、spray_paint_bottles_02、long_life_food，簡化後烘成一張共用圖集。
+- machine_set：自製；機台上的鑽床是 Poly Haven（CC0）drill_press_01。
+- 重建腳本：`../dev/props-src/racks.py`、`../dev/props-src/machines.py`（Blender 5.2）。
+
 ## assets/env/
 本篇 game/mech/assets/ 的天空、地形、立面貼圖縮小轉 WebP 的副本（前傳用，來源見本篇 CREDITS）。
 

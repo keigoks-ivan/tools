@@ -45,7 +45,7 @@ python -m playwright install chromium
 python game/mech/dev/realism/serve.py 8977
 python game/mech/dev/realism/shot.py shots/first "z3=zero/?mute&ch=3&god@5" "hero=?show=hero&mute@4"
 ```
-截圖資料夾不要 commit。`shot.py` 在 Windows 用 `d3d11`，在 Mac 用 `metal`，會指定獨顯、一次拍兩張；同一頁第一次要編譯 shader 約 40 秒，之後約 10 秒。`HIDE=1` 可藏 HUD。
+截圖資料夾不要 commit。`shot.py` 在 Windows 用 `d3d11`，在 Mac 用 `metal`，會指定獨顯、一次拍兩張；同一頁第一次要編譯 shader 約 40 秒，之後約 10 秒。`HIDE=1` 可藏 HUD。自己另寫測試腳本時要照 `NOLOCK` 擋掉鎖滑鼠，不然 Windows 上會把使用者真的游標框住。
 
 ## 2. 目前狀態
 `mech-art-mechs`、`mech-art-city`、`mech-art-guns` 都已合進 `mech-art-realism`，之後只在這個分支做。
@@ -81,7 +81,9 @@ JSON 參數的單引號在 Git Bash 可以直接用；PowerShell 可能會吃掉
 接法在 `zero/main.js`：`lightVolume?.install({ gain, floor })`，原本燈位的強度乘 0.6，`handLight()` 讓手上的槍跟著房間變亮變暗。
 
 ## 4. 還要做的
-- **前傳室內**：貨架和箱子還是素色方塊，換成掃描模型：`PL.add('steel_frame_shelves_01', …)`，`cardboard_box_01` 取代 `P.shelf`。
+- **前傳室內**：貨架、倒地販賣機、工廠機台已換成烘焙模型（`zero/dev/props-src/`）。還是方塊的有：櫃台、病床、店內玻璃隔間、修車場的車。
+- **破壞**：前傳的道具都打得壞。掃描模型在 `zero/destruct.js` 的 `BRK` 登記耐久與破法；用 `Builder` 蓋的家具、燈管由 `kit.js` 的 `furniture()` 自動認出來（碰撞盒大小像家具、不是結構材質）。牆會破洞，但柱子、樓梯、平台、貨櫃、整片門板刻意打不壞，不然關卡路線會斷。
+- **敵人判斷**：`zero/ai.js`＋`tactics.js`。掩體爛了或被繞側就換位、重傷後退、最多兩人搜索其他人壓制、會射玩家旁邊的油桶。血量、傷害、準度沒動。
 - **槍與手**：跑 `zero/dev/guns-src/rifle.py` 產出 glb 並接進遊戲；其他槍；手的模型；換彈、後座、走路晃動的動作。
   `blender -b -P rifle.py -- <輸出資料夾>`，檢查用 `view.py`。
 - **機甲動作**：`anim.js` 還沒動。要有重量感：重心轉移、腳踩實、起步與煞車的慣性、落地下沉、裝甲的細微晃動。

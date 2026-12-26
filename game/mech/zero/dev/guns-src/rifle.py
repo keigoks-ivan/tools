@@ -78,7 +78,7 @@ knurl((.0268, -.016, .449), .0062, .005, 'steel', axis='x', teeth=16)
 prism([(.52, .002), (.56, .002), (.562, -.016), (.548, -.018), (.546, -.006), (.522, -.006)], .004, 'steel', x=.0262, bevel=.0011)
 for i in range(4): box(.0285, -.0095 - i * .0028, .555, .0012, .0012, .01, 'rec', bevel=.0003)
 # 銘牌刻字與方碼
-text('聯邦兵工廠 · FEDERAL ARSENAL', .02425, -.038, .47, .0050, font=bpy.data.fonts.load('/System/Library/Fonts/STHeiti Medium.ttc'))
+text('聯邦兵工廠 · FEDERAL ARSENAL', .02425, -.038, .47, .0050, font=bpy.data.fonts.load(FONT_ZH))
 text('SN 0417-2209', .02425, -.047, .47, .0064)
 import random
 random.seed(7)
