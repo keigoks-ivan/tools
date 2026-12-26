@@ -651,6 +651,21 @@ export class FX {
     }
   }
 
+  _sites() {
+    // 城市環境：煙柱與火點
+    const w = this.world;
+    const f = (n) => new Float32Array(n);
+    this.siteRef = w.smokeSites;
+    const sN = (w.smokeSites || []).length, fN = (w.fireSites || []).length;
+    this.ss = { act: new Uint8Array(sN), acc: new Float32Array(sN), rate: f(sN), scl: f(sN), rise: f(sN), fire: new Uint8Array(sN), far: new Uint8Array(sN) };
+    for (let i = 0; i < sN; i++) {
+      this.ss.rate[i] = rr(0.8, 1.25); this.ss.scl[i] = rr(0.8, 1.3); this.ss.rise[i] = rr(4.8, 7.6);
+      const p = w.smokeSites[i];
+      for (let k = 0; k < fN; k++) { const q = w.fireSites[k]; if (Math.abs(q.x - p.x) < 1 && Math.abs(q.z - p.z) < 1) this.ss.fire[i] = 1; }
+    }
+    this.fs = { act: new Uint8Array(fN), accF: new Float32Array(fN), accE: new Float32Array(fN), ph: f(fN) };
+    for (let i = 0; i < fN; i++) this.fs.ph[i] = Math.random() * 100;
+  }
   _buildState() {
     const f = (n) => new Float32Array(n);
     // 體積粒子
@@ -695,17 +710,7 @@ export class FX {
     };
     // 延遲事件
     this.Q = { t: f(QMAX), x: f(QMAX), y: f(QMAX), z: f(QMAX), s: f(QMAX), alive: new Uint8Array(QMAX) };
-    // 城市環境：煙柱與火點
-    const w = this.world;
-    const sN = (w.smokeSites || []).length, fN = (w.fireSites || []).length;
-    this.ss = { act: new Uint8Array(sN), acc: new Float32Array(sN), rate: f(sN), scl: f(sN), rise: f(sN), fire: new Uint8Array(sN), far: new Uint8Array(sN) };
-    for (let i = 0; i < sN; i++) {
-      this.ss.rate[i] = rr(0.8, 1.25); this.ss.scl[i] = rr(0.8, 1.3); this.ss.rise[i] = rr(4.8, 7.6);
-      const p = w.smokeSites[i];
-      for (let k = 0; k < fN; k++) { const q = w.fireSites[k]; if (Math.abs(q.x - p.x) < 1 && Math.abs(q.z - p.z) < 1) this.ss.fire[i] = 1; }
-    }
-    this.fs = { act: new Uint8Array(fN), accF: new Float32Array(fN), accE: new Float32Array(fN), ph: f(fN) };
-    for (let i = 0; i < fN; i++) this.fs.ph[i] = Math.random() * 100;
+    this._sites();
     this.kIdx = new Int32Array(16); this.kD = new Float32Array(16);
     this.sSel = new Int32Array(16); this.sSelN = 0;
     this.fSel = new Int32Array(16); this.fSelN = 0;
@@ -1621,6 +1626,7 @@ export class FX {
       for (let k = 0; k < n; k++) out[k] = kI[k];
       return n;
     };
+    if (this.siteRef !== w.smokeSites) this._sites();   // 換了場地：煙火點重新登記
     const SS = w.smokeSites || [], FS = w.fireSites || [];
     const ns = pick(SS, this.ss.act, 1000, capS, this.sSel);
     // 新進入範圍的煙柱：直接預先長好

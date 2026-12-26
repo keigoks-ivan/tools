@@ -9,6 +9,7 @@ import { FLIGHT, airInterceptHeight, rayCapsule } from './flight.mjs';
 import { BAY, overBay } from './battlefields.js';
 import { companionSpawn, MechCompanion } from './mech-companion.mjs?v=2';
 
+const FIELD = { x0: -700, x1: 700, z0: -700, z1: 700 };   // 沒指定活動範圍的場地
 const clamp = THREE.MathUtils.clamp;
 const rand = (a, b) => a + Math.random() * (b - a);
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
@@ -1244,7 +1245,8 @@ export class Combat {
     const wasBlocked=e.bumped;
     e.bumped = e.rushT > 0 ? false : w.collide(e.pos, r, e.pos.y);
     if (e.bumped && !wasBlocked && !dying && !(e.noLos > 1.2)) { e.strafe *= -1; e.strafeT = rand(1.5, 3); }
-    e.pos.x = clamp(e.pos.x, -700, 700); e.pos.z = clamp(e.pos.z, -700, 700);
+    const lim = this.world.bounds || FIELD;
+    e.pos.x = clamp(e.pos.x, lim.x0, lim.x1); e.pos.z = clamp(e.pos.z, lim.z0, lim.z1);
     if (!dying && w.fieldRoute?.bayCrossing && !e.airborne && Math.abs(e.pos.x)<BAY.shore+r) {
       e.pos.x = Math.sign(e.pos.x || 1) * (BAY.shore+r); e.vel.x = 0;
     }

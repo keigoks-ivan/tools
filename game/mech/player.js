@@ -153,10 +153,10 @@ export class Player {
       const nx = p.x - (ox + this.vel.x * dt), nz = p.z - (oz + this.vel.z * dt), nl = Math.hypot(nx, nz);
       if (nl > 1e-4) { const d = (this.vel.x * nx + this.vel.z * nz) / nl; if (d < 0) { this.vel.x -= d * nx / nl; this.vel.z -= d * nz / nl; } }
     }
-    const lim = 700;
+    const lim = w.bounds || { x0: -700, x1: 700, z0: -700, z1: 700 };
     const kitano = w.battlefield === 'city' ? w.kitano?.bounds : null;
-    p.x = clamp(p.x, kitano ? Math.min(-lim,kitano.x0-12) : -lim, kitano ? Math.max(lim,kitano.x1+12) : lim);
-    p.z = clamp(p.z, kitano ? Math.min(-lim,kitano.z0-12) : -lim, kitano ? Math.max(lim,kitano.z1+12) : lim);
+    p.x = clamp(p.x, kitano ? Math.min(lim.x0,kitano.x0-12) : lim.x0, kitano ? Math.max(lim.x1,kitano.x1+12) : lim.x1);
+    p.z = clamp(p.z, kitano ? Math.min(lim.z0,kitano.z0-12) : lim.z0, kitano ? Math.max(lim.z1,kitano.z1+12) : lim.z1);
     const ground = w.support(p.x, p.z, P.r, p.y);
     // 海面上斷能時以緊急推力貼水滑行，仍須回充並自行起飛才能完成航道。
     const atSea = overBay(w, p) && ground < BAY.level;

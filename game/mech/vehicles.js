@@ -29,7 +29,8 @@ export const VKIND = {
 // 載具打人的總傷害上限：一群戰車同時開火也融不掉你（桶子滿 480、每秒回 20；不夠就故意打偏）
 const BUDGET = { cap: 480, rate: 20 };
 const DMG = { shell: 240, shellSplash: 0.45, mg: 10, rocket: 110, jetMsl: 150, jetGun: 10 };
-const NODE = 120, NMAX = 5, LANE = 3.8;   // 道路格線（每 120 m 一條）、可用的路口範圍、車道偏移
+const NODE = 120, ROADS = { i0: -5, i1: 5, j0: -5, j1: 5 }, LANE = 3.8;   // 道路格線（每 120 m 一條）、預設的路口範圍、車道偏移
+const FIELD = { x0: -700, x1: 700, z0: -700, z1: 700 };   // 沒指定活動範圍的場地
 const SHELL_V = 240;
 const BURNT = [0.16, 0.14, 0.13];
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -830,34 +831,34 @@ export class Vehicles {
   }
   // 戰車：在你前方 230~400 m 的道路上出現（格線座標用整數算），朝你開過來
   placeTank(v, i, n, near = false, at = null) {
-    const C = this.C, p = C.player.pos, o = at ? { x: at.tx, z: at.tz } : p;
+    const C = this.C, p = C.player.pos, o = at ? { x: at.tx, z: at.tz } : p, { i0: I0, i1: I1, j0: J0, j1: J1 } = C.world.roads || ROADS;
     let pick = null;
     if (at) {
-      const gi = clamp(Math.round(at.x / NODE), -NMAX, NMAX), gj = clamp(Math.round(at.z / NODE), -NMAX, NMAX);
+      const gi = clamp(Math.round(at.x / NODE), I0, I1), gj = clamp(Math.round(at.z / NODE), J0, J1);
       const alongZ = Math.abs(at.x - gi * NODE) <= Math.abs(at.z - gj * NODE);
-      pick = alongZ ? { x: gi * NODE, z: clamp(at.z, -NMAX * NODE, NMAX * NODE), alongZ, gi, gj } : { x: clamp(at.x, -NMAX * NODE, NMAX * NODE), z: gj * NODE, alongZ, gi, gj };
+      pick = alongZ ? { x: gi * NODE, z: clamp(at.z, J0 * NODE, J1 * NODE), alongZ, gi, gj } : { x: clamp(at.x, I0 * NODE, I1 * NODE), z: gj * NODE, alongZ, gi, gj };
     }
     for (let tries = 0; tries < 60 && !pick; tries++) {
       const spread = n > 1 ? (i / (n - 1) - 0.5) * 1.8 : 0;
       const a = C.player.yaw + spread + rand(-0.5, 0.5) + (tries > 30 ? rand(-2.6, 2.6) : 0);
       const d = near ? rand(200, 300) : rand(230, 400);
       let x = p.x + Math.sin(a) * d, z = p.z + Math.cos(a) * d;
-      const gi = clamp(Math.round(x / NODE), -NMAX, NMAX), gj = clamp(Math.round(z / NODE), -NMAX, NMAX);
+      const gi = clamp(Math.round(x / NODE), I0, I1), gj = clamp(Math.round(z / NODE), J0, J1);
       const alongZ = Math.abs(x - gi * NODE) <= Math.abs(z - gj * NODE);   // 在南北向（x 固定）的路上
-      if (alongZ) { x = gi * NODE; z = clamp(z, -NMAX * NODE, NMAX * NODE); } else { z = gj * NODE; x = clamp(x, -NMAX * NODE, NMAX * NODE); }
+      if (alongZ) { x = gi * NODE; z = clamp(z, J0 * NODE, J1 * NODE); } else { z = gj * NODE; x = clamp(x, I0 * NODE, I1 * NODE); }
       if (Math.hypot(x - p.x, z - p.z) < 170) continue;
       if (this.list.some((o) => o !== v && o.kind === 'tank' && o.state === 'alive' && Math.hypot(o.pos.x - x, o.pos.z - z) < 20)) continue;
       pick = { x, z, alongZ, gi, gj };
     }
-    if (!pick) { const gi = p.x > 0 ? -NMAX : NMAX; pick = { x: gi * NODE, z: 0, alongZ: true, gi, gj: 0 }; }
+    if (!pick) { const gi = p.x > (I0 + I1) * NODE / 2 ? Math.max(I0, Math.round(p.x / NODE) - 3) : Math.min(I1, Math.round(p.x / NODE) + 3); pick = { x: gi * NODE, z: 0, alongZ: true, gi, gj: 0 }; }
     // 路段：兩端都是整數路口，朝你那一側開
     let fi, fj, ti, tj;
     if (pick.alongZ) {
-      const j0 = clamp(Math.floor(pick.z / NODE), -NMAX, NMAX - 1);
+      const j0 = clamp(Math.floor(pick.z / NODE), J0, J1 - 1);
       fi = ti = pick.gi;
       if (o.z > pick.z) { fj = j0; tj = j0 + 1; } else { fj = j0 + 1; tj = j0; }
     } else {
-      const i0 = clamp(Math.floor(pick.x / NODE), -NMAX, NMAX - 1);
+      const i0 = clamp(Math.floor(pick.x / NODE), I0, I1 - 1);
       fj = tj = pick.gj;
       if (o.x > pick.x) { fi = i0; ti = i0 + 1; } else { fi = i0 + 1; ti = i0; }
     }
@@ -876,11 +877,11 @@ export class Vehicles {
   }
   // 下一個路口：不回頭，挑「離你的距離最接近自己偏好距離」的方向（加一點亂數）
   pickNext(v) {
-    const p = this.C.player.pos, bl = this.C.world.blocked;
+    const p = this.C.player.pos, bl = this.C.world.blocked, G = this.C.world.roads || ROADS;
     let best = null, bs = 1e9;
     for (const [di, dj] of DIRS) {
       const i = v.ti + di, j = v.tj + dj;
-      if (Math.abs(i) > NMAX || Math.abs(j) > NMAX || (i === v.fi && j === v.fj)) continue;
+      if (i < G.i0 || i > G.i1 || j < G.j0 || j > G.j1 || (i === v.fi && j === v.fj)) continue;
       if (bl && bl.has((v.ti + i + 20) * 100 + (v.tj + j + 20))) continue;   // 遭遇戰：路障封死的支路不走（同 encounter.js edgeKey）
       // 太久看不到你：改成往你那邊開（到街上讓你看得到），不然照自己喜歡的距離繞
       const pref = v.noLos > 6 ? 40 : v.pref || 180;
@@ -892,10 +893,10 @@ export class Vehicles {
   }
   // 直升機：遠處低空飛進來，繞著你打
   placeHeli(v, i, n, at = null) {
-    const C = this.C, p = C.player.pos, w = C.world;
+    const C = this.C, p = C.player.pos, w = C.world, lim = w.bounds || FIELD;
     const a = C.player.yaw + (n > 1 ? (i / (n - 1) - 0.5) * 1.6 : 0) + rand(-0.6, 0.6);
     const d = rand(420, 520);
-    const x = at ? at.x : clamp(p.x + Math.sin(a) * d, -760, 760), z = at ? at.z : clamp(p.z + Math.cos(a) * d, -760, 760);
+    const x = at ? at.x : clamp(p.x + Math.sin(a) * d, lim.x0 - 60, lim.x1 + 60), z = at ? at.z : clamp(p.z + Math.cos(a) * d, lim.z0 - 60, lim.z1 + 60);
     v.alt = rand(42, 80);
     // Far/out route anchors specify horizontal coordinates only.
     let y = at?.y;
@@ -1016,7 +1017,8 @@ export class Vehicles {
     v.acc = damp(v.acc, (v.speed - sp0) / Math.max(dt, 1e-4), 6, dt);
     v.pos.x += fx * v.speed * dt; v.pos.z += fz * v.speed * dt;
     w.collide(v.pos, 2.6, v.pos.y);
-    v.pos.x = clamp(v.pos.x, -700, 700); v.pos.z = clamp(v.pos.z, -700, 700);
+    const lim = this.C.world.bounds || FIELD;
+    v.pos.x = clamp(v.pos.x, lim.x0, lim.x1); v.pos.z = clamp(v.pos.z, lim.z0, lim.z1);
     v.pos.y = w.height(v.pos.x, v.pos.z);
     // 輾過路上的車、路燈
     if (v.speed > 1) w.stomp(v.pos.x + fx * 3.6, v.pos.z + fz * 3.6, 2.2, fx, fz, (o) => C.audio.trample(_c.set(o.x, 0, o.z), o.kind));

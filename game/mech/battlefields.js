@@ -5,6 +5,7 @@ const noise = new ImprovedNoise();
 // 關卡場地：沿用既有任務路線，路線周圍整平，地形與掩體只在換關時建立。
 export const BATTLEFIELDS = {
   city: { mode: 0, label: '神戶街區', relief: 0, trees: 0, rocks: 0 },
+  avenue: { mode: 0, strip: true, label: '神戶東西大街', relief: 0, trees: 0, rocks: 0 },
   simulation: { mode:3, label:'虛擬演習', relief:0, trees:0, rocks:0 },
   kl: { mode:2, label:'吉隆坡環線', relief:190, trees:0, rocks:0 },
   tokyo: { mode:3, label:'東京灣岸', relief:0, trees:0, rocks:0 },

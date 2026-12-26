@@ -18,8 +18,12 @@ export function dressTower(box, x0, x1, z0, z1, y0, H, top, crown, style, fine =
   });
   // 屋頂：格柵、冷卻塔、吊籠軌道與吊臂、天線
   const [a0, a1, b0, b1] = crown, cw = a1 - a0, cd = b1 - b0, mx = (a0 + a1) / 2, mz = (b0 + b1) / 2, ph = 3.4 + k * 2.4;
-  for (const z of [b0 + 1.4, b1 - 1.6]) { for (let i = 0, n = Math.max(3, Math.round(cw / (fine ? 2.4 : 5))); i < n; i++) box(a0 + 1.4 + (cw - 2.8) * i / n, a0 + 1.4 + (cw - 2.8) * (i + .62) / n, top, top + ph, z, z + .2, ALU); }
-  for (const x of [a0 + 1.4, a1 - 1.6]) { for (let i = 0, n = Math.max(3, Math.round(cd / (fine ? 2.4 : 5))); i < n; i++) box(x, x + .2, top, top + ph, b0 + 1.4 + (cd - 2.8) * i / n, b0 + 1.4 + (cd - 2.8) * (i + .62) / n, ALU); }
+  // 設備遮蔽牆：連續的暗色百葉，上緣一道收邊，外側細柱
+  const lx0 = a0 + 1.4, lx1 = a1 - 1.4, lz0 = b0 + 1.4, lz1 = b1 - 1.4, posts = fine ? 4.8 : 12;
+  for (const z of [lz0, lz1]) { box(lx0, lx1, top + .5, top + ph, z - .1, z + .1, LOUV); box(lx0 - .15, lx1 + .15, top + ph, top + ph + .35, z - .25, z + .25, ALU);
+    for (let i = 0, n = Math.max(2, Math.round((lx1 - lx0) / posts)); i <= n; i++) { const x = lx0 + (lx1 - lx0) * i / n; box(x - .12, x + .12, top, top + ph, z - .22, z + .22, ALU); } }
+  for (const x of [lx0, lx1]) { box(x - .1, x + .1, top + .5, top + ph, lz0, lz1, LOUV); box(x - .25, x + .25, top + ph, top + ph + .35, lz0 - .15, lz1 + .15, ALU);
+    for (let i = 1, n = Math.max(2, Math.round((lz1 - lz0) / posts)); i < n; i++) { const z = lz0 + (lz1 - lz0) * i / n; box(x - .22, x + .22, top, top + ph, z - .12, z + .12, ALU); } }
   for (let i = 0; i < 4; i++) { const x = a0 + cw * (.24 + i * .15), z = b0 + cd * (.24 + (i % 2) * .3); box(x, x + cw * .11, top, top + 2.5 + h1(i, x0), z, z + cd * .17, i % 2 ? PALE : CON); box(x + .4, x + cw * .11 - .4, top + 2.5, top + 4.1, z + .4, z + cd * .17 - .4, DARK); }
   const gx = k > .5 ? a1 - 2.8 : a0 + 1.2; box(gx, gx + 1.6, top + .3, top + ph + 1.9, mz - 1, mz + 1, WARN); box(Math.min(gx, k > .5 ? a1 + 2.2 : a0 - 2.2), Math.max(gx + 1.6, k > .5 ? a1 + 2.2 : a0 - 2.2), top + ph + 1.4, top + ph + 1.8, mz - .2, mz + .2, WARN);
   const m = 9 + k * 13; box(mx - .22, mx + .22, top, top + m * .6, mz - .22, mz + .22, ALU); box(mx - .09, mx + .09, top + m * .6, top + m, mz - .09, mz + .09, ALU); for (let i = 1; i < 4; i++) box(mx - 1.3 + i * .3, mx + 1.3 - i * .3, top + m * (.3 + i * .13), top + m * (.3 + i * .13) + .12, mz - .06, mz + .06, ALU);

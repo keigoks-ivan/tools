@@ -12,7 +12,7 @@ import { streetfront, frontageProfile, frontageDetails } from './streetfront.js'
 import { japaneseScenery } from './japan.js';
 import { recessedFacade, storefrontOpenings, kobeStreetDetails, kobeBlockStreets } from './kobe-street.mjs';
 import { autumnFoliage, autumnTreeTint, autumnTreeGeometry, buildAutumnTrees, forestCanopy } from './kobe-autumn.js';
-import { decodeKobeRelief, kobeCityHeight } from './kobe-relief.mjs';
+import { decodeKobeRelief, kobeCityHeight, kobeElevation } from './kobe-relief.mjs';
 import { loadRidge, buildRidge } from './ridge.js';
 import { dressTower, dressRoof, landmarkHeight } from './tower.js';
 import { kobeCityBlocks, kobeRailway, kobeWaterfront, KOBE_CITY } from './kobe-city.mjs';
@@ -27,6 +27,7 @@ import { buildAlleyBuildings, chipAlleyFace, resetAlleyFaces, settleAlley } from
 import { buildHillside } from './hillside-art.mjs';
 import { buildLandingSite } from './landing-art.mjs?v=7';
 import { SHORE_GLSL } from './landing-layout.mjs?v=4';
+import { AVENUE, avenuePlan, avenueHeight, buildDepotBlock, dressAvenue } from './avenue.mjs';
 import { CITY_GROUND_GLSL, CITY_GROUND_MAIN } from './city-ground.mjs';
 
 import { canopyAtlas, fieldTreeGeometry, fieldShrubGeometry, fieldRockGeometry, fieldArchitecture, fieldLeafMaterial, fieldRadar, fieldGroundMask } from './fieldart.js';
@@ -34,6 +35,7 @@ import { canopyAtlas, fieldTreeGeometry, fieldShrubGeometry, fieldRockGeometry, 
 const ASSET = './assets/';
 const COMPACT = new URL('./zero/assets/env/', import.meta.url).href;
 export const CITY = { block: 120, road: 14, walk: 18, half: 740 };
+const CITY_BOUNDS = { x0: -700, x1: 700, z0: -700, z1: 700 }, CITY_ROADS = { i0: -5, i1: 5, j0: -5, j1: 5 };
 const KITANO_MAIN = { x: -800, z: -240, yaw: Math.PI };
 const SKY_RANGE = 2.2;    // 天空圖存的是亮度除以這個值，日輪旁的雲邊才不會爆掉
 const SKY_ELEV_MIN = -10; // 天空圖裁到 -10°
@@ -378,11 +380,12 @@ function terrainMaterial(A) {
   mat.userData.bayCrossing = { value: 0 };
   mat.userData.fieldMask = { value: null };
   mat.userData.cityLandUse = { value: null };
+  mat.userData.cityCore = { value: new THREE.Vector2(CITY.half, CITY.half) };   // 有街區細節的範圍（半長、半寬）
   mat.userData.canopy = A.forestCanopy;
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, {
       ridgeSink: mat.userData.ridgeSink, ridgeAir: mat.userData.ridgeSink, battlefield: mat.userData.battlefield, hillside: mat.userData.hillside, bayCrossing: mat.userData.bayCrossing, fieldMask: mat.userData.fieldMask,
-      cityLandUse: mat.userData.cityLandUse,
+      cityLandUse: mat.userData.cityLandUse, cityCore: mat.userData.cityCore,
       forestCanopy:mat.userData.canopy,forestReady:A.forestReady,
       surfaceAtlas:A.surfaceAtlas, surfaceReady:A.surfaceReady,
       groundAtlas:A.groundAtlas, groundReady:A.groundReady,
@@ -398,7 +401,7 @@ function terrainMaterial(A) {
         uniform sampler2D asphD, asphN, asphA, rubD, rubN, rockD, rockN, surfaceAtlas, forestCanopy;
         uniform float surfaceReady, forestReady;
         vec3 scanned(vec2 uv,vec2 tile){return texture2D(surfaceAtlas,tile+vec2(.008)+fract(uv)*.484).rgb;}
-        uniform float ridgeAir, battlefield, hillside, bayCrossing; uniform sampler2D fieldMask, cityLandUse;
+        uniform float ridgeAir, battlefield, hillside, bayCrossing; uniform vec2 cityCore; uniform sampler2D fieldMask, cityLandUse;
         varying vec3 vTW; varying vec3 vTN;
         float th(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
         float tn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
@@ -410,7 +413,7 @@ function terrainMaterial(A) {
           float B = ${CITY.block.toFixed(1)}, R = ${CITY.road.toFixed(1)}, W = ${CITY.walk.toFixed(1)};
           vec2 c = p - B * floor(p / B + 0.5);
           vec2 ac = abs(c);
-          float core = 1.0 - step(${CITY.half.toFixed(1)}, max(abs(p.x), abs(p.y)));
+          float core = step(abs(p.x), cityCore.x) * step(abs(p.y), cityCore.y);
           float developed = texture2D(cityLandUse,p/10000.0+.5).r;
           float inCity = max(core,developed);
           float onFlat = mix(1.0, 1.0 - step(26.0, vTW.y), ridgeAir), extX = step(abs(p.x), R) * onFlat, extZ = step(abs(p.y), R) * onFlat;   // 幹道不畫上山
@@ -1271,7 +1274,8 @@ export class World {
     this.cityObjects = scene.children.filter(o => !before.has(o) && ![this.mound, this.pile, this.chunkM].includes(o));
     this.cityState = { boxes: [...this.boxes], blds: this.blds, trample: this.trample, smokeSites: this.smokeSites, fireSites: this.fireSites, lampSites: this.lampSites };
     this.cityHeights = this.terrain.h.slice();
-    this.battlefield = 'city';
+    this.cityBeacon = this.beacon;
+    this.battlefield = 'city'; this.bounds = CITY_BOUNDS; this.roads = CITY_ROADS;
     this.carProbeCaptures = 0;
     this.carEnvironmentReady = city ? surfacesLoaded.then(() => this.battlefield === 'city'
       ? this.refreshCarEnvironment(new THREE.Vector3(0, this.height(0, -45) + 1.25, -45), this.carMeshes.map(m => m.material)) : null) : Promise.resolve(null);
@@ -1358,9 +1362,12 @@ export class World {
       this.fieldGroup.traverse(o => { if (o.userData.fieldGeometry) o.geometry.dispose(); if (o.userData.fieldMaterial) o.material.dispose(); if (o.isInstancedMesh) o.dispose(); });
       this.fieldGroup.removeFromParent(); this.fieldGroup = null;
     }
+    const strip = !!BATTLEFIELDS[profile].strip;
+    if (strip && !this.avenue) this.buildAvenue();
     this.battlefield = profile; this.fieldRoute = route;
+    this.bounds = strip ? AVENUE.bounds : CITY_BOUNDS; this.roads = strip ? AVENUE.roads : CITY_ROADS;
     this.bearingOffset = profile === 'tokyo' ? 180 : 0;
-    if (this.ridge) { this.ridge.visible = profile === 'city'; this.terrainMesh.material.userData.ridgeSink.value = profile === 'city' ? 1 : 0; }
+    if (this.ridge) { this.ridge.visible = !BATTLEFIELDS[profile].mode; this.terrainMesh.material.userData.ridgeSink.value = this.ridge.visible ? 1 : 0; }
     this.mountainMesh.visible = profile !== 'tokyo' && profile !== 'kl' && profile !== 'simulation';
     const F = BATTLEFIELDS[profile], layout = F.mode ? fieldLayout(profile, route) : null;
     const bay=layout?.bayCrossing;
@@ -1369,7 +1376,7 @@ export class World {
     T.detailed = !!F.mode;
     for (let i = 0; i < T.h.length; i++) {
       const x = fieldGridCoordinate(i % (T.seg + 1), T.seg, T.size, T.detailed), z = fieldGridCoordinate(Math.floor(i / (T.seg + 1)), T.seg, T.size, T.detailed);
-      T.h[i] = F.mode ? fieldHeight(x, z, profile, terrainRoute, T.source(x,z)) : this.cityHeights[i];
+      T.h[i] = F.mode ? fieldHeight(x, z, profile, terrainRoute, T.source(x,z)) : (strip ? this.avenue.heights : this.cityHeights)[i];
       // 海床由 height() 精確回報。地表一律鋪平後在岸線裁切，低畫質格網也不會拖斜碼頭。
       if(bay&&Math.abs(x)<BAY.shore&&Math.abs(z)<BAY.limit)T.h[i]=0;
       p.setXYZ(i, x, T.h[i], z); uv.setXY(i, x / 15, z / 15);
@@ -1381,6 +1388,8 @@ export class World {
     }
     const terrainUniforms=this.terrainMesh.material.userData;
     if(terrainUniforms.battlefield){
+      terrainUniforms.cityLandUse.value=strip?this.avenue.mask:this.cityMask;
+      terrainUniforms.cityCore.value.set(strip?AVENUE.half:CITY.half,strip?AVENUE.side:CITY.half);
       terrainUniforms.battlefield.value=F.mode;
       terrainUniforms.bayCrossing.value=bay?1:0;
       terrainUniforms.hillside.value=profile==='hillside' ? 1 : 0;
@@ -1418,13 +1427,17 @@ export class World {
     this.sun.shadow.bias=F.mode?-.00004:-.000035;this.sun.shadow.normalBias=.035;
     this.terrainMesh.visible=profile!=='simulation';
     this.terrainMesh.castShadow=!!F.mode;
-    for (const o of this.cityObjects) o.visible = !F.mode;
-    for (const k of ['blds', 'trample', 'smokeSites', 'fireSites', 'lampSites']) this[k] = F.mode ? [] : this.cityState[k];
+    for (const o of this.cityObjects) o.visible = !F.mode && (!strip || o.name === 'kobe-bay');
+    for (const o of this.avenue?.objects || []) o.visible = strip;
+    const site = strip ? this.avenue.state : this.cityState;
+    this.beacon = strip ? this.avenue.beacon : this.cityBeacon;
+    for (const k of ['blds', 'trample', 'smokeSites', 'fireSites', 'lampSites']) this[k] = F.mode ? [] : site[k];
     this.falling.length = 0;
     this.boxes = []; this.grid.clear();
-    if (!F.mode) for (const b of this.cityState.boxes) this.addCollider(b);
+    if (!F.mode) for (const b of site.boxes) this.addCollider(b);
     // 路障仍使用原遭遇戰快取；重建格網後重新登記，避免重玩時看得到卻穿得過去。
-    for (const R of this._enc?.values() || []) for (const b of R.boxes) this.addCollider(b);
+    // 封後路用的路障（seals）一起登記；別的場地的路障不進這張格網。
+    for (const R of this._enc?.values() || []) if (R.site === profile) for (const S of [R, ...(R.seals || [])]) for (const b of S.boxes) this.addCollider(b);
     for (const b of this.blds) { for (const t of b.tr) this.addCollider(t); b.trIn = true; }
     if (F.mode) this.buildBattlefield(profile, layout);
     this.districtLight?.prepare(this);
@@ -1434,6 +1447,23 @@ export class World {
     this.sun.shadow.needsUpdate = true;
     if (!F.mode && this.carMeshes?.length && !this.carEnvTarget) this.carEnvironmentReady = this.surfacesLoaded.then(() =>
       this.battlefield === 'city' ? this.refreshCarEnvironment(new THREE.Vector3(0, this.height(0, -45) + 1.25, -45), this.carMeshes.map(m => m.material)) : null);
+  }
+
+  // 長街第一次進場才蓋，之後換關只切換顯示與碰撞；市區的狀態原封不動放回去
+  buildAvenue() {
+    const plan = avenuePlan(), T = this.terrain, keys = ['blocks', 'boxes', 'grid', 'lampSites', 'smokeSites', 'fireSites', 'rubbleSites', 'trample', 'blds'], kept = keys.map((k) => this[k]);
+    const terrain = T.h, heights = new Float32Array(T.h.length);
+    if (this.A.relief) { const elevation = (x, z) => kobeElevation(this.A.relief, x, z), n = T.seg + 1;
+      for (let i = 0; i < heights.length; i++) heights[i] = avenueHeight(elevation, -T.size / 2 + (i % n) * T.cell, -T.size / 2 + Math.floor(i / n) * T.cell); }
+    const detailed = T.detailed, before = new Set(this.scene.children);
+    Object.assign(this, { boxes: [], grid: new Map(), lampSites: [], smokeSites: [], fireSites: [], rubbleSites: [], trample: [], blds: [] });
+    T.h = heights; T.detailed = false;
+    this.buildCity(plan);
+    const props = dressAvenue(this, { GeoBucket, addBox, architecturalMaterial, lampGeometry, carGeometry, CITY, autumn: autumnFoliage(), treeGeometry: autumnTreeGeometry, treeTint: autumnTreeTint }, plan, rng(311));
+    const state = Object.fromEntries(['blds', 'trample', 'smokeSites', 'fireSites', 'lampSites'].map((k) => [k, this[k]]));
+    state.boxes = [...this.boxes];
+    this.avenue = { objects: this.scene.children.filter((o) => !before.has(o)), state, heights, mask: this.avenueMask, beacon: props.beacon };
+    keys.forEach((k, i) => { this[k] = kept[i]; }); T.h = terrain; T.detailed = detailed;
   }
 
   buildBattlefield(profile, layout) {
@@ -1632,7 +1662,7 @@ export class World {
 
   height(x, z) { if(this.exerciseSite?.heightAt)return this.exerciseSite.heightAt(x,z);
     if(this.baySite&&Math.abs(x)<BAY.shore&&Math.abs(z)<BAY.limit)return BAY.bed;
-    return this.cityEnabled && (!this.battlefield || this.battlefield === 'city') && z > 820 ? -2 : this.terrain.height(x, z); }
+    return this.cityEnabled && (!this.battlefield || !BATTLEFIELDS[this.battlefield].mode) && z > 820 ? -2 : this.terrain.height(x, z); }
 
   addCollider(b) {
     const i = this.boxes.length;
@@ -1766,12 +1796,13 @@ export class World {
     return best <= 1 ? best : -1;
   }
 
-  buildCity() {
-    const r = rng(2026);
+  // plan＝null：1.5 公里見方的市區；有 plan：照它的街廓表蓋（長街），材質共用
+  buildCity(plan = null) {
+    const r = rng(plan ? plan.seed : 2026);
     const NF = FACADES.length;
-    const fmats = FACADES.map((f, i) => buildingMaterial(this.A, i));
-    this.cityFacadeMaterials=fmats;
-    const roofMat = architecturalMaterial(this.A);
+    const fmats = this.cityFacadeMaterials ||= FACADES.map((f, i) => buildingMaterial(this.A, i));
+    const roofMat = this.cityRoofMaterial ||= architecturalMaterial(this.A);
+    if (!plan) {
     this.fieldRoofMaterial = architecturalMaterial(this.A);
     const fieldMat = this.fieldRoofMaterial, prepareField = fieldMat.onBeforeCompile;
     fieldMat.onBeforeCompile = (sh,renderer) => {
@@ -1794,38 +1825,43 @@ export class World {
       sh.fragmentShader=sh.fragmentShader.replace('vSurface < 2.5 ? 0.4','vSurface < 2.5 ? 0.75').replace('normal = normalize( tbn * mapN );','mapN.x+=cos(along*15.0)*.16*metal; normal = normalize( tbn * mapN );');
     };
     fieldMat.customProgramCacheKey=()=> 'field-architecture-v3';
-    const inner = new THREE.MeshStandardMaterial({ color: 0x16130f, roughness: 1, vertexColors: true });
+    }
+    const inner = this.cityInnerMaterial ||= new THREE.MeshStandardMaterial({ color: 0x16130f, roughness: 1, vertexColors: true });
     const CH = 3; // 3×3 區塊
     const buckets = [];
-    const signMat = shopMaterial();
-    this.citySignMaterial = signMat;
-    for (let i = 0; i < CH * CH; i++) buckets.push({ f: FACADES.map(() => new GeoBucket()), roof: new GeoBucket(), inner: new GeoBucket(), signs: new GeoBucket() });
+    const signMat = this.citySignMaterial ||= shopMaterial();
+    for (let i = 0; i < (plan ? plan.chunks : CH * CH); i++) buckets.push({ f: FACADES.map(() => new GeoBucket()), roof: new GeoBucket(), inner: new GeoBucket(), signs: new GeoBucket() });
     const chunkOf = (x, z) => {
+      if (plan) return buckets[plan.chunkOf(x)];
       const cx = Math.min(CH - 1, Math.max(0, Math.floor((x + CITY.half) / (2 * CITY.half) * CH)));
       const cz = Math.min(CH - 1, Math.max(0, Math.floor((z + CITY.half) / (2 * CITY.half) * CH)));
       return buckets[cz * CH + cx];
     };
     this.blocks = [];
     const B = CITY.block, nb = Math.round(CITY.half / B);
-    for (let bi = -nb; bi < nb; bi++) for (let bj = -nb; bj < nb; bj++) {
+    const cells = plan ? plan.cells : Array.from({ length: 4 * nb * nb }, (_, k) => [Math.floor(k / (2 * nb)) - nb, k % (2 * nb) - nb]);
+    if (plan) this._recs = [];
+    for (const [bi, bj] of cells) {
       const bx = (bi + 0.5) * B, bz = (bj + 0.5) * B;
       const dist = Math.hypot(bx, bz);
       const inset = CITY.walk + 2;
       const lx0 = bx - B / 2 + inset, lx1 = bx + B / 2 - inset, lz0 = bz - B / 2 + inset, lz1 = bz + B / 2 - inset;
       let kind = 'build';
       const roll = r();
-      if (Math.abs(bx) < B && Math.abs(bz) < B) kind = dist < 100 ? 'plaza' : (roll < 0.5 ? 'park' : 'ruin');
+      if (plan) kind = plan.kind(bi, bj, roll);
+      else if (Math.abs(bx) < B && Math.abs(bz) < B) kind = dist < 100 ? 'plaza' : (roll < 0.5 ? 'park' : 'ruin');
       else if (roll < 0.12) kind = 'park';
       else if (roll < 0.3) kind = 'ruin';
       else if (roll < 0.36) kind = 'lot';
       this.blocks.push({ x: bx, z: bz, kind, lx0, lx1, lz0, lz1 });
       if (kind === 'plaza' || kind === 'park' || kind === 'lot') continue;
-      const hScale = THREE.MathUtils.lerp(1.0, 0.28, smooth(80, CITY.half * 1.1, dist));
-      const district = dist < 230 ? 'core' : bx < -120 && bz < 480 ? 'old' : bx > 120 && bz < 240 ? 'east' : 'mixed';
+      if (kind === 'depot') { buildDepotBlock(this, { addBox }, chunkOf(bx, bz), this.blocks.at(-1), r, plan); continue; }
+      const hScale = plan ? plan.scale(bx) : THREE.MathUtils.lerp(1.0, 0.28, smooth(80, CITY.half * 1.1, dist));
+      const district = plan ? plan.district(bx) : dist < 230 ? 'core' : bx < -120 && bz < 480 ? 'old' : bx > 120 && bz < 240 ? 'east' : 'mixed';
       // 街屋用狹長地塊，住宅／商辦保留院落，避免一個低矮大盒子填滿整個街區。
-      const lots = [];
+      const fixed = plan?.lots(bi, bj), lots = fixed ? [...fixed] : [];
       const split = r();
-      if (district === 'old' || district === 'east' && split < 0.65) {
+      if (fixed) { /* 任務大樓：位置與樓層固定 */ } else if (district === 'old' || district === 'east' && split < 0.65) {
         const alongX = (bi + bj) % 2 === 0, count = district === 'old' ? 6 : 4;
         const lo = alongX ? lx0 : lz0, hi = alongX ? lx1 : lz1;
         let edge = lo;
@@ -1837,25 +1873,26 @@ export class World {
       else if (split < 0.65) { const m = THREE.MathUtils.lerp(lx0, lx1, 0.4 + r() * 0.2); lots.push([lx0, m - 3, lz0, lz1], [m + 3, lx1, lz0, lz1]); }
       else { const mx = THREE.MathUtils.lerp(lx0, lx1, 0.4 + r() * 0.2), mz = THREE.MathUtils.lerp(lz0, lz1, 0.4 + r() * 0.2);
         lots.push([lx0, mx - 3, lz0, mz - 3], [mx + 3, lx1, lz0, mz - 3], [lx0, mx - 3, mz + 3, lz1], [mx + 3, lx1, mz + 3, lz1]); }
-      for (const [a0, a1, c0, c1] of lots) {
-        if (r() < 0.12) continue;
+      for (const [a0, a1, c0, c1, set] of lots) {
+        if (r() < 0.12 && !set) continue;
         const street = district === 'old' || district === 'east';
         const sh = street ? 0.5 : 2.5;
         const sx = street ? Math.max(0, (a1 - a0 - 46) * 0.5) : (a1 - a0) * (0.08 + r() * 0.09), sz = street ? Math.max(0, (c1 - c0 - 46) * 0.5) : (c1 - c0) * (0.08 + r() * 0.09);
         const x0 = a0 + sx + r() * sh, x1 = a1 - sx - r() * sh, z0 = c0 + sz + r() * sh, z1 = c1 - sz - r() * sh;
         const rawFloors = Math.max(3, Math.round((8 + r() * r() * 42) * hScale * (kind === 'ruin' ? 0.8 : 1)));
-        const floors = district === 'old' ? 3 + ((r() * 4) | 0) : district === 'east' ? Math.min(10, Math.max(4, rawFloors + ((r() * 4) | 0))) : rawFloors;
+        const floors = set ? set : district === 'old' ? 3 + ((r() * 4) | 0) : district === 'east' ? Math.min(10, Math.max(4, rawFloors + ((r() * 4) | 0))) : rawFloors;
         const H = floors * 3.6;
-        const ruin = kind === 'ruin' ? true : r() < 0.08;
+        const ruin = set ? false : kind === 'ruin' ? true : r() < 0.08;
         // 洋風石造僅留在小片舊居留地；元町與住宅區以窄街屋、塗裝和磁磚公寓為主。
         const rawStyle = ruin ? 2 + ((r() * 3) | 0) : (H > 75 ? (r() < 0.6 ? 0 : 1) : H > 45 ? [1, 3, 4, 0][(r() * 4) | 0] : 2 + ((r() * 3) | 0));
-        const heritage = !ruin && bx > -360 && bx < -120 && bz > 120 && bz < 360 && rawStyle === 2;
+        const heritage = !plan && !ruin && bx > -360 && bx < -120 && bz > 120 && bz < 360 && rawStyle === 2;
         const style = heritage ? 2 : street || rawStyle === 2 ? 3 + Math.abs(Math.floor(x0*.13+z0*.17))%2 : rawStyle;
         const F = FACADES[style];
         const tint = 0.8 + r() * 0.3;
         const col = [tint, tint * (0.97 + r() * 0.05), tint * (0.93 + r() * 0.07), ruin ? 0.75 + r() * 0.25 : (r() < 0.15 ? 0.35 : 0)];
         const uo = Math.floor(r() * F.cols) / F.cols, vo = Math.floor(r() * 8) / 8;
-        const reserve = this.sceneryReserve;
+        if (plan?.clear(x0, x1, z0, z1)) continue;
+        const reserve = plan ? null : this.sceneryReserve;
         if (reserve && x0 < reserve.x1 && x1 > reserve.x0 && z0 < reserve.z1 && z1 > reserve.z0) continue;
         const bk = chunkOf((x0 + x1) / 2, (z0 + z1) / 2);
         if (!ruin) {
@@ -1939,7 +1976,7 @@ export class World {
         }
       }
     }
-    this.buildKobeBackdrop();
+    this.buildKobeBackdrop(plan ? { plan } : {});
     for (const bk of buckets) {
       for (let s = 0; s < NF; s++) {
         const g = bk.f[s].geo = bk.f[s].geometry();
@@ -1952,10 +1989,11 @@ export class World {
       const sg = bk.signs.geo = bk.signs.geometry();
       if (sg) { const m = new THREE.Mesh(sg, signMat); m.receiveShadow = true; this.scene.add(m); }
     }
-    this._initBlds();
+    if (!plan) { this._initBlds(); return; }
+    this.blds = []; this._registerBlds(this._recs); delete this._recs;
   }
 
-  buildKobeBackdrop({ harbor = false } = {}) {
+  buildKobeBackdrop({ harbor = false, plan = null } = {}) {
     // 外圍街廓使用既有立面與建材；沒有角色、碰撞、陰影或每幀更新。
     if(!this.cityFacadeMaterials) {
       this.cityFacadeMaterials=FACADES.map((f,i)=>buildingMaterial(this.A,i));this.cityFacadeReady=false;
@@ -1970,7 +2008,7 @@ export class World {
       });
     }
     const toWorld=(x,z)=>harbor?[z+140,-x-180]:[x,z];
-    const reserve=harbor?(x0,x1,z0,z1)=>z1>540||(z1+140>-380&&-x0-180>-850&&-x1-180<650):this.kitanoEnabled?(x0,x1,z0,z1)=>
+    const reserve=plan?plan.reserve:harbor?(x0,x1,z0,z1)=>z1>540||(z1+140>-380&&-x0-180>-850&&-x1-180<650):this.kitanoEnabled?(x0,x1,z0,z1)=>
       (x0<840&&x1>-840&&z0<840&&z1>-840)||(x0<-710&&x1>-890&&z0<-190&&z1>-570):undefined;
     const blocks=kobeCityBlocks((x,z)=>this.terrain.height(...toWorld(x,z)),reserve);
     const buckets=FACADES.map(()=>new GeoBucket()),roof=new GeoBucket();
@@ -2025,7 +2063,12 @@ export class World {
       paved(-KOBE_CITY.half,KOBE_CITY.half,744,820);
     }
     const mask=new THREE.CanvasTexture(cv);mask.name='kobe-land-use';mask.generateMipmaps=false;mask.minFilter=THREE.LinearFilter;
-    this.terrainMesh.material.userData.cityLandUse.value=mask;
+    if(plan){
+      // 緊鄰街區的背景樓要擋得住子彈和機體
+      for(const bl of blocks)for(const l of bl.lots)if(!l.pitched&&l.x1>-CITY.block*16&&l.x0<CITY.block*16&&l.z1>-420&&l.z0<420)this.addCollider({x0:l.x0,x1:l.x1,z0:l.z0,z1:l.z1,top:l.H});
+      this.avenueMask=mask;return;
+    }
+    this.cityMask=this.terrainMesh.material.userData.cityLandUse.value=mask;
     this.kobeBackdrop={blocks,meshes,harbor};
   }
 
@@ -2823,7 +2866,7 @@ export class World {
         }
       }
     }
-    if (this.beacon) this.beacon.visible = this.battlefield === 'city' && (performance.now() % 1500) < 700;
+    if (this.beacon) this.beacon.visible = !BATTLEFIELDS[this.battlefield].mode && (performance.now() % 1500) < 700;
     this._updBlds(dt);
   }
 

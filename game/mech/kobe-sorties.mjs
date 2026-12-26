@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { PropBatch, fieldMaterial, signAtlas } from './front-scenery.mjs';
+import { AVENUE } from './avenue.mjs';
 import { createConvoy } from './lastline/convoy.js';
 
 const steel=0x495967, silver=0xa2adad, white=0xe6e1d6, oxide=0xb74528, amber=0xf59938, teal=0x328389;
 const pi=Math.PI;
+const {x:HX,z:HZ}=AVENUE.hangar;
 
 // 地標合併到各關自己的批次。只把實心橋墩、立柱登記到既有道路格網。
 function scenery(enc,root) {
@@ -34,7 +36,7 @@ function scenery(enc,root) {
     for(const car of w.trample){
       if(car.kind!=='car')continue;
       const clear=kind==='skyline' ? Math.abs(car.z-360)<17 || (Math.abs(car.x-480)<15 && Math.abs(car.z-360)<115)
-        : Math.abs(car.x+600)<15 && car.z<-551;
+        : Math.abs(car.x-HX)<15 && car.z<HZ+69;
       if(!clear)continue;
       const m=car.mesh[0],pose=new THREE.Matrix4();
       m.getMatrixAt(car.i,pose);parked.push({car,pose,down:car.down});car.down=1;
@@ -52,29 +54,29 @@ function scenery(enc,root) {
   // 整備棚逐跨打開天窗。沿電車街保留架空線，軌道旁以靠站月台區別搶修線。
   if(kind==='rescue'){
     for(const s of [-1,1]) {
-      columns.push({x0:-600+s*8-5.65,x1:-600+s*8+5.65,z0:-684,z1:-556,bottom:27,top:29,on:29});
+      columns.push({x0:HX+s*8-5.65,x1:HX+s*8+5.65,z0:HZ-64,z1:HZ+64,bottom:27,top:29,on:29});
     }
     // 地坪蓋過原道路的斑馬線。檢修槽、兩側止滑板與導引中線都留在原碰撞面。
     mats.floor=fieldMaterial(w,0xffffff,.55,.16,'asphalt',true);
-    box(-600,.06,-620,26,.1,128,0xc9cacf,0,0,0,'floor');
-    for(let j=0;j<12;j++)box(-600,.127,-680+j*10,.26,.02,4.5,white);
+    box(HX,.06,HZ,26,.1,128,0xc9cacf,0,0,0,'floor');
+    for(let j=0;j<12;j++)box(HX,.127,HZ-60+j*10,.26,.02,4.5,white);
     const pipe=new THREE.CylinderGeometry(1,1,1,8);
     for(let i=0;i<9;i++){
-      const z=-684+16*i;
+      const z=HZ-64+16*i;
       for(const s of [-1,1]){
-        const x=-600+s*13.4;
+        const x=HX+s*13.4;
         pier(x,z,1.1,1.3,27,oxide);
         box(x,14,z,.6,24,.65,steel);
         box(x-s*2.53,24.48,z,.68,9,.65,amber,0,0,s*.62);
         box(x,24.6,z,1.9,4,1.5,steel);
         for(const y of [23.2,25.8])box(x-s,y,z,.2,.24,1.3,white);
-        box(-600+s*7,27.7,z,14.6,.72,1.1,steel,0,0,-s*.18);
+        box(HX+s*7,27.7,z,14.6,.72,1.1,steel,0,0,-s*.18);
         if(i===8)continue;
-        box(-600+s*8.1,28.2,z+8,11.4,.36,16,0x596770,0,0,-s*.18);
+        box(HX+s*8.1,28.2,z+8,11.4,.36,16,0x596770,0,0,-s*.18);
         // 採光帶的縱桁、吊架和懸掛工作燈
-        for(const u of [2.6,8.6,11.6])box(-600+s*u,29.35-.182*u,z+8,.22,.42,16,0x889393);
-        box(-600+s*6,27.1,z+8,.74,.4,9.4,steel);
-        for(const t of [4,12])box(-600+s*6,27.8,z+t,.07,1.4,.07,silver);
+        for(const u of [2.6,8.6,11.6])box(HX+s*u,29.35-.182*u,z+8,.22,.42,16,0x889393);
+        box(HX+s*6,27.1,z+8,.74,.4,9.4,steel);
+        for(const t of [4,12])box(HX+s*6,27.8,z+t,.07,1.4,.07,silver);
         box(x,17.8,z+8,2.15,.52,16,oxide);
         box(x+s*.26,13.4,z+8,.25,8.2,15.94,0x65727a);
         box(x-s*.08,12.1,z+8,.19,3.3,14.8,0x1e2b30);
@@ -101,9 +103,9 @@ function scenery(enc,root) {
         box(x-s*.6,4.6,z+2,.25,3.1,1.6,0x323d42);
         box(x-s*.8,4.6,z+2,.17,2.8,1.32,0x7f8c86);
         light(x-s*.91,5.44,z+2,.08,.21,.3,i%2?0x6adac6:0xffb963);
-        box(-600+s*5.6,.1,z+8,.58,.06,16,0x272e30);
-        box(-600+s*6.1,.1,z+8,.09,.06,16,silver);
-        for(let j=0;j<6;j++)box(-600+s*8.5,.126,z+1.8+j*2.4,3,.021,.44,0xd49840,0,s*.55);
+        box(HX+s*5.6,.1,z+8,.58,.06,16,0x272e30);
+        box(HX+s*6.1,.1,z+8,.09,.06,16,silver);
+        for(let j=0;j<6;j++)box(HX+s*8.5,.126,z+1.8+j*2.4,3,.021,.44,0xd49840,0,s*.55);
         for(const h of [18.35,19.48])box(x-s*.55,h,z+8,.13,.12,16,silver);
         for(let j=0;j<5;j++) {
           box(x,13.37,z+1+j*3.15,.46,8.5,.14,silver);
@@ -115,24 +117,15 @@ function scenery(enc,root) {
         for(const h of [20,21])light(x-s*.72,h,z+8,.16,.09,12,0xe9bc80);
         box(x,19.5,z+8,.35,.28,16,steel);
         light(x-s*.45,17.3,z+8,.18,.32,6);
-        light(-600+s*6,26.8,z+8,.44,.2,9,0xd7f6ff);
+        light(HX+s*6,26.8,z+8,.44,.2,9,0xd7f6ff);
         for(let j=0;j<6;j++)box(x,18.6,z+j*2.7,.17,1.65,.17,silver);
-        box(-600+s*4.9,.085,z+8,.22,.1,16,amber);
+        box(HX+s*4.9,.085,z+8,.22,.1,16,amber);
       }
     }
     pipe.dispose();
-    box(-600,24.5,-555,28,3.7,.5,steel);
-    signs.push(['07　整備棟　｜　東口',-600,24.5,-555.3,pi,26]);
-    for(const x of [-362.1,-360.7,-359.3,-357.9])box(x,.067,-395,.13,.085,168,silver);
-    for(let z=-450;z<=-330;z+=30){
-      for(const s of [-1,1]) {
-        box(-360+12*s,10.8,z,.32,21.6,.32,steel);
-        box(-360+7*s,21,z,11,.25,.26,steel);
-        box(-360+2*s,20,z,.17,2.2,.17,oxide);
-        if(z<-330)box(-360+2*s,19,z+15,.065,.065,30,steel);
-      }
-    }
-    for(const [x,z,ry,col,name] of [[-349,-388,0,teal,'電車通り　｜　救援部隊'],[-264,-492,pi/2,oxide,'臨時救護所　｜　救急']]){
+    box(HX,24.5,HZ+65,28,3.7,.5,steel);
+    signs.push(['07　整備棟　｜　東口',HX,24.5,HZ+64.7,pi,26]);
+    for(const [x,z,ry,col,name] of [[-1451,30,0,teal,'電車通り　｜　救援部隊'],[-1224,-132,pi/2,oxide,'臨時救護所　｜　救急']]){
       const platform=new THREE.Group();platform.position.set(x,0,z);platform.rotation.y=ry;
       const at=(dx,y,dz,sx,sy,sz,c)=>{
         const p=new THREE.Vector3(dx,y,dz).applyEuler(platform.rotation).add(platform.position);
@@ -362,7 +355,7 @@ export function buildOperation(enc,pointAt) {
         const p=pointAt(E,Math.max(0,travel-32-i*18));
         if(med||rescue&&!moving){
           truck.visible=enc.sec<5;
-          truck.position.set(-264+i*16,0,-487);truck.rotation.y=pi/2;
+          truck.position.set(-1224+i*16,0,-127);truck.rotation.y=pi/2;
         }else{
           const x=p.x+p.dz*6,z=p.z-p.dx*6;
           truck.position.set(x,w.height(x,z),z);truck.rotation.y=Math.atan2(p.dx,p.dz);
@@ -432,7 +425,7 @@ export function buildOperation(enc,pointAt) {
       if(j.pos.y<=1.55)landed+=dt;
     }
   }
-  return {root,flights,armor,get released(){return released;},dispose(){
+  return {root,flights,armor,get released(){return released;},get tail(){return convoy||armor.length?travel-32-18*(convoy?.trucks.length||0):1e9;},dispose(){
     convoy?.dispose();dispose();
   }, update(dt){
     if(kind!=='runway')column(dt);

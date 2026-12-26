@@ -23,7 +23,7 @@ export const edgeKey = (i, j, i2, j2) => (i + i2 + 20) * 100 + (j + j2 + 20);
 
 // 牆的種類：bld 城市大樓／bunker 戰場要塞建物／cover 路障貨櫃（或城市裡沒標記的盒）／rock 戰場裡沒標記的碰撞盒（岩壁、土坡）
 export function wallKind(world, box) {
-  if (box.bld) return ['city','taipei'].includes(world.battlefield) ? 'bld' : 'bunker';
+  if (box.bld) return ['city','avenue','taipei'].includes(world.battlefield) ? 'bld' : 'bunker';
   if (box.on !== undefined) return 'cover';
   return world.battlefield && world.battlefield !== 'city' ? 'rock' : 'cover';
 }
@@ -93,7 +93,7 @@ export function parse(R, n) {
   if(R.urbanOperation==='skyline')for(let i=-5;i<5;i++)blocked.add(edgeKey(i,3,i+1,3));
   // 海灣兩岸不設實體路障。只從戰車路網移除通往海上的路段。
   if (R.bayCrossing) for (let j = -5; j <= 5; j++) for (const side of [-1, 1]) blocked.add(edgeKey(2 * side, j, side, j));
-  return { n, fork, pts: P, len: end.s, secs, cp: R.cp, par: R.par, over: R.over || 1, waveDeadline:R.waveDeadline ?? 28, edges, bars, blocked, bayCrossing: R.bayCrossing };
+  return { n, fork, pts: P, len: end.s, secs, cp: R.cp, par: R.par, over: R.over || 1, waveDeadline:R.waveDeadline ?? 28, edges, bars, blocked, seal: R.seal, bayCrossing: R.bayCrossing };
 }
 // 給 stageWeight 用的「敵機清單」（每區一批）
 export const encGroups = (E) => E.secs.map((c) => [...c.pre, ...c.waves.flat()].map((o) => o.kind));
@@ -124,6 +124,8 @@ function project(E, x, z, s0 = 0, s1 = 1e9) {
 
 // ================================================================ 路障（貨櫃牆＋拒馬＋燒毀車輛＋紐澤西護欄，有碰撞）
 // 支路 44~72 m 處找兩側大樓最窄的地方擋住
+const FIELD = { x0: -700, x1: 700, z0: -700, z1: 700 };
+const inside = (w, x, z, pad = 0) => { const b = w.bounds || FIELD; return x > b.x0 + pad && x < b.x1 - pad && z > b.z0 + pad && z < b.z1 - pad; };
 const inBox = (w, x, z) => w.nearBoxes(x, z, 2, []).some((b) => b.top > 6 && x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1);
 function measure(w, bar) {
   const { gi, gj, di, dj } = bar, lx = -dj, lz = di;
@@ -173,7 +175,7 @@ function stripeTexture() {
 const CTN = [0x8a3b24, 0x2d4f7c, 0x3f6a3a, 0xb9b8ae, 0xc0621e, 0x6b2430, 0x2f6f6d, 0xc79a1d, 0x4a4f55];
 function buildRoute(world, E) {
   const A = world.A, g = new THREE.Group(), boxes = [];
-  const palette = world.battlefield && world.battlefield !== 'city' ? [0x394235,0x444a4a,0x67635a,0x714c3b,0x263845,0x585546] : CTN;
+  const palette = world.battlefield && !['city', 'avenue'].includes(world.battlefield) ? [0x394235,0x444a4a,0x67635a,0x714c3b,0x263845,0x585546] : CTN;
   const L = { ctn: [], jer: [], hog: [], car: [], rub: [], brd: [], la: [], lb: [], tth: [] };
   const o = new THREE.Object3D();
   const put = (list, x, y, z, ry, sx = 1, sy = 1, sz = 1, rx = 0, rz = 0, c = null) => {
@@ -273,14 +275,33 @@ function buildRoute(world, E) {
   const lg = new THREE.BoxGeometry(0.7, 0.5, 0.7);
   IM(lg, la, L.la, false); IM(lg, lb, L.lb, false);
   world.scene.add(g);
-  return { group: g, boxes, la, lb };
+  return { group: g, boxes, la, lb, site: world.battlefield };
+}
+// 封後路用的路障：擺在路線上、每一區前面那段街，平時收著；setSeal 才出現並開碰撞
+function buildSeals(world, E) {
+  return E.secs.slice(1, -1).map((c) => {
+    const a = E.pts[c.at - 1], b = E.pts[c.at], l = Math.hypot(b.x - a.x, b.z - a.z);
+    const bar = { gi: b.x / NODE, gj: b.z / NODE, di: (a.x - b.x) / l, dj: (a.z - b.z) / l };
+    if (l < 200 || !Number.isInteger(bar.gi) || !Number.isInteger(bar.gj)) return null;   // 太短的彎道不封
+    const R = buildRoute(world, { bars: [bar] });
+    R.sec = c.i; R.s = c.s - bar.m.d; R.x = bar.m.cx; R.z = bar.m.cz; R.k = edgeKey(bar.gi, bar.gj, bar.gi + bar.di, bar.gj + bar.dj);
+    return R;
+  }).filter(Boolean);
+}
+function setSeal(world, S, on) {
+  S.on = on; S.group.visible = on; for (const b of S.boxes) b.top = on ? b.on : -1e4;
+  world.blocked?.[on ? 'add' : 'delete'](S.k);
 }
 // 換關：只顯示這一關的路障（碰撞也只開這一組）；E＝null 全部收起來
 export function setRoute(world, E) {
   const M = world._enc || (world._enc = new Map());
   if (E && !M.has(E)) M.set(E, buildRoute(world, E));
+  if (E?.seal && !M.get(E).seals) {
+    M.get(E).seals = buildSeals(world, E);
+  }
   for (const [k, R] of M) { const on = k === E; R.group.visible = on; for (const b of R.boxes) b.top = on ? b.on : -1e4; }
-  world.blocked = E ? E.blocked : null;
+  world.blocked = E ? new Set(E.blocked) : null;
+  for (const [k, R] of M) for (const S of R.seals || []) setSeal(world, S, false);
   return E ? M.get(E) : null;
 }
 
@@ -364,6 +385,7 @@ export class Encounter {
     if (this.C.def.route?.urbanOperation) this.operation = buildOperation(this, pointAt);
     if (this.E.bayCrossing) this.C.world.blocked = this.E.blocked;
     this.front?.prepare?.();
+    for (const S of this.R?.seals || []) if (S.sec < this.sec - 1) setSeal(this.C.world, S, true);   // 從檢查點繼續：前面走過的都封著
     this.B = markers(this.C.scene);
     this.B.root.visible = true; this.B.a = 0;
     this.B.flares[0].s.visible = true;
@@ -446,6 +468,7 @@ export class Encounter {
       if (this.training.update(dt)) this.endTraining();
       return false;
     }
+    this.sealBehind();
     this.beatT += dt;
     const cursor = c.advance ? this.travel ?? this.prog : this.prog;
     let pr = project(E, p.x, p.z, cursor - (c.advance ? 260 : 40), cursor + 260);
@@ -685,6 +708,18 @@ export class Encounter {
       C.shell(e,muzzle,aim,255,damaged?160:state.boss?505:305);
     }
   }
+  // 走過的街道封起來：等你離開夠遠、又背對那裡，砲擊落下，路障才出現；友軍車隊還沒過就先等
+  sealBehind() {
+    const C = this.C, p = C.player.pos;
+    for (const S of this.R?.seals || []) {
+      if (S.on || S.sec >= this.sec) continue;
+      const dx = S.x - p.x, dz = S.z - p.z, d = Math.hypot(dx, dz);
+      if (this.travel < S.s + 95 || d < 95 || (this.operation?.tail ?? 1e9) < S.s + 12) continue;
+      if (d < 420 && (dx * Math.sin(C.player.yaw) + dz * Math.cos(C.player.yaw)) / d > -.2) continue;
+      setSeal(C.world, S, true);
+      if (d < 420) { _t.set(S.x, C.world.height(S.x, S.z), S.z); C.fx.dust(_t, 4); C.fx.explosion(_t.setY(_t.y + 3), 1.4); C.audio.explosion(_t, 1); }
+    }
+  }
   findBld(x, z) {
     let best = null, bd = 40;
     for (const bx of this.C.world.nearBoxes(x, z, 60, [])) {
@@ -835,7 +870,7 @@ export class Encounter {
     for (let i = 0; i < 90; i++) {
       const a = P.yaw + rand(-1.75, 1.75), r = rand(30, 50);
       const x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r;
-      if (Math.abs(x) > 680 || Math.abs(z) > 680) continue;
+      if (!inside(w, x, z, 20)) continue;
       const h = w.height(x, z);
       if (w.support(x, z, 5, h + 0.5) > h + 0.5 || w.collide(_t.set(x, h, z), 5, h)) continue;
       let wall = null, bd = 9;
@@ -859,7 +894,7 @@ export class Encounter {
         const bb = wall.b, th = Math.abs(nx) > Math.abs(nz) ? bb.x1 - bb.x0 : bb.z1 - bb.z0;
         if (th > 30) continue;
         const bx = wall.qx - nx * (th + 5), bz = wall.qz - nz * (th + 5), bh = w.height(bx, bz);
-        if (Math.abs(bx) > 680 || Math.abs(bz) > 680 || w.support(bx, bz, 5, bh + 0.5) > bh + 0.5 || w.collide(_t.set(bx, bh, bz), 5, bh)) continue;
+        if (!inside(w, bx, bz, 20) || w.support(bx, bz, 5, bh + 0.5) > bh + 0.5 || w.collide(_t.set(bx, bh, bz), 5, bh)) continue;
         const T = rand(0.3, 0.5), v = (th + 5 + wall.d) / T;
         at.fl = { x, z }; at.x = bx; at.z = bz; at.y = bh;
         at.rush = { t: T, vx: nx * v, vz: nz * v, hop: kind === 'rock' ? 0 : 18 };
@@ -903,7 +938,7 @@ export class Encounter {
     for (let i = 0; i < 60; i++) {
       const a = P.yaw + rand(-1.745, 1.745), r = rand(40, 60);
       const x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r;
-      if (Math.abs(x) > 680 || Math.abs(z) > 680) continue;
+      if (!inside(w, x, z, 20)) continue;
       const h = w.height(x, z);
       if (w.support(x, z, 5, h + 0.5) > h + 0.5 || w.collide(_t.set(x, h, z), 5, h)) continue;
       const at = { x, z, y: h, tx: p.x, tz: p.z, ground: true, charge: true, how: 'charge' };
@@ -948,7 +983,7 @@ export class Encounter {
   }
   pRise(q, base, V, force = false) {
     const E = this.E, w = this.C.world, P = this.C.player, p = P.pos;
-    const free = (x, z) => Math.abs(x) < 700 && Math.abs(z) < 700 && w.support(x, z, 8, 1e4) <= w.height(x, z) + 1;
+    const free = (x, z) => inside(w, x, z) && w.support(x, z, 8, 1e4) <= w.height(x, z) + 1;
     if (!this.cur.last && !force) for (let i = 0; i < 16; i++) {
       // 平行的隔壁街（120 m 外），從那排大樓後面升起
       const pt = pointAt(E, Math.min(base + rand(40, 130), E.len)), sg = Math.random() < 0.5 ? -1 : 1;

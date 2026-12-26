@@ -23,7 +23,7 @@ test('各戶外場地保留全部任務目標，路線與目標地面整平', ()
       if(!S.target) assert.ok(routeDistance(S.x,S.z,R.pts)>=42);
     }
   }
-  assert.equal(types.size,7);
+  assert.equal(types.size,8);
 });
 
 test('新地形接回原本遠山，不產生非有限值或邊界裂縫', () => {

@@ -4,6 +4,7 @@ import { Vector3 } from 'three';
 import { Encounter, parse, pointAt, edgeKey } from '../encounter.js';
 import { STAGE_DATA } from '../stages.js';
 import { Vehicles } from '../vehicles.js';
+import { AVENUE } from '../avenue.mjs';
 
 const route = n => STAGE_DATA[n - 1].route;
 function fixture(R, sec = 0) {
@@ -140,6 +141,29 @@ test('the bay keeps heavy units on land before and after the vehicle road snap',
   }
 });
 
+test('the first sortie keeps moving east through a street longer than three kilometres', () => {
+  const E = parse(route(1), 1), first = E.pts[0], last = E.pts.at(-1);
+  for (const R of [E, E.fork.alt]) for (let i = 1; i < R.pts.length; i++) assert(R.pts[i].x >= R.pts[i - 1].x, 'never doubles back');
+  assert(E.len > 3000 && E.len < 4000);
+  assert(Math.hypot(last.x - first.x, last.z - first.z) / E.len > .8);
+  for (const p of E.pts) {
+    assert(p.x > AVENUE.bounds.x0 && p.x < AVENUE.bounds.x1 && p.z > AVENUE.bounds.z0 && p.z < AVENUE.bounds.z1);
+    if (p !== first) assert(p.x / 120 >= AVENUE.roads.i0 && p.x / 120 <= AVENUE.roads.i1 && Math.abs(p.z) <= 120);
+  }
+});
+
+test('a cleared street closes only behind a pilot who has moved on and looked away', () => {
+  const { e, C, p } = fixture(route(1), 6);
+  const box = { top: -1e4, on: 5 }, seal = { sec: 5, s: 1500, x: -540, z: 0, k: 7, boxes: [box], group: { visible: false } };
+  e.R = { seals: [seal] }; C.world.blocked = new Set(); C.fx = { dust() {}, explosion() {} }; C.audio.explosion = () => {};
+  const at = (x, yaw, travel) => { p.set(x, 0, 0); C.player.yaw = yaw; e.travel = travel; e.sealBehind(); };
+  at(-500, Math.PI / 2, 1540); assert(!seal.on, 'still beside it');
+  at(-400, -Math.PI / 2, 1640); assert(!seal.on, 'looking back at it');
+  e.operation = { tail: 1480 }; at(-400, Math.PI / 2, 1640); assert(!seal.on, 'the convoy has not passed');
+  e.operation.tail = 1560; at(-400, Math.PI / 2, 1640);
+  assert(seal.on && seal.group.visible && box.top === 5 && C.world.blocked.has(7));
+});
+
 test('the two rescue streets are open and the repair choice survives retry',()=>{
   for (const which of [0,1]) {
     const {E,e,C,p,clear}=fixture(route(1),2);
@@ -154,7 +178,7 @@ test('the two rescue streets are open and the repair choice survives retry',()=>
     assert.equal(e.cur.waves[0][0].kind,which?'heli':'grunt');
     clear();
     assert.equal(C.player.ap,which?78:68);
-    p.set(-240,0,-360);
+    p.set(-1200,0,0);
     e.update(.05);e.update(.05);
     assert.equal(C.cp.forkChoice,which);
     const retry=new Encounter(C,E,C.cp.sec);
