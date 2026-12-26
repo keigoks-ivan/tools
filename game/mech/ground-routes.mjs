@@ -1,5 +1,5 @@
 // Coordinates are in the mech battlefield. The crew and player use the same exits.
-import { LANDING } from './landing-layout.mjs?v=5';
+import { LANDING } from './landing-layout.mjs?v=6';
 
 export const STREETS = {
   start:[-338, 0],

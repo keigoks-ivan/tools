@@ -2,7 +2,7 @@
 //   牆內四排街廓是營區，牆外兩排是港町；特殊設施（機庫、油槽、船塢、指揮塔…）由 base-art.mjs 蓋在 KEEP 留出來的位置。
 import * as THREE from 'three';
 import { BASE_OPS, BASE_GATES, BASE_WALL } from './base-layout.mjs';
-import { BASE_LEVEL } from './landing-layout.mjs?v=5';
+import { BASE_LEVEL } from './landing-layout.mjs?v=6';
 import { containerYard, lampRow, parkedCars, plantTrees, scatterRubble } from './street-kit.mjs';
 
 const B = 120, ROWS = [2, 22];

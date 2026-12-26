@@ -9,7 +9,7 @@ import { instancedCarMaterial } from './car-material.js';
 import { buildOperation } from './kobe-sorties.mjs';
 import { MechTutorial } from './tutorial.mjs?v=2';
 import { HillsideFront } from './hillside-front.mjs';
-import { LandingFront } from './landing-front.mjs?v=11';
+import { LandingFront } from './landing-front.mjs?v=12';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = THREE.MathUtils.clamp;

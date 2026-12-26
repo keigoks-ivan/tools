@@ -26,13 +26,13 @@ import { buildMountainSortie } from './mountain-sorties.mjs?v=3';
 import { BAY, inBay, BATTLEFIELDS, fieldHeight, fieldLayout, routeDistance, fieldGridCoordinate, fieldGridIndex, inClearing, inRiver, RIVER, RIVER_BED } from './battlefields.js';
 import { buildAlleyBuildings, chipAlleyFace, resetAlleyFaces, settleAlley } from './hillside-street.mjs';
 import { buildHillside } from './hillside-art.mjs';
-import { buildLandingSite } from './landing-art.mjs?v=8';
-import { SHORE_GLSL } from './landing-layout.mjs?v=5';
+import { buildLandingSite } from './landing-art.mjs?v=9';
+import { SHORE_GLSL } from './landing-layout.mjs?v=6';
 import { AVENUE, avenuePlan, avenueHeight, buildDepotBlock, dressAvenue } from './avenue.mjs';
 import { SKYLINE, skylinePlan, skylineHeight, dressSkyline } from './skyline.mjs';
 import { BAYSIDE, AIRSIDE_GROUND, baysidePlan, baysideHeight, dressBayside } from './bayside.mjs';
 import { NAVAL, navalPlan, dressNaval } from './naval-base.mjs';
-import { BASE_LEVEL } from './landing-layout.mjs?v=5';
+import { BASE_LEVEL } from './landing-layout.mjs?v=6';
 import { WANGAN, wanganPlan, wanganHeight, dressWangan } from './wangan.mjs';
 // 各關專用的長條城區：範圍、街廓表、地形、街上的東西
 const STRIPS = {

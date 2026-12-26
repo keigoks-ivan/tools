@@ -52,7 +52,7 @@ export const HILL_COVER = HILL_LINES.flatMap(({posts},sector)=>{
   return walls;
 });
 export const HILL_ROUTE = {
-  cp:[1,2,3,4,5], arena:145, fin:50, par:560, over:2,
+  cp:[1,2,3,4,5], arena:145, fin:50, par:830, over:2,
   pts:[[-579,6],...HILL_LINES.flatMap(l=>l.posts.map(([x,z])=>[x,z])),HILL_EXIT],
   secs:HILL_LINES.map((line,i)=>({at:2+i*2,
     amb:HILL_VANGUARD.join(' ').replaceAll('brawler','brawler@side'),
