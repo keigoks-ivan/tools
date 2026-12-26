@@ -989,7 +989,8 @@ export class Cockpit {
     // 太陽：整圈都是螢幕，從哪邊都照得進來
     this.sunL.position.copy(this.sunL.target.position).addScaledVector(sd, 4);
     this.sunL.color.copy(w.sun.color);
-    if ((this._shN = ((this._shN ?? 2) + 1) % 3) === 0) this.sunL.shadow.needsUpdate = true;
+    if (this.sunL.castShadow === !!this.economy) this.sunL.castShadow = !this.economy;
+    if (!this.economy && (this._shN = ((this._shN ?? 2) + 1) % 3) === 0) this.sunL.shadow.needsUpdate = true;
     this.sunL.intensity = 2.6 * win;
     // 儀表背光（自動亮度）：外面越亮開越大，暗的時候收小不刺眼
     this.bl = ins * (0.6 + 0.45 * B);
@@ -1082,6 +1083,7 @@ export class Cockpit {
 
   drawScreens(ui) {
     const x = this.sx, boot = ui.boot ?? 1;
+    if (this.economy && boot >= 1 && (this._econ = ((this._econ ?? 0) + 1) % 4)) return;   // 最低畫質：儀表每四格更新一次
     x.clearRect(0, 0, 1024, 1024);
     const on = (at) => clamp((boot - at) / 0.06, 0, 1);
     for (const [k, at] of this.pages) {

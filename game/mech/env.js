@@ -22,17 +22,17 @@ import { kitanoScenery, kitanoSignMaterial, kitanoSignUV } from './kobe-kitano.j
 import { kitanoGardenMaterial } from './kobe-garden.mjs';
 import { kitanoHeritageMaterial } from './kobe-heritage.mjs';
 import { Solid } from './zero/kit.js';
-import { buildMountainSortie } from './mountain-sorties.mjs?v=2';
+import { buildMountainSortie } from './mountain-sorties.mjs?v=3';
 import { BAY, inBay, BATTLEFIELDS, fieldHeight, fieldLayout, routeDistance, fieldGridCoordinate, fieldGridIndex, inClearing, inRiver, RIVER, RIVER_BED } from './battlefields.js';
 import { buildAlleyBuildings, chipAlleyFace, resetAlleyFaces, settleAlley } from './hillside-street.mjs';
 import { buildHillside } from './hillside-art.mjs';
-import { buildLandingSite } from './landing-art.mjs?v=7';
-import { SHORE_GLSL } from './landing-layout.mjs?v=4';
+import { buildLandingSite } from './landing-art.mjs?v=8';
+import { SHORE_GLSL } from './landing-layout.mjs?v=5';
 import { AVENUE, avenuePlan, avenueHeight, buildDepotBlock, dressAvenue } from './avenue.mjs';
 import { SKYLINE, skylinePlan, skylineHeight, dressSkyline } from './skyline.mjs';
 import { BAYSIDE, AIRSIDE_GROUND, baysidePlan, baysideHeight, dressBayside } from './bayside.mjs';
 import { NAVAL, navalPlan, dressNaval } from './naval-base.mjs';
-import { BASE_LEVEL } from './landing-layout.mjs?v=4';
+import { BASE_LEVEL } from './landing-layout.mjs?v=5';
 import { WANGAN, wanganPlan, wanganHeight, dressWangan } from './wangan.mjs';
 // 各關專用的長條城區：範圍、街廓表、地形、街上的東西
 const STRIPS = {
@@ -456,7 +456,11 @@ function terrainMaterial(A) {
         float th(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
         float tn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
           return mix(mix(th(i),th(i+vec2(1,0)),f.x), mix(th(i+vec2(0,1)),th(i+vec2(1,1)),f.x), f.y); }
-        float tfbm(vec2 p){ float s=0.0,a=0.5; for(int i=0;i<4;i++){ s+=a*tn(p); p*=2.03; a*=0.5; } return s; }
+        float tfbm(vec2 p){ float s=0.0,a=0.5;
+          #ifdef LITE
+          return .2 + .55 * tn(p);
+          #endif
+          for(int i=0;i<4;i++){ s+=a*tn(p); p*=2.03; a*=0.5; } return s; }
         float aaLine(float d, float w){ float fw = fwidth(d) + 1e-4; return 1.0 - smoothstep(w - fw, w + fw, d); }
         // x: 路面, y: 人行道, z: 標線(白), w: 標線(黃)
         vec4 ground(vec2 p){

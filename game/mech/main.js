@@ -4,15 +4,17 @@
 import * as THREE from 'three';
 import { FLIGHT, flightRush } from './flight.mjs';
 import { frameTitle, createFieldTitle } from './title-visual.mjs?v=3';
-import { createTitleHarbor } from './title-harbor.mjs?v=3';
+import { createTitleHarbor } from './title-harbor.mjs?v=4';
 import { qualityLevel, pixelRatio, FrameGate } from './runtime.js';
+import { LiteMode } from './lite-mode.mjs';
+import { autoQuality } from './auto-quality.mjs';
 import { ScenicMusic } from './scenic-music.mjs';
 import { HistoryReader } from './kobe-history.mjs';
 import { createHistoryPlaques } from './kobe-history-plaques.mjs';
 import { CODA_START, CODA_STOPS, CODA_BYPASS, CODA_CHASE, CODA_ARCHIVE, CODA_SCENES, codaApproach, codaStationPoint, codaStations } from './harbor-coda.js?v=6';
 import { HarborAirBattle } from './harbor-air.mjs?v=4';
 import { HarborCinematic } from './harbor-cinematic.mjs?v=1';
-import { LESSONS } from './tutorial.mjs?v=1';
+import { LESSONS } from './tutorial.mjs?v=2';
 
 const q = new URLSearchParams(location.search);
 const taipei = q.get('campaign') === 'taipei';
@@ -25,7 +27,7 @@ const ikaruga = q.get('campaign') === 'ikaruga' || unit === 'ikaruga';
 const sideStory = taipei || ikaruga || selectable;
 // 大檔案（貼圖、HDR、模型）改從 jsDelivr 下載，網站主機給大檔很慢；不能用時照舊從本站（見 cdn.js）
 if (!selectable || ['cangyan','falcon','ikaruga'].includes(unit)) {
-  try { const f = await (await import('./cdn.js?v=2')).useCDN(); if (f) THREE.DefaultLoadingManager.setURLModifier(f); } catch (e) {}
+  try { const f = await (await import('./cdn.js?v=3')).useCDN(); if (f) THREE.DefaultLoadingManager.setURLModifier(f); } catch (e) {}
   if (q.has('show') || q.has('free')) await import('./preview.js');
   else await game();
 }
@@ -307,12 +309,14 @@ async function game() {
   chaseD = Number.isFinite(chaseD) ? clamp(chaseD, 6, 40) : 9;   // 近背視角距離（公尺），滑鼠滾輪調整；舊版遠鏡頭設定不套用
   const store = { get: (k, d) => { try { const v = localStorage.getItem(saveKey(k)); const n = v === null ? d : +v; return Number.isFinite(n) ? n : d; } catch (e) { return d; } }, set: (k, v) => { try { localStorage.setItem(saveKey(k), v); } catch (e) {} } };
   let quality = store.get('q', 1);
+  const lite = new LiteMode(scene, { cockpit: cockScene, alive: () => [hero.root, ...(combat?.enemies || []).map((e) => e.m.root)] });
   function setQuality(qv) {
-    qv = qualityLevel(qv); quality = qv; store.set('q', qv);
-    renderer.setPixelRatio(pixelRatio(innerWidth, innerHeight, devicePixelRatio, qv));
+    const level = qualityLevel(qv); store.set('q', level);
+    qv = quality = Math.max(0, level); lite.set(level < 0, world.sun); cockpit.economy = level < 0;
+    renderer.setPixelRatio(pixelRatio(innerWidth, innerHeight, devicePixelRatio, level));
     renderer.setSize(innerWidth, innerHeight);
     post.setSize(innerWidth, innerHeight);
-    post.setQuality(qv);
+    post.setQuality(qv); post.bloom.enabled = level >= 0;
     post.gtao.enabled = qv > 1;
     const shadowSize = [1024, 2048, 4096][qv];
     if (world.sun.shadow.mapSize.x !== shadowSize) {
@@ -322,10 +326,9 @@ async function game() {
     }
     renderer.shadowMap.type = qv > 0 ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
     fx.setQuality(qv);
-    document.querySelectorAll('[data-q]').forEach((b) => { b.style.background = +b.dataset.q === qv ? 'rgba(127,243,255,0.25)' : ''; });
+    document.querySelectorAll('[data-q]').forEach((b) => { b.style.background = b.dataset.q === String(Math.max(-1, level)) ? 'rgba(127,243,255,0.25)' : ''; });
   }
   setQuality(quality);
-  document.querySelectorAll('[data-q]').forEach((b) => b.addEventListener('click', () => setQuality(+b.dataset.q)));
   const sens = $('sens');
   input.sens = store.get('sens', 1); sens.value = input.sens;
   const shakeB = document.querySelectorAll('[data-shake]');
@@ -357,7 +360,7 @@ async function game() {
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
   addEventListener('blur', () => pause());
   addEventListener('resize', () => {
-    renderer.setPixelRatio(pixelRatio(innerWidth, innerHeight, devicePixelRatio, quality));
+    renderer.setPixelRatio(pixelRatio(innerWidth, innerHeight, devicePixelRatio, store.get('q', 1)));
     renderer.setSize(innerWidth, innerHeight);
     camera.aspect = cockCam.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix(); cockCam.updateProjectionMatrix();
@@ -842,7 +845,7 @@ async function game() {
           codaHeading.style.transform = `rotate(${Math.atan2(dx, dz) - player.yaw}rad)`;
           const dy = Math.round(world.height(b.x, b.z) + b.height - player.pos.y);
           text(codaDistance, `${Math.round(Math.hypot(dx,dz))} m　${Math.abs(dy)<=b.radius?'高度符合':(dy>0?'升高 ':'降低 ')+Math.abs(dy)+' m'}`);
-          text(codaHint, player.flying ? '飛過青色航標，補充能量並干擾敵機。' : (input.touch.on?'按飛行':'按 T 起飛')+'，穿過青色航標。');
+          text(codaHint, player.flying ? '飛過青色航標，補充能量並干擾敵機。' : (input.touch.on?'按住衝刺並抬頭':'按住 Shift 抬頭起飛')+'，穿過青色航標。');
         } else {
           text(codaDistance, '航標接通');
           text(codaHint, '擊退剩餘攔截機，解除空域封鎖。');
@@ -872,7 +875,7 @@ async function game() {
     text(codaDistance, `${Math.round(point.distance)} m${point.height && dy ? ` · ${dy > 0 ? '上方' : '下方'} ${Math.abs(dy)} m` : ''}`);
     text(codaHint, coda.wait > 0 ? '接收通訊中…'
       : point.near ? `${input.touch.on ? '觸碰互動' : '按 E'}　${point.action}`
-        : point.height ? (input.touch.on ? '按飛行，升到天線旁的光圈' : 'T 起飛，空白鍵上升；靠近空中的光圈')
+        : point.height ? (input.touch.on ? '按住上升，飛到天線旁的光圈' : '按住空白鍵升空，靠近空中的光圈')
           : player.grounded ? '跟著指示接近地面的光圈' : (input.touch.on ? '用下降鍵落地' : '按 C 降落；落地後才能接通'));
     if (!use || !point.near || coda.wait > 0) return;
     coda.index++;
@@ -910,10 +913,13 @@ async function game() {
   // 每秒最多畫 60 張：120Hz 螢幕不會多畫一倍（?fps=0 不限、?fps=30 之類可改）
   const FPS = q.has('fps') ? +q.get('fps') : 60;
   const frameGate = new FrameGate();
+  const speed = autoQuality({ gl: renderer.getContext(), store, set: setQuality, level: () => store.get('q', 1), playing: () => ['boot', 'play', 'coda', 'ground'].includes(state), limit: FPS || 60 });
+  window.__game.speed = speed;
   function frame(now) {
     requestAnimationFrame(frame);
     if (document.hidden || state === 'paused') { clock.getDelta(); input.endFrame(); return; }
     if (!frameGate.ready(now, state === 'brief' ? 15 : state === 'title' ? 30 : FPS)) return;
+    speed.frame(now, renderer.info);
     tick(Math.min(0.05, clock.getDelta()));
   }
   // 測試用：__game.fake 可覆蓋操作；__game.run(秒) 在背景分頁也能推進
@@ -1099,10 +1105,12 @@ async function game() {
     post.u.flash.value = flashV;
     // 瞄準鏡頭：鎖定時另拍一張小的放大畫面，貼在側邊面板
     // 第十一章低畫質保留主 HUD 鎖定，省去莢艙的第二次場景渲染。後視鏡頭看不到莢艙，也不必重畫。
-    cockpit.targetView(renderer, scene, openingShot || (sideStory || coda) && (quality === 0 || tpView) ? null : C.lockTarget);
+    // 最低畫質也不拍：同一個世界不必畫兩次
+    cockpit.targetView(renderer, scene, openingShot || lite.on || (sideStory || coda) && (quality === 0 || tpView) ? null : C.lockTarget);
     if (openingShot || scopeView) seeOff();
     else seeThrough(C);
     if (expedition && C.enc.B) C.enc.B.root.visible=!openingShot && !(scopeView || C.followingShot);
+    lite.update(camera.position);
     post.render(t);
 
     if (openingShot) hud.clear();

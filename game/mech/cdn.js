@@ -8,7 +8,7 @@
 //   ★ 新增或更換這兩個資料夾裡的圖片、模型、HDR 之後，把 ASSET_SHA 改成那次 commit（或更新的）的 SHA。
 import * as THREE from 'three';
 const REPO = 'keigoks-ivan/tools';
-const ASSET_SHA = 'b3e500d281997c7ece03be4296854603f417364c';   // 2026-10-01：共用城市立面、建材與壓縮枝葉
+const ASSET_SHA = 'd210471fcf6d4f6516605dbb8bfc171c8d5c90c6';   // 2026-12-26：美術寫實化（天空、山、立面、槍、車、座艙、室內光照）
 const EXT = /\.(jpe?g|png|webp|hdr|glb|gltf|bin)$/i;
 
 function timed(url, opt, ms) {

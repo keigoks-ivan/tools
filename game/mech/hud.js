@@ -356,7 +356,7 @@ export class HUD {
     this.text('EN', x0 - 6 * s, y0 + 11 * s, 9, 'dim', 0.95, 'right');
     this.bar(x0, y0 + 10 * s, bw, 2 * s, P.en / 100, enC);
     if (P.overheat > 0) this.text('EN OVERHEAT', cx, y0 + 22 * s, 11, 'rd', 1, 'center', 700);
-    else if(P.flying)this.text('空白 ↑　C／Ctrl ↓　Shift 推進　T 降落',cx,y0+22*s,11,'cy',.9,'center',600,SANS);
+    else if(P.flying)this.text(P.boosting?'抬頭爬升　低頭俯衝':'按住 Shift 高速飛　空白鍵上升　C 下降',cx,y0-9*s,11,'cy',.9,'center',600,SANS);
     const M = C.msl, SH = C.shield, CN = C.cannon, OD = C.od;
     const chip = (i, label, val, v, col, hot) => {   // 五格武器：比血條寬一點，字才不會擠在一起
       const x = cx - cb / 2 + i * cw + 4 * s, w = cw - 8 * s;

@@ -175,7 +175,7 @@ export function createMission({ scene, world, player, fx, config, combat, zhud, 
     if (!operation || operation.done) return;
     const p=operation.point,ground=world.height(p[0],p[1]),goal=h.proj(Q.set(p[0],ground+(p.altitude??5),p[1]),{}),connect=input.touch.on?'按住接通':'按住 B';
     if(operation.def.flyby){
-      const hint=player.flying ? '高度 '+p.altitude+'m' : input.touch.on?'按飛行起飛':'按 T 起飛';
+      const hint=player.flying ? '高度 '+p.altitude+'m' : input.touch.on?'按住上升起飛':'按住空白鍵起飛';
       const caption='空中廣播 '+(operation.index+1)+'/3　'+hint;
       if(goal.front&&goal.x>30&&goal.x<h.w-30&&goal.y>30&&goal.y<h.h-30)h.text(caption,goal.x,goal.y-20*h.s,16,'cy',1,'center',700);
       else h.edgeMark(goal,'cy',caption,h.w,h.h,1);

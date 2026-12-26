@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import { segmentBox, routeDirection, allyInLane, brakeForTurn } from './tactics.js';
 import { Reinforcements } from './reinforcements.mjs';
-import { MechCompanion } from './mech-companion.mjs?v=2';
+import { MechCompanion } from './mech-companion.mjs?v=10';
 import { damp, lerpAngle } from './anim.js';
 
 const V = (x=0,y=0,z=0) => new Vector3(x,y,z);

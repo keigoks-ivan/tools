@@ -1,5 +1,5 @@
 import { HILL_ROUTE } from './hillside-layout.mjs';
-import { LANDING_ROUTE } from './landing-layout.mjs?v=4';
+import { LANDING_ROUTE } from './landing-layout.mjs?v=5';
 
 // 鋼鐵黃昏：全部關卡的資料（劇情＋路線＋任務），一關一個物件，順序＝第幾關
 //   combat.js 讀這裡組出 STAGES；route（沿街推進的遭遇戰）由 encounter.js 的 parse() 解析
@@ -293,7 +293,7 @@ export const STAGE_DATA = [
           targets: [{ x: 548, z: 62, name: '東岸電波塔' }, { x: 548, z: -62, name: '港口電波塔' }],
           clear: [[OP, '通訊恢復。海面沒有落腳點，起飛再過去！']] },
         { at: 10, flight: true, through:true, amb: 'heli@rise*2 jet@out grunt@drop',
-          go: [[OP, '從碼頭向西起飛，按 T 或點飛行鍵。放開升降就能定高。'], [ME, '對岸跑道上有機影，正在朝這裡加速。']] },
+          go: [[OP, '從碼頭向西起飛。按住衝刺、抬頭就能升空；放開會停在空中。'], [ME, '對岸跑道上有機影，正在朝這裡加速。']] },
         { at: 11, flight: true, strike:true, boss:{kind:'ace',name:'截擊長・海鷂',ap:1.65,post:{air:true,x:-300,z:0,y:54,travelZ:146},halfWave:'jet@out*2',half:[[EN,'海鷂引擎過熱，西岸預備機升空！']]}, amb: 'jet@out*2 heli@rise', amb2: 'heli@rise*2 grunt@drop', tip: '追擊沿防波堤來回飛行的海鷂，突破攔截網',
           go: [[OP, '西防波堤上空的是海鷂。擊落它就能突入機場，不用纏鬥。']],
           clear: [['聯邦空軍', '我們收到你的訊號了。等等，跑道燈怎麼全滅了？']] },
@@ -385,7 +385,7 @@ export const STAGE_DATA = [
         { at: 9, amb: 'brawler@breach brawler@side grunt@roof tank@out*2 heli@rise', amb2: 'ace@drop jet@rise tank@side grunt@side',
           go: [[ALLY, '戰車交給我們，你專心打機體！']] },
         { at: 10, flight:true, altitude:80, through:true, amb:'jet@rise*2 heli@rise*2',
-          go:[[OP,'前方街口已封死。按 T 或點飛行，升到八十公尺，從樓群上方過去！']] },
+          go:[[OP,'前方街口已封死。按住衝刺抬頭，升到八十公尺，從樓群上方過去！']] },
         { at: 11, flight:true, altitude:95, strike:true, amb:'jet@rise*2 heli@rise*2',amb2:'ace@drop heli@rise*2',
           boss:{kind:'ace',name:'空中指揮機・白夜',ap:1.95,post:{x:-590,y:128,z:0,air:true,slide:62},halfWave:'jet@rise*2'},
           go:[[OP,'繼續爬升到九十五公尺。白夜在市政廳上空引導空襲。']],tip:'擊落白夜，放行地面部隊',

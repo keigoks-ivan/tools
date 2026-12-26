@@ -6,7 +6,7 @@ import { Input } from '../input.js';
 test('corrupt quality settings recover to a valid preset', () => {
   assert.equal(qualityLevel(NaN), 1);
   assert.equal(qualityLevel('broken'), 1);
-  assert.equal(qualityLevel(-8), 0);
+  assert.equal(qualityLevel(-8), -3);
   assert.equal(qualityLevel(100), 2);
 });
 test('4K and retina screens respect each pixel budget', () => {

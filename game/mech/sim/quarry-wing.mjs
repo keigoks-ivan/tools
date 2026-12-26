@@ -1,4 +1,4 @@
-import {MechCompanion,companionSpawn} from '../mech-companion.mjs?v=2';
+import {MechCompanion,companionSpawn} from '../mech-companion.mjs?v=10';
 import {rayCapsule} from '../flight.mjs';
 import {fitFalcon} from '../taipei/falcon.mjs';
 import {fitIkaruga} from '../ikaruga/loadout.mjs';

@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { stencilAtlas, stencilUV } from './textures.js';
-import { updateWake } from './vector-thrust.mjs?v=1';
+import { updateWake } from './vector-thrust.mjs?v=2';
 import { fitAirframe } from './chassis-art.mjs';
 import { buildGripTarget } from './hand-motion.mjs';
 import { applySurface, bakeOcclusion, setRestPositions } from './mech-surface.mjs';

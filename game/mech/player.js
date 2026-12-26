@@ -40,7 +40,7 @@ export class Player {
     this.en = P.en; this.enIdle = 0; this.overheat = 0;
     this.qbCd = 0; this.qbT = 0; this.qbDir = new THREE.Vector3();
     this.boosting = 0; this.hovering = 0; this.thrust = 0;
-    this.flying = false; this.flightCut = false; this.flightAltitude = 0;
+    this.flying = false; this.flightCut = false; this.flightAltitude = 0; this.lookUp = 0; this.dashFlight = false;
     this.dashT = 0; this.dashV = new THREE.Vector3();
     this.odT = 0;            // 覺醒剩餘秒數（>0 時 EN 不消耗）
     this.lockMove = 0;       // 重落地硬直
@@ -72,6 +72,7 @@ export class Player {
         if(this.grounded&&this.useEN(P.cJump)){this.vel.y=P.jump;this.grounded=false;this.airT=0;if(H.jump)H.jump();}
       }
     }
+    if(inp.flight||inp.hover)this.dashFlight=false;
     // ---- 視角
     this.yaw -= inp.lookX;
     this.pitch = clamp(this.pitch - inp.lookY, -FLIGHT.pitch, FLIGHT.pitch);
@@ -100,6 +101,14 @@ export class Player {
     // ---- 衝刺滑行（按住 Shift）
     const cost = this.grounded ? P.cBoost : this.flying ? FLIGHT.cruiseCost : P.cBoostAir;
     this.boosting = inp.boost && this.lockMove <= 0 && this.overheat <= 0 && this.useEN(cost * dt) ? 1 : 0;
+    // 按住衝刺抬頭、或衝刺中按跳躍：直接飛起來
+    const aiming = inp.fire || inp.lockHold || inp.cannon, ahead = inp.my > .3 || !hasIn;
+    this.lookUp = this.boosting && !this.flying && !aiming && ahead && this.pitch > FLIGHT.look ? this.lookUp + dt : 0;
+    if (this.boosting && !this.flying && !inp.flightBlocked && !this.flightCut && this.en >= FLIGHT.restartEN && (this.lookUp > FLIGHT.lookHold || inp.jump)) {
+      this.flying = true; this.flightAltitude = this.pos.y; this.lookUp = 0; this.dashFlight = true;
+      if (this.grounded && this.useEN(P.cJump)) { this.vel.y = P.jump; this.grounded = false; this.airT = 0; if (H.jump) H.jump(); }
+    }
+    if (this.flying && this.boosting && !inp.hover) this.dashFlight = true;
     const vmax = this.flying ? (this.boosting?FLIGHT.boost:FLIGHT.cruise) : this.boosting ? P.boost : P.walk;
     const target = new THREE.Vector3();
     if (hasIn) target.copy(wish).normalize().multiplyScalar(vmax * Math.min(1, wish.length()));
@@ -128,6 +137,14 @@ export class Player {
       this.flying=true;this.flightAltitude=this.pos.y;
     }
     const vertical=(inp.hover?1:0)-(inp.descend?1:0);
+    // 空中衝刺：高度跟著視線走。steer 是想要的垂直速度，null＝照原本的定高／升降
+    const slope = this.flying && this.boosting && !vertical && !aiming && ahead && Math.abs(this.pitch) > FLIGHT.level
+      ? Math.sign(this.pitch) * Math.sin(Math.min(1.2, Math.abs(this.pitch) - FLIGHT.level)) : 0;
+    const steer = slope ? clamp(slope * FLIGHT.boost, -FLIGHT.dive, FLIGHT.climb) : null;
+    if (slope > 0) this.useEN(FLIGHT.riseCost * slope * dt);
+    // 衝刺飛行放開後離地不高：自己落地，不用再按別的鍵
+    const settle = this.flying && this.dashFlight && !this.boosting && !vertical && !aiming && this.airT > .8 && this.speed < 60 && !overBay(w, this.pos)
+      && this.pos.y - w.support(this.pos.x, this.pos.z, P.r, this.pos.y) < FLIGHT.settle;
     if(this.flying&&!this.useEN(((hasIn&&!this.boosting&&vertical>=0?FLIGHT.moveCost:0)+(vertical>0?FLIGHT.riseCost:0))*dt)) {this.flying=false;this.flightCut=true;}
     if(this.flying&&this.en<=0){this.flying=false;this.flightCut=true;}
     const hov = this.flying;
@@ -138,8 +155,8 @@ export class Player {
       this.airT += dt;
       if(hov) {
         ceiling=w.height(this.pos.x,this.pos.z)+FLIGHT.ceiling;
-        let want=vertical>0?FLIGHT.rise:vertical<0?-FLIGHT.descend:clamp((this.flightAltitude-this.pos.y)*3,-8,8);
-        if(this.airT<.65&&!inp.descend)want=Math.max(want,16);
+        let want=vertical>0?FLIGHT.rise:vertical<0?-FLIGHT.descend:steer!==null?steer:settle?-16:clamp((this.flightAltitude-this.pos.y)*3,-8,8);
+        if(this.airT<.65&&!inp.descend&&!settle)want=Math.max(want,16);
         // 高速貼地：先看前方的地形與腳下的屋頂，太近就提早拉起
         let lift=0;
         if(sp>40&&(this.boosting||!inp.descend))for(const t of [.2,.45,.75]) {
@@ -149,7 +166,7 @@ export class Player {
         want=lift>0?Math.max(want,Math.min(95,lift)):Math.min(want,Math.max(-8,(ceiling-this.pos.y)*3));
         this.vel.y=damp(this.vel.y,want,lift>0?16:5,dt);
         if(lift>0)this.flightAltitude=Math.max(this.flightAltitude,this.pos.y);
-        if(vertical||this.airT<.65)this.flightAltitude=this.pos.y+this.vel.y*.18;
+        if(vertical||steer!==null||settle||this.airT<.65)this.flightAltitude=this.pos.y+this.vel.y*.2;
       } else this.vel.y -= P.g * dt;
       if (!hov && this.boosting) this.vel.y = damp(this.vel.y, Math.max(this.vel.y, -4), 4, dt);
       if(this.flying&&this.dashT>0){this.vel.y=this.dashV.y;this.flightAltitude=this.pos.y+this.vel.y*dt;}

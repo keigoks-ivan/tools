@@ -1,6 +1,6 @@
 import { createConvoy, createEvacGate } from '../lastline/convoy.js';
 import { Escort } from '../lastline/escort.mjs';
-import { companionSpawn, MechCompanion } from '../mech-companion.mjs?v=3';
+import { companionSpawn, MechCompanion } from '../mech-companion.mjs?v=10';
 import { applyRoute, modules, readSortieCheckpoint, sections } from './script.mjs';
 import { fieldKit } from './field-kit.mjs';
 
@@ -198,7 +198,7 @@ export function createMission({ scene, world, camera, player, config, combat, zh
       let hint='';
       const height=Math.round(player.pos.y-terrain(player.pos.x,player.pos.z));
       if (checkpoint===1 && route==='sky' && !active && height<25) {
-        hint=(input.touch.on?'點「飛行」再按「上升」':'T 切換飛行・空白鍵爬升')+'　'+height+' / 25 m';
+        hint=(input.touch.on?'按住「上升」升空':'按住空白鍵升空')+'　'+height+' / 25 m';
       } else if (active && recorder) {
         const p=recorder.root.position;
         mark(hud,p.x,p.y+2,p.z,'飛行記錄器','am');

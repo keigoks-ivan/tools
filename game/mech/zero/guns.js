@@ -1,6 +1,7 @@
 // 槍械模型：主角三把槍是 Blender 建模＋烘焙貼圖的 glb（dev/guns-src），載入失敗或不需要細節時用這裡程序生成的版本
 //   座標：原點＝槍托底，+Z＝槍口方向，+Y＝上，+X＝左（和人物一樣：右手在 −X）
 //   userData：muzzle 槍口、gripR/gripL 雙手手腕位置、scopeEye 瞄準鏡後端、glow 能量發光材質、ammoBar 彈量燈
+import { shrinkDetail } from '../texture-budget.mjs';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -178,7 +179,7 @@ export async function loadGuns(names = ['rifle', 'pistol', 'smg']) {
   const L = new GLTFLoader();
   await Promise.all(names.map(async (n) => {
     if (GUNS[n]) return;
-    try { GUNS[n] = (await L.loadAsync(new URL(`./assets/models/gun_${n}.glb`, import.meta.url).href)).scene; }
+    try { GUNS[n] = shrinkDetail((await L.loadAsync(new URL(`./assets/models/gun_${n}.glb`, import.meta.url).href)).scene, 1024, ['roughnessMap', 'metalnessMap', 'aoMap']); }
     catch (e) { console.warn('[guns] 載入失敗，改用程序模型', n, e); }
   }));
 }

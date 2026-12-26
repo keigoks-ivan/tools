@@ -7,7 +7,7 @@ import { STAGE_DATA } from './stages.js';
 import { steer, squadFlank, searchPoint, coveringFire, shareContact, flankAvailable, segmentBox, routeDirection, allyInLane, brakeForTurn } from './tactics.js';
 import { FLIGHT, airInterceptHeight, rayCapsule } from './flight.mjs';
 import { BAY, inRiver, overBay } from './battlefields.js';
-import { companionSpawn, MechCompanion } from './mech-companion.mjs?v=2';
+import { companionSpawn, MechCompanion } from './mech-companion.mjs?v=10';
 
 const FIELD = { x0: -700, x1: 700, z0: -700, z1: 700 };   // 沒指定活動範圍的場地
 const clamp = THREE.MathUtils.clamp;

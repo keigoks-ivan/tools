@@ -120,3 +120,19 @@ test('an air dodge adds to the cruise instead of braking it',()=>{
   const {p}=fixture();p.update(1/60,{...idle,flight:true});step(p,2,{hover:true});p.en=100;step(p,3,{my:1,boost:true});
   p.update(1/60,{...idle,mx:1,qb:true});assert(p.vel.z>90&&Math.abs(p.vel.x)>40&&p.speed<=FLIGHT.boost+.1);
 });
+test('dash and flight share one key: look up to lift off, the view steers height, releasing low lands without another key',()=>{
+  const {p,land}=fixture(),hold={my:1,boost:true};
+  step(p,1,hold);assert(p.grounded&&!p.flying,'平視衝刺留在地面');
+  p.pitch=.7;step(p,1,{...hold,fire:true});assert(p.grounded,'抬頭開火不會誤飛');
+  step(p,2,hold);assert(p.flying&&p.pos.y>40);
+  p.pitch=0;step(p,.6,hold);const y=p.pos.y;step(p,2,hold);assert(Math.abs(p.pos.y-y)<3,'平視就平飛');
+  p.pitch=-.6;step(p,.5,{...hold,lockHold:true});assert(p.pos.y>y-3,'空中低頭鎖定不會俯衝');
+  step(p,4,hold);assert(p.flying&&p.pos.y<FLIGHT.settle&&p.pos.y>1,'俯衝到低空會拉平');
+  p.pitch=0;step(p,3,{});assert(p.grounded&&!p.flying&&land()===1);
+});
+test('releasing the dash up high hovers; a jump during a dash also takes off; blocked flight stays blocked',()=>{
+  const {p}=fixture(),hold={my:1,boost:true};p.pitch=.7;step(p,2.5,hold);p.pitch=0;step(p,2,{});
+  const y=p.pos.y;assert(p.flying&&y>FLIGHT.settle);step(p,2,{});assert(Math.abs(p.pos.y-y)<1);
+  const b=fixture().p;step(b,.5,hold);b.update(1/60,{...idle,...hold,jump:true});assert(b.flying);
+  const c=fixture().p;c.pitch=.9;step(c,1,{...hold,flightBlocked:true});c.update(1/60,{...idle,...hold,flightBlocked:true,jump:true});assert(!c.flying);
+});

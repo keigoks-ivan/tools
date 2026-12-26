@@ -1,4 +1,4 @@
-import { BattleLine } from './battle-line.mjs?v=3';
+import { BattleLine } from './battle-line.mjs?v=10';
 import { HILL_LINES, HILL_EXIT, HILL_ALLEY, HILL_VANGUARD, HILL_RAID, HILL_RELIEF, hx } from './hillside-layout.mjs';
 
 const COMMAND='白鷺（指揮所）';

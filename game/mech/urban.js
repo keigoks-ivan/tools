@@ -148,9 +148,11 @@ export function harborWater(axis, shore) {
   return material;
 }
 
+let shopMap = null;
 export function shopMaterial() {
   const material = new THREE.MeshStandardMaterial({ roughness: .78, metalness: .03, vertexColors: true });
   if (typeof document === 'undefined') return material;
+  if (shopMap) { material.map = shopMap; return material; }   // 同一張招牌圖只畫一次
   const c = document.createElement('canvas'); c.width = c.height = 2048;   // 上半張：八種店招；下半張：袖看板與屋頂廣告
   const ctx = c.getContext('2d');
   const colors = [['#f3e2b6', '#9a4a1c'], ['#4a2d20', '#f3e2bd'], ['#f6f4e6', '#1c7a3c'], ['#f4f5f1', '#21466f'], ['#a8271d', '#fff1d2'], ['#f5f6f1', '#1b7f4d'], ['#3c2a3e', '#f0dfc2'], ['#1e5c94', '#f7f7ef']];
@@ -197,7 +199,7 @@ export function shopMaterial() {
   if (document.fonts) Promise.all([
     document.fonts.load('bold 45px "Noto Sans JP"', SHOP_LABELS.join('') + SHOP_SUBTITLES.join('')),
   ]).then(() => { draw(); map.needsUpdate = true; }).catch(() => {});
-  material.map = map; return material;
+  material.map = shopMap = map; return material;
 }
 export function civicMaterial() {
   const material = new THREE.MeshStandardMaterial({ roughness: .78, metalness: .02, vertexColors: true, alphaTest: .5 });

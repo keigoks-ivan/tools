@@ -9,6 +9,9 @@ import { Patrols, arrivalPoint, updateInfantry, MAX_ACTORS } from './patrol.js';
 import { Contacts, Scout } from './recon.js';
 import { FieldOps, FieldMap } from './field.js';
 import { qualityLevel, pixelRatio, FrameGate } from '../runtime.js';
+import { LiteMode } from '../lite-mode.mjs';
+import { shrink, shrinkScene } from '../texture-budget.mjs';
+import { autoQuality, builtInGPU, gpuName } from '../auto-quality.mjs';
 import { collectMissionItem, syncMissionProps } from './mission-props.mjs';
 import { footCue } from './campaign-cues.mjs';
 import { ScenicMusic } from '../scenic-music.mjs';
@@ -76,6 +79,8 @@ const [A, SURF, MODELS, kit, , lightVolume] = await Promise.all([
   q.has('nogi') ? null : LightVolume.load(new URL(campaign ? './assets/light-port.bin' : './assets/light-zero.bin', import.meta.url).href).catch((e) => { console.warn('[zero] 光照格點載入失敗，改用原本的環境光', e); return null; }),
   import('./guns.js').then((m) => m.loadGuns()), import('./car-models.js').then((m) => m.loadCars()), import('./skyline.js').then((m) => m.loadFacades()), import('./props.js').then((m) => m.loadPlumes()),
 ]);
+// 前傳在街上走，天空和遠處的城市用一半大小就夠；記憶體少的電腦才不會撐爆
+shrink(A.sky, 3072); for (const set of A.fac) for (const t of set) if (t?.isTexture) shrink(t, 512);
 lightVolume?.install(campaign ? { gain: 1.8, floor: .2 } : { gain: 2.6, floor: .26 });   // 要在任何材質編譯之前接上
 status.textContent = campaign ? '建立港區' : '建立街區';
 await new Promise((r) => setTimeout(r, 0));
@@ -302,12 +307,14 @@ const _v = new THREE.Vector3(), _w = new THREE.Vector3();
 // ---------------------------------------------------------------- 設定
 const store = { get: (k, d) => { try { const v = localStorage.getItem((S.SAVE_KEY || 'zero') + '.' + k); const n = v === null ? d : +v; return Number.isFinite(n) ? n : d; } catch (e) { return d; } }, set: (k, v) => { try { localStorage.setItem((S.SAVE_KEY || 'zero') + '.' + k, v); } catch (e) {} } };
 let quality = store.get('q', 1), M6 = null;
+const lightest = new LiteMode(scene, { far: 260, haze: .0024, grain: .08 });
 function setQuality(qv) {
-  qv = qualityLevel(qv); quality = qv; store.set('q', qv);
-  renderer.setPixelRatio(pixelRatio(innerWidth, innerHeight, devicePixelRatio, qv));
+  const level = qualityLevel(qv); store.set('q', level);
+  qv = quality = Math.max(0, level); lightest.set(level < 0, world.sun);
+  renderer.setPixelRatio(pixelRatio(innerWidth, innerHeight, devicePixelRatio, level));
   renderer.setSize(innerWidth, innerHeight);
   post.setSize(innerWidth, innerHeight);
-  post.setQuality(qv);
+  post.setQuality(qv); post.bloom.enabled = level >= 0;
   post.gtao.enabled = qv > 1;   // AO 要整個場景多畫一次：只在高畫質開
   world.sun.shadow.mapSize.setScalar([1024, 2048, 4096][qv]);
   world.sun.shadow.needsUpdate = true;
@@ -315,10 +322,9 @@ function setQuality(qv) {
   renderer.shadowMap.type = qv > 0 ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
   fx.quality = qv;
   if (M6) M6.setQuality(qv);
-  document.querySelectorAll('[data-q]').forEach((b) => { b.style.background = +b.dataset.q === qv ? 'rgba(127,243,255,0.25)' : ''; });
+  document.querySelectorAll('[data-q]').forEach((b) => { b.style.background = b.dataset.q === String(Math.max(-1, level)) ? 'rgba(127,243,255,0.25)' : ''; });
 }
 setQuality(quality);
-document.querySelectorAll('[data-q]').forEach((b) => b.addEventListener('click', () => setQuality(+b.dataset.q)));
 const sens = $('sens');
 input.sens = store.get('sens', 1); sens.value = input.sens;
 sens.addEventListener('input', () => { input.sens = +sens.value; store.set('sens', sens.value); });
@@ -340,7 +346,7 @@ fsBtns.forEach((b) => b.addEventListener('click', () => { try { const p = fsOn()
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 addEventListener('blur', () => pause());
 addEventListener('resize', () => {
-  renderer.setPixelRatio(pixelRatio(innerWidth, innerHeight, devicePixelRatio, quality));
+  renderer.setPixelRatio(pixelRatio(innerWidth, innerHeight, devicePixelRatio, store.get('q', 1)));
   renderer.setSize(innerWidth, innerHeight);
   camera.aspect = vCam.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix(); vCam.updateProjectionMatrix();
@@ -1336,7 +1342,6 @@ function begin(n, replayBreakout = false) {
     touchUI.style.display = input.touch.on ? 'block' : 'none';
     startMech(replayBreakout); return;
   }
-  for(const id of ['tFlight','tDescend']){const b=$(id);if(b)b.style.display='none';}
   const saved = resumeSave ? readSave('checkpoint') : null, foot = saved?.chapter === n ? saved.foot : null;
   const ids = foot && new Set(encounters.filter(e => e.ch <= n).map(e => e.id));
   const restore = foot && foot.layout === (S.LAYOUT||'zero-v1') && Array.isArray(foot.p) && foot.p.length === 3 && foot.p.every(Number.isFinite) && Math.max(Math.abs(foot.p[0]), Math.abs(foot.p[2])) < (S.FOOT_EXTENT || 140) && (foot.p[1] >= 0 || !campaign && belowStreet(...foot.p)) && foot.p[1] < 40 && Number.isFinite(foot.yaw) && Array.isArray(foot.done) && foot.done.every(id => ids.has(id));
@@ -1419,10 +1424,13 @@ const clock = new THREE.Clock();
 let titleT = 0, crouchToggle = false;
 const frameGate = new FrameGate();
 const FPS = q.has('fps') ? +q.get('fps') : 60;
+const speed = autoQuality({ gl: renderer.getContext(), store, set: setQuality, level: () => store.get('q', 1), playing: () => state === 'play', limit: FPS || 60 });
+window.__speed = speed;
 function frame(now = performance.now()) {
   requestAnimationFrame(frame);
   if (document.hidden || state === 'paused') { clock.getDelta(); input.endFrame(); return; }
   if (!frameGate.ready(now, state === 'title' ? 30 : FPS)) return;
+  speed.frame(now, renderer.info);
   const dt = Math.min(0.05, clock.getDelta());
   if (state === 'paused') { input.endFrame(); return; }
   if(watch&&state==='play'){
@@ -1453,7 +1461,10 @@ function frame(now = performance.now()) {
     input.endFrame(); return;
   }
   frameTitle(camera, false);
-  if (stage === 'mech') { if (M6) M6.tick(dt); input.endFrame(); return; }   // 第 6 章（載入中先停在黑畫面）
+  // 機甲戰的場地大、要看得遠；座艙模型也跟著簡化
+  const big = stage === 'mech'; lightest.far = big ? 700 : 260; lightest.haze = big ? .0011 : .0024; lightest.grain = big ? 1 : .08; lightest.cockpit = big ? vScene : null; lightest.alive = () => (M6?.combat?.enemies || []).map((e) => e.m.root);
+  if (M6?.cockpit) M6.cockpit.economy = lightest.on;
+  if (stage === 'mech') { lightest.update(camera.position); if (M6) M6.tick(dt); input.endFrame(); return; }   // 第 6 章（載入中先停在黑畫面）
   const c = input.state(dt), K = input.keys;
   const inCab=!!(!campaign&&chapter===1&&stage==='play'&&G.journeyState.train&&!G.journeyState.train.docked);
   if(input.touch.on&&touchUI.classList.contains('rail')!==inCab){
@@ -1564,11 +1575,13 @@ function frame(now = performance.now()) {
   fx.update(dt, true);
   vm.light(camera, world.lightDir, null, inShade, dt);
   if (lightVolume) handLight();
+  lightest.update(camera.position);
   post.render(clock.elapsedTime);
   G.contacts.update(dt, G, camera);
   if(finale?.pilot)bootPanel.drawIgnition(hud,finale.pilot,input.touch.on);
   else hud.draw(dt, G);
   input.endFrame();
 }
+if (builtInGPU(gpuName(renderer.getContext()), navigator.userAgent)) shrinkScene(512, scene, vScene);
 frame();
 if (!demo && q.has('ch')) launch(+q.get('ch'));

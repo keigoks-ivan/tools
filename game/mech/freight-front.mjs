@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import { BattleLine } from './battle-line.mjs?v=2';
+import { BattleLine } from './battle-line.mjs?v=10';
 
 const BLUE = '第三裝甲連', CONTROL = '白鷺（指揮所）';
 const POSTS = {

@@ -7,9 +7,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { carGeometry } from './env.js';
 import { instancedCarMaterial } from './car-material.js';
 import { buildOperation } from './kobe-sorties.mjs';
-import { MechTutorial } from './tutorial.mjs?v=1';
+import { MechTutorial } from './tutorial.mjs?v=2';
 import { HillsideFront } from './hillside-front.mjs';
-import { LandingFront } from './landing-front.mjs?v=4';
+import { LandingFront } from './landing-front.mjs?v=11';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = THREE.MathUtils.clamp;

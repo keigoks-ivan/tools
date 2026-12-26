@@ -1,5 +1,5 @@
-import { BattleLine } from './battle-line.mjs?v=3';
-import { LANDING, landingShore } from './landing-layout.mjs?v=4';
+import { BattleLine } from './battle-line.mjs?v=10';
+import { LANDING, landingShore } from './landing-layout.mjs?v=5';
 
 import { BASE_OPS } from './base-layout.mjs';
 import { BREAK_IN } from './landing-ingress.mjs';

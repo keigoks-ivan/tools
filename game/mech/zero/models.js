@@ -1,4 +1,5 @@
 // 照片掃描模型（Poly Haven CC0）：載入、擺放（同模型用 instancing、按區塊切開好讓看不到的區塊不畫）、外牆模組
+import { shrinkDetail } from '../texture-budget.mjs';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -22,7 +23,7 @@ export class Models {
   static async load(onStep = () => {}, aniso = 4) {
     const L = new GLTFLoader(), M = new Models();
     await Promise.all(PROPS.map(async (n) => {
-      try { const g = await L.loadAsync(BASE + n + '.glb'); M._add(n, g.scene, aniso); }
+      try { const g = await L.loadAsync(BASE + n + '.glb'); M._add(n, shrinkDetail(g.scene, 1024), aniso); }
       catch (e) { console.warn('[models] 載入失敗', n, e); }
       onStep();
     }));

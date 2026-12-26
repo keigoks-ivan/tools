@@ -155,7 +155,6 @@ export async function startMech(X) {
   }
   for (const [id, t] of M6.touch) { const b = $(id); if (b) { b.textContent = t; if(id==='tSupport') b.style.display='flex'; } }
   const nb = $('tNade'); if (nb) nb.style.display = 'none';
-  for(const id of ['tFlight','tDescend']){const b=$(id);if(b)b.style.display='flex';}
   if($('tJump'))$('tJump').textContent='上升';
 
   // ---------------------------------------------------------------- 自機
@@ -630,7 +629,7 @@ export async function startMech(X) {
     post.u.danger.value = dangerV;
     post.u.flash.value = flashV;
     baseLayers();
-    if (!tpView) cockpit.targetView(renderer, scene, C.lockTarget);
+    if (!tpView) cockpit.targetView(renderer, scene, cockpit.economy ? null : C.lockTarget);
     seeThrough();
     post.render(T);
     mhud.draw(rdt, { boot, combat: C, player, stages: 1, groundY: world.height(player.pos.x, player.pos.z), tp: tpView, label: M6.label });
@@ -660,5 +659,5 @@ export async function startMech(X) {
   applyView();
   window.__m6 = { fake: null, get combat() { return C; }, player, hero, get wave() { return wave; }, get ending() { return ending; }, fight, tick,
     get gate() { return gate; }, get boss() { return boss; }, get fled() { return fled; }, get cp() { return cp; }, mission, restart, flyers, pods };
-  return { tick, get combat() { return C; }, get holdsInput() { return !!mission?.blocked; }, setPaused: (on) => { if (mission) mission.panel.style.visibility = on ? 'hidden' : ''; }, setQuality: (q) => fx.setQuality(q) };
+  return { tick, cockpit, get combat() { return C; }, get holdsInput() { return !!mission?.blocked; }, setPaused: (on) => { if (mission) mission.panel.style.visibility = on ? 'hidden' : ''; }, setQuality: (q) => fx.setQuality(q) };
 }
