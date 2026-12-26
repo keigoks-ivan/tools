@@ -16,6 +16,7 @@ import { VehicleOps } from './vehicle-ops.mjs';
 import { belowStreet, openServiceStairs } from './service-levels.mjs';
 import { footWeather } from './foot-weather.mjs';
 import { cleanupTargets } from './cleanup.mjs';
+import { LightVolume } from '../light-volume.mjs';
 
 // 本篇的 env.js 用相對路徑 './assets/' 讀天空、HDR、城市貼圖：
 //   前傳有縮小的 webp 版（assets/env/，遠景看不出差別、下載少 12 MB）；沒有的才去本篇資料夾拿
@@ -69,10 +70,12 @@ const vScene = new THREE.Scene();
 const vCam = new THREE.PerspectiveCamera(54, innerWidth / innerHeight, 0.01, 10);
 
 status.textContent = '載入城市';
-const [A, SURF, MODELS, kit] = await Promise.all([
+const [A, SURF, MODELS, kit, , lightVolume] = await Promise.all([
   loadAssets(renderer, () => step(0.008)), loadSurfaces(renderer, () => step(0.008)), Models.load(() => step(0.008), Math.min(8, renderer.capabilities.getMaxAnisotropy())),
   HumanKit.load(new URL('./assets/soldier.glb', import.meta.url).href).then((k) => { step(0.1); return k; }), loadHeroMech(),
+  q.has('nogi') ? null : LightVolume.load(new URL(campaign ? './assets/light-port.bin' : './assets/light-zero.bin', import.meta.url).href).catch((e) => { console.warn('[zero] 光照格點載入失敗，改用原本的環境光', e); return null; }),
 ]);
+lightVolume?.install({ gain: 1, floor: campaign ? .16 : .12 });   // 要在任何材質編譯之前接上
 status.textContent = campaign ? '建立港區' : '建立街區';
 await new Promise((r) => setTimeout(r, 0));
 initMechMaterials(A);
@@ -172,7 +175,8 @@ scene.onBeforeRender = (r, s, cam) => {
   for(let k=0;k<mapLights.length;k++){
     const l=mapLights[k],L=nearLights[k];
     if(cost[k]===Infinity){l.intensity=0;continue;}
-    l.color.set(L.c);l.intensity=L.i;l.distance=L.d;l.position.copy(L.p);l.updateMatrixWorld();
+    l.color.set(L.c);l.intensity=lightVolume?L.i*.6:L.i;   // 格點已含這盞燈的漫射，這裡留近處的明暗與反光
+    l.distance=L.d;l.position.copy(L.p);l.updateMatrixWorld();
   }
 };
 vScene.environment = world.envMap;
@@ -182,6 +186,18 @@ post.gtao.updateGtaoMaterial({ radius: 0.9, distanceExponent: 1.5, thickness: 0.
 post.gtao.updatePdMaterial({ radius: 4, rings: 2, samples: 12 });
 post.u.vignette.value = campaign ? 0.3 : 0.2; post.u.grain.value = 0.012;
 
+// 手上的槍跟著所在的房間受光：燈的顏色與方向、天光多寡都從格點取
+const _hq = new THREE.Quaternion(), roomFill = new THREE.DirectionalLight(0xffffff, 0), roomLight = { lamp: new THREE.Color(), axis: new THREE.Vector3(), sky: 1 }, roomNow = { lamp: new THREE.Color(), axis: new THREE.Vector3(0, 1, 0), sky: 1 };
+if (lightVolume) vScene.add(roomFill);
+function handLight() {
+  lightVolume.at(camera.position, roomLight);
+  roomNow.lamp.lerp(roomLight.lamp, .12); roomNow.axis.lerp(roomLight.axis, .12); roomNow.sky += (roomLight.sky - roomNow.sky) * .12;
+  const r = Math.min(1, roomNow.axis.length()), L = roomNow.lamp, peak = Math.max(L.r, L.g, L.b, 1e-4);
+  roomFill.color.setRGB(L.r / peak, L.g / peak, L.b / peak); roomFill.intensity = peak * r;
+  roomFill.position.copy(roomNow.axis).applyQuaternion(_hq.copy(camera.quaternion).invert());
+  vm.hemi.intensity = vm.hemi.intensity * (.2 + .8 * roomNow.sky) + peak * .28 * (1 - r * .5);
+  vScene.environmentIntensity *= .22 + .78 * roomNow.sky;
+}
 const fx = new FXL(scene);
 fx.setFog(scene.fog.color, scene.fog.density);
 const mute = new Proxy({}, { get: (_, k) => (k === 'ready' ? false : () => {}) });
@@ -255,7 +271,7 @@ const G = {
     shake(0.4 * (1 - Math.min(1, d / 20)));
   },
 };
-window.__G = G; window.__S = S;   // 測試用
+window.__G = G; window.__S = S; window.__placer = placer;   // 測試與光照烘焙用
 const bootPanel = campaign ? null : await import('./first-ignition.mjs');
 const footOps = campaign ? await import('../lastline/foot-ops.js') : await import('./zero-ops.mjs');
 const journey = demo ? null : map.journey;
@@ -1544,6 +1560,7 @@ function frame(now = performance.now()) {
   world.update(dt);
   fx.update(dt, true);
   vm.light(camera, world.lightDir, null, inShade, dt);
+  if (lightVolume) handLight();
   post.render(clock.elapsedTime);
   G.contacts.update(dt, G, camera);
   if(finale?.pilot)bootPanel.drawIgnition(hud,finale.pilot,input.touch.on);
