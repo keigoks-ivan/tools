@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { cockpitLook, glassPane } from './cockpit-model.mjs';
 
 // 以 70° 座艙鏡頭的設計稿座標排版，原點在上緣正中。兩側向駕駛員包覆，
 // 用逆深度插值，讓玻璃、框與絲印在同一斜面。z 是往駕駛員方向的浮雕高度。
@@ -37,12 +38,14 @@ function batch() {
 
 const seal = 0x151919, recess = 0x060a0d, carbon = 0x343b3d, steel = 0x636c6e, edge = 0xb5b8af;
 const trims = [
-  { paint: 0x48504e, trim: 0xd88a36, light: 0x65dfff, crest: [[0,26],[226,26],[375,43],[492,88],[604,206],[679,397]] },
-  { paint: 0x77918b, trim: 0x299b99, light: 0x53ffdd, crest: [[0,18],[167,19],[289,27],[373,41],[451,65],[525,106],[601,180],[676,378]] },
-  { paint: 0x494a50, trim: 0xca9e59, light: 0xffc373, crest: [[0,42],[158,42],[198,24],[341,24],[388,55],[510,75],[602,201],[686,416]] },
+  { paint: 0x48504e, trim: 0xd88a36, crest: [[0,26],[226,26],[375,43],[492,88],[604,206],[679,397]] },
+  { paint: 0x77918b, trim: 0x299b99, crest: [[0,18],[167,19],[289,27],[373,41],[451,65],[525,106],[601,180],[676,378]] },
+  { paint: 0x494a50, trim: 0xca9e59, crest: [[0,42],[158,42],[198,24],[341,24],[388,55],[510,75],[602,201],[686,416]] },
 ];
 
-// 全景投影沿用最初的球面方位與仰角。每頁朝向眼睛，寬高比與觸控避讓分開處理。
+// 全景：兩側各一片弧形玻璃，投影頁貼在玻璃前。每頁朝向眼睛，寬高比與觸控避讓分開處理。
+// 玻璃範圍 [內側方位, 外側方位, 下緣, 上緣]（度）；模型裡的鋁槽支架只配 full 版面
+const PANES = { full: [[31.6, 50.2, -20.4, 17.4], [31.6, 50.2, -20.4, 17.4]], tablet: [[31.6, 50.2, -20.4, 11], [31.6, 50.2, -3.6, 11]], compact: [[35.4, 49.6, -5.2, 24.4], null] };
 function panorama(cab,active,mode,ratio) {
   const compact=mode==='compact', full=mode==='full';
   function page(key,azimuth,elevation,distance,width,height) {
@@ -69,16 +72,16 @@ function panorama(cab,active,mode,ratio) {
   }
   page('status',-41,4,1,.25,.1875);
   page('arms',41,4,1,.25,.1875);
-  page('radar',-40,-12.3,.95,.187,.23*ratio);
+  page('radar',-40,-12.1,1,.2,.246*ratio);
   if(full){
     page('sys',-41,13.5,1,.25,.056);
     page('gauge',41,13.5,1,.25,.056);
-    page('spd',37,-12.3,.95,.106,.127*ratio);
-    page('alt',44,-12.3,.95,.106,.127*ratio);
+    page('spd',37,-12.3,1,.112,.134*ratio);
+    page('alt',44.2,-12.3,1,.112,.134*ratio);
   }
 }
 
-// 切換視野或跨過版面分界才更新。全景不建立實體框架。
+// 切換視野或跨過版面分界才更新。
 export function buildCockpitShell(cab) {
   const grunge = cab.M.frame.roughnessMap;
   const metal = new THREE.MeshStandardMaterial({
@@ -126,7 +129,15 @@ export function buildCockpitShell(cab) {
     for (const m of group.children) m.geometry.dispose();
     group.clear();
     active.clear();
-    if(open) panorama(cab,active,mode,ratio);
+    // 模型只配桌面版面；觸控版面的側螢幕矮一截，用下面的程式幾何
+    const solid = !open && mode === 'full';
+    if (cab.pane) for (const p of cab.pane) p.visible = open && mode === 'full';
+    if (cab.frame) for (const p of cab.frame) p.visible = solid;
+    if (cab.dash) cab.dash.visible = open || solid;
+    if(open) {
+      panorama(cab,active,mode,ratio);
+      if (cab.paneGlass) PANES[mode].forEach((span, i) => { if (span) group.add(glassPane(i ? 1 : -1, span, cab.paneGlass)); });
+    }
     else {
       const { body, marks, lamps, glass } = model(cab, active, mode, ratio, finish);
       body.build(group, metal).receiveShadow = true;
@@ -137,12 +148,12 @@ export function buildCockpitShell(cab) {
     for (const h of cab.holos) h.mesh.parent.visible = active.has(h.k);
     cab.screenT = 0;
   }
-  return { leds, fit, active, light: finish.light };
+  return { leds, fit, active, light: cockpitLook(cab).light };
 }
 
 function model(cab, active, mode, ratio, finish) {
   const compact = mode === 'compact', full = mode === 'full';
-  const { paint, trim, light, crest } = finish;
+  const { paint, trim, crest } = finish, { light } = cockpitLook(cab);
   const body = batch(), lamps = batch(), marks = batch(), glass = batch(), face = body.face;
 
   // 沿折線掃出一組相連的斷面。每一層依序給寬度、高度、顏色及槽底遮蔽。
@@ -212,6 +223,16 @@ function model(cab, active, mode, ratio, finish) {
     const a=ring(29,1), b=ring(26,1);
     for(let j=2;j<31;j+=2) if(j<6||j>10) face(edge,a[j],a[j+1],b[j+1],b[j]);
     strip(x-2,y-14,z+13,4,10,trim);
+  }
+
+  if (cab.frame && full) {
+    legend('M-07',0,20,34,13);
+    for (const s of [-1,1]) {
+      const tilt=s*-.145, at=(u,v)=>[s*(583+(u-.5)*236),344+v*394+(u-.5)*236*tilt*s,59,1,u,v];
+      glass.face(0xffffff,at(0,0),at(1,0),at(1,1),at(0,1));
+    }
+    displays(438,-.145);
+    return {body, marks, lamps, glass};
   }
 
   // 上緣是壓住透明罩的多層密封圈，從中央連到兩側承力樑
@@ -348,6 +369,8 @@ function model(cab, active, mode, ratio, finish) {
       mesh.geometry.computeBoundingSphere();
     }
   }
+  displays(deck,lean);
+  function displays(deck,lean) {
   if (compact) {
     display('radar',-583,122,Math.min(210,176/ratio),176,0);
     display('arms',-583,311,216,162,0);
@@ -362,6 +385,7 @@ function model(cab, active, mode, ratio, finish) {
       display('sys',-583,711,216,49,lean);
       display('gauge',583,711,216,49,lean);
     }
+  }
   }
   return {body, marks, lamps, glass};
 }

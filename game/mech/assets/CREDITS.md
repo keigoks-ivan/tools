@@ -26,3 +26,5 @@
 2026-12-26 市區地面與建物用的掃描圖集 `city-ground-v1.webp`（2048²，四格各 1024²），由 Poly Haven 的 CC0 貼圖拼成：左上 [concrete_pavement](https://polyhaven.com/a/concrete_pavement)、右上 [concrete_floor_worn_001](https://polyhaven.com/a/concrete_floor_worn_001)、左下 [asphalt_02](https://polyhaven.com/a/asphalt_02)、右下 [concrete_wall_006](https://polyhaven.com/a/concrete_wall_006)。
 
 2026-12-26 行道樹貼圖 `street-trees-v1.webp`（1024²，欅、銀杏、樟、楓四種枝葉）為本專案自製：由 `dev/realism/tree_atlas.py` 在 Blender 建模算圖、`tree_pack.py` 打包，沒有使用外來素材。
+
+2026-12-26 駕駛艙模型 `cockpit-cabin.glb`（儀表台、玻璃支架、扶手、控制台）、`cockpit-hands.glb`（手套、握把）、`cockpit-frame.glb`（座艙罩、側螢幕）為本專案自製：由 `dev/cockpit-src/` 的 Blender 腳本建模與烘焙貼圖，`pack.py` 壓縮，沒有使用外部素材。

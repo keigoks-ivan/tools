@@ -57,16 +57,18 @@ export class HUD {
 
   // 字：先描一圈深色邊，再填色
   text(str, x, y, size, color, a = 1, align = 'left', weight = 400, font = MONO, maxWidth) {
-    const X = this.x, fnt = `${weight} ${this.fontSize(size)}px ${font}`;
+    const X = this.x, fnt = `${font === MONO ? 500 : weight} ${this.fontSize(size)}px ${font}`;   // 等寬字只有一種粗細
     if (this._f !== fnt) { X.font = fnt; this._f = fnt; }
     X.textAlign = align; X.textBaseline = 'middle';
-    X.lineWidth = 3; X.strokeStyle = HALO(0.55 * a); X.strokeText(str, x, y, maxWidth);
+    X.lineWidth = font === MONO ? 3 : 4; X.strokeStyle = HALO((this.lit && font === MONO ? .42 : .6) * a); X.strokeText(str, x, y, maxWidth);
+    if (this.lit && font === MONO) { X.lineWidth = 4.5; X.strokeStyle = rgba(color, .15 * a); X.strokeText(str, x, y, maxWidth); }   // 投影光暈
     X.fillStyle = rgba(color, a); X.fillText(str, x, y, maxWidth);
   }
-  // 描線：先畫一道深色底，再畫彩色細線
+  // 描線：先畫一道深色底，再畫彩色細線；座艙內的投影外圍多一圈光暈
   sk(col, a = 0.95, lw = 1.3) {
     const X = this.x;
-    X.strokeStyle = HALO(0.45 * a); X.lineWidth = lw + 2; X.stroke();
+    X.strokeStyle = HALO((this.lit ? .3 : .45) * a); X.lineWidth = lw + 2; X.stroke();
+    if (this.lit) { X.strokeStyle = rgba(col, .16 * a); X.lineWidth = lw + 4; X.stroke(); }
     X.strokeStyle = rgba(col, a); X.lineWidth = lw; X.stroke();
   }
 
@@ -86,7 +88,8 @@ export class HUD {
     this.inCab = !g.tp && !g.scoped;
     this.framed = this.inCab && !C.cockpit?.panorama;
     this.panoramic = this.inCab && !this.framed;
-    this.ink = C.cockpit?.falcon ? '111,255,212' : C.cockpit?.ikaruga ? '255,205,125' : COL.cy;
+    this.lit = this.inCab;
+    this.ink = C.cockpit?.look?.hud || COL.cy;
     this.cam.getWorldDirection(this.fwd);
     const northOffset = C.world?.bearingOffset || 0;
     const f = this.fwd, hdg = ((northOffset-Math.atan2(f.x, f.z) / D) % 360 + 360) % 360;
@@ -343,7 +346,7 @@ export class HUD {
     const cx = W / 2, y0 = H - 98 * s, bw = 360 * s, x0 = cx - bw / 2;
     const deck = this.inCab && W >= 980 && H >= 615;
     const cb = deck ? Math.min(W*.375,536*s) : Math.min(W-16,Math.max(390,560*s)), cw=cb/5, wy=y0+38*s;
-    if(this.panoramic) this.instrumentDeck(cx,y0,bw,cb);
+    if(this.panoramic && !deck) this.instrumentDeck(cx,y0,bw,cb);   // 桌面版面直接落在儀表台的實體玻璃上
     const apC = apR < 0.3 ? 'rd' : apR < 0.55 ? 'am' : this.panoramic ? this.ink : 'cy', apA = apR < 0.3 ? 0.6 + 0.4 * Math.sin(this.t * 10) : 1;
     this.text('AP', x0, y0 - 9 * s, 11, 'dim', 0.95);
     this.text(String(Math.ceil(P.ap)), x0 + 24 * s, y0 - 10 * s, 18, apC, apA, 'left', 700);
@@ -425,7 +428,7 @@ export class HUD {
     const a=Math.min(W*.27,Math.max(164,215*s)), t=y-Math.max(13,16*s), b=y+Math.max(23,26*s);
     const ink=this.ink, k=Math.min(16,a*.08);
     x.beginPath();x.moveTo(c-a,t);x.lineTo(c+a,t);x.lineTo(c+a-k,b);x.lineTo(c-a+k,b);x.closePath();
-    x.fillStyle=HALO(.71);x.fill();x.strokeStyle=rgba(ink,.34);x.lineWidth=1;x.stroke();
+    x.fillStyle=HALO(.3);x.fill();
     const n=e?.N||g.stages||1, current=e?Math.min(e.sec+1,n):C.stage;
     const rail=(a-k-8)*2/Math.max(n,1);
     for(let i=0;i<n;i++){

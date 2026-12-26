@@ -95,6 +95,7 @@ async function game() {
     world.buildTokyo = (w, group) => { buildTokyo(w, group); buildFuji(w, group); };
   }
   const post = new Post(renderer, scene, camera, cockScene, cockCam);
+  await (await import('./cockpit-model.mjs')).loadCockpit();
   const cockpit = new Cockpit(world, camera, cockScene, cockCam, falconPilot, ikaruga);
   // 扶手台擋住的畫面，城市那層直接跳過不畫（?nomask 可關掉比對）
   const cockMask = cockpit.depthMask();

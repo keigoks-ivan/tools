@@ -96,6 +96,13 @@ JSON 參數的單引號在 Git Bash 可以直接用；PowerShell 可能會吃掉
 - **後製** `post.js`：調色與曝光。
 - 最後三部整體檢查，才進 `main`。
 
+### 駕駛艙怎麼做
+- 持有人喜歡「全視野」（預設）。實體艙是選項。
+- 模型在 `dev/cockpit-src/`：`base.py` 儀表台等、`hands.py` 手套握把、`frame.py` 弧框與側螢幕，共用 `cabinlib.py`。跑法：`blender -b --factory-startup -P dev/cockpit-src/base.py -- 輸出資料夾`，三個都出好後 `python dev/cockpit-src/pack.py 輸出資料夾` 壓進 `assets/`（合計上限 8 MB）。環境變數 `DRAFT=1` 只烘 512 小圖，先看形狀。
+- 執行時的材質、玻璃、投影頁、機體全像、雷達底圖都在 `cockpit-model.mjs`。
+- 換機體造型：改 `cockpit-model.mjs` 的 `COCKPIT_LOOK`（漆色、投影色、名稱）。狀態頁的全像直接拍遊戲裡的模型，會自動跟著換。
+- 截圖要用獨顯（瀏覽器參數 `--force_high_performance_gpu`）；內顯跑前傳第 6 章會慢到分頁當掉，正式站也一樣。
+
 ### 遠景怎麼做
 都是離線算好再載入，重做時跑腳本；Blender 用 5.2 或 5.3，天空和煙要有獨立顯卡。
 - **天空** `dev/sky-src/bake.py`：WebGL 立體雲 → `assets/sky-dusk.webp`，存的是亮度除以 2.2（`env.js` 的 `SKY_RANGE`）。

@@ -123,6 +123,7 @@ export async function startMech(X) {
   const au = new Proxy(audio, { get: (t, k) => (MECH_SFX.has(k) ? BaseAudio.prototype[k].bind(t) : typeof t[k] === 'function' ? t[k].bind(t) : t[k]) });
   const fx = FX ? new FX(scene, camera, world) : new Proxy({}, { get: (_, k) => (k === 'missile' ? () => ({ pos: new THREE.Vector3(), dir: new THREE.Vector3(0, 0, 1), alive: true }) : () => {}) });
   if (fx.setQuality) fx.setQuality(1);
+  await (await import('../cockpit-model.mjs')).loadCockpit();
   const cockpit = new Cockpit(world, camera, vScene, vCam);
   const cv = document.createElement('canvas');
   cv.id = 'hud2'; cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:5';
