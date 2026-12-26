@@ -15,7 +15,6 @@ test('各戶外場地保留全部任務目標，路線與目標地面整平', ()
       const height=fieldHeight(x,z,D.battlefield,R);
       if(D.battlefield==='landing') assert(Number.isFinite(height)&&height>=-28&&height<8);
       else if(D.battlefield==='hillside')assert(height>=0&&height<56);
-      else if(D.battlefield==='airfield'&&R.bayCrossing&&Math.abs(x)<220)assert.equal(height,-8);
       else assert.equal(height,0);
     }
     for(const S of L.structures) {
@@ -23,7 +22,7 @@ test('各戶外場地保留全部任務目標，路線與目標地面整平', ()
       if(!S.target) assert.ok(routeDistance(S.x,S.z,R.pts)>=42);
     }
   }
-  assert.equal(types.size,9);
+  assert.equal(types.size,10);
 });
 
 test('新地形接回原本遠山，不產生非有限值或邊界裂縫', () => {
@@ -39,14 +38,13 @@ test('新地形接回原本遠山，不產生非有限值或邊界裂縫', () =>
   }
   assert.equal(fieldHeight(0,0,'city',{},17),17);
 });
-test('clustered service buildings keep the runway and mission corridor clear',()=>{
-  for(const D of STAGE_DATA.filter(d=>['airfield','depot'].includes(d.battlefield))) {
-    const L=fieldLayout(D.battlefield,D.route),support=L.structures.filter(s=>!s.target&&s.kind);
-    assert(support.length>0);assert(L.structures.length<=30);
-    for(const S of support) {
-      assert(routeDistance(S.x,S.z,D.route.pts)>=65);
-      for(const x of [S.x-S.width/2,S.x+S.width/2])for(const z of [S.z-S.depth/2,S.z+S.depth/2])assert(routeDistance(x,z,D.route.pts)>35);
-      if(D.battlefield==='airfield')assert(Math.abs(S.x+420)>=95||Math.abs(S.z)>=980);
+test('補給基地的目標設施排在路旁，建物外緣不壓到通道',()=>{
+  for(const D of STAGE_DATA.filter(d=>d.battlefield==='depot')) {
+    const L=fieldLayout(D.battlefield,D.route);
+    assert.equal(L.structures.length,12);
+    for(const S of L.structures) {
+      const d=routeDistance(S.x,S.z,D.route.pts);
+      assert(d>=60&&d<=80,S.name+' '+d);
     }
   }
 });

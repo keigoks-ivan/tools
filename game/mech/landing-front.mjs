@@ -39,6 +39,7 @@ export class LandingFront extends BattleLine {
     // original approach still serves Ikaruga, the demo and the loader fallback.
     if(this.groundRoute)this.ashore=true;
     this.site.doors.reset(this.secured);
+    this.site.seals?.reset(this.secured,this.C.cp?.z??-1e9);
     this.site.fleetReleased=this.ashore;
     this.site.fleetRun=this.ashore?1:0;
     this.wallMarkers=[{name:'左側・攔截機',position:this.point(LANDING.seawall,lanes.left)},
@@ -545,6 +546,16 @@ export class LandingFront extends BattleLine {
       this.C.say('司令機・白夜出擊','近衛列隊，司令機正從塔下接近',3,'am');
     }
   }
+  // 全隊走過隔牆就關門，退路封住
+  sealBehind(p) {
+    for(const d of this.site?.seals?.gates??[]) {
+      if(d.want||p.z<d.z+26||!d.after.every(id=>this.secured.includes(id)))continue;
+      if([...this.allies,this.armor].some(u=>u&&this.canFight(u)&&u.pos.z<d.z+8)&&p.z<d.z+110)continue;
+      this.site.seals.close(d);
+      for(const u of [...this.allies,this.armor])if(u&&this.canFight(u)&&u.pos.z<d.z+8)u.pos.set(240,this.C.world.height(240,d.z+12),d.z+12);
+      this.C.note('隔牆閘門已關閉','cy');
+    }
+  }
   baseUpdate() {
     const {op}=this,live=this.foes.filter(u=>this.canFight(u));
     const [x,z]=op.point,near=this.nearby(this.C.player.pos,op.point,93);
@@ -644,6 +655,7 @@ export class LandingFront extends BattleLine {
     else if(this.phase==='yard'&&p.x>(this.groundRoute?178:91)&&Math.abs(p.z)<116&&this.shoreCleared())this.beginBoss();
     if(this.phase==='boss'&&!this.boss.shifted&&this.boss.entity.ap<this.boss.maxAP*.55)this.bossReserve();
     if(this.phase==='boss'&&this.boss.entity.dead&&this.shoreCleared())this.enterLink();
+    if(this.phase==='wings'||this.phase==='base')this.sealBehind(p);
     if(this.phase==='link'||this.phase==='overflight')this.advanceLink(p);
     else if(this.phase==='wings') {
       for(const op of this.options)if(this.nearby(p,op.point,70)){this.beginBase(op);break;}

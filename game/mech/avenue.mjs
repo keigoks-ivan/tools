@@ -2,6 +2,7 @@
 //   整備區（倉庫、貨櫃場）→ 電車街（窄街屋）→ 商辦高樓 → 林蔭公園；中間有三座跨街高架，走過去就換一種街景。
 //   樓房、路面、可破壞登記都用 env.js 市區那一套，這裡只決定「哪裡蓋什麼」與街上的東西。
 import { placeRoadSigns, stripSigns } from './road-signs.mjs';
+import { containerYard, lampRow, parkedCars, plantTrees, scatterRubble } from './street-kit.mjs';
 import * as THREE from 'three';
 
 export const AVENUE = {
@@ -56,12 +57,12 @@ export function avenuePlan() {
 }
 
 // 倉庫：波浪板外牆、斜屋頂、捲門。一樣可以打垮
-function warehouse(world, kit, bk, x0, x1, z0, z1, H, r) {
+function warehouse(world, kit, bk, x0, x1, z0, z1, H, r, plan) {
   const { addBox } = kit, roof = bk.roof, f0 = roof.p.length / 3, m = 2;
-  const tone = [[.52, .56, .58], [.58, .52, .44], [.44, .52, .50], [.62, .60, .56]][(r() * 4) | 0], c = [...tone, r() * .35, m];
+  const tone = [[.52, .56, .58], [.58, .52, .44], [.44, .52, .50], [.62, .60, .56]][(r() * 4) | 0], c = [...tone.map((v) => v * (plan?.tone || 1)), r() * .35, m];
   addBox(roof, x0, x1, 0, H, z0, z1, c, 4);
   const n = Math.max(1, Math.round((x1 - x0) / 22)), w = (x1 - x0) / n, rise = 3.2;
-  const roofC = [.40, .43, .45, .2, m], face = (p, nm, col) => roof.quad(...p, nm, p.map((q) => [q[0] / 4, q[2] / 4 + q[1] / 4]), col);
+  const roofC = [...[.40, .43, .45].map((v) => v * (plan?.tone || 1)), .2, m], face = (p, nm, col) => roof.quad(...p, nm, p.map((q) => [q[0] / 4, q[2] / 4 + q[1] / 4]), col);
   for (let i = 0; i < n; i++) {
     const a = x0 + i * w, b = a + w, mid = (a + b) / 2, l = Math.hypot(w / 2, rise);
     face([[a - .4, H, z1 + .5], [mid, H + rise, z1 + .5], [mid, H + rise, z0 - .5], [a - .4, H, z0 - .5]], [-rise / l, w / 2 / l, 0], roofC);
@@ -90,7 +91,7 @@ export function buildDepotBlock(world, kit, bk, bl, r, plan) {
   const rows = r() < .5 ? 1 : 2, d = (bl.lz1 - bl.lz0 - (rows - 1) * 14) / rows;
   for (let i = 0; i < rows; i++) {
     const z0 = bl.lz0 + i * (d + 14) + r() * 3, z1 = z0 + d - 3 - r() * 4, x0 = bl.lx0 + r() * 3, x1 = bl.lx1 - r() * 14;
-    if (!plan.clear(x0, x1, z0, z1)) warehouse(world, kit, bk, x0, x1, z0, z1, 11 + ((r() * 3) | 0) * 2.2, r);
+    if (!plan.clear(x0, x1, z0, z1)) warehouse(world, kit, bk, x0, x1, z0, z1, 11 + ((r() * 3) | 0) * 2.2, r, plan);
   }
 }
 
@@ -98,7 +99,7 @@ export function buildDepotBlock(world, kit, bk, bl, r, plan) {
 export function dressAvenue(world, kit, plan, r) {
   const { GeoBucket, addBox, architecturalMaterial, lampGeometry, carGeometry, CITY } = kit, scene = world.scene, dummy = new THREE.Object3D(), S = plan.strip;
   const deckAt = (x0, x1) => S.decks.some((x) => x0 < x + 15 && x1 > x - 15);
-  const solid = new GeoBucket(), flat = new GeoBucket(), half = S.half, out = {};
+  const solid = new GeoBucket(), flat = new GeoBucket(), half = S.half, lo = S.east ?? -half, out = {};      // lo＝街區從哪裡開始（第 8 關西半邊是海）
   const box = (x, y, z, sx, sy, sz, c, s = 4) => addBox(solid, x - sx / 2, x + sx / 2, y - sy / 2, y + sy / 2, z - sz / 2, z + sz / 2, c, s);
   const block = (x0, x1, z0, z1, top, bottom) => world.addCollider({ x0, x1, z0, z1, top, ...(bottom === undefined ? {} : { bottom }) });
   const busy = (x, z, pad = 1) => world.nearBoxes(x, z, pad + 2, []).some((b) => b.bottom === undefined && x > b.x0 - pad && x < b.x1 + pad && z > b.z0 - pad && z < b.z1 + pad);
@@ -109,7 +110,7 @@ export function dressAvenue(world, kit, plan, r) {
     for (const x of [x0, x1]) addBox(flat, x - .14, x + .14, 0, .16, z0, z1, c, 1.4);
     for (const z of [z0, z1]) addBox(flat, x0, x1, 0, .16, z - .14, z + .14, c, 1.4);
   }
-  addBox(flat, -half - 200, half + 200, -2, .35, 818.8, 820, [.54, .57, .55, 0, 1], 4);
+  addBox(flat, S.east ?? -half - 200, half + 200, -2, .35, 818.8, 820, [.54, .57, .55, 0, 1], 4);
 
   // 跨街高架：橋面底 26.5 m，機體從下面走過去
   const conc = [.60, .60, .57, 0, 1], dark = [.34, .36, .37, 0, 1], steel = [.30, .37, .40, 0, 2];
@@ -168,37 +169,21 @@ export function dressAvenue(world, kit, plan, r) {
   }
 
   // 貨櫃場
-  const boxes = [[.42, .16, .10], [.13, .24, .38], [.20, .32, .18], [.50, .49, .45], [.50, .26, .09], [.16, .33, .33]];
-  for (const bl of world.blocks) if (bl.kind === 'lot' && S.yard(bl)) for (let a = bl.lx0 + 8; a < bl.lx1 - 8; a += 14) for (let b = bl.lz0 + 5; b < bl.lz1 - 4; b += 9) {
-    if (r() < .35 || inHangar(a, b, 9) || deckAt(a - 7, a + 7)) continue;
-    const n = 1 + ((r() * 3.4) | 0);
-    for (let k = 0; k < n; k++) {
-      const c = boxes[(r() * 6) | 0], j = (r() - .5) * .5;
-      box(a + j, 1.3 + k * 2.6, b, 12.1, 2.56, 2.44, [...c, r() * .3, 2]); box(a + j, 1.3 + k * 2.6, b, 12.2, 2.2, .1, [c[0] * .5, c[1] * .5, c[2] * .5, 0, 2]);
-      for (const s of [-1, 1]) box(a + j + s * 6.08, 1.3 + k * 2.6, b, .06, 2.3, 2.2, [c[0] * .75, c[1] * .75, c[2] * .75, 0, 2]);
-    }
-    block(a - 6.2, a + 6.2, b - 1.25, b + 1.25, n * 2.6);
-  }
+  for (const bl of world.blocks) if (bl.kind === 'lot' && S.yard(bl)) containerYard(bl, r, box, block, (a, b) => inHangar(a, b, 9) || deckAt(a - 7, a + 7));
 
   const mat = architecturalMaterial(world.A); mat.color.setHex(0xffffff);
   for (const [bucket, name, cast] of [[solid, 'avenue-structures', true], [flat, 'avenue-kerbs', false]]) {
-    const m = new THREE.Mesh(bucket.geometry(), mat); m.name = name; m.castShadow = cast; m.receiveShadow = true; scene.add(m);
+    const g = bucket.geometry(); if (!g) continue;   // 沒有分隔島的地圖不會有緣石
+    const m = new THREE.Mesh(g, mat); m.name = name; m.castShadow = cast; m.receiveShadow = true; scene.add(m);
   }
 
   // 路燈
   const lamps = [], near = (t) => Math.abs(t - B * Math.round(t / B)) < CITY.walk + 2;
   const open = (x, z) => !!S.open?.(x, z);
-  for (let t = -half + 10; t < half; t += 45) for (let j = -2; j <= 2; j++) if (!near(t) && !deckAt(t - 2, t + 2)) for (const s of [-1, 1]) lamps.push([t, j * B + s * 15.2, s > 0 ? Math.PI : 0]);
-  for (let i = -half / B; i <= half / B; i++) for (const t of [-200, -160, -80, -40, 40, 80, 160, 200]) for (const s of [-1, 1]) lamps.push([i * B + s * 15.2, t, -s * Math.PI / 2]);
+  for (let t = lo + 10; t < half; t += 45) for (let j = -2; j <= 2; j++) if (!near(t) && !deckAt(t - 2, t + 2)) for (const s of [-1, 1]) lamps.push([t, j * B + s * 15.2, s > 0 ? Math.PI : 0]);
+  for (let i = Math.ceil(lo / B); i <= half / B; i++) for (const t of [-200, -160, -80, -40, 40, 80, 160, 200]) for (const s of [-1, 1]) lamps.push([i * B + s * 15.2, t, -s * Math.PI / 2]);
   const put = lamps.filter(([x, z]) => !inHangar(x, z, 4) && !(open(x, z) && S.plaza && Math.hypot(x - S.plaza.x, z - S.plaza.z) < 100));
-  const lampMesh = new THREE.InstancedMesh(lampGeometry(), new THREE.MeshStandardMaterial({ color: 0x2c2e31, roughness: .6, metalness: .6 }), put.length);
-  const bulbs = new THREE.InstancedMesh(new THREE.BoxGeometry(.45, .08, .8).translate(0, 9.68, 2.2), new THREE.MeshBasicMaterial({ color: new THREE.Color(4.5, 2.4, .9) }), put.length);
-  put.forEach(([x, z, ry], i) => {
-    dummy.position.set(x, 0, z); dummy.rotation.set(0, ry, 0); dummy.scale.setScalar(1); dummy.updateMatrix();
-    lampMesh.setMatrixAt(i, dummy.matrix); bulbs.setMatrixAt(i, dummy.matrix);
-    world.trample.push({ mesh: [lampMesh, bulbs], i, x, z, y: 0, ry, r: 1.2, kind: 'lamp', down: 0 });
-  });
-  lampMesh.castShadow = true; scene.add(lampMesh, bulbs);
+  lampRow(world, kit, put);
 
   // 日本式路標、橫式號誌與路口名牌
   out.signs = placeRoadSigns(world, stripSigns(S, { r: rngOf(771), skip: (x, z) => open(x, z) || busy(x, z, 1) || inHangar(x, z, 8) || deckAt(x - 7, x + 7) || !!S.express && Math.abs(z - S.express.z) < 18 && x > S.express.x0 + 12 }));
@@ -212,19 +197,7 @@ export function dressAvenue(world, kit, plan, r) {
     car(t, j * B + lane, lane > 0 ? 0 : Math.PI);
   }
   for (let i = -half / B; i <= half / B; i++) for (const t of [-190, -165, -80, -52, 45, 78, 160, 195]) if (r() < .4) { const lane = [-10.3, -3.5, 3.5, 10.3][(r() * 4) | 0]; car(i * B + lane, t, Math.PI / 2 + (lane > 0 ? 0 : Math.PI)); }
-  const carMat = world.carMeshes[0].material;
-  for (let variant = 0; variant < 3; variant++) {
-    const group = cars.filter((c, i) => i % 3 === variant); if (!group.length) continue;
-    const geometry = carGeometry(variant).clone();
-    geometry.setAttribute('instanceFinish', new THREE.InstancedBufferAttribute(new Float32Array(group.map((c) => c[4] ? 0 : 1)), 1));
-    const m = new THREE.InstancedMesh(geometry, carMat, group.length);
-    group.forEach(([x, z, a, c, burnt], i) => {
-      dummy.position.set(x, 0, z); dummy.rotation.set(0, a, 0); dummy.scale.setScalar(1); dummy.updateMatrix();
-      m.setMatrixAt(i, dummy.matrix); m.setColorAt(i, new THREE.Color(...c));
-      world.trample.push({ mesh: [m], i, x, z, ry: a, r: 2.6, kind: 'car', variant, burnt, down: 0 });
-    });
-    m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); scene.add(m);
-  }
+  parkedCars(world, kit, cars);
 
   // 樹：越往東越多，公園路兩側成排
   const trees = [], tree = (x, z, s, kind) => { if (!open(x, z) && !busy(x, z, 2.4) && !inHangar(x, z, 6) && !deckAt(x - 3, x + 3)) trees.push([x, z, s, kind]); };
@@ -233,30 +206,9 @@ export function dressAvenue(world, kit, plan, r) {
     if (!S.park || Math.hypot(x - S.park.x, z - S.park.z) > S.park.r) tree(x, z, .8 + r() * .55, [2, 3, 0, 2, 3][k % 5]);
   }
   for (let j = -2; j <= 2; j++) for (let t = -half + 34; t < half; t += S.tree(t) === 2 ? 60 : S.tree(t) !== 0 ? 40 : 15) if (!near(t) && S.tree(t) !== null) for (const s of [-1, 1]) tree(t, j * B + s * 16.9, S.tree(t) ? .82 + r() * .2 : .98 + r() * .3, S.tree(t));
-  const { trees: foliage, treeGeometry, treeTint } = kit;
-  out.trees = [0, 1, 2, 3].map((variant) => {
-    const set = trees.filter((t) => t[3] === variant), m = new THREE.InstancedMesh(treeGeometry(variant), foliage.material, set.length);
-    m.castShadow = m.receiveShadow = true; m.customDepthMaterial = foliage.depth; m.userData.noAO = true;
-    set.forEach(([x, z, s], i) => {
-      const ry = r() * 6.28, sy = s * (.85 + r() * .4);
-      dummy.position.set(x, -.2, z); dummy.rotation.set(0, ry, 0); dummy.scale.set(s, sy, s); dummy.updateMatrix();
-      m.setMatrixAt(i, dummy.matrix); m.setColorAt(i, treeTint(x, z).multiplyScalar(.75 + r() * .4));
-      world.trample.push({ mesh: [m], i, x, z, ry, r: 1.5, kind: 'tree', down: 0, s, y: -.2, sy });
-    });
-    m.computeBoundingSphere(); scene.add(m); return m;
-  });
+  out.trees = plantTrees(world, kit, trees, r);
 
   // 瓦礫、屋頂障礙燈
-  const rs = world.rubbleSites || [], rub = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), world.mound.material, rs.length * 3);
-  rs.forEach(([x, z, s], i) => { for (let k = 0; k < 3; k++) {
-    dummy.position.set(x + (r() - .5) * s, s * .15, z + (r() - .5) * s); dummy.rotation.set(r() * 3, r() * 3, r() * 3);
-    dummy.scale.set(s * (.6 + r() * .6), s * (.25 + r() * .3), s * (.6 + r() * .6)); dummy.updateMatrix(); rub.setMatrixAt(i * 3 + k, dummy.matrix);
-  } });
-  rub.castShadow = rub.receiveShadow = true; scene.add(rub);
-  if (world.lampSites.length) {
-    const m = out.beacon = new THREE.InstancedMesh(new THREE.SphereGeometry(.6, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(9, .6, .4) }), world.lampSites.length);
-    world.lampSites.forEach((p, i) => { dummy.position.copy(p); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); });
-    scene.add(m);
-  }
+  out.beacon = scatterRubble(world, r);
   return out;
 }

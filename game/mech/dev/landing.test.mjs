@@ -1,4 +1,6 @@
 import test from 'node:test';
+import { BATTLEFIELDS } from '../battlefields.js';
+import { BASE_OPS } from '../base-layout.mjs';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { STAGES } from '../combat.js';
@@ -39,8 +41,9 @@ test('stage seven uses advancement checkpoints and a capped static landing scene
     meshes++;
     triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;
   });
-  assert(meshes<=25);
-  assert(triangles<44000);
+  // 整座基地分段合併，鏡頭外的段不畫
+  assert(meshes<=80);
+  assert(triangles<180000);
   assert.equal(site.water.material.transparent,false);
   site.dispose();
 });
@@ -53,5 +56,18 @@ test('the following craft hold offshore until release, then move independently o
   assert(site.flotilla.position.x>hold&&site.flotilla.position.x<hold+60);
   site.setPose(1,1,9);assert.equal(site.flotilla.position.x,hold+60);
   assert.equal(site.ship.position.x,LANDING.berth);
+  site.dispose();
+});
+
+test('every base objective and enemy entry stands clear of solid scenery and inside the map',()=>{
+  const boxes=[],site=buildLandingSite({height:()=>0,addCollider:b=>boxes.push(b)},new THREE.Group());
+  const F=BATTLEFIELDS.landing.bounds,clear=([x,z],r)=>!boxes.some(b=>(b.bottom??0)<8&&b.top>2&&x>b.x0-r&&x<b.x1+r&&z>b.z0-r&&z<b.z1+r);
+  for(const op of BASE_OPS){
+    for(const p of [op.point,...op.entries,...(op.bay?[op.bay.inside]:[])]){
+      assert(p[0]>F.x0&&p[0]<F.x1&&p[1]>F.z0&&p[1]<F.z1,op.id+' '+p);
+      assert(clear(p,4.2),op.id+' '+p);
+    }
+  }
+  BASE_OPS.slice(1).forEach((op,i)=>assert(op.point[1]>=BASE_OPS[i].point[1],op.id));
   site.dispose();
 });

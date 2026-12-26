@@ -1,5 +1,9 @@
 import * as THREE from 'three';
 import { buildAutumnTrees } from './kobe-autumn.js';
+import { beside, fieldRiver, fieldRoad, guardRails, pylons, trace, verge } from './field-kit.mjs';
+import { fieldRockGeometry } from './fieldart.js';
+import { BATTLEFIELDS, inClearing } from './battlefields.js';
+import { riverAt, VALLEY } from './landforms.mjs';
 
 // Anchors belong to the encounter. A new run can reuse the same field or start inside it.
 export function buildMountainSortie(world, group, _layout, kit) {
@@ -9,7 +13,6 @@ export function buildMountainSortie(world, group, _layout, kit) {
     const [x,z]=route.pts[c.at];
     if (c.climb) {
       spillway(art,x,z+37,c.climb-10);
-      accessRoad(art,x,z+7,x,z+240);
     }
     if (c.cascade) {
       pipeBridge(art,c.targets,x,z);
@@ -17,8 +20,10 @@ export function buildMountainSortie(world, group, _layout, kit) {
       pumps.push({row,next:0,delay:0});
     }
   }
-  if(route.sortie==='gallery') gallery(art,doors);
-  if(route.sortie==='ropeway') cableway(art);
+  let flow;
+  if(route.sortie==='weirs') flow=gorge(art,route);
+  if(route.sortie==='gallery') { stronghold(art,route); gallery(art,doors); }
+  if(route.sortie==='ropeway') { woodland(art,route); cableway(art); }
   if(route.sortie==='refinery') refinery(art);
   if(route.sortie==='ropeway'||route.sortie==='weirs')autumnVerge(art,route);
   art.finish();
@@ -73,6 +78,7 @@ export function buildMountainSortie(world, group, _layout, kit) {
   return {
     update(e,dt) {
       art.clock.value+=dt;
+      if(flow)flow.value+=dt;
       const c=route.secs[e.sec],C=e.C;
       if(run!==e) {
         run=e;courier=null;
@@ -83,7 +89,7 @@ export function buildMountainSortie(world, group, _layout, kit) {
       if(pumps.length)cascade(e,dt);
       if(c.pursuit && dt>0)pursue(e,dt);
       if(route.sortie==='ropeway' && e.cur.last && e.bossE && !C.stats.intercepted && !e.bossE.shieldEscort) {
-        const a=C.spawn('ace',0,1,{x:-487,z:-382,ground:true});
+        const a=C.spawn('ace',0,1,{x:113,z:-1762,ground:true});
         a.label='灰鷂';e.bossE.shieldEscort=a;
         C.lines([['斑鳩','護航機正在保護黑犬。先擊破灰鷂！']],true);
       }
@@ -136,9 +142,14 @@ export function buildMountainSortie(world, group, _layout, kit) {
 const stone=[.52,.51,.47,0,1],steel=[.24,.29,.32,0,2],zinc=[.55,.61,.63,0,2],
       orange=[.92,.23,.045,0,2],glass=[.085,.165,.195,0,4],dark=[.10,.125,.14,0,2],gold=[.99,.62,.14,0,2];
 function works(w,g,{bucket,box,put}) {
-  const B=bucket(),lights=bucket();
-  const panel=(x,y,z,width,h,d,col=stone,b=B)=>{
+  // 靜態件沿前進軸分段合併，鏡頭外的段不畫
+  const axis=w.fieldRoute.pts[0][0]===w.fieldRoute.pts.at(-1)[0]?2:0,parts=new Map(),lights=bucket();
+  const pick=(x,z)=>{const k=Math.floor((axis?z:x)/600);if(!parts.has(k))parts.set(k,bucket());return parts.get(k);};
+  // 鋼樑、管線用素面漆（6），只有大片牆板才是波浪板（2）
+  const paint=(c,slim)=>slim&&c[4]===2?[c[0],c[1],c[2],c[3],6]:c;
+  const panel=(x,y,z,width,h,d,col=stone,b=pick(x,z))=>{
     const left=x-width/2,right=x+width/2,near=z-d/2,far=z+d/2;
+    col=paint(col,Math.min(width,h,d)<3.4);
     box(b,left,right,y,y+h,near,far,col,6);
     if(y>1)b.quad([left,y,near],[right,y,near],[right,y,far],[left,y,far],[0,-1,0],
       [[0,0],[width/6,0],[width/6,d/6],[0,d/6]],col);
@@ -153,21 +164,29 @@ function works(w,g,{bucket,box,put}) {
   const face=(a,b,c,d,col)=>{
     const v=new THREE.Vector3(...a),u=new THREE.Vector3(...b).sub(v),t=new THREE.Vector3(...d).sub(v);
     const su=u.length()/8,sv=t.length()/8;
+    const B=pick(a[0],a[2]);
     B.quad(a,b,c,d,u.cross(t).normalize().toArray(),[[0,0],[su,0],[su,sv],[0,sv]],col);
+    return B;
   };
   // Faceted pipe or taper with a consistent radial basis, using the same buffer as masonry.
   function pipe(a,b,r,col,end=r,n=8) {
+    col=paint(col,Math.abs(r)<9);
     const A=new THREE.Vector3(...a),D=new THREE.Vector3(...b),t=D.clone().sub(A).normalize();
     const u=(Math.abs(t.y)>.9?new THREE.Vector3(1,0,0):new THREE.Vector3(0,1,0)).cross(t).normalize();
     const v=t.clone().cross(u);
     const edge=(i,p,R)=>p.clone().addScaledVector(u,R*Math.cos(i*2*Math.PI/n)).addScaledVector(v,R*Math.sin(i*2*Math.PI/n)).toArray();
-    for(let i=0;i<n;i++)face(edge(i,A,r),edge(i+1,A,r),edge(i+1,D,end),edge(i,D,end),col);
+    // 十邊以上的管與槽用平滑法線，看起來才是圓的
+    const slant=(r-end)/A.distanceTo(D),N=(i)=>u.clone().multiplyScalar(Math.cos(i*2*Math.PI/n)).addScaledVector(v,Math.sin(i*2*Math.PI/n)).addScaledVector(t,slant).normalize().toArray();
+    for(let i=0;i<n;i++){
+      const B=face(edge(i,A,r),edge(i+1,A,r),edge(i+1,D,end),edge(i,D,end),col);
+      if(n>=10&&B.n)B.n.splice(-12,12,...N(i),...N(i+1),...N(i+1),...N(i));
+    }
   }
   // Same architectural maps and draw budget. The new surfaces use their existing
   // asphalt and wear channels for tire rub, pouring marks and flowing water.
   const clock={value:0},finish=w.fieldRoofMaterial.clone(),kind=w.fieldRoute.sortie;
   finish.color.setRGB(.81,.84,.85);
-  finish.customProgramCacheKey=()=> 'mountain-works-v2-'+kind;
+  finish.customProgramCacheKey=()=> 'mountain-works-v3-'+kind;
   finish.onBeforeCompile=(sh,renderer)=>{
     w.fieldRoofMaterial.onBeforeCompile(sh,renderer);
     sh.uniforms.spillTime=clock;
@@ -180,20 +199,25 @@ function works(w,g,{bucket,box,put}) {
           float marks=(1.-smoothstep(.04,.23,tread))*(1.-smoothstep(7.,9.,lane));
           diffuseColor.rgb*=(1.-.32*marks-.28*smoothstep(9.,11.,lane))*(1.+wear*.18);
         }
-        #include <roughnessmap_fragment>`)
+        if(vSurface>5.5&&vSurface<6.5){
+          float streak=texture2D(fieldWear,vec2((vAW.x+vAW.z)*.085,vAW.y*.021)).r,spot=texture2D(fieldWear,vAW.xz*.071+vAW.y*.093).r;
+          diffuseColor.rgb*=.66+.46*streak;
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.15,.072,.035),smoothstep(.60,.84,spot)*.42);
+        }
+        #include <roughnessmap_fragment>
+        if(vSurface>5.5&&vSurface<6.5)roughnessFactor=.52;`)
       .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
         // Soft sky on the sheltered side of corrugated panels, warm highlights on painted steel.
-        totalEmissiveRadiance+=diffuseColor.rgb*(vSurface>1.5&&vSurface<2.5?.26:.097);
+        totalEmissiveRadiance+=diffuseColor.rgb*(vSurface>1.5&&vSurface<2.5?.26:vSurface>5.5&&vSurface<6.5?.16:.097);
         ${kind==='weirs'?waterFinish:kind==='gallery'?vaultFinish:''}
       `)
-      .replace('metalnessFactor = vSurface > 1.5 && vSurface < 2.5 ? 0.68','metalnessFactor = vSurface > 1.5 && vSurface < 2.5 ? 0.44');
+      .replace('metalnessFactor = vSurface > 1.5 && vSurface < 2.5 ? 0.68','metalnessFactor = vSurface > 5.5 && vSurface < 6.5 ? 0.35 : vSurface > 1.5 && vSurface < 2.5 ? 0.44');
   };
   return {clock,panel,solid,pipe,face,w,g,bucket,put,finishMaterial:finish,light:(x,y,z,a,b,c,tint=[1.7,.96,.39])=>panel(x,y,z,a,b,c,tint,lights),
     finish() {
       // Keep adjacent destructible workshops and their roof trim in the same light.
       for(const m of g.children)if(m.material===w.fieldRoofMaterial)m.material=finish;
-      put(B,finish);
-      g.children.at(-1).userData.fieldMaterial=true;
+      for(const b of parts.values()){put(b,finish);g.children.at(-1).userData.fieldMaterial=true;}
       if(!lights.p.length)return;
       put(lights,new THREE.MeshBasicMaterial({vertexColors:true}),false);
       g.children.at(-1).userData.fieldMaterial=true;
@@ -338,7 +362,6 @@ function spillway({panel,solid,pipe,face,light},x,z,height) {
 
 function cableway(art) {
   const {panel,solid,pipe,light,face}=art;
-  accessRoad(art,120,180,120,-616);
   const X=165;
   const points=[[84,45],[-120,57],[-360,63],[-596,54]];
   for(const [i,[z,h]] of points.entries()){
@@ -497,61 +520,34 @@ function pipeBridge({panel,pipe,light},targets,x,z) {
   }
 }
 
+// 第 6 關的煉製廠：裝車哨站 → 油槽區 → 原油儲槽 → 精餾塔群 → 彈藥線 → 管廊 → 冷卻塔 → 運輸隊 → 倉庫 → 吊裝區 → 鐵路月台 → 總站
 function refinery(art) {
-  const {solid,pipe,panel,light,w}=art;
-  accessRoad(art,-690,-480,-11,-480);
-  accessRoad(art,0,-491,0,-11);
-  accessRoad(art,-11,0,589,0);
-  accessRoad(art,600,-11,600,437);
-  // Silos beyond the perimeter break up the long horizon; no individual meshes,
-  // physics or shadow projectors. The nearer gantries sit on concrete footings.
-  for(const [origin,depth,step] of [[-1230,-823,1],[1217,-528,-1],[550,-1272,-1],[164,1217,1]]){
-    for(let i=0;i<4;i++){
-      const x=origin+i*step*66,z=depth+(i%2)*47,y=w.height(x,z);
-      const h=y+27+i%3*6;
-      pipe([x,y-12,z],[x,h,z],23,zinc,23,10);
-      pipe([x,h,z],[x,h+5,z],23,stone,.02,10);
-      pipe([x,h-12,z],[x,h-9,z],23.4,i%2?orange:steel,23.4,10);
-      pipe([x,h-1,z],[x,h+1,z],23.8,steel,23.8,10);
-      panel(x+24,y-5,z,3.7,h-y+6,5.7,steel);
-      if(i%2===1){
-        const x1=x+54,z1=z-97;
-        pipe([x1,y-12,z1],[x1,h+50,z1],8,stone,5.6,10);
-        for(let k=0;k<6;k++)pipe([x1,h+50+k*7,z1],[x1,h+57+k*7,z1],5.7,k%2?orange:zinc,5.7,10);
-        light(x1,h+92,z1,2,2,2,[2,.32,.07]);
-        panel(x1,h+49,z1,15,2,16,steel);
-        pipe([x,h-20,z],[x1,h-20,z1],2.4,zinc,2.4,6);
-      }
-    }
+  const {solid,pipe,panel,light,face,w,g}=art,path=w.fieldPath,slab=[.34,.34,.32,0,1],rust=[.38,.22,.13,0,2],white=[.74,.75,.72,0,2],lamp=[1.7,1.0,.45];
+  fieldRoad(w,g,path,{half:10,dirt:.22});
+  // 球與圓錐都用一圈圈的管段疊出來
+  const ball=(x,y,z,R,col,n=20,from=-1.57,to=1.57)=>{for(let k=0;k<9;k++){const a=from+(to-from)*k/9,b=from+(to-from)*(k+1)/9;pipe([x,y+R*Math.sin(a),z],[x,y+R*Math.sin(b),z],Math.max(.02,R*Math.cos(a)),col,Math.max(.02,R*Math.cos(b)),n);}};
+  // 儲油槽：浮頂、防風樑、螺旋梯、防溢堤
+  const tank=(x,z,R,h,col=white,far=false)=>{
+    const y=w.height(x,z),n=far?18:36;
+    pipe([x,y-1,z],[x,y+h,z],R,col,R,n);pipe([x,y+h,z],[x,y+h+R*.12,z],R,zinc,.05,n);
+    for(const k of [.34,.68,.985])pipe([x,y+h*k,z],[x,y+h*k+.5,z],R+.5,k>.9?orange:steel,R+.5,n);
+    if(far)return;
+    for(let k=0;k<30;k++){const a=k*.075+.6,b=a+.075,u=(q,rr,t)=>[x+Math.cos(q)*rr,y+h*t,z+Math.sin(q)*rr];face(u(a,R+.2,k/30),u(a,R+2,k/30),u(b,R+2,(k+1)/30),u(b,R+.2,(k+1)/30),steel);pipe(u(a,R+2,k/30+1.1/h),u(b,R+2,(k+1)/30+1.1/h),.08,gold,.08,4);if(k%4===0)pipe(u(a,R+2,k/30),u(a,R+2,k/30+1.1/h),.07,zinc,.07,4);}
+    for(let k=0;k<n;k+=3){const a=k*2*Math.PI/n;pipe([x+Math.cos(a)*(R-.5),y+h,z+Math.sin(a)*(R-.5)],[x+Math.cos(a)*(R-.5),y+h+1.5,z+Math.sin(a)*(R-.5)],.08,zinc,.08,4);}
+    const e=R+7;for(const s of [-1,1]){panel(x,y-.5,z+s*e,2*e+1,2.1,1,slab);panel(x+s*e,y-.5,z,1,2.1,2*e+1,slab);}
+    w.addCollider({x0:x-R*.86,x1:x+R*.86,z0:z-R*.86,z1:z+R*.86,top:y+h});
+    light(x+R*.7,y+h+2,z+R*.7,.8,.5,.8,lamp);
+  };
+  for(const [x,z,R,h] of [[-1400,86,25,17],[-1335,92,21,15],[-1200,88,25,17],[-1405,-84,22,16],[-1330,-92,26,18],[-1255,-82,20,15],[-1180,-92,25,17],[-1110,-86,20,14],[-1040,-92,26,18],[-960,-88,24,17],[-1120,96,20,14]])tank(x,z,R,h,(x*7)%3?white:zinc);
+  for(let i=0;i<34;i++){const x=-1760+i*108,side=i%2?1:-1,z=(side>0?330:-270)+side*(i*37%90);if(x>-60&&x<300&&z>0)continue;tank(x,z,18+i%4*4,14+i%3*4,i%5?white:rust,true);}
+  // 液化氣球槽
+  for(const [x,z] of [[-800,-92],[-744,-92],[-688,-92],[-860,206],[-804,206]]){
+    const R=15,y=w.height(x,z)+R+7;ball(x,y,z,R,white,24);pipe([x,y-.4,z],[x,y+.4,z],R+.7,orange,R+.7,24);
+    for(let k=0;k<9;k++){const a=k*Math.PI/4.5,u=x+Math.cos(a)*(R-1),v=z+Math.sin(a)*(R-1);pipe([u,y-R-8,v],[u,y,v],.8,white,.8,10);const b=a+Math.PI/4.5;pipe([u,y-R-6,v],[x+Math.cos(b)*(R-1),y-4,z+Math.sin(b)*(R-1)],.16,steel,.16,4);}
+    pipe([x,y+R,z],[x,y+R+3,z],1.2,steel,1.2,10);w.addCollider({x0:x-12,x1:x+12,z0:z-12,z1:z+12,top:y+R});light(x,y+R+3.4,z,1,.6,1,[2,.32,.07]);
   }
-  // Shared return lines, ground-level service walk and overflow manifolds.
-  for(const [x,z] of [[315,-182],[-390,-651],[285,226]]){
-    const h=w.height(x,z)+14;
-    for(const d of [-2,2]){
-      const c=d<0?zinc:orange;
-      pipe([x,h,z+d],[x+310,h,z+d],1.1,c,1.1,6);
-      for(const a of [x,x+310])pipe([a,h+.35,z+d],[a,-3,z+d],1.14,c,1.14,6);
-    }
-    for(let k=0;k<=10;k++){
-      const a=x+k*31;
-      panel(a,-3,z,1.3,h+2.1,1.45,steel);
-      panel(a,h-1.6,z,1.6,.64,8,steel);
-      if(k%3===0)light(a,h+.9,z+2,1.4,.5,.84);
-      if(k%2) {
-        panel(a,h*.35,z,1.7,1.1,1.7,orange);
-        pipe([a,h-3,z],[a+16,1,z],.42,steel,.42,4);
-      }
-    }
-    for(let k=0;k<3;k++){
-      const a=x+58+66*k,base=w.height(a,z-36),top=base+21+k*4;
-      pipe([a,base-6,z-36],[a,top,z-36],16,stone,16,10);
-      pipe([a,top,z-36],[a,top+2.5,z-36],16,zinc,.1,10);
-      pipe([a,top-5,z-36],[a,top-3,z-36],16.2,k%2?orange:steel,16.2,10);
-      pipe([a,h,z-36],[a,h,z],.94,steel,.94,6);
-      panel(a+12,base-3,z-26,1.24,top-base+6,1.2,zinc);
-    }
-  }
-  for(const [x,z,h] of [[-198,-574,80],[-157,-574,54],[-116,-574,72],[93,-96,68],[149,-96,52],[453,-102,82],[505,-102,64],[660,170,77],[660,223,54]]) {
+  // 精餾塔群
+  for(const [x,z,h] of [[-672,196,82],[-634,196,56],[-596,200,74],[-556,196,60],[-650,38,66],[-604,34,88],[-560,38,54],[-516,36,70],[62,34,58],[104,34,72],[560,-88,80],[604,-88,62],[1010,82,70],[1050,82,54]]) {
     const ground=w.height(x,z);
     panel(x,ground-1,z,27,1.4,25,stone);
     for(const side of [-1,1]) {
@@ -587,57 +583,90 @@ function refinery(art) {
     w.addCollider({x0:x-5.5,x1:x+5.5,z0:z-5.5,z1:z+5.5,top:h+2});
     light(x,h+3,z,1.1,1,1.1);
   }
-  for(const [x,z,length] of [[-218,-548,114],[76,-125,95],[418,-135,139],[609,131,82]]){
-    const ground=w.height(x,z);
-    for(let i=0;i<3;i++)pipe([x,15+i*2,z],[x+length,15+i*2,z],.88,i===2?orange:zinc);
-    for(let j=0;j<length;j+=17) {
-      const b=x+j;
-      for(const s of [-1,1]){
-        panel(b,Math.min(ground,0)-1,z+s*2,.72,23,.8,steel);
-        panel(b,-.5,z+s*2,1.7,2.4,1.7,stone);
-      }
-      panel(b,14,z,.7,1,6,steel);
-      if(j+17<length)pipe([b,2,z+2],[b+17,14,z+2],.33,zinc,.33,4);
-    }
+  // 冷卻塔：雙曲面殼、底部斜柱、塔口的蒸氣
+  for(const [x,z] of [[78,238],[176,252]]){
+    const H=96,R=(t)=>27+15*Math.pow(1-t/.78,2)*(t<.78?1:.28)+0,y=w.height(x,z);
+    for(let k=0;k<16;k++)pipe([x,y+9+(H-9)*k/16,z],[x,y+9+(H-9)*(k+1)/16,z],R(k/16),[.60,.59,.55,0,1],R((k+1)/16),40);
+    for(let k=0;k<12;k++)pipe([x,y+8+(H-9)*(12-k-1)/12,z],[x,y+8+(H-9)*(12-k)/12,z],-R((12-k-1)/12)+1,dark,-R((12-k)/12)+1,24);
+    for(let k=0;k<36;k++){const a=k*Math.PI/18,b=a+(k%2?.17:-.17);pipe([x+Math.cos(b)*44,y-1,z+Math.sin(b)*44],[x+Math.cos(a)*R(0),y+9.4,z+Math.sin(a)*R(0)],.7,stone,.7,6);}
+    pipe([x,y+H-1.2,z],[x,y+H,z],R(1)+.8,stone,R(1)+.8,40);panel(x,y-.6,z,92,.9,92,slab);w.addCollider({x0:x-38,x1:x+38,z0:z-38,z1:z+38,top:y+H});
+    for(let k=0;k<4;k++){const a=k*Math.PI/2+.4;light(x+Math.cos(a)*(R(1)+1.2),y+H,z+Math.sin(a)*(R(1)+1.2),1,1,1,[2,.32,.07]);}
   }
-  for(const x of [265,435,559]){
-    for(const s of [-1,1]){
-      panel(x,-1,s*28,10,2,9,stone);
-      panel(x,1,s*28,7,.8,7,zinc);
-      solid(x,-1,s*28,4,34,5,steel);
-      for(const edge of [-1,1]){
-        panel(x+edge*2,1.8,s*28,.54,30,5.15,zinc);
-        pipe([x+edge*2,1.8,s*28],[x+edge*2,15,s*25],.48,steel,.48,4);
-      }
-      panel(x,9,s*28,4.2,6,5.2,orange);
-      pipe([x,22,s*28],[x,32,s*18],.65,zinc);
+  // 火炬塔
+  for(const [x,z,H] of [[-470,250,118],[860,-150,126],[1440,-120,110]]){
+    const y=w.height(x,z);for(let k=0;k<3;k++){const a=k*2.094;pipe([x+Math.cos(a)*9,y-1,z+Math.sin(a)*9],[x+Math.cos(a)*1.6,y+H,z+Math.sin(a)*1.6],.5,k?zinc:orange,.35,6);for(let q=0;q<11;q++){const u=t=>9-7.4*t,b=a+2.094,t=q/11;pipe([x+Math.cos(a)*u(t),y+H*t,z+Math.sin(a)*u(t)],[x+Math.cos(b)*u(t+.09),y+H*(t+.09),z+Math.sin(b)*u(t+.09)],.16,steel,.16,4);}}
+    pipe([x,y,z],[x,y+H+3,z],1.3,steel,1.1,12);light(x,y+H+3,z,3,9,3,[3.4,1.5,.42]);light(x+.8,y+H+11,z,1.8,6,1.8,[3.2,1.1,.25]);
+  }
+  // 沿路的高架管廊與跨路管橋
+  for(const [x0,x1,z] of [[-1690,-1470,-44],[-1000,-760,-46],[-500,40,62],[-480,60,176],[240,620,-52],[770,1000,64],[1190,1560,60]]){
+    for(let x=x0;x<=x1;x+=18){
+      for(const s of [-1,1]){panel(x,-1,z+s*5,1,22,1,steel);panel(x,-.6,z+s*5,2.4,1.4,2.4,slab);}
+      for(const h of [11,16,21]){panel(x,h-.8,z,.8,.8,11,steel);}
+      if(x+18<=x1)for(const s of [-1,1])pipe([x,(x-x0)%36?11:20,z+s*5],[x+18,(x-x0)%36?20:11,z+s*5],.2,zinc,.2,4);
+      if((x-x0)%54===0)light(x,10.4,z-4,1.6,.3,.6,lamp);
     }
-    for(let i=0;i<3;i++)pipe([x-3+i*3,34,-33],[x-3+i*3,34,33],1.2,i===1?orange:zinc);
-    panel(x,31,0,10,1,66,steel);
+    const L=x1-(x1-x0)%18;
+    for(const [h,list] of [[11.6,[-3.6,-1.4,1,3.4]],[16.7,[-3.2,-.6,2.4]],[21.6,[-2.6,1.6]]])for(const [k,d] of list.entries()){const R=[.95,.55,.8,.5][k],c=(k+h|0)%4===0?orange:k%2?white:zinc;pipe([x0,h+R,z+d],[L,h+R,z+d],R,c,R,12);for(let x=x0+27;x<L;x+=54)pipe([x-.25,h+R,z+d],[x+.25,h+R,z+d],R*1.35,steel,R*1.35,12);}
+  }
+  for(const [x,Z] of [[-1480,0],[-1090,0],[-480,120],[-240,120],[0,120],[430,0],[620,0],[880,0],[1430,120]]){
+    for(const s of [-1,1]){
+      panel(x,-1,Z+s*28,10,2,9,stone);
+      panel(x,1,Z+s*28,7,.8,7,zinc);
+      solid(x,-1,Z+s*28,4,34,5,steel);
+      for(const edge of [-1,1]){
+        panel(x+edge*2,1.8,Z+s*28,.54,30,5.15,zinc);
+        pipe([x+edge*2,1.8,Z+s*28],[x+edge*2,15,Z+s*25],.48,steel,.48,4);
+      }
+      panel(x,9,Z+s*28,4.2,6,5.2,orange);
+      pipe([x,22,Z+s*28],[x,32,Z+s*18],.65,zinc);
+    }
+    for(let i=0;i<3;i++)pipe([x-3+i*3,34,Z-33],[x-3+i*3,34,Z+33],1.2,i===1?orange:zinc);
+    panel(x,31,Z,10,1,66,steel);
     for(const edge of [-1,1]){
       for(let k=-30;k<30;k+=6) {
         const a=k%12===0;
-        pipe([x+edge*5,32+(a?0:4),k],[x+edge*5,32+(a?4:0),k+6],.31,zinc,.31,4);
+        pipe([x+edge*5,32+(a?0:4),Z+k],[x+edge*5,32+(a?4:0),Z+k+6],.31,zinc,.31,4);
       }
     }
     for(let i=-4;i<=4;i++) {
-      panel(x,36,i*7,11,.27,.3,zinc);
+      panel(x,36,Z+i*7,11,.27,.3,zinc);
       for(const s of [-1,1]) {
-        panel(x+s*5,35,i*7,.25,3,.25,zinc);
-        panel(x+s*5,38,i*7,.25,.15,7,orange);
+        panel(x+s*5,35,Z+i*7,.25,3,.25,zinc);
+        panel(x+s*5,38,Z+i*7,.25,.15,7,orange);
       }
     }
     for(const s of [-1,1]) {
-      panel(x+s*5,32,0,.26,4,64,orange);
-      light(x+s*5.4,33,0,.25,.55,34);
+      panel(x+s*5,32,Z,.26,4,64,orange);
+      light(x+s*5.4,33,Z,.25,.55,34);
     }
   }
+  // 裝車哨站：頂棚、鶴管、門房
+  for(const z of [-56,58]){
+    for(let k=0;k<4;k++){const x=-1660+k*22;for(const s of [-1,1])panel(x,0,z+s*11,1.2,12,1.2,steel);panel(x,.2,z,5,1.1,15,slab);pipe([x,1,z],[x,8.6,z],.4,orange,.4,10);pipe([x,8.6,z],[x+6,7.4,z],.3,zinc,.3,10);pipe([x+6,7.4,z],[x+6,4.6,z],.26,dark,.26,8);light(x,11.4,z,9,.24,.9,lamp);}
+    panel(-1627,12,z,92,1.4,30,white);panel(-1627,12.2,z,93,1,31,orange);
+  }
+  // 吊裝區：門型起重機
+  for(const x of [925,1005]){
+    for(const s of [-1,1])for(const d of [-7,7]){panel(x+d,-1,s*40,1.8,44,1.8,orange);pipe([x+d,30,s*40],[x-d,43,s*40],.4,steel,.4,6);}
+    for(const d of [-5,5])panel(x+d,43,0,2,4.4,104,orange);for(let k=-48;k<=48;k+=8)pipe([x-5,47.4,k],[x+5,47.4,k+4],.3,zinc,.3,4);
+    panel(x,41,12,9,4,7,dark);pipe([x,41,12],[x,24,12],.16,dark,.16,4);panel(x,20.6,12,5,3.4,3,gold);panel(x,37,-34,5,5,6,glass);light(x,42.6,-10,1.4,.4,30,lamp);
+  }
+  // 鐵路側線：道碴、鋼軌、枕木與油罐車
+  for(const z of [28,41]){
+    panel(1270,-.35,z,540,.6,8,[.27,.25,.23,0,1]);for(const s of [-1,1])panel(1270,.4,z+s*1.3,540,.32,.2,zinc);for(let x=1002;x<1540;x+=2.4)panel(x,.22,z,.8,.16,4.6,[.20,.16,.12,0,1]);
+    for(let k=0;k<13;k++){const x=1050+k*36+(z>30?9:0);if(k%6===5||(x>1070&&x<1165))continue;const c=k%3?dark:rust;panel(x,1.4,z,30,.9,4.4,steel);pipe([x-14.4,4.9,z],[x+14.4,4.9,z],2.9,c,2.9,20);for(const s of [-1,1]){pipe([x+s*14.4,4.9,z],[x+s*15.5,4.9,z],2.9,c,.6,20);for(const q of [9,12.4])for(const d of [-1.3,1.3])pipe([x+s*q,1.1,z+d-.3],[x+s*q,1.1,z+d+.3],.95,dark,.95,14);}pipe([x,7.4,z],[x,8.8,z],1.2,steel,1.2,12);panel(x,8.3,z,7,.2,2.6,zinc);}
+    // 路線在 x≈1115 平交道穿過側線，兩旁的列車各自擋路
+    w.addCollider({x0:1034,x1:1068,z0:z-3.2,z1:z+3.2,top:8});w.addCollider({x0:1168,x1:1500,z0:z-3.2,z1:z+3.2,top:8});
+    panel(1115,.24,z,54,.22,7,slab);
+  }
+  // 遠處的油槽與煙囪，拉出天際線
+  for(const [x,z,H] of [[-1300,-430,110],[-380,-470,140],[330,-420,96],[1120,-460,128],[-900,520,120],[520,560,104],[1500,520,136]]){const y=w.height(x,z);pipe([x,y-4,z],[x,y+H,z],7,stone,4.6,20);for(let k=0;k<5;k++)pipe([x,y+H-30+k*6,z],[x,y+H-24+k*6,z],5.6-k*.2,k%2?white:orange,5.5-k*.2,20);light(x,y+H,z,3,1,3,[2,.32,.07]);}
+  // 路邊：護欄、消防栓、警示牌
+  const rails=[];path.forEach((p,i)=>{if(i%16<7)for(const s of [-1,1]){const [x,z]=beside(p,s*13);if(!w.nearBoxes(x,z,3,[]).some(b=>x>b.x0-3&&x<b.x1+3&&z>b.z0-3&&z<b.z1+3))rails.push([x,z,Math.atan2(p[2],p[3])]);}});guardRails(w,g,rails);
 }
 
 function gallery(art,doors) {
   const {panel,solid,pipe,face,w,g,bucket,light,put,finishMaterial}=art;
-  accessRoad(art,68,-240,320,-240);
-  accessRoad(art,-480,-240,-310,-240);
   const z=-240;
   solid(-120,46,z,360,9,98,steel);
   for(const s of [-1,1]){
@@ -768,48 +797,15 @@ function gallery(art,doors) {
   }
 }
 
-// Clean joints, drained shoulders and intermittent markings on the flat access lanes.
-function accessRoad({panel,light,w,face},x0,z0,x1,z1) {
-  const length=Math.hypot(x1-x0,z1-z0),dx=(x1-x0)/length,dz=(z1-z0)/length;
-  const place=(t,d,y,a,b,h,color)=>panel(x0+t*dx+d*dz,y,z0+t*dz-d*dx,dx?a:b,h,dx?b:a,color);
-  place(length/2,0,-.36,length,22,.51,[.255,.27,.265,0,dx?10:9]);
-  for(const s of [-1,1]){
-    place(length/2,9.7*s,.157,length,.28,.027,[1.2,1.14,.92,0,1]);
-    place(length/2,11.3*s,.02,length,.6,.35,stone);
-  }
-  if(w.fieldRoute.sortie!=='refinery'){
-    for(let t=20;t<length-8;t+=40)for(const side of [-1,1]){
-      place(t,11.52*side,1.21,34,.27,.38,zinc);
-      place(t,11.52*side,.88,34,.24,.18,steel);
-      for(let i=-16;i<=16;i+=8){
-        place(t+i,11.6*side,.08,.3,.45,1.58,steel);
-        if(i%16===0)light(x0+(t+i)*dx+11.5*side*dz,1.59,z0+(t+i)*dz-11.5*side*dx,.4,.24,.48);
-      }
-    }
-  }
-  for(let t=35;t<length-18;t+=78) {
-    const side=t%4===1?1:-1,u=x0+dx*t+13.1*side*dz,v=z0+dz*t-13.1*side*dx;
-    place(t,13.1*side,0,.9,1,1.9,stone);
-    place(t,13.1*side,1.9,.33,.33,12,zinc);
-    place(t,11.7*side,13.74,.34,3.25,.24,steel);
-    place(t,10.1*side,13.32,1.2,1.9,.56,dark);
-    light(u-3*side*dz,13.21,v+3*side*dx,dx?1.1:1.55,.16,dx?1.55:1.1,[1.38,1.26,.89]);
-  }
-  const point=(t,d)=>[x0+t*dx+d*dz,.18,z0+t*dz-d*dx];
-  for(let t=6;t<length-4;t+=14){
-    face(point(t-3,-.17),point(t+3,-.17),point(t+3,.17),point(t-3,.17),[1.48,.82,.11,0,1]);
-    face(point(t-5,-10.5),point(t-4.92,-10.5),point(t-4.92,10.5),point(t-5,10.5),dark);
-  }
-}
-
 function autumnVerge({w,g},route) {
-  const trees=[];
+  const trees=[],F=BATTLEFIELDS[w.battlefield];
   for(let i=1;i<route.pts.length;i++){
     const [x,z]=route.pts[i-1],[u,v]=route.pts[i];
     for(let j=0;j<8;j++){
       const t=.13+.09*j;
       const r=(j%2?-1:1)*(18+7*Math.sin(j*6+i*3.18));
       const a=x+(u-x)*t+(x===u?r:0),b=z+(v-z)*t+(v===z?r:0);
+      if(inClearing(F,a,b,5)||w.fieldPath?.some(p=>Math.hypot(p[0]-a,p[1]-b)<16))continue;
       if(route.sortie==='ropeway' && a>129 && a<176 && (Math.abs(b-84)<30||Math.abs(b+596)<30))continue;
       if(route.secs.some(c=>{
         if(!c.climb)return false;
@@ -824,10 +820,220 @@ function autumnVerge({w,g},route) {
     // Small irregular groves at the clearing edges, outside the service platforms.
     for(let i=0;i<38;i++){
       const a=84+Math.sin(i*2.31)*10,b=164-i*19.9+7*Math.cos(i*7.38);
+      if(inClearing(F,a,b,5))continue;
       if(w.nearBoxes(a,b,4,[]).some(p=>a>p.x0-3&&a<p.x1+3&&b>p.z0-3&&b<p.z1+3))continue;
       trees.push([a,b,1.48+.62*Math.sin(i*1.43)]);
     }
   }
   const autumn=buildAutumnTrees(g,trees,(a,b)=>w.height(a,b));
   for(const m of autumn.meshes)m.userData.fieldGeometry=true;
+}
+
+// 第 4 關的溪谷：一條山路貫穿全圖，溪流在另一側；兩道堰的下游是放水道與檢修門，
+// 堰與堰之間是引水渠、砲兵陣地、採石場、彈藥庫與稜線指揮所。
+function gorge(art,route) {
+  const {w,g,panel,solid,pipe,face,light}=art, path=trace(route.pts,6);
+  // 山路在堰體前後斷開，車輛走兩岸的隧道；機體要飛過去
+  const runs=[[]];
+  for(const p of path){
+    if(VALLEY.dams.some(([,z])=>Math.abs(p[1]-z)<9)){if(runs.at(-1).length)runs.push([]);}
+    else runs.at(-1).push(p);
+  }
+  for(const run of runs)if(run.length>2)fieldRoad(w,g,run,{dirt:.45});
+  // 露天的河段，過路處進涵洞
+  const water=[[]];
+  for(let z=1900;z>-1900;z-=8){
+    const a=riverAt(route,z),b=riverAt(route,z-8),l=Math.hypot(b.x-a.x,8);
+    if(a.on>.35&&w.height(a.x,z)<-1.5)water.at(-1).push([a.x,z,(b.x-a.x)/l,-8/l,1900-z]);
+    else if(water.at(-1).length)water.push([]);
+  }
+  const flow=fieldRiver(w,g,water.filter(r=>r.length>2),-1.85,13);
+  // 臨溪一側的護欄；河道進出涵洞的端牆
+  const rails=[];
+  for(let i=0;i<path.length;i++){
+    const p=path[i],q=riverAt(route,p[1]),side=q.x>p[0]?-1:1;
+    if(q.on>.4&&Math.abs(q.x-p[0])<62&&i%9){const [x,z]=beside(p,side*11.6);rails.push([x,z,Math.atan2(p[2],p[3])]);}
+  }
+  guardRails(w,g,rails);
+  for(const r of water)for(const [k,p] of [[1,r[0]],[-1,r.at(-1)]])if(r.length>2){
+    const [x,z]=p;
+    panel(x,-4,z+k*4,34,6.2,2.4,stone);panel(x,2.2,z+k*4,36,.6,3.2,zinc);
+    for(const s of [-1,1])panel(x+s*6.5,-4,z+k*2.6,9,4.2,.5,dark);
+  }
+  // 堰底的檢修大門與兩側的引水鋼管
+  for(const [x,z] of VALLEY.dams){
+    for(const s of [-1,1]){
+      const f=z+s*7;
+      panel(x,0,f,19,13,1.2,steel);panel(x,13,f,23,1.7,2.6,stone);
+      for(const k of [-1,1])panel(x+k*10.6,0,f,2.2,13,2.4,stone);
+      for(let j=1;j<12;j+=1.6)panel(x,j,f+s*.75,18.4,.22,.3,zinc);
+      panel(x,.2,f+s*.8,18.6,1,.2,orange);
+      light(x,14.9,f+s*1.6,7,.3,.6);
+    }
+    for(const u of [-88,-81]){
+      const X=x+u;
+      pipe([X,0,z+128],[X,26,z+14],2.5,zinc,2.5,14);
+      for(let j=0;j<6;j++){const t=j/5,Y=26*(1-t),Z=z+14+114*t;panel(X,w.height(X,Z)-1,Z,6.4,Math.max(1.4,Y+1.2-w.height(X,Z)),1.5,stone);pipe([X,Y,Z-.6],[X,Y,Z+.6],2.95,steel,2.95,14);}
+    }
+  }
+  // 高壓線：沿西側岩壁一路往北
+  const line=[];
+  for(let z=1700;z>=-1700;z-=262)if(VALLEY.dams.every(([,d])=>Math.abs(z-d)>70))line.push([VALLEY.mid-104,z,46]);
+  pylons(art,line,14);
+  const y=(x,z)=>w.height(x,z);
+  // 引水渠：混凝土槽架在排柱上，從第一堰的東端一路接到第二堰
+  for(let z=900;z>-60;z-=20){
+    const x=VALLEY.mid+96,h=13;
+    panel(x,h,z-10,8,.9,20,stone);for(const s of [-1,1])panel(x+s*3.6,h+.9,z-10,.8,2.6,20,stone);
+    if(z%60===0){for(const s of [-1,1])panel(x+s*2.7,y(x,z)-1,z,1.4,h+1-y(x,z),1.8,stone);panel(x,h-1.4,z,9,1.4,2.6,stone);}
+    panel(x,h+2.5,z-10,6.4,.06,20,[.06,.15,.16,0,11]);
+  }
+  // 自走砲陣地：沙包半圓、砲座、彈藥箱、偽裝網架
+  for(const [x,z,a] of [[-58,-560,.5],[-66,-640,.2],[66,-588,-.35],[62,-668,-.1],[174,560,-.5],[188,470,-.2]])gunPit(art,x,z,a);
+  // 採石場：碎石機、輸送帶與料堆
+  const base=[VALLEY.mid+66,-828];
+  solid(base[0],0,base[1],15,11,13,steel);panel(base[0],11,base[1],19,3,17,zinc);panel(base[0],14,base[1],11,5,10,orange);
+  for(const [u,v,h] of [[-34,-46,15],[-8,-62,19],[30,-54,16]]){
+    const X=base[0]+u*.45,Z=base[1]+v;
+    pipe([base[0],13,base[1]+u*.1],[X,h,Z],.9,steel,.9,4);panel(X,0,Z,.8,h,.8,zinc);
+    for(let j=0;j<9;j++){const q=1-j/9;pipe([X,j*h/9-.3,Z],[X,(j+1)*h/9-.3,Z],13*q+.4,[.36,.34,.30,0,1],13*(q-1/9)+.4,12);}
+  }
+  pebble??={geo:fieldRockGeometry(1,3)};
+  verge(w,g,path,{stones:{geo:pebble.geo,mat:w.fieldRock.mat}});
+  return flow;
+}
+let pebble;
+function gunPit({w,panel,pipe,solid,light},x,z,a) {
+  const y=w.height(x,z),c=Math.cos(a),s=Math.sin(a),at=(u,v)=>[x+u*c+v*s,z-u*s+v*c],sand=[.44,.39,.28,0,1],olive=[.15,.15,.095,0,2],wood=[.33,.27,.17,0,1];
+  for(let j=0;j<4;j++)for(let i=0;i<20;i++){
+    const t=(i+(j%2)*.5)/19.5*Math.PI*1.25-Math.PI*.125,R=10.5-j*.12,k=.098,p=at(R*Math.cos(t-k),R*Math.sin(t-k)),q=at(R*Math.cos(t+k),R*Math.sin(t+k)),h=w.height((p[0]+q[0])/2,(p[1]+q[1])/2)+.32+j*.66+.08*Math.sin(i*5.1+j);
+    pipe([p[0],h,p[1]],[q[0],h,q[1]],.52,j%2?sand:[.40,.36,.26,0,1],.52,8);
+  }
+  const m=at(0,1.5),muzzle=at(0,14.5),breech=at(0,-2.4),sleeve=at(0,6);
+  pipe([breech[0],y+2.1,breech[1]],[sleeve[0],y+4.9,sleeve[1]],.52,olive,.44,12);pipe([sleeve[0],y+4.9,sleeve[1]],[muzzle[0],y+8.1,muzzle[1]],.26,olive,.24,12);
+  const brake=at(0,14.9);pipe([muzzle[0],y+8.1,muzzle[1]],[brake[0],y+8.45,brake[1]],.42,dark,.42,10);
+  for(const k of [-1,1]){
+    const wh=at(k*2.1,1.2),wo=at(k*2.75,1.2),tail=at(k*3.4,-8);
+    pipe([wh[0],y+1.05,wh[1]],[wo[0],y+1.05,wo[1]],1.05,dark,1.05,16);pipe([m[0],y+1.5,m[1]],[tail[0],y+.35,tail[1]],.3,olive,.24,8);
+    const sh=at(k*1.5,3);panel(sh[0],y+1.3,sh[1],2.1,2.3,.3,olive);
+  }
+  for(let i=0;i<6;i++){const [u,v]=at(-6.5+(i%3)*1.7,-6+Math.floor(i/3)*1.3);panel(u,y,v,1.5,.7+(i%2)*.7,1.1,i%2?olive:wood);}
+  for(const [u,v] of [[-9,-7],[9,-7],[-9,5],[9,5]]){const p=at(u,v);pipe([p[0],y,p[1]],[p[0],y+7.5,p[1]],.14,steel,.14,6);}
+}
+
+// 第 5 關的山腰林道：西側是上坡與格框護坡，東側臨谷有護欄。
+// 山麓車站 → 秋林 → 展望台 → 林間廣場的山莊 → 纜車沿線 → 稜線神社 → 觀景台 → 第三裝甲連的營地。
+function woodland(art,route) {
+  const {w,g,panel,solid,pipe,face,light}=art, path=w.fieldPath, y=(x,z)=>w.height(x,z);
+  const wood=[.30,.20,.12,0,1],plaster=[.62,.58,.49,0,1],tile=[.13,.14,.15,0,2],red=[.62,.10,.05,0,2],canvas=[.21,.22,.14,0,1];
+  fieldRoad(w,g,path,{half:8.5,dirt:.62});
+  const rails=[];
+  path.forEach((p,i)=>{if(i%11>2&&(p[1]>150||p[1]<-650)){const [x,z]=beside(p,11.4);const [u,v]=beside(p,-11.4),q=x>u?[x,z]:[u,v];rails.push([...q,Math.atan2(p[2],p[3])]);}});
+  guardRails(w,g,rails);
+  // 上坡側的混凝土格框護坡：順著地形走的縱橫樑
+  for(const [a,b] of [[1330,1250],[1060,960],[430,330],[-800,-900],[-1290,-1370]])for(const p of path){
+    if(p[1]>a||p[1]<b||Math.round(p[4]/6)%2)continue;
+    const up=(d)=>{const q=beside(p,11.4),o=beside(p,-11.4),s=q[0]<o[0]?1:-1,[x,z]=beside(p,s*d);return [x,y(x,z)+.35,z];};
+    for(let d=40;d<76;d+=6)pipe(up(d),up(d+6),.62,stone,.62,4);
+    const q=path[path.indexOf(p)+2];if(!q)continue;
+    const next=(d)=>{const c=beside(q,11.4),o=beside(q,-11.4),s=c[0]<o[0]?1:-1,[x,z]=beside(q,s*d);return [x,y(x,z)+.35,z];};
+    for(let d=40;d<=76;d+=12)pipe(up(d),next(d),.62,stone,.62,4);
+  }
+  // 切妻屋頂的木造屋。朝向沿著道路
+  const house=(x,z,wd,dp,h,wall=plaster,roof=tile)=>{
+    const b=Math.min(y(x-wd/2,z),y(x+wd/2,z),y(x,z-dp/2),y(x,z+dp/2)),t=b+h,e=2.2,R=wd*.42;
+    solid(x,b-1,z,wd,h+1,dp,wall);panel(x,b-.6,z,wd+1.2,1.5,dp+1.2,stone);
+    for(let k=-dp/2+2;k<dp/2;k+=4)for(const s of [-1,1]){panel(x+s*(wd/2+.08),b+1.8,z+k+1,.2,2.1,2.4,glass);panel(x+s*(wd/2+.12),b,z+k-1,.35,h,.35,wood);}
+    for(const s of [-1,1]){
+      const q=[[x+s*(wd/2+e),t-.6,z+dp/2+e],[x+s*(wd/2+e),t-.6,z-dp/2-e],[x,t+R,z-dp/2-e],[x,t+R,z+dp/2+e]];if(s<0)q.reverse();face(...q,roof);
+      const u=q.map(v=>[v[0],v[1]-.35,v[2]]).reverse();face(...u,wood);
+      const f=z+s*dp/2,tri=[[x-wd/2,t,f],[x+wd/2,t,f],[x,t+R-.5,f]];if(s<0)tri.reverse();face(...tri,tri[2],wall);
+      for(let k=-wd/2+2.4;k<wd/2-1;k+=4.2){panel(x+k+.9,b+1.6,f+s*.1,2.5,2.4,.2,glass);light(x+k+.9,b+1.9,f+s*.16,1.6,1.3,.12,[.95,.66,.30]);}
+    }
+    panel(x,t+R-.25,z,1,.6,dp+2*e+.4,roof);
+  };
+  // 山麓車站與停車場
+  panel(62,-.4,1560,52,.65,86,stone);house(74,1560,22,46,9,plaster,red);house(-58,1450,16,24,7,wood);
+  for(let k=-36;k<=36;k+=6)panel(49,.27,1560+k,9,.03,.2,[1.4,1.35,1.21,0,1]);
+  // 展望台：懸挑出谷側的木平台與望遠鏡
+  const deck=(x,z,n=1)=>{
+    const h=1.6;panel(x,h,z,34,.6,30,wood);
+    for(const u of [-15,-5,5,15])for(const v of [-13,0,13])panel(x+u,y(x+u,z+v)-1,z+v,.9,h+1-y(x+u,z+v),.9,stone);
+    for(const [a,b,c,d] of [[-17,-15,17,-15],[17,-15,17,15],[17,15,-17,15]])for(const q of [1.1,2.1])pipe([x+a,h+.6+q,z+b],[x+c,h+.6+q,z+d],.14,steel,.14,6);
+    for(let k=-17;k<=17;k+=4.25)for(const v of [-15,15])panel(x+k,h+.6,z+v,.22,2.2,.22,steel);
+    for(let k=0;k<3*n;k++){pipe([x+12,h+.6,z-8+k*8],[x+12,h+2.4,z-8+k*8],.2,steel,.2,8);pipe([x+11,h+2.6,z-8+k*8],[x+13.2,h+2.9,z-8+k*8],.34,orange,.3,10);}
+  };
+  deck(178,884);deck(66,-1190,2);house(62,858,18,28,7,wood,red);
+  // 林間廣場的山莊群
+  house(186,640,18,34,10,wood);house(184,590,16,22,8,plaster);house(302,560,16,26,8,wood,red);
+  // 稜線神社：鳥居、石燈籠、石階與拜殿
+  const torii=(x,z,s)=>{const b=y(x,z);for(const k of [-1,1]){pipe([x,b-.5,z+k*4.6*s],[x,b+9*s,z+k*4.2*s],.55*s,red,.48*s,16);pipe([x,b-.5,z+k*4.6*s],[x,b+1.1*s,z+k*4.58*s],.68*s,dark,.66*s,16);}
+    for(const [h,L,R,c] of [[9.2,6.6,.6,red],[9.95,7.1,.44,dark]])for(const k of [-1,1])pipe([x,b+h*s,z],[x,b+(h+.5)*s,z+k*L*s],R*s,c,R*s,10);
+    panel(x,b+6.6*s,z,.6*s,.8*s,10.4*s,red);panel(x,b+7.4*s,z,.4*s,1.6*s,.9*s,red);};
+  torii(-34,-1010,1.35);torii(-52,-1010,1.0);house(-86,-1010,20,18,8,wood,tile);
+  for(const k of [-1,1])for(const u of [-26,-44,-60]){const h=y(u,-1010+k*9);panel(u,h,-1010+k*9,1.6,.7,1.6,stone);panel(u,h+.7,-1010+k*9,.8,2.1,.8,stone);panel(u,h+2.8,-1010+k*9,1.7,1.1,1.7,stone);light(u,h+3,-1010+k*9,1.2,.7,1.8,[1.3,.8,.35]);panel(u,h+3.9,-1010+k*9,2.4,.5,2.4,stone);}
+  // 第三裝甲連營地：帆布帳、油桶、照明桿、天線
+  const tent=(x,z,L)=>{
+    const b=y(x,z);for(const s of [-1,1]){const q=[[x+s*5.4,b,z+L/2],[x+s*5.4,b,z-L/2],[x,b+5.4,z-L/2],[x,b+5.4,z+L/2]];if(s<0)q.reverse();face(...q,canvas);
+      const f=z+s*L/2,t=[[x-5.4,b,f],[x+5.4,b,f],[x,b+5.4,f]];if(s<0)t.reverse();face(...t,t[2],canvas);panel(x,b,f+s*.06,2.4,3.1,.1,dark);
+      for(let k=-L/2;k<=L/2;k+=L/3)pipe([x+s*5.4,b+.6,z+k],[x+s*8.4,b,z+k],.05,zinc,.05,3);}
+    w.addCollider({x0:x-4.5,x1:x+4.5,z0:z-L/2,z1:z+L/2,top:b+5});
+  };
+  for(const [x,z,L] of [[-52,-1420,18],[-68,-1420,18],[-52,-1462,18],[60,-1452,22],[-70,-1650,18],[-54,-1690,18],[64,-1640,20],[66,-1700,20]])tent(x,z,L);
+  for(const [x,z] of [[-38,-1440],[46,-1430],[-42,-1670],[48,-1668]]){
+    const b=y(x,z);pipe([x,b,z],[x,b+13,z],.24,zinc,.18,8);panel(x,b+12.6,z,3.4,.4,.5,steel);light(x,b+12.2,z,3,.36,.6);
+    for(let k=0;k<7;k++){const a=k*.9,u=x+3+Math.cos(a)*1.9,v=z+Math.sin(a)*1.9;pipe([u,b,v],[u,b+1.8,v],.6,k%3?canvas:steel,.6,12);}
+  }
+  pylons(art,[[-92,1690,40],[-96,1420,40],[-62,1130,40],[-60,860,40]],11);
+  pebble??={geo:fieldRockGeometry(1,3)};
+  verge(w,g,path,{per:300,tint:[0x86714f,0x97845a,0x6d6d4c,0x7d6048],stones:{geo:pebble.geo,mat:w.fieldRock.mat},seed:5});
+}
+
+// 第 9 關雪線上的要塞：山口道路、三道圍牆與閘門、龍牙樁、碉堡、雷達罩，穿過山腹坑道後是營區與閱兵場
+function stronghold(art,route) {
+  const {w,g,panel,solid,pipe,face,light}=art,path=w.fieldPath,y=(x,z)=>w.height(x,z),snow=[.92,.96,1.04,0,1],wall=[.33,.35,.36,0,1],lamp=[1.5,1.2,.75],redL=[2,.25,.06];
+  const runs=[[]];for(const p of path){if(p[0]<64&&p[0]>-304){if(runs.at(-1).length)runs.push([]);}else runs.at(-1).push(p);}
+  for(const q of runs)if(q.length>2)fieldRoad(w,g,q,{half:9.5,dirt:.3,snow:.9});
+  // 圍牆：每 12 公尺一段順著地形爬上山壁，頂上積雪與鐵絲網；路口留 44 公尺寬的閘門
+  const line=(x,z0)=>{
+    for(const s of [-1,1]){
+      for(let d=28;d<196;d+=12){const z=z0+s*d,b=Math.min(y(x,z-6),y(x,z+6)),t=Math.max(y(x,z-6),y(x,z+6))+10.5;if(b>95)break;solid(x,b-2,z,3.2,t-b+2,12.05,wall);panel(x,t,z,3.8,.5,12.05,snow);panel(x+1.9,t-3,z,.3,.5,12,steel);for(const u of [-1,1])pipe([x+u*.9,t+.5,z-6],[x+u*1.6,t+2.6,z-6],.09,zinc,.09,4);for(let k=0;k<3;k++)pipe([x+1.1+k*.25,t+1.1+k*.6,z-6],[x+1.1+k*.25,t+1.1+k*.6,z+6],.05,zinc,.05,3);if(d%36===4)light(x+2.2,t-1.4,z,.5,.5,2.4,lamp);}
+      // 閘樓
+      const z=z0+s*25;solid(x,-1,z,13,25,11,wall);panel(x,24,z,16,1.2,14,steel);panel(x,25.2,z,13,4.6,11,glass);for(const u of [-6.4,0,6.4])for(const v of [-5.4,5.4])panel(x+u,25.2,z+v,.5,4.6,.5,steel);panel(x,29.8,z,16.5,1.1,14.5,steel);panel(x,30.9,z,16.7,.6,14.7,snow);
+      for(let k=3;k<22;k+=4.5)panel(x+6.7,k,z,.3,1.1,5,k%2?orange:dark);light(x+6.9,21,z,.4,1.2,7,lamp);pipe([x,31.5,z],[x,41,z],.2,steel,.1,6);light(x,41,z,.7,.7,.7,redL);
+      panel(x,15,z0+s*17.6,3,.9,6,steel);panel(x-3.4,0,z0+s*17.4,1.4,14,5.6,orange);
+    }
+    panel(x,31.5,z0,4,2.6,42,steel);panel(x,34.1,z0,4.4,.5,42.4,snow);for(let k=-18;k<=18;k+=6)pipe([x-1.6,31.5,z0+k],[x+1.6,34,z0+k+3],.24,orange,.24,4);light(x+2.2,32,z0,.3,.8,30,lamp);
+  };
+  line(1440,0);line(1110,-60);line(610,-180);line(-940,-200);
+  // 龍牙樁三排交錯，中央留出車道
+  for(const [x,z0] of [[1490,0],[1160,-40],[840,-120],[650,-164],[-880,-216]])for(let r=0;r<3;r++)for(let k=-13;k<=13;k++){
+    const z=z0+(k+(r%2)*.5)*6.4;if(Math.abs(z-z0)<15||Math.abs(z-z0)>82)continue;const X=x+r*6,b=y(X,z);if(b>12)continue;
+    pipe([X,b-.6,z],[X,b+2.9,z],2.3,wall,.75,4);pipe([X,b+2.9,z],[X,b+3.1,z],.8,snow,.6,4);
+  }
+  // 碉堡：斜面混凝土、射口、積雪的頂
+  const bunker=(x,z,face_)=>{const b=Math.min(y(x-9,z),y(x+9,z),y(x,z-7),y(x,z+7));solid(x,b-2,z,18,9,14,wall);panel(x,b+7,z,20,1.3,16,stone);panel(x,b+8.3,z,20.2,.6,16.2,snow);panel(x+face_*9.05,b+3.6,z,.4,1.5,10,dark);for(const s of [-1,1])pipe([x+face_*9,b+4.3,z+s*2.6],[x+face_*13,b+4.5,z+s*2.6],.22,steel,.18,10);
+    for(const s of [-1,1]){const q=[[x+face_*9,b-2,z+s*7],[x+face_*13,b-2,z+s*9],[x+face_*9,b+6.5,z+s*7]];panel(x+face_*11,b-1,z+s*7.6,4,4.5,1.4,wall);}light(x+face_*9.2,b+6.2,z,.3,.4,3,lamp);};
+  for(const [x,z] of [[1380,58],[1390,-62],[1040,-14],[1050,-172],[770,-52],[760,-190],[540,-164],[545,-300],[-900,-140],[-890,-300]])bunker(x,z,1);
+  // 雷達罩與天線塔：蓋在岩壁平台上
+  for(const [x,z,R] of [[880,-268,15],[700,24,17],[430,-90,13],[-560,-86,15],[-1010,-10,16],[1300,-150,14]]){
+    const b=Math.max(y(x-12,z),y(x+12,z),y(x,z-12),y(x,z+12)),lo=Math.min(y(x-12,z),y(x+12,z),y(x,z-12),y(x,z+12));panel(x,lo-3,z,30,b-lo+4,30,wall);panel(x,b+1,z,30.4,.5,30.4,snow);panel(x,b+1.4,z,18,8,18,stone);
+    for(let k=0;k<9;k++){const a=-.6+2.17*k/9,c=-.6+2.17*(k+1)/9;pipe([x,b+9+R*.56+R*Math.sin(a),z],[x,b+9+R*.56+R*Math.sin(c),z],R*Math.cos(a),k>5?snow:[.72,.75,.76,0,1],Math.max(.02,R*Math.cos(c)),22);}
+    light(x,b+9+R*1.58,z,.9,.9,.9,redL);
+  }
+  // 探照燈塔
+  for(const [x,z] of [[1580,36],[1290,-40],[1180,34],[930,-62],[830,-176],[660,-70],[430,-196],[-420,-196],[-600,-286],[-860,-184],[-1080,-196],[-1240,-64]]){
+    const b=y(x,z);for(const [u,v] of [[-1,-1],[1,-1],[1,1],[-1,1]])pipe([x+u*2.2,b-1,z+v*2.2],[x+u*1.1,b+21,z+v*1.1],.24,steel,.2,4);for(let k=0;k<5;k++)for(const s of [-1,1])pipe([x-2+k*.2,b+k*4.2,z+s*(2-k*.2)],[x+1.9-k*.2,b+k*4.2+4,z+s*(1.9-k*.2)],.12,zinc,.12,4);
+    panel(x,b+21,z,4.4,.4,4.4,steel);for(const s of [-1,1]){panel(x+1.6,b+21.6,z+s*1.2,1.1,1.9,1.9,dark);light(x+2.2,b+21.8,z+s*1.2,.2,1.5,1.5,[2.2,2.05,1.7]);}
+  }
+  // 坑道西口外的營房：拱形屋頂的兵舍與車庫
+  const hut=(x,z,L)=>{const b=Math.min(y(x-L/2,z),y(x+L/2,z),y(x,z-9),y(x,z+9)),R=9;for(let k=0;k<10;k++){const a=k*Math.PI/10,c=(k+1)*Math.PI/10,p=(q,u)=>[x+u,b+R*Math.sin(q)*.86,z+R*Math.cos(q)];face(p(a,-L/2),p(c,-L/2),p(c,L/2),p(a,L/2),k>2&&k<7?snow:[.27,.31,.30,0,2]);for(const s of [-1,1]){const t=[[x+s*L/2,b,z],p(a,s*L/2),p(c,s*L/2)];if(s<0)t.reverse();face(...t,t[2],wall);}}
+    panel(x+L/2+.1,b,z,.4,5,6,dark);light(x+L/2+.4,b+5.6,z,.3,.4,5,lamp);for(let k=-L/2+4;k<L/2;k+=7)for(const s of [-1,1])light(x+k,b+3.2,z+s*(R-.5),2.2,1.2,.5,[1.2,.78,.34]);w.addCollider({x0:x-L/2,x1:x+L/2,z0:z-8,z1:z+8,top:b+7.8});};
+  for(const [x,z,L] of [[-470,-300,34],[-520,-172,34],[-1010,-252,38],[-1070,-100,36],[-1130,-210,38],[-1180,-54,36],[-1270,-190,36]])hut(x,z,L);
+  // 閱兵場：鋪面、檢閱台、旗桿與將旗
+  panel(-1610,-.42,-120,300,.62,190,[.42,.43,.44,0,1]);
+  for(let k=-4;k<=4;k++){panel(-1610,.21,-120+k*20,280,.03,.35,[1.1,1.08,1,0,1]);}for(let k=-6;k<=6;k++)panel(-1610+k*20,.21,-120,.35,.03,170,[1.1,1.08,1,0,1]);
+  solid(-1786,-1,-120,18,9,84,wall);panel(-1782,8,-120,28,1,88,stone);for(let k=0;k<7;k++)panel(-1768+k*1.6,0,-120,1.7,7-k,60,stone);panel(-1794,9,-120,3,34,92,wall);panel(-1791.8,16,-120,.6,17,17,dark);
+  for(let k=0;k<3;k++)for(const s of [-1,1])face([-1791.2,20+k*4,-120+s*(2+k*2)],[-1791.2,22+k*4,-120+s*(2+k*2)],[-1791.2,20+k*4,-120],[-1791.2,18+k*4,-120],orange);
+  for(const s of [-1,1])for(let k=0;k<5;k++){const x=-1510-k*52,z=-120+s*88;pipe([x,0,z],[x,27,z],.3,zinc,.16,10);light(x,27,z,.6,.6,.6,lamp);const red=[.46,.05,.04,0,1];for(let j=0;j<5;j++){const a=t=>.7*Math.sin(t*1.7+k),p=(t,h)=>[x+t*1.9,h,z+a(t)];face(p(j,14),p(j+1,14),p(j+1,25.6),p(j,25.6),red);face(p(j,25.6),p(j+1,25.6),p(j+1,14),p(j,14),red);}}
 }

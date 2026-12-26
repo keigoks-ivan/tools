@@ -77,13 +77,21 @@ export function fieldTreeGeometry(pine = true, variant = 0, distant = false) {
   for(let i=0;i<p.count;i++)p.setY(i,Math.max(0,p.getY(i)));
   g.computeBoundingSphere();return g;
 }
-export function fieldRockGeometry() {
-  const g=new THREE.IcosahedronGeometry(1,2),p=g.attributes.position;
-  for(let i=0;i<p.count;i++) {
-    const x=p.getX(i),y=p.getY(i),z=p.getZ(i),s=1+noise.noise(x*3.1,y*2.6,z*3.1)*.22;
-    p.setXYZ(i,x*s,(y+1)*.55*(.9+noise.noise(x*4,9,z*4)*.12),z*s);
+// 岩塊：用十幾個隨機平面把球切成有稜有角的石頭，再加風化起伏。detail 3 給大石，1 給碎石
+export function fieldRockGeometry(detail=3,seed=0) {
+  const g=mergeVertices(new THREE.IcosahedronGeometry(1,detail).deleteAttribute('uv').deleteAttribute('normal')),p=g.attributes.position,cuts=[];
+  for(let k=0;k<17;k++) {
+    const a=k*2.39996+seed,y=1-2*(k+.5)/17,q=Math.sin(k*12.98+seed*7.1)*43758.5,f=q-Math.floor(q),w=Math.sqrt(1-y*y);
+    cuts.push([Math.cos(a)*w,y,Math.sin(a)*w,.70+f*.30]);
   }
-  const out=mergeVertices(g);out.computeVertexNormals();out.computeBoundingSphere();return out;
+  for(let i=0;i<p.count;i++) {
+    const x=p.getX(i),y=p.getY(i),z=p.getZ(i);let s=1.18;
+    for(const [a,b,c,d] of cuts){const t=x*a+y*b+z*c;if(t>.01)s=Math.min(s,d/t);}
+    s*=1+noise.noise(x*2.3,y*2.3+seed,z*2.3)*.10+(detail>1?noise.noise(x*6.5,y*6.5,z*6.5+seed)*.05:0);
+    p.setXYZ(i,x*s,Math.max(0,(y*s+.86)*.62),z*s);
+  }
+  const uv=new Float32Array(p.count*2);for(let i=0;i<p.count;i++){uv[i*2]=p.getX(i);uv[i*2+1]=p.getZ(i);}
+  g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.computeVertexNormals();g.computeBoundingSphere();return g;
 }
 export function fieldShrubGeometry() {
   const tree=fieldTreeGeometry(false,1),source=tree.toNonIndexed(),out=new THREE.BufferGeometry();
@@ -114,20 +122,6 @@ export function fieldArchitecture(S, profile, H, box, face, tank) {
     }
     box(cx-7.6,cx+7.6,H-.9,H,cz-7.6,cz+7.6,stone);
     box(cx-2,cx+2,.9,4.2,z1+.05,z1+.15,metal);
-  } else if(profile==='airfield' && !S.target && !S.kind) {
-    const wall=H*.55,rise=H-wall;
-    box(x0,x1,.9,wall,z0,z1,panel);
-    // 拱頂機庫：沿跨度分成十二條鋼板，端面封閉、滑門仍保留碰撞。
-    for(let i=0;i<12;i++) {
-      const a=i/12*Math.PI,b=(i+1)/12*Math.PI;
-      const ax=cx-Math.cos(a)*w/2,bx=cx-Math.cos(b)*w/2,ay=wall+Math.sin(a)*rise,by=wall+Math.sin(b)*rise;
-      face([ax,ay,z0],[ax,ay,z1],[bx,by,z1],[bx,by,z0],i%3?panel:rib);
-      for(const z of [z0,z1]) {
-        const pts=[[ax,wall,z],[bx,wall,z],[bx,by,z],[ax,ay,z]];if(z===z0)pts.reverse();face(...pts,panel);
-      }
-    }
-    box(cx-w*.34,cx+w*.34,.2,wall*.94,z1+.04,z1+.1,dark);
-    for(let x=cx-w*.34;x<=cx+w*.34;x+=w*.17)box(x-.1,x+.1,.2,wall*.94,z1+.11,z1+.24,metal);
   } else if(profile==='fortress'||S.kind==='bunker') {
     // 斜收的混凝土掩體與厚屋簷，避免要塞仍像倉庫。
     box(x0+1.4,x1-1.4,.9,H-1.1,z0+1.2,z1-1.2,stone);
@@ -165,8 +159,8 @@ export function fieldArchitecture(S, profile, H, box, face, tank) {
     }
   }
   // 卸貨月台、護欄、管線與配電櫃提供尺度，同樓體一起破壞。
-  if(profile==='depot'||profile==='airfield') {
-    const wall=profile==='airfield'?H*.55:H-3;
+  if(profile==='depot') {
+    const wall=H-3;
     box(cx-w*.28,cx+w*.28,0,.75,z1+.3,z1+4,stone);
     for(let step=0;step<3;step++)box(cx+w*.28,cx+w*.28+1.4,0,.75-step*.2,z1+step*.6,z1+4,stone);
     for(const side of [-1,1]) {
@@ -259,22 +253,24 @@ export function fieldRadar(x,z,h,face,box,communications=false) {
 }
 
 // 換場時畫一次：R 道路、G 設施整地、B 靜態接地遮蔽。共用單張貼圖，不增加逐幀通道。
-export function fieldGroundMask(route, structures, contacts, createCanvas = () => document.createElement('canvas'), profile = 'forest') {
-  const size=512,span=2800,scale=size/span,canvases=[];
-  const point=(x,z)=>[(x+span/2)*scale,(span/2-z)*scale];
+export const FIELD_MASK = { x0:-1400, z0:-1400, w:2800, d:2800 };
+// rect：遮罩涵蓋的世界範圍；長條場地沿長邊給更多像素
+export function fieldGroundMask(route, structures, contacts, createCanvas = () => document.createElement('canvas'), profile = 'forest', rect = FIELD_MASK) {
+  const long=rect!==FIELD_MASK,W=long?rect.w>rect.d?2048:512:512,H=long?rect.d>rect.w?2048:512:512,sx=W/rect.w,sz=H/rect.d,scale=Math.min(sx,sz),canvases=[];
+  const point=(x,z)=>[(x-rect.x0)*sx,(rect.z0+rect.d-z)*sz];
   for(let channel=0;channel<3;channel++) {
-    const c=createCanvas();c.width=c.height=size;const ctx=c.getContext('2d');ctx.fillStyle='black';ctx.fillRect(0,0,size,size);canvases.push(c);
+    const c=createCanvas();c.width=W;c.height=H;const ctx=c.getContext('2d');ctx.fillStyle='black';ctx.fillRect(0,0,W,H);canvases.push(c);
     if(channel===0) {
       ctx.lineCap=ctx.lineJoin='round';
       for(const [width,gray] of [[38,45],[27,110],[18,225]]) {
-        ctx.strokeStyle=`rgb(${gray},${gray},${gray})`;ctx.lineWidth=width*scale;ctx.beginPath();
-        route.pts.forEach(([x,z],i)=>{const p=point(x,z);i?ctx.lineTo(...p):ctx.moveTo(...p);});ctx.stroke();
+        ctx.strokeStyle=`rgb(${gray},${gray},${gray})`;ctx.lineWidth=width;ctx.save();ctx.setTransform(sx,0,0,-sz,-rect.x0*sx,(rect.z0+rect.d)*sz);ctx.beginPath();
+        route.pts.forEach(([x,z],i)=>{i?ctx.lineTo(x,z):ctx.moveTo(x,z);});ctx.stroke();ctx.restore();
       }
     } else if(channel===1) {
       for(const s of structures) {
         const [x,y]=point(s.x,s.z),w=s.width||(s.target?30:48),d=s.depth||34;
-        const industrial=profile==='depot'||profile==='airfield',padding=industrial?56:profile==='hillside'?8:24;
-        for(let pad=padding;pad>=0;pad-=4){const gray=Math.round((industrial?255:180)*(1-pad/(padding+4)));ctx.fillStyle=`rgb(${gray},${gray},${gray})`;ctx.fillRect(x-(w/2+pad)*scale,y-(d/2+pad)*scale,(w+pad*2)*scale,(d+pad*2)*scale);}
+        const industrial=profile==='depot',padding=industrial?56:profile==='hillside'?8:24;
+        for(let pad=padding;pad>=0;pad-=4){const gray=Math.round((industrial?255:180)*(1-pad/(padding+4)));ctx.fillStyle=`rgb(${gray},${gray},${gray})`;ctx.fillRect(x-(w/2+pad)*sx,y-(d/2+pad)*sz,(w+pad*2)*sx,(d+pad*2)*sz);}
       }
     } else {
       ctx.globalCompositeOperation='lighter';
@@ -285,12 +281,12 @@ export function fieldGroundMask(route, structures, contacts, createCanvas = () =
       }
       for(const s of structures) {
         const [x,y]=point(s.x,s.z),w=s.width||(s.target?30:48),d=s.depth||34;
-        for(const [pad,alpha] of [[10,.10],[5,.18],[1,.25]]) {ctx.fillStyle=`rgba(255,255,255,${alpha})`;ctx.fillRect(x-(w/2+pad)*scale,y-(d/2+pad)*scale,(w+pad*2)*scale,(d+pad*2)*scale);}
+        for(const [pad,alpha] of [[10,.10],[5,.18],[1,.25]]) {ctx.fillStyle=`rgba(255,255,255,${alpha})`;ctx.fillRect(x-(w/2+pad)*sx,y-(d/2+pad)*sz,(w+pad*2)*sx,(d+pad*2)*sz);}
       }
     }
   }
-  const out=createCanvas();out.width=out.height=size;const ctx=out.getContext('2d'),data=ctx.createImageData(size,size);
-  const channels=canvases.map(c=>c.getContext('2d').getImageData(0,0,size,size).data);
+  const out=createCanvas();out.width=W;out.height=H;const ctx=out.getContext('2d'),data=ctx.createImageData(W,H);
+  const channels=canvases.map(c=>c.getContext('2d').getImageData(0,0,W,H).data);
   for(let i=0;i<data.data.length;i+=4){for(let c=0;c<3;c++)data.data[i+c]=channels[c][i];data.data[i+3]=255;}
   ctx.putImageData(data,0,0);return out;
 }

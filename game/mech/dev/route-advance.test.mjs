@@ -6,6 +6,8 @@ import { STAGE_DATA } from '../stages.js';
 import { Vehicles } from '../vehicles.js';
 import { AVENUE } from '../avenue.mjs';
 import { WANGAN } from '../wangan.mjs';
+import { BAYSIDE } from '../bayside.mjs';
+import { inRiver } from '../battlefields.js';
 
 const route = n => STAGE_DATA[n - 1].route;
 function fixture(R, sec = 0) {
@@ -128,15 +130,15 @@ test('the bay keeps heavy units on land before and after the vehicle road snap',
     const { e, E, C, move } = fixture(bay, sec), side = sec < 5 ? 1 : -1;
     move(e.cur.s);
     assert.equal(E.bars.length, 0);
-    for (let j = -5; j <= 5; j++) assert(E.blocked.has(edgeKey(side*2, j, side, j)));
+    for (let j = -5; j <= 5; j++) assert(E.blocked.has(edgeKey(side*4, j, side*3, j)));
     const vehicles = Object.assign(Object.create(Vehicles.prototype), { C });
     for (const kind of ['heavy', 'tank']) {
       const spot = e.shorePosition({x: 0, z: 300}, kind);
-      assert(spot.x * side >= 250 && Number.isFinite(spot.z));
+      assert(spot.x * side >= 450 && Number.isFinite(spot.z));
       if (kind === 'tank') for (const at of [spot, e.tankSpot()]) {
         const v = {pos: new Vector3()};
         vehicles.placeTank(v, 0, 1, true, at);
-        assert(v.pos.x * side >= 250 && v.ni * side >= 2);
+        assert(v.pos.x * side >= 450 && v.ni * side >= 4);
       }
     }
   }
@@ -160,6 +162,13 @@ test('the expressway sortie runs west for more than three kilometres and ends in
   assert.deepEqual([last.x, last.z], [WANGAN.plaza.x, WANGAN.plaza.z]);
   for (const p of E.pts) assert(p.x > WANGAN.bounds.x0 && p.x < WANGAN.bounds.x1 && Math.abs(p.z) <= 120);
   for (const c of R.secs) for (const q of c.posts || []) assert(Math.hypot(q.x - last.x, q.z - last.z) < R.arena);
+});
+
+test('the bay sortie crosses the harbour once, heading west from the shopping streets to the command post', () => {
+  const R = route(8), E = parse(R, 8), first = E.pts[0], last = E.pts.at(-1);
+  for (let i = 1; i < E.pts.length; i++) assert(E.pts[i].x <= E.pts[i - 1].x, 'never doubles back');
+  assert(R.seal && E.len > 3300 && E.len < 4000 && (first.x - last.x) / E.len > .85);
+  for (const p of E.pts) assert(p.x > BAYSIDE.bounds.x0 && p.x < BAYSIDE.bounds.x1 && p.z > BAYSIDE.bounds.z0 && p.z < BAYSIDE.bounds.z1);
 });
 
 test('a cleared street closes only behind a pilot who has moved on and looked away', () => {
@@ -253,9 +262,14 @@ test('dispatch crosses the sector boundary if the leader falls after sending ord
   assert(e.queue.every(q=>q.dispatched));
 });
 
-test('the canal closes the tank road graph but neither the bridge nor its sentry path',()=>{
+test('運河上的三座橋都走得過去，辦公街口對戰車封死',()=>{
   const E=parse(route(10),10);
-  for(let i=-5;i<5;i++)assert(E.blocked.has(edgeKey(i,3,i+1,3)));
-  assert(!E.bars.some(b=>b.gj===3 && b.di));
-  for(let j=1;j<=3;j++)assert(!E.blocked.has(edgeKey(4,j,4,j+1)));
+  for(let j=-1;j<=1;j++){
+    assert(E.blocked.has(edgeKey(1,j,2,j)));
+    assert(!E.blocked.has(edgeKey(6,j,7,j)));
+    assert(!inRiver(780,j*120)&&!inRiver(780,j*120+15));
+    assert(inRiver(780,j*120+30));
+  }
+  // 整條路線（含運河大道）都踩在陸地或橋面上
+  for(let s=0;s<E.len;s+=4){const p=pointAt(E,s);assert(!inRiver(p.x,p.z),s);}
 });

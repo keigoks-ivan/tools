@@ -7,6 +7,7 @@ import { buildFootSite } from '../ground-scenery.mjs';
 import { HillsideFront } from '../hillside-front.mjs';
 import { LandingFront } from '../landing-front.mjs';
 import { buildHillside } from '../hillside-art.mjs';
+import { hx } from '../hillside-layout.mjs';
 import { STAGES } from '../combat.js';
 
 const at=([x,z])=>new Vector3(x,0,z);
@@ -108,7 +109,7 @@ test('the ambulance clears cover all the way up the ridge and through the tunnel
   const w=Object.assign(Object.create(World.prototype),{boxes:[],grid:new Map(),cellSize:50,height:()=>0});
   const site=buildHillside(w,new Group());
   site.reset(0,'ridge');site.advance(8);
-  for(let i=0;i<3600&&!site.evacuated;i++){
+  for(let i=0;i<9000&&!site.evacuated;i++){
     site.update(1/60);
     assert(!w.collide(site.convoyPosition,2.4,0),'blocked near '+site.convoyPosition.toArray());
   }
@@ -136,7 +137,7 @@ test('only the machine diverted by the alarm returns on the hillside on a retry'
     const f=new HillsideFront(C,{sec:1});
     f.unit=()=>({goal:new Vector3()});
     f.begin();f.deploy(f.posts[0]);
-    const entries=f.reinforcements.pending.filter(({def})=>def.x===-106);
+    const entries=f.reinforcements.pending.filter(({def})=>def.x===hx(-119)+13);
     assert.equal(entries.length,groundSignal==='marked'?0:1);
   }
 });

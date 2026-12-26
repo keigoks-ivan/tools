@@ -3,7 +3,9 @@ import { streetSurface } from './scene-surfaces.mjs';
 import * as THREE from 'three';
 import { PropBatch, fieldMaterial, signAtlas } from './front-scenery.mjs';
 import { RESIDENTIAL_LANES, LOCAL_LINKS, BATTLE_ROADS } from './hillside-town.mjs';
-import { HILL_LINES, HILL_EXIT, HILL_COVER, HILL_ALLEY } from './hillside-layout.mjs';
+import { HILL_LINES, HILL_EXIT, HILL_COVER, HILL_ALLEY, HILL_MOUND, HILL_STRETCH, PORTAL, hillU, hx } from './hillside-layout.mjs';
+import { routeDistance } from './battlefields.js';
+import { trace, tufts, verge } from './field-kit.mjs';
 
 export function buildHillside(world,root) {
   const materials={
@@ -58,7 +60,7 @@ export function buildHillside(world,root) {
       if(frontage){
         for(const side of [-1,1]){
           const band=(a,b,k,lift)=>stripe(t,end,side>0?a:-b,side>0?b:-a,k,lift);
-          if(Math.abs(ax+dx*(t+end)*.5+222)<10)continue;
+          if(Math.abs(ax+dx*(t+end)*.5-hx(-222))<10)continue;
           band(7.06,10.55,'concrete',.19);
           band(6.88,7.12,'stone',.18);
           band(7.98,8.27,'mark',.206);
@@ -90,7 +92,7 @@ export function buildHillside(world,root) {
     const [a,b]=line[i],len=Math.hypot(x-a,z-b),dx=(x-a)/len,dz=(z-b)/len;
     return [[a,b,dx,dz],[x,z,dx,dz]];
   }));
-  crossings.push([-221,0,0,1],[-337,0,1,0],[-119,0,1,0]);
+  crossings.push([hx(-221),0,0,1],[hx(-337),0,1,0],[hx(-119),0,1,0]);
   for(const line of BATTLE_ROADS.slice(0,2))for(let i=1;i<line.length;i++){
     if(i===line.length-1&&line===BATTLE_ROADS[1])continue;
     road(line[i-1],line[i],i===1?24:20);
@@ -100,10 +102,10 @@ export function buildHillside(world,root) {
   for(const line of BATTLE_ROADS.slice(-2))road(line[0],line[1],13);
   for(const line of [...RESIDENTIAL_LANES,...LOCAL_LINKS])for(let i=1;i<line.length;i++)
     road(line[i-1],line[i],5.2,false,false);
-  for(const x of [-334,-232,-211,-122])for(let k=-2;k<=2;k++)
+  for(const x of [-334,-232,-211,-122].map(hx))for(let k=-2;k<=2;k++)
     b.ground(world,'white',x,k*2.32,2.65,.98,.23);
   // 架空配線只在電桿間垂落，行進及交火高度保持淨空。
-  for(const [i,x] of [-329,-281,-233,-185,-137].entries()){
+  for(const [i,x] of [-329,-281,-233,-185,-137].map(hx).entries()){
     const z=-10.4,y=height(x,z);
     b.add('concrete',cyl,x,y+6.5,z,.23,13,.23);solid(x,z,.5,.5,13);
     box('steel',x,z,12.25,.2,.22,3.0);
@@ -120,6 +122,7 @@ export function buildHillside(world,root) {
   }
   const roofs=[0x645448,0x706d63,0x526468,0x736457];
   function building(x,z,w,d,h,i=0) {
+    x=hx(x);
     box('concrete',x,z,h/2-1,w,h+2,d);solid(x,z,w,d,h);
     for(const sign of [-1,1]){
       box('paint',x,z+sign*d*.25,h+1.6,w+1.8,.76,d*.54+.9,sign*.21,0,0,roofs[i%4]);
@@ -140,7 +143,7 @@ export function buildHillside(world,root) {
     solid(x,z,14.5,4.5,4.3);
   }
   for(const [x,z] of [[-504,103],[-481,103],[-458,103],[-506,-94]])bus(x,z,0xa5b5a1);
-  for(const [x,z] of [[-490,80],[-391,-104],[-230,150]]){
+  for(const [x,z] of [[-490,80],[-391,-104],[hx(-230),150]]){
     box('paint',x,z,8,48,.7,9,0,0,0,0x737e72);
     for(const dx of [-20,0,20]){box('steel',x+dx,z+3,4,.67,8,.67);solid(x+dx,z+3,1,1,8);}
     for(const dx of [-12,12])box('paint',x+dx,z,1.45,5.8,.4,1.2,0,0,0,0x845e48);
@@ -151,7 +154,7 @@ export function buildHillside(world,root) {
     [463,142,35,22,11,1],[593,-132,28,18,12,2]])building(x,z,w,d,h,i);
   // 山溪兩側的護岸和橋欄。路面的行人道和排水槽沿坡取高。
   for(const z of [-99,96])for(const s of [-1,1]) {
-    for(let x=-99;x<-51;x+=8) {
+    for(let x=hx(-75)-24;x<hx(-75)+24;x+=8) {
       box('concrete',x,z+s*17,1.15,8.05,2.2,2);
       box('steel',x,z+s*17,3.65,8.05,.35,.38);box('steel',x+3,z+s*17,2.7,.36,2.2,.36);
     }
@@ -160,13 +163,112 @@ export function buildHillside(world,root) {
   const forest=[];
   for(const [x,z,n] of [[17,-150,6],[73,-143,4],[233,-149,5],[286,-196,7],[332,-167,4],[409,-202,7],[474,-175,5],[543,-150,6]]){
     for(let i=0;i<n;i++){
-      const a=x+(i-n*.5)*7.2, b=z+Math.sin(x+i*4.6)*7;
+      const a=hx(x)+(i-n*.5)*7.2, b=z+Math.sin(x+i*4.6)*7;
       forest.push([a,b,1.18+.49*Math.cos(i*2.56+x)]);
     }
   }
-  const autumn=buildAutumnTrees(root,forest,height,{light:true});
-  for(const m of autumn.meshes)m.userData.fieldGeometry=true;
-  for(const [x,z] of [[103,-187],[153,-190],[204,-190]]) {
+  // ---- 六段新路段，各有各的地貌。會擋人的東西一律避開兩條公路和中央通道
+  const clear=(x,z,m)=>Math.abs(z)>m+15&&BATTLE_ROADS.every(l=>routeDistance(x,z,l)>m+13)&&[...RESIDENTIAL_LANES,...LOCAL_LINKS].every(l=>routeDistance(x,z,l)>m+3);
+  const each=(k,dx,z0,z1,dz,fn)=>{const [a,c]=HILL_STRETCH[k];let i=0;for(let x=a+dx*.5;x<c;x+=dx)for(let z=z0;z<=z1;z+=dz)fn(x,z,i++);};
+  const wave=(x,z)=>Math.sin(x*12.9898+z*78.233)*43758.5453%1;
+  const onRoad=(x,z,m)=>BATTLE_ROADS.some(l=>routeDistance(x,z,l)<m+11)||[...RESIDENTIAL_LANES,...LOCAL_LINKS].some(l=>routeDistance(x,z,l)<m+3);
+  const site=(x,z,r,s)=>world.nearBoxes?.(x,z,r,[]).some(b=>x>b.x0-s&&x<b.x1+s&&z>b.z0-s&&z<b.z1+s);
+  // 一、棚田：石砌田埂、水稻、收割後的稻茬；溫室
+  const rice=[],stubble=[];
+  each(0,14,-66,58,12,(x,z)=>{
+    if(!clear(x,z,2))return;
+    box('stone',x,z+5.7,.25,14,.95,.7);box('stone',x+6.9,z,.12,.5,.6,11);
+    const cut=Math.abs(wave(Math.floor(x/42),z))>.62;
+    paint(x,z,cut?.05:.02,13.4,.18,10.6,cut?0x5d4c32:0x4a4a2c);
+    for(let p=-6.2;p<=6.2;p+=cut?1.55:1.32)for(let q=-4.8;q<=4.8;q+=cut?1.6:1.2)(cut?stubble:rice).push([x+p+wave(p,x)*.4,z+q+wave(q,z)*.3,cut?.2:.62]);
+  });
+  tufts(world,root,rice,[0x8f7a42,0x857238,0x99854c,0x77703a]);tufts(world,root,stubble,[0x7a6848,0x6b5b40]);
+  each(0,30,-150,150,300,(x,z)=>{
+    if(!clear(x,z,9))return;
+    for(let q=0;q<8;q++){const a=(q+.5)*Math.PI/8;b.box('paint',x,height(x,z)+4.4*Math.sin(a)+.4,z+4.6*Math.cos(a),22,.1,1.9,Math.PI/2-a,0,0,q%5===2?0x8d9a94:0xa9b3ab);}
+    for(let q=-11;q<=11;q+=3.67)for(let u=0;u<6;u++){const a=(u+.5)*Math.PI/6;b.box('steel',x+q,height(x,z)+4.5*Math.sin(a)+.4,z+4.7*Math.cos(a),.14,.14,2.5,Math.PI/2-a);}
+    for(const s of [-1,1])for(let q=0;q<5;q++){box('paint',x+s*11,z,.5+q*.85,.12,.86,Math.max(1.5,8.8*Math.cos(Math.asin(Math.min(.98,(.5+q*.85)/4.6)))),0,0,0,0x9aa69f);}
+    solid(x,z,22,9,4.6);
+  });
+  // 二、山溪兩岸的楓樹林
+  each(1,14,-150,150,15,(x,z)=>{const a=x+wave(x,z)*8,c=z+wave(z,x)*7;if(clear(a,c,1.5)&&Math.abs(wave(a,c))<.8)forest.push([a,c,1.2+.55*wave(c,a)]);});
+  // 三、台地上的太陽能場
+  each(2,13,-68,66,11,(x,z)=>{
+    if(!clear(x,z,3))return;
+    const top=height(x,z)+2.5;
+    b.box('paint',x,top,z,11.6,.14,5.2,.42,0,0,0x101a27);
+    for(const q of [-4.83,-2.9,-.97,.97,2.9,4.83])b.box('steel',x+q,top+.09,z,.07,.05,5.24,.42);for(const q of [-1.3,1.3])b.box('steel',x,top+.09-q*.42,z+q*.93,11.7,.05,.07,.42);
+    for(const q of [-5.8,5.8])b.box('white',x+q,top+.03,z,.09,.2,5.3,.42);
+    for(const q of [-4.4,4.4])for(const [v,h] of [[-1.7,3.2],[1.7,1.7]])box('steel',x+q,z+v,h*.5,.18,h,.18);
+  });
+  for(const z of [-148,148]){const x=(HILL_STRETCH[2][0]+HILL_STRETCH[2][1])/2;if(!onRoad(x,z,9)){box('concrete',x,z,.4,18,1.6,12);for(const d of [-5,0,5]){paint(x+d,z,2.6,3.6,3.2,5,0x7c8780);for(let q=0;q<5;q++)box('steel',x+d-1.84,z-1.8+q*.9,2.6,.1,2.2,.12);}solid(x,z,18,12,4.4);}}
+  // 四、杉林谷：兩側山坡長滿直挺的杉木，把路夾在中間
+  const cedars=[];
+  const plant=(k,z0,z1,step,keep,lo,hi)=>{const [a,c]=HILL_STRETCH[k];for(let x=a;x<c;x+=step)for(let z=z0;z<=z1;z+=step){
+    const p=x+wave(x,z)*step*.46,q=z+wave(z,x)*step*.46;if(Math.abs(wave(p,q))>keep||Math.abs(q-10)<34||onRoad(p,q,5)||site(p,q,6,4))continue;cedars.push([p,q,lo+(hi-lo)*Math.abs(wave(q,p))]);}};
+  plant(3,-330,330,10.5,.9,1.35,2.25);
+  plant(1,-390,-165,13,.7,1.1,1.9);plant(2,-430,-215,14,.62,1.1,1.8);plant(4,-400,-150,12.5,.72,1.2,2.1);plant(4,205,380,14,.6,1.1,1.8);plant(5,-420,-172,12.5,.75,1.2,2);plant(5,186,400,13,.7,1.1,1.9);
+  { // 隧道山頂的林子：站在覆土上
+    for(let x=PORTAL-10;x<PORTAL+150;x+=12)for(let z=-210;z<290;z+=12){const p=x+wave(x,z)*5,q=z+wave(z,x)*5;if(Math.abs(wave(p,q))<.8&&(p>PORTAL-4||Math.abs(q-38)>90)&&p<PORTAL+140)cedars.push([p,q,1.1+.9*Math.abs(wave(q,p)),Math.abs(q-38)<78?Math.max(height(p,q),height(PORTAL-25,38)+HILL_MOUND(p,q)):null]);}
+  }
+  if(world.prepareFoliage&&typeof document!=='undefined'){
+    world.prepareFoliage();
+    const d=new THREE.Object3D(),cells=new Map(),tone=new THREE.Color();
+    cedars.forEach((t,i)=>{const key=Math.floor(t[0]/300)+'/'+i%3;(cells.get(key)??cells.set(key,[]).get(key)).push(t);});
+    for(const [key,list] of cells){
+      const variant=+key.split('/')[1],m=new THREE.InstancedMesh(world.fieldTrees[variant*2],world.fieldTreeMaterial,list.length);
+      list.forEach(([x,z,size,at],i)=>{
+        const y=(at??height(x,z))-.25,ry=wave(x,z)*6.3,sy=size*(1.1+.25*Math.abs(wave(z,size)));
+        d.position.set(x,y,z);d.rotation.set(0,ry,0);d.scale.set(size*.82,sy,size*.82);d.updateMatrix();m.setMatrixAt(i,d.matrix);
+        const t=.62+.3*Math.abs(wave(x,size));m.setColorAt(i,tone.setRGB(t*.86,t*.94,t*.72));
+        world.trample?.push({mesh:[m],i,x,z,y,ry,r:size*.7,s:size*.82,sy,kind:'tree',down:0});
+      });
+      m.name='山麓杉林';m.castShadow=m.receiveShadow=true;m.customDepthMaterial=world.fieldTreeDepth;m.userData.fieldTree=true;m.visible=!!world.fieldFoliageReady;m.computeBoundingSphere();root.add(m);
+    }
+  }
+  // 五、貯木場：堆成三角的原木，斷面露出淺色木心
+  const log=new THREE.CylinderGeometry(1.05,1.05,17,12,1,true).rotateZ(Math.PI/2),end=new THREE.CircleGeometry(1.05,12).rotateY(Math.PI/2),rear=new THREE.CircleGeometry(1.05,12).rotateY(-Math.PI/2);
+  each(4,34,-54,54,18,(x,z,i)=>{
+    if(!clear(x,z,8))return;
+    for(let row=0;row<3;row++)for(let q=0;q<5-row;q++){
+      const X=x+wave(x+q,z+row)*.6,Y=height(x,z)+1.05+row*1.8,Z=z+(q-(4-row)/2)*2.12,t=.88+.1*wave(q,row+i);
+      b.add('paint',log,X,Y,Z,1,t,t,0,0,0,[0x4a3a2c,0x5a4634,0x3f3328][(q+row+i)%3]);
+      for(const [g,s] of [[end,1],[rear,-1]])b.add('paint',g,X+s*8.51,Y,Z,1,t,t,0,0,0,[0xa98a5e,0x9a7a50,0xb59a70][(q+row)%3]);
+    }
+    for(const s of [-1,1])for(const q of [-5,5])box('steel',x+q,z+s*5.8,2.6,.32,5.2,.32,s*.12);
+    solid(x,z,17,11,6);
+  });
+  // 六、隧道前的切通：混凝土格框壓住兩側開挖面，路邊隔音牆
+  each(5,8.2,-1,1,2,(x,z)=>{
+    const near=z<0?-1:1;
+    for(let q=0;q<9;q++){
+      const c=10+near*(118+q*8),y0=height(x,c),y1=height(x,c+near*8),L=Math.hypot(8,y1-y0);
+      b.box('concrete',x,(y0+y1)/2+.25,c+near*4,.95,.9,L+.4,-near*Math.atan2(y1-y0,8));b.box('concrete',x+4.1,y0+.25,c,8.2,.9,.95,0,0,Math.atan2(height(x+8.2,c)-y0,8.2));
+    }
+    const f=10+near*108;if(!BATTLE_ROADS.every(l=>routeDistance(x,f,l)>13))return;
+    box('steel',x+4,f,3.2,.3,6.4,.3);for(let q=0;q<3;q++)paint(x,f,1.1+q*1.9,8,1.8,.2,q===2?0x7e9a94:0xa3a598);solid(x,f,8.2,.8,6.4);
+  });
+  // 覆在雙洞口上方的山體：前緣是混凝土端牆，往上接山坡
+  {
+    const x0=PORTAL-25,base=height(x0,38);
+    b.box('concrete',x0-.6,base+29.5,38,3.2,9.5,156);b.box('stone',x0-.8,base+34.6,38,4.2,1.1,158);
+    for(const z of [-62,138])b.box('concrete',x0+2,base+14,z,8,32,46);
+    paint(x0-2.35,38,29.6,.2,4.6,34,0x2f5a4a);
+    if(world.terrainMesh){
+      const nx=22,nz=22,pos=[],uv=[],ix=[];
+      for(let i=0;i<=nx;i++)for(let k=0;k<=nz;k++){const x=x0+.6+i*7.4,z=-54+k*184/nz;pos.push(x,Math.max(base+HILL_MOUND(x,z)-(k===0||k===nz?3:0),height(x,z)-(i===nx?2:0)),z);uv.push(x/15,z/15);}
+      for(let i=0;i<nx;i++)for(let k=0;k<nz;k++){const a=i*(nz+1)+k,c=a+nz+1;ix.push(a,a+1,c,a+1,c+1,c);}
+      const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(ix);g.computeVertexNormals();
+      const m=new THREE.Mesh(g,world.terrainMesh.material);m.name='隧道山';m.castShadow=m.receiveShadow=true;m.userData.fieldGeometry=true;root.add(m);
+    }
+  }
+  // 路旁與田邊的芒草
+  if(typeof document!=='undefined'&&world.nearBoxes)HILL_STRETCH.forEach(([a,c],k)=>verge(world,root,trace([[a-30,10],[(a+c)/2,10],[c+30,10]]),{band:[k?2:70,k===3?120:150],per:[260,520,420,560,480,460][k],seed:k+3,tint:[0xa08a56,0xb39a66,0x7f7a4c,0x94804f],skip:(x,z)=>onRoad(x,z,.6)}));
+  for(let x=-900;x<2000;x+=900){
+    const part=forest.filter(t=>t[0]>=x&&t[0]<x+900);
+    if(part.length)for(const m of buildAutumnTrees(root,part,height,{light:true}).meshes)m.userData.fieldGeometry=true;
+  }
+  for(const [x,z] of [[hx(103),-187],[hx(153),-190],[hx(204),-190]]) {
     const y=height(x,z);
     b.add('concrete',cyl,x,y+9,z,17,18,17);
     b.add('paint',cyl,x,y+18.4,z,17.5,1.2,17.5,0,0,0,0x8b9e9a);
@@ -184,9 +286,10 @@ export function buildHillside(world,root) {
   }
   // 利用同一條懸鏈折線定位纜索與吊廂，坡度變化時吊廂仍保持直立。
   const cable=[];
-  for(const [x,z] of [[164,-158],[285,-166],[390,-180],[486,-205]]){
+  const lower=[hx(164),-158],upper=[hx(486),-205];
+  for(const [x,z] of [lower,...[.14,.29,.45,.59,.73,.87].map(t=>[lower[0]+(upper[0]-lower[0])*t,-158-47*t*t]),upper]){
     const y=height(x,z)+36;
-    if(x!==164&&x!==486)for(const s of [-1,1]){
+    if(x!==lower[0]&&x!==upper[0])for(const s of [-1,1]){
       // 塔腳隨坡埋進基座，導輪中心和兩條纜線同寬。
       box('stone',x,z+s*5.4,.4,3.45,4.4,3.2);
       b.box('steel',x,y-18,z+s*4.65,.86,36.3,.85,s*.04);
@@ -207,7 +310,7 @@ export function buildHillside(world,root) {
     }else cable.push(new THREE.Vector3(x,y,z));
   }
   const signs=[];
-  for(const [x,z] of [[164,-158],[486,-205]]){
+  for(const [x,z] of [lower,upper]){
     const base=height(x,z);
     const station=(k,dx,dy,dz,w,h,d,color=0xffffff,rx=0,rz=0)=>b.box(k,x+dx,base+dy,z+dz,w,h,d,rx,0,rz,color);
     for(const s of [-1,1]){
@@ -224,7 +327,7 @@ export function buildHillside(world,root) {
       for(let dy=22;dy<=34;dy+=4)station('steel',0,dy,s*6.7,14.6,.27,.32);
       for(let dx=-9;dx<=9;dx+=6)station('white',dx,34.95,s*6.7,4.9,.26,.25);
       station('paint',0,33.7,s*7.26,19,2.7,.22,0x214050);
-      signs.push([x===164?'六甲山　｜　配水池前':'六甲山　｜　山上駅',x,base+33.7,z+s*7.42,s>0?0:Math.PI,18.95]);
+      signs.push([x===lower[0]?'六甲山　｜　配水池前':'六甲山　｜　山上駅',x,base+33.7,z+s*7.42,s>0?0:Math.PI,18.95]);
       station('paint',0,35.97,s*8.3,23,.75,.41,0xd7d0b7);
       station('steel',0,35.1,s*7.5,22,.6,.62);
       station('steel',0,27.5,s*7.4,20,.19,.18);
@@ -277,7 +380,7 @@ export function buildHillside(world,root) {
       for(const y of [h*.34,h*.67])box('concrete',x-w/2-.06,z,y,.14,.22,d);
       for(const dz of [-.32,0,.32])for(const y of [3.8,9.4])
         box('steel',x-w/2-.06,z+dz*d,y,.14,.48,.74);
-    }else if(x>=-470&&x<=500){
+    }else if(x>=-470&&hillU(x)<=500){
       box('stone',x,z,h+.12,w+.52,.25,d+.52);
     }else if(type===1){
       box('steel',x+w*.15,z,h+.56,w*.39,1.12,d*.32);
@@ -292,17 +395,18 @@ export function buildHillside(world,root) {
       }
     }
   }
+  const portal=hx(653);
   // 雙洞口保留實際可通過的淨空；隧道內的頂燈沿拱圈延伸。
   for(const z of [10,66]){
     for(let i=0;i<9;i++){
       const a=(i+.5)*Math.PI/9,zz=z+19*Math.cos(a),h=6+19*Math.sin(a);
-      box('stone',653,zz,h,53,3.1,7.6,-a+Math.PI/2);
+      box('stone',portal,zz,h,53,3.1,7.6,-a+Math.PI/2);
     }
-    for(const s of [-1,1]){box('concrete',653,z+s*20,4,54,8,3.8);solid(653,z+s*20,54,3.8,8);}
-    for(const x of [632,644,657,670])box('white',x,z,24,.8,.28,2.6);
+    for(const s of [-1,1]){box('concrete',portal,z+s*20,4,54,8,3.8);solid(portal,z+s*20,54,3.8,8);}
+    for(const x of [-21,-9,4,17].map(d=>portal+d))box('white',x,z,24,.8,.28,2.6);
   }
   for(const [z,d] of [[-13,7],[39,12],[90,9]]){
-    box('stone',651,z,12,55,24,d);solid(651,z,55,d,25);
+    box('stone',portal-2,z,12,55,24,d);solid(portal-2,z,55,d,25);
   }
   const ambulance=new THREE.Group();root.add(ambulance);
   const cars=new PropBatch(materials);
@@ -313,7 +417,7 @@ export function buildHillside(world,root) {
     cars.box('paint',dx+.7,4.1,0,2,.43,3,0,0,0,0xb94d46);
     for(const s of [-1,1])for(const a of [-2.9,2.8])cars.add('steel',tire,dx+a,.8,s*1.88,.8,.8,.43);
   }
-  cars.finish(ambulance);b.finish(root);cyl.dispose();tire.dispose();pole.dispose();
+  cars.finish(ambulance);b.finish(root,900);cyl.dispose();tire.dispose();pole.dispose();
   const rescue=new THREE.Group(),car=new PropBatch(materials);
   rescue.name='山麓醫療纜車';
   const panel=(x,y,z,w,h,d,tint,rz=0)=>car.box('paint',x,y,z,w,h,d,0,0,rz,tint);
@@ -334,6 +438,30 @@ export function buildHillside(world,root) {
   }
   panel(0,-8.3,0,7.37,.33,4.63,0x555a50);
   car.finish(rescue);root.add(rescue);
+  // 落石封後路：新路段入口橫跨整條坡麓的一排岩塊。平時碰撞沉在地下，車隊與友軍都過了才落下
+  const slides=HILL_STRETCH.slice(0,5).map(([a])=>{
+    const boxes=[];
+    for(let z=(world.bounds?.z0??-470)-6,i=0;z<(world.bounds?.z1??420)+10;z+=8.4,i++){
+      const q=Math.abs(wave(a,i*3.1)),x=a+46+(q-.5)*9,y=height(x,z);
+      const bar={x0:x-5-q*3,x1:x+5+q*3,z0:z-5-q*3,z1:z+5+q*3,top:-1e4,on:y+8+q*4,x,z,y,q,i};
+      boxes.push(bar);world.addCollider(bar);
+    }
+    return {x:a+46,boxes,on:false,mesh:null};
+  });
+  function slide(k,on){
+    const s=slides[k];if(!s||s.on===on)return;
+    s.on=on;for(const c of s.boxes)c.top=on?c.on:-1e4;
+    if(on&&!s.mesh&&world.fieldRock){
+      const o=new THREE.Object3D(),m=s.mesh=new THREE.InstancedMesh(world.fieldRock.geo,world.fieldRock.mat,s.boxes.length*3);
+      s.boxes.forEach(({x,z,y,q,i},n)=>{for(let j=0;j<3;j++){
+        const size=(j?3+q*3:7+q*4.5)*(j===2?.7:1),a=i*2.4+j*2;
+        o.position.set(x+(j?Math.cos(a)*7:0),y-(j?0:1)+(j===1?5*q:0),z+(j?Math.sin(a)*7:0));o.rotation.set(a,a*1.7,a*.6);o.scale.set(size,size*(.7+q*.3),size*(1.05-q*.2));
+        o.updateMatrix();m.setMatrixAt(n*3+j,o.matrix);
+      }});
+      m.name='山麓落石';m.castShadow=m.receiveShadow=true;m.userData.fieldGeometry=true;m.computeBoundingSphere();root.add(m);
+    }
+    if(s.mesh)s.mesh.visible=on;
+  }
   let progress=1,drive=0;
   function cabin() {
     const n=progress*(cable.length-1),i=Math.min(Math.floor(n),cable.length-2);
@@ -355,7 +483,7 @@ export function buildHillside(world,root) {
   const convoyRoute=lane=>[[-577,10],...HILL_LINES.map((line,i)=>{
     const [x,z]=line.posts[lane];
     return [x,lane?z+ridgeOffset[i]:z];
-  }),[627,10],[688,10]];
+  }),HILL_EXIT,[HILL_EXIT[0]+61,10]];
   let escapeRoad=convoyRoute(0);
   let section=0,travel=0,destination=0;
   function park() {
@@ -368,7 +496,8 @@ export function buildHillside(world,root) {
   }
   return {
     signal(i,j,owned){flags.setColorAt(i*2+j,color.setHex(owned?0x3bd5c4:0xfb6947));flags.instanceColor.needsUpdate=true;},
-    reset(sec,route){escapeRoad=convoyRoute(route==='ridge'?1:0);section=destination=sec;travel=0;park();drive=0;progress=1;cabin();},
+    slides,slide,
+    reset(sec,route){slides.forEach((_,k)=>slide(k,k<sec-1));escapeRoad=convoyRoute(route==='ridge'?1:0);section=destination=sec;travel=0;park();drive=0;progress=1;cabin();},
     dispatchMedics(){drive=-1;},
     cancelMedics(){drive=1;},
     advance(sec){destination=sec;},

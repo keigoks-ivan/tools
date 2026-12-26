@@ -33,14 +33,14 @@ export const CITY_GROUND_GLSL = /* glsl */`
 // 另給 gRough（粗糙度覆寫，<0 表示不動）、gWet、gFlat 供後面的區段使用。
 export const CITY_GROUND_MAIN = /* glsl */`
   float gRough=-1.0, gWet=0.0, gFlat=0.0;
-  if(groundReady>.5 && (battlefield<.5 || fortress)) {
+  if(groundReady>.5 && (battlefield<.5)) {
     vec2 p=cityP;
     float fw=max(fwidth(p.x),fwidth(p.y));
     float near=1.0-smoothstep(.12,.9,fw);        // 細節在遠處收掉，避免閃爍
     vec2 cg=p-120.0*floor(p/120.0+.5), acg=abs(cg);
     float developedG=texture2D(cityLandUse,p/10000.0+.5).r;
-    float coreG=step(abs(p.x),cityCore.x)*step(abs(p.y),cityCore.y);
-    float town=max(coreG,developedG)*(1.0-smoothstep(1500.0,2300.0,length(max(abs(vTW.xz)-cityCore+740.0,0.0))));
+    float coreG=inCore(p);
+    float town=max(coreG,developedG)*max(annexTown,1.0-smoothstep(1500.0,2300.0,length(max(abs(vTW.xz)-cityCore+740.0,0.0))));
     float isRoad=G.x*town, isWalk=(1.0-G.x)*step(.5,G.y), isLot=town*(1.0-G.x)*(1.0-step(.5,G.y));
 
     // ---- 街廓內側：逐塊用途 ----

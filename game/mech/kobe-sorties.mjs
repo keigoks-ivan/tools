@@ -1,3 +1,4 @@
+import { RUNWAY } from './runway.mjs';
 import * as THREE from 'three';
 import { PropBatch, fieldMaterial, signAtlas } from './front-scenery.mjs';
 import { AVENUE } from './avenue.mjs';
@@ -33,12 +34,11 @@ function scenery(enc,root) {
   }
   const batch=new PropBatch(mats), signs=[], boards=[], columns=[], parked=[];
   // 暫時收起舊街廓的停車。換關後還原每一輛的原始姿態，包含已被踩過的車。
-  if(kind==='skyline'||kind==='rescue'){
+  if(kind==='rescue'){
     const hide=new THREE.Matrix4().makeTranslation(0,-1200,0);
     for(const car of w.trample){
       if(car.kind!=='car')continue;
-      const clear=kind==='skyline' ? Math.abs(car.z-360)<17 || (Math.abs(car.x-480)<15 && Math.abs(car.z-360)<115)
-        : Math.abs(car.x-HX)<15 && car.z<HZ+69;
+      const clear=Math.abs(car.x-HX)<15 && car.z<HZ+69;
       if(!clear)continue;
       const m=car.mesh[0],pose=new THREE.Matrix4();
       m.getMatrixAt(car.i,pose);parked.push({car,pose,down:car.down});car.down=1;
@@ -224,93 +224,38 @@ function scenery(enc,root) {
     }
   }
   if(kind==='skyline'){
-    // 路口讓給橋面，沿既有防汛道路鋪設兩側河渠，塔索在道路淨空以外。
-    mats.canal=new THREE.MeshStandardMaterial({color:0x204144,roughness:.19,metalness:.42,normalMap:w.A?.rubN,normalScale:new THREE.Vector2(.16,.055)});
-    mats.canal.onBeforeCompile=sh=>{
-      sh.vertexShader='varying vec2 canalPos;\n'+sh.vertexShader.replace('#include <begin_vertex>',`
-        #include <begin_vertex>
-        canalPos=position.xz;`);
-      sh.fragmentShader='varying vec2 canalPos;\n'+sh.fragmentShader.replace('#include <normal_fragment_maps>',`
-        #include <normal_fragment_maps>
-        float drift = sin(dot(canalPos,vec2(.85,1.24))) * 2.9;
-        float wave = sin(canalPos.x*1.2 + 2.1*sin(canalPos.y*3.2))*.036 + .057*sin(canalPos.y*4.61+canalPos.x*1.62+drift);
-        normal=normalize(normal+mat3(viewMatrix)*vec3(.33*wave,0.,wave));
-        diffuseColor.rgb*=1.-.72*smoothstep(8.,12.4,abs(canalPos.y-360.));`);
-    };
-    for(let x=-600;x<660;x+=120){
-      batch.box('canal',x+60,.06,360,93,.09,25);
-      for(const s of [-1,1]) {
-        box(x+60,.45,360+s*12.8,92,1,.72,silver,0,0,0,'pier');
-        box(x+60,1.45,360+s*12.8,92,.18,.25,steel);
-        for(let j=0;j<15;j++)box(x+18+j*6,1.14,360+s*12.8,.15,.7,.15,steel);
-      }
-    }
-    for(const s of [-1,1]){
-      const x=480+12.5*s;
-      for(const z of [299,421]){
-        pier(x,z,2.25,3.2,8,oxide);
-        box(x,33,z,1.8,52,2.7,oxide);
-        for(let j=0;j<7;j++){
-          box(x,9+j*7,z,2,.26,2.89,steel);
-          for(const k of [-1,1])box(x,9.5+j*7,z+k*1.38,1.5,.5,.12,0x782f25);
-        }
-        for(const k of [-1,1])box(x-s*.91,33,z+k*1.14,.2,52,.18,0x853522);
-        box(x-s*.95,33,z,.16,52,.85,0xd66a48);
-        light(x,59.2,z,1.5,.45,1.2,0xff6540);
-        for(const k of [-1,1])for(let j=1;j<=8;j++){
-          const reach=j*6.8,dy=26+3.7*j;
-          box(x,2.48,z+k*reach,.54,1.42,.92,steel);
-          box(x,2+dy*.5,z+k*reach*.5,.17,Math.hypot(reach,dy),.17,white,-k*Math.atan2(reach,dy));
-        }
-      }
-      box(x,1,360,.7,2,224,oxide);
-      box(x,2.35,360,.37,.23,224,silver);
-      for(let j=-17;j<=17;j++)box(x-s*.4,1.13,360+j*6.3,.26,2.26,.38,steel);
-      box(x-s*.46,1.71,360,.14,.16,224,silver);
-      box(x-s*.46,.24,360,.25,.42,224,0x732f27);
-      for(let i=-9;i<=9;i++)light(x,2.56,360+i*12,.55,.32,.55,0xffe0a1);
-    }
-    for(const z of [299,421]){
-      box(480,56,z,25,2.5,2.65,oxide);
-      box(480,54.2,z,24,.65,1.85,white);
-      for(const s of [-1,1])box(480+s*9.4,52,z,1.3,10,1.8,oxide,0,0,s*.74);
-    }
-    signs.push(['神戸市街　↑　中央公園',480,56,422.34,0,23]);
+    // 飛行航點兩旁的高度標桿
     for(const c of enc.E.secs.filter(c=>c.altitude)){
       const {x,z}=enc.E.pts[c.at];
       for(const s of [-1,1]){
-        const u=x+s*13;
-        box(u,16,z,.45,32,.45,steel);
-        light(u,32,z,1,.8,1,0xff8538);
+        const v=z+s*15.5;
+        box(x,16,v,.45,32,.45,steel);
+        light(x,32,v,1,.8,1,0xff8538);
       }
     }
   }
   if(kind==='runway'){
-    // 西岸進場燈棧橋，兩列燈架分隔航道與機場岸壁。中間留給低飛的機體。
+    // 跑道東端外海的進場燈棧橋，兩列燈架夾著跑道中線。
     for(const s of [-1,1]){
-      const z=325+s*71;
+      const z=RUNWAY.z+s*17;
       for(let j=0;j<7;j++){
-        const x=-214+j*11;
+        const x=-416+j*14;
         for(const k of [-1,1]){
           box(x,-1.86,z+k*1.75,.62,7.9,.62,steel);
           box(x,1.7,z+k*1.75,.74,1.1,.74,oxide);
-          if(j<6)box(x+5.5,2,z+k*1.75,11,.55,.43,0x825047);
-          if(j<6)box(x+5.5,.85,z+k*1.75,11.2,.18,.18,steel,0,0,j%2?.19:-.19);
+          if(j<6)box(x+7,2,z+k*1.75,14,.55,.43,0x825047);
+          if(j<6)box(x+7,.85,z+k*1.75,14.2,.18,.18,steel,0,0,j%2?.17:-.17);
         }
         box(x,2.36,z,1.4,.36,5.4,silver);
         box(x,3.9,z,.38,3,.38,j%2?white:oxide);
         box(x,5.39,z,.35,.23,6.6,steel);
         for(let k=-2;k<=2;k++)light(x+.15,5.71,z+k*1.57,.51,.45,.56,j===6?0xff4430:0xffdf9f);
       }
-      for(let j=0;j<10;j++){
-        const u=-420+s*26.8;
-        box(u,.07,165+j*5,4.8,.06,.72,white);
-      }
     }
-    for(const s of [-1,1])for(let n=0;n<13;n++){
-      const z=-530+55*n;
-      box(-420+s*31,.13,z,1.1,.26,1.2,steel);
-      light(-420+s*31,.42,z,.8,.32,.8,0x84eaff);
+    for(const s of [-1,1])for(let x=RUNWAY.x1;x>=RUNWAY.x0;x-=50){
+      const z=RUNWAY.z+s*33;
+      box(x,.23,z,1.1,.26,1.2,steel);
+      light(x,.52,z,.8,.32,.8,0x84eaff);
     }
   }
   batch.finish(root);
@@ -357,8 +302,8 @@ export function buildOperation(enc,pointAt) {
     const bridge=kind==='skyline';
     const rescue=kind==='rescue';
     const escort=rescue && enc.forkChoice===0;
-    const begin=bridge ? E.pts[4].s : rescue ? E.pts[3].s : 0;
-    const stop=bridge ? E.pts[6].s : E.len;
+    const begin=bridge ? E.secs[3].s : rescue ? E.pts[3].s : 0;
+    const stop=bridge ? E.secs[5].s : E.len;
     const moving=bridge ? enc.sec>=5 : rescue ? enc.sec>=3 : true;
     if(bridge||escort){
       if(!armor.length)for(let i=0;i<2;i++)armor.push(unit('tank',0,0));
@@ -434,14 +379,14 @@ export function buildOperation(enc,pointAt) {
   function runway(dt){
     if(enc.sec<10)return;
     if(!flights.length){
-      const jet=unit('jet',-420,-950);
-      jet.pos.y=118;
+      const jet=unit('jet',560,RUNWAY.z);
+      jet.pos.y=118;jet.yaw=-pi/2;
       flights.push({jet});
     }
     const j=flights[0].jet;
-    if(j.pos.z<315){
-      j.pos.z+=dt*Math.max(6,65-landed*6);
-      j.pos.y=Math.max(1.55,(-j.pos.z-265)*.17);
+    if(j.pos.x>-1180){
+      j.pos.x-=dt*Math.max(6,65-landed*6);
+      j.pos.y=Math.max(1.55,(j.pos.x+560)*.17);
       if(j.pos.y<=1.55)landed+=dt;
     }
   }

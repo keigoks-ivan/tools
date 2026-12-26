@@ -1,7 +1,7 @@
 // 遭遇戰（第 1、2 關）：沿著固定的街道路線推進，每到一個路口就有伏兵從轉角、樓頂、天上殺出來；
 //   清完一區補一點 AP，再往下一區走。支路用路障封死（有碰撞），下一個目標點有光柱、HUD 距離、雷達路線
 //   路線頂點都在路口（120 m 格線）或空地中央，走在街道中心線上
-import { isTown } from './battlefields.js';
+import { BATTLEFIELDS, BAY, isTown, routeDistance } from './battlefields.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { carGeometry } from './env.js';
@@ -15,6 +15,7 @@ const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = THREE.MathUtils.clamp;
 const wrap = (a) => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
 const NODE = 120, CAP = 9, HEAL = 0.18;   // CAP＝同時在場最多幾台；HEAL＝每清完一區補多少 AP
+const SHORE = Math.ceil(BAY.shore / NODE);   // 第 8 關岸邊第一個還在陸地上的路口
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const _t = new THREE.Vector3(), _u = new THREE.Vector3();
 // 路口 (i,j)—(i2,j2) 之間那段路的編號（vehicles.js 用同一條公式判斷支路封了沒）
@@ -83,18 +84,12 @@ export function parse(R, n) {
     for (let i=bars.length-1;i>=0;i--) if (alt.edges.has(bars[i].k)) bars.splice(i,1);
     fork = { sector, alt, gates:[P[index],alt.pts[index]].map((p,i)=>({...p,name:names[i]})) };
   }
-  if(R.urbanOperation==='skyline') {
-    // 保留橋面與兩岸河道淨空，橋頭機的巡邏路段也不能被支路貨櫃封住。
-    for (let i=bars.length-1;i>=0;i--) {
-      const {gi,gj,di,dj}=bars[i];
-      if ((gj===3 && di) || (gi===4 && gj===2 && dj===-1)) bars.splice(i,1);
-    }
-  }
   const blocked = new Set(bars.map((b) => b.k));
-  if(R.urbanOperation==='skyline')for(let i=-5;i<5;i++)blocked.add(edgeKey(i,3,i+1,3));
+  // 辦公街口三條路都被倒塌的大樓封死，戰車過不去；機體從上面飛
+  if(R.urbanOperation==='skyline')for(let j=-1;j<=1;j++)blocked.add(edgeKey(1,j,2,j));
   // 海灣兩岸不設實體路障。只從戰車路網移除通往海上的路段。
-  if (R.bayCrossing) for (let j = -5; j <= 5; j++) for (const side of [-1, 1]) blocked.add(edgeKey(2 * side, j, side, j));
-  return { n, fork, pts: P, len: end.s, secs, cp: R.cp, par: R.par, over: R.over || 1, waveDeadline:R.waveDeadline ?? 28, edges, bars, blocked, seal: R.seal, bayCrossing: R.bayCrossing };
+  if (R.bayCrossing) for (let j = -5; j <= 5; j++) for (const side of [-1, 1]) blocked.add(edgeKey(SHORE * side, j, (SHORE - 1) * side, j));
+  return { n, fork, line: R.pts, pts: P, len: end.s, secs, cp: R.cp, par: R.par, over: R.over || 1, waveDeadline:R.waveDeadline ?? 28, edges, bars, blocked, seal: R.seal, bayCrossing: R.bayCrossing };
 }
 // 給 stageWeight 用的「敵機清單」（每區一批）
 export const encGroups = (E) => E.secs.map((c) => [...c.pre, ...c.waves.flat()].map((o) => o.kind));
@@ -177,7 +172,8 @@ const CTN = [0x8a3b24, 0x2d4f7c, 0x3f6a3a, 0xb9b8ae, 0xc0621e, 0x6b2430, 0x2f6f6
 function buildRoute(world, E) {
   const A = world.A, g = new THREE.Group(), boxes = [];
   const palette = world.battlefield && !isTown(world.battlefield) ? [0x394235,0x444a4a,0x67635a,0x714c3b,0x263845,0x585546] : CTN;
-  const L = { ctn: [], jer: [], hog: [], car: [], rub: [], brd: [], la: [], lb: [], tth: [] };
+  const L = { ctn: [], jer: [], hog: [], car: [], rub: [], brd: [], la: [], lb: [], tth: [], stone: [], log: [] };
+  const wild = !!world.fieldRock && ['valley', 'forest', 'fortress'].includes(world.battlefield);
   const o = new THREE.Object3D();
   const put = (list, x, y, z, ry, sx = 1, sy = 1, sz = 1, rx = 0, rz = 0, c = null) => {
     o.position.set(x, y, z); o.rotation.set(rx, ry, rz, 'YXZ'); o.scale.set(sx, sy, sz); o.updateMatrix();
@@ -195,6 +191,21 @@ function buildRoute(world, E) {
       world.addCollider(b); boxes.push(b);
     };
     const W = m.L + m.R, uc = (m.R - m.L) / 2, n = Math.max(1, Math.floor((W - 1) / 12.5));
+    // 山林裡沒有支路要堵：改成崩落的岩塊與倒木，一樣能當掩體
+    if (wild) {
+      for (let k = 0; k < n; k++) {
+        const u = uc + (k - (n - 1) / 2) * 12.5, [cx, cz] = at(u, 0);
+        if (E.line && routeDistance(cx, cz, E.line) < 17) continue;   // 斜著進路口時，岩塊不壓在主路上
+        for (let q = 0; q < 3; q++) {
+          const s = q ? rand(1.4, 2.8) : rand(4.2, 6.4), [x, z] = at(u + (q ? rand(-5, 5) : rand(-1, 1)), q ? rand(-5.5, -1) : rand(-1, 1));
+          put(L.stone, x, world.height(x, z) + s * .12, z, rand(0, 6.28), s, s * rand(.6, .85), s * rand(.75, 1.1), rand(-.25, .25), rand(-.25, .25));
+        }
+        if (k % 2) { const [x, z] = at(u + rand(-3, 3), -4.6), r = rand(.5, .85); put(L.log, x, world.height(x, z) + r * .8, z, ry + rand(-.35, .35), 1, r, r, 0, rand(-.05, .05)); }
+        box(u - 5, u + 5, -4, 3, 4.2);
+      }
+      bar.m = m; bar.tall = 4.2;
+      continue;
+    }
     let tall = 0;
     // 後排：貨櫃疊 2~4 層（靠大樓那兩端疊高）
     for (let k = 0; k < n; k++) {
@@ -273,6 +284,10 @@ function buildRoute(world, E) {
   };
   IM(containerGeometry(), ctnMat, L.ctn); IM(jerseyGeometry(), concMat, L.jer); IM(tooth, concMat, L.tth); IM(hedgehogGeometry(), steelMat, L.hog);
   IM(carGeometry(), carMat, L.car); IM(new THREE.DodecahedronGeometry(1, 0), rubMat, L.rub); IM(new THREE.BoxGeometry(3.6, 1.0, 0.08), brdMat, L.brd);
+  if (wild) {
+    IM(world.fieldRock.geo, world.fieldRock.mat, L.stone);
+    IM(new THREE.CylinderGeometry(1, .78, 13, 12).rotateZ(Math.PI / 2), new THREE.MeshStandardMaterial({ map: A.rubD, normalMap: A.rubN, roughness: 1, color: 0x6a5038 }), L.log);
+  }
   const lg = new THREE.BoxGeometry(0.7, 0.5, 0.7);
   IM(lg, la, L.la, false); IM(lg, lb, L.lb, false);
   world.scene.add(g);
@@ -282,12 +297,41 @@ function buildRoute(world, E) {
 function buildSeals(world, E) {
   return E.secs.slice(1, -1).map((c) => {
     const a = E.pts[c.at - 1], b = E.pts[c.at], l = Math.hypot(b.x - a.x, b.z - a.z);
+    if (BATTLEFIELDS[world.battlefield]?.axis || E.bayCrossing && b.x < -BAY.shore) return wideSeal(world, c, a, b, l);
+    if (E.bayCrossing && Math.min(a.x, b.x) < BAY.shore) return null;   // 海面不封
     const bar = { gi: b.x / NODE, gj: b.z / NODE, di: (a.x - b.x) / l, dj: (a.z - b.z) / l };
     if (l < 200 || !Number.isInteger(bar.gi) || !Number.isInteger(bar.gj)) return null;   // 太短的彎道不封
     const R = buildRoute(world, { bars: [bar] });
     R.sec = c.i; R.s = c.s - bar.m.d; R.x = bar.m.cx; R.z = bar.m.cz; R.k = edgeKey(bar.gi, bar.gj, bar.gi + bar.di, bar.gj + bar.dj);
     return R;
   }).filter(Boolean);
+}
+// 開闊地封後路：橫跨整條走廊的一道障礙。山區是落石，廠區與機場是兩層貨櫃
+function wideSeal(world, c, a, b, l) {
+  const rocky = !!world.fieldRock && world.battlefield !== 'depot' && world.battlefield !== 'bayside', back = Math.min(70, l * .4), dx = (a.x - b.x) / l, dz = (a.z - b.z) / l;
+  const alongX = Math.abs(dx) > Math.abs(dz), cx = b.x + dx * back, cz = b.z + dz * back, step = rocky ? 8.5 : 12.4, boxes = [], spots = [], B = world.bounds;
+  const lo = (alongX ? B.z0 : B.x0) - 20, hi = (alongX ? B.z1 : B.x1) + 20;
+  for (let u = lo, i = 0; u <= hi; u += step, i++) {
+    const h = Math.sin(i * 12.9 + c.i * 78.2) * 43758.5, q = h - Math.floor(h), x = alongX ? cx + (rocky ? (q - .5) * 9 : 0) : u, z = alongX ? u : cz + (rocky ? (q - .5) * 9 : 0);
+    if (alongX && b.x < -BAY.shore && u > 66 && world.battlefield === 'bayside') break;   // 跑道留給救援機
+    const y = world.height(x, z); if (y > 34) continue;
+    spots.push({ x, z, y, q, i });
+    const w = rocky ? 5 + q * 3 : alongX ? 1.3 : 6.1, d = rocky ? 5 + q * 3 : alongX ? 6.1 : 1.3;
+    boxes.push({ x0: x - w, x1: x + w, z0: z - d, z1: z + d, top: y + (rocky ? 8 + q * 4 : 5.6), on: y + (rocky ? 8 + q * 4 : 5.6) });
+  }
+  const per = rocky ? 3 : 2, geo = rocky ? world.fieldRock.geo : new THREE.BoxGeometry(12.1, 2.7, 2.44), mat = rocky ? world.fieldRock.mat : new THREE.MeshStandardMaterial({ roughness: .7, metalness: .3 });
+  const mesh = new THREE.InstancedMesh(geo, mat, spots.length * per), o = new THREE.Object3D(), tint = [0x7a4030, 0x355a72, 0x8a8a82, 0x3d6458, 0x9a6a30];
+  spots.forEach(({ x, z, y, q, i }, n) => {
+    for (let k = 0; k < per; k++) {
+      if (rocky) { const s = (k ? 3 + q * 3 : 7 + q * 4.5) * (k === 2 ? .7 : 1), a = i * 2.4 + k * 2; o.position.set(x + (k ? Math.cos(a) * 7 : 0), y - (k ? 0 : 1) + (k === 1 ? 5 * q : 0), z + (k ? Math.sin(a) * 7 : 0)); o.rotation.set(q * .5, a, q * .4); o.scale.set(s, s * (.8 + q * .5), s); mesh.setColorAt(n * per + k, new THREE.Color().setScalar(.68 + q * .24)); }
+      else { o.position.set(x, y + 1.35 + k * 2.7, z); o.rotation.set(0, (alongX ? Math.PI / 2 : 0) + (q - .5) * .1, 0); o.scale.setScalar(1); mesh.setColorAt(n * per + k, new THREE.Color(tint[(i * 3 + k * 2) % 5])); }
+      o.updateMatrix(); mesh.setMatrixAt(n * per + k, o.matrix);
+    }
+  });
+  mesh.castShadow = mesh.receiveShadow = true; mesh.computeBoundingSphere(); mesh.userData.fieldGeometry = true;
+  const group = new THREE.Group(); group.add(mesh); world.scene.add(group);
+  for (const box of boxes) world.addCollider(box);
+  return { sec: c.i, s: c.s - back, x: cx, z: cz, k: 'wide' + c.i, boxes, group };
 }
 function setSeal(world, S, on) {
   S.on = on; S.group.visible = on; for (const b of S.boxes) b.top = on ? b.on : -1e4;
@@ -382,9 +426,9 @@ export class Encounter {
   get wantsTutorial() { return !!this.C.def.tutorial && !this.C.cp && this.sec === 0; }
   // 開機時：擺路障、先擺好第一區的遠處戰車，光柱／警示光先畫一次（編好 shader，第一次出現不卡）
   prep() {
-    if (!this.front && !this.C.def.route?.district) this.R = setRoute(this.C.world, this.baseRoute);
+    if (!this.front && (!this.C.def.route?.district || this.baseRoute.seal)) this.R = setRoute(this.C.world, this.baseRoute);
     if (this.C.def.route?.urbanOperation) this.operation = buildOperation(this, pointAt);
-    if (this.E.bayCrossing) this.C.world.blocked = this.E.blocked;
+    if (this.E.bayCrossing && !this.R) this.C.world.blocked = this.E.blocked;
     this.front?.prepare?.();
     for (const S of this.R?.seals || []) if (S.sec < this.sec - 1) setSeal(this.C.world, S, true);   // 從檢查點繼續：前面走過的都封著
     this.B = markers(this.C.scene);
@@ -793,10 +837,10 @@ export class Encounter {
     return this.E.bayCrossing && (q.kind === 'tank' || q.kind === 'heavy') ? this.shorePosition(at, q.kind) : at;
   }
 
-  // 重裝機與戰車留在本區所在岸。戰車會再吸附到 120m 路網，須避開貼著水面的 x=±240 車道。
+  // 重裝機與戰車留在本區所在岸。戰車會再吸附到 120m 路網，須避開貼著水面的車道。
   shorePosition(at, kind) {
     const { E, C, cur } = this, w = C.world, tank = kind === 'tank';
-    const side = Math.sign(E.pts[cur.at].x), limit = tank ? 2.5 * NODE + 1 : 250;
+    const side = Math.sign(E.pts[cur.at].x), limit = BAY.shore + (tank ? NODE / 2 + 1 : 30);
     if (at && at.x * side >= limit) return at;
     // 沿路線在錨點前後找一段沒有碰撞、遠離玩家與同波警示點的地面。
     for (let i = 1; i <= 48; i++) {

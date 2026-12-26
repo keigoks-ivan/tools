@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { fieldMaterial as material, PropBatch, signAtlas } from './front-scenery.mjs';
-import { buildBase, bayDoors } from './base-art.mjs';
+import { buildBase, baseGates, bayDoors } from './base-art.mjs';
+import { BASE_OPS } from './base-layout.mjs';
 import { LANDING, SHORE_GLSL } from './landing-layout.mjs?v=4';
 import { ingressArt } from './landing-ingress.mjs';
 
@@ -330,17 +331,17 @@ function portArchitecture(world, root, materials) {
   b.box('hull',181,24,0,2.1,.58,46);
   b.box('trim',181,14,-19,.48,13,.55);
   b.box('trim',181,14,19,.48,13,.55);
-  buildBase(world,b);
   ingressArt(world,b);
-  b.finish(root);dash.dispose();collar.dispose();tetra.dispose();tower.dispose();pebble.dispose();barrier.dispose();
+  b.finish(root);buildBase(world,root,materials);dash.dispose();collar.dispose();tetra.dispose();tower.dispose();pebble.dispose();barrier.dispose();
+  const op=Object.fromEntries(BASE_OPS.map(o=>[o.id,o.point])),over=(label,[x,z],dz,lift,width)=>[label,x,world.height(x,z+dz)+lift,z+dz-1.4,Math.PI,width];
   return signAtlas(root,[
     ['神戸外港',180.36,20,0,-Math.PI/2,35],
     ['機動部隊整備基地',247,world.height(247,178)+28,174.7,Math.PI,46],
-    ['受変電設備',76,world.height(76,399)+15,399,Math.PI,23],
-    ['車両整備庫',366,world.height(366,402)+15,402,Math.PI,23],
-    ['機体整備庫',91,world.height(91,556)+23,556,Math.PI,34],
-    ['出撃管制所',352,world.height(352,565)+19,565,Math.PI,27],
-    ['中央指揮所',226,world.height(226,655)+22,655,Math.PI,36],
+    over('受変電設備',op.power,36.6,16,26),
+    over('車両整備庫',op.motor,23,15,23),
+    over('機体整備庫',op.docks,24.6,23,34),
+    over('出撃管制所',op.launch,22.6,20,27),
+    over('中央指揮所',op.hq,68,31,36),
   ]);
 }
 
@@ -448,7 +449,7 @@ export function buildLandingSite(world, root) {
   const materials={
     hull:material(world,0x4a5b60,.59,.48,'paint'),
     trim:material(world,0xa0a9a3,.67,.31,'paint'),
-    paint:material(world,0x587680,.58,.24,'paint'),
+    paint:material(world,0x7d8178,.58,.24,'paint'),
     cargo:material(world,0xf5f2e9,.54,.23,'paint',true),
     glass:material(world,0x183a49,.24,.56),
     concrete:material(world,0x95938b,.88,.02,'precast'),
@@ -468,12 +469,16 @@ export function buildLandingSite(world, root) {
         float rib=1.-smoothstep(.015,.065,abs(fract(along)-.5));
         float metalLine=rib*(1.-smoothstep(.06,.55,fwidth(along)));
         diffuseColor.rgb*=(.76+salt*.86)*(1.-metalLine*.23);
+        // 大塊褪色、往下流的水痕與鏽
+        float fade=texture2D(map,vMapUv*.11).r, drip=texture2D(map,vec2(vMapUv.x*1.3,vMapUv.y*.05)).r, blot=texture2D(map,vMapUv*.37+.31).r;
+        diffuseColor.rgb*=mix(.72,1.16,smoothstep(.12,.42,fade))*mix(1.,.66,smoothstep(.24,.42,drip));
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.085,.045)*(.6+salt),smoothstep(.33,.48,blot)*smoothstep(.22,.40,drip)*.3);
       `);
     };
   }
-  materials.hull.color.setHex(0x62767b);
-  materials.hull.emissive.setHex(0x0e1418);
-  materials.paint.emissive.setHex(0x0d1317);
+  materials.hull.color.setHex(0x5b6365);
+  materials.hull.emissive.setHex(0x0c0f11);
+  materials.paint.emissive.setHex(0x0e0f0f);
   materials.cargo.emissive.setHex(0x121416);
   materials.asphalt.onBeforeCompile=shader=>{
     shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
@@ -487,23 +492,23 @@ export function buildLandingSite(world, root) {
           (.86+.14*smoothstep(.13,.83,tyre));
       #endif`);
   };
-  materials.glass.color.setHex(0x3c6572);
-  materials.glass.emissive.setHex(0x14222b);
+  materials.glass.color.setHex(0x2a3c44);
+  materials.glass.emissive.setHex(0x0b1216);
   const {water,time,bow,moving,escort}=shoreWater();root.add(water);
   const scenery=new THREE.Group();scenery.name='神戶外港・海堤與港區';root.add(scenery);
   const map=portArchitecture(world,scenery,materials);
-  const doors=bayDoors(world,scenery,materials.cargo);
+  const doors=bayDoors(world,scenery,materials.cargo),seals=baseGates(world,scenery,materials.cargo);
   const {ship,ramp}=buildCraft(root,materials);
   const flotilla=buildFlankingCraft(root,materials);
   const rampAngle=-.175;
   const sidewalls=[{z0:-23.0,z1:-20.5},{z0:20.5,z1:23.0}];
   const gate={z0:-19,z1:19};
   const site={
-    ship,ramp,flotilla,water,scenery,time,bow,moving,doors,progress:0,open:0,boxes:[...sidewalls,gate],
+    ship,ramp,flotilla,water,scenery,time,bow,moving,doors,seals,progress:0,open:0,boxes:[...sidewalls,gate],
     fleetReleased:false,fleetRun:0,
     setPose(progress,open,dt=0){
       this.progress=progress;this.open=open;
-      time.value+=dt;doors.tick(dt);
+      time.value+=dt;doors.tick(dt);seals.tick(dt);
       const x=THREE.MathUtils.lerp(LANDING.departure,LANDING.berth,progress);
       ship.position.x=x;ship.position.y=Math.sin(time.value*1.83)*.32*(1-progress);
       ship.rotation.x=Math.sin(time.value*1.47)*.016*(1-progress);

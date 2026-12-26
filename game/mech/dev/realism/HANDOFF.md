@@ -86,10 +86,25 @@ JSON 參數的單引號在 Git Bash 可以直接用；PowerShell 可能會吃掉
 - **手與動作**：長槍、手槍、衝鋒槍已換成 Blender 模型（`zero/dev/guns-src/`，`blender -b --factory-startup -P rifle.py -- <輸出資料夾>`）。手和手套還很粗；換彈、後座、走路晃動的動作還沒做。
 - **機甲動作**：`anim.js` 還沒動。要有重量感：重心轉移、腳踩實、起步與煞車的慣性、落地下沉、裝甲的細微晃動。
 - **城市**：爆炸；近處建築的水泥牆還偏平。遠景大樓、天空、山、煙柱、車、樹已重做（見下面「遠景怎麼做」）。
-- **機甲關卡的路線**：持有人說「一直在同一個場景裡面繞來繞去」，決定每關做一條三、四公里長的全新長條地圖，全程不斷景、一路往前推。第 1、2 關已完成，其餘八關還沒做。剩下最繞的是第 7、8 關。
-  - 做法：每條長街一份設定：第 1 關 `avenue.mjs`（往東）、第 2 關 `wangan.mjs`（灣岸高速，往西），登記在 `env.js` 的 `STRIPS` 與 `battlefields.js`（`strip: true`）。設定決定每個街廓蓋什麼、街上有什麼；共用的街道物件在 `dressAvenue()`。`buildStrip()` 進關才蓋，記憶體裡同時只留一條，換到另一條時釋放前一條。`world.bounds`／`world.roads` 是活動範圍與戰車路網。
-  - 路線寫 `seal: true` 時，走過的街道會在玩家離開並背對後封起來（`encounter.js` 的 `sealBehind`）。
-  - 檢查：`python play.py 1 0`、`python play.py 1 1`（要先開 `serve.py 8977`）會自動打完整關，印出每區時間、卡住的位置與封路。
+- **機甲關卡的路線**：持有人說「一直在同一個場景裡面繞來繞去」，決定每關做一條三、四公里長的全新長條地圖，全程不斷景、一路往前推。十關都已改完：
+
+  | 關 | 景觀 | 主要檔案 |
+  |---|---|---|
+  | 1 | 市區長街（往東） | `avenue.mjs` |
+  | 2 | 灣岸高速（往西） | `wangan.mjs` |
+  | 3 | 山麓：棚田、溪谷楓林、太陽能場、林道、貯木場、切通 | `hillside-*.mjs`；`HILL_GAPS` 決定在哪裡插入新路段 |
+  | 4 | 水壩峽谷 | `mountain-sorties.mjs`、`landforms.mjs` |
+  | 5 | 森林、纜車、神社、營地 | `mountain-sorties.mjs` 的 `woodland` |
+  | 6 | 煉油廠 | 同上 `refinery` |
+  | 7 | 搶灘後的長條海軍基地 | `naval-base.mjs`、`base-*.mjs`、`landing-*.mjs` |
+  | 8 | 商店街、海灣、機場跑道 | `bayside.mjs`、`runway.mjs`、`airfield-bay.mjs` |
+  | 9 | 雪山要塞 | `mountain-sorties.mjs` 的 `stronghold` |
+  | 10 | 運河、斜張橋、高樓峽谷、市政廳、廣場 | `skyline.mjs` |
+
+  - 市區長街：一份設定登記在 `env.js` 的 `STRIPS` 與 `battlefields.js`（`strip: true`）。設定決定每個街廓蓋什麼、街上有什麼；共用的街道物件在 `dressAvenue()`、`street-kit.mjs`。`buildStrip()` 進關才蓋，記憶體裡同時只留一條，換到另一條時釋放前一條。`world.bounds`／`world.roads` 是活動範圍與戰車路網。
+  - 戶外長條：`BATTLEFIELDS` 的 `axis`、`bounds`、`grid`、`clear`（不長樹的空地），地形寫在 `landforms.mjs` 的 `LANDFORMS`，路面與草邊在 `field-kit.mjs`。
+  - 路線寫 `seal: true` 時，走過的街道會在玩家離開並背對後封起來（`encounter.js` 的 `sealBehind`）。第 3 關由 `hillside-front.mjs` 的 `closeBehind` 等救護車隊通過才落石，第 7 關是據點之間的閘門。
+  - 檢查（要先開 `serve.py 8977`）：`python play.py 關卡 [叉路0/1]` 會自動打完整關，印出每區時間、卡住的位置與封路；`python lane.py 關卡...` 列出壓在主路上的碰撞盒。
 - **樹**：`street-trees.mjs` 有欅、銀杏、樟、楓四種，枝幹是幾何、葉團是貼圖卡；貼圖 `assets/street-trees-v1.webp` 由 `dev/realism/tree_atlas.py`（Blender）算圖、`tree_pack.py` 打包，沒有外來素材。山坡林地用 `light` 輕量版。
 - **招牌**：`road-signs.mjs` 是日本式路標（高速綠牌、情報板、路口案內、路口名牌、規制標誌、橫式號誌），長街由 `stripSigns()` 依路口自動佈置，可被踩倒。`town-signs.mjs` 是大樓袖看板與屋頂廣告，畫在店招圖集的下半張、跟樓一起倒。店名與品牌都是虛構。看圖集：`close.py` 加 `DUMP=1`。
 - **敵人**：子彈的光、士兵動作。

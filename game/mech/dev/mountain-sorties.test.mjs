@@ -1,16 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Group, MeshStandardMaterial, Vector3 } from 'three';
+import { BufferGeometry, Group, MeshStandardMaterial, Texture, Vector3 } from 'three';
 import { World } from '../env.js';
 import { fieldLayout } from '../battlefields.js';
 import { STAGE_DATA } from '../stages.js';
 import { Encounter, parse } from '../encounter.js';
 import { buildMountainSortie } from '../mountain-sorties.mjs';
+import { trace } from '../field-kit.mjs';
+
+// 草葉貼圖在瀏覽器裡用畫布現畫，測試只需要一張空畫布
+globalThis.document??={createElement:()=>({getContext:()=>new Proxy({},{get:()=>()=>{},set:()=>true})})};
 
 function fixture(n,sec=0) {
   const D=STAGE_DATA[n-1],R=D.route,L=fieldLayout(D.battlefield,R),group=new Group();
   const w=Object.assign(Object.create(World.prototype),{fieldRoute:R,battlefield:D.battlefield,
-    terrain:{height:()=>0},boxes:[],grid:new Map(),cellSize:60,fieldRoofMaterial:new MeshStandardMaterial(),
+    terrain:{height:()=>0},fieldPath:trace(R.pts),trample:[],
+    A:{asphD:new Texture(),asphN:new Texture(),rubD:new Texture(),rubN:new Texture()},fieldRock:{geo:new BufferGeometry(),mat:new MeshStandardMaterial()},boxes:[],grid:new Map(),cellSize:60,fieldRoofMaterial:new MeshStandardMaterial(),
     blds:L.structures.filter(s=>s.target).map(s=>({cx:s.x,cz:s.z,gy:0,st:0,hpMax:7})),
     hitBuilding(p,dmg) {
       const b=this.blds.find(b=>b.cx===p.x&&b.cz===p.z);
@@ -37,9 +42,9 @@ test('山區四線各有十二段，沿途穿過實體設施後可以抵達終�
   for(const n of [4,5,6,9]) {
     const {w,E,e,site,R,triangles,group}=fixture(n);
     assert.equal(E.secs.length,12);
-    assert(E.len>=2100 && E.len<3000);
-    assert(triangles<29000, n+' / '+triangles);
-    assert(group.children.length<=6);
+    assert(E.len>=3300 && E.len<3700, n+' / '+E.len);
+    assert(triangles<{4:38000,5:26000,6:98000,9:48000}[n], n+' / '+triangles);
+    assert(group.children.length<=40, n+' / '+group.children.length);
     e.sec=11;site.update(e,.05);
     for(let i=1;i<R.pts.length;i++){
       const [ax,az]=R.pts[i-1],[x,z]=R.pts[i],height=R.secs.find(c=>c.at===i)?.climb||0;

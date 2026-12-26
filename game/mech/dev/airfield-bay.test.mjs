@@ -1,52 +1,42 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Group,Vector3} from 'three';
 import {STAGE_DATA} from '../stages.js';
-import {BAY,fieldHeight,fieldLayout} from '../battlefields.js';
-import {buildBayCrossing} from '../airfield-bay.mjs';
-import {World,FACADES} from '../env.js';
+import {BAY,inBay,routeDistance} from '../battlefields.js';
+import {BAYSIDE,BAYSIDE_TARGETS,baysidePlan} from '../bayside.mjs';
+import {RUNWAY} from '../runway.mjs';
+import {World} from '../env.js';
 
 const route=STAGE_DATA[7].route;
-test('第八關兩岸與水域高度固定，舊航空基地仍使用原地形',()=>{
-  assert.equal(route.bayCrossing,true);
-  for(const z of [-800,0,340,800])for(const sign of [-1,1]){
-    assert.equal(fieldHeight(sign*220,z,'airfield',route,55),0);
-    assert.equal(fieldHeight(sign*219.9,z,'airfield',route,55),-8);
+test('航道與兩岸高度固定，只有第八關的長街有海床',()=>{
+  const world=Object.assign(Object.create(World.prototype),{baySite:{},terrain:{height:()=>0}});
+  for(const z of [-600,0,340,800])for(const s of [-1,1]){
+    assert.equal(world.height(s*BAY.shore,z),0);
+    assert.equal(world.height(s*(BAY.shore-.1),z),BAY.bed);
   }
-  assert.equal(fieldHeight(0,340,'airfield',{...route,bayCrossing:false},55),0);
+  assert.equal(world.height(0,BAY.z0),0);
+  world.baySite=null;assert.equal(world.height(0,340),0);
   assert(BAY.bed<BAY.level&&BAY.level<0);
 });
 
-test('神戶港至西岸跑道的全程可通行，兩岸建物與海面不阻擋目標',()=>{
-  const layout=fieldLayout('airfield',route);
-  const world=Object.assign(Object.create(World.prototype),{fieldRoute:route,battlefield:'airfield',terrain:{height:()=>0},boxes:[],grid:new Map(),cellSize:60,cityFacadeMaterials:[]});
-  const group=new Group();
-  // 只接收合併網格的頂點，無須在 Node 建立畫布或載入貼圖。
-  let faces=0;
-  const bucket=()=>({p:[],quad(a,b,c,d,n){
-    for(const p of [a,b,c,d,n])assert(p.every(Number.isFinite));
-    faces++;
-  }});
-  const site=world.baySite=buildBayCrossing(world,group,layout.structures,{bucket,box(){},walls(){},architecture(){},put(){},facades:FACADES,rng:()=>()=>.45});
-  assert(site.buildings.length>95);
-  assert(faces>1000 && faces<12000);
-  const sea=group.getObjectByName('kobe-bay');
-  assert.equal(sea.position.y,-1.5);
-  assert.equal(sea.geometry.index.count,6);
-  assert.equal(world.height(0,340),BAY.bed);
-  assert.equal(world.height(-220,340),0);
-  for(const s of layout.structures){
-    const w=(s.width||30)/2,d=(s.depth||32)/2;
-    if(s.target)assert(!world.boxes.some(b=>s.x+w>b.x0&&s.x-w<b.x1&&s.z+d>b.z0&&s.z-d<b.z1),s.name);
-    world.addCollider({x0:s.x-w,x1:s.x+w,z0:s.z-d,z1:s.z+d,top:20});
-  }
-  for(let i=1;i<route.pts.length;i++){
-    const [a,b]=route.pts[i-1],[x,z]=route.pts[i],n=Math.ceil(Math.hypot(x-a,z-b)/2);
-    for(let j=0;j<=n;j++){
-      const p=new Vector3(a+(x-a)*j/n,0,b+(z-b)*j/n);
-      assert(!world.collide(p,12,0),'第 '+i+' 段動線受阻');
+test('任務目標都有對應設施，離行進路線夠遠',()=>{
+  const goals=route.secs.flatMap(s=>s.targets||[]);
+  for(const t of goals){
+    const S=BAYSIDE_TARGETS.find(b=>Math.abs(b.x-t.x)<b.w/2&&Math.abs(b.z-t.z)<b.d/2);
+    if(!S)assert.equal(t.name,'封鎖控制樓');
+    else {
+      for(const x of [S.x-S.w/2,S.x+S.w/2])for(const z of [S.z-S.d/2,S.z+S.d/2]){assert(routeDistance(x,z,route.pts)>14,t.name);assert(!inBay(x,z));}
     }
+    assert(t.x>BAYSIDE.bounds.x0&&t.x<BAYSIDE.bounds.x1&&t.z>BAYSIDE.bounds.z0&&t.z<BAYSIDE.bounds.z1);
   }
-  for(let z=-750;z<=750;z+=8)assert(!world.collide(new Vector3(-420,0,z),42,0),'跑道有障礙物');
-  site.dispose();
+  assert.equal(goals.length,BAYSIDE_TARGETS.length+1);
+});
+
+test('街區只蓋在東岸與機場邊緣，航道、跑道與推進路線留空',()=>{
+  const plan=baysidePlan();
+  for(const [i,j] of plan.cells){
+    const x=(i+.5)*120,z=(j+.5)*120;
+    assert(Math.abs(x)>BAY.shore&&(x>0||z<-240),'街廓落在航道或停機坪');
+  }
+  for(let x=RUNWAY.x0;x<=RUNWAY.x1;x+=20)assert(!inBay(x,RUNWAY.z)&&plan.reserve(x-1,x+1,RUNWAY.z-1,RUNWAY.z+1));
+  for(let z=-600;z<200;z+=50)assert(plan.reserve(-1,1,z,z+1));
 });

@@ -6,7 +6,7 @@ import { parse, encGroups, setRoute, Encounter } from './encounter.js';
 import { STAGE_DATA } from './stages.js';
 import { steer, squadFlank, searchPoint, coveringFire, shareContact, flankAvailable, segmentBox, routeDirection, allyInLane, brakeForTurn } from './tactics.js';
 import { FLIGHT, airInterceptHeight, rayCapsule } from './flight.mjs';
-import { BAY, overBay } from './battlefields.js';
+import { BAY, inRiver, overBay } from './battlefields.js';
 import { companionSpawn, MechCompanion } from './mech-companion.mjs?v=2';
 
 const FIELD = { x0: -700, x1: 700, z0: -700, z1: 700 };   // 沒指定活動範圍的場地
@@ -266,7 +266,7 @@ export class Combat {
       const h = w.height(x, z);
       if (w.support(x, z, 5, h + 0.5) > h + 0.5) continue;
       const t = _a.set(x, h, z);
-      if (w.collide(t, 5, h)) continue;
+      if (w.collide(t, 5, h) || w.battlefield === 'skyline' && inRiver(x, z)) continue;
       if (!fx && !fz) { fx = x; fz = z; }
       // 落地後要看得到玩家（落地點在空地上、視線不被大樓擋）
       if (w.raycast(_c.set(x, h + 12, z), pc, null) < 0) found = true;

@@ -76,7 +76,7 @@ test('bay emergency glide stays off the seabed, can restart and land beyond the 
   for (const dt of [1/30,1/60]) {
     const {p,world,land}=fixture();
     world.fieldRoute={bayCrossing:true};
-    world.height=world.support=x=>Math.abs(x)<220?-8:0;
+    world.height=world.support=x=>Math.abs(x)<420?-8:0;
     p.pos.set(5,36,350); p.grounded=false; p.flying=true; p.flightAltitude=36; p.en=.01;
     step(p,3,{},dt);
     assert(!p.grounded&&!p.flying&&p.pos.y>=0&&p.pos.y<1&&land()===0);
@@ -85,7 +85,7 @@ test('bay emergency glide stays off the seabed, can restart and land beyond the 
     p.update(dt,{...idle,flight:true});
     step(p,1,{hover:true},dt);
     assert(p.flying&&p.pos.y>8);
-    p.pos.x=-224;
+    p.pos.x=-424;
     step(p,3,{descend:true},dt);
     assert(p.grounded&&!p.flying&&land()===1);
     world.fieldRoute={}; p.pos.x=0;

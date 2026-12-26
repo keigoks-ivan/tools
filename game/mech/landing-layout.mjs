@@ -16,6 +16,9 @@ export const LANDING_ROUTE = {
   ],
 };
 
+export const BASE_LEVEL = 7.1;
+const ease = t => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
+
 export function landingShore(z) {
   return -320 + 5 * Math.sin(z * .012) + 3.3 * Math.sin(z * .031);
 }
@@ -23,7 +26,9 @@ export function landingShore(z) {
 export function landingGround(x, z) {
   const shore = x - landingShore(z);
   if (shore < 0) return Math.max(-28, shore * .15);
-  return (1 - Math.exp(-shore / 83)) * 7.1;
+  // 基地的地坪整平成同一個高度，樓房與路面才接得上
+  const flat = ease((x + 74) / 46) * ease((z - 178) / 34), h = (1 - Math.exp(-shore / 83)) * 7.1;
+  return h + (BASE_LEVEL - h) * flat;
 }
 
 // 和地形材質、海水共用同一條岸線。

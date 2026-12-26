@@ -27,16 +27,14 @@ test('undergrowth has a low crown and no tree trunk within the shared leaf geome
   assert(g.boundingBox.max.y<3&&g.boundingBox.min.y>=0);assert([...g.attributes.leaf.array].every(v=>v===1));
   assert(g.attributes.position.array.every(Number.isFinite));assert(g.attributes.position.count/3<100);g.dispose();
 });
-test('six facility styles emit bounded architecture, and hangars have curved roof profiles',()=>{
-  let hangarHeights=new Set();
-  for(const profile of ['valley','forest','depot','badlands','airfield','fortress']) {
+test('五種場地的建物外觀都有界，面數不超標',()=>{
+  for(const profile of ['valley','forest','depot','badlands','fortress']) {
     let faces=0,boxes=0;
     const box=(...a)=>{boxes++;assert(a.slice(0,6).every(Number.isFinite));assert(a[1]>=a[0] && a[3]>=a[2] && a[5]>=a[4]);};
-    const face=(...a)=>{faces++;for(const p of a.slice(0,4)){assert(p.every(Number.isFinite));if(profile==='airfield')hangarHeights.add(p[1]);}};
+    const face=(...a)=>{faces++;for(const p of a.slice(0,4))assert(p.every(Number.isFinite));};
     fieldArchitecture({x0:-24,x1:24,z0:-17,z1:17,target:false},profile,16,box,face,()=>{});
     assert(faces>0 && faces<100);assert(boxes>5 && boxes<150);
   }
-  assert(hangarHeights.size>6);
 });
 
 test('radar dishes and lattice masts emit finite surfaces within a small shared geometry budget',()=>{

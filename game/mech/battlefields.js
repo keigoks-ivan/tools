@@ -1,5 +1,7 @@
+import { HILL_MOUND, HILL_STRETCH, PORTAL, hillU } from './hillside-layout.mjs';
 import { ImprovedNoise } from 'three/addons/math/ImprovedNoise.js';
 import { kobeElevation } from './kobe-relief.mjs';
+import { LANDFORMS } from './landforms.mjs';
 import { landingGround, landingShore } from './landing-layout.mjs?v=4';
 const noise = new ImprovedNoise();
 // 關卡場地：沿用既有任務路線，路線周圍整平，地形與掩體只在換關時建立。
@@ -11,22 +13,46 @@ export const BATTLEFIELDS = {
   kl: { mode:2, label:'吉隆坡環線', relief:190, trees:0, rocks:0 },
   tokyo: { mode:3, label:'東京灣岸', relief:0, trees:0, rocks:0 },
   taipei: { mode:1, label:'台北盆地', relief:140, trees:0, rocks:0 },
-  valley: { mode: 1, label: '山谷砲兵陣地', relief: 220, trees: 220, rocks: 90 },
-  forest: { mode: 2, label: '山麓林地', relief: 110, trees: 1200, rocks: 45 },
-  depot: { mode: 3, label: '工業補給基地', relief: 35, trees: 0, rocks: 25 },
+  // axis＝長條的前進軸；trees 只算走廊兩旁真的種下去的樹，遠坡的林相由地面貼圖表現
+  valley: { mode: 1, label: '山谷砲兵陣地', relief: 260, trees: 420, rocks: 150, axis: 'z',
+    bounds: { x0: -120, x1: 240, z0: -1770, z1: 1770 }, grid: { x: [-520, 640], z: [-2100, 2100] }, roads: { i0: 0, i1: 1, j0: -14, j1: 14 } },
+  // clear＝建物、營地、神社周圍不種樹的空地 [x, z, 半徑]
+  forest: { mode: 2, label: '山麓林地', relief: 210, trees: 2100, rocks: 60, axis: 'z',
+    clear: [[62,1560,48],[-58,1450,18],[178,884,26],[62,858,18],[186,640,22],[184,590,16],[302,560,18],[165,84,34],[165,-120,12],[165,-360,12],[165,-596,34],[-20,-1010,14],[-40,-1010,14],[-60,-1010,14],[-86,-1010,18],[66,-1190,28],[-58,-1440,34],[58,-1450,24],[-62,-1670,34],[62,-1670,40]],
+    bounds: { x0: -160, x1: 400, z0: -1830, z1: 1770 }, grid: { x: [-560, 820], z: [-2100, 2100] }, roads: { i0: 0, i1: 2, j0: -15, j1: 14 } },
+  depot: { mode: 3, label: '工業補給基地', relief: 60, trees: 0, rocks: 0, axis: 'x',
+    bounds: { x0: -1770, x1: 1830, z0: -230, z1: 350 }, grid: { x: [-2000, 2000], z: [-900, 1000] }, roads: { i0: -14, i1: 14, j0: -1, j1: 2 } },
   badlands: { mode: 4, label: '荒野防線', relief: 130, trees: 0, rocks: 130 },
-  airfield: { mode: 5, label: '高原航空基地', relief: 55, trees: 20, rocks: 35 },
-  fortress: { mode: 6, label: '山隘要塞', relief: 270, trees: 140, rocks: 105 },
-  hillside: { mode: 2, label: '神戶山麓疏散線', relief: 193, trees: 260, rocks: 42 },
-  landing: { mode: 7, label: '神戶外港', relief: 142, trees: 36, rocks: 20 },
+  fortress: { mode: 6, label: '山隘要塞', relief: 330, trees: 200, rocks: 190, axis: 'x',
+    bounds: { x0: -1780, x1: 1770, z0: -420, z1: 170 }, grid: { x: [-2100, 2100], z: [-800, 560] }, roads: { i0: -14, i1: 14, j0: -2, j1: 0 } },
+  skyline: { mode: 0, strip: true, label: '神戶市政大街', relief: 0, trees: 0, rocks: 0 },
+  bayside: { mode: 0, strip: true, label: '神戶灣航空基地', relief: 0, trees: 0, rocks: 0 },
+  hillside: { mode: 2, label: '神戶山麓疏散線', relief: 193, trees: 460, rocks: 60,
+    bounds: { x0: -700, x1: 2020, z0: -470, z1: 420 }, grid: { x: [-820, 2200], z: [-640, 540] } },
+  // bounds＝機體活動範圍；grid＝地形頂點集中的範圍（x 起訖、z 起訖），長條場地用
+  landing: { mode: 7, label: '神戶外港', relief: 142, trees: 150, rocks: 40,
+    bounds: { x0: -700, x1: 700, z0: -700, z1: 2690 }, grid: { x: [-700, 1300], z: [-700, 2900] }, annex: 'naval' },
 };
 // 市區街道的場地：1.5 公里見方的神戶市區，以及各關專用的長條城區
 export const isTown = (name) => name === 'city' || !!BATTLEFIELDS[name]?.strip;
-export const BAY = { shore:220, limit:1500, level:-1.5, bed:-8 };
+// 第 8 關的航道：|x|<shore、z>z0 是海
+export const BAY = { shore:420, z0:-700, level:-1.5, bed:-8 };
+// 第 10 關的運河：北邊來的主河道 → 沿運河大道轉東 → 往南出海。v＝南北向；街道跨河的地方是橋，照走
+export const RIVER = [{ x0:738, x1:822, z0:-820, z1:222, v:true }, { x0:822, x1:1422, z0:138, z1:222 }, { x0:1338, x1:1422, z0:222, z1:820, v:true }];
+export const RIVER_LEVEL = -2.4, RIVER_BED = -6;
+export function inRiver(x, z) {
+  for (const q of RIVER) if (x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1) {
+    const t = q.v ? z : x;
+    return !((!q.v || Math.abs(z) < 260) && Math.abs(t - 120 * Math.round(t / 120)) < 17);
+  }
+  return false;
+}
+export const inBay = (x, z) => Math.abs(x) < BAY.shore && z > BAY.z0;
 export function overBay(world, pos) {
-  return world.fieldRoute?.bayCrossing && Math.abs(pos.x) < BAY.shore && Math.abs(pos.z) < BAY.limit;
+  return world.fieldRoute?.bayCrossing && inBay(pos.x, pos.z);
 }
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+export const inClearing = (F, x, z, m = 0) => !!F?.clear?.some(([u, v, r]) => Math.hypot(x - u, z - v) < r + m);
 export function routeDistance(x, z, pts) {
   let d = Infinity;
   for (let i = 1; i < pts.length; i++) {
@@ -53,30 +79,46 @@ export function fieldHeight(x, z, profile, route, base = 0) {
   if (profile === 'landing') {
     const h=landingGround(x,z);
     if(x<landingShore(z))return h+(base-h)*smooth(4100,5000,Math.max(Math.abs(x),Math.abs(z)));
-    const upper=smooth(430,1180,x)*F.relief;
+    // 基地與東側市街是平地；山從市街後面、指揮庭後面升起
+    const plain=smooth(150,330,z), from=430+plain*320, upper=Math.max(smooth(from,from+750,x),.8*smooth(2790,3500,z)*smooth(-230,140,x))*F.relief;
     const ridge=.45+.55*(1-Math.abs(noise.noise(x/318,7,z/333)));
     const valleys=noise.noise(z/440,24,x/1050);
     const outerRidge=Math.pow(1-Math.abs(noise.noise((x+valleys*290)/495,18,z/650)),2.3);
-    const foothills=smooth(550,1410,x)*F.relief*(outerRidge*.76+valleys*.42);
+    const foothills=smooth(550+plain*230,1410+plain*120,x)*F.relief*(outerRidge*.76+valleys*.42);
     const edge=Math.max(smooth(1400,4500,x),smooth(4100,5000,Math.abs(z)));
     return (h+upper*ridge+foothills)*(1-edge)+base*edge;
   }
   if(profile==='hillside'){
     // 戰線在坡麓緩台上。台地以北銜接既有神戶高程，以南向市區下降。
+    // 新拉開的路段沿用同一道坡，兩側各有自己的山形：山溪、台地、杉林谷、貯木場、切通；最後整座山擋在隧道後面
+    const wide=x,off=Math.abs(z-10);let flank=0;
+    for(const [k,[a,c]] of HILL_STRETCH.entries()){
+      const on=smooth(a-20,a+70,x)*(1-smooth(c-70,c+20,x));if(!on||!k)continue;
+      const [n0,nh,s0,sh]=[[],[165,34,230,16],[190,48,999,0],[128,64,140,50],[170,70,185,34],[104,58,104,58]][k];
+      const crag=.62+.38*Math.pow(1-Math.abs(noise.noise(x/105,31,z/130)),2)+.10*noise.noise(x/34,7,z/34);
+      flank+=on*crag*(z<10?nh*smooth(n0,n0+(k===5?95:230),off):sh*smooth(s0,s0+(k===5?95:170),off)*(k===5?1:1-smooth(420,640,off)));
+    }
+    if(x>PORTAL-90){
+      const side=smooth(52,80,Math.abs(z-38)),deep=smooth(PORTAL+72,PORTAL+104,x);
+      flank=Math.max(flank,HILL_MOUND(x,z)*Math.max(side*smooth(PORTAL-88,PORTAL-22,x),deep));
+    }
+    x=hillU(x);
     const bench=smooth(-650,700,x)*48,north=-z;
     const rise=Math.max(0,north-155);
     const terrace=bench+Math.min(rise,440)*(.085+.018*noise.noise(x/185,2,z/248));
     const blend=Math.max(smooth(420,1150,north),smooth(165,650,z),smooth(710,1190,Math.abs(x)));
-    if(!blend)return terrace;
+    if(!blend)return terrace+flank;
     const foothill=route.relief?kobeElevation(route.relief,x-950,z-1430):
       13+smooth(90,1750,north)*(205+80*noise.noise(x/390,4,z/460));
-    const slope=terrace+(foothill-terrace)*blend;
-    const edge=smooth(3850,5000,Math.max(Math.abs(x),Math.abs(z)));
+    const slope=terrace+(foothill-terrace)*blend+flank*(1-smooth(900,1400,Math.max(off,wide-PORTAL+500)));
+    const edge=smooth(3850,5000,Math.max(Math.abs(wide),Math.abs(z)));
     return slope*(1-edge)+base*edge;
   }
-  if(profile==='airfield'&&route.bayCrossing){
-    if(Math.abs(x)<BAY.shore&&Math.abs(z)<BAY.limit)return BAY.bed;
-    return base*smooth(1050,2350,Math.max(Math.abs(x),Math.abs(z)));
+  if (LANDFORMS[profile]) {
+    let clear = routeDistance(x, z, route.pts);
+    for (const sec of route.secs) for (const t of sec.targets || []) clear = Math.min(clear, Math.hypot(x - t.x, z - t.z));
+    for (const t of route.pads || []) clear = Math.min(clear, Math.hypot(x - t.x, z - t.z));
+    return Math.max(Math.abs(x), Math.abs(z)) >= 5000 ? base : LANDFORMS[profile](x, z, clear, route, base, F.relief);
   }
   const r = Math.hypot(x, z);
   if (r > 2400) {
@@ -86,9 +128,7 @@ export function fieldHeight(x, z, profile, route, base = 0) {
   }
   // 近處為可作戰的緩坡，山稜從戰場邊緣抬起；路線與目標旁保留安全走廊。
   let clear = routeDistance(x, z, route.pts);
-  if (profile === 'airfield') clear = Math.min(clear, Math.hypot(Math.max(0,Math.abs(x+420)-48),Math.max(0,Math.abs(z)-900)));
   for (const sec of route.secs) for (const t of sec.targets || []) clear = Math.min(clear, Math.hypot(x - t.x, z - t.z));
-  for (const t of route.pads || []) clear = Math.min(clear, Math.hypot(x - t.x, z - t.z));
   const wx=x+noise.noise(x/600,7,z/600)*180,wz=z+noise.noise(x/600,19,z/600)*180;
   const ridge = .24+Math.pow(1-Math.abs(noise.noise(wx/350,11,wz/350)),2)*.65+noise.noise(wx/130,23,wz/130)*.18;
   const outer = smooth(650, 1250, r), inner = smooth(70, 170, clear);
@@ -101,53 +141,30 @@ export function fieldLayout(profile, route) {
   if (profile === 'hillside') return { ...BATTLEFIELDS.hillside, structures: [] };
   const targets = route.secs.flatMap(s => s.targets || []).map(t => ({ x: t.x, z: t.z, target: true, name: t.name }));
   const structures = [...targets];
-  const bay=profile==='airfield'&&route.bayCrossing;
-  if(bay) {
-    // 西岸兩列機庫與整備棟。主跑道及進場滑行道不放置儲槽。
-    for(const [x,z,kind] of [
-      [-285,-715],[-285,-620,'office'],[-285,-515],[-285,-435],[-285,-220,'workshop'],
-      [-285,-130],[-285,-50],[-285,90,'office'],[-285,520],[-285,605],
-      [-716,380],[-716,296],[-716,212,'workshop'],[-716,80],[-716,-10],[-716,-100],
-      [-716,-287,'office'],[-716,-370],[-716,-450],[-716,-530],[-716,-665,'workshop'],
-    ]) {
-      if(routeDistance(x,z,route.pts)<72||structures.some(s=>Math.hypot(s.x-x,s.z-z)<70))continue;
-      structures.push({x,z,target:false,kind,width:kind?26:54,depth:kind?24:42});
-      if(structures.length>=30)break;
-    }
-  } else for (let i = 1; i < route.pts.length; i += 2) {
-    const [x, z] = route.pts[i];
-    const sx = Math.round(x / 120) * 120 + (i % 4 === 1 ? 60 : -60), sz = Math.round(z / 120) * 120 + 60;
-    if (routeDistance(sx, sz, route.pts) < 42 || structures.some(t => Math.hypot(t.x - sx, t.z - sz) < 55)) continue;
-    structures.push({ x: sx, z: sz, target: false });
-  }
-  if(!bay&&(profile==='airfield'||profile==='depot')) {
-    // 服務建物集中在既有設施旁，保留任務走廊與跑道。
-    const anchors=structures.filter(s=>!s.target);
-    for(const [i,a] of anchors.entries())for(const side of [-1,1]) {
-      const x=a.x+side*95,z=a.z+(i%2?90:-90);
-      if(routeDistance(x,z,route.pts)<65||structures.some(s=>Math.hypot(s.x-x,s.z-z)<72))continue;
-      if(profile==='airfield'&&Math.abs(x+420)<95&&Math.abs(z)<980)continue;
-      structures.push({x,z,target:false,kind:(i+side)%2?'workshop':'office',width:26,depth:24});
-    }
-  }
   for(const s of structures) {
-    if(bay&&s.target&&/機庫/.test(s.name)){s.hangar=true;s.width=51;s.depth=38;}
-    else if(profile==='airfield'&&s.target&&/指揮|主雷達/.test(s.name))s.kind='tower';
-    else if(s.target&&/防空|彈藥/.test(s.name))s.kind='bunker';
+    if(/防空|彈藥/.test(s.name))s.kind='bunker';
   }
-  if(bay)return { ...BATTLEFIELDS.airfield, label:'神戶港・海上航空基地', structures, trees:0, rocks:0, bayCrossing:true };
   return { ...BATTLEFIELDS[profile], structures };
 }
 
 // 同一張網格將 65% 的頂點集中在中央 3 公里；反函數供碰撞取樣使用。
+//   detailed 傳 [起, 訖] 時改集中在那一段（長條場地），兩側各分 17.5%
 export function fieldGridCoordinate(i, segments, size, detailed = false) {
   const t = i / segments * 2 - 1;
   if (!detailed) return t * size / 2;
+  if (detailed.length) {
+    const [lo, hi] = detailed, u = i / segments;
+    return u < .175 ? -size / 2 + u / .175 * (lo + size / 2) : u > .825 ? hi + (u - .825) / .175 * (size / 2 - hi) : lo + (u - .175) / .65 * (hi - lo);
+  }
   const a = Math.abs(t), core = Math.min(1500, size * 0.3);
   return Math.sign(t) * (a <= 0.65 ? a / 0.65 * core : core + (a - 0.65) / 0.35 * (size / 2 - core));
 }
 export function fieldGridIndex(x, segments, size, detailed = false) {
   if (!detailed) return (x + size / 2) / size * segments;
+  if (detailed.length) {
+    const [lo, hi] = detailed;
+    return segments * (x < lo ? (x + size / 2) / (lo + size / 2) * .175 : x > hi ? .825 + (x - hi) / (size / 2 - hi) * .175 : .175 + (x - lo) / (hi - lo) * .65);
+  }
   const a = Math.abs(x), core = Math.min(1500, size * 0.3);
   const t = a <= core ? a / core * 0.65 : 0.65 + (a - core) / (size / 2 - core) * 0.35;
   return (Math.sign(x) * t + 1) * segments / 2;

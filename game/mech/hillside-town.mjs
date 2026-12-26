@@ -1,5 +1,5 @@
 import { routeDistance } from './battlefields.js';
-import { HILL_ALLEY, HILL_COVER, HILL_EXIT, HILL_LINES, HILL_LOTS } from './hillside-layout.mjs';
+import { HILL_ALLEY, HILL_COVER, HILL_EXIT, HILL_LINES, HILL_LOTS, HILL_STRETCH, hx } from './hillside-layout.mjs';
 
 // 巷道折線同時決定宅地的出入口及實際鋪設的路面。
 export const RESIDENTIAL_LANES=[
@@ -16,7 +16,7 @@ export const RESIDENTIAL_LANES=[
   [[-337,-53],[-292,-61],[-251,-52]],
   [[-119,0],[-87,1],[-58,7],[-23,14],[13,17],[38,26],[63,38]],
   [[436,48],[503,40],[622,44],[719,69],[804,74]],
-];
+].map(l=>l.map(([x,z])=>[hx(x),z]));
 export const LOCAL_LINKS=[
   [[-337,-75],[-345,-159],[-326,-205],[-351,-270]],
   [[-119,-80],[-111,-150],[-136,-193],[-158,-244],[-164,-295],[-183,-389]],
@@ -25,9 +25,9 @@ export const LOCAL_LINKS=[
   [[-78,38],[-95,21],[-119,0],[-91,-19],[-83,-31]],
   [[-358,-28],[-337,-17],[-337,0]],
   [[436,48],[435,84],[462,92]],
-];
-const sideRoads=[0,1].map(i=>[[-590,10],...HILL_LINES.map(l=>l.posts[i]),HILL_EXIT,[680,10]]);
-export const BATTLE_ROADS=[...sideRoads,...HILL_LINES.map(l=>l.posts),HILL_ALLEY,[[-337,-75],[-337,89]],[[-119,-80],[-119,104]]];
+].map((l,i)=>l.map(([x,z])=>[i<4?x+220:hx(x),z]));   // 前四條是商店街兩翼的岔路，整條跟著街區平移
+const sideRoads=[0,1].map(i=>[[-590,10],...HILL_LINES.map(l=>l.posts[i]),HILL_EXIT,[hx(680),10]]);
+export const BATTLE_ROADS=[...sideRoads,...HILL_LINES.map(l=>l.posts),HILL_ALLEY,[[hx(-337),-75],[hx(-337),89]],[[hx(-119),-80],[hx(-119),104]]];
 const noise=(i,j,k)=>{const v=Math.sin(i*731.27+j*39.41+k*10.927)*45807.13;return v-Math.floor(v);};
 
 export function townLots(){
@@ -45,6 +45,8 @@ export function townLots(){
           // 同一排數戶共用宅地，遇到山溝及庭園一起斷開，避免整面坡等距排屋。
           if(i<5&&noise(i,Math.floor(x/68),side)<(i===2?.58:.44))continue;
           const span=Math.hypot(w,d)*.5;
+          // 新拉開的路段是棚田、溪谷和林道，近路這一帶不蓋住宅。
+          if(Math.abs(z)<250&&HILL_STRETCH.some(([a,c])=>x>a-w&&x<c+w))continue;
           if(BATTLE_ROADS.some(road=>routeDistance(x,z,road)<span+18)||
             LOCAL_LINKS.some(road=>routeDistance(x,z,road)<span+3.4)||
             RESIDENTIAL_LANES.some(other=>other!==lane&&routeDistance(x,z,other)<span+2.8)||

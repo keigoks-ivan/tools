@@ -99,7 +99,7 @@ test('all six hillside sectors offer shoot-through gaps beside solid mech-height
     const beside=c.z+(c.z<0?1:-1)*(c.d/2+4);
     from.z=to.z=beside;assert(w.raycast(from,to,null)<0,'firing gap '+c.x+','+c.z);
   }
-  const road=[[-577,10],...HILL_LINES.map(l=>l.posts[0]),HILL_EXIT,[688,10]];
+  const road=[[-577,10],...HILL_LINES.map(l=>l.posts[0]),HILL_EXIT,[HILL_EXIT[0]+61,10]];
   for(let i=1;i<road.length;i++){
     const [a,b]=road.slice(i-1,i+1);
     for(let n=0;n<=100;n++){
@@ -131,7 +131,7 @@ test('hillside convoy follows secured lines and the road is navigable',()=>{
 test('campaigns have comparable route lengths to adjoining chapters and finite, split reinforcements',()=>{
   const hill=STAGES[2],port=STAGES[6];
   assert.equal(hill.battlefield,'hillside');
-  assert(hill.enc.len>STAGES[3].enc.len&&port.enc.len>STAGES[5].enc.len);
+  for(const d of STAGES)assert(d.enc.len>=3300&&d.enc.len<4100,d.name+' '+d.enc.len);
   assert.equal(hill.groups.flat().length,144);assert(BASE_OPS.flatMap(op=>op.waves.join(' ').split(' ')).length>=96);
   assert(![...hill.route.secs,...port.route.secs].some(s=>s.hold));
 });
@@ -190,4 +190,24 @@ test('a command duel checkpoint rebuilds the commander and final six guards with
   assert.equal(front.wave,hq.waves.length);assert.equal(front.scorePart,4);
   assert.equal(front.reinforcements.pending.length,6);assert.equal(C.boss.bossName,'基地司令機・白夜');
   assert.equal(BASE_OPS.flatMap(op=>op.waves.join(' ').split(' ')).length,145);
+});
+
+test('the climb closes behind the convoy once everyone has passed and the pilot looks ahead',()=>{
+  const boxes=[],root=new THREE.Group(),site=buildHillside({height:()=>0,addCollider:b=>boxes.push(b),A:null},root);
+  assert.equal(site.slides.length,5);
+  const shut=k=>site.slides[k].boxes.every(b=>b.top>0),open=k=>site.slides[k].boxes.every(b=>b.top<0);
+  site.reset(3);assert(shut(0)&&shut(1)&&[2,3,4].every(open));
+  site.reset(0);assert([0,1,2,3,4].every(open));
+  // 每一道都橫跨整個活動範圍，相鄰岩塊之間機體擠不過去
+  for(const s of site.slides){
+    assert(s.boxes[0].z0<=-470&&s.boxes.at(-1).z1>=420);
+    s.boxes.slice(1).forEach((b,i)=>assert(b.z0<=s.boxes[i].z1));
+  }
+  const at=x=>({entity:{},active:true,pos:pos(x,0)}),x=site.slides[0].x;
+  const f=Object.create(HillsideFront.prototype);
+  Object.assign(f,{C:{player:{pos:pos(x+500,0),yaw:Math.PI/2},world:{height:()=>0}},enc:{sec:1},site,tanks:[at(x+90)],wing:at(x-40)});
+  site.convoyPosition.set(x+200,0,0);
+  f.closeBehind();assert(open(0));f.wing=at(x+60);
+  site.convoyPosition.x=x-10;f.closeBehind();assert(open(0));
+  site.convoyPosition.x=x+200;f.closeBehind();assert(shut(0));site.dispose();
 });

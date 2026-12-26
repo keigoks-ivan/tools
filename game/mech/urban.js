@@ -119,7 +119,7 @@ export function japaneseWall(source) {
 
 // 小幅交叉波紋與岸邊碎浪，共用天空反射；不建立反射攝影機或水面模擬。
 export function harborWater(axis, shore) {
-  const material = new THREE.MeshStandardMaterial({ color: 0x294958, roughness: .38, metalness: .06, envMapIntensity: .9 });
+  const material = new THREE.MeshStandardMaterial({ color: 0x2b4449, roughness: .34, metalness: .06, envMapIntensity: .9 });
   const time = { value: 0 }; material.userData.seaTime = time;
   material.onBeforeCompile = sh => {
     sh.uniforms.seaTime = time;
@@ -133,13 +133,18 @@ export function harborWater(axis, shore) {
         float b=dot(vSea,vec2(-.11,.34))-seaTime*.43+seaNoise(vSea*.023+16.0)*3.0;
         vec2 slope=vec2(.21,.12)*cos(a)*.14+vec2(-.11,.34)*cos(b)*.045;
         slope+=vec2(.8,.4)*cos(dot(vSea,vec2(.8,.4))+seaTime)*.006;
+        float ripple=1.0-smoothstep(.10,.9,max(fwidth(vSea.x),fwidth(vSea.y)));
+        if(ripple>0.0) for(int i=0;i<4;i++){
+          float k=1.15*pow(1.83,float(i)),t=1.9*float(i*i)+.7; vec2 d=vec2(cos(t),sin(t));
+          slope+=d*cos(dot(vSea,d)*k+seaTime*sqrt(9.8*k)*.32+seaNoise(vSea*k*.13+float(i)*7.0)*1.6)*.06*ripple;
+        }
         normal=normalize(mat3(viewMatrix)*vec3(-slope.x,1.0,-slope.y));`)
       .replace('#include <map_fragment>', `#include <map_fragment>
         float bank=1.0-smoothstep(.1,2.2,abs(vSea.${axis === 'x' ? 'x' : 'y'}-${shore.toFixed(1)}));
         float foam=bank*smoothstep(.55,.92,sin(vSea.x*1.7+vSea.y*2.3+seaTime*.7)*.5+.5);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.38,.44,.43),foam*.24);`);
   };
-  material.customProgramCacheKey = () => 'kobe-water-' + axis + '-' + shore;
+  material.customProgramCacheKey = () => 'kobe-water-3-' + axis + '-' + shore;
   return material;
 }
 

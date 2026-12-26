@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { Group, Vector3 } from 'three';
 import { HillsideFront } from '../hillside-front.mjs';
 import { buildHillside } from '../hillside-art.mjs';
+import { hx } from '../hillside-layout.mjs';
 import { LandingFront } from '../landing-front.mjs';
 import { BREAK_IN } from '../landing-ingress.mjs';
 import { BASE_OPS } from '../base-layout.mjs';
@@ -29,12 +30,12 @@ test('守水塔的決定會改派斑鳩，只有整段未失守的北翼能讓�
     C.player.pos.set(post.x,0,post.z);
     f.update(.3);assert.equal(f.leadPost,side);
     assert(Math.abs(f.wing.goal.z-other.z)<9);
-    site.update(10);assert.equal(car.position.x<480,side===1);
+    site.update(10);assert.equal(car.position.x<hx(480),side===1);
     if(breached){
       const enemy={...friend(),entity:{},post:1,active:true,marchSpeed:10};
       enemy.pos.copy(C.player.pos);
       f.react(enemy);assert(enemy.through);
-      site.update(15);assert.equal(car.position.x,486);
+      site.update(15);assert.equal(car.position.x,hx(486));
     }
     f.reinforcements.pending.length=0;f.echelon=3;f.pressure();
     assert.equal(C.cp.sec,4);assert.equal(C.cp.integrity,integrity);
@@ -108,7 +109,7 @@ test('港區追擊必須逐段飛越並擊退攔截隊，提前經過或只清�
 });
 
 test('山線與港區天線沿用靜態繪製，計入實例後仍維持輕量',()=>{
-  for(const [kind,limit,meshes] of [['hill',48000,20],['air',5600,43]]){
+  for(const [kind,limit,meshes] of [['hill',235000,56],['air',5600,43]]){
     const root=new Group(),world=fixture().world;
     const site=kind==='hill'?buildHillside(world,root):codaStations(root,world);
     let triangles=0,count=0;

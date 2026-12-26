@@ -60,8 +60,16 @@ export class PropBatch {
     mesh.computeVertexNormals();
     this.collect(key,mesh,0xffffff);
   }
-  finish(root) {
-    for (const [key, geometries] of this.parts) {
+  // chunk：沿 x 每隔這麼長切成一塊，長條場地看不到的段落就不必畫
+  finish(root,chunk=0) {
+    const groups=[];
+    for (const [key, all] of this.parts) {
+      if(!chunk){groups.push([key,all]);continue;}
+      const cells=new Map();
+      for(const g of all){const c=Math.floor(g.attributes.position.getX(0)/chunk);(cells.get(c)??cells.set(c,[]).get(c)).push(g);}
+      for(const list of cells.values())groups.push([key,list]);
+    }
+    for (const [key, geometries] of groups) {
       const g=mergeGeometries(geometries);
       geometries.forEach(o=>o.dispose());
       const m=new THREE.Mesh(g,this.materials[key]);

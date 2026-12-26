@@ -1,5 +1,5 @@
 import { BattleLine } from './battle-line.mjs?v=3';
-import { HILL_LINES, HILL_EXIT, HILL_ALLEY, HILL_VANGUARD, HILL_RAID, HILL_RELIEF } from './hillside-layout.mjs';
+import { HILL_LINES, HILL_EXIT, HILL_ALLEY, HILL_VANGUARD, HILL_RAID, HILL_RELIEF, hx } from './hillside-layout.mjs';
 
 const COMMAND='白鷺（指揮所）';
 const TANKS='第三裝甲連';
@@ -63,12 +63,12 @@ export class HillsideFront extends BattleLine {
     const streetWing=this.enc.sec===1&&wave===1?0:this.enc.sec===1&&wave===2?1:-1;
     if(this.signal==='decoy'&&this.enc.sec===1&&wave===0){
       // The machine drawn away by the siren survived and rejoins the climb.
-      this.platoon('grunt',[-96,-5],1,this.line.posts[1],[HILL_ALLEY[2],HILL_ALLEY[1]]);
+      this.platoon('grunt',[hx(-119)+23,-5],1,this.line.posts[1],[HILL_ALLEY[2],HILL_ALLEY[1]]);
       this.C.lines([['斑鳩','剛才被警笛引開的那台回來了！它從商店街往診所走。']],true,3);
     }
     for(const lane of [lead,1-lead]){
       const p=this.posts[lane],depth=[204,184,154,211][wave];
-      if(lane===streetWing)this.platoon(kinds[lane],[-80,0],lane,[p.x,p.z],[HILL_ALLEY[2],HILL_ALLEY[1]]);
+      if(lane===streetWing)this.platoon(kinds[lane],[hx(-119)+39,0],lane,[p.x,p.z],[HILL_ALLEY[2],HILL_ALLEY[1]]);
       else if(wave===2&&lane===lead&&this.enc.sec>=2){
         // 突擊隊偵察兩翼後，沿橋間、配水場或林道中央切向主角較遠的一翼。
         this.platoon(kinds[lane],[p.x+depth,0],lane,[p.x,p.z],[[p.x+49,0],[p.x+36,p.z*.72]]);
@@ -83,7 +83,7 @@ export class HillsideFront extends BattleLine {
     const w=this.C.world,r=kind==='tank'?2.6:4.2;
     const spot=this.point(x,z);
     for(const side of [0,18,-18])for(let step=0;step<=8;step++){
-      const px=Math.min(693,x)-step*7,pz=z+side;
+      const px=Math.min(HILL_EXIT[0]+66,x)-step*7,pz=z+side;
       spot.set(px-7,w.height(px-7,pz),pz);
       if(w.collide(spot,r,spot.y))continue;
       spot.set(px,w.height(px,pz),pz);
@@ -202,7 +202,18 @@ export class HillsideFront extends BattleLine {
         return true;
       }
     }
+    if(planning)this.closeBehind();
     this.site.update(dt);return false;
+  }
+  // 車隊、友軍和玩家都離開上一段，而且玩家沒有回頭看，落石才封住來路。
+  closeBehind() {
+    const k=this.enc.sec-1,s=this.site.slides?.[k],P=this.C.player;
+    if(!s||s.on||P.pos.x<s.x+60||this.site.convoyPosition.x<s.x+30)return;
+    if([...this.tanks,this.wing].some(u=>u&&this.canFight(u)&&u.pos.x<s.x+18))return;
+    const d=P.pos.x-s.x;
+    if(d<420&&-Math.sin(P.yaw)>-.2)return;
+    this.site.slide(k,true);
+    if(d<420){const at=this.point(s.x,P.pos.z);this.C.fx.dust(at,4);at.y+=3;this.C.fx.explosion(at,1.4);this.C.audio.explosion(at,1);}
   }
   get objective() {
     if(this.phase==='evacuate')return {title:'山麓防線守住了',hint:'到隧道入口接應最後一輛救護車'};
