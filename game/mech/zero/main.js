@@ -9,6 +9,7 @@ import { Patrols, arrivalPoint, updateInfantry, MAX_ACTORS } from './patrol.js';
 import { Contacts, Scout } from './recon.js';
 import { FieldOps, FieldMap } from './field.js';
 import { qualityLevel, pixelRatio, FrameGate } from '../runtime.js';
+import { releaseOnLeave } from '../leave-page.mjs';
 import { LiteMode } from '../lite-mode.mjs';
 import { shrink, shrinkScene } from '../texture-budget.mjs';
 import { autoQuality, builtInGPU, gpuName } from '../auto-quality.mjs';
@@ -60,6 +61,7 @@ try { ({ ZeroAudio: Audio } = await import('./sfx.js')); } catch (e) { console.w
 // ---------------------------------------------------------------- 畫面
 const canvas = $('gl');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+releaseOnLeave(renderer);
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = campaign ? 1 : 1.12;

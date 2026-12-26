@@ -6,6 +6,7 @@ import { FLIGHT, flightRush } from './flight.mjs';
 import { frameTitle, createFieldTitle } from './title-visual.mjs?v=3';
 import { createTitleHarbor } from './title-harbor.mjs?v=4';
 import { qualityLevel, pixelRatio, FrameGate } from './runtime.js';
+import { releaseOnLeave } from './leave-page.mjs';
 import { LiteMode } from './lite-mode.mjs';
 import { autoQuality } from './auto-quality.mjs';
 import { ScenicMusic } from './scenic-music.mjs';
@@ -58,6 +59,7 @@ async function game() {
   // ---------------------------------------------------------------- 畫面
   const canvas = $('gl');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+  releaseOnLeave(renderer);
   renderer.setSize(innerWidth, innerHeight);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
