@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 
 function harborBackdrop(source) {
-  const mesh = source.clone(); mesh.castShadow = false;
+  const mesh = source.clone(false); mesh.castShadow = false;
   // 遠方街廓只保留鏡頭朝向的港區；頂點和材質仍共用，僅建立較短的索引。
   if (source.name === 'kobe-city-backdrop' || source.name === 'kobe-landmarks') {
     const original = source.geometry, p = original.attributes.position, indices = original.index, keep = [];

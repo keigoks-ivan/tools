@@ -563,6 +563,7 @@ export class Cockpit {
     this.sunL = new THREE.DirectionalLight(0xffc890, 0);            // 太陽（螢幕上的太陽照進艙內，有影子）
     this.sunL.castShadow = true;
     this.sunL.shadow.mapSize.set(1024, 1024);
+    this.sunL.shadow.autoUpdate = false;                            // 每三格重畫一次（update 裡開關）
     const c = this.sunL.shadow.camera;
     c.left = -1.4; c.right = 1.4; c.top = 1.4; c.bottom = -1.4; c.near = 0.1; c.far = 8;
     this.sunL.shadow.bias = -0.0004; this.sunL.shadow.normalBias = 0.003;
@@ -987,6 +988,7 @@ export class Cockpit {
     // 太陽：整圈都是螢幕，從哪邊都照得進來
     this.sunL.position.copy(this.sunL.target.position).addScaledVector(sd, 4);
     this.sunL.color.copy(w.sun.color);
+    if ((this._shN = ((this._shN ?? 2) + 1) % 3) === 0) this.sunL.shadow.needsUpdate = true;
     this.sunL.intensity = 2.6 * win;
     // 儀表背光（自動亮度）：外面越亮開越大，暗的時候收小不刺眼
     this.bl = ins * (0.6 + 0.45 * B);

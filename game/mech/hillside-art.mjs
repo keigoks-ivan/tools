@@ -1,3 +1,4 @@
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildAutumnTrees } from './kobe-autumn.js';
 import { streetSurface } from './scene-surfaces.mjs';
 import * as THREE from 'three';
@@ -120,19 +121,6 @@ export function buildHillside(world,root) {
       }
     }
   }
-  const roofs=[0x645448,0x706d63,0x526468,0x736457];
-  function building(x,z,w,d,h,i=0) {
-    x=hx(x);
-    box('concrete',x,z,h/2-1,w,h+2,d);solid(x,z,w,d,h);
-    for(const sign of [-1,1]){
-      box('paint',x,z+sign*d*.25,h+1.6,w+1.8,.76,d*.54+.9,sign*.21,0,0,roofs[i%4]);
-      for(let u=-w/2+4;u<w*.48;u+=6)for(let y=3.5;y<h-1;y+=4.4){
-        box('glass',x+u,z+sign*(d*.5+.12),y,3,2.35,.2);
-        box('white',x+u,z+sign*(d*.5+.27),y-1.22,3.45,.18,.46);
-      }
-    }
-    box('steel',x+w*.32,z+d*.15,h+2.1,2.3,3.4,2);
-  }
   function bus(x,z,color) {
     paint(x,z,2.3,14.5,3.9,4.5,color);
     box('glass',x,z,3,13,2,4.61);box('white',x,z,4.4,14.4,.44,4.6);
@@ -148,10 +136,6 @@ export function buildHillside(world,root) {
     for(const dx of [-20,0,20]){box('steel',x+dx,z+3,4,.67,8,.67);solid(x+dx,z+3,1,1,8);}
     for(const dx of [-12,12])box('paint',x+dx,z,1.45,5.8,.4,1.2,0,0,0,0x845e48);
   }
-  for(const [x,z,w,d,h,i] of [
-    [-458,-147,45,22,12,1],
-    [99,150,30,17,14,2],[220,-187,38,23,9,1],[315,161,39,23,15,1],[372,-159,42,28,17,3],
-    [463,142,35,22,11,1],[593,-132,28,18,12,2]])building(x,z,w,d,h,i);
   // 山溪兩側的護岸和橋欄。路面的行人道和排水槽沿坡取高。
   for(const z of [-99,96])for(const s of [-1,1]) {
     for(let x=hx(-75)-24;x<hx(-75)+24;x+=8) {
@@ -214,7 +198,7 @@ export function buildHillside(world,root) {
   if(world.prepareFoliage&&typeof document!=='undefined'){
     world.prepareFoliage();
     const d=new THREE.Object3D(),cells=new Map(),tone=new THREE.Color();
-    cedars.forEach((t,i)=>{const key=Math.floor(t[0]/300)+'/'+i%3;(cells.get(key)??cells.set(key,[]).get(key)).push(t);});
+    cedars.forEach((t)=>{const at=Math.floor(t[0]/330),side=t[1]>10?1:0,key=at+'/'+((at+side+9)%3)+'/'+side;(cells.get(key)??cells.set(key,[]).get(key)).push(t);});
     for(const [key,list] of cells){
       const variant=+key.split('/')[1],m=new THREE.InstancedMesh(world.fieldTrees[variant*2],world.fieldTreeMaterial,list.length);
       list.forEach(([x,z,size,at],i)=>{
@@ -223,7 +207,7 @@ export function buildHillside(world,root) {
         const t=.62+.3*Math.abs(wave(x,size));m.setColorAt(i,tone.setRGB(t*.86,t*.94,t*.72));
         world.trample?.push({mesh:[m],i,x,z,y,ry,r:size*.7,s:size*.82,sy,kind:'tree',down:0});
       });
-      m.name='山麓杉林';m.castShadow=m.receiveShadow=true;m.customDepthMaterial=world.fieldTreeDepth;m.userData.fieldTree=true;m.visible=!!world.fieldFoliageReady;m.computeBoundingSphere();root.add(m);
+      m.name='山麓杉林';m.castShadow=m.receiveShadow=true;m.customDepthMaterial=world.fieldTreeDepth;m.userData.fieldTree=true;m.visible=!!world.fieldFoliageReady;m.computeBoundingSphere();root.add(m);world.levelOfDetail?.(m,world.fieldTrees[variant*2],world.slopeTrees?.[variant*2]??world.fieldTrees[variant*2]);
     }
   }
   // 五、貯木場：堆成三角的原木，斷面露出淺色木心
@@ -470,7 +454,7 @@ export function buildHillside(world,root) {
   }
   cabin();
   const atlas=signAtlas(root,signs);
-  const flags=new THREE.InstancedMesh(new THREE.BoxGeometry(1.3,2.5,3.7),new THREE.MeshBasicMaterial({color:0xffffff}),12);
+  const flags=new THREE.InstancedMesh(mergeGeometries([-1,0,1].flatMap(u=>[-1,1].map(v=>new THREE.CylinderGeometry(.52,.52,.5,14).rotateZ(Math.PI/2).translate(-.1,v*.82,u*1.32)))),new THREE.MeshBasicMaterial({color:0xffffff}),12);
   flags.userData.fieldGeometry=true;root.add(flags);
   const matrix=new THREE.Matrix4(),color=new THREE.Color();
   for(const [i,line] of HILL_LINES.entries())for(const [j,[x,z]] of line.posts.entries()){

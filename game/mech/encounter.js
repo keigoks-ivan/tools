@@ -282,10 +282,13 @@ function buildRoute(world, E) {
     if (!shadow) im.userData.noAO = true;
     g.add(im); return im;
   };
-  IM(containerGeometry(), ctnMat, L.ctn); IM(jerseyGeometry(), concMat, L.jer); IM(tooth, concMat, L.tth); IM(hedgehogGeometry(), steelMat, L.hog);
-  IM(carGeometry(), carMat, L.car); IM(new THREE.DodecahedronGeometry(1, 0), rubMat, L.rub); IM(new THREE.BoxGeometry(3.6, 1.0, 0.08), brdMat, L.brd);
+  IM(containerGeometry(), ctnMat, L.ctn); { const m = IM(jerseyGeometry(), concMat, L.jer); if (m?.count > 40) world.addCrowd?.(m, { near: 420 }); } IM(tooth, concMat, L.tth); IM(hedgehogGeometry(), steelMat, L.hog);
+  { const m = IM(carGeometry(), carMat, L.car); if (m?.count > 40) world.addCrowd?.(m, { near: 420 }); }
+  IM(new THREE.DodecahedronGeometry(1, 0), rubMat, L.rub); IM(new THREE.BoxGeometry(3.6, 1.0, 0.08), brdMat, L.brd);
   if (wild) {
-    IM(world.fieldRock.geo, world.fieldRock.mat, L.stone);
+    // 岩塊依走廊切段：看不到的不畫，遠的用面數少的
+    const cells = new Map(); for (const q of L.stone) { const k = Math.floor(q.m.elements[12] / 520) + '/' + Math.floor(q.m.elements[14] / 900); (cells.get(k) ?? cells.set(k, []).get(k)).push(q); }
+    for (const list of cells.values()) { const m = IM(world.fieldRock.geo, world.fieldRock.mat, list); world.levelOfDetail?.(m, world.fieldRock.geo, world.fieldRock.far); }
     IM(new THREE.CylinderGeometry(1, .78, 13, 12).rotateZ(Math.PI / 2), new THREE.MeshStandardMaterial({ map: A.rubD, normalMap: A.rubN, roughness: 1, color: 0x6a5038 }), L.log);
   }
   const lg = new THREE.BoxGeometry(0.7, 0.5, 0.7);

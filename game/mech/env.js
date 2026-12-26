@@ -47,6 +47,7 @@ import { CITY_GROUND_GLSL, CITY_GROUND_MAIN } from './city-ground.mjs';
 
 import { beside, trace } from './field-kit.mjs';
 import { PLANT_GROUND } from './landforms.mjs';
+import { crowd } from './instance-crowd.mjs';
 import { canopyAtlas, fieldTreeGeometry, fieldShrubGeometry, fieldRockGeometry, fieldArchitecture, fieldLeafMaterial, fieldRadar, fieldGroundMask, FIELD_MASK } from './fieldart.js';
 
 const ASSET = './assets/';
@@ -386,6 +387,29 @@ class Terrain {
     g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals();
     return g;
   }
+}
+
+// 地形切成 cut×cut 塊：頂點共用，每塊只有自己的索引與外接球
+function terrainTiles(mesh, seg, cut = 3) {
+  const g = new THREE.Group(), n = seg + 1; g.name = 'terrain-tiles';
+  for (let b = 0; b < cut; b++) for (let a = 0; a < cut; a++) {
+    const i0 = Math.round(a * seg / cut), i1 = Math.round((a + 1) * seg / cut), j0 = Math.round(b * seg / cut), j1 = Math.round((b + 1) * seg / cut);
+    const idx = new Uint32Array((i1 - i0) * (j1 - j0) * 6); let p = 0;
+    for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) { const k = j * n + i; idx.set([k, k + n, k + 1, k + n, k + n + 1, k + 1], p); p += 6; }
+    const t = new THREE.BufferGeometry(); for (const [name, at] of Object.entries(mesh.geometry.attributes)) t.setAttribute(name, at);
+    t.setIndex(new THREE.BufferAttribute(idx, 1));
+    const m = new THREE.Mesh(t, mesh.material); m.receiveShadow = true; m.userData.corner = [i0, i1, j0, j1]; g.add(m);
+  }
+  g.userData.refresh = () => {
+    const at = mesh.geometry.attributes.position, box = new THREE.Box3(), v = new THREE.Vector3();
+    for (const m of g.children) {
+      const [i0, i1, j0, j1] = m.userData.corner; box.makeEmpty();
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) box.expandByPoint(v.fromBufferAttribute(at, j * n + i));
+      m.geometry.boundingSphere = box.getBoundingSphere(m.geometry.boundingSphere || new THREE.Sphere());
+    }
+  };
+  g.userData.refresh();
+  return g;
 }
 
 // 地面材質：草地／岩壁／柏油路／人行道／空地，道路標線全部在 shader 裡算
@@ -1292,8 +1316,9 @@ export class World {
     this.terrain = new Terrain(10000, terrainSegments, heightSource ? (x,z)=>heightSource(x,z,this.fieldRoute?.district) : A.relief ? (x,z)=>kobeCityHeight(A.relief,x,z) : rawHeight);
     const tmesh = new THREE.Mesh(this.terrain.geometry(), terrainSurface(A));
     tmesh.receiveShadow = true;
-    scene.add(tmesh);
-    this.terrainMesh = tmesh;
+    this.terrainMesh = tmesh;                          // 整張地形的頂點與材質；畫面上畫的是下面 3×3 塊，看不到的不送
+    this.terrainTiles = terrainTiles(tmesh, terrainSegments);
+    scene.add(this.terrainTiles);
     const mountains = new THREE.Mesh(this.terrain.backdropGeometry(), tmesh.material);
     mountains.userData.noAO = true;
     scene.add(mountains); this.mountainMesh = mountains;
@@ -1430,7 +1455,7 @@ export class World {
       if(bay&&inBay(x,z))T.h[i]=0;
       p.setXYZ(i, x, T.h[i], z); uv.setXY(i, x / 15, z / 15);
     }
-    p.needsUpdate = uv.needsUpdate = true; this.terrainMesh.geometry.computeVertexNormals(); this.terrainMesh.geometry.computeBoundingSphere();
+    p.needsUpdate = uv.needsUpdate = true; this.terrainMesh.geometry.computeVertexNormals(); this.terrainMesh.geometry.computeBoundingSphere(); this.terrainTiles.userData.refresh(); this._level = 11;
     if (profile==='taipei') {
       this.mountainMesh.geometry.dispose();
       this.mountainMesh.geometry=T.backdropGeometry();
@@ -1475,8 +1500,8 @@ export class World {
     sc.near=600;sc.far=1800;
     sc.left=sc.bottom=-extent;sc.right=sc.top=extent;sc.updateProjectionMatrix();
     this.sun.shadow.bias=F.mode?-.00004:-.000035;this.sun.shadow.normalBias=.035;
-    this.terrainMesh.visible=profile!=='simulation';
-    this.terrainMesh.castShadow=!!F.mode;
+    this.terrainTiles.visible=profile!=='simulation';
+    for(const m of this.terrainTiles.children)m.castShadow=!!F.mode;
     for (const o of this.cityObjects) o.visible = !F.mode && (!strip || o.name === 'kobe-bay');
     for (const o of this.strip?.objects || []) o.visible = !!town;
     this.baySite = bay ? this.strip.bay : null;
@@ -1614,7 +1639,7 @@ export class World {
       m.count = n; m.instanceMatrix.needsUpdate = true;
     };
     if ((layout.rocks||layout.trees) && !this.fieldRock) {
-      this.fieldRock = { geo:fieldRockGeometry(), mat:new THREE.MeshStandardMaterial({map:this.A.rockD,normalMap:this.A.rockN,roughness:1,color:0xaca89c}) };
+      this.fieldRock = { geo:fieldRockGeometry(), far:fieldRockGeometry(1), mat:new THREE.MeshStandardMaterial({map:this.A.rockD,normalMap:this.A.rockN,roughness:1,color:0xaca89c}) };
       const mat=this.fieldRock.mat;
       mat.normalScale.set(.18,.18);
       mat.onBeforeCompile=sh=>{
@@ -1630,9 +1655,8 @@ export class World {
       };
       this.prepareFoliage();
     }
-    if(layout.rocks)place(this.fieldRock.geo,this.fieldRock.mat,layout.rocks,'rock');
+    if(layout.rocks){place(this.fieldRock.geo,this.fieldRock.mat,layout.rocks,'rock');if(F.axis&&!layout.trees)this.splitAlong(group,F.axis);}
     if(layout.trees) {
-      if(profile==='hillside')this.slopeTrees??=[0,1,2].flatMap(v=>[fieldTreeGeometry(true,v,true),fieldTreeGeometry(false,v,true)]);
       // 雪線上的山口只長針葉樹
       const trees=profile==='hillside'?this.slopeTrees:profile==='fortress'?this.fieldTrees.map((g,i,all)=>all[i-i%2]):this.fieldTrees;
       for(let i=0;i<6;i++)place(trees[i],this.fieldTreeMaterial,Math.floor(layout.trees/6)+(i<layout.trees%6?1:0),'tree');
@@ -1693,28 +1717,48 @@ export class World {
   }
 
   // 把整張地圖的植栽網格沿前進軸切成段，鏡頭外的段不畫。trample 的登記跟著換到新網格
-  splitAlong(group, axis, pieces = 7) {
-    const a = axis === 'z' ? 14 : 12, m4 = new THREE.Matrix4(), c = new THREE.Color(), span = 3600;
-    for (const m of [...group.children]) {
-      if (!m.isInstancedMesh || !m.userData.fieldTree || m.userData.split) continue;
-      const sets = Array.from({ length: pieces }, () => []), moved = new Map();
-      for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, m4); sets[Math.min(pieces - 1, Math.max(0, Math.floor((m4.elements[a] / span + .5) * pieces)))].push(i); }
-      for (const set of sets) {
-        if (!set.length) continue;
-        const k = new THREE.InstancedMesh(m.geometry, m.material, set.length);
-        Object.assign(k, { castShadow: m.castShadow, receiveShadow: m.receiveShadow, customDepthMaterial: m.customDepthMaterial, visible: m.visible });
-        Object.assign(k.userData, m.userData, { split: true });
-        set.forEach((i, j) => { m.getMatrixAt(i, m4); k.setMatrixAt(j, m4); m.getColorAt(i, c); k.setColorAt(j, c); moved.set(i, [k, j]); });
-        k.computeBoundingSphere(); group.add(k);
+  // 樹、灌木與岩塊依走廊方向切段。每段只用一種針葉、一種闊葉，換段才換樣子；遠段換成面數少的模型
+  splitAlong(group, axis, pieces = 10) {
+    const a = axis === 'z' ? 14 : 12, m4 = new THREE.Matrix4(), c = new THREE.Color(), span = 3600, bins = new Map(), old = [];
+    const kind = (m) => m.geometry === this.fieldRock?.geo ? 'rock' : !m.userData.fieldTree ? null : m.geometry === this.fieldShrub ? 'shrub' : [this.fieldTrees, this.slopeTrees].some((l) => l?.some((g, i) => g === m.geometry && i % 2)) ? 'broad' : 'pine';
+    for (const m of group.children) {
+      const type = m.isInstancedMesh && !m.userData.split && kind(m); if (!type) continue;
+      old.push(m);
+      for (let i = 0; i < m.count; i++) {
+        m.getMatrixAt(i, m4); const p = Math.min(pieces - 1, Math.max(0, Math.floor((m4.elements[a] / span + .5) * pieces))), k = type + p;
+        (bins.get(k) ?? bins.set(k, { type, p, list: [] }).get(k)).list.push([m, i]);
       }
-      for (const o of this.trample) if (o.mesh[0] === m) { const [k, j] = moved.get(o.i); o.mesh = [k]; o.i = j; }
-      m.removeFromParent(); m.dispose();
+    }
+    const moved = new Map(old.map((m) => [m, new Map()]));
+    for (const { type, p, list } of bins.values()) {
+      const src = list[0][0], v = type === 'pine' ? p % 3 * 2 : (p + 1) % 3 * 2 + 1, near = type === 'rock' ? this.fieldRock.geo : type === 'shrub' ? this.fieldShrub : this.fieldTrees[v];
+      const k = new THREE.InstancedMesh(near, src.material, list.length);
+      Object.assign(k, { castShadow: src.castShadow, receiveShadow: src.receiveShadow, customDepthMaterial: src.customDepthMaterial, visible: src.visible });
+      Object.assign(k.userData, src.userData, { split: true });
+      list.forEach(([m, i], j) => { m.getMatrixAt(i, m4); k.setMatrixAt(j, m4); m.getColorAt(i, c); k.setColorAt(j, c); moved.get(m).set(i, [k, j]); });
+      k.computeBoundingSphere(); if (type !== 'shrub') this.levelOfDetail(k, near, type === 'rock' ? this.fieldRock.far : this.slopeTrees[v]); group.add(k);
+    }
+    for (const o of this.trample) { const to = moved.get(o.mesh[0]); if (to) { const [k, j] = to.get(o.i); o.mesh = [k]; o.i = j; } }
+    for (const m of old) { m.removeFromParent(); m.dispose(); }
+  }
+  // 離鏡頭遠的整段改用 far；followShadow 每幾格挑一次
+  levelOfDetail(mesh, near, far, range = 150) {
+    mesh.userData.level = { near, far, range }; (this.levels ??= new Set()).add(mesh); mesh.geometry = far; return mesh;
+  }
+  addCrowd(mesh, how) { (this.crowds ??= []).push(crowd(mesh, how)); this._level = 11; return mesh; }
+  pickLevels(p) {
+    for (const m of this.crowds || []) { let o = m; while (o?.visible && o.parent) o = o.parent; if (o === this.scene) m.userData.crowd.pick(p); }
+    for (const m of this.levels || []) {
+      let root = m; while (root.parent) root = root.parent;
+      if (root !== this.scene) { this.levels.delete(m); continue; }
+      const { near, far, range } = m.userData.level, s = m.boundingSphere; m.geometry = s.center.distanceTo(p) - s.radius > range ? far : near;
     }
   }
 
   prepareFoliage() {
     if(!this.fieldTrees) {
       this.fieldTrees=[0,1,2].flatMap(v=>[fieldTreeGeometry(true,v),fieldTreeGeometry(false,v)]);
+      this.slopeTrees=[0,1,2].flatMap(v=>[fieldTreeGeometry(true,v,true),fieldTreeGeometry(false,v,true)]);
       this.fieldShrub=fieldShrubGeometry();
       const ready=(texture)=>{
         if(texture?.image){
@@ -2892,6 +2936,11 @@ export class World {
   }
 
   _indexTrample() {
+    // 街道上的樹、車、燈桿只送鏡頭附近的（instance-crowd.mjs）
+    for (const m of new Set(this.trample.map((o) => o.mesh[0]))) {
+      if (m.userData.crowd || m.userData.level || m.userData.fieldTree || m.count < 40) continue;
+      const kind = this.trample.find((o) => o.mesh[0] === m).kind; this.addCrowd(m, kind === 'tree' ? { near: 160, far: m.geometry.userData.far?.() } : { near: kind === 'car' ? 420 : 620 });
+    }
     this.tgrid = new Map();
     this.trample.forEach((o, i) => {
       const k = Math.floor(o.x / 20) * 10007 + Math.floor(o.z / 20);
@@ -2916,7 +2965,7 @@ export class World {
             d.position.set(o.x, (o.y??0)-0.1, o.z); d.rotation.set((Math.random() - 0.5) * 0.2, o.ry, (Math.random() - 0.5) * 0.3); d.scale.set(1.08, 0.32, 1.12); d.updateMatrix();
             o.mesh[0].setMatrixAt(o.i, d.matrix); o.mesh[0].instanceMatrix.needsUpdate = true;
             o.mesh[0].setColorAt(o.i, new THREE.Color(0.06, 0.055, 0.05)); o.mesh[0].instanceColor.needsUpdate = true;
-            const finish = o.mesh[0].geometry.attributes.instanceFinish; finish.setX(o.i, 0); finish.needsUpdate = true;
+            const all = o.mesh[0].userData.crowd, finish = o.mesh[0].geometry.attributes.instanceFinish; if (all) all.burn(o.i); else { finish.setX(o.i, 0); finish.needsUpdate = true; }
           } else {
             let ax = o.x - x, az = o.z - z;
             if (dirX || dirZ) { ax = dirX; az = dirZ; }
@@ -2960,6 +3009,7 @@ export class World {
   // 陰影相機跟隨玩家（對齊貼圖像素避免閃爍）
   followShadow(p) {
     this.viewP = p;
+    if ((this._level = (this._level ?? 11) + 1) % 12 === 0 || this._levelAt?.distanceToSquared(p) > 900) { (this._levelAt ??= new THREE.Vector3()).copy(p); this.pickLevels(p); }
     const s = this.sun;
     // 每兩格重畫一次影子：不動的城市看不出差別，會動的機體影子晚 1/60 秒
     this._shF = !this._shF;

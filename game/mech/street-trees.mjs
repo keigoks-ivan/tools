@@ -21,9 +21,9 @@ const profile = {
   maple: (t) => Math.sqrt(Math.max(0, 1 - Math.pow(Math.abs(t * 2 - .8) / 1.22, 2))),
 };
 
-// light＝true：成片山林用，葉片少而大，約 370 三角形
+// light＝true：成片山林用，葉片少而大，約 370 三角形；light＝2：遠處的樹，約 160 三角形
 export function streetTreeGeometry(variant = 0, light = false) {
-  const kind = SPECIES[variant % SPECIES.length], F = light ? { ...FORM[kind], limbs: 5, each: 6, card: FORM[kind].card * 1.45 } : FORM[kind], R = rng(911 + variant * 137), [tu, tv] = TILE[kind];
+  const kind = SPECIES[variant % SPECIES.length], F = light === 2 ? { ...FORM[kind], limbs: 1, clumps: 9, each: 4, card: FORM[kind].card * 2.1 } : light ? { ...FORM[kind], limbs: 5, each: 6, card: FORM[kind].card * 1.45 } : FORM[kind], R = rng(911 + variant * 137), [tu, tv] = TILE[kind];
   const pos = [], nor = [], uv = [], col = [], leaf = [], index = [];
   const v = (p, n, u, w, c, l) => { pos.push(p.x, Math.max(0, p.y), p.z); nor.push(n.x, n.y, n.z); uv.push(u, w); col.push(c[0], c[1], c[2]); leaf.push(l); return pos.length / 3 - 1; };
   // 樹幹與枝：連續管面，頂點法線平滑
@@ -70,7 +70,7 @@ export function streetTreeGeometry(variant = 0, light = false) {
   }
   const g = new THREE.BufferGeometry();
   for (const [name, a, n] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2], ['color', col, 3], ['leaf', leaf, 1]]) g.setAttribute(name, new THREE.Float32BufferAttribute(a, n));
-  g.setIndex(index); g.computeBoundingSphere(); return g;
+  g.setIndex(index); g.computeBoundingSphere(); if (light !== 2) g.userData.far = () => streetTreeGeometry(variant, 2); return g;
 }
 
 // 風：全場共用一個時間值，沒有逐棵更新

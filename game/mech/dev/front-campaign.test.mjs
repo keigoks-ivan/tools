@@ -209,5 +209,7 @@ test('the climb closes behind the convoy once everyone has passed and the pilot 
   site.convoyPosition.set(x+200,0,0);
   f.closeBehind();assert(open(0));f.wing=at(x+60);
   site.convoyPosition.x=x-10;f.closeBehind();assert(open(0));
-  site.convoyPosition.x=x+200;f.closeBehind();assert(shut(0));site.dispose();
+  site.convoyPosition.x=x+200;f.closeBehind();assert(shut(0));
+  // 車隊晚一段通過時，前一道仍會補封
+  site.reset(0);f.enc.sec=2;site.convoyPosition.set(x+200,0,0);f.closeBehind();assert(shut(0)&&open(1));site.dispose();
 });

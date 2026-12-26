@@ -159,13 +159,13 @@ function grassKit() {
   mat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;'); }; mat.customProgramCacheKey = () => 'field-verge';
   return { mat, d, col, noise };
 }
-export function verge(world, group, path, { band = [12, 74], per = 340, chunk = 26, tint = [0x857f58, 0xa39367, 0x66694a, 0x978a6a], stones = null, seed = 1, skip = null } = {}) {
+export function verge(world, group, path, { band = [12, 74], per = 340, chunk = 52, tint = [0x857f58, 0xa39367, 0x66694a, 0x978a6a], stones = null, seed = 1, skip = null } = {}) {
   const { mat, d, col, noise } = grassKit();
   let s = seed * 7919 + 13; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
   const clear = (x, z, m) => !world.nearBoxes(x, z, m, []).some((b) => x > b.x0 - m && x < b.x1 + m && z > b.z0 - m && z < b.z1 + m);
   for (let i = 0; i < path.length; i += chunk) {
     const seg = path.slice(i, i + chunk), spots = [];
-    for (let j = 0; j < per * 3 && spots.length < per; j++) {
+    const want = Math.ceil(per * seg.length / 26); for (let j = 0; j < want * 3 && spots.length < want; j++) {
       const t = rnd(), [x, z] = beside(seg[Math.floor(rnd() * seg.length)], (rnd() < .5 ? -1 : 1) * (band[0] + t * t * (band[1] - band[0])) + (rnd() - .5) * 3), X = x + (rnd() - .5) * 5, Z = z + (rnd() - .5) * 5;
       if (noise(X, Z) < .15 || Math.min(...path.slice(Math.max(0, i - 6), i + chunk + 6).map((p) => Math.hypot(p[0] - X, p[1] - Z))) < band[0] - 1) continue;
       if (skip?.(X, Z)) continue;

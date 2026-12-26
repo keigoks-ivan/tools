@@ -29,7 +29,7 @@ def page(a, slot):
     errs = []; t = time.time()
     with sync_playwright() as p:
         b = p.chromium.launch_persistent_context(slot, headless=True, args=ARGS, viewport={'width': 1600, 'height': 900})
-        b.add_init_script(NOLOCK); pg = b.new_page()
+        b.add_init_script(NOLOCK); b.add_init_script("try{localStorage.setItem('mech.cockpit','open')}catch{}"); pg = b.new_page()
         pg.on('pageerror', lambda e: errs.append(str(e)[:300]))
         pg.on('console', lambda m: errs.append(msg(m.text)) if m.type == 'error' else None)
         try:

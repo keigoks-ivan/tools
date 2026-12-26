@@ -30,7 +30,7 @@ BOT='''(FORK)=>{const G=__game,L=window.__log=[],W=G.world;let last=null,key='',
 with sync_playwright() as p:
     c=p.chromium.launch_persistent_context(os.path.join(tempfile.gettempdir(),f'mech-shot-{port}-0'),headless=True,viewport={'width':1280,'height':720},args=['--use-angle=d3d11','--enable-gpu','--ignore-gpu-blocklist','--force_high_performance_gpu'])
     c.add_init_script('Element.prototype.requestPointerLock=()=>Promise.resolve()')
-    g=c.new_page(); g.on('console',lambda m: errs.append(m.text[:300]) if m.type=='error' and 'ERR_FAILED' not in m.text and 'ground' not in m.text else None); g.on('pageerror',lambda e: errs.append(str(e)[:200]+(e.stack or '')[:400]))
+    c.add_init_script("try{localStorage.setItem('mech.cockpit','open')}catch{}"); g=c.new_page(); g.on('console',lambda m: errs.append(m.text[:300]) if m.type=='error' and 'ERR_FAILED' not in m.text and 'ground' not in m.text else None); g.on('pageerror',lambda e: errs.append(str(e)[:200]+(e.stack or '')[:400]))
     g.route('**/ground-sortie.mjs*',lambda r: r.abort()); g.goto(f'http://127.0.0.1:{port}/game/mech/?mute&nobrief&all'); g.wait_for_function('window.__game',timeout=80000); g.evaluate(f'__game.launch({st})'); g.wait_for_timeout(2500)
     g.evaluate(BOT,fork); t=time.time(); seen=''; lim=float(os.environ.get('LIM','420'))
     while time.time()-t<lim:

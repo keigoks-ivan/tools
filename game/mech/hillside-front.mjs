@@ -207,8 +207,12 @@ export class HillsideFront extends BattleLine {
   }
   // 車隊、友軍和玩家都離開上一段，而且玩家沒有回頭看，落石才封住來路。
   closeBehind() {
-    const k=this.enc.sec-1,s=this.site.slides?.[k],P=this.C.player;
-    if(!s||s.on||P.pos.x<s.x+60||this.site.convoyPosition.x<s.x+30)return;
+    // 車隊晚一段才跟上，所以每次都從頭檢查還沒封的那幾道。
+    for(let k=0;k<this.enc.sec;k++)if(this.site.slides?.[k]&&!this.site.slides[k].on)this.closeSlide(k);
+  }
+  closeSlide(k) {
+    const s=this.site.slides[k],P=this.C.player;
+    if(P.pos.x<s.x+60||this.site.convoyPosition.x<s.x+30)return;
     if([...this.tanks,this.wing].some(u=>u&&this.canFight(u)&&u.pos.x<s.x+18))return;
     const d=P.pos.x-s.x;
     if(d<420&&-Math.sin(P.yaw)>-.2)return;
