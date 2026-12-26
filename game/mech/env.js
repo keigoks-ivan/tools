@@ -25,6 +25,7 @@ import { buildAlleyBuildings, chipAlleyFace, resetAlleyFaces, settleAlley } from
 import { buildHillside } from './hillside-art.mjs';
 import { buildLandingSite } from './landing-art.mjs?v=7';
 import { SHORE_GLSL } from './landing-layout.mjs?v=4';
+import { CITY_GROUND_GLSL, CITY_GROUND_MAIN } from './city-ground.mjs';
 
 import { canopyAtlas, fieldTreeGeometry, fieldShrubGeometry, fieldRockGeometry, fieldArchitecture, fieldLeafMaterial, fieldRadar, fieldGroundMask } from './fieldart.js';
 
@@ -365,7 +366,7 @@ class Terrain {
 // 地面材質：草地／岩壁／柏油路／人行道／空地，道路標線全部在 shader 裡算
 function terrainMaterial(A) {
   const mat = new THREE.MeshStandardMaterial({
-    map: A.grassD, normalMap: A.grassN, roughnessMap: A.grassA, aoMap: A.grassA,
+    map: A.grassD, normalMap: A.grassN, roughnessMap: A.grassA,
     normalScale: new THREE.Vector2(1.1, 1.1), roughness: 1, metalness: 0,
   });
   mat.userData.battlefield = { value: 0 };
@@ -380,6 +381,7 @@ function terrainMaterial(A) {
       cityLandUse: mat.userData.cityLandUse,
       forestCanopy:mat.userData.canopy,forestReady:A.forestReady,
       surfaceAtlas:A.surfaceAtlas, surfaceReady:A.surfaceReady,
+      groundAtlas:A.groundAtlas, groundReady:A.groundReady,
       asphD: { value: A.asphD }, asphN: { value: A.asphN }, asphA: { value: A.asphA },
       rubD: { value: A.rubD }, rubN: { value: A.rubN }, rockD: { value: A.rockD }, rockN: { value: A.rockN },
     });
@@ -430,7 +432,8 @@ function terrainMaterial(A) {
           float zc2 = inCity * roadH * (1.0 - roadV) * step(ac.x, W + 5.0) * step(W + 0.6, ac.x);
           white += zc2 * step(fract(c.y / 1.8), 0.5) * step(ac.y, R - 1.0);
           return vec4(road, walk, clamp(white,0.0,1.0), clamp(yellow,0.0,1.0));
-        }`)
+        }
+        ${CITY_GROUND_GLSL}`)
       .replace('#include <map_fragment>', `
         if (battlefield < .5 && vTW.z > 820.0) discard;
         if (bayCrossing>.5 && abs(vTW.x)<${BAY.shore.toFixed(1)} && abs(vTW.z)<${BAY.limit.toFixed(1)}) discard;
@@ -618,7 +621,8 @@ function terrainMaterial(A) {
         float lip=G.y*aaLine(abs(across-14.26),.21);
         float channel=G.y*aaLine(abs(across-15.08),.16);
         base=mix(base,vec3(.35,.34,.31),lip*.85);
-        base=mix(base,vec3(.47,.305,.055),channel*.66*paintWear);
+        base=mix(base,vec3(.47,.305,.055),channel*.66*paintWear*step(.62,tn(floor(cityP/60.0)+.5)));
+        ${CITY_GROUND_MAIN}
         if(bayCrossing>.5)base*=1.-fieldGround.b*.49;
         diffuseColor.rgb *= base;
         float isGrass = (1.0-paved) * (1.0 - G.x) * (1.0 - G.y) * (1.0 - inCity * 0.6 * (1.0 - step(0.5, battlefield)));
@@ -638,6 +642,7 @@ function terrainMaterial(A) {
         roughnessFactor = mix(roughnessFactor,.32,roadDamp*G.x*.65);
         roughnessFactor = mix(roughnessFactor,.31,landingWet*.93);
         roughnessFactor = mix(roughnessFactor,.96,hillside);
+        if(gRough>=0.0) roughnessFactor=gRough;
         if(bayCrossing>.5 && vTW.x<0.0)roughnessFactor=max(.79,roughnessFactor);
       `)
       .replace('vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;', `
@@ -652,6 +657,7 @@ function terrainMaterial(A) {
           mapN.xy*=.6*(1.0-hillside*.87);
         }
         mapN = mix( mapN, vec3(0.0,0.0,1.0), (G.z + G.w) * 0.8 );
+        mapN = mix( mapN, vec3(0.0,0.0,1.0), gFlat*.9 );
       `)
       .replace('normal = normalize( tbn * mapN );', `
         normal = normalize( tbn * mapN );
@@ -1163,6 +1169,12 @@ export class World {
     A.surfaceAtlas={value:A.asphD};A.surfaceReady={value:0};
     const surfacesLoaded = new Promise(resolve => {
       this._surfaceLoaded = resolve;
+    });
+    // 市區地面掃描圖集（人行道磚、舊混凝土、裂紋柏油、混凝土牆）；載入前維持原本地面。
+    A.groundAtlas={value:A.asphD};A.groundReady={value:0};
+    new THREE.TextureLoader().load(new URL('./assets/city-ground-v1.webp',import.meta.url).href,texture=>{
+      texture.colorSpace=THREE.SRGBColorSpace;texture.wrapS=texture.wrapT=THREE.ClampToEdgeWrapping;texture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+      A.groundAtlas.value=texture;A.groundReady.value=1;
     });
     this.surfacesLoaded = surfacesLoaded;
     new THREE.TextureLoader().load(new URL('./assets/field-surfaces-v1.webp',import.meta.url).href,texture=>{
