@@ -45,37 +45,27 @@ python -m playwright install chromium
 python game/mech/dev/realism/serve.py 8977
 python game/mech/dev/realism/shot.py shots/first "z3=zero/?mute&ch=3&god@5" "hero=?show=hero&mute@4"
 ```
-截圖資料夾不要 commit。`shot.py` 在 Windows 用 `d3d11`，在 Mac 用 `metal`；這版改寫後還沒在 Windows 跑過。
+截圖資料夾不要 commit。`shot.py` 在 Windows 用 `d3d11`，在 Mac 用 `metal`，會指定獨顯、一次拍兩張；同一頁第一次要編譯 shader 約 40 秒，之後約 10 秒。`HIDE=1` 可藏 HUD。
 
-## 2. 成果在四個分支
-四個分支都從同一個 commit `b114280b` 長出來，改的檔案互不重疊。
+## 2. 目前狀態
+`mech-art-mechs`、`mech-art-city`、`mech-art-guns` 都已合進 `mech-art-realism`，之後只在這個分支做。
 
-| 分支 | 內容 | 狀態 |
-|---|---|---|
-| `mech-art-realism` | 牆／天花板／混凝土掃描材質、槍的金屬質感、前傳的烘焙光照 | 材質看過，光照沒看過 |
-| `mech-art-mechs` | 機甲表面：分件縫、鉚釘、流痕、刮痕、掉漆、泥塵 | 展示間看過一次 |
-| `mech-art-city` | 市區地面：停車場、院落、補丁、裂縫、人孔、胎痕、積水 | 展示間看過中途版 |
-| `mech-art-guns` | 長槍 XLR-7 的 Blender 建模腳本 | 還沒產出模型 |
+在 Windows（RTX 3070 Ti、1600×900 截圖）確認過，主控台沒有錯誤：
+- 前傳第 1–6 章、續作第 1–2 章都能開，烘焙光照有作用。前傳倍率 2.6、保底 .26；續作 1.8、.2。
+- 本篇第 1、10 關正常。第 10 關不是全黑，draw call 和三角形跟 main 一樣。
+- 主角機的分件改疏改淡，遠看不再像格子。敵機在展示間與實戰看過。
+- `node --test` 656 項全過，跟 main 一樣。
 
-建議一次合一個，合完就截圖，確認沒壞再合下一個：
-```
-git merge origin/mech-art-mechs
-git merge origin/mech-art-city
-git merge origin/mech-art-guns
-```
+還沒確認：
+- 只看過截圖，沒有實際玩過整關。前傳與續作沒量 draw call；M1／M2 上的速度沒量。
+- 第 10 關全黑是在 Mac 上看到的，Mac 還沒重拍。
+- 僚機的實戰畫面沒看。
+- 槍的 Blender 腳本沒跑，沒有產出模型。
 
-### 看過、沒問題的
-- `b114280b` 的牆、天花板、混凝土：前傳第 1–5 章與續作第 2 章截圖，console 沒有錯誤，明顯比原本好。
-- `b114280b` 的槍身材質：前傳第 3、5 章截圖，沒有錯誤。
-- 所有改過的 js／mjs 語法檢查通過。
+測試需要 `three` 套件。在 repo 外的上一層建 `node_modules/three/`，放 `game/lib/three.module.js`、`game/lib/addons`，加一個 `package.json`：
+`{"name":"three","type":"module","exports":{".":"./three.module.js","./addons/*":"./addons/*"}}`
 
-### 還沒確認的（先做這些）
-1. **前傳能不能正常開。** 接上烘焙光照後，沒有任何一張成功的遊戲畫面。最後一張停在標題「載入中」；當時 `main.js` 有重複宣告的錯，後來修掉了，但修完沒有重拍。
-   網址加 `&nogi` 可關掉烘焙光照，用來分辨是不是它的問題。
-2. **市區第 10 關截圖全黑**（`__game.launch(10)`，只看得到駕駛艙儀表）。不知道是本來就暗、開場過場，還是地面 shader 壞了。先拿正式站同一關比對。之後 `env.js`、`city-ground.mjs` 又改過，沒有再拍。
-3. **機甲**：展示間主角機畫得出來，也有三色。但白色裝甲上的細線太密，遠看像印了格子，要調疏、調淡。敵機、僚機、實戰畫面和 draw call 都沒確認。
-4. **`node --test` 一項都沒跑。**
-5. 續作的光照檔 `zero/assets/light-port.bin` **還沒烘**。載入失敗會自動退回原本打光，所以現在續作主控台可能有一個 404。
+調亮度不用重編 shader：主控台執行 `Object.assign(__light.knob,{x:燈光倍率,y:保底天光})` 會馬上變。
 
 ## 3. 烘焙光照怎麼做
 Node 離線做路徑追蹤，把關卡碰撞盒和燈位算成 3D 格點 `.bin`。執行時 `light-volume.mjs` 把它當兩張 `Data3DTexture`，接進所有 Standard／Physical 材質。
@@ -88,10 +78,10 @@ node dev/bake/light-bake.mjs gi/gi_last.json zero/assets/light-port.bin '{"min":
 ```
 JSON 參數的單引號在 Git Bash 可以直接用；PowerShell 可能會吃掉裡面的雙引號。前傳在 Mac 上約 19 秒，檔案約 2.1 MB。
 
-接法在 `zero/main.js`：`lightVolume?.install({ gain: 1, floor: ... })`，原本燈位的強度乘 0.6，`handLight()` 讓手上的槍跟著房間變亮變暗。亮度都還沒看畫面調過。
+接法在 `zero/main.js`：`lightVolume?.install({ gain, floor })`，原本燈位的強度乘 0.6，`handLight()` 讓手上的槍跟著房間變亮變暗。
 
 ## 4. 還要做的
-- **前傳室內**：整體仍偏暗、偏平。貨架和箱子還是素色方塊，換成掃描模型：`PL.add('steel_frame_shelves_01', …)`，`cardboard_box_01` 取代 `P.shelf`。
+- **前傳室內**：貨架和箱子還是素色方塊，換成掃描模型：`PL.add('steel_frame_shelves_01', …)`，`cardboard_box_01` 取代 `P.shelf`。
 - **槍與手**：跑 `zero/dev/guns-src/rifle.py` 產出 glb 並接進遊戲；其他槍；手的模型；換彈、後座、走路晃動的動作。
   `blender -b -P rifle.py -- <輸出資料夾>`，檢查用 `view.py`。
 - **機甲動作**：`anim.js` 還沒動。要有重量感：重心轉移、腳踩實、起步與煞車的慣性、落地下沉、裝甲的細微晃動。

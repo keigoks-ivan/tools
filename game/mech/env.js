@@ -657,7 +657,7 @@ function terrainMaterial(A) {
           mapN.xy*=.6*(1.0-hillside*.87);
         }
         mapN = mix( mapN, vec3(0.0,0.0,1.0), (G.z + G.w) * 0.8 );
-        mapN = mix( mapN, vec3(0.0,0.0,1.0), gFlat*.9 );
+        mapN = mix( mapN, vec3(0.0,0.0,1.0), max( gFlat*.9, gWet*.985 ) );   // 積水面是平的
       `)
       .replace('normal = normalize( tbn * mapN );', `
         normal = normalize( tbn * mapN );

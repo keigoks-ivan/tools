@@ -75,7 +75,7 @@ const [A, SURF, MODELS, kit, , lightVolume] = await Promise.all([
   HumanKit.load(new URL('./assets/soldier.glb', import.meta.url).href).then((k) => { step(0.1); return k; }), loadHeroMech(),
   q.has('nogi') ? null : LightVolume.load(new URL(campaign ? './assets/light-port.bin' : './assets/light-zero.bin', import.meta.url).href).catch((e) => { console.warn('[zero] 光照格點載入失敗，改用原本的環境光', e); return null; }),
 ]);
-lightVolume?.install({ gain: 1, floor: campaign ? .16 : .12 });   // 要在任何材質編譯之前接上
+lightVolume?.install(campaign ? { gain: 1.8, floor: .2 } : { gain: 2.6, floor: .26 });   // 要在任何材質編譯之前接上
 status.textContent = campaign ? '建立港區' : '建立街區';
 await new Promise((r) => setTimeout(r, 0));
 initMechMaterials(A);
@@ -271,7 +271,7 @@ const G = {
     shake(0.4 * (1 - Math.min(1, d / 20)));
   },
 };
-window.__G = G; window.__S = S; window.__placer = placer;   // 測試與光照烘焙用
+window.__G = G; window.__S = S; window.__placer = placer; window.__light = lightVolume;   // 測試與光照烘焙用
 const bootPanel = campaign ? null : await import('./first-ignition.mjs');
 const footOps = campaign ? await import('../lastline/foot-ops.js') : await import('./zero-ops.mjs');
 const journey = demo ? null : map.journey;

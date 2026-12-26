@@ -83,7 +83,7 @@ function thrusterWing(s, {shell,paint}) {
   paint(s,bend,tip,rim,.015,.54,.52,.025,.095);
   paint(s,bend,tip,crimson,.53,.11,.125,.82);
   paint(s,bend,tip,ivory,.68,.17,.026,.71);
-  for (let i=0;i<3;i++) paint(s,bend,tip,steel,.18+i*.06,.17,.022,.18);
+  for (let i=0;i<2;i++) paint(s,bend,tip,steel,.18+i*.09,.17,.022,.18);
   shell(s,steel,[.44,1.22,1.42,-.68,.32],[2.36,3.05,3.25,-2,-1.34],[5.28,4.61,4.67,-4.06,-3.84]);
   shell(s,graphite,[.36,-.77,-.41,-.89,.35],[2.3,.09,.42,-2.01,-1.34],[4.28,2.42,2.52,-3.69,-3.42]);
   // A second, swept-down vane leaves a daylight slot beneath the main spar.

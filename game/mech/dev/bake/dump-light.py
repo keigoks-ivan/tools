@@ -7,7 +7,7 @@ for(const e of __placer.list.values())if(/fluorescent|security_light/.test(e.nam
 const lamps={};for(const [k,v] of Object.entries(G.map.b.B||{}))if(/lamp|glow|tube|neon|screen/i.test(k)&&v.p)lamps[k]={p:v.p.map(x=>+x.toFixed(2)),n:v.n.map(x=>+x.toFixed(2)),c:v.c.map(x=>+x.toFixed(2))};
 return {boxes:B,lights:L,fix:F,lamps,buckets:Object.keys(G.map.b.B||{}),levels:G.solid.lowerLevels||[],sun:G.world.lightDir.toArray(),sunI:G.world.sun.intensity,sunC:G.world.sun.color.toArray()}}'''
 with sync_playwright() as p:
-    b=p.chromium.launch(args=['--use-angle='+{'darwin':'metal','win32':'d3d11'}.get(sys.platform,'gl'),'--enable-gpu','--ignore-gpu-blocklist'])
+    b=p.chromium.launch(args=['--use-angle='+{'darwin':'metal','win32':'d3d11'}.get(sys.platform,'gl'),'--enable-gpu','--ignore-gpu-blocklist','--force_high_performance_gpu'])
     for n,u in (('zero','zero/?mute&ch=3&god'),('last','lastline/?mute&ch=1&god')):
         pg=b.new_page(); pg.goto('http://127.0.0.1:8977/game/mech/'+u); pg.wait_for_function('window.__G&&window.__placer',timeout=40000); pg.wait_for_timeout(1500)
         d=pg.evaluate(JS); json.dump(d,open(f'{sys.argv[1]}/gi_{n}.json','w')); B=d['boxes']

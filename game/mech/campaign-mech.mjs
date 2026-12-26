@@ -122,7 +122,7 @@ function campaignFinish(material, occ) {
   }
   if (!material.metalnessMap) return;
   applySurface(material, occ, {
-    wear: .9, dirt: .85, key: '-campaign-v3',
+    tile: .13, wear: .9, dirt: .85, key: '-campaign-v4',
     uniforms: { flightMap: { value: surface.insignia } },
     vertexHead: 'attribute vec3 serviceUV; attribute vec2 liv; varying vec3 vService; varying vec2 vLiv;',
     vertex: 'vService = serviceUV; vLiv = liv;',

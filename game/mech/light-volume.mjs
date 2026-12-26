@@ -23,12 +23,12 @@ export class LightVolume {
   // 材質第一次編譯前呼叫。gain＝燈光倍率，floor＝全暗處保留的天光（看得清楚路）
   install({ gain = 1, floor = .1 } = {}) {
     const tex = this.data.map((d) => { const t = new THREE.Data3DTexture(d, ...this.n); t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; return t; });
-    this.gain = gain; this.floor = floor;
-    for (const k of ['physical', 'standard']) { const u = THREE.ShaderLib[k].uniforms; u.lightVolume = { value: tex[0] }; u.lightAxis = { value: tex[1] }; }
+    this.knob = { x: gain, y: floor };   // 用普通物件：材質複製 uniforms 時只抄參照，改一處全部跟著變
+    for (const k of ['physical', 'standard']) { const u = THREE.ShaderLib[k].uniforms; u.lightVolume = { value: tex[0] }; u.lightAxis = { value: tex[1] }; u.lightKnob = { value: this.knob }; }
     const v3 = (a) => `vec3(${a.map((x) => x.toFixed(4)).join(',')})`, S = THREE.ShaderChunk;
     S.lights_pars_begin += `
       #ifdef STANDARD
-        uniform highp sampler3D lightVolume, lightAxis;
+        uniform highp sampler3D lightVolume, lightAxis; uniform vec2 lightKnob;
       #endif`;
     S.lights_fragment_maps = `
       #if defined( STANDARD ) && defined( RE_IndirectDiffuse )
@@ -45,8 +45,8 @@ export class LightVolume {
             vec4 cell = texture( lightVolume, vp ); vec3 axis = texture( lightAxis, vp ).xyz * 2.0 - 1.0;
             vec3 lamp = cell.rgb * cell.rgb * 24.0; float r = min( length( axis ), 1.0 );
             float c = dot( wn, axis / max( r, 1e-3 ) ) * 0.5 + 0.5;
-            irradiance = irradiance * mix( 1.0, ${floor.toFixed(3)} + ${(1-floor).toFixed(3)} * cell.a, room ) + lamp * mix( 0.25, c * c, r ) * ${gain.toFixed(3)} * room;
-            roomSky = mix( 1.0, ${(floor*.8).toFixed(3)} + ${(1-floor*.8).toFixed(3)} * cell.a * cell.a, room );
+            irradiance = irradiance * mix( 1.0, mix( lightKnob.y, 1.0, cell.a ), room ) + lamp * mix( 0.25, 0.16 + 0.84 * c * c, r ) * lightKnob.x * room;
+            roomSky = mix( 1.0, mix( lightKnob.y * 0.8, 1.0, cell.a * cell.a ), room );
           }
         }
       #endif
@@ -70,9 +70,9 @@ export class LightVolume {
       const i = q&1, j = q>>1&1, k = q>>2, w = (i?f[0]:1-f[0])*(j?f[1]:1-f[1])*(k?f[2]:1-f[2]), o = (((b[2]+k)*ny+b[1]+j)*nx+b[0]+i)*4;
       r += A[o]*w; g += A[o+1]*w; l += A[o+2]*w; s += A[o+3]*w; x += B[o]*w; y += B[o+1]*w; z += B[o+2]*w;
     }
-    const e = (v) => (v/255)**2*24*(this.gain ?? 1);
+    const e = (v) => (v/255)**2*24*(this.knob?.x ?? 1);
     const inside = [p.x, p.y, p.z].every((v, i) => v > this.min[i] && v < this.min[i]+this.size[i]);
     if (!inside) { out.lamp.setRGB(0,0,0); out.axis.set(0,1,0); out.sky = 1; return out; }
-    out.lamp.setRGB(e(r), e(g), e(l)); out.axis.set(x/127.5-1, y/127.5-1, z/127.5-1); out.sky = (this.floor ?? .1)+(1-(this.floor ?? .1))*s/255; return out;
+    out.lamp.setRGB(e(r), e(g), e(l)); out.axis.set(x/127.5-1, y/127.5-1, z/127.5-1); const floor = this.knob?.y ?? .1; out.sky = floor+(1-floor)*s/255; return out;
   }
 }

@@ -70,8 +70,8 @@ export function bakeOcclusion(meshes) {
 }
 
 // ---------------------------------------------------------------- shader
-// occ＝bakeOcclusion 的結果；opt：panels 分件強度、wear 掉漆量、dirt 泥塵量、paint（GLSL，可改 diffuseColor 的塗裝）
-export function applySurface(material, occ, { panels = 1, wear = 1, dirt = 1, head = '', paint = '', vertexHead = '', vertex = '', uniforms = {}, key = '' } = {}) {
+// occ＝bakeOcclusion 的結果；opt：panels 分件強度、tile 分件圖每公尺重複幾次（越小分件越大塊）、wear 掉漆量、dirt 泥塵量、paint（GLSL，可改 diffuseColor 的塗裝）
+export function applySurface(material, occ, { panels = 1, tile = 0.25, wear = 1, dirt = 1, head = '', paint = '', vertexHead = '', vertex = '', uniforms = {}, key = '' } = {}) {
   const previous = material.onBeforeCompile, previousKey = material.customProgramCacheKey();
   const tex = surfaceMaps();
   const knob = { value: new THREE.Vector3(panels, wear, dirt) };
@@ -102,11 +102,14 @@ export function applySurface(material, occ, { panels = 1, wear = 1, dirt = 1, he
         ${paint}
         float mwPaint = 1.0 - smoothstep(0.35, 0.6, metalnessFactor);
         // 分件：三個軸向各取一次，錯開避免鏡像
-        vec2 mwUx = mwP.zy * 0.25 + vec2(0.13, 0.41), mwUy = mwP.xz * 0.25 + vec2(0.57, 0.11), mwUz = mwP.xy * 0.25 + vec2(0.29, 0.73);
+        vec2 mwUx = mwP.zy * ${tile.toFixed(3)} + vec2(0.13, 0.41), mwUy = mwP.xz * ${tile.toFixed(3)} + vec2(0.57, 0.11), mwUz = mwP.xy * ${tile.toFixed(3)} + vec2(0.29, 0.73);
         vec4 mwA = texture2D(mwPanel, mwUx), mwB = texture2D(mwPanel, mwUy), mwC = texture2D(mwPanel, mwUz);
         vec4 mwPn = mwA * mwW.x + mwB * mwW.y + mwC * mwW.z;
         vec2 ga = (mwA.rg - 0.502) * mwW.x, gb = (mwB.rg - 0.502) * mwW.y, gc = (mwC.rg - 0.502) * mwW.z;
-        float mwPk = mwKnob.x * mix(0.3, 1.0, mwPaint) * mwReady;
+        // 縫比畫面像素還細時收淡，遠看才不會變成一片格子；淺色漆面的縫本來就顯眼，再減一點
+        float mwPx = max(length(dFdx(mwP)), length(dFdy(mwP)));
+        float mwLight = smoothstep(0.12, 0.45, dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15)));
+        float mwPk = mwKnob.x * mix(0.3, 1.0, mwPaint) * mwReady * mix(1.0, 0.3, smoothstep(0.012, 0.06, mwPx)) * mix(1.0, 0.6, mwLight);
         vec3 mwGrad = (vec3(0.0, ga.y, ga.x) + vec3(gb.x, 0.0, gb.y) + vec3(gc.x, gc.y, 0.0)) * 2.2 * mwPk;
         float mwCav = mwPn.b * mwPk;
         // 掃描污損：污斑（大、小兩級）、刮痕、流痕（只在立面，由上往下）
@@ -167,6 +170,6 @@ export function applySurface(material, occ, { panels = 1, wear = 1, dirt = 1, he
         reflectedLight.indirectDiffuse *= mwAo;
         reflectedLight.indirectSpecular *= mwAo * mwAo;`);
   };
-  material.customProgramCacheKey = () => previousKey + '-mw1' + key;
+  material.customProgramCacheKey = () => previousKey + '-mw2-' + tile + key;
   return material;
 }
