@@ -1651,7 +1651,7 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
   M.kitanoConnector={route:[[104,0,26],[130,.035,26]],triangles:(b.B.landmarkPaint.p.length-connectorStart+b.B.kitanoSigns.p.length-signStart)/9};
   M.autumn=buildAutumnTrees(scene,[[-35,-34.9,.66],[-23,-34.9,.69],[-9,-34.9,.72],[-86.8,-50,.69],[-86.8,-36,.68],
     [-32,4.7,.65],[-18,4.7,.72],[-5,4.7,.67],[-10,19,.62],[-5,27,.63],...M.kitano.treePoints],
-    (x,z)=>x>=M.kitano.bounds.x0&&x<=M.kitano.bounds.x1&&z>=M.kitano.bounds.z0&&z<=M.kitano.bounds.z1?(M.kitano.heightAt?.(x,z)??solid.floorAt(x,z,40)):0);
+    (x,z)=>x>=M.kitano.bounds.x0&&x<=M.kitano.bounds.x1&&z>=M.kitano.bounds.z0&&z<=M.kitano.bounds.z1?(M.kitano.heightAt?.(x,z)??solid.floorAt(x,z,40)):0,{solid});
   M.meshes = b.build(scene);
   M.triangles=M.meshes.reduce((n,m)=>n+(m.geometry.index?.count||m.geometry.attributes.position.count)/3,0);
   M.baseTriangles=M.triangles-M.kitano.triangles-M.kitanoConnector.triangles;

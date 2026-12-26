@@ -5,6 +5,7 @@ import { Encounter, parse, pointAt, edgeKey } from '../encounter.js';
 import { STAGE_DATA } from '../stages.js';
 import { Vehicles } from '../vehicles.js';
 import { AVENUE } from '../avenue.mjs';
+import { WANGAN } from '../wangan.mjs';
 
 const route = n => STAGE_DATA[n - 1].route;
 function fixture(R, sec = 0) {
@@ -152,6 +153,15 @@ test('the first sortie keeps moving east through a street longer than three kilo
   }
 });
 
+test('the expressway sortie runs west for more than three kilometres and ends in the open plaza', () => {
+  const R = route(2), E = parse(R, 2), first = E.pts[0], last = E.pts.at(-1);
+  for (let i = 1; i < E.pts.length; i++) assert(E.pts[i].x <= E.pts[i - 1].x, 'never doubles back');
+  assert(E.len > 3000 && E.len < 4000 && Math.hypot(last.x - first.x, last.z - first.z) / E.len > .85);
+  assert.deepEqual([last.x, last.z], [WANGAN.plaza.x, WANGAN.plaza.z]);
+  for (const p of E.pts) assert(p.x > WANGAN.bounds.x0 && p.x < WANGAN.bounds.x1 && Math.abs(p.z) <= 120);
+  for (const c of R.secs) for (const q of c.posts || []) assert(Math.hypot(q.x - last.x, q.z - last.z) < R.arena);
+});
+
 test('a cleared street closes only behind a pilot who has moved on and looked away', () => {
   const { e, C, p } = fixture(route(1), 6);
   const box = { top: -1e4, on: 5 }, seal = { sec: 5, s: 1500, x: -540, z: 0, k: 7, boxes: [box], group: { visible: false } };
@@ -205,7 +215,7 @@ test('expressway leader crosses the exit once and calls reinforcements only if i
     e.fightT=12.1;
     e.update(.02);e.update(.02);
     assert.deepEqual(waves,early?[]:[['heli','heli','grunt']]);
-    if(!early) assert.equal(leader.pos.x,-238);
+    if(!early) assert.equal(leader.pos.x,362);
   }
 });
 

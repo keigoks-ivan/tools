@@ -11,7 +11,8 @@ import { roofline } from './roofline.js';
 import { streetfront, frontageProfile, frontageDetails } from './streetfront.js';
 import { japaneseScenery } from './japan.js';
 import { recessedFacade, storefrontOpenings, kobeStreetDetails, kobeBlockStreets } from './kobe-street.mjs';
-import { autumnFoliage, autumnTreeTint, autumnTreeGeometry, buildAutumnTrees, forestCanopy } from './kobe-autumn.js';
+import { autumnTreeTint, buildAutumnTrees, forestCanopy } from './kobe-autumn.js';
+import { streetTreeGeometry, streetTreeMaterials, treeWind } from './street-trees.mjs';
 import { decodeKobeRelief, kobeCityHeight, kobeElevation } from './kobe-relief.mjs';
 import { loadRidge, buildRidge } from './ridge.js';
 import { dressTower, dressRoof, landmarkHeight } from './tower.js';
@@ -28,6 +29,12 @@ import { buildHillside } from './hillside-art.mjs';
 import { buildLandingSite } from './landing-art.mjs?v=7';
 import { SHORE_GLSL } from './landing-layout.mjs?v=4';
 import { AVENUE, avenuePlan, avenueHeight, buildDepotBlock, dressAvenue } from './avenue.mjs';
+import { WANGAN, wanganPlan, wanganHeight, dressWangan } from './wangan.mjs';
+// 各關專用的長條城區：範圍、街廓表、地形、街上的東西
+const STRIPS = {
+  avenue: { S: AVENUE, plan: avenuePlan, height: avenueHeight, dress: dressAvenue },
+  wangan: { S: WANGAN, plan: wanganPlan, height: wanganHeight, dress: dressWangan },
+};
 import { CITY_GROUND_GLSL, CITY_GROUND_MAIN } from './city-ground.mjs';
 
 import { canopyAtlas, fieldTreeGeometry, fieldShrubGeometry, fieldRockGeometry, fieldArchitecture, fieldLeafMaterial, fieldRadar, fieldGroundMask } from './fieldart.js';
@@ -1363,10 +1370,11 @@ export class World {
       this.fieldGroup.removeFromParent(); this.fieldGroup = null;
     }
     const strip = !!BATTLEFIELDS[profile].strip;
-    if (strip && !this.avenue) this.buildAvenue();
+    if (strip && this.strip?.name !== profile) this.buildStrip(profile);
+    const S = strip ? STRIPS[profile].S : null;
     this.battlefield = profile; this.fieldRoute = route;
-    this.bounds = strip ? AVENUE.bounds : CITY_BOUNDS; this.roads = strip ? AVENUE.roads : CITY_ROADS;
-    this.bearingOffset = profile === 'tokyo' ? 180 : 0;
+    this.bounds = S ? S.bounds : CITY_BOUNDS; this.roads = S ? S.roads : CITY_ROADS;
+    this.bearingOffset = profile === 'tokyo' || strip ? 180 : 0;   // 長街：海在南、山在北，羅盤和台詞的東西向一致
     if (this.ridge) { this.ridge.visible = !BATTLEFIELDS[profile].mode; this.terrainMesh.material.userData.ridgeSink.value = this.ridge.visible ? 1 : 0; }
     this.mountainMesh.visible = profile !== 'tokyo' && profile !== 'kl' && profile !== 'simulation';
     const F = BATTLEFIELDS[profile], layout = F.mode ? fieldLayout(profile, route) : null;
@@ -1376,7 +1384,7 @@ export class World {
     T.detailed = !!F.mode;
     for (let i = 0; i < T.h.length; i++) {
       const x = fieldGridCoordinate(i % (T.seg + 1), T.seg, T.size, T.detailed), z = fieldGridCoordinate(Math.floor(i / (T.seg + 1)), T.seg, T.size, T.detailed);
-      T.h[i] = F.mode ? fieldHeight(x, z, profile, terrainRoute, T.source(x,z)) : (strip ? this.avenue.heights : this.cityHeights)[i];
+      T.h[i] = F.mode ? fieldHeight(x, z, profile, terrainRoute, T.source(x,z)) : (strip ? this.strip.heights : this.cityHeights)[i];
       // 海床由 height() 精確回報。地表一律鋪平後在岸線裁切，低畫質格網也不會拖斜碼頭。
       if(bay&&Math.abs(x)<BAY.shore&&Math.abs(z)<BAY.limit)T.h[i]=0;
       p.setXYZ(i, x, T.h[i], z); uv.setXY(i, x / 15, z / 15);
@@ -1388,8 +1396,8 @@ export class World {
     }
     const terrainUniforms=this.terrainMesh.material.userData;
     if(terrainUniforms.battlefield){
-      terrainUniforms.cityLandUse.value=strip?this.avenue.mask:this.cityMask;
-      terrainUniforms.cityCore.value.set(strip?AVENUE.half:CITY.half,strip?AVENUE.side:CITY.half);
+      terrainUniforms.cityLandUse.value=strip?this.strip.mask:this.cityMask;
+      terrainUniforms.cityCore.value.set(S?S.half:CITY.half,S?S.side:CITY.half);
       terrainUniforms.battlefield.value=F.mode;
       terrainUniforms.bayCrossing.value=bay?1:0;
       terrainUniforms.hillside.value=profile==='hillside' ? 1 : 0;
@@ -1428,9 +1436,9 @@ export class World {
     this.terrainMesh.visible=profile!=='simulation';
     this.terrainMesh.castShadow=!!F.mode;
     for (const o of this.cityObjects) o.visible = !F.mode && (!strip || o.name === 'kobe-bay');
-    for (const o of this.avenue?.objects || []) o.visible = strip;
-    const site = strip ? this.avenue.state : this.cityState;
-    this.beacon = strip ? this.avenue.beacon : this.cityBeacon;
+    for (const o of this.strip?.objects || []) o.visible = strip;
+    const site = strip ? this.strip.state : this.cityState;
+    this.beacon = strip ? this.strip.beacon : this.cityBeacon;
     for (const k of ['blds', 'trample', 'smokeSites', 'fireSites', 'lampSites']) this[k] = F.mode ? [] : site[k];
     this.falling.length = 0;
     this.boxes = []; this.grid.clear();
@@ -1449,20 +1457,25 @@ export class World {
       this.battlefield === 'city' ? this.refreshCarEnvironment(new THREE.Vector3(0, this.height(0, -45) + 1.25, -45), this.carMeshes.map(m => m.material)) : null);
   }
 
-  // 長街第一次進場才蓋，之後換關只切換顯示與碰撞；市區的狀態原封不動放回去
-  buildAvenue() {
-    const plan = avenuePlan(), T = this.terrain, keys = ['blocks', 'boxes', 'grid', 'lampSites', 'smokeSites', 'fireSites', 'rubbleSites', 'trample', 'blds'], kept = keys.map((k) => this[k]);
+  // 長街進場才蓋，同時只留一條：進別關的長街時先釋放前一條。市區的狀態原封不動放回去
+  buildStrip(name) {
+    if (this.strip) {
+      const own = new Set(this.strip.objects);
+      for (const o of own) { o.traverse((m) => { m.geometry?.dispose(); if (m.isInstancedMesh) m.dispose(); }); o.removeFromParent(); }
+      this.strip.mask?.dispose(); this.strip = null;
+    }
+    const D = STRIPS[name], plan = D.plan(), T = this.terrain, keys = ['blocks', 'boxes', 'grid', 'lampSites', 'smokeSites', 'fireSites', 'rubbleSites', 'trample', 'blds'], kept = keys.map((k) => this[k]);
     const terrain = T.h, heights = new Float32Array(T.h.length);
     if (this.A.relief) { const elevation = (x, z) => kobeElevation(this.A.relief, x, z), n = T.seg + 1;
-      for (let i = 0; i < heights.length; i++) heights[i] = avenueHeight(elevation, -T.size / 2 + (i % n) * T.cell, -T.size / 2 + Math.floor(i / n) * T.cell); }
+      for (let i = 0; i < heights.length; i++) heights[i] = D.height(elevation, -T.size / 2 + (i % n) * T.cell, -T.size / 2 + Math.floor(i / n) * T.cell); }
     const detailed = T.detailed, before = new Set(this.scene.children);
     Object.assign(this, { boxes: [], grid: new Map(), lampSites: [], smokeSites: [], fireSites: [], rubbleSites: [], trample: [], blds: [] });
     T.h = heights; T.detailed = false;
     this.buildCity(plan);
-    const props = dressAvenue(this, { GeoBucket, addBox, architecturalMaterial, lampGeometry, carGeometry, CITY, autumn: autumnFoliage(), treeGeometry: autumnTreeGeometry, treeTint: autumnTreeTint }, plan, rng(311));
+    const props = D.dress(this, { GeoBucket, addBox, architecturalMaterial, lampGeometry, carGeometry, CITY, trees: streetTreeMaterials(), treeGeometry: streetTreeGeometry, treeTint: autumnTreeTint }, plan, rng(311));
     const state = Object.fromEntries(['blds', 'trample', 'smokeSites', 'fireSites', 'lampSites'].map((k) => [k, this[k]]));
     state.boxes = [...this.boxes];
-    this.avenue = { objects: this.scene.children.filter((o) => !before.has(o)), state, heights, mask: this.avenueMask, beacon: props.beacon };
+    this.strip = { name, objects: this.scene.children.filter((o) => !before.has(o)), state, heights, mask: this.stripMask, beacon: props.beacon };
     keys.forEach((k, i) => { this[k] = kept[i]; }); T.h = terrain; T.detailed = detailed;
   }
 
@@ -2062,11 +2075,12 @@ export class World {
       for(const bl of this.blocks)if(bl.kind!=='park')paved(bl.lx0,bl.lx1,bl.lz0,bl.lz1);
       paved(-KOBE_CITY.half,KOBE_CITY.half,744,820);
     }
+    for(const [x0,x1,z0,z1] of plan?.paved||[])paved(x0,x1,z0,z1);
     const mask=new THREE.CanvasTexture(cv);mask.name='kobe-land-use';mask.generateMipmaps=false;mask.minFilter=THREE.LinearFilter;
     if(plan){
       // 緊鄰街區的背景樓要擋得住子彈和機體
       for(const bl of blocks)for(const l of bl.lots)if(!l.pitched&&l.x1>-CITY.block*16&&l.x0<CITY.block*16&&l.z1>-420&&l.z0<420)this.addCollider({x0:l.x0,x1:l.x1,z0:l.z0,z1:l.z1,top:l.H});
-      this.avenueMask=mask;return;
+      this.stripMask=mask;return;
     }
     this.cityMask=this.terrainMesh.material.userData.cityLandUse.value=mask;
     this.kobeBackdrop={blocks,meshes,harbor};
@@ -2721,13 +2735,15 @@ export class World {
       if(!blocked(t,edge,2.4))trees.push([t,edge]);
     }
     this.prepareFoliage();
-    const autumn=autumnFoliage();this.cityTreeDepth=autumn.depth;
-    this.cityTreeMeshes=[0,1,2].map((variant,j)=>{
-      const m=new THREE.InstancedMesh(autumnTreeGeometry(false,variant),autumn.material,Math.floor(trees.length/3)+(j<trees.length%3?1:0));
+    // 同一條路種同一種樹；公園與郊外混種
+    const foliage=streetTreeMaterials();this.cityTreeDepth=foliage.depth;
+    const kinds=trees.map(([x,z],i)=>i<parkCount?[0,2,3,1][Math.floor(Math.abs(Math.sin(x*12.9+z*78.2)*43758.5)%1*3.4)]:(Math.abs(x/B-Math.round(x/B))<.2?Math.round(x/B):Math.round(z/B)+1)%2?0:1),slot=kinds.map((k,i)=>kinds.slice(0,i).filter(q=>q===k).length);
+    this.cityTreeMeshes=[0,1,2,3].map((variant)=>{
+      const m=new THREE.InstancedMesh(streetTreeGeometry(variant),foliage.material,Math.max(1,kinds.filter(k=>k===variant).length));
       m.castShadow=m.receiveShadow=true;m.customDepthMaterial=this.cityTreeDepth;m.userData.noAO=true;m.visible=!!this.fieldFoliageReady;scene.add(m);return m;
     });
     trees.forEach(([x, z, streetScale], i) => {
-      const treeMesh=this.cityTreeMeshes[i%3],index=Math.floor(i/3);
+      const treeMesh=this.cityTreeMeshes[kinds[i]],index=slot[i];
       const sample=i<parkCount?r:()=>.5+.48*Math.sin(x*.76+z*2.51);
       const s = streetScale??(i<parkCount ? .7+sample()*.65 : .83+sample()*.26), ry = sample() * 6.28;
       dummy.position.set(x, this.height(x, z) - 0.2, z); dummy.rotation.set(0, ry, 0); dummy.scale.set(s, s * (0.8 + sample() * 0.5), s); dummy.updateMatrix();
@@ -2844,6 +2860,7 @@ export class World {
   }
 
   update(dt) {
+    treeWind.value = (treeWind.value + dt) % 6283;
     this.districtLight?.update(this);
     if(this.baySite)this.baySite.time.value+=dt;
     const d = this.dummy;

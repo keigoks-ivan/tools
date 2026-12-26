@@ -10,6 +10,9 @@ export const AVENUE = {
   hangar: { x: -1680, z: -260 },                            // 起點整備棟（朝 +z 出口）
   decks: [-1260, -540, 60],                                 // 跨街高架的位置
   tram: { x0: -1420, x1: -480, z: 0 },
+  yard: (bl) => bl.x < -1300,                               // 貨櫃場
+  tree: (x) => (x <= -1260 ? null : x < -480 ? 2 : x < 780 ? 1 : 0),   // 電車街樟樹、高樓區銀杏、公園路櫸樹
+  park: { x: 1440, z: -120, r: 62 },                        // 終點公園中央留空
 };
 const B = 120, HANGAR = { x0: -1712, x1: -1648, z0: -345, z1: -188 };
 const overlap = (r, x0, x1, z0, z1) => x0 < r.x1 && x1 > r.x0 && z0 < r.z1 && z1 > r.z0;
@@ -28,7 +31,7 @@ export function avenuePlan() {
   for (let bi = -AVENUE.half / B; bi < AVENUE.half / B; bi++) for (let bj = -2; bj < 2; bj++) cells.push([bi, bj]);
   const targets = { '1,1': [[140, 178, 139, 200, 11], [186, 224, 139, 200, 13]] };   // 中繼站、觀測所
   return {
-    seed: 4117, chunks: 10, cells, half: AVENUE.half,
+    strip: AVENUE, seed: 4117, chunks: 10, cells, half: AVENUE.half,
     chunkOf: (x) => Math.min(9, Math.max(0, Math.floor((x + AVENUE.half) / (2 * AVENUE.half) * 10))),
     kind(bi, bj, roll) {
       const x = (bi + .5) * B;
@@ -91,12 +94,13 @@ export function buildDepotBlock(world, kit, bk, bl, r, plan) {
 
 // 街上的東西：緣石、高架、電車、貨櫃、路燈、棄車、樹
 export function dressAvenue(world, kit, plan, r) {
-  const { GeoBucket, addBox, architecturalMaterial, lampGeometry, carGeometry, CITY } = kit, scene = world.scene, dummy = new THREE.Object3D();
-  const solid = new GeoBucket(), flat = new GeoBucket(), half = AVENUE.half, out = {};
+  const { GeoBucket, addBox, architecturalMaterial, lampGeometry, carGeometry, CITY } = kit, scene = world.scene, dummy = new THREE.Object3D(), S = plan.strip;
+  const deckAt = (x0, x1) => S.decks.some((x) => x0 < x + 15 && x1 > x - 15);
+  const solid = new GeoBucket(), flat = new GeoBucket(), half = S.half, out = {};
   const box = (x, y, z, sx, sy, sz, c, s = 4) => addBox(solid, x - sx / 2, x + sx / 2, y - sy / 2, y + sy / 2, z - sz / 2, z + sz / 2, c, s);
   const block = (x0, x1, z0, z1, top, bottom) => world.addCollider({ x0, x1, z0, z1, top, ...(bottom === undefined ? {} : { bottom }) });
   const busy = (x, z, pad = 1) => world.nearBoxes(x, z, pad + 2, []).some((b) => b.bottom === undefined && x > b.x0 - pad && x < b.x1 + pad && z > b.z0 - pad && z < b.z1 + pad);
-  const inHangar = (x, z, pad = 0) => x > HANGAR.x0 - pad && x < HANGAR.x1 + pad && z < HANGAR.z1 + pad;
+  const inHangar = (x, z, pad = 0) => !!S.hangar && x > HANGAR.x0 - pad && x < HANGAR.x1 + pad && z < HANGAR.z1 + pad;
 
   for (const bl of world.blocks) {
     const x0 = bl.x - 46, x1 = bl.x + 46, z0 = bl.z - 46, z1 = bl.z + 46, c = [.62, .6, .55, 0, 8];
@@ -107,7 +111,7 @@ export function dressAvenue(world, kit, plan, r) {
 
   // 跨街高架：橋面底 26.5 m，機體從下面走過去
   const conc = [.60, .60, .57, 0, 1], dark = [.34, .36, .37, 0, 1], steel = [.30, .37, .40, 0, 2];
-  AVENUE.decks.forEach((x, k) => {
+  S.decks.forEach((x, k) => {
     const rail = k === 0, w = rail ? 11 : 20, col = rail ? [.33, .42, .40, 0, 2] : conc;
     for (let z = -740; z < 740; z += 20) {
       box(x, 27.4, z + 10, w - 5, 1.8, 20, dark); box(x, 28.6, z + 10, w, .7, 20, col);
@@ -131,8 +135,9 @@ export function dressAvenue(world, kit, plan, r) {
     for (const z of [-B, 0, B]) { box(x - w / 2 - .25, 28, z, .3, 2.6, 15, [.08, .20, .30]); box(x - w / 2 - .42, 28, z, .08, 1.7, 13.6, [.72, .76, .74]); }
   });
 
+  if (S.tram) {
   // 電車線：雙線鐵軌、電線桿、停在路上的電車
-  const T = AVENUE.tram, len = T.x1 - T.x0, mx = (T.x0 + T.x1) / 2;
+  const T = S.tram, len = T.x1 - T.x0, mx = (T.x0 + T.x1) / 2;
   for (const z of [-3.3, -1.9, 1.9, 3.3]) addBox(flat, T.x0, T.x1, .02, .07, T.z + z - .06, T.z + z + .06, [.55, .52, .47, 0, 2], 4);
   for (const s of [-1, 1]) addBox(solid, T.x0, T.x1, 19, 19.07, T.z + s * 2.6 - .035, T.z + s * 2.6 + .035, [.1, .1, .1], 4);
   for (let i = 0; i <= len / 45; i++) {
@@ -158,10 +163,11 @@ export function dressAvenue(world, kit, plan, r) {
     block(x - ex, x + ex, z - ez, z + ez, 4.1);
   };
   for (const [x, z, a, k] of [[-1368, -2.6, 0, 1], [-1090, 2.6, .05, 0], [-1074, 3.4, .12, 0], [-905, -8, -.5, 1], [-660, 2.6, 0, 1], [-645, 2.7, .02, 1], [-560, -4, .22, 0]]) tram(x, z, a, k);
+  }
 
   // 貨櫃場
   const boxes = [[.42, .16, .10], [.13, .24, .38], [.20, .32, .18], [.50, .49, .45], [.50, .26, .09], [.16, .33, .33]];
-  for (const bl of world.blocks) if (bl.kind === 'lot' && bl.x < -1300) for (let a = bl.lx0 + 8; a < bl.lx1 - 8; a += 14) for (let b = bl.lz0 + 5; b < bl.lz1 - 4; b += 9) {
+  for (const bl of world.blocks) if (bl.kind === 'lot' && S.yard(bl)) for (let a = bl.lx0 + 8; a < bl.lx1 - 8; a += 14) for (let b = bl.lz0 + 5; b < bl.lz1 - 4; b += 9) {
     if (r() < .35 || inHangar(a, b, 9) || deckAt(a - 7, a + 7)) continue;
     const n = 1 + ((r() * 3.4) | 0);
     for (let k = 0; k < n; k++) {
@@ -179,9 +185,10 @@ export function dressAvenue(world, kit, plan, r) {
 
   // 路燈
   const lamps = [], near = (t) => Math.abs(t - B * Math.round(t / B)) < CITY.walk + 2;
+  const open = (x, z) => !!S.open?.(x, z);
   for (let t = -half + 10; t < half; t += 45) for (let j = -2; j <= 2; j++) if (!near(t) && !deckAt(t - 2, t + 2)) for (const s of [-1, 1]) lamps.push([t, j * B + s * 15.2, s > 0 ? Math.PI : 0]);
   for (let i = -half / B; i <= half / B; i++) for (const t of [-200, -160, -80, -40, 40, 80, 160, 200]) for (const s of [-1, 1]) lamps.push([i * B + s * 15.2, t, -s * Math.PI / 2]);
-  const put = lamps.filter(([x, z]) => !inHangar(x, z, 4));
+  const put = lamps.filter(([x, z]) => !inHangar(x, z, 4) && !(open(x, z) && S.plaza && Math.hypot(x - S.plaza.x, z - S.plaza.z) < 100));
   const lampMesh = new THREE.InstancedMesh(lampGeometry(), new THREE.MeshStandardMaterial({ color: 0x2c2e31, roughness: .6, metalness: .6 }), put.length);
   const bulbs = new THREE.InstancedMesh(new THREE.BoxGeometry(.45, .08, .8).translate(0, 9.68, 2.2), new THREE.MeshBasicMaterial({ color: new THREE.Color(4.5, 2.4, .9) }), put.length);
   put.forEach(([x, z, ry], i) => {
@@ -193,10 +200,10 @@ export function dressAvenue(world, kit, plan, r) {
 
   // 棄車：電車街少、商辦區多
   const cars = [], palette = [[.55, .56, .56], [.05, .05, .055], [.32, .05, .04], [.07, .12, .22], [.36, .37, .38], [.62, .6, .56], [.14, .17, .14], [.45, .38, .28]];
-  const car = (x, z, a) => { if (busy(x, z, 2) || inHangar(x, z, 14)) return; const burnt = r() < .3; cars.push([x, z, a + (r() - .5) * (r() < .2 ? 1.6 : .15), burnt ? [.05 + r() * .04, .035 + r() * .02, .025] : palette[(r() * 8) | 0], burnt]); };
+  const car = (x, z, a) => { if (open(x, z) || busy(x, z, 2) || inHangar(x, z, 14)) return; const burnt = r() < .3; cars.push([x, z, a + (r() - .5) * (r() < .2 ? 1.6 : .15), burnt ? [.05 + r() * .04, .035 + r() * .02, .025] : palette[(r() * 8) | 0], burnt]); };
   for (let j = -2; j <= 2; j++) for (let t = -half + 20; t < half - 20; t += 10 + r() * 26) {
-    if (r() < (t < -480 ? .55 : .3) || near(t)) continue;
-    const lane = (j === 0 && t < -480 ? [-10.3, 10.3] : [-10.3, -3.5, 3.5, 10.3])[(r() * (j === 0 && t < -480 ? 2 : 4)) | 0];
+    if (r() < (S.tram && t < -480 ? .55 : .3) || near(t)) continue;
+    const lane = (S.tram && j === 0 && t < -480 ? [-10.3, 10.3] : [-10.3, -3.5, 3.5, 10.3])[(r() * (S.tram && j === 0 && t < -480 ? 2 : 4)) | 0];
     car(t, j * B + lane, lane > 0 ? 0 : Math.PI);
   }
   for (let i = -half / B; i <= half / B; i++) for (const t of [-190, -165, -80, -52, 45, 78, 160, 195]) if (r() < .4) { const lane = [-10.3, -3.5, 3.5, 10.3][(r() * 4) | 0]; car(i * B + lane, t, Math.PI / 2 + (lane > 0 ? 0 : Math.PI)); }
@@ -215,16 +222,16 @@ export function dressAvenue(world, kit, plan, r) {
   }
 
   // 樹：越往東越多，公園路兩側成排
-  const trees = [], tree = (x, z, s) => { if (!busy(x, z, 2.4) && !inHangar(x, z, 6) && !deckAt(x - 3, x + 3)) trees.push([x, z, s]); };
+  const trees = [], tree = (x, z, s, kind) => { if (!open(x, z) && !busy(x, z, 2.4) && !inHangar(x, z, 6) && !deckAt(x - 3, x + 3)) trees.push([x, z, s, kind]); };
   for (const bl of world.blocks) if (bl.kind === 'park') for (let k = 0; k < 34; k++) {
     const x = THREE.MathUtils.lerp(bl.lx0, bl.lx1, r()), z = THREE.MathUtils.lerp(bl.lz0, bl.lz1, r());
-    if (Math.hypot(x - 1440, z + B) > 62) tree(x, z, .72 + r() * .6);
+    if (!S.park || Math.hypot(x - S.park.x, z - S.park.z) > S.park.r) tree(x, z, .8 + r() * .55, [2, 3, 0, 2, 3][k % 5]);
   }
-  for (let j = -2; j <= 2; j++) for (let t = -half + 34; t < half; t += t < -480 ? 60 : t < 720 ? 40 : 15) if (!near(t) && t > -1260) for (const s of [-1, 1]) tree(t, j * B + s * 16.9, t < 720 ? .78 + r() * .2 : .95 + r() * .35);
-  const { autumn, treeGeometry, treeTint } = kit;
-  out.trees = [0, 1, 2].map((variant) => {
-    const set = trees.filter((t, i) => i % 3 === variant), m = new THREE.InstancedMesh(treeGeometry(false, variant), autumn.material, set.length);
-    m.castShadow = m.receiveShadow = true; m.customDepthMaterial = autumn.depth; m.userData.noAO = true;
+  for (let j = -2; j <= 2; j++) for (let t = -half + 34; t < half; t += S.tree(t) === 2 ? 60 : S.tree(t) !== 0 ? 40 : 15) if (!near(t) && S.tree(t) !== null) for (const s of [-1, 1]) tree(t, j * B + s * 16.9, S.tree(t) ? .82 + r() * .2 : .98 + r() * .3, S.tree(t));
+  const { trees: foliage, treeGeometry, treeTint } = kit;
+  out.trees = [0, 1, 2, 3].map((variant) => {
+    const set = trees.filter((t) => t[3] === variant), m = new THREE.InstancedMesh(treeGeometry(variant), foliage.material, set.length);
+    m.castShadow = m.receiveShadow = true; m.customDepthMaterial = foliage.depth; m.userData.noAO = true;
     set.forEach(([x, z, s], i) => {
       const ry = r() * 6.28, sy = s * (.85 + r() * .4);
       dummy.position.set(x, -.2, z); dummy.rotation.set(0, ry, 0); dummy.scale.set(s, sy, s); dummy.updateMatrix();

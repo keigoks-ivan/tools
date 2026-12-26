@@ -164,7 +164,7 @@ export function buildHillside(world,root) {
       forest.push([a,b,1.18+.49*Math.cos(i*2.56+x)]);
     }
   }
-  const autumn=buildAutumnTrees(root,forest,height);
+  const autumn=buildAutumnTrees(root,forest,height,{light:true});
   for(const m of autumn.meshes)m.userData.fieldGeometry=true;
   for(const [x,z] of [[103,-187],[153,-190],[204,-190]]) {
     const y=height(x,z);

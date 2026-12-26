@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { PropBatch, fieldMaterial, signAtlas } from './front-scenery.mjs';
 import { AVENUE } from './avenue.mjs';
+import { WANGAN } from './wangan.mjs';
 import { createConvoy } from './lastline/convoy.js';
 
 const steel=0x495967, silver=0xa2adad, white=0xe6e1d6, oxide=0xb74528, amber=0xf59938, teal=0x328389;
@@ -140,15 +141,32 @@ function scenery(enc,root) {
     }
   }
   if(kind==='express'){
+    // 灣岸線：沿高速公路路段一路鋪過去。以下尺寸以路中線 z=600 為準繪製，再整段移到路線所在的街道。
+    const {x0:west,x1:east,z:line,deck}=WANGAN.express,DZ=line-600,spans=Math.round((east-west)/60);
+    const put=box,lit=light,post=pier;
+    mats.floor=fieldMaterial(w,0xffffff,.62,.1,'asphalt',true);
+    {
+    const box=(x,y,z,...a)=>put(x,y,z+DZ,...a),light=(x,y,z,...a)=>lit(x,y,z+DZ,...a),pier=(x,z,...a)=>post(x,z+DZ,...a);
+    // 高速路面蓋過一般街道的斑馬線：深色鋪面、邊線、分道虛線
+    for(let i=0;i<spans;i++){
+      const x=east-60*i-30;
+      box(x,.045,600,60.02,.07,23,0x6c6f72,0,0,0,'floor');
+      for(const s of [-1,1])box(x,.09,600+s*10.4,60,.02,.22,white);
+      for(let j=0;j<5;j++)for(const z of [-3.5,3.5])box(x-24+j*12,.09,600+z,6,.02,.18,white);
+      box(x,.09,600,60,.02,.16,amber);
+    }
     // 灣岸高架沿南側並行。每跨中央留開口，過路口時仍看得見領航機。
-    columns.push({x0:-180,x1:660,z0:606,z1:616,bottom:19,top:20.8,on:20.8});
-    for(let i=0;i<15;i++){
-      const x=660-60*i;
+    columns.push({x0:west,x1:deck,z0:606+DZ,z1:616+DZ,bottom:19,top:20.8,on:20.8});
+    for(let i=0;i<=spans;i++){
+      const x=east-30-60*i;
+      if(x<=deck){
       pier(x,613,3,2.2,19);
       box(x,18,611,3,1.4,10,steel);
       box(x,15.45,610.9,2.7,6.3,1.7,silver,-.76,0,0,'pier');
       box(x,17.8,607.6,2.2,1.34,.98,0x33434e);
-      if(i===14)continue;
+      }
+      if(i===spans)continue;
+      if(x<=deck){
       for(const z of [607,611,615]){
         box(x-30,19.35,z,60,1.2,.48,0x4b797e);
         box(x-30,18.72,z,60,.17,.9,0x495a63);
@@ -171,16 +189,15 @@ function scenery(enc,root) {
           box(x-j*6,23.35,z,.28,3.15,.18,steel);
         }
       }
+      }
       for(const s of [-1,1]){
-        box(x-30,.1,600+s*9,60,.12,.2,amber);
-        for(let j=0;j<5;j++)box(x-6-j*12,.103,600+s*2.8,6,.12,.2,white);
         if(i%2===1)continue;
         box(x-30,1.5,600+s*11.7,51,3,1,0x8a999f,0,0,0,'pier');
         box(x-30,3.5,600+s*11.7,51,.16,.18,steel);
         for(let j=0;j<7;j++)light(x-6-j*8,1.92,600+s*11.15,.7,.22,.08,0xffbd51);
       }
     }
-    for (const [x,name] of [[565,'湾岸線　西行き　↑'],[305,'市街地　↑　中央出口'],[-90,'料金所　｜　減速']]){
+    for (const [x,name] of [[1530,'湾岸線　西行き　↑'],[1170,'神戸中央　↑　2 km'],[810,'市街地　↑　中央出口'],[450,'料金所　｜　減速']]){
       pier(x,588,1.4,1.4,24);
       box(x,23,599,1,1.55,23,steel);
       box(x,19.1,590.5,.55,8,.56,silver,.76);
@@ -188,8 +205,9 @@ function scenery(enc,root) {
       for(const h of [21.19,24.31])box(x+.36,h,599,1.45,.12,20.36,silver);
       for(let z=590;z<=608;z+=3)box(x,24.68,z,.16,.75,.16,silver);
       box(x,25.08,599,.16,.12,20,silver);
-      signs.push([name,x+.74,22.8,599,pi/2,19.8]);
+      signs.push([name,x+.74,22.8,599+DZ,pi/2,19.8]);
       for(let z=590;z<609;z+=4)light(x+.9,20.95,z,.39,.23,1.6,0x74fff3);
+    }
     }
     for (const [x,z] of pads){
       box(x,.11,z,21,.16,21,0x414e53);
@@ -313,7 +331,7 @@ function scenery(enc,root) {
   };
 }
 
-const pads=[[0,-39],[39,0],[0,39]];
+const pads=[[0,-39],[39,0],[0,39]].map(([x,z])=>[x+WANGAN.plaza.x,z+WANGAN.plaza.z]);
 const v=()=>new THREE.Vector3();
 
 // 友方使用既有載具池，不登記為敵人。車隊只沿已打通的道路前移。

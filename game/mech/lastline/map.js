@@ -1446,7 +1446,7 @@ export function buildMap(scene, mats, solid, PL, A, world) {
   M.autumn=buildAutumnTrees(scene,[[-216,-232,.76],[-200,-232,.73],[-174,-232,.81],[-166,-232,.72],
     [-238,-270,.7],[-249,-263,.76],[530,313,.82],[554,313,.83],[578,313,.79],[603,313,.86],
     [626,313,.8],[626,350,.86],[626,385,.81],[626,432,.8],[626,465,.82],...M.kitano.treePoints],
-    (x,z)=>x>=M.kitano.bounds.x0&&x<=M.kitano.bounds.x1&&z>=M.kitano.bounds.z0&&z<=M.kitano.bounds.z1?(M.kitano.heightAt?.(x,z)??solid.floorAt(x,z,40)):0);
+    (x,z)=>x>=M.kitano.bounds.x0&&x<=M.kitano.bounds.x1&&z>=M.kitano.bounds.z0&&z<=M.kitano.bounds.z1?(M.kitano.heightAt?.(x,z)??solid.floorAt(x,z,40)):0,{solid});
   const meshes = b.build(scene); M.meshes = meshes;
   M.triangles = meshes.reduce((sum, mesh) => sum + (mesh.geometry.index?.count || mesh.geometry.attributes.position.count) / 3, 0);
   M.carTriangles = M.cars.reduce((sum, car) => sum + car.triangles, 0);

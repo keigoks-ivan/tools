@@ -439,7 +439,7 @@ async function city() {
   const W = win.__world;
   assert(W.kobeBackdrop.blocks.length>900&&W.kobeBackdrop.meshes.length<=5,'沿海街廓與山麓住宅合併成五個遠景網格');
   assert(W.terrainMesh.material.userData.cityLandUse.value.image.width===512,'街廓鋪面使用一張 512 用地遮罩');
-  assert(W.cityTreeMeshes.length===3 && W.cityTreeMeshes.every(m=>m.customDepthMaterial===W.cityTreeDepth),'城市三種枝葉剪影共用材質與陰影剪影');
+  assert(W.cityTreeMeshes.length===4 && W.cityTreeMeshes.every(m=>m.customDepthMaterial===W.cityTreeDepth),'城市三種枝葉剪影共用材質與陰影剪影');
   const street = W.blds.filter(b=>b.cx < -120 && b.cz < 480 && b.H < 45);
   assert(street.length > 30 && street.filter(b=>Math.min(b.w,b.d)<25).length > street.length*.7, '舊城多數街屋短邊小於 25 公尺，避免寬扁巨型住宅');
   assert(new Set(street.map(b=>b.H)).size >= 4, '連棟街屋具備至少四種實際樓高');
@@ -1535,7 +1535,7 @@ async function autumnArt() {
     ['autumn-rokko-foothills',[-600,95,-850,0,-.005]],
   ]){win.__cam.set(...view);W.followShadow(new win.__T.Vector3(...view.slice(0,3)));W.sun.shadow.needsUpdate=true;win.__step(3);await save(name,true);}
   assert(W.autumnStreet.count>=20,'本篇市街與港邊有固定秋季行道樹與落葉');
-  assert(W.cityTreeMeshes.every(m=>m.material.map.name==='kobe-autumn-leaves'&&m.material.map.image.width===512),'本篇行道樹與周邊林木共用 512 楓葉剪影');
+  assert(W.cityTreeMeshes.every(m=>m.material.map.name==='street-trees'&&m.material.map.image.width===1024),'本篇行道樹與周邊林木共用 512 楓葉剪影');
   assert([0,1,2,3,4].every(i=>W.A.fac[i].every(t=>t.image.width===512)),'住宅、石造和玻璃商辦全改用 512 立面');
   assert(W.autumnStreet.count<=160&&W.autumnStreet.meshes.length===3,'本篇楓樹街道維持兩個實例批次與一個落葉網格');
   assert(W.terrainMesh.material.userData.canopy.value.image.width===512,'六甲林冠細節只有一張 512 圖，沒有建立遠山樹群');

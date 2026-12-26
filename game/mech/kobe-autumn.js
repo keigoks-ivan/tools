@@ -1,6 +1,7 @@
 // 秋季神戶共用枝葉：程式生成 512 圖集，沒有下載、粒子、風場或額外照明。
 import * as THREE from 'three';
 import { fieldLeafMaterial } from './fieldart.js';
+import { streetTreeGeometry, streetTreeMaterials } from './street-trees.mjs';
 
 const palettes = [['#c14b29','#e7a044','#d8ba50','#7c8b47'],['#ae3c29','#d57835','#e1bd58','#748549']];
 const siteNoise=(x,z,salt=0)=>{const n=Math.sin(x*12.9898+z*78.233+salt*37.719)*43758.5453;return n-Math.floor(n);};
@@ -8,78 +9,6 @@ export function autumnTreeTint(x,z,target=new THREE.Color()) {
   const patch=siteNoise(Math.floor(x/64),Math.floor(z/64),4),light=.88+siteNoise(x,z,8)*.20;
   const tone=patch<.28?[.79,1,.77]:patch<.64?[1,1,.80]:[1,.83,.72];
   return target.setRGB(tone[0]*light,tone[1]*light,tone[2]*light);
-}
-// 近景樹用連續主幹、二次分枝與小葉簇；每樹仍約330三角形，枝葉合在同一個實例網格。
-export function autumnTreeGeometry(pine=false,variant=0) {
-  const p=[],n=[],uv=[],color=[],leaf=[],index=[];
-  const face=(pts,tint,foliage=false,tile=[0,0,1,1])=>{
-    const first=p.length/3,corners=[[0,0],[1,0],[1,1],[0,1]];
-    const normal=new THREE.Vector3(...pts[1]).sub(new THREE.Vector3(...pts[0])).cross(new THREE.Vector3(...pts[2]).sub(new THREE.Vector3(...pts[0]))).normalize();
-    for(let i=0;i<4;i++) {
-      const q=pts[i],shade=foliage?(i<2?.54:.90)+.19*siteNoise(q[0],q[2],variant):.80+.20*siteNoise(q[0]*3,q[1],variant);
-      p.push(...q);color.push(...tint.map(v=>v*shade));leaf.push(foliage?1:0);
-      const soft=foliage?new THREE.Vector3(q[0]*.23,.78,q[2]*.23).normalize():normal;
-      n.push(soft.x,soft.y,soft.z);uv.push(tile[0]+corners[i][0]*tile[2],tile[1]+corners[i][1]*tile[3]);
-    }
-    index.push(first,first+1,first+2,first,first+2,first+3);
-  };
-  const beam=(a,b,r0,r1,sides=5)=>{
-    const direction=new THREE.Vector3(...b).sub(new THREE.Vector3(...a)).normalize(),right=new THREE.Vector3().crossVectors(direction,Math.abs(direction.y)>.9?new THREE.Vector3(0,0,1):new THREE.Vector3(0,1,0)).normalize(),up=new THREE.Vector3().crossVectors(direction,right);
-    const at=(pt,r,t)=>pt.map((v,i)=>v+r*(right.getComponent(i)*Math.cos(t)+up.getComponent(i)*Math.sin(t)));
-    for(let k=0;k<sides;k++){const a0=k/sides*Math.PI*2,a1=(k+1)/sides*Math.PI*2;face([at(a,r0,a0),at(a,r0,a1),at(b,r1,a1),at(b,r1,a0)],[.15,.115,.078]);}
-  };
-  const card=(c,w,h,a,tilt,tile,tint=[.96,.98,.88])=>{
-    // 限制斜枝的投影跨度，避免側看露出大片平面。
-    if(!pine){
-      const scale=Math.min(1,1.69/Math.hypot(w,h*Math.hypot(1,tilt)));
-      w*=scale;h*=scale;
-    }
-    const cs=Math.cos(a),sn=Math.sin(a),U=[cs*w,.09*Math.sin(a*3+variant)*h,sn*w],V=[-sn*tilt*h,h,cs*tilt*h];
-    const pts=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v],i)=>c.map((q,k)=>q+U[k]*u+V[k]*v*(i===2?.88:i===3?1.08:1)));
-    face(pts,tint,true,tile);
-  };
-  const lean=(variant-1)*.25,tall=(variant===1?.94:variant===2?1.08:1)*(pine?1.4:1);
-  const stem=[[0,0,0],[.10,2.1,.02],[lean,4.1,-.07],[lean+.14,6.7,.16]].map(q=>[q[0],q[1]*tall,q[2]]),radii=[.36,.24,.14,.045];
-  for(let i=0;i<3;i++)beam(stem[i],stem[i+1],radii[i],radii[i+1]);
-  for(let k=0;k<3;k++){const a=k/3*Math.PI*2+variant;beam([0,.22,0],[Math.cos(a)*.58,.025,Math.sin(a)*.58],.16,.065,4);}
-  if(pine) {
-    // 松枝按枝序錯開與下垂，局部葉簇沒有整層錐殼。
-    for(let i=0;i<8;i++) {
-      const a=i*2.399+variant,level=2.2+i*.68,reach=(3.05-i*.29)*(1+.09*Math.sin(i*4.1));
-      const start=[lean*level/7,level*tall,0],end=[Math.cos(a)*reach,(level-.32)*tall,Math.sin(a)*reach];
-      beam(start,end,.10-.004*i,.025,4);
-      for(let j=0;j<3;j++) {
-        const t=.35+j*.28,c=start.map((v,k)=>v+(end[k]-v)*t);c[1]+=.15;
-        card(c,.70-j*.07,.40,a+.35*Math.sin(i+j),.42,[.003,.753,.494,.244],[.76,.94,.73]);
-      }
-    }
-  } else {
-    const reach=variant===1?1.95:variant===2?2.45:2.58;
-    for(let i=0;i<7;i++) {
-      const a=i*2.399+variant+.14*Math.sin(i*3),y=(3.25+(i%3)*.52)*tall,dist=reach*(.69+.22*siteNoise(i,variant,3));
-      const start=[lean*y/7,y,.04],end=[Math.cos(a)*dist+lean,(4.05+i*(variant===1?.52:.32)+.28*Math.sin(i*4))*tall,Math.sin(a)*dist+.15];
-      beam(start,end,.14-i*.008,.055);
-      for(const side of [-1,1]) {
-        const angle=a+side*(.48+.08*Math.sin(i)),tip=[end[0]+Math.cos(angle)*(.73+siteNoise(i,side,8)*.24),end[1]+(.50+.3*siteNoise(i,side,9))*tall,end[2]+Math.sin(angle)*.78];
-        beam(end,tip,.053,.018,4);
-        const width=(variant===1?1.26:1.55)+.30*siteNoise(i,side,10),height=(variant===1?1.38:.99)+.25*siteNoise(i,side,11);
-        for(let axis=0;axis<3;axis++) {
-          // 枝梢、枝中、冠內分開層疊，避免三片全堆在末端形成小刺球。
-          const c=axis===0?[tip[0],tip[1]+.12,tip[2]]:axis===1?
-            end.map((v,k)=>v*.76+tip[k]*.24+(k===1?.32:0)):
-            start.map((v,k)=>v*.51+end[k]*.49+(k===1?.83:k===0?-Math.sin(a)*side*.33:Math.cos(a)*side*.33));
-          c[1]=Math.max(c[1],4.42);
-          const gold=variant===1,shade=axis===2?.79:axis===1?.85:.91;
-          card(c,width*(axis===1?1.06:1),height*(axis===2?1.05:1),angle+axis*1.08-1.55+.19*Math.sin(i+axis),axis===2?.65:axis===1?-.51:.89,
-            [(gold?.5:0)+.003,.003,.494,.494],[shade,shade*.98,shade*.9]);
-        }
-      }
-    }
-  }
-  const g=new THREE.BufferGeometry();
-  for(const [key,data,size] of [['position',p,3],['normal',n,3],['uv',uv,2],['color',color,3],['leaf',leaf,1]])g.setAttribute(key,new THREE.Float32BufferAttribute(data,size));
-  const positions=g.attributes.position;for(let i=0;i<positions.count;i++)positions.setY(i,Math.max(0,positions.getY(i)));
-  g.setIndex(index);g.computeBoundingSphere();return g;
 }
 function maple(ctx,x,y,size,angle,color) {
   ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.fillStyle=color;ctx.beginPath();
@@ -218,12 +147,29 @@ export function gardenPlanting(out,{sites=[]}={}) {
 }
 
 // 固定位置、兩個實例批次；不參與 AI、碰撞或每幀更新。
-export function buildAutumnTrees(scene, points, height = () => 0) {
-  const {material,depth}=autumnFoliage(),meshes=[],dummy=new THREE.Object3D();
+// 樹旁最近的牆：x、z 兩個方向各一面，回傳帶方向的距離（0＝沒有）。只看高過人頭、有寬度的碰撞盒
+export function wallsBeside(solid, x, y, z, reach = 4.6) {
+  const out = [0, 0];
+  for (const b of solid.near(x, z, reach, [])) {
+    if (b.ramp || b.y1 < y + 2.6 || b.y0 > y + 5 || x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1) continue;
+    const dx = b.x0 > x ? b.x0 - x : b.x1 < x ? b.x1 - x : 0, dz = b.z0 > z ? b.z0 - z : b.z1 < z ? b.z1 - z : 0;
+    // 斜對角的牆算在比較遠的那一軸，另一側的枝葉保持原樣
+    const k = Math.abs(dx) >= Math.abs(dz) ? 0 : 1, d = k ? dz : dx, wide = k ? b.x1 - b.x0 : b.z1 - b.z0;
+    if (wide < 1.2 || Math.abs(d) > reach || Math.abs(d) < .3) continue;
+    if (!out[k] || Math.abs(d) < Math.abs(out[k])) out[k] = d;
+  }
+  return out;
+}
+export function buildAutumnTrees(scene, points, height = () => 0, { light = false, solid = null } = {}) {
+  const {material}=autumnFoliage(),trees=streetTreeMaterials(),meshes=[],dummy=new THREE.Object3D();
   for(let variant=0;variant<2;variant++) {
     const sites=points.filter((p,i)=>i%2===variant);if(!sites.length)continue;
-    const mesh=new THREE.InstancedMesh(autumnTreeGeometry(false,variant),material,sites.length);
-    mesh.name='kobe-autumn-trees';mesh.castShadow=mesh.receiveShadow=true;mesh.customDepthMaterial=depth;mesh.userData.noAO=true;
+    const mesh=new THREE.InstancedMesh(streetTreeGeometry(variant,light),trees.material,sites.length);
+    if(solid) {
+      mesh.geometry=mesh.geometry.clone();
+      mesh.geometry.setAttribute('treeWall',new THREE.InstancedBufferAttribute(new Float32Array(sites.flatMap(([x,z])=>wallsBeside(solid,x,height(x,z),z))),2));
+    }
+    mesh.name='kobe-autumn-trees';mesh.castShadow=mesh.receiveShadow=true;mesh.customDepthMaterial=trees.depth;mesh.userData.noAO=true;
     sites.forEach(([x,z,scale=.7],i)=>{
       const spread=.86+siteNoise(x,z,1)*.29,tall=.82+siteNoise(x,z,2)*.34;
       dummy.position.set(x,height(x,z)-.04,z);dummy.rotation.set(0,siteNoise(x,z,3)*Math.PI*2,0);

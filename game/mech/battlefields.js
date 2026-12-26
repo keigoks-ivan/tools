@@ -6,6 +6,7 @@ const noise = new ImprovedNoise();
 export const BATTLEFIELDS = {
   city: { mode: 0, label: '神戶街區', relief: 0, trees: 0, rocks: 0 },
   avenue: { mode: 0, strip: true, label: '神戶東西大街', relief: 0, trees: 0, rocks: 0 },
+  wangan: { mode: 0, strip: true, label: '灣岸高速線', relief: 0, trees: 0, rocks: 0 },
   simulation: { mode:3, label:'虛擬演習', relief:0, trees:0, rocks:0 },
   kl: { mode:2, label:'吉隆坡環線', relief:190, trees:0, rocks:0 },
   tokyo: { mode:3, label:'東京灣岸', relief:0, trees:0, rocks:0 },
@@ -19,6 +20,8 @@ export const BATTLEFIELDS = {
   hillside: { mode: 2, label: '神戶山麓疏散線', relief: 193, trees: 260, rocks: 42 },
   landing: { mode: 7, label: '神戶外港', relief: 142, trees: 36, rocks: 20 },
 };
+// 市區街道的場地：1.5 公里見方的神戶市區，以及各關專用的長條城區
+export const isTown = (name) => name === 'city' || !!BATTLEFIELDS[name]?.strip;
 export const BAY = { shore:220, limit:1500, level:-1.5, bed:-8 };
 export function overBay(world, pos) {
   return world.fieldRoute?.bayCrossing && Math.abs(pos.x) < BAY.shore && Math.abs(pos.z) < BAY.limit;

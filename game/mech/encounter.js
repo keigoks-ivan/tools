@@ -1,6 +1,7 @@
 // 遭遇戰（第 1、2 關）：沿著固定的街道路線推進，每到一個路口就有伏兵從轉角、樓頂、天上殺出來；
 //   清完一區補一點 AP，再往下一區走。支路用路障封死（有碰撞），下一個目標點有光柱、HUD 距離、雷達路線
 //   路線頂點都在路口（120 m 格線）或空地中央，走在街道中心線上
+import { isTown } from './battlefields.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { carGeometry } from './env.js';
@@ -23,7 +24,7 @@ export const edgeKey = (i, j, i2, j2) => (i + i2 + 20) * 100 + (j + j2 + 20);
 
 // 牆的種類：bld 城市大樓／bunker 戰場要塞建物／cover 路障貨櫃（或城市裡沒標記的盒）／rock 戰場裡沒標記的碰撞盒（岩壁、土坡）
 export function wallKind(world, box) {
-  if (box.bld) return ['city','avenue','taipei'].includes(world.battlefield) ? 'bld' : 'bunker';
+  if (box.bld) return isTown(world.battlefield) || world.battlefield === 'taipei' ? 'bld' : 'bunker';
   if (box.on !== undefined) return 'cover';
   return world.battlefield && world.battlefield !== 'city' ? 'rock' : 'cover';
 }
@@ -175,7 +176,7 @@ function stripeTexture() {
 const CTN = [0x8a3b24, 0x2d4f7c, 0x3f6a3a, 0xb9b8ae, 0xc0621e, 0x6b2430, 0x2f6f6d, 0xc79a1d, 0x4a4f55];
 function buildRoute(world, E) {
   const A = world.A, g = new THREE.Group(), boxes = [];
-  const palette = world.battlefield && !['city', 'avenue'].includes(world.battlefield) ? [0x394235,0x444a4a,0x67635a,0x714c3b,0x263845,0x585546] : CTN;
+  const palette = world.battlefield && !isTown(world.battlefield) ? [0x394235,0x444a4a,0x67635a,0x714c3b,0x263845,0x585546] : CTN;
   const L = { ctn: [], jer: [], hog: [], car: [], rub: [], brd: [], la: [], lb: [], tth: [] };
   const o = new THREE.Object3D();
   const put = (list, x, y, z, ry, sx = 1, sy = 1, sz = 1, rx = 0, rz = 0, c = null) => {
@@ -1106,7 +1107,7 @@ export class Encounter {
     const proximity = pillar ? Math.hypot(pillar.x-C.player.pos.x,pillar.z-C.player.pos.z) : 75;
     const glass = C.cockpit?.root?.visible;
     const intensity = this.training ? (glass ? .3 : .5) : 0;
-    const quiet = this.training ? 1 : clamp((proximity-24)/60, .1, 1) * (C.lockTarget ? .2 : .36);
+    const quiet = this.training ? 1 : clamp((proximity-45)/90, 0, 1) * (C.lockTarget ? .14 : .26);   // 走近就完全收掉，不壓在準星底下
     for (const m of B.pillars) m.visible = intensity > 0;
     B.mat.uniforms.a.value = B.a * clamp((proximity-9)/55, .035, 1) * intensity;
     B.ring.material.opacity = 0.8 * B.a * quiet;
