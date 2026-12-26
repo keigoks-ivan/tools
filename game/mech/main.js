@@ -59,7 +59,7 @@ async function game() {
   // ---------------------------------------------------------------- 畫面
   const canvas = $('gl');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-  releaseOnLeave(renderer);
+  releaseOnLeave(renderer, () => [scene, cockScene]);
   renderer.setSize(innerWidth, innerHeight);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;

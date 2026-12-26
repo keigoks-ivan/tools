@@ -61,7 +61,7 @@ try { ({ ZeroAudio: Audio } = await import('./sfx.js')); } catch (e) { console.w
 // ---------------------------------------------------------------- 畫面
 const canvas = $('gl');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-releaseOnLeave(renderer);
+releaseOnLeave(renderer, () => [scene, vScene]);
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = campaign ? 1 : 1.12;
