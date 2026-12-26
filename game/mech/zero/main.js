@@ -599,7 +599,8 @@ function updateGuide(dt) {
   beacon.position.set(o.p.x, o.p.y - 1.2, o.p.z);
   beacon.scale.setScalar(clamp(dd/16,.46,1));
   beaconT += dt;
-  beacon.children[0].material.opacity = .09 + .025 * Math.sin(beaconT * 3);
+  beacon.children[0].material.opacity = .035;
+  beacon.children[1].material.opacity = .34 * clamp((dd - 1.5) / 5, .25, 1);   // 走近就讓開，不在腳邊發亮
   beacon.children[1].rotation.y += dt * .8;
 }
 let beaconT = 0;

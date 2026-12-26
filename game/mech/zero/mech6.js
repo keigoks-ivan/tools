@@ -472,8 +472,8 @@ export async function startMech(X) {
     B.a += (on - B.a) * (1 - Math.exp(-dt * 3));
     if (gate) B.root.position.set(gate.x, world.height(gate.x, gate.z), gate.z);
     B.root.visible = B.a > 0.01;
-    B.mat.uniforms.t.value = B.t; B.mat.uniforms.a.value = B.a;
-    B.gem.material.opacity = B.a; B.gem.rotation.y = B.t * 1.6; B.gem.position.y = 38 + Math.sin(B.t * 2) * 1.5;
+    B.mat.uniforms.t.value = B.t; B.mat.uniforms.a.value = B.a * .1;   // 只留一道淡影，不蓋住準星與敵人；方向由 HUD 菱形指示
+    B.gem.material.opacity = B.a * .25; B.gem.rotation.y = B.t * 1.6; B.gem.position.y = 38 + Math.sin(B.t * 2) * 1.5;
   }
   const _g = new THREE.Vector3(), DEG = Math.PI / 180;
   function drawGoal() {

@@ -321,8 +321,8 @@ function markers(scene) {
   const core = mat.clone(); core.uniforms.t = mat.uniforms.t; core.uniforms.a = mat.uniforms.a; core.uniforms.k = { value: 2.6 };
   const root = new THREE.Group();
   const add = (m) => { m.frustumCulled = false; m.userData.noAO = true; m.castShadow = m.receiveShadow = false; root.add(m); return m; };
-  add(new THREE.Mesh(new THREE.CylinderGeometry(5, 5, 170, 32, 1, true).translate(0, 85, 0), mat));
-  add(new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 170, 12, 1, true).translate(0, 85, 0), core));
+  const pillars = [add(new THREE.Mesh(new THREE.CylinderGeometry(5, 5, 170, 32, 1, true).translate(0, 85, 0), mat)),
+    add(new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 170, 12, 1, true).translate(0, 85, 0), core))];
   const bm = (c) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
   const ring = add(new THREE.Mesh(new THREE.RingGeometry(10, 11.2, 64).rotateX(-Math.PI / 2), bm(new THREE.Color(0.5, 2.4, 3))));
   const pulse = add(new THREE.Mesh(new THREE.RingGeometry(10, 10.8, 64).rotateX(-Math.PI / 2), bm(new THREE.Color(0.5, 2.4, 3))));
@@ -340,7 +340,7 @@ function markers(scene) {
     s.frustumCulled = false; s.userData.noAO = true; s.visible = false; scene.add(s);
     return { s, t: 0, T: 1 };
   });
-  return (scene.userData.enc = { root, mat, ring, pulse, gem, flares, fi: 0, a: 0 });
+  return (scene.userData.enc = { root, mat, pillars, ring, pulse, gem, flares, fi: 0, a: 0 });
 }
 
 // ================================================================ 遭遇戰流程
@@ -1101,15 +1101,18 @@ export class Encounter {
     if (pillar) B.root.position.set(pillar.x, ranged ? ranged.pos.y : w.height(pillar.x, pillar.z), pillar.z);
     const T = this.t;
     B.mat.uniforms.t.value = T;
-    // 接近光柱時保留腳下圓環，淡出眼前的高亮柱體。
+    // 光柱只在教學時出現。長街上目標永遠在正前方，柱體會蓋住準星與敵人；
+    // 平時靠地面淡圈、航向帶記號和 HUD 菱形指路。
     const proximity = pillar ? Math.hypot(pillar.x-C.player.pos.x,pillar.z-C.player.pos.z) : 75;
     const glass = C.cockpit?.root?.visible;
-    const intensity = glass && !this.training ? (C.lockTarget ? .11 : .38) : 1;
+    const intensity = this.training ? (glass ? .3 : .5) : 0;
+    const quiet = this.training ? 1 : clamp((proximity-24)/60, .1, 1) * (C.lockTarget ? .2 : .36);
+    for (const m of B.pillars) m.visible = intensity > 0;
     B.mat.uniforms.a.value = B.a * clamp((proximity-9)/55, .035, 1) * intensity;
-    B.ring.material.opacity = 0.8 * B.a;
+    B.ring.material.opacity = 0.8 * B.a * quiet;
     const ph = (T * 0.6) % 1;
-    B.pulse.scale.setScalar(1 + ph * 2.2); B.pulse.material.opacity = B.a * (1 - ph) * 0.9;
-    B.gem.material.opacity = B.a; B.gem.rotation.y = T * 1.6; B.gem.position.y = ((move && this.wp && (c?.altitude || this.C.def.route?.secs?.[this.sec]?.climb)) ? this.wp.y-B.root.position.y : 38) + Math.sin(T * 2) * 1.5;
+    B.pulse.scale.setScalar(1 + ph * (this.training ? 2.2 : .7)); B.pulse.material.opacity = B.a * (1 - ph) * 0.9 * quiet;
+    B.gem.material.opacity = B.a * (this.training || c?.altitude || this.C.def.route?.secs?.[this.sec]?.climb ? 1 : 0); B.gem.rotation.y = T * 1.6; B.gem.position.y = ((move && this.wp && (c?.altitude || this.C.def.route?.secs?.[this.sec]?.climb)) ? this.wp.y-B.root.position.y : 38) + Math.sin(T * 2) * 1.5;
     for (const f of B.flares) {
       if (f.t <= 0) { if (f !== B.flares[0] || this.state !== 'idle') f.s.visible = false; continue; }
       f.t -= dt;

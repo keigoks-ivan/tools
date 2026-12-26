@@ -373,21 +373,25 @@ export class HUD {
       const k = Math.min((W / 2 - m) / Math.max(1e-3, Math.abs(dx)), (H / 2 - m) / Math.max(1e-3, Math.abs(dy)));
       sx = cx + dx * k; sy = cy + dy * k;
     }
-    const pulse = pulseOn ? 0.5 + 0.5 * Math.sin(performance.now() * 0.006) : 0.5;
+    // 路線標記是輔助：畫小、不跳動；越靠近準星越淡，舉槍方向保持乾淨。敵人標記（紅）維持醒目。
+    const route = col !== RD, near = off ? 1 : clamp((Math.hypot(sx - cx, sy - cy) - 50) / 210, 0, 1), veil = route ? .3 + .55 * near : 1;
+    if (route) r0 *= .68;
+    const pulse = pulseOn && !route ? 0.5 + 0.5 * Math.sin(performance.now() * 0.006) : 0.5;
     x.save(); x.translate(sx, sy);
     x.shadowColor = 'rgba(0,0,0,0.6)'; x.shadowBlur = 6;
     if (off) {
       const a = Math.atan2(sy - cy, sx - cx);
       const k = r0 / 12;
-      x.save(); x.rotate(a); x.fillStyle = col; x.globalAlpha = 0.85 + 0.15 * pulse;
+      x.save(); x.rotate(a); x.fillStyle = col; x.globalAlpha = (0.85 + 0.15 * pulse) * veil;
       x.beginPath(); x.moveTo(30 * k, 0); x.lineTo(14 * k, -13 * k); x.lineTo(14 * k, 13 * k); x.closePath(); x.fill(); x.restore();
     }
     const r = r0 + pulse * 2;
-    x.globalAlpha = 0.86; x.fillStyle = col; x.strokeStyle = '#1b1206'; x.lineWidth = 2;
-    x.beginPath(); x.moveTo(0, -r); x.lineTo(r, 0); x.lineTo(0, r); x.lineTo(-r, 0); x.closePath(); x.fill(); x.globalAlpha = 0.95; x.stroke();
+    x.globalAlpha = 0.86 * veil; x.fillStyle = col; x.strokeStyle = '#1b1206'; x.lineWidth = route ? 1.2 : 2;
+    x.beginPath(); x.moveTo(0, -r); x.lineTo(r, 0); x.lineTo(0, r); x.lineTo(-r, 0); x.closePath(); x.fill(); x.globalAlpha = 0.95 * veil; x.stroke();
     x.fillStyle = '#1b1206'; x.beginPath(); x.arc(0, 0, r0 * 0.27, 0, Math.PI * 2); x.fill();
-    x.shadowBlur = 4; x.font = `700 ${r0 > 10 ? 18 : 15}px ${DISPLAY}`; x.fillStyle = col; x.textAlign = 'center';
-    x.fillText(`${dist.toFixed(0)} m`, 0, r + (r0 > 10 ? 18 : 14));
+    x.shadowBlur = 4; x.font = `700 ${route ? 14 : r0 > 10 ? 18 : 15}px ${DISPLAY}`; x.fillStyle = col; x.textAlign = 'center';
+    // 箭頭朝下時字放上面，不和箭頭疊在一起
+    x.fillText(`${dist.toFixed(0)} m`, 0, off && sy > H - m - 2 ? -r - 7 : r + (r0 > 10 ? 18 : 14));
     if (label) { x.font = `500 14px ${BODY}`; x.fillText(label, 0, r + 29); }
     x.restore(); x.globalAlpha = 1;
   }

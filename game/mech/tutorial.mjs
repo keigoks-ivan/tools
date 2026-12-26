@@ -5,7 +5,7 @@ export const LESSONS = {
   rifle: { number: 2, title: '光束步槍', desktop: '滑鼠瞄準 → 左鍵射擊', touch: '右側拖曳瞄準 → 點「射擊」', goal: '把準心移到訓練靶上，打掉它。' },
   missile: { number: 3, title: '鎖定飛彈', desktop: '按住右鍵 → 鎖定後放開', touch: '按住「飛彈」→ 鎖定後放開', goal: '對準第二個靶，出現鎖定框後再發射。' },
   shield: { number: 4, title: '開啟防護罩', desktop: '按 F　展開防護罩', touch: '點「防護罩」　展開護盾', goal: '護盾張開時可以短暫吸收傷害。' },
-  done: { number: 4, title: '教學完成', desktop: '沿青色光柱前進', touch: '沿青色光柱前進', goal: '蒼焰準備完成，正式出擊。' },
+  done: { number: 4, title: '教學完成', desktop: '沿青色光圈前進', touch: '沿青色光圈前進', goal: '蒼焰準備完成，正式出擊。' },
 };
 
 export class MechTutorial {

@@ -307,8 +307,9 @@ export class HUD {
       this.sk('cy', Math.abs(rb) > 30 ? 0.55 : 1, 1.3);
     }
     const chainOn = !g.ceasefire && C.stats.chain > 1 && C.stats.time - C.stats.lastKill < 8;
-    if (chainOn) this.text(`CHAIN ×${C.stats.chain}`, W / 2, hy + 24 * s, 13, 'am', 1, 'center', 700);
-    if (EN) this.objective(EN, hy + (chainOn ? 42 : 25) * s, W, H, g.scoped);
+    // 連殺數放在航向帶右端外側，正中央留給準星與敵人
+    if (chainOn) this.text(`CHAIN ×${C.stats.chain}`, hx + hw + 12 * s, hy - 4 * s, 13, 'am', 1, 'left', 700);
+    if (EN) this.objective(EN, hy + 25 * s, W, H, g.scoped);
 
     // ---- 主注意（琥珀、常亮）／主警告（紅、閃）：亮起時下面列出原因
     const R = C.rifle, apR = P.ap / P.apMax, pc = C.parts || {};
@@ -398,8 +399,9 @@ export class HUD {
     } else if (C.lockAlert > 0.3) this.text('LOCKED ON', W / 2, ay0, 15, 'rd', 0.5 + 0.5 * Math.sin(this.t * 14), 'center', 700);
     if (apR < 0.3 && !C.dead) this.text('DANGER  AP LOW', W / 2, y0 - 30 * s, 14, 'rd', 0.5 + 0.5 * Math.sin(this.t * 9), 'center', 700);
 
-    // ---- 小提示（準心右下）
-    C.notes.forEach((n, i) => this.text(n.text, ax + (g.scoped ? 110 : 46) * s, ay + (30 + i * 18) * s, 15, n.color, clamp(n.t / 0.4, 0, 1), 'left', 700, SANS));
+    // ---- 小提示（準心右下外側）：連續擊毀只留最新一則
+    const kills = C.notes.filter((n) => n.text.startsWith('DESTROYED')), last = kills[kills.length - 1];
+    C.notes.filter((n) => n === last || !kills.includes(n)).forEach((n, i) => this.text(n.text, ax + (g.scoped ? 110 : 96) * s, ay + (58 + i * 18) * s, 13, n.color, clamp(n.t / 0.4, 0, 1) * .9, 'left', 700, SANS));
 
     // ---- 橫幅
     if (C.banner && !g.scoped && EN?.cur?.advance && C.def.route?.district) {
@@ -595,7 +597,6 @@ export class HUD {
       this.sk(finish ? 'rd' : '255,255,255', k, (finish ? 3.5 : 2.2) * s);
     }
     if (C.critMark > 0) this.text('CRITICAL', x, y - 46 * s, 16, 'am', C.critMark, 'center', 700);
-    if (C.killMark > 0) this.text('DESTROYED', x, y + 52 * s, 15, 'rd', C.killMark, 'center', 700);
   }
 
   // 橫條：深色底框＋底色＋填色（ticks＝四分刻度）
@@ -736,6 +737,8 @@ export class HUD {
     }
     if (scoped) return;
     const p = this.proj(_o.set(EN.wp.x, EN.wp.y, EN.wp.z), {});
+    // 目標就在正前方的上緣或腳下時不畫箭頭；箭頭只在需要轉向時出現
+    if (p.front && Math.abs(p.x-W/2)<W*.16 && !this.inWindow(p, 30)) return;
     if (!this.inWindow(p, 30)) { this.edgeMark(p, 'cy', `${Math.round(EN.dist)}m`, W, H, 0.9); return; }
     // 距離已在任務列內；航向帶附近不重疊第二個標記。
     if (this.inCab && Math.abs(p.x-W/2)<Math.min(W*.29,245) && p.y < y + (front ? 64 : 32)) return;
