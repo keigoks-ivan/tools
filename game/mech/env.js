@@ -6,6 +6,7 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 import { makeFacade, FACADE_TILE, japaneseFacade } from './textures.js';
 import { buildJapaneseCar } from './japanese-cars.mjs';
 import { instancedCarMaterial } from './car-material.js';
+import { facadeSigns } from './town-signs.mjs';
 import { shopMaterial, shopUV, civicMaterial, civicUV, harborWater, streetGlassFragment } from './urban.js';
 import { roofline } from './roofline.js';
 import { streetfront, frontageProfile, frontageDetails } from './streetfront.js';
@@ -930,6 +931,9 @@ function architecture(B, signs, x0, x1, z0, z1, H, style, F, district, roofTop, 
       if (axis === 'x' ? out < 0 : out > 0) { pts.reverse(); uv.reverse(); const sum=uv[0][0]+uv[1][0];for(const p of uv)p[0]=sum-p[0]; }
       signs.quad(...pts, axis === 'x' ? [0, 0, out] : [out, 0, 0], uv, [0.85, 0.85, 0.85]);
     }
+    // 袖看板與屋頂廣告：山牆屋頂不立廣告架
+    if (style !== 2) facadeSigns({ a0, a1, H, axis, out, si, seed: [x0, z0], street: asian, flat: H >= 45 || !(district === 'old' || district === 'mixed' && style !== 3) }, box,
+      (a, d) => axis === 'x' ? [a, fix + out * d] : [fix + out * d, a], (a, b, c, d, n, uv) => signs.quad(a, b, c, d, n, uv, [.9, .9, .9]));
     // 少數磚街屋的側面消防梯；階梯為斜面，併入原可破壞樓體。
     if(style===4&&axis==='z'&&out===1&&H<32&&Math.abs(Math.round(x0+z0))%4===0) {
       const mid=(a0+a1)/2;
@@ -2739,7 +2743,7 @@ export class World {
     const foliage=streetTreeMaterials();this.cityTreeDepth=foliage.depth;
     const kinds=trees.map(([x,z],i)=>i<parkCount?[0,2,3,1][Math.floor(Math.abs(Math.sin(x*12.9+z*78.2)*43758.5)%1*3.4)]:(Math.abs(x/B-Math.round(x/B))<.2?Math.round(x/B):Math.round(z/B)+1)%2?0:1),slot=kinds.map((k,i)=>kinds.slice(0,i).filter(q=>q===k).length);
     this.cityTreeMeshes=[0,1,2,3].map((variant)=>{
-      const m=new THREE.InstancedMesh(streetTreeGeometry(variant),foliage.material,Math.max(1,kinds.filter(k=>k===variant).length));
+      const m=new THREE.InstancedMesh(streetTreeGeometry(variant,!this.kitanoEnabled),foliage.material,Math.max(1,kinds.filter(k=>k===variant).length));
       m.castShadow=m.receiveShadow=true;m.customDepthMaterial=this.cityTreeDepth;m.userData.noAO=true;m.visible=!!this.fieldFoliageReady;scene.add(m);return m;
     });
     trees.forEach(([x, z, streetScale], i) => {

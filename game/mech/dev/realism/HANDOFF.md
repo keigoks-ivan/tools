@@ -91,6 +91,7 @@ JSON 參數的單引號在 Git Bash 可以直接用；PowerShell 可能會吃掉
   - 路線寫 `seal: true` 時，走過的街道會在玩家離開並背對後封起來（`encounter.js` 的 `sealBehind`）。
   - 檢查：`python play.py 1 0`、`python play.py 1 1`（要先開 `serve.py 8977`）會自動打完整關，印出每區時間、卡住的位置與封路。
 - **樹**：`street-trees.mjs` 有欅、銀杏、樟、楓四種，枝幹是幾何、葉團是貼圖卡；貼圖 `assets/street-trees-v1.webp` 由 `dev/realism/tree_atlas.py`（Blender）算圖、`tree_pack.py` 打包，沒有外來素材。山坡林地用 `light` 輕量版。
+- **招牌**：`road-signs.mjs` 是日本式路標（高速綠牌、情報板、路口案內、路口名牌、規制標誌、橫式號誌），長街由 `stripSigns()` 依路口自動佈置，可被踩倒。`town-signs.mjs` 是大樓袖看板與屋頂廣告，畫在店招圖集的下半張、跟樓一起倒。店名與品牌都是虛構。看圖集：`close.py` 加 `DUMP=1`。
 - **敵人**：子彈的光、士兵動作。
 - **後製** `post.js`：調色與曝光。
 - 最後三部整體檢查，才進 `main`。

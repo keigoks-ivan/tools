@@ -1,6 +1,7 @@
 // 神戶東西大街：第 1 關專用的長條城區。沿 +x 一路往前，北邊是山、南邊是海。
 //   整備區（倉庫、貨櫃場）→ 電車街（窄街屋）→ 商辦高樓 → 林蔭公園；中間有三座跨街高架，走過去就換一種街景。
 //   樓房、路面、可破壞登記都用 env.js 市區那一套，這裡只決定「哪裡蓋什麼」與街上的東西。
+import { placeRoadSigns, stripSigns } from './road-signs.mjs';
 import * as THREE from 'three';
 
 export const AVENUE = {
@@ -15,6 +16,7 @@ export const AVENUE = {
   park: { x: 1440, z: -120, r: 62 },                        // 終點公園中央留空
 };
 const B = 120, HANGAR = { x0: -1712, x1: -1648, z0: -345, z1: -188 };
+const rngOf = (seed) => () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
 const overlap = (r, x0, x1, z0, z1) => x0 < r.x1 && x1 > r.x0 && z0 < r.z1 && z1 > r.z0;
 const deckAt = (x0, x1) => AVENUE.decks.some((x) => x0 < x + 15 && x1 > x - 15);
 
@@ -197,6 +199,9 @@ export function dressAvenue(world, kit, plan, r) {
     world.trample.push({ mesh: [lampMesh, bulbs], i, x, z, y: 0, ry, r: 1.2, kind: 'lamp', down: 0 });
   });
   lampMesh.castShadow = true; scene.add(lampMesh, bulbs);
+
+  // 日本式路標、橫式號誌與路口名牌
+  out.signs = placeRoadSigns(world, stripSigns(S, { r: rngOf(771), skip: (x, z) => open(x, z) || busy(x, z, 1) || inHangar(x, z, 8) || deckAt(x - 7, x + 7) || !!S.express && Math.abs(z - S.express.z) < 18 && x > S.express.x0 + 12 }));
 
   // 棄車：電車街少、商辦區多
   const cars = [], palette = [[.55, .56, .56], [.05, .05, .055], [.32, .05, .04], [.07, .12, .22], [.36, .37, .38], [.62, .6, .56], [.14, .17, .14], [.45, .38, .28]];

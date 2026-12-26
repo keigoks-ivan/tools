@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { PropBatch, fieldMaterial, signAtlas } from './front-scenery.mjs';
 import { AVENUE } from './avenue.mjs';
 import { WANGAN } from './wangan.mjs';
+import { highwayBoards } from './road-signs.mjs';
 import { createConvoy } from './lastline/convoy.js';
 
 const steel=0x495967, silver=0xa2adad, white=0xe6e1d6, oxide=0xb74528, amber=0xf59938, teal=0x328389;
@@ -30,7 +31,7 @@ function scenery(enc,root) {
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.17,.15,.12),.23*(1.-smoothstep(.13,.36,wear.b)));`);
     };
   }
-  const batch=new PropBatch(mats), signs=[], columns=[], parked=[];
+  const batch=new PropBatch(mats), signs=[], boards=[], columns=[], parked=[];
   // 暫時收起舊街廓的停車。換關後還原每一輛的原始姿態，包含已被踩過的車。
   if(kind==='skyline'||kind==='rescue'){
     const hide=new THREE.Matrix4().makeTranslation(0,-1200,0);
@@ -197,17 +198,17 @@ function scenery(enc,root) {
         for(let j=0;j<7;j++)light(x-6-j*8,1.92,600+s*11.15,.7,.22,.08,0xffbd51);
       }
     }
-    for (const [x,name] of [[1530,'湾岸線　西行き　↑'],[1170,'神戸中央　↑　2 km'],[810,'市街地　↑　中央出口'],[450,'料金所　｜　減速']]){
-      pier(x,588,1.4,1.4,24);
-      box(x,23,599,1,1.55,23,steel);
-      box(x,19.1,590.5,.55,8,.56,silver,.76);
-      box(x,22.75,599,1.4,3.2,20,teal);
-      for(const h of [21.19,24.31])box(x+.36,h,599,1.45,.12,20.36,silver);
-      for(let z=590;z<=608;z+=3)box(x,24.68,z,.16,.75,.16,silver);
-      box(x,25.08,599,.16,.12,20,silver);
-      signs.push([name,x+.74,22.8,599+DZ,pi/2,19.8]);
-      for(let z=590;z<609;z+=4)light(x+.9,20.95,z,.39,.23,1.6,0x74fff3);
+    // 門架：綠底案內板 20×5 公尺，正對西行車流；最後一座是電光情報板
+    for (const [x,board] of [[1530,0],[1230,1],[930,5],[630,2],[450,3]]){
+      pier(x,588,1.4,1.4,26);
+      for(const h of [21.4,25.9])box(x,h,599,.7,.5,23,steel);
+      for(let k=0;k<7;k++)box(x,23.65,589.4+k*3.2,.3,4.9,.3,steel,k%2?.62:-.62);
+      box(x+.5,23.65,599,.34,5.24,20.4,board===5?0x24292b:0x7b8587);
+      box(x+1.2,21.02,599,1.3,.1,20.6,silver);
+      for(let z=590.5;z<609;z+=4.2)box(x+1.75,21.2,z,.34,.2,1.2,silver);
+      boards.push([board,x+.7,23.65,599+DZ,pi/2,20]);
     }
+    boards.push([4,WANGAN.toll+11.4,27.4,line-9,pi/2,20]);
     }
     for (const [x,z] of pads){
       box(x,.11,z,21,.16,21,0x414e53);
@@ -313,6 +314,7 @@ function scenery(enc,root) {
     }
   }
   batch.finish(root);
+  if(boards.length)highwayBoards(root,boards);
   const atlas=signs.length ? signAtlas(root,signs) : null;
   if(enc.R && !enc.R.landmarks) {
     for(const b of columns){w.addCollider(b);enc.R.boxes.push(b);}

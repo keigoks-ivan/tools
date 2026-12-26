@@ -1,3 +1,4 @@
+import { JAPANESE_FONT } from './urban.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -82,7 +83,7 @@ export function signAtlas(root,signs) {
     const v=i*64;
     ctx.fillStyle='#263f46';ctx.fillRect(0,v,512,64);
     ctx.strokeStyle='#bfcbc5';ctx.lineWidth=2;ctx.strokeRect(5,v+5,502,54);
-    ctx.font='bold 35px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#f0f1e4';
+    ctx.font='bold 35px '+JAPANESE_FONT;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#f0f1e4';
     ctx.fillText(label,256,v+32);
     const g=new THREE.PlaneGeometry(width,width/8).rotateY(rotation).translate(x,y,z);
     const uv=g.attributes.uv;

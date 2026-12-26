@@ -1,5 +1,6 @@
 // 共用日文招牌圖集；介面與劇情仍由各遊戲使用繁體中文。
 import * as THREE from 'three';
+import { paintTownSigns } from './town-signs.mjs';
 export const SHOP_LABELS = ['パン屋', '喫茶店', '青果店', '理容室', '食堂', '薬局', 'さくら旅館', '自転車店'];
 
 export const SHOP_SUBTITLES = ['焼きたてパン', '自家焙煎珈琲', '新鮮な野菜', 'カット・シェービング', '', '', '素泊まり歓迎', '修理承ります'];
@@ -145,11 +146,12 @@ export function harborWater(axis, shore) {
 export function shopMaterial() {
   const material = new THREE.MeshStandardMaterial({ roughness: .78, metalness: .03, vertexColors: true });
   if (typeof document === 'undefined') return material;
-  const c = document.createElement('canvas'); c.width = 1024; c.height = 512;
+  const c = document.createElement('canvas'); c.width = c.height = 2048;   // 上半張：八種店招；下半張：袖看板與屋頂廣告
   const ctx = c.getContext('2d');
-  const colors = [['#ded3b9', '#514737'], ['#4b3930', '#eee3ca'], ['#e3decd', '#345343'], ['#31444c', '#e2e3d4'], ['#40392f', '#e9dfc9'], ['#e8e6d7', '#375b48'], ['#4a4a3e', '#ded2b4'], ['#5a5549', '#e5ddca']];
+  const colors = [['#f3e2b6', '#9a4a1c'], ['#4a2d20', '#f3e2bd'], ['#f6f4e6', '#1c7a3c'], ['#f4f5f1', '#21466f'], ['#a8271d', '#fff1d2'], ['#f5f6f1', '#1b7f4d'], ['#3c2a3e', '#f0dfc2'], ['#1e5c94', '#f7f7ef']];
   const signs = SHOP_LABELS.map((label, i) => [label, ...colors[i]]);
   const draw = () => {
+    ctx.setTransform?.(1, 0, 0, 1, 0, 0); if (ctx.setTransform) paintTownSigns(ctx, JAPANESE_FONT); ctx.setTransform?.(2, 0, 0, 2, 0, 0);
     for (let i = 0; i < signs.length; i++) {
       const x = i % 4 * 256, y = Math.floor(i / 4) * 256, [label, bg, ink] = signs[i];
       ctx.fillStyle = bg; ctx.fillRect(x, y, 256, 256);
@@ -185,7 +187,8 @@ export function shopMaterial() {
       ctx.fillText(SHOP_LABELS[id],x+128,41,214);
     }
   }; draw();
-  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; map.name = 'shop-signs';
+  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; map.name = 'shop-signs';
+  map.repeat.set(1, .5); map.offset.set(0, .5);   // 店招的 UV（0～1）落在上半張，負的 v 落在下半張
   if (document.fonts) Promise.all([
     document.fonts.load('bold 45px "Noto Sans JP"', SHOP_LABELS.join('') + SHOP_SUBTITLES.join('')),
   ]).then(() => { draw(); map.needsUpdate = true; }).catch(() => {});
