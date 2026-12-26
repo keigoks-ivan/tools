@@ -1144,7 +1144,7 @@ export class Combat {
           if ((e.bumped || e.pushT>0&&e.lastHit<.5 || e.locks>=2) && e.kind!=='heavy') { e.vel.y = 20; e.grounded = false; e.hover = e.kind === 'ace' ? rand(0.8, 2) : rand(0, 0.6); }
         }
       }
-      const vmax = e.airborne ? (e.boostT>0?Math.max(64,K.boost):air?.exposed>0?19:32) : e.boostT > 0 ? K.boost : K.walk;
+      const vmax = e.airborne ? (e.boostT>0?Math.max(64,K.boost,Math.min(116,this.player.speed*.88)):air?.exposed>0?19:32) : e.boostT > 0 ? K.boost : K.walk;
       const hv = _b.set(e.vel.x, 0, e.vel.z);
       const braced=e.grounded&&e.kind==='heavy'&&(e.charge>0||e.volley>0);
       const tgtV = wish.multiplyScalar(vmax*(braced?.25:1));
@@ -1483,7 +1483,8 @@ export class Combat {
     if (allyInLane(from, pc, this.enemies, e, 5, 19)) return;
     e.m.recoil = 0.5;
     const pl = this.player;
-    const lead = dist / 900 * rand(0.3, 1.1);
+    // 子彈瞬間判定，提前量就是失準：玩家再快也只算到 70 m/s，高速飛行不會完全打不中
+    const lead = dist / 900 * rand(0.3, 1.1) * Math.min(1, 70 / Math.max(1, pl.vel.length()));
     const to = V3().copy(pc).addScaledVector(pl.vel, lead);
     const spread = 0.022 * dist * this.tier.aim;
     to.x += rand(-spread, spread); to.y += rand(-spread * 0.7, spread * 0.7); to.z += rand(-spread, spread);
@@ -1536,7 +1537,9 @@ export class Combat {
       if (M.target === 'player') tp = pc;
       else if (M.target && !M.target.gone) tp = M.target.chest(_b);
       else if (M.aim) tp = M.aim;
-      M.speed = Math.min(M.vmax, M.speed + M.acc * dt);
+      // 追蹤彈對高速巡航的玩家會補油門，直線逃不掉，要轉彎或閃避
+      const vmax = M.target === 'player' && pl.flying ? Math.max(M.vmax, Math.min(152, pl.speed * 1.14)) : M.vmax;
+      M.speed = Math.min(vmax, M.speed + M.acc * dt);
       const dir = _c.copy(M.vel).normalize();
       if (tp && M.t > (M.guideDelay ?? .28) && M.turn > 0) {
         const want = _d.subVectors(tp, M.pos).normalize();
@@ -1570,8 +1573,12 @@ export class Combat {
         if (hitE) hit = V3().copy(prev).addScaledVector(dir, closest);
       } else if (!this.dead) {
         const cap = this.hero.capsule();
-        const dx = M.pos.x - cap.x, dz = M.pos.z - cap.z;
-        if (Math.hypot(dx, dz) < cap.r + 2 && M.pos.y > cap.y0 - 2 && M.pos.y < cap.y1 + 2) hit = M.pos.clone();
+        // 相對速度高時一格會掠過機體，沿這一格的路徑分段查；命中範圍不變
+        const n = Math.max(1, Math.ceil(_d.copy(M.vel).sub(pl.vel).length() * dt / 5));
+        for (let k = 1; k <= n && !hit; k++) {
+          const back = (1 - k / n) * dt, dx = M.pos.x - M.vel.x * back - cap.x + pl.vel.x * back, dz = M.pos.z - M.vel.z * back - cap.z + pl.vel.z * back, y = M.pos.y - (M.vel.y - pl.vel.y) * back;
+          if (Math.hypot(dx, dz) < cap.r + 2 && y > cap.y0 - 2 && y < cap.y1 + 2) hit = M.pos.clone();
+        }
         // 擦身而過：音效
         if (!M.whiz && M.pos.distanceTo(pc) < 25) { M.whiz = true; this.audio.whiz(M.pos); }
       }

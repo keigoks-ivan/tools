@@ -1195,6 +1195,38 @@ export class FX {
     }
   }
 
+  // 高速貼地飛行：機體兩側往外捲的塵土（水面上是白色水花）
+  groundRush(pos, vel, amount, wet) {
+    const am = clamp(amount, 0, 1), V = this.V, L = Math.hypot(vel.x, vel.z);
+    if (am < .03 || L < 20) return;
+    const dx = vel.x / L, dz = vel.z / L, dt = this.dtLast, gy = pos.y;
+    this.rushAcc = (this.rushAcc || 0) + (wet ? 190 : 150) * Math.sqrt(am) * this.qn * dt;
+    while (this.rushAcc >= 1) {
+      this.rushAcc -= 1;
+      const sd = Math.random() < .5 ? -1 : 1, back = Math.random() * L * dt - rr(4, 30), off = sd * rr(6, 15), out = sd * rr(9, 20) * (.5 + .5 * am), up = wet ? rr(10, 21) * am + 4 : rr(4, 10);
+      const br = rr(.85, 1.1), c = wet ? [.62, .70, .73] : [.32 * br, .27 * br, .22 * br];
+      const i = this._smoke(pos.x - dx * back - dz * off, gy + .5, pos.z - dz * back + dx * off, dx * L * .55 - dz * out, up, dz * L * .55 + dx * out,
+        wet ? rr(.8, 1.4) : rr(1.4, 2.4), wet ? rr(1.6, 3) : rr(2.6, 4.2), wet ? rr(5, 8) : rr(9, 15), wet ? .15 + .17 * am : .14 + .18 * am, ...c);
+      if (i >= 0) { V.drag[i] = wet ? .8 : 1.7; V.grav[i] = wet ? 15 : 0; V.rise[i] = wet ? 0 : .35; V.cell[i] = Math.random() < .5 ? 6 : 7; V.gy[i] = gy; V.flags[i] |= F_GROUND; V.fin[i] = .02; V.fout[i] = .4; V.erode[i] = .35; }
+    }
+  }
+
+  // 高速飛行：鏡頭前方留在原地的薄霧，掠過時才感覺得到速度
+  airRush(eye, vel, amount) {
+    const L = vel.length(), V = this.V;
+    if (L < 60) return;
+    this.airAcc = (this.airAcc || 0) + 15 * amount * this.qn * this.dtLast;
+    while (this.airAcc >= 1) {
+      this.airAcc -= 1;
+      const ux = vel.x / L, uy = vel.y / L, uz = vel.z / L, far = rr(70, 135), a = Math.random() * 6.2832, r = rr(13, 34), h = Math.hypot(ux, uz) || 1;
+      const sx = -uz / h * Math.cos(a) * r, sz = ux / h * Math.cos(a) * r, y = eye.y + uy * far + Math.sin(a) * r;
+      const x = eye.x + ux * far + sx, z = eye.z + uz * far + sz;
+      if (y < this.world.height(x, z) + 4) continue;
+      const i = this._smoke(x, y, z, 0, 0, 0, far / L + rr(.2, .5), rr(2, 4), rr(5, 9), rr(.05, .10), .66, .70, .74);
+      if (i >= 0) { V.drag[i] = 0; V.rise[i] = 0; V.cell[i] = Math.random() < .5 ? 6 : 7; V.fin[i] = .35; V.fout[i] = .2; V.erode[i] = .5; }
+    }
+  }
+
   trail(pos) {
     const V = this.V;
     const i = this._smoke(pos.x + rr(-0.3, 0.3), pos.y + rr(-0.3, 0.3), pos.z + rr(-0.3, 0.3), rr(-0.5, 0.5), 1, rr(-0.5, 0.5), rr(1.1, 1.8), rr(0.6, 1), rr(2.2, 3.5), 0.34, 0.08, 0.075, 0.07);

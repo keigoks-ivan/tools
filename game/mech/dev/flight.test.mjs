@@ -32,7 +32,8 @@ test('legacy held jump enters flight, toggle cancels even while climb remains he
 test('boost drains EN and forces a descent; low EN cannot re-enable flight or climb immediately',()=>{
   const {p}=fixture();p.update(1/60,{...idle,flight:true});step(p,1,{hover:true});
   let peak=0;
-  for(let i=0;i<720;i++){p.update(1/60,{...idle,my:1,boost:true,hover:true});peak=Math.max(peak,p.speed);}
+  for(let i=0;i<1800;i++){   // 巡航耗能改低，滿能量約能飛半分鐘
+    p.update(1/60,{...idle,my:1,boost:true,hover:true});peak=Math.max(peak,p.speed);}
   assert(peak>60&&p.en>=0&&p.en<=100&&p.flightCut&&!p.flying);
   p.en=2;p.overheat=0;p.update(1/60,{...idle,flight:true});assert(!p.flying);
 });
@@ -77,7 +78,7 @@ test('bay emergency glide stays off the seabed, can restart and land beyond the 
     const {p,world,land}=fixture();
     world.fieldRoute={bayCrossing:true};
     world.height=world.support=x=>Math.abs(x)<420?-8:0;
-    p.pos.set(5,36,350); p.grounded=false; p.flying=true; p.flightAltitude=36; p.en=.01;
+    p.pos.set(5,36,350); p.grounded=false; p.flying=true; p.flightAltitude=36; p.en=0;   // 懸停不再耗能，直接從斷能開始
     step(p,3,{},dt);
     assert(!p.grounded&&!p.flying&&p.pos.y>=0&&p.pos.y<1&&land()===0);
     assert(p.en>=FLIGHT.restartEN);
@@ -92,4 +93,30 @@ test('bay emergency glide stays off the seabed, can restart and land beyond the 
     step(p,2,{},dt);
     assert(p.grounded&&p.pos.y===-8);
   }
+});
+
+test('high-speed cruise reaches its speed quickly, carries a full charge across several zones and hard turns cost far more',()=>{
+  const fly=(input)=>{const {p,world}=fixture();world.bounds={x0:-1e5,x1:1e5,z0:-1e5,z1:1e5};p.update(1/60,{...idle,flight:true});step(p,3,{hover:true});p.en=100;p.vel.set(0,0,0);p.pos.set(0,p.pos.y,0);
+    let t=0,to=0;while(p.flying&&t<90){p.update(1/60,{...idle,...input});t+=1/60;if(!to&&p.speed>=FLIGHT.boost*.95)to=t;}return {p,t,to,d:Math.hypot(p.pos.x,p.pos.z)};};
+  const cruise=fly({my:1,boost:true}),turn=fly({my:1,boost:true,lookX:.035});
+  assert(cruise.to>.8&&cruise.to<1.8,'加速要有重量但不拖');
+  assert(cruise.t>22&&cruise.d>2800,'滿能量要能橫越好幾個戰區');
+  assert(turn.t<cruise.t/3,'急轉要大量耗能');
+  assert(fly({my:1}).t>55);
+});
+test('at cruise speed the airframe never crosses a thin wall, sinks into a hill or bypasses the map edge, even at 20 Hz',()=>{
+  for(const dt of [1/60,1/20]) {
+    const {p,world,land}=fixture();
+    world.collide=(pos)=>{if(pos.z>297&&pos.z<303.4+.6&&pos.x<50){pos.z=pos.z<300.5?296.6:304;return true;}return false;};
+    p.pos.set(0,60,0);p.grounded=false;p.airT=2;p.update(dt,{...idle,flight:true});step(p,6,{my:1,boost:true},dt);
+    assert(p.pos.z<300,'薄牆');
+    const b=fixture(),hill=(x,z)=>Math.max(0,Math.min(90,(z-200)*.42));b.world.height=b.world.support=hill;b.world.bounds={x0:-100,x1:100,z0:-100,z1:900};
+    b.p.pos.set(0,14,0);b.p.grounded=false;b.p.airT=2;b.p.update(dt,{...idle,flight:true});let low=99;
+    for(let i=0;i<9/dt;i++){b.p.update(dt,{...idle,my:1,boost:true});low=Math.min(low,b.p.pos.y-hill(0,b.p.pos.z));}
+    assert(low>=0&&b.p.flying&&b.land()===0&&b.p.pos.z===900,'貼坡飛行 '+low);
+  }
+});
+test('an air dodge adds to the cruise instead of braking it',()=>{
+  const {p}=fixture();p.update(1/60,{...idle,flight:true});step(p,2,{hover:true});p.en=100;step(p,3,{my:1,boost:true});
+  p.update(1/60,{...idle,mx:1,qb:true});assert(p.vel.z>90&&Math.abs(p.vel.x)>40&&p.speed<=FLIGHT.boost+.1);
 });

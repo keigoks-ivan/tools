@@ -50,7 +50,8 @@ const tips = {
   白隼: [5.62, 2.51, -4.87, .06, 1.21, .83],
   斑鳩: [2.66, 3.97, -2.46, 1.39, .52, .10],
 };
-const rows = 12, interval = 1/30, tip = new THREE.Vector3();
+const mist = [.17, .185, .20];
+const rows = 20, interval = 1/30, tip = new THREE.Vector3();
 let vapor;
 function material() {
   return vapor ||= new THREE.ShaderMaterial({
@@ -113,7 +114,8 @@ class WingWake {
     this.energy = 0;
   }
 
-  update(m, power, dt) {
+  update(m, power, dt, flight = 0) {
+    this.mist = damp(this.mist || 0, flight ? 1 : 0, 6, dt);   // 飛行時尾跡變成翼尖凝結的白霧
     const cfg = tips[m.airframe], mesh = this.mesh;
     const reset = !mesh.visible || cfg !== this.cfg || dt > .1;
     this.cfg = cfg;
@@ -127,7 +129,7 @@ class WingWake {
     for (let i=0;i<2;i++) {
       const wing = m.wings[i], start=i*rows*6, end=start+rows*6;
       tip.set(wing.sx*cfg[0],cfg[1],cfg[2]).applyMatrix4(wing.g.matrixWorld);
-      const jump = reset || Math.hypot(p[start]-tip.x,p[start+1]-tip.y,p[start+2]-tip.z)>12;
+      const jump = reset || Math.hypot(p[start]-tip.x,p[start+1]-tip.y,p[start+2]-tip.z)>18;
       if (advance && !jump) p.copyWithin(start+6,start,end-6);
       for (let j=start;j<(jump ? end : start+6);j+=3) {
         p[j]=tip.x; p[j+1]=tip.y; p[j+2]=tip.z;
@@ -136,7 +138,7 @@ class WingWake {
         const a=Math.max(start,j-6), b=Math.min(end-6,j+6);
         for (let k=0;k<3;k++) {
           d[j+k]=d[j+3+k]=p[a+k]-p[b+k];
-          c[j+k]=c[j+3+k]=this.energy*cfg[k+3];
+          c[j+k]=c[j+3+k]=this.energy*(cfg[k+3]+(mist[k]-cfg[k+3])*this.mist);
         }
       }
     }
@@ -150,7 +152,7 @@ export function updateWake(m, st, dt) {
     return;
   }
   const speed = Math.hypot(st.vel.x, st.vel.z);
-  const power = smoothstep(speed, 22, 54) * Math.max(m.thrust, .62*m.pose.boost);
+  const power = smoothstep(speed, 34, 96) * Math.max(m.thrust, .62*m.pose.boost) * (st.flight ? .8 : 1);
   if (power > .018 && !m.wake) m.wake = new WingWake(m);
-  if (m.wake?.mesh.visible || power > .018) m.wake.update(m,power,dt);
+  if (m.wake?.mesh.visible || power > .018) m.wake.update(m,power,dt,st.flight);
 }

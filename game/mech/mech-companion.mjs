@@ -2,12 +2,13 @@ import * as THREE from 'three';
 import { Mech } from './mechs.js';
 import { damp, lerpAngle } from './anim.js';
 import { createFootContactShadows } from './foot-contact.mjs?v=1';
-import { rayCapsule } from './flight.mjs';
+import { FLIGHT, rayCapsule } from './flight.mjs';
 import { routeDirection, segmentBox, steer, brakeForTurn } from './tactics.js';
 
 const RADIUS = 3.5;
 const RANGE = 320;
 const THINK = .28;
+const AREA = { x0: -700, x1: 700, z0: -700, z1: 700 };
 const clamp = THREE.MathUtils.clamp;
 const point = () => new THREE.Vector3();
 
@@ -15,11 +16,11 @@ const point = () => new THREE.Vector3();
 export function companionSpawn(world, player, preferred = 1, occupied = null) {
   const { pos, yaw } = player;
   const sx = Math.sin(yaw), cz = Math.cos(yaw);
-  const result = point();
+  const result = point(), lim = world.bounds || AREA;
   for (const [lateral, along] of [[20, 12], [-20, 12], [20, -18], [-20, -18], [0, -24], [0, 22]]) {
     const side=lateral*preferred;
-    const x = clamp(pos.x + side * cz + along * sx, -697, 697);
-    const z = clamp(pos.z - side * sx + along * cz, -697, 697);
+    const x = clamp(pos.x + side * cz + along * sx, lim.x0 + 3, lim.x1 - 3);
+    const z = clamp(pos.z - side * sx + along * cz, lim.z0 + 3, lim.z1 - 3);
     if (Math.hypot(x - pos.x, z - pos.z) < 13) continue;
     const ground = world.support(x, z, RADIUS, pos.y);
     const y = Math.max(ground, player.flying ? pos.y - 5 : ground);
@@ -70,9 +71,10 @@ export class MechCompanion {
     const pace = Math.hypot(player.vel.x, player.vel.z);
     if (pace > 6) this.heading = lerpAngle(this.heading, Math.atan2(player.vel.x, player.vel.z), .38);
     const s = Math.sin(this.heading), c = Math.cos(this.heading);
+    const lim = world.bounds || AREA;
     for (const [lateral, behind] of [[18 * side, 14], [-18 * side, 14], [0, 21], [0, 0]]) {
-      goal.set(clamp(player.pos.x + c * lateral - s * behind, -697, 697), pos.y,
-        clamp(player.pos.z - s * lateral - c * behind, -697, 697));
+      goal.set(clamp(player.pos.x + c * lateral - s * behind, lim.x0 + 3, lim.x1 - 3), pos.y,
+        clamp(player.pos.z - s * lateral - c * behind, lim.z0 + 3, lim.z1 - 3));
       if (!world.collide(goal, RADIUS, pos.y)) break;
     }
     this.lag = Math.hypot(player.pos.x - pos.x, player.pos.z - pos.z);
@@ -84,7 +86,7 @@ export class MechCompanion {
       const clear = (ax, az, bx, bz) => !this.boxes.some(box => box.top > pos.y + 1.5 && segmentBox(ax, az, bx, bz, box, RADIUS));
       const nav = routeDirection(this.path, pos, goal, clear, stats.time, 14)
         || steer(goal.x - pos.x, goal.z - pos.z, (x, z) => !clear(pos.x, pos.z, pos.x + x * 9, pos.z + z * 9), side);
-      const speed = Math.min(distance * 1.75, this.lag > 66 ? 53 : pace > 20 ? 39 : 23);
+      const speed = Math.min(distance * 1.75, this.lag > 66 ? Math.max(53, player.flying ? Math.min(FLIGHT.boost - 4, pace + 14) : 0) : pace > 20 ? 39 : 23);
       this.move.set(nav.x * speed, 0, nav.z * speed);
     }
     this.target = this.lag < 85 ? this.pickTarget() : null;
@@ -124,8 +126,9 @@ export class MechCompanion {
     vel.x = damp(vel.x, move.x, steering, dt);
     vel.z = damp(vel.z, move.z, steering, dt);
     const oldX = pos.x, oldZ = pos.z;
-    pos.x = clamp(pos.x + vel.x * dt, -700, 700);
-    pos.z = clamp(pos.z + vel.z * dt, -700, 700);
+    const lim = C.world.bounds || AREA;
+    pos.x = clamp(pos.x + vel.x * dt, lim.x0, lim.x1);
+    pos.z = clamp(pos.z + vel.z * dt, lim.z0, lim.z1);
     C.world.collide(pos, RADIUS, pos.y);
     const ground = C.world.support(pos.x, pos.z, RADIUS, pos.y);
     const desiredY = Math.max(ground, this.flightY ?? ground);

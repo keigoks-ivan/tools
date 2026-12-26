@@ -922,6 +922,26 @@ export class Audio {
     this._boostSet(clamp(num(level, 0), 0, 1));
   }
 
+  // 機身外的風切：k＝速度比例 0～1，越快越大聲、越尖；停止呼叫會自己收掉
+  airflow(k) {
+    if (!this._ok()) return;
+    k = clamp(num(k, 0), 0, 1);
+    const now = this.ctx.currentTime;
+    if (!this.air) {
+      if (k < .2) return;
+      const R = this.air = new Rig(this.ctx), t = now, g = R.gain(0, this.bus.world);
+      R.g = g; R.low = R.filt('bandpass', 260, .5, R.gain(1.1, g)); R.high = R.filt('bandpass', 1300, .7, R.gain(.5, g));
+      R.noise(this.nb.p, R.low, t); R.noise(this.nb.w, R.high, t); R.on = now;
+    }
+    const A = this.air, v = Math.max(0, (k - .2) / .8);
+    A.call = now;
+    this._st(A.g.gain, .34 * Math.pow(v, 1.5), now, .18);
+    this._st(A.low.frequency, 220 + 520 * v, now, .2);
+    this._st(A.high.frequency, 900 + 2300 * v, now, .2);
+    if (v > 0) A.on = now;
+    else if (now - A.on > 1.2) { A.kill(now + .05); this.air = null; }
+  }
+
   // 急速推進：短促猛烈的爆發。次低頻衝擊／低頻氣團（過飽和）＋噴流轟聲掃頻／點火裂擊＋左右散開的噴流尾
   quickBoost() {
     if (!this._ok()) return;
@@ -2197,6 +2217,7 @@ export class Audio {
     const now = this.ctx.currentTime;
     // 主程式停止呼叫 boost() 時自動收掉推進器
     if (this.bl && now - this.bl.call > 0.3) this._boostSet(0);
+    if (this.air && now - this.air.call > .3) this.airflow(0);
     // 沒有更新的敵機推進器（被擊毀、離開）淡出
     for (const [id, e] of this.eb) if (now - e.seen > 0.5) this._ebKill(id, e);
     for (const [id, e] of this.vl) if (now - e.seen > 0.5) this._vlKill(id, e);

@@ -542,7 +542,8 @@ export class Encounter {
     if (this.state === 'move') {
       const V = this.gate || E.pts[c.at], distance = Math.hypot(p.x - V.x, p.z - V.z);
       if (c.advance) {
-        const passed = pr.d < 32 && (V.reverse ? pr.s <= V.s : pr.s >= V.s);
+        // 飛行時路廊放寬，從旁邊高速掠過也會接戰，不能飛過去跳過
+        const passed = pr.d < (C.player.flying ? 60 : 32) && (V.reverse ? pr.s <= V.s : pr.s >= V.s);
         const heightOK=!c.altitude || (distance<=32 && p.y-C.world.height(p.x,p.z)>=c.altitude);
         if (!this.fork && !this.convoyChoice && (!c.flight || C.player.flying) && heightOK && (distance <= 32 || (passed && !c.flight)) && !C.world?.mountainSite?.blocked(this)) {
           if (c.through) {

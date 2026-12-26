@@ -1,5 +1,11 @@
-// 空戰沿用現有機體與碰撞；數值以公尺／秒計，不擴大地圖或敵人池。
-export const FLIGHT = { cruise: 28, boost: 78, rise: 24, descend: 22, ceiling: 260, pitch: 1.38, idleCost: 3, moveCost: 2, riseCost: 6, recovery: 7, restartEN: 12, enemies: 3 };
+// 空戰沿用現有機體與碰撞；速度用公尺／秒，耗能用每秒幾點（滿能量 100）。
+//   cruise 一般飛行；boost 按住衝刺的高速巡航。accel／ease／brake：巡航加速、一般加速、放開後的煞停（公尺／秒平方）
+//   moveCost 一般飛行、cruiseCost 高速巡航、riseCost 上升另加；burnCost 推力全開（從低速拉起、急轉、反向）時另加
+//   recovery：懸停、滑行減速、往下滑翔時回充。clear：高速時離地至少幾公尺，地形升高會自動拉起
+export const FLIGHT = { cruise: 46, boost: 132, rise: 38, descend: 40, ceiling: 260, pitch: 1.38,
+  accel: 92, ease: 42, brake: 58, moveCost: 1.5, cruiseCost: 2.6, riseCost: 2.5, burnCost: 9.5, recovery: 12, restartEN: 12, clear: 6, enemies: 3 };
+// 高速感的強度 0～1：鏡頭、視野、風聲、水氣、塵土都用這一個值
+export const flightRush = (player) => player.flying ? clamp((player.speed - 58) / (FLIGHT.boost - 66), 0, 1) : 0;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
 export function airInterceptHeight(ground, roof, targetY, side, now, ceiling = FLIGHT.ceiling) {

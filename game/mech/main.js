@@ -2,6 +2,7 @@
 //   流程：標題（機體展示鏡頭＋選關）→ 開機（擋板升起）→ 戰鬥（一關）→ 暫停／結算 → 下一關
 //   ?show=… 或 ?free 會改載入 preview.js（美術／動作預覽）
 import * as THREE from 'three';
+import { FLIGHT, flightRush } from './flight.mjs';
 import { frameTitle, createFieldTitle } from './title-visual.mjs?v=3';
 import { createTitleHarbor } from './title-harbor.mjs?v=3';
 import { qualityLevel, pixelRatio, FrameGate } from './runtime.js';
@@ -134,6 +135,7 @@ async function game() {
     qb: (dir) => { audio.quickBoost(); cockpit.kick('qb', 1); if (player.grounded) fx.skid(player.pos, dir, 1); },
     jump: () => audio.jump(),
     stomp: (o) => { audio.trample(new THREE.Vector3(o.x ?? player.pos.x, player.pos.y, o.z ?? player.pos.z), o.kind); cockpit.kick('step', 0.5, 0); },
+    bump: (v) => { cockpit.kick('hit', clamp(v / 130, .25, .8), 0); audio.land(clamp(v / 100, .3, 1)); },
     enOut: () => combat && combat.note('EN OUT', 'rd'),
   }, { heavy: true });
   // 重量感：腳步／落地的鏡頭衝量（駕駛艙視角走 cockpit.bump，後方視角走下面的彈簧）；暫停選單「鏡頭晃動」可關
@@ -186,6 +188,7 @@ async function game() {
   //   撞到建築：先縮抬高量、再縮後退距離（縮短立刻、恢復慢慢來，轉角不會一直跳）
   const chaseQ = new THREE.Quaternion(), chaseZ = new THREE.Vector3(0, 0, 1);
   const chasePivot = new THREE.Vector3(), chaseLift = new THREE.Vector3(), chaseOff = new THREE.Vector3(), chaseN = new THREE.Vector3(), chaseE = new THREE.Euler();
+  let rushV = 0;   // 高速巡航的強度，平滑過
   let chaseK = 1, chaseBack = 9, chaseSkip = 0, chaseLiftK = 1;   // 後退距離被擠短的比例、實際離機體多遠、鏡頭到機體中心沿瞄準線多遠（公尺）
   function chaseCam(dt) {
     const k = hero.scale;
@@ -197,7 +200,7 @@ async function game() {
     let hit = world.raycast(chasePivot, chaseLift, chaseN);
     chaseLiftK = hit >= 0 && hit <= 1 ? Math.max(0, hit - 0.08) : 1;
     chaseLift.lerpVectors(chasePivot, chaseLift, chaseLiftK);
-    const distance = chaseD + Math.min(7, 40 - chaseD) * (hero.chasePull || 0);
+    const distance = chaseD + Math.min(7, 40 - chaseD) * (hero.chasePull || 0) + rushV * 5;
     chaseOff.set(0, 0, distance * k).applyQuaternion(camera.quaternion).add(chaseLift);
     hit = world.raycast(chaseLift, chaseOff, chaseN);
     const want = hit >= 0 && hit <= 1 ? Math.max(0.03, hit - 0.04) : 1;
@@ -1018,11 +1021,18 @@ async function game() {
       if (player.speed > 6) fx.dust(foot, 0.35 + 0.25 * s);
     }
     if (hero.servo > 0.05) audio.servo(hero.servo);
-    audio.boost(player.thrust);
+    const rush = flightRush(player);
+    rushV += (rush - rushV) * (1 - Math.exp(-dt * (rush > rushV ? 3.2 : 2.4)));
+    audio.boost(player.thrust); audio.airflow(player.flying ? clamp(player.speed / FLIGHT.boost, 0, 1) : 0);
     const groundY = world.landingSite ? Math.max(0, world.support(player.pos.x, player.pos.z, .45, player.pos.y))
       : overBay(world, player.pos) ? BAY.level : world.height(player.pos.x, player.pos.z);
     const agl = player.pos.y - groundY;
     if (player.thrust > 0.2 && agl < 22) fx.thrusterWash(tmp.set(player.pos.x, player.pos.y - agl, player.pos.z), player.thrust * (1 - agl / 22));
+    // 貼地高速：兩側捲起塵土，海面上是水花；空中有薄霧從旁邊掠過
+    if (rushV > .05) {
+      if (agl < 24) fx.groundRush(tmp.set(player.pos.x, player.pos.y - agl, player.pos.z), player.vel, rushV * (1 - agl / 24), overBay(world, player.pos));
+      if (!scopeView) fx.airRush(camera.position, player.vel, rushV);
+    }
     if (player.grounded && player.boosting) fx.skid(player.pos, player.vel, 0.6);
 
     // ---- 駕駛艙（擺鏡頭）
@@ -1031,7 +1041,7 @@ async function game() {
     cockpit.update(dt, hero, {
       yaw: player.yaw, pitch: player.pitch, boot, scopeZoom: scopeView ? scopeZoom : 1, penetratorArmed: C.penetratorArmed,
       move: { x: inp.mx, y: inp.my }, turn: { x: inp.lookX * 25, y: inp.lookY * 25 },
-      boost: player.boosting, hover: player.hovering, speed: player.speed, alt: agl, vs: player.vel.y,
+      boost: player.boosting, rush: rushV, hover: player.hovering, speed: player.speed, alt: agl, vs: player.vel.y,
       ap: player.ap, apMax: player.apMax, en: player.en / 100, parts: C.parts,
       rifle: C.rifle, msl: { ready: C.msl.cd >= 1 ? C.msl.max : 0, max: C.msl.max, marked:C.markFor, cd: C.msl.cd, locks: C.msl.locks.length },
       shield: C.shield, cannon: C.cannon, od: C.od, lockAlert: C.lockAlert, danger: player.ap / player.apMax < 0.3 ? 1 : 0,
@@ -1077,7 +1087,7 @@ async function game() {
 
     // ---- 畫面後製
     odV += ((C.od.active ? 1 : 0) - odV) * (1 - Math.exp(-rdt * 4));
-    speedV += (clamp((player.speed - 20) / 40, 0, 1) * (player.boosting || player.qbT > 0 || player.dashT > 0 ? 1 : 0.3) - speedV) * (1 - Math.exp(-rdt * 6));
+    speedV += ((clamp((player.speed - 20) / 40, 0, 1) + rushV * .12) * (player.boosting || player.qbT > 0 || player.dashT > 0 ? 1 : 0.3) - speedV) * (1 - Math.exp(-rdt * 6));
     dangerV += ((danger ? 0.6 : 0) - dangerV) * (1 - Math.exp(-rdt * 3));
     flashV = Math.max(0, flashV - rdt * 3);
     if (C.hitstop > 0 && C.killMark > 0.9) flashV = Math.max(flashV, 0.06);

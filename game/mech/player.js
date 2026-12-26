@@ -86,13 +86,19 @@ export class Player {
     // ---- 快速閃避（點一下 Shift）
     if (inp.qb && this.qbCd <= 0 && this.lockMove <= 0 && this.useEN(P.cQB)) {
       this.qbDir.copy(hasIn ? wish : fwd).normalize();
+      const v0 = new THREE.Vector3(this.vel.x, 0, this.vel.z);
       this.vel.x = this.qbDir.x * P.qb; this.vel.z = this.qbDir.z * P.qb;
+      if (this.flying) {   // 飛行中閃避是在原本的速度上再推一把，高速時不會反而煞車
+        this.vel.x = v0.x + this.qbDir.x * P.qb; this.vel.z = v0.z + this.qbDir.z * P.qb;
+        const k = Math.max(P.qb, v0.length(), FLIGHT.boost) / Math.max(1, Math.hypot(this.vel.x, this.vel.z));
+        if (k < 1) { this.vel.x *= k; this.vel.z *= k; }
+      }
       if (!this.grounded) this.vel.y = Math.max(this.vel.y, 1.5);
       this.qbCd = 0.42; this.qbT = 0.2;
       if (H.qb) H.qb(this.qbDir);
     }
     // ---- 衝刺滑行（按住 Shift）
-    const cost = this.grounded ? P.cBoost : P.cBoostAir;
+    const cost = this.grounded ? P.cBoost : this.flying ? FLIGHT.cruiseCost : P.cBoostAir;
     this.boosting = inp.boost && this.lockMove <= 0 && this.overheat <= 0 && this.useEN(cost * dt) ? 1 : 0;
     const vmax = this.flying ? (this.boosting?FLIGHT.boost:FLIGHT.cruise) : this.boosting ? P.boost : P.walk;
     const target = new THREE.Vector3();
@@ -101,12 +107,14 @@ export class Player {
     if (this.lockMove > 0) target.set(0, 0, 0);
     // 加速度：地面反應快、空中慢；超速（閃避後）慢慢收
     const hv = new THREE.Vector3(this.vel.x, 0, this.vel.z), sp = hv.length();
-    let rate = this.grounded ? (hasIn || this.boosting ? (this.boosting ? 60 : 30) : 36) : this.flying ? (this.boosting?55:25) : (this.boosting ? 40 : 12);
+    let rate = this.grounded ? (hasIn || this.boosting ? (this.boosting ? 60 : 30) : 36) : this.flying ? (this.boosting ? FLIGHT.accel : hasIn ? FLIGHT.ease : FLIGHT.brake) : (this.boosting ? 40 : 12);
     if (this.heavy && this.grounded && !this.flying) rate = hasIn || this.boosting ? (this.boosting ? P.boost / WEIGHT.boostT : P.walk / WEIGHT.walkT) : P.walk / WEIGHT.stopT;
-    if (sp > vmax + 2) rate = this.grounded ? 42 : 20;
+    if (sp > vmax + 2) rate = this.grounded ? (sp > 70 ? 66 : 42) : this.flying ? FLIGHT.brake : 20;
     if (this.qbT > 0) rate = 0;
     const dv = target.sub(hv);
     const L = dv.length(), mx = rate * dt;
+    // 推力全開才大量耗能：速度差越大（起步、急轉、反向）燒得越兇，直飛與緩彎幾乎不燒
+    if (this.flying && this.boosting && this.qbT <= 0) this.useEN(clamp(L / vmax * 2 - .24, 0, 1) * FLIGHT.burnCost * dt);
     if (L > mx) dv.multiplyScalar(mx / L);
     this.vel.x += dv.x; this.vel.z += dv.z;
     if (this.dashT > 0) { this.vel.x = this.dashV.x; this.vel.z = this.dashV.z; }
@@ -120,7 +128,7 @@ export class Player {
       this.flying=true;this.flightAltitude=this.pos.y;
     }
     const vertical=(inp.hover?1:0)-(inp.descend?1:0);
-    if(this.flying&&!this.useEN((FLIGHT.idleCost+(hasIn?FLIGHT.moveCost:0)+(vertical>0?FLIGHT.riseCost:0))*dt)) {this.flying=false;this.flightCut=true;}
+    if(this.flying&&!this.useEN(((hasIn&&!this.boosting&&vertical>=0?FLIGHT.moveCost:0)+(vertical>0?FLIGHT.riseCost:0))*dt)) {this.flying=false;this.flightCut=true;}
     if(this.flying&&this.en<=0){this.flying=false;this.flightCut=true;}
     const hov = this.flying;
     let ceiling=Infinity;
@@ -131,9 +139,16 @@ export class Player {
       if(hov) {
         ceiling=w.height(this.pos.x,this.pos.z)+FLIGHT.ceiling;
         let want=vertical>0?FLIGHT.rise:vertical<0?-FLIGHT.descend:clamp((this.flightAltitude-this.pos.y)*3,-8,8);
-        if(this.airT<.65&&!inp.descend)want=Math.max(want,12);
-        want=Math.min(want,Math.max(-8,(ceiling-this.pos.y)*3));
-        this.vel.y=damp(this.vel.y,want,5,dt);
+        if(this.airT<.65&&!inp.descend)want=Math.max(want,16);
+        // 高速貼地：先看前方的地形與腳下的屋頂，太近就提早拉起
+        let lift=0;
+        if(sp>40&&(this.boosting||!inp.descend))for(const t of [.2,.45,.75]) {
+          const floor=w.support(this.pos.x+this.vel.x*t,this.pos.z+this.vel.z*t,P.r,this.pos.y)+FLIGHT.clear;
+          lift=Math.max(lift,(floor-this.pos.y)/t);
+        }
+        want=lift>0?Math.max(want,Math.min(95,lift)):Math.min(want,Math.max(-8,(ceiling-this.pos.y)*3));
+        this.vel.y=damp(this.vel.y,want,lift>0?16:5,dt);
+        if(lift>0)this.flightAltitude=Math.max(this.flightAltitude,this.pos.y);
         if(vertical||this.airT<.65)this.flightAltitude=this.pos.y+this.vel.y*.18;
       } else this.vel.y -= P.g * dt;
       if (!hov && this.boosting) this.vel.y = damp(this.vel.y, Math.max(this.vel.y, -4), 4, dt);
@@ -145,14 +160,19 @@ export class Player {
 
     // ---- 移動＋碰撞
     const p = this.pos;
-    const ox = p.x, oz = p.z;
-    p.x += this.vel.x * dt; p.z += this.vel.z * dt; p.y += this.vel.y * dt;
+    p.y += this.vel.y * dt;
+    // 快的時候一格分幾小段走，每段都查碰撞，不會跳過薄牆
+    const steps = Math.max(1, Math.ceil(Math.hypot(this.vel.x, this.vel.z) * dt / 2.6)), h = dt / steps;
+    let bump = 0;
     if(this.flying&&p.y>ceiling){p.y=ceiling;this.vel.y=Math.min(0,this.vel.y);this.flightAltitude=ceiling;}
-    const hit = w.collide(p, P.r, p.y);
-    if (hit) {   // 撞牆：把往牆裡的速度扣掉
-      const nx = p.x - (ox + this.vel.x * dt), nz = p.z - (oz + this.vel.z * dt), nl = Math.hypot(nx, nz);
-      if (nl > 1e-4) { const d = (this.vel.x * nx + this.vel.z * nz) / nl; if (d < 0) { this.vel.x -= d * nx / nl; this.vel.z -= d * nz / nl; } }
+    for (let i = 0; i < steps; i++) {
+      const tx = p.x += this.vel.x * h, tz = p.z += this.vel.z * h;
+      if (w.collide(p, P.r, p.y)) {   // 撞牆：把往牆裡的速度扣掉
+        const nx = p.x - tx, nz = p.z - tz, nl = Math.hypot(nx, nz);
+        if (nl > 1e-4) { const d = (this.vel.x * nx + this.vel.z * nz) / nl; if (d < 0) { bump = Math.max(bump, -d); this.vel.x -= d * nx / nl; this.vel.z -= d * nz / nl; } }
+      }
     }
+    if (bump > 30 && this.flying && H.bump) H.bump(bump);
     const lim = w.bounds || { x0: -700, x1: 700, z0: -700, z1: 700 };
     const kitano = w.battlefield === 'city' ? w.kitano?.bounds : null;
     p.x = clamp(p.x, kitano ? Math.min(lim.x0,kitano.x0-12) : lim.x0, kitano ? Math.max(lim.x1,kitano.x1+12) : lim.x1);
@@ -173,6 +193,8 @@ export class Player {
     } else if (this.grounded) {
       if (ground < p.y - 1.6) { this.grounded = false; this.airT = 0.2; }   // 從屋頂走出去
       else { p.y = damp(p.y, ground, 25, dt); this.vel.y = 0; }
+    } else if (p.y < ground + .5 && this.flying && this.speed > 40 && (this.boosting || !inp.descend)) {   // 高速擦過坡面或屋頂：貼著滑過去，不算落地
+      p.y = ground + .5; this.vel.y = Math.max(0, this.vel.y); this.flightAltitude = Math.max(this.flightAltitude, p.y);
     } else if (p.y <= ground && this.vel.y <= 0) {
       const s = clamp(-this.vel.y / 26, 0, 1.6);
       p.y = ground; this.grounded = true; this.flying=false;this.hovering=0;
@@ -190,7 +212,7 @@ export class Player {
 
     // ---- EN 回充
     if (this.enIdle > P.delay && this.overheat <= 0) this.en = Math.min(P.en, this.en + (this.grounded ? P.regen : P.regenAir) * dt);
-    if(this.flying&&!this.boosting&&!vertical&&!hasIn&&this.dashT<=0&&this.overheat<=0)this.en=Math.min(P.en,this.en+FLIGHT.recovery*dt);
+    if(this.flying&&!this.boosting&&vertical<=0&&(!hasIn||vertical<0)&&this.dashT<=0&&this.overheat<=0)this.en=Math.min(P.en,this.en+FLIGHT.recovery*dt);
     if (this.odT > 0) this.en = P.en;
   }
 

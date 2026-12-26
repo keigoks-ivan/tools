@@ -346,7 +346,7 @@ export class Cockpit {
     this.prevEye = new THREE.Vector3(); this.prevVel = new THREE.Vector3(); this.acc = new THREE.Vector3();
     this.inited = false;
     this.sp = { p: 0, pv: 0, r: 0, rv: 0, y: 0, yv: 0 };   // 旋轉晃動彈簧
-    this.vib = 0; this.fovKick = 0;
+    this.vib = 0; this.fovKick = 0; this.boostFov = 0;
     this.flash = { c: new THREE.Color(), i: 0 };
     this.hurtT = 0;
     this.screenT = 0;
@@ -664,8 +664,9 @@ export class Cockpit {
     const scoped = ui.scopeZoom > 1;
     cam.quaternion.setFromEuler(scoped ? _e.set(ui.pitch, ui.yaw + Math.PI, 0, 'YXZ') : _e.set(vp, vy, vr, 'YXZ'));
     this.fovKick = damp(this.fovKick, 0, 4, dt);
+    this.boostFov = damp(this.boostFov, (ui.boost || 0) * 5 + (ui.rush || 0) * 9, 6, dt);   // 高速巡航時視野慢慢拉寬
     const fov = scoped ? 2 * Math.atan(Math.tan(this.baseFov * Math.PI / 360) / ui.scopeZoom) * 180 / Math.PI
-      : this.baseFov + (ui.boost || 0) * 5 + this.fovKick;
+      : this.baseFov + this.boostFov + this.fovKick;
     if (Math.abs(fov - cam.fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }
 
     if (scoped) return;  // 望遠鏡畫面只使用主鏡頭與 HUD，艙內儀表在離鏡後恢復更新。
@@ -1398,7 +1399,7 @@ export class Cockpit {
   drawSpd(x, w, h, ui) {
     const sp = Math.round((ui.speed || 0) * 3.6), bo = (ui.boost || 0) > 0.5;
     x.lineWidth = 5; x.strokeStyle = this.mfd.grid; x.beginPath(); x.arc(w / 2, 150, 92, Math.PI * 0.8, Math.PI * 2.2); x.stroke();
-    x.strokeStyle = bo ? this.mfd.cy : this.mfd.dim; x.beginPath(); x.arc(w / 2, 150, 92, Math.PI * 0.8, Math.PI * (0.8 + 1.4 * clamp(sp / 200, 0, 1))); x.stroke();
+    x.strokeStyle = bo ? this.mfd.cy : this.mfd.dim; x.beginPath(); x.arc(w / 2, 150, 92, Math.PI * 0.8, Math.PI * (0.8 + 1.4 * clamp(sp / (this.spdTop = sp > 190 ? 500 : sp < 170 ? 200 : this.spdTop || 200), 0, 1))); x.stroke();
     x.strokeStyle = this.mfd.cy + 'c0'; x.beginPath();
     for (let i = 0; i <= 10; i++) { const a = Math.PI * (0.8 + 0.14 * i); x.moveTo(w / 2 + Math.cos(a) * 86, 150 + Math.sin(a) * 86); x.lineTo(w / 2 + Math.cos(a) * 98, 150 + Math.sin(a) * 98); }
     x.lineWidth = 2; x.stroke();
