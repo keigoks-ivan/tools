@@ -1,14 +1,15 @@
 // 機體：硬表面零件（切角＋倒角裝甲、車床零件、蛇腹管、油壓桿）逐骨合併成一個網格。
 // 單一材質：頂點色＋每頂點 PBR（金屬度、粗糙度、倒角邊、靜止高度）＋ dcl（噴漆標示 UV／顏色、噴口燻黑）；
-// 掉漆、刮痕、雨痕、腳部沙塵都在 shader 裡用真實磨損貼圖（三面投影）算，標示字樣從共用圖集取。
+// 分件縫、遮蔽、掉漆、流痕、泥塵由 mech-surface.mjs 在 shader 裡算，標示字樣從共用圖集取。
 // 主角機 XG-01「蒼焰」、敵機 AGX-9「獵犬」、指揮官機、重裝機。
 // 每種（style, scheme）的幾何只建一次當樣板，之後 new Mech 只複製場景樹、共用幾何與材質（出場不卡頓、不漏顯示記憶體）。
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { stencilAtlas, stencilUV, detailMaps } from './textures.js';
+import { stencilAtlas, stencilUV } from './textures.js';
 import { updateWake } from './vector-thrust.mjs?v=1';
 import { fitAirframe } from './chassis-art.mjs';
 import { buildGripTarget } from './hand-motion.mjs';
+import { applySurface, bakeOcclusion, setRestPositions } from './mech-surface.mjs';
 import { MechMotion, wrap, lerpAngle, damp } from './anim.js';
 import { createFootContactShadows } from './foot-contact.mjs?v=1';
 import { createShieldField } from './shield-field.mjs';
@@ -17,7 +18,7 @@ import { createShieldField } from './shield-field.mjs';
 const MATS = {};
 let heroBuilder;
 export async function loadHeroMech() {
-  const module = await import('./campaign-mech.mjs?v=7');
+  const module = await import('./campaign-mech.mjs?v=8');
   await module.loadCampaignHero();
   heroBuilder = module.buildCampaignHero;
   TPL.delete('hero|hero');
@@ -27,36 +28,32 @@ const TPL = new Map();      // 'style|scheme' → 樣板（只建一次）
 //   c＝準心、t＝鎖定目標：xy＝畫面位置（畫面高＝1、左下角為原點）、z＝半徑、w＝挖掉幾成；a＝整台淡掉幾成；res＝畫面像素
 export const SEE = { c: { value: new THREE.Vector4() }, t: { value: new THREE.Vector4() }, a: { value: 0 }, res: { value: new THREE.Vector2(1, 1) } };
 export function initMechMaterials(A) {
-  MATS.clean = paintMaterial(A, 0.32, 0.15, 1.0, 0.48, 0.18, SEE);
-  MATS.dirty = paintMaterial(A, 0.42, 1, 0.85, 0.5);
-  MATS.falcon = paintMaterial(A, .27, .32, .78, .46, 0, null, 1);
-  MATS.ikaruga = paintMaterial(A, .34, .46, .85, .5, 0, null, 2);
+  // 各種漆的設定；實際材質按機型建（要帶那台的遮蔽體積），見 paintFor()
+  MATS.clean = { name: 'clean', wear: .8, dirt: .8, soot: 1.0, see: SEE };
+  MATS.dirty = { name: 'dirty', wear: 1, dirt: 1, soot: .85 };
+  MATS.falcon = { name: 'falcon', wear: .8, dirt: .85, soot: .78, livery: 1 };
+  MATS.ikaruga = { name: 'ikaruga', wear: .9, dirt: .9, soot: .85, livery: 2 };
   MATS.shadowOnly = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
   TPL.clear();   // 材質換了，樣板要重建
 }
-// mil＝1：敵機軍用霧面漆（掉漆露出暗色底漆、多集中在邊角）；soot＝噴口燻黑強度。
 // dcl.xy＝噴漆標示在圖集的 UV、dcl.z＝顏色編號（0＝沒有標示）、dcl.w＝1−燻黑量。
-// age＝滄桑感（主角機用）：大片燒灼、彈痕、朝上的面積灰、整體污垢；0＝沒有（敵機維持原樣）。
 // see＝後方視角透視的共用參數（見 SEE）；沒給就接一組永遠是 0 的（敵機），兩種漆的 shader 一模一樣、共用同一個程式
-function paintMaterial(A, wear, mil, soot, bumpK, age = 0, see = null, livery = 0) {
+function paintFor(recipe, occ) {
+  occ.mats ??= {};
+  return (occ.mats[recipe.name] ??= paintMaterial(recipe, occ));
+}
+function paintMaterial({ wear, dirt, soot, livery = 0, see = null }, occ) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1 });
   const S = see || { c: { value: new THREE.Vector4() }, t: { value: new THREE.Vector4() }, a: { value: 0 }, res: { value: new THREE.Vector2(1, 1) } };
   m.onBeforeCompile = (sh) => {
     sh.uniforms.seeC = S.c; sh.uniforms.seeT = S.t; sh.uniforms.seeA = S.a; sh.uniforms.seeRes = S.res;
-    sh.uniforms.wearMap = { value: A.wearM };
-    sh.uniforms.paintMap = { value: detailMaps().paint };
-    sh.uniforms.frameMap = { value: A.frameM };
-    sh.uniforms.wearAmt = { value: wear };
     sh.uniforms.dclMap = { value: stencilAtlas() };
-    sh.uniforms.milK = { value: mil };
     sh.uniforms.sootK = { value: soot };
-    sh.uniforms.bumpK = { value: bumpK };
     sh.uniforms.livery = { value: livery };
-    sh.uniforms.ageK = { value: age };
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
         uniform float livery;
-        attribute vec4 pbr; attribute vec4 dcl; varying vec4 vPbr; varying vec4 vDcl; varying vec3 vOP; varying vec3 vON;`)
+        attribute vec4 pbr; attribute vec4 dcl; varying vec4 vPbr; varying vec4 vDcl;`)
       .replace('#include <color_vertex>', `#include <color_vertex>
         // 僅替換友機四種烤漆。頂點仍沿用同一批幾何和原始批次色差。
         if (livery > .5 && pbr.x < .2 && pbr.y < .63) {
@@ -67,104 +64,28 @@ function paintMaterial(A, wear, mil, soot, bumpK, age = 0, see = null, livery = 
           else vColor.rgb *= white ? vec3(1.3,.78,.21) : vec3(1.31,.33,.095);
         }`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        vPbr = pbr; vDcl = dcl; vOP = position; vON = normal;`);
+        vPbr = pbr; vDcl = dcl;`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-        uniform sampler2D wearMap, frameMap, paintMap, dclMap; uniform float wearAmt, milK, sootK, bumpK, ageK;
+        uniform sampler2D dclMap; uniform float sootK;
         uniform vec4 seeC, seeT; uniform vec2 seeRes; uniform float seeA;
-        varying vec4 vPbr; varying vec4 vDcl; varying vec3 vOP; varying vec3 vON;
-        vec4 wv_tri(sampler2D t, vec3 p, vec3 n, float s){
-          vec3 a = pow(abs(n), vec3(4.0)); a /= (a.x + a.y + a.z + 1e-5);
-          return texture2D(t, p.zy * s) * a.x + texture2D(t, p.xz * s + 0.31) * a.y + texture2D(t, p.xy * s + 0.67) * a.z;
-        }
-        float wv_h(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-        float wv_n(vec3 x){
-          vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
-          return mix(mix(mix(wv_h(i), wv_h(i + vec3(1,0,0)), f.x), mix(wv_h(i + vec3(0,1,0)), wv_h(i + vec3(1,1,0)), f.x), f.y),
-                     mix(mix(wv_h(i + vec3(0,0,1)), wv_h(i + vec3(1,0,1)), f.x), mix(wv_h(i + vec3(0,1,1)), wv_h(i + vec3(1,1,1)), f.x), f.y), f.z);
-        }`)
+        varying vec4 vPbr; varying vec4 vDcl;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-        vec3 wv_nO = normalize(vON);
         // 噴漆標示：先蓋在底漆上，後面的掉漆、髒污、燻黑一起作用在字上
         float wv_ti = vDcl.z - 8.0 * floor(vDcl.z / 8.0 + 0.01);
         vec4 wv_dc = texture2D(dclMap, vDcl.xy);
         float wv_dA = wv_ti > 0.5 ? wv_dc.a * 0.92 : 0.0;
         vec3 wv_tc = wv_ti < 1.5 ? vec3(0.58, 0.56, 0.48) : wv_ti < 2.5 ? vec3(0.018) : wv_ti < 3.5 ? vec3(0.55, 0.36, 0.05) : wv_ti < 4.5 ? vec3(0.42, 0.03, 0.025) : wv_ti < 5.5 ? wv_dc.rgb : vec3(0.045, 0.05, 0.055);
-        diffuseColor.rgb = mix(diffuseColor.rgb, wv_tc, wv_dA);
-        vec4 wv_W = wv_tri(wearMap, vOP, wv_nO, 0.22);
-        vec4 wv_W2 = wv_tri(paintMap, vOP, wv_nO, 1.25);   // 漆面細節約 0.8 m 一張，避免整片裝甲像大塊迷彩
-        vec4 wv_F = wv_tri(frameMap, vOP, wv_nO, 0.9);     // 骨架金屬細節
-        float wv_S = wv_tri(wearMap, vOP * vec3(1.0, 0.1, 1.0), wv_nO, 0.32).b;
-        float wv_nz = wv_n(vOP * 0.45);
-        float wv_nz2 = wv_n(vOP * 1.9 + 7.0);
-        float wv_paint = 1.0 - step(0.5, vPbr.x);
-        float wv_edge = vPbr.z;
-        float wv_chipN = (1.0 - wv_W.b) * 0.95 + wv_edge * (0.2 + 0.55 * wv_nz) + (wv_nz - 0.5) * 0.35 + milK * (wv_edge - 0.7) * 0.22 + (0.5 - wv_W2.r) * 0.12;
-        float wv_th = 1.0 - wearAmt * 0.26;
-        float wv_chip = wv_paint * smoothstep(wv_th, wv_th + 0.04, wv_chipN);
-        float wv_halo = wv_paint * smoothstep(wv_th - 0.1, wv_th, wv_chipN) * (1.0 - wv_chip);
-        vec3 wv_base = diffuseColor.rgb * (0.9 + wv_nz * 0.14 + (wv_nz2 - 0.5) * 0.06);
-        // 照片細節：漆面的斑駁、刮痕、雨痕、鏽點；金屬件用磨損鋼板
-        wv_base *= mix(0.85 + 0.3 * wv_F.b, 0.86 + 0.26 * wv_W2.r, wv_paint);
-        wv_base = mix(wv_base, vec3(0.17, 0.075, 0.03), wv_W2.b * wv_paint * mix(0.08, 0.38, milK));
-        wv_base = mix(wv_base, wv_base * 1.2 + 0.015, wv_edge * mix(0.16, 0.25, wv_paint));
-        float wv_streak = smoothstep(0.3, 0.9, 1.0 - wv_S) * wv_paint * wearAmt;
-        wv_base *= 1.0 - wv_streak * (0.35 + ageK * 0.3);
-        float wv_dust = smoothstep(4.8, 0.0, vPbr.w) * (0.35 + 0.65 * wv_nz) * wearAmt;
-        wv_base = mix(wv_base, vec3(0.32, 0.28, 0.23), wv_dust * 0.42);
-        // 敵機：腳邊再多一層泥巴（斑駁、貼地最濃）
-        float wv_mud = mix(0.35, 1.0, milK) * smoothstep(1.9, 0.0, vPbr.w) * smoothstep(0.35, 0.75, wv_nz2 + (1.0 - wv_W2.r) * 0.4);
-        wv_base = mix(wv_base, vec3(0.16, 0.13, 0.1), wv_mud * 0.55);
-        wv_base *= 1.0 - wv_halo * 0.45;
-        // 掉漆：主角機露出亮金屬；敵機多半只掉到暗色底漆，只有最裡面才見金屬
-        vec3 wv_chipC = mix(vec3(0.5, 0.5, 0.52) * (0.8 + wv_W.g), mix(vec3(0.13, 0.12, 0.11), vec3(0.3, 0.3, 0.31), smoothstep(0.03, 0.1, wv_chipN - wv_th)) * (0.75 + wv_W.g), milK);
-        diffuseColor.rgb = mix(wv_base, wv_chipC, wv_chip);
-        // 噴口燻黑
-        float wv_soot = clamp((1.0 - vDcl.w) * sootK * (0.55 + 0.45 * wv_nz2 + 0.3 * (0.5 - wv_W2.r)), 0.0, 0.93);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.028, 0.025, 0.022), wv_soot);
-        // 滄桑：大片燒灼痕、整體污垢（大塊斑駁變暗）、朝上的面積灰
-        float wv_burn = ageK * smoothstep(0.58, 0.76, wv_n(vOP * 0.21 + 11.0)) * (0.55 + 0.45 * wv_nz2);
-        // 下半身：泥水一路濺到膝蓋以上（貼地最濃、斑駁）
-        float wv_splash = ageK * smoothstep(7.5, 0.5, vPbr.w) * smoothstep(0.3, 0.7, wv_nz2 * 0.7 + wv_n(vOP * 2.3) * 0.5);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.17, 0.13), wv_splash * 0.55);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.04, 0.032, 0.026), wv_burn * 0.8);
-        diffuseColor.rgb *= 1.0 - ageK * 0.28 * smoothstep(0.35, 0.8, wv_n(vOP * 0.7 + 3.0));
-        float wv_top = ageK * smoothstep(0.55, 0.95, wv_nO.y) * (0.3 + 0.4 * wv_nz) * wv_paint;
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.33, 0.29, 0.23), wv_top * 0.6);
-        // 彈痕：每格隨機一個彈著點；中心暗色凹洞、外圈露出暗色金屬、再外面一圈不規則掉漆（露底漆）、最外一圈燻黑
-        vec3 wv_sc = vOP * 1.3, wv_ci = floor(wv_sc), wv_cf = fract(wv_sc);
-        vec3 wv_cp = vec3(wv_h(wv_ci + 1.7), wv_h(wv_ci + 5.3), wv_h(wv_ci + 9.1)) * 0.5 + 0.25;
-        float wv_cd = length(wv_cf - wv_cp) / 1.3, wv_cr = 0.07 + 0.09 * wv_h(wv_ci + 7.7);
-        float wv_on = ageK * step(0.68, wv_h(wv_ci + 3.1)) * wv_paint * (1.0 - wv_dA);
-        float wv_jag = wv_cd * (0.8 + 0.45 * wv_n(vOP * 9.0 + wv_ci));
-        float wv_hole = wv_on * (1.0 - smoothstep(wv_cr * 0.3, wv_cr * 0.42, wv_cd));
-        float wv_rim = wv_on * (1.0 - smoothstep(wv_cr * 0.55, wv_cr * 0.7, wv_jag)) * (1.0 - wv_hole);
-        float wv_flake = wv_on * (1.0 - smoothstep(wv_cr * 1.0, wv_cr * 1.15, wv_jag)) * (1.0 - wv_rim) * (1.0 - wv_hole);
-        diffuseColor.rgb *= 1.0 - wv_on * 0.6 * (1.0 - smoothstep(wv_cr, wv_cr * 3.2, wv_cd));
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.11, 0.1, 0.09), wv_flake);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.2, 0.21), wv_rim);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012), wv_hole);
-        float wv_bump = wv_W.b * 0.3 - wv_chip * 0.5 + (1.0 - wv_paint) * wv_F.b * 0.5 + wv_paint * wv_W2.r * 0.35 - wv_hole * 1.2 + wv_rim * 0.4 - wv_flake * 0.2;`)
-      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = clamp(mix(vPbr.y, wv_W2.g, 0.2 * wv_paint) + (wv_F.g - 0.65) * 0.6 * (1.0 - wv_paint) + (wv_W.g - 0.15) * 0.25 * wv_paint + wv_dust * 0.4 + wv_mud * 0.3 + wv_streak * 0.12 + wv_soot * 0.3 - wv_dA * 0.06, 0.06, 1.0);
-        roughnessFactor = mix(roughnessFactor, mix(0.3, 0.5, milK) + wv_W.g * 0.3, wv_chip);
-        roughnessFactor = clamp(roughnessFactor + wv_burn * 0.3 + wv_splash * 0.3 + wv_top * 0.3 + wv_hole * 0.5 + wv_flake * 0.2 - wv_rim * 0.15, 0.06, 1.0);`)
-      .replace('#include <metalnessmap_fragment>', `float metalnessFactor = max(max(vPbr.x * (1.0 - wv_dA) * (1.0 - wv_soot * 0.6) * (1.0 - wv_burn * 0.5), wv_chip * mix(0.95, 0.6, milK)), wv_rim * 0.7);`)
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        diffuseColor.rgb = mix(diffuseColor.rgb, wv_tc, wv_dA);`)
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = mix(vPbr.y, 0.5, wv_dA);`)
+      .replace('#include <metalnessmap_fragment>', `float metalnessFactor = vPbr.x * (1.0 - wv_dA);
         {
-          vec3 dpx = dFdx(-vViewPosition), dpy = dFdy(-vViewPosition);
-          float hx = dFdx(wv_bump), hy = dFdy(wv_bump);
-          vec3 r1 = cross(dpy, normal), r2 = cross(normal, dpx);
-          float det = dot(dpx, r1);
-          vec3 grad = sign(det) * (hx * r1 + hy * r2);
-          if (abs(det) > 1e-10) normal = normalize(abs(det) * normal - grad * 0.03 * bumpK);
+          // 噴口燻黑
+          float wv_soot = clamp((1.0 - vDcl.w) * sootK, 0.0, 0.93);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.028, 0.025, 0.022), wv_soot);
+          metalnessFactor *= 1.0 - wv_soot * 0.6;
+          roughnessFactor = min(1.0, roughnessFactor + wv_soot * 0.3);
         }`)
-      .replace('#include <aomap_fragment>', `#include <aomap_fragment>
-        float wv_ao = mix(0.72, 1.0, wv_paint) * (1.0 - wv_halo * 0.22);
-        reflectedLight.indirectDiffuse *= wv_ao;
-        reflectedLight.indirectSpecular *= wv_ao;
-        float rim = 1.0 - saturate(dot(normal, normalize(vViewPosition)));
-        float polish = (1.0 - roughnessFactor) * (1.0 - wv_soot);
-        reflectedLight.indirectSpecular += vec3(.24,.33,.45) * polish * (rim*rim + .31 * wv_edge) * wv_ao;`)
       // 後方視角透視：圓心附近挖最多、往外漸少；4×4 網點決定哪些像素挖掉（放在最後，前面算法線要用到隔壁像素）
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>
         {
@@ -178,7 +99,8 @@ function paintMaterial(A, wear, mil, soot, bumpK, age = 0, see = null, livery = 
           }
         }`);
   };
-  return m;
+  m.customProgramCacheKey = () => 'mech-paint';
+  return applySurface(m, occ, { wear, dirt });
 }
 const glowCache = new Map();
 function glow(r, g, b) {
@@ -599,7 +521,7 @@ export class Mech {
     this.land = 0; this.landV = 0; this.thrust = 0; this.recoil = 0; this.swing = 0;
     this.motion = new MechMotion(this);
     if (this.root.userData.originalCangyan) {
-      fitAirframe(this, '蒼焰', MATS.clean);
+      fitAirframe(this, '蒼焰', this.kit = paintFor(MATS.clean, this.occ));
       this.footContacts = createFootContactShadows(this.root, [this.bones.ankleR, this.bones.ankleL]);
       this.shieldField = createShieldField();
       this.root.add(this.shieldField.mesh);
@@ -620,7 +542,6 @@ export class Mech {
     this.parts = new Map();
     this.glows = [];
     this.nozzles = [];
-    this.mat = MATS[S.wear];
     this.rnd = rng(style.length * 131 + schemeKey.length * 17 + 7);
     const hero = style === 'hero';
     const L = (this.L = hero
@@ -643,11 +564,15 @@ export class Mech {
     if (hero) this.buildHero(S); else this.buildGrunt(S, style);
     this.buildFlames();
     this.finish();
+    this.occ = bakeOcclusion(this.meshes);
+    this.mat = paintFor(MATS[S.wear], this.occ);
+    for (const mesh of this.meshes) mesh.material = this.mat;
   }
 
   // 從樣板複製：場景樹 clone（幾何、材質共用），再把欄位對應到新的物件
   adopt(T) {
     this.style = T.style; this.schemeKey = T.schemeKey; this.S = T.S; this.mat = T.mat; this.L = T.L;
+    this.occ = T.occ; this.kit = T.kit;
     this.parts = new Map();
     this.root = T.root.clone();
     const map = new Map();
@@ -693,7 +618,7 @@ export class Mech {
   setPilotFinish(name) {
     if (this.schemeKey !== 'ally') return;
     this.numberPanels?.(name === '白隼' ? '52' : '23');
-    const finish = name === '白隼' ? MATS.falcon : name === '斑鳩' ? MATS.ikaruga : MATS.dirty;
+    const finish = paintFor(name === '白隼' ? MATS.falcon : name === '斑鳩' ? MATS.ikaruga : MATS.dirty, this.occ);
     for (const mesh of this.meshes) {
       if (mesh.material === this.mat) mesh.material = finish;
       if (mesh.userData.origMat === this.mat) mesh.userData.origMat = finish;
@@ -805,8 +730,9 @@ export class Mech {
       }
       const side = bone === this.bones.handR ? 'R' : bone === this.bones.handL ? 'L' : null;
       if (side) buildGripTarget(g, list, side === 'R');
+      setRestPositions(g, bone.matrixWorld);
       g.computeBoundingSphere();
-      const mesh = new THREE.Mesh(g, this.mat);
+      const mesh = new THREE.Mesh(g);
       mesh.castShadow = true; mesh.receiveShadow = true;
       bone.add(mesh);
       if (side) this.handMeshes[side] = mesh;

@@ -1,6 +1,7 @@
 // 三部曲的原創蒼焰：沿用 Blender 造型，接到既有瞄準與登機骨架。
 import * as THREE from 'three';
 import { buildCangyanGrip } from './hand-motion.mjs';
+import { applySurface, bakeOcclusion, setRestPositions } from './mech-surface.mjs';
 import { loadDuelMechArt, instantiateDuelMechArt, createArmorGrain } from './duel/duel-mech-art.mjs?v=11';
 
 let art, loading, surface;
@@ -43,7 +44,7 @@ function seeThrough(material, see) {
 function flightMarkings() {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 512;
-  const c = canvas.getContext('2d'), orange = '#f17730', ivory = '#e0e6db', graphite = '#162934';
+  const c = canvas.getContext('2d'), orange = '#a52f24', ivory = '#1d2b4a', graphite = '#20262c';
   const band = (x, y, width, height, skew, color) => {
     c.fillStyle = color;
     c.beginPath(); c.moveTo(x, y); c.lineTo(x + width, y);
@@ -96,48 +97,61 @@ function bindMarkings(mesh, world) {
   geo.setAttribute('serviceUV', uv);
 }
 
-function campaignFinish(material) {
+// 出廠塗裝改成白／深藍／藍／紅：模型頂點色就是調色盤代號，換成塗裝類別；亮度比值保留原圖集烘好的明暗。
+const PALETTE = [
+  // [頂點色（線性）, 類別]　1 白、2 灰白、3 深藍、4 藍、5 紅
+  [[.035, .043, .055], 1], [[.063, .075, .086], 2], [[.024, .039, .051], 3], [[.035, .067, .086], 3], [[.055, .094, .118], 4],
+  [[.502, .098, .027], 5], [[.323, .058, .019], 5],
+];
+function markLivery(geometry, paint) {
+  const c = geometry.attributes.color, out = new Float32Array(geometry.attributes.position.count * 2);
+  if (c && paint) for (let i = 0; i < c.count; i++) {
+    const r = c.getX(i), g = c.getY(i), b = c.getZ(i);
+    for (const [p, cls] of PALETTE) if (Math.abs(r - p[0]) + Math.abs(g - p[1]) + Math.abs(b - p[2]) < .012) {
+      out[i * 2] = cls; out[i * 2 + 1] = .2126 * p[0] + .7152 * p[1] + .0722 * p[2]; break;
+    }
+  }
+  geometry.setAttribute('liv', new THREE.BufferAttribute(out, 2));
+}
+
+function campaignFinish(material, occ) {
   if (material.isMeshPhysicalMaterial) {
-    material.roughness = .16;
-    material.clearcoat = .94;
-    material.clearcoatRoughness = .075;
+    material.roughness = .12;
+    material.clearcoat = .6;
+    material.clearcoatRoughness = .12;
   }
   if (!material.metalnessMap) return;
-  const previous = material.onBeforeCompile, key = material.customProgramCacheKey();
-  material.onBeforeCompile = shader => {
-    previous(shader);
-    shader.uniforms.flightMap = { value: surface.insignia };
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 serviceUV; varying vec3 vService;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvService = serviceUV;');
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D flightMap; varying vec3 vService;')
-      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
-        // Finish atlas distinguishes exposed alloy from paint and dark joint seals.
-        float machined = smoothstep(.54,.84,metalnessFactor);
-        float enamel = (1.0-machined)*(1.0-smoothstep(.51,.73,roughnessFactor));
+  applySurface(material, occ, {
+    wear: .9, dirt: .85, key: '-campaign-v3',
+    uniforms: { flightMap: { value: surface.insignia } },
+    vertexHead: 'attribute vec3 serviceUV; attribute vec2 liv; varying vec3 vService; varying vec2 vLiv;',
+    vertex: 'vService = serviceUV; vLiv = liv;',
+    head: 'uniform sampler2D flightMap; varying vec3 vService; varying vec2 vLiv;',
+    paint: `
+      if (vLiv.x > 0.5) {
+        float cls = floor(vLiv.x + 0.5), ax = abs(mwP.x);
+        // 分區配色（靜止座標）：四肢白、胸口深藍、腰腹紅、腳掌紅、膝蓋深藍
+        if (cls > 2.5 && cls < 4.5 && (mwP.y < 9.4 || (ax > 2.6 && mwP.y < 13.2) || mwP.y > 14.4)) cls = cls < 3.5 ? 1.0 : 2.0;
+        if (cls < 2.5 && mwP.y > 4.4 && mwP.y < 5.5 && mwP.z > 0.7) cls = 3.0;
+        if (cls < 2.5 && mwP.y > 11.9 && mwP.y < 14.1 && ax < 1.9 && mwP.z > 0.7) cls = 3.0;
+        if (cls < 4.5 && mwP.y > 9.9 && mwP.y < 11.45 && ax < 0.95 && mwP.z > 0.3) cls = 5.0;
+        if (cls < 4.5 && mwP.y < 1.15) cls = 5.0;
+        vec3 tint = cls < 1.5 ? vec3(0.56, 0.565, 0.53) : cls < 2.5 ? vec3(0.3, 0.32, 0.33) : cls < 3.5 ? vec3(0.018, 0.033, 0.095)
+          : cls < 4.5 ? vec3(0.03, 0.085, 0.23) : vec3(0.27, 0.025, 0.018);
+        float k = clamp(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)) / max(vLiv.y, 0.01), 0.0, 3.0);
+        diffuseColor.rgb = tint * clamp(mix(1.0, k, 0.3), 0.7, 1.15);
+        metalnessFactor = 0.03; roughnessFactor = 0.4;
+      } else {
+        // 內骨架與金屬件：壓暗、提高對比，跟外裝甲分得開
+        diffuseColor.rgb *= mix(0.72, 1.0, smoothstep(0.55, 0.85, metalnessFactor));
+      }
+      {
         vec4 stencil = texture2D(flightMap, vService.xy);
-        float fineGrain = finishGrain.r-.5;
-        float paint = stencil.a * smoothstep(.75,.99,vService.z) * smoothstep(-.21,-.03,fineGrain);
-        diffuseColor.rgb = mix(diffuseColor.rgb, stencil.rgb, .94*paint);
-        metalnessFactor *= 1.0-.82*paint;
-        roughnessFactor = mix(roughnessFactor,.46,paint);
-        float abrasion = (1.0-smoothstep(-.24,-.105,fineGrain))*enamel;
-        diffuseColor.rgb *= 1.0 + fineGrain * mix(.21,.63,enamel);
-        diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.15,.17,.18),abrasion*.50);
-        diffuseColor.rgb *= mix(vec3(1.0),vec3(1.04,1.08,1.11),machined);
-        roughnessFactor = clamp(roughnessFactor + (finishGrain.g-.5)*.21*enamel + .12*abrasion - .061*machined,.15,1.0);`)
-      .replace('#include <aomap_fragment>', `#include <aomap_fragment>
-        vec3 view = normalize(vViewPosition);
-        vec3 sky = inverseTransformDirection(reflect(-view,normal),viewMatrix);
-        float rim = 1.0 - saturate(dot(view,normal));
-        float horizon = smoothstep(-.17,.22,sky.y) * (1.-smoothstep(.22,.86,sky.y));
-        vec3 sheen = mix(vec3(.14,.12,.10),vec3(.23,.34,.49),smoothstep(-.22,.42,sky.y));
-        float polish = (1.-roughnessFactor) * (.43 + .55*machined + .28*enamel);
-        reflectedLight.indirectSpecular += sheen * polish * (.075 + .32*horizon + .84*rim*rim);
-        reflectedLight.indirectSpecular *= 1.0 + .22*machined + .095*enamel;`);
-  };
-  material.customProgramCacheKey = () => key + '-campaign-finish-v2';
+        float mark = stencil.a * smoothstep(.75, .99, vService.z);
+        diffuseColor.rgb = mix(diffuseColor.rgb, stencil.rgb, .92 * mark);
+        metalnessFactor *= 1.0 - .8 * mark;
+      }`,
+  });
 }
 
 export function buildCampaignHero(m, see) {
@@ -150,10 +164,6 @@ export function buildCampaignHero(m, see) {
   source.updateMatrixWorld(true);
   const meshes = [];
   source.traverse(o => { if (o.isMesh) meshes.push({ mesh: o, joint: o.parent.name, world: o.matrixWorld.clone() }); });
-  for (const material of new Set(meshes.map(o => o.mesh.material))) {
-    campaignFinish(material);
-    seeThrough(material, see);
-  }
   const at = name => source.getObjectByName(name).getWorldPosition(V());
   const hipR = at('M07_Thigh_L'), kneeR = at('M07_Shin_L'), ankleR = at('M07_Foot_L');
   const thighLength = hipR.distanceTo(kneeR), shinLength = kneeR.distanceTo(ankleR);
@@ -232,4 +242,14 @@ export function buildCampaignHero(m, see) {
   m.stance = { w: Math.abs(ankleR.x / hipR.x), toe: .16, fwd: .15, bend: .04, knee: 0, chest: 0, armR: .07, armL: -.12 };
   m.wings = null; m.eye = null; m.unitMeshes = []; m.variants = new Map();
   m.root.updateMatrixWorld(true);
+  const solid = m.meshes.concat(m.glows);
+  for (const mesh of solid) {
+    setRestPositions(mesh.geometry, mesh.matrixWorld);
+    markLivery(mesh.geometry, mesh.name !== 'M07_Rifle_armor' && mesh.name.endsWith('_armor'));
+  }
+  m.occ = bakeOcclusion(m.meshes);
+  for (const material of new Set(solid.map(o => o.material))) {
+    campaignFinish(material, m.occ);
+    seeThrough(material, see);
+  }
 }
