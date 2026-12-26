@@ -86,7 +86,7 @@ function gunSurface(m) {
     sh.uniforms.gunPolymer = { value: m.metalness < 0.1 ? 1 : 0 };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 gunP, gunN;').replace('#include <begin_vertex>', '#include <begin_vertex>\ngunP = position; gunN = normal;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      uniform sampler2D gunWear; uniform float gunPolymer; varying vec3 gunP, gunN;
+      uniform sampler2D gunWear; uniform float gunPolymer; float gunBare = 0.0, gunRub = 0.0; varying vec3 gunP, gunN;
       vec3 gunTri(vec3 p, vec3 n) {
         vec3 w = pow(abs(n), vec3(4.0)); w /= max(w.x+w.y+w.z, 0.0001);
         return texture2D(gunWear,p.yz*12.0).rgb*w.x + texture2D(gunWear,p.xz*12.0+0.31).rgb*w.y + texture2D(gunWear,p.xy*12.0+0.67).rgb*w.z;
@@ -95,15 +95,27 @@ function gunSurface(m) {
       float grain = sin(gunP.z*5600.0)*sin((gunP.x+gunP.y)*5400.0);
       float grainAA = 1.0-smoothstep(0.0003,0.0015,length(fwidth(gunP)));
       float edge = 1.0-max(max(abs(gunN.x),abs(gunN.y)),abs(gunN.z));
-      diffuseColor.rgb *= 0.86 + 0.24 * wear.r + grain*grainAA*mix(0.025,0.06,gunPolymer);
-      diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*1.25+0.025, smoothstep(0.035,0.25,edge)*(0.3+0.4*wear.b)*(1.0-gunPolymer));`)
+      // 真槍的表面：磷化／陽極處理的霧黑，手常摸的地方磨亮，稜角掉漆露出裸金屬，縫裡積油泥。
+      vec3 fine = gunTri(gunP*vec3(1.0,1.0,0.16)*3.1+0.23, normalize(gunN));
+      vec3 broad = gunTri(gunP*0.31+0.7, normalize(gunN));
+      float hair = smoothstep(0.60,0.74,fine.r)*smoothstep(0.42,0.66,broad.g);
+      gunBare = smoothstep(0.05,0.24,edge)*smoothstep(0.40,0.66,wear.r*0.55+broad.r*0.5)*(1.0-gunPolymer);
+      gunBare = clamp(gunBare+hair*0.22*(1.0-gunPolymer),0.0,1.0);
+      gunRub = smoothstep(0.46,0.70,broad.g);
+      diffuseColor.rgb *= 0.74 + 0.42 * wear.r + (broad.r-0.5)*0.35 + grain*grainAA*mix(0.03,0.10,gunPolymer);
+      diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*0.62+vec3(0.010,0.008,0.005), smoothstep(0.5,0.72,wear.b)*0.55);
+      diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*1.35+0.012, smoothstep(0.03,0.25,edge)*0.35*gunPolymer);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42,0.41,0.40), gunBare*0.72);`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-      roughnessFactor = clamp(roughnessFactor + (wear.g - 0.5) * 0.18 + grain*grainAA*0.035, 0.23, 0.98);`)
+      roughnessFactor = clamp(roughnessFactor + (wear.g - 0.5) * 0.34 - gunRub*0.12 + grain*grainAA*0.05, 0.24, 0.98);
+      roughnessFactor = mix(roughnessFactor, 0.36, gunBare*0.8);`)
+      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+      metalnessFactor = mix(metalnessFactor, 1.0, gunBare*0.85);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition);
       vec3 rx = cross(dy, normal), ry = cross(normal, dx);
-      float det = dot(dx, rx);
-      normal = normalize(abs(det)*normal - sign(det)*(dFdx(wear.r)*rx+dFdy(wear.r)*ry)*0.00016);`);
+      float det = dot(dx, rx), relief = wear.r*0.7+fine.r*0.3;
+      normal = normalize(abs(det)*normal - sign(det)*(dFdx(relief)*rx+dFdy(relief)*ry)*0.00022);`);
   };
   return m;
 }
@@ -124,12 +136,12 @@ function mats(faction) {
   if (MATS[faction]) return MATS[faction];
   const gov = faction === 'gov';
   const M = {
-    // 真槍的配色：霧面石墨灰聚合物＋槍管鋼＋一點聯邦深藍
-    shell: new THREE.MeshPhysicalMaterial({ color: gov ? 0x525e65 : 0x3d4432, roughness: gov ? 0.43 : 0.68, metalness: 0.68, clearcoat: 0, clearcoatRoughness: 0.6 }),
-    dark: new THREE.MeshStandardMaterial({ color: gov ? 0x191b1e : 0x1b1c1a, roughness: 0.84, metalness: 0.04 }),
-    accent: new THREE.MeshStandardMaterial({ color: gov ? 0x2c3a43 : 0x2c3122, roughness: 0.64, metalness: 0.08 }),
-    metal: new THREE.MeshStandardMaterial({ color: gov ? 0x69767e : 0x55595c, roughness: 0.32, metalness: 0.92 }),
-    red: new THREE.MeshStandardMaterial({ color: gov ? 0x7e2328 : 0x86601c, roughness: 0.55, metalness: 0.05 }),
+    // 真槍的配色：磷化黑機匣＋霧黑槍管鋼＋狼棕色聚合物
+    shell: new THREE.MeshPhysicalMaterial({ color: gov ? 0x34373a : 0x33372b, roughness: 0.56, metalness: 0.22, clearcoat: 0 }),
+    dark: new THREE.MeshStandardMaterial({ color: gov ? 0x1b1c1d : 0x1c1d1a, roughness: 0.78, metalness: 0.0 }),
+    accent: new THREE.MeshStandardMaterial({ color: gov ? 0x6a5b45 : 0x3c3f2c, roughness: 0.74, metalness: 0.0 }),
+    metal: new THREE.MeshStandardMaterial({ color: gov ? 0x3b3d3f : 0x393b3b, roughness: 0.44, metalness: 0.7 }),
+    red: new THREE.MeshStandardMaterial({ color: gov ? 0x5c1f1e : 0x6d5120, roughness: 0.62, metalness: 0.05 }),
     glow: new THREE.MeshBasicMaterial({ color: gov ? new THREE.Color(0.18, 0.8, 1.0) : new THREE.Color(1.0, 0.18, 0.08) }),
     glass: new THREE.MeshPhysicalMaterial({ color: 0x06090d, roughness: 0.05, metalness: 0.3, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.4, emissive: new THREE.Color(0.006, 0.01, 0.012) }),
   };

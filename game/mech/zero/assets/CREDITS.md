@@ -85,3 +85,5 @@ python3 dev/retarget_motion.py --locomotion 100STYLE/Neutral assets/soldier.glb 
 - 牆面髒污、水痕、大範圍明暗：程式畫的 256² 雜訊圖（kit.js），不用下載。
 - 地上的燒焦、油漬，牆上的煙燻、水痕：程式畫的 512² 圖集（map.js）。
 - 遠方煙柱：同一張雜訊圖做的 shader（props.js）。
+
+2026-12-26 擬真材質：Poly Haven CC0（https://polyhaven.com）`painted_plaster_wall`、`concrete_wall_006`、`concrete_pavement`；`env/` 的柏油、草地、碎石、岩石與磨損貼圖改用較高解析度重新編碼。

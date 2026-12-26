@@ -8,10 +8,11 @@ export const clamp = THREE.MathUtils.clamp;
 // ---------------------------------------------------------------- 材質
 // tile＝一張貼圖代表幾公尺
 const SURF = {
-  concrete: { tex: 'painted_concrete', col: 'concrete_grey', tile: 3.2, color: 0xb4b0a8 },   // 原本的綠漆混凝土像迷彩：換成同一張的灰階版（col）
+  concrete: { tex: 'concrete_wall_006', alt: 'painted_concrete', tile: 3.6, color: [1.12, 1.27, 1.48] },   // 清水模掃描；乘色把偏褐的底片拉回水泥灰
   wall: { tex: 'concrete_wall_008', tile: 3.0, color: 0xc4beb2 },
-  brick: { tex: 'red_brick_03', tile: 2.4, color: 0xc9b5a5 },
-  plaster: { tex: 'damaged_plaster', tile: 2.6, color: 0xd2cbc0 },
+  brick: { tex: 'red_brick_03', tile: 2.4, color: 0xc9b5a5, ceil: 'concrete_wall_006' },
+  // 牆面以完整的油漆灰泥為主，只有成片剝落處露出紅磚；天花板是樓板底面的清水模
+  plaster: { tex: 'damaged_plaster', tile: 2.6, color: 0xd2cbc0, clean: 'painted_plaster_wall', ceil: 'concrete_wall_006' },
   floor: { tex: 'concrete_floor_02', tile: 4.0, color: 0xa39d95 },
   tile: { tex: 'floor_tiles_02', tile: 1.8, color: 0xb8b2a6 },
   metal: { tex: 'metal_plate', tile: 2.0, color: 0x9ca1a6, metal: true },
@@ -29,16 +30,19 @@ export async function loadSurfaces(renderer, onStep = () => {}) {
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;
     onStep(); return t;
   });
-  const out = {};
+  const out = {}, shared = {};
+  const S = (n, srgb) => (shared[n] ||= T(n, srgb));
   await Promise.all(Object.entries(SURF).map(async ([k, s]) => {
-    // s.col 的新貼圖萬一抓不到（CDN 還是舊版本），退回原本那張，遊戲照樣能進
-    const col = s.col ? T(s.col + '_col.webp', true).catch(() => T(s.tex + '_col.webp', true)) : T(s.tex + '_col.webp', true);
-    const [map, normalMap, arm] = await Promise.all([col, T(s.tex + '_nor.webp'), T(s.tex + '_arm.webp')]);
-    const m = new THREE.MeshStandardMaterial({ map, normalMap, roughnessMap: arm, aoMap: arm, metalnessMap: s.metal ? arm : null, metalness: s.metal ? 1 : 0, roughness: 1, color: s.color, vertexColors: true });
+    // 新貼圖萬一抓不到，退回舊的一套，遊戲照樣能進
+    const set = (n) => Promise.all([S(n + '_col.webp', true), S(n + '_nor.webp'), S(n + '_arm.webp')]);
+    const extra = (n) => n ? Promise.all([S(n + '_col.webp', true), S(n + '_nor.webp')]).catch(() => null) : null;
+    const [[map, normalMap, arm], clean, ceil] = await Promise.all([s.alt ? set(s.tex).catch(() => set(s.alt)) : set(s.tex), extra(s.clean), extra(s.ceil)]);
+    const m = new THREE.MeshStandardMaterial({ map, normalMap, roughnessMap: arm, aoMap: arm, metalnessMap: s.metal ? arm : null, metalness: s.metal ? 1 : 0, roughness: 1, color: Array.isArray(s.color) ? new THREE.Color(...s.color) : s.color, vertexColors: true });
     m.aoMapIntensity = .72;
     m.normalScale.setScalar(k === 'floor' || k === 'tile' ? .42 : s.metal ? .7 : .65);
     // aoMap 預設吃第二組 UV：這裡直接用第一組（每個頂點都用同一套世界 UV）
-    m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <aomap_fragment>', AO_CHUNK); grimeShader(sh, m); };
+    m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <aomap_fragment>', AO_CHUNK); grimeShader(sh, m); layerShader(sh, clean, ceil); };
+    m.customProgramCacheKey = function () { return this.onBeforeCompile.toString() + (clean ? 'c' : '') + (ceil ? 'u' : ''); };
     m.userData.tile = s.tile; m.userData.grime = s.metal ? 0.6 : 1;
     out[k] = m;
   }));
@@ -57,6 +61,46 @@ const AO_CHUNK = `
   #endif
 #endif`;
 
+// 同一面牆的分層：完整灰泥／剝落處／樓板底面，另用自己的低頻明暗打散重複感。貼圖都是掃描材質，沒有多 draw call。
+function layerShader(sh, clean, ceil) {
+  if (clean) { sh.uniforms.cleanMap = { value: clean[0] }; sh.uniforms.cleanNor = { value: clean[1] }; }
+  if (ceil) { sh.uniforms.ceilMap = { value: ceil[0] }; sh.uniforms.ceilNor = { value: ceil[1] }; }
+  const decl = (clean ? 'uniform sampler2D cleanMap, cleanNor;' : '') + (ceil ? 'uniform sampler2D ceilMap, ceilNor;' : '') + ' float surfClean = 0.0, surfCeil = 0.0;';
+  // 保留 #include 標記：路面、磁磚等材質還會在後面接著改同一段
+  sh.fragmentShader = sh.fragmentShader
+    .replace('#include <common>', '#include <common>\n' + decl)
+    .replace('#include <map_fragment>', `#include <map_fragment>
+    #ifdef USE_MAP
+    {
+      vec3 texel = texture2D( map, vMapUv ).rgb;
+      vec3 broad = texture2D( map, vMapUv * 0.173 + 0.41 ).rgb, mean = textureLod( map, vMapUv, 9.0 ).rgb;
+      float swing = clamp( dot( broad, vec3( 0.333 ) ) / max( dot( mean, vec3( 0.333 ) ), 0.02 ), 0.72, 1.3 );
+      texel *= mix( 1.0, swing, 0.38 );
+      ${clean ? `
+        float al = abs( vGN.x ) > abs( vGN.z ) ? vGW.z : vGW.x;
+        vec2 q = vec2( al, vGW.y ) + vGW.xz * 0.13;
+        float worn = texture2D( grimeMap, q * 0.021 + 0.17 ).r * 0.72 + texture2D( grimeMap, q * 0.083 ).b * 0.28;
+        surfClean = 1.0 - smoothstep( 0.60, 0.635, worn );
+        vec3 paint = texture2D( cleanMap, vMapUv * 0.9 + 0.13 ).rgb * vec3( 0.83, 0.82, 0.78 );
+        paint *= mix( 0.72, 1.0, 1.0 - smoothstep( 0.555, 0.60, worn ) );   // 剝落邊緣的底灰
+        texel = mix( texel, paint, surfClean );` : ''}
+      ${ceil ? `
+        surfCeil = smoothstep( 0.5, 0.75, -normalize( vGN ).y );
+        texel = mix( texel, texture2D( ceilMap, vGW.xz / 3.6 ).rgb * vec3( 1.35, 1.52, 1.72 ), surfCeil );
+        surfClean *= 1.0 - surfCeil;` : ''}
+      diffuseColor.rgb = diffuse * texel;
+    }
+    #endif`);
+  if (clean || ceil) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+    #ifdef USE_NORMALMAP_TANGENTSPACE
+    {
+      vec3 layerN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;
+      ${clean ? 'layerN = mix( layerN, texture2D( cleanNor, vNormalMapUv * 0.9 + 0.13 ).xyz * 2.0 - 1.0, surfClean );' : ''}
+      ${ceil ? 'layerN = mix( layerN, texture2D( ceilNor, vGW.xz / 3.6 ).xyz * 2.0 - 1.0, surfCeil );' : ''}
+      layerN.xy *= normalScale; normal = normalize( tbn * layerN );
+    }
+    #endif`);
+}
 // ---------------------------------------------------------------- 風化：大範圍明暗（打破貼圖重複）、牆上往下流的水痕、成片的污漬
 //   一張程式畫的 256² 雜訊圖（不用下載）；依世界座標取樣，所以合併網格、實例化模型都接得起來
 let GRIME = null;
