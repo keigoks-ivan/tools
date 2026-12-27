@@ -67,14 +67,11 @@ export const ENCOUNTERS = [
       stealth:{quietIf:'rescuedHousehold',reinforce:[{type:'trooper',x:-84,z:-46,yaw:Math.PI}],lines:[[EN,'工場裡還有人！巡邏隊到市集集合。']]},
     }),
   phase('C', 1, '穿過停電的市場', [-63,-53.6], [
-      { type: 'trooper', x: -84, z: -45, yaw: Math.PI },
-      { type: 'trooper', x: -72, z: -50, yaw: Math.PI, patrol: [[-72, -50], [-78, -54], [-70, -40]] },
+      { type: 'trooper', x: -72, z: -45, yaw: Math.PI, patrol: [[-72, -45], [-78, -47.6], [-70, -40]] },
       { type: 'trooper', x: -67, z: -44, yaw: -Math.PI / 2 * 1 + Math.PI, post: true },
       { type: 'officer', x: -74, z: -36, yaw: Math.PI },
       { type: 'trooper', x: -88, z: -36, yaw: Math.PI * 0.8 },
       { type: 'drone', x: -76, z: -40, y: 6 },
-      { type: 'trooper', x: -87, z: -46, yaw: Math.PI },
-      { type: 'trooper', x: -70, z: -35, yaw: Math.PI, patrol: [[-70, -35], [-76, -35]] },
     ],
     op('找到獵犬的傳令所', [
       go('沿攤棚往東，進入傳令所', [-63,-54], [[-77,-58.5],[-69,-51],[-63,-50]], {r:1.15}),
@@ -115,9 +112,6 @@ export const ENCOUNTERS = [
       { type: 'trooper', x: -25.6, z: -55.3, yaw: Math.PI / 2 + 0.3, patrol:[[-25.6,-55.3],[-27.3,-55.3]] },
       { type: 'trooper', x: -21.9, z: -55.1, yaw: -Math.PI / 2 - 0.3 },
       { type: 'officer', x: -15.5, z: -58.4, yaw: Math.PI },
-      { type: 'trooper', x: -13.5, z: -50, yaw: -Math.PI / 2, patrol: [[-13.5, -50], [-21.5, -50]] },
-      { type: 'trooper', x: -26, z: -50, yaw: Math.PI / 2 },
-      { type: 'trooper', x: -18, z: -58.5, yaw: Math.PI },
       { type: 'trooper', x: -33, z: -22, yaw: 0, patrol:[[-33,-22],[-33,-12],[-33,-19]] },
       { type: 'trooper', x: -17, z: -13, yaw: Math.PI, patrol:[[-17,-13],[-17,-20],[-24,-19]] },
     ],
@@ -134,8 +128,6 @@ export const ENCOUNTERS = [
       { type: 'trooper', x: 12, z: -38, yaw: -Math.PI / 2 },
       { type: 'sniper', x: 33.5, z: -42.5, y: 2.62, yaw: -Math.PI / 2, post: true },
       { type: 'drone', x: -5, z: -41, y: 7 },
-      { type: 'trooper', x: -7, z: -44.4, yaw: Math.PI / 2 },
-      { type: 'trooper', x: -27.5, z: -36, yaw: Math.PI / 2, patrol: [[-27.5,-36],[-23.5,-36]] },
     ],
     op(G=>G.journeyState.transit?'兩道感應門核准通行':'側道已開通', G => {
       switch(G.journeyState.breach) {
@@ -175,8 +167,6 @@ export const ENCOUNTERS = [
       { type: 'trooper', x: 16, z: -37.1, yaw: -Math.PI / 2 },
       { type: 'trooper', x: 27, z: -44, yaw: -Math.PI / 2, patrol: [[27, -44], [20, -45], [30, -40]] },
       { type: 'drone', x: 18, z: -40, y: 7 },
-      { type: 'trooper', x: 24, z: -45.5, yaw: -Math.PI / 2 },
-      { type: 'trooper', x: 26, z: -33.9, y: 5.2, yaw: Math.PI, post: true },
       {type:'trooper',x:81,z:-46.2,yaw:-Math.PI/2,patrol:[[81,-46.2],[71,-46.2],[71,-42.3],[81,-42.3]]},
       {type:'officer',x:102,z:-51.8,yaw:-Math.PI/2,patrol:[[102,-51.8],[99,-51.8],[99,-45.9],[104,-45.9]]},
     ],
@@ -223,15 +213,12 @@ export const ENCOUNTERS = [
 
   // 03  前往實際北野街區查訪接應站，醫院從挑高大廳沿西側樓梯上至二樓。
   phase('H1', 3, '追查隼的轉院紀錄', [-10.8,-11], [
-      { type: 'trooper', x: -19, z: -5.5, yaw: Math.PI / 2 },
-      { type: 'trooper', x: -25, z: -2, yaw: Math.PI / 2 },
+      { type: 'trooper', x: -36, z: -6, yaw: Math.PI / 2 },
       { type: 'trooper', x: -23, z: 5.3, y: 3.6, yaw: Math.PI, post: true },
       { type: 'trooper', x: -31.9, z: 3, yaw: Math.PI / 2, patrol: [[-31.9, 3], [-26, -3], [-35, -2]] },
       { type: 'officer', x: -40, z: -1, yaw: Math.PI / 2 },
       { type: 'trooper', x: -46, z: 3, yaw: Math.PI / 2 },
       { type: 'drone', x: -28, z: -2, y: 7 },
-      { type: 'trooper', x: -28, z: -4, yaw: Math.PI / 2 },
-      { type: 'trooper', x: -42, z: 1, yaw: Math.PI / 2, patrol: [[-42, 1], [-38, 1]] },
     ],
     op('北野聯絡完成・趕往市立醫院', G=>{
       const K=G.map.kitano,walk=uphill(G.map),route=K.routes.kazamidori.map(toGuide);
@@ -258,18 +245,14 @@ export const ENCOUNTERS = [
   phase('H3', 3, '避開急診門口的油桶', [-52,3.6], [
       { type: 'trooper', x: -55.1, z: 4.9, yaw: Math.PI, post: true },
       { type: 'trooper', x: -50.3, z: 4.6, yaw: Math.PI, post: true },
-      { type: 'trooper', x: -52.4, z: 2.6, yaw: Math.PI, post: true },
       { type: 'officer', x: -52, z: 5.2, y: 4.2, yaw: Math.PI, post: true },
       { type: 'drone', x: -47, z: 0, y: 7 },
-      { type: 'trooper', x: -47, z: -2.5, yaw: Math.PI / 2 },
     ],
     op('找到急診入口',[go('從雨棚西邊穿過',[-52,4.3],[[-34,-3.4],[-39.2,-3.45],[-41,.36],[-46,.4],[-54.3,-.5],[-54.3,3.8]])])),
   phase('H2', 3, '上二樓找轉院紀錄', [-55,16.8,4.3], [
       { type: 'trooper', x: -50.5, z: 16.4, yaw: Math.PI, post: true },
       { type: 'trooper', x: -56, z: 10, yaw: Math.PI },
       { type: 'officer', x: -47.5, z: 13.4, yaw: Math.PI },
-      { type: 'trooper', x: -57.5, z: 15, yaw: Math.PI * 0.8 },
-      { type: 'trooper', x: -54, z: 12, yaw: Math.PI },
     ],
     op('抵達二樓病歷室',G=>[
       ...(G.journeyState.archiveLine?[]:[
@@ -281,9 +264,6 @@ export const ENCOUNTERS = [
     {lines:[[OP,'轉送名單在急診樓上。你從西梯上去，能看到北棟。']]}),
   phase('I0', 3, '找出沒有轉院的人', [-45.7,9.5,4.3], [
       { type: 'trooper', x: -41, z: 12.8, yaw: 0 },
-      { type: 'trooper', x: -38.4, z: 8.8, yaw: Math.PI / 2 },
-      { type: 'trooper', x: -39.8, z: 16.2, yaw: 0.3 },
-      { type: 'trooper', x: -40.5, z: 10.8, yaw: Math.PI / 2 },
     ],
     op('北棟・東側病床',[
       use('重播交班紀錄',[-45.7,9.5,4.3],'record',[[-51,16.6,4.3],[-46.6,16.6,4.3]],{say:[ME,'病人穿著駕駛服。沒有簽收，床位也沒取消。']}),
@@ -293,8 +273,6 @@ export const ENCOUNTERS = [
       { type: 'trooper', x: -52, z: 30, yaw: Math.PI },
       { type: 'officer', x: -40, z: 24, yaw: Math.PI },
       { type: 'trooper', x: -57.5, z: 24, yaw: Math.PI / 2 },
-      { type: 'trooper', x: -38.5, z: 29.5, yaw: -Math.PI / 2, post: true },
-      { type: 'trooper', x: -48, z: 26, yaw: Math.PI },
       {perimeter:true,type:'trooper',x:-8,z:22,yaw:Math.PI},
       {perimeter:true,type:'officer',x:-10,z:45,yaw:Math.PI},
       {perimeter:true,type:'trooper',x:-27,z:47,yaw:Math.PI},
@@ -336,9 +314,6 @@ export const ENCOUNTERS = [
       { type: 'trooper', x: 4, z: 48.5, y: 6, yaw: -Math.PI / 2 },
       { type: 'sniper', x: -24, z: 62.7, y: 16, yaw: Math.PI, post: true },
       { type: 'drone', x: -16, z: 45, y: 12 },
-      { type: 'drone', x: -4, z: 43, y: 11 },
-      { type: 'trooper', x: -12, z: 43.3, y: 6, yaw: -Math.PI / 2 },
-      { type: 'trooper', x: 0, z: 48, y: 6, yaw: -Math.PI / 2 },
     ],
     op('找到橋上的救援班',[
       go('由逃生梯上橋',[-30.75,41,6],[[-30.75,30]],{event:'convoy',checkpoint:true,
@@ -360,13 +335,10 @@ export const ENCOUNTERS = [
       after:'J3',lines:[[EN,'獵犬機已進入高架路。']],
     }),
   phase('J2', 4, '從匝道下到倉庫', [2,25], [
-      { type: 'trooper', x: 1, z: 15.7, yaw: 0, alert: true },
       { type: 'trooper', x: 4.5, z: 20.5, yaw: 0, alert: true },
       { type: 'officer', x: -1.4, z: 16.6, yaw: 0, alert: true },
       { type: 'trooper', x: 10, z: 16.5, yaw: -Math.PI / 2, alert: true },
       { type: 'heavy', x: 12, z: 17.5, yaw: -Math.PI / 2, alert: true },
-      { type: 'trooper', x: 5.5, z: 17.5, yaw: 0 },
-      { type: 'trooper', x: 5, z: 21, yaw: 0 },
     ],
     op('離開高架道路',[
       go('離開匝道，進入橋下卸貨棚',[1.5,24],[[1.5,26]],{r:1.15,event:'canopy',
@@ -392,16 +364,12 @@ export const ENCOUNTERS = [
     ]),
     {stealth:{quietIf:'relayOff',reinforce:[{type:'drone',x:43,z:-17,y:7}],lines:[[EN,'貨場有動靜！']]} }),
   phase('E', 4, '趕在獵犬機之前打開基地大門', [28,18.5], [
-      { type: 'trooper', x: 24, z: -10, yaw: Math.PI },
-      { type: 'trooper', x: 36, z: -12, yaw: Math.PI, patrol: [[36, -12], [36, 0], [44, -8]] },
-      { type: 'heavy', x: 30, z: 4, yaw: Math.PI },
-      { type: 'trooper', x: 18, z: 12, yaw: Math.PI },
+      { type: 'trooper', x: 23, z: -20, yaw: Math.PI, patrol: [[23, -20], [31, -20]] },
+      { type: 'heavy', x: 24.6, z: 13.4, yaw: Math.PI },
       { type: 'trooper', x: 42, z: 10, yaw: Math.PI },
       { type: 'officer', x: 27.5, z: 16, yaw: Math.PI },
       { type: 'drone', x: 30, z: -4, y: 7 },
-      { type: 'drone', x: 20, z: 6, y: 6 },
-      { type: 'trooper', x: 34, z: -2, yaw: Math.PI },
-      { type: 'trooper', x: 20, z: -9, yaw: Math.PI, patrol: [[20, -9], [20, -12]] },
+      { type: 'trooper', x: 33, z: -23, yaw: Math.PI },
     ],
     op('第七機庫的引道已開', G=>G.journeyState.convoyRoute==='manual'
       ? [go('救護隊從裡面接應，穿越大門',[28,19.7],[[35.2,9.8],[32.1,10.5],[32.1,14.5],[34.65,14.58],[34.65,19]],{event:'gate'})]
@@ -413,11 +381,8 @@ export const ENCOUNTERS = [
       { type: 'trooper', x: 23, z: 33, yaw: Math.PI },
       { type: 'trooper', x: 40, z: 33.5, yaw: Math.PI },
       { type: 'officer', x: 39, z: 44, yaw: -Math.PI / 2 * -1 },
-      { type: 'trooper', x: 25, z: 40, yaw: Math.PI / 2 },
       { type: 'heavy', x: 32, z: 49, yaw: Math.PI },
       { type: 'trooper', x: 24, z: 48, yaw: Math.PI / 2 },
-      { type: 'trooper', x: 30, z: 34, yaw: Math.PI },
-      { type: 'trooper', x: 43, z: 48, yaw: Math.PI },
     ],
     op('維修區隔門已開',[
       go('從入口大廳進入中央走廊，或先接應維修員',[32,39],[[28,28.5],[28,33],[32,34]],{checkpoint:true,r:1.2,
@@ -431,7 +396,6 @@ export const ENCOUNTERS = [
       { type: 'trooper', x: 32, z: 55.5, yaw: Math.PI, patrol: [[32, 50.5], [32, 37.5]] },
       { type: 'officer', x: 31.2, z: 57.2, yaw: Math.PI, patrol: [[32, 44], [36, 43], [40.5, 41.5], [40.5, 49.5], [40.5, 41.5], [36, 43], [32, 44], [32, 50.5]] },
       { type: 'trooper', x: 32.8, z: 56.8, yaw: Math.PI, patrol: [[32, 47], [28.2, 47], [28.2, 45], [22.5, 45], [28.2, 45], [28.2, 47], [32, 47], [32, 40], [26.5, 40], [32, 40], [32, 50.5]] },
-      { type: 'trooper', x: 32, z: 53.5, yaw: Math.PI, patrol: [[32, 53.5], [32, 48.5]] },
     ],
     op('維修箱已開啟',[]),{
       route:[[32,43],[35,43],[36.9,43.2]],pickups:[{id:'fuse',text:'按 E　取出保險絲',lines:[[ME,'這種型號……是我去年換的。']]}],itemName:'備用零件',
@@ -445,9 +409,6 @@ export const ENCOUNTERS = [
       { type: 'trooper', x: 22, z: 86, yaw: Math.PI },
       { type: 'sniper', x: 11.5, z: 96, y: 7, yaw: Math.PI * 0.75, post: true },
       { type: 'drone', x: 30, z: 80, y: 9 },
-      { type: 'drone', x: 50, z: 80, y: 10 },
-      { type: 'trooper', x: 32, z: 66, yaw: Math.PI },
-      { type: 'trooper', x: 50, z: 82, yaw: Math.PI, patrol: [[50, 82], [54, 82]] },
     ],
     op('拖吊機停止', [
       go('穿過氣密門，找到蒼焰',[32,56],[[35,43],[32,43],[32,50]],{r:2.8,event:'reveal',checkpoint:true}),

@@ -193,7 +193,7 @@ export class Trooper {
     }
     // ---- 察覺：看得到就累積（越近越快；蹲著、在暗處慢一點）
     if (this.state !== 'combat') {
-      if (this.sees) this.aware += dt * (2.3 / Math.max(1, dist / 7)) * (P.crouchK > 0.5 ? 0.55 : 1) * (P.sprint ? 1.5 : 1);
+      if (this.sees) this.aware += dt * (1.3 / Math.max(1, dist / 7)) * (P.crouchK > 0.5 ? 0.55 : 1) * (P.sprint ? 1.5 : 1);
       else this.aware = Math.max(0, this.aware - dt * 0.06);
       if (this.aware >= 1) this.alert(P.pos, 1);
     }

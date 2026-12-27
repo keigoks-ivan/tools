@@ -251,8 +251,14 @@ const G = {
   reconSees(a, b) { const d = b.clone().sub(a), L = d.length(); return L < .05 || !shotRay(a, d.divideScalar(L), L - .05); },
   playerEye: new THREE.Vector3(), aimDir: new THREE.Vector3(0, 0, 1), ads: 0, diff: { acc: 1, dmg: 1 }, bolts: [], grenades: [], nadeN: 3, loot: [],
   chapterTag: '', objText: '', objSub: '', lastHit: -99, lastShot: -99, scopeRange: 0, stats: { shots: 0, hits: 0, kills: 0, heads: 0, taken: 0, time: 0 },
-  // 同時最多四名開火；其餘包抄、換位或等待射界。
-  canShoot(e) { let n = 0; for (const o of G.enemies) if (o !== e && !o.dead && o.burst > 0 && (o.sees || o.scoutSeen) && (!o.s || o.s.mode === 'aim')) n++; return n < 4; },
+  // 剛接觸的前三秒只有一人開火，讓玩家有時間找掩體；之後同時最多三名，其餘包抄、換位或等待射界。
+  fight: { at: -99, asked: -99 },
+  canShoot(e) {
+    const f = G.fight; if (G.t < f.asked || G.t - f.asked > 7) f.at = G.t;
+    f.asked = G.t; let n = 0;
+    for (const o of G.enemies) if (o !== e && !o.dead && o.burst > 0 && (o.sees || o.scoutSeen) && (!o.s || o.s.mode === 'aim')) n++;
+    return n < (G.t - f.at < 3 ? 1 : 3);
+  },
   // 敵人丟手榴彈：拋物線丟到目標附近（落點有一點誤差），撞牆撞地會彈，2.6 秒後爆炸
   throwGrenade(from, to, owner) {
     to.x += (Math.random() - 0.5) * 2.4; to.z += (Math.random() - 0.5) * 2.4; to.y = solid.floorAt(to.x, to.z, to.y + 1) + 0.1;
