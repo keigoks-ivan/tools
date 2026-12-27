@@ -29,6 +29,7 @@ import { buildHillside } from './hillside-art.mjs';
 import { buildLandingSite } from './landing-art.mjs?v=9';
 import { SHORE_GLSL } from './landing-layout.mjs?v=6';
 import { AVENUE, avenuePlan, avenueHeight, buildDepotBlock, dressAvenue } from './avenue.mjs';
+import { SkyRoom, fogSun, shareFogSun } from './skies.mjs?v=1';
 import { SKYLINE, skylinePlan, skylineHeight, dressSkyline } from './skyline.mjs';
 import { BAYSIDE, AIRSIDE_GROUND, baysidePlan, baysideHeight, dressBayside } from './bayside.mjs';
 import { NAVAL, navalPlan, dressNaval } from './naval-base.mjs';
@@ -66,6 +67,7 @@ function rng(seed) {
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // ---------------------------------------------------------------- 資源載入
+const loadSky = (name) => new THREE.TextureLoader().loadAsync(ASSET + `sky-${name}.webp`).then((t) => { t.wrapS = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; });
 export async function loadAssets(renderer, onProgress = () => {}, compact = true, kobe = true) {
   const tl = new THREE.TextureLoader();
   let done = 0; const total = 13 + FACADES.length * 3 + 4;
@@ -77,7 +79,7 @@ export async function loadAssets(renderer, onProgress = () => {}, compact = true
     return step(t);
   });
   const hdrP = new RGBELoader().setDataType(THREE.FloatType).loadAsync(ASSET + 'env.hdr').then(step);
-  const skyP = tl.loadAsync(ASSET + 'sky-dusk.webp').then((t) => { t.wrapS = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return step(t); });
+  const skyP = loadSky('dusk').then(step);
   const [hdr, sky, grassD, grassN, grassA, asphD, asphN, asphA, rubD, rubN, rockD, rockN, rockA, relief] = await Promise.all([
     hdrP, skyP,
     T('grass_diff.jpg', true), T('grass_nor.jpg'), T('grass_arm.jpg'),
@@ -147,6 +149,7 @@ function horizonColors(skyTex, sunDir, gain) {
 const standardLighting = THREE.ShaderChunk.lights_fragment_end;
 function installHeightFog(sunDir, sunFog) {
   const S = THREE.ShaderChunk;
+  fogSun.value.copy(sunFog); shareFogSun();
   const v3 = (v) => `vec3(${v.x.toFixed(5)},${v.y.toFixed(5)},${v.z.toFixed(5)})`;
   const c3 = (c) => `vec3(${c.r.toFixed(5)},${c.g.toFixed(5)},${c.b.toFixed(5)})`;
   S.fog_pars_vertex = '#ifdef USE_FOG\n varying float vFogDepth;\n varying vec3 vFogWorld;\n#endif';
@@ -160,6 +163,7 @@ function installHeightFog(sunDir, sunFog) {
   #endif`;
   S.fog_pars_fragment = `#ifdef USE_FOG
     uniform vec3 fogColor;
+    uniform vec3 fogSun;
     varying float vFogDepth;
     varying vec3 vFogWorld;
     #ifdef FOG_EXP2
@@ -173,7 +177,7 @@ function installHeightFog(sunDir, sunFog) {
     #else
       #define FOG_SUN_DIR ${v3(sunDir)}
     #endif
-    #define FOG_SUN_COL ${c3(sunFog)}
+    #define FOG_SUN_COL fogSun
     vec3 heightFog( vec3 col, vec3 wp, vec3 sun ) {
       vec3 ray = wp - cameraPosition;
       float dist = length( ray );
@@ -193,7 +197,7 @@ function installHeightFog(sunDir, sunFog) {
       float scatter = pow(sunDot, 8.);
       vec3 ambient = fogColor * mix(vec3(.72,.86,1.04), vec3(.66,.74,.86), farAir);
       vec3 fc = mix(ambient, FOG_SUN_COL * vec3(1.18,1.04,.88), scatter);
-      fc += vec3(.45,.31,.16) * scatter*scatter*scatter;
+      fc += FOG_SUN_COL * ${c3(new THREE.Color(.45 / sunFog.r, .31 / sunFog.g, .16 / sunFog.b))} * scatter*scatter*scatter;
       float depth = max(0., od * mix(.65,1.35,farAir) + max(0.,dist-180.)*.000055);
       #ifdef FOG_EXP2
         float cap = 1.1 + fogDensity * 220.;   // 再遠也留一點輪廓，不會整片糊成一個顏色；雨霧濃的章節遮得多
@@ -237,13 +241,13 @@ function makeSkyDome(sky, sunDir, fog, sunFog, gain, sourceSun = sunDir) {
   const mat = new THREE.ShaderMaterial({
     uniforms: {
       map: { value: sky }, gain: { value: gain }, sunDir: { value: sunDir.clone() },
-      fogCol: { value: fog.clone() }, sunFog: { value: sunFog.clone() }, environmentCapture: { value: 0 },
+      fogCol: { value: fog.clone() }, sunFog: { value: sunFog.clone() }, environmentCapture: { value: 0 }, disc: { value: new THREE.Color(1, .80, .54) },
       skyRotation: { value: new THREE.Matrix3().setFromMatrix4(skyAlignment(sunDir,sourceSun)) },
       skyLevel: { value: new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationY(skyBearing(sunDir,sourceSun))) },
     },
     vertexShader: `varying vec3 vDir;
       void main(){ vDir = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position = p.xyww; }`,
-    fragmentShader: `uniform sampler2D map; uniform float gain, environmentCapture; uniform vec3 sunDir, fogCol, sunFog; uniform mat3 skyRotation,skyLevel; varying vec3 vDir;
+    fragmentShader: `uniform sampler2D map; uniform float gain, environmentCapture; uniform vec3 sunDir, fogCol, sunFog, disc; uniform mat3 skyRotation,skyLevel; varying vec3 vDir;
       #define PI 3.14159265
       void main(){
         vec3 d = normalize(vDir);
@@ -258,7 +262,7 @@ function makeSkyDome(sky, sunDir, fog, sunFog, gain, sourceSun = sunDir) {
         float sd = max(dot(d, sunDir), 0.0);
         // 日輪：烘好的光暈在圖裡；圓盤只在雲縫露出來，厚雲擋住時看不到
         float open = smoothstep(.55,1.5,dot(c,vec3(.2126,.7152,.0722))/max(gain,.2));
-        c += vec3(1.,.80,.54) * gain * (pow(sd, 9000.) * 14. + pow(sd, 900.) * .9) * open;
+        c += disc * gain * (pow(sd, 9000.) * 14. + pow(sd, 900.) * .9) * open;
         float s = pow(sd, 7.0);
         vec3 fc = mix(fogCol, sunFog, s);
         c = mix(c, fc, (1.0 - smoothstep(-.012,.052,d.y)) * .90);
@@ -1339,6 +1343,7 @@ export class World {
 
     this.skyDome=makeSkyDome(A.sky, this.lightDir, fog, sunFog, this.skyGain, this.sunDir);
     scene.add(this.skyDome);this.cityLightDir=this.lightDir.clone();
+    this.skies = new SkyRoom(this, { base: { name: 'dusk', tex: A.sky, fog: fog.clone(), sunFog: sunFog.clone() }, load: loadSky, horizon: (tex) => horizonColors(tex, this.sunDir, this.skyGain) });
     this.refreshEnvironment();
     scene.environmentIntensity = 0.7;
 
@@ -1523,6 +1528,8 @@ export class World {
       const az=Math.atan2(this.sunDir.z,this.sunDir.x),el=Math.max(Math.asin(this.sunDir.y),THREE.MathUtils.degToRad(32));
       this.lightDir.set(Math.cos(az)*Math.cos(el),Math.sin(el),Math.sin(az)*Math.cos(el));
     } else this.lightDir.copy(this.cityLightDir);
+    const weather = this.skies.pick(profile);
+    this.skies.aim(weather, this.lightDir);
     this.districtLight?.aim(this);
     this.skyDome.material.uniforms.sunDir.value.copy(this.lightDir);
     const bearing=skyBearing(this.lightDir,this.sunDir);
@@ -1537,6 +1544,7 @@ export class World {
     this.sun.intensity=profile==='landing'?3.15:F.mode?3.5:3.1;
     this.sun.color.setRGB(1,profile==='landing'?.94:F.mode?.91:.95,profile==='landing'?.87:F.mode?.79:.86);
     this.hemi.intensity=profile==='kl'?.86:profile==='hillside'?.74:profile==='landing'?.61:F.mode?.32:.46;
+    this.skies.enter(weather);
     this.districtLight?.illuminate(this);
     const sc=this.sun.shadow.camera,extent=F.mode?190:180;
     sc.near=600;sc.far=1800;

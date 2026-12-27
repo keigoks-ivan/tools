@@ -195,7 +195,7 @@ JSON 參數的單引號在 Git Bash 可以直接用；PowerShell 可能會吃掉
 
 ### 遠景怎麼做
 都是離線算好再載入，重做時跑腳本；Blender 用 5.2 或 5.3，天空和煙要有獨立顯卡。
-- **天空** `dev/sky-src/bake.py`：WebGL 立體雲 → `assets/sky-dusk.webp`，存的是亮度除以 2.2（`env.js` 的 `SKY_RANGE`）。
+- **天空** `dev/sky-src/bake.py`：`python bake.py 輸出.png 6144 天氣`，WebGL 立體雲 → `assets/sky-{dusk,day,cold,ember}.webp`（品質 93）；哪一關用哪種天氣、日照與霧在 `skies.mjs`，存的是亮度除以 2.2（`env.js` 的 `SKY_RANGE`）。
 - **山** `dev/ridge-src/ridge.py`：高程加河流侵蝕 → `ridge.bin`、`ridge-c/n.webp`，`ridge.js` 建網格；150 m 以上的原地形由 `ridgeSink` 往下沉。
 - **煙柱** `dev/sky-src/plume.py` → `zero/assets/plume.webp`，左、右、上三個受光方向，遊戲裡依太陽混合。
 - **立面** `zero/dev/facades-src/`：`facades.py` 建模烘焙，`pack.py` 產出前傳圖集與本篇四種外牆；`zero/skyline.js` 排前傳外圍街廓、近窗的室內深度，`tower.js` 加高樓的鰭板、設備層、屋頂。

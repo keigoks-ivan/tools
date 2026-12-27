@@ -110,7 +110,7 @@ async function game() {
 
   // 特效：載入失敗就用空殼，遊戲照跑
   let fx;
-  try { const { FX } = await import('./fx.js'); fx = new FX(scene, camera, world); }
+  try { const { FX } = await import('./fx.js'); fx = new FX(scene, camera, world); world.onSky = () => fx.relight(); }
   catch (err) {
     console.warn('[mech] fx.js 載入失敗，改用空殼', err);
     fx = new Proxy({}, { get: (_, k) => (k === 'missile' ? () => ({ pos: new THREE.Vector3(), dir: new THREE.Vector3(0, 0, 1), alive: true }) : () => {}) });

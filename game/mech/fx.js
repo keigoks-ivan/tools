@@ -503,6 +503,14 @@ export class FX {
   }
 
   // ---------------------------------------------------------------- 初始化
+  // 換天氣後：煙塵、碎片的日光與霧色跟著換
+  relight() {
+    const w = this.world, u = this.u, fog = w.fogColor;
+    u.uSunCol.value.copy(w.sun.color).multiplyScalar(w.sun.intensity / Math.PI);
+    u.uAmbSky.value.copy(fog).multiplyScalar(.75); u.uAmbGnd.value.copy(fog).multiplyScalar(.28).multiply(new THREE.Color(1.0, 0.82, 0.62));
+    u.uFogCol.value.copy(fog); u.uSunFog.value.copy(w.sunFogColor);
+    this._debrisLight();
+  }
   _uniforms() {
     const w = this.world;
     const sunI = w.sun ? w.sun.intensity : 6;
@@ -521,8 +529,11 @@ export class FX {
       uFogD: { value: this.scene.fog && this.scene.fog.density ? this.scene.fog.density : 0.00042 },
       uRes: { value: new THREE.Vector2(1920, 1080) },
     };
-    // 碎片的固定光照（CPU 端）
-    const a = this.u.uAmbSky.value;
+    this._debrisLight();
+  }
+  // 碎片的固定光照（CPU 端）
+  _debrisLight() {
+    const a = this.u.uAmbSky.value, sunC = this.u.uSunCol.value;
     this.debL = [sunC.r * 0.55 + a.r * 1.2, sunC.g * 0.55 + a.g * 1.2, sunC.b * 0.55 + a.b * 1.2];
   }
 
