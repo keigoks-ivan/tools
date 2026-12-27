@@ -23,6 +23,15 @@
 
 遊戲內的原創樂譜使用 Versilian Studios 的 VSCO 2 Community Edition 錄音。共用音色檔收錄圓號、次中音長號、小號、大提琴與小提琴聲部、大提琴跳弓和定音鼓，經裁切並壓縮。授權為 CC0 1.0。[原作者及授權](https://versilian-studios.com/vsco-community/) · [原始錄音版本](https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e)
 
+2026-12-27 三部遊戲的配樂 `music/*.mp3`：樂曲為本專案原創，由 `dev/audio/compose.py` 編曲、演奏、混音。樂器錄音來自 Versilian Studios 的 [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) 與 [VCSL](https://github.com/sgossner/VCSL)（皆 CC0 1.0），電子低音為自製合成。
+
+## 音效
+
+2026-12-27 `sfx/*.mp3` 由 `dev/audio/sfx.py` 把下列真實錄音裁切、變速、疊層、加上自製低頻與回音後做成，皆為 CC0：
+
+- 槍聲：[The Free Firearm Sound Library](https://opengameart.org/content/the-free-firearm-sound-library)，Ben Jaszczak、Brian Nelson、Kevin Heras、Matthew Nanney。
+- 爆炸、撞擊、機械、腳步、風火：Craig Smith 整理的 USC 電影音效典藏「Sunset Editorial」與「Red Library」（[archive.org](https://archive.org/)），南加州大學電影藝術學院。
+
 2026-12-26 市區地面與建物用的掃描圖集 `city-ground-v1.webp`（2048²，四格各 1024²），由 Poly Haven 的 CC0 貼圖拼成：左上 [concrete_pavement](https://polyhaven.com/a/concrete_pavement)、右上 [concrete_floor_worn_001](https://polyhaven.com/a/concrete_floor_worn_001)、左下 [asphalt_02](https://polyhaven.com/a/asphalt_02)、右下 [concrete_wall_006](https://polyhaven.com/a/concrete_wall_006)。
 
 2026-12-26 行道樹貼圖 `street-trees-v1.webp`（1024²，欅、銀杏、樟、楓四種枝葉）為本專案自製：由 `dev/realism/tree_atlas.py` 在 Blender 建模算圖、`tree_pack.py` 打包，沒有使用外來素材。
