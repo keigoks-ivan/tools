@@ -392,6 +392,9 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
     solid.add({ x0, x1, y0: 0, y1: h, z0, z1, mat: km });
     for (const sd of win) {
       const r = facade(PL, kit, sd, x0, x1, z0, z1, kf, rnd, { shutters: o.shop, noGround: o.noGround, hide: o.hide && o.hide[sd] });
+      // 模組牆往外凸 0.34 m，轉角另一面沒有模組時側邊是空的，會露出一條黑縫：封一片磚
+      if (sd === 'n' || sd === 's') { const [p, q] = sd === 'n' ? [iz1, z1] : [z0, iz0]; if (!win.includes('w')) b.deco(km, x0 - .012, x0 + .02, 0, kTop, p, q, { skip: 'px ny py pz nz' }); if (!win.includes('e')) b.deco(km, x1 - .02, x1 + .012, 0, kTop, p, q, { skip: 'nx ny py pz nz' }); }
+      else { const [p, q] = sd === 'e' ? [ix1, x1] : [x0, ix0]; if (!win.includes('s')) b.deco(km, p, q, 0, kTop, z0 - .012, z0 + .02, { skip: 'px nx ny py pz' }); if (!win.includes('n')) b.deco(km, p, q, 0, kTop, z1 - .02, z1 + .012, { skip: 'px nx ny py nz' }); }
       // 兩端不滿 3 m 的地方：補實牆
       const along = sd === 'n' || sd === 's', m = r.margin;
       if (m > 0.01) for (const [a, bb] of [[along ? x0 : z0, (along ? x0 : z0) + m], [(along ? x1 : z1) - m, along ? x1 : z1]]) {
@@ -757,7 +760,7 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
       for (const box of boxes) box.dead = true;
     } };
     for (const box of boxes) Object.defineProperty(box, 'geometryHandle', { value: h });
-    if (g.profile) contact(x, y, z, g.profile.length / 2, (g.profile.width || 1.75) / 2, ry);
+    if (g.profile) { contact(x, y, z, g.profile.length / 2, (g.profile.width || 1.75) / 2, ry); for (const q of boxes) q.noContact = true; }   // 車底影子依車形畫，不再鋪碰撞盒那圈
     M.cars.push({ x, y, z, ry, burned, profile: g.profile, triangles: parts.reduce((sum, [, geometry]) => sum + (geometry ? (geometry.index?.count || geometry.attributes.position.count) / 3 : 0), 0) });
     return { h, boxes };
   }
@@ -778,11 +781,11 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
     if (!mats.facade) return mass(x0, x1, z0, z1, h, mat, win, o);
     solid.add({ x0, x1, y0: o.y0 || 0, y1: h, z0, z1, mat: 'jpconcrete' }); burnMass(x0, x1, z0, z1, h, win, o);
     const al = win === 'n' || win === 's', m = 8;   // 轉角各讓出 8 m，兩邊的樓不重疊
-    cityWall(b, win, al ? x0 + m : z0, al ? x1 - m : z1, win === 'n' ? z1 : win === 's' ? z0 : win === 'e' ? x1 : x0, h - 6, { base: o.y0 });
+    cityWall(b, win, al ? x0 + m : z0, al ? x1 - m : z1, win === 'n' ? z1 : win === 's' ? z0 : win === 'e' ? x1 : x0, h - 6, { base: o.y0, flush: o.flush });
   };
   rim(-122, 122, -128, -114, 34, 'wall', 'n');
   rim(-122, 122, 114, 128, 30, 'wall', 's');
-  rim(-128, -114, -114, 114, 32, 'brick', 'e');
+  rim(-128, -114, -114, 114, 32, 'brick', 'e', { flush: [-92.2, -60.8, 8.2] });   // 西工場貼著這面牆
   {
     const oldSeed=seed;
     rim(114,128,-114,20,28,'wall','w',{noStreetDetail:true});
@@ -849,7 +852,7 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
     if (PL) {
       PL.add('metal_office_desk', -84.4, 0, -75.3, 0, { solid: true });
       for (const x of [-80.2, -77.2]) PL.add('steel_frame_shelves_01', x, 0, -75.45, 0, { scale: 0.1, solid: true });
-      for (const [y, r] of [[0.08, 0], [0.3, 0.5], [0.52, 1.1]]) PL.add('old_tyre', -86.6, y, -64.3, r, { tilt: Math.PI / 2 });
+      for (const [y, r] of [[0.08, 0], [0.242, 0.5], [0.404, 1.1]]) PL.add('old_tyre', -86.6, y, -64.3, r, { tilt: Math.PI / 2 });
       PL.add('old_tyre', -85.7, 0.08, -65.2, 0.4, { tilt: Math.PI / 2 });
       for (const [x, z] of [[-79.1, -71.3], [-78.8, -71.6]]) PL.add('metal_jerrycan_green', x, 0, z, x * 3);
       PL.add('hand_truck', -76.2, 0, -73.2, 0.3, { solid: true });
@@ -1162,7 +1165,7 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
   P.jersey(-2, -45.5, Math.PI / 2); P.jersey(-4, -45.8, Math.PI / 2); P.jersey(2, -38.2, Math.PI / 2); P.jersey(2, -35.8, Math.PI / 2);
   P.sandbags(6, -45, 3.2, Math.PI / 2); P.sandbags(9, -37, 4, 0);
   room(10, 14, -47, -43, { h: 2.8, wall: 'metal', ext: 'metal', floor: 'metal', doors: { n: [[12, 1.1]] }, windows: { w: [[-45, 2.4]], s: [[12, 2.4]] }, lightP: 1 });
-  b.deco('hazard', 9.3, 9.48, .15, 3.4, -43.1, -42.9);
+  b.deco('hazard', 9.3, 9.48, 0, 3.4, -43.1, -42.9);
   P.container(20, -44.5, 0); P.container(20, -44.5, 0, 2.6, 'olive'); P.container(26, -38, Math.PI / 2 + 0.05);
   // 高台（狙擊兵）：街尾貨櫃上
   P.container(33, -44, Math.PI / 2); P.stairs(29.2, 30.4, -38, -34.4, 0, 2.6, 'z', -1); P.deck(30.4, 35.6, -47, -38.5, 2.62, 'metal');
@@ -1178,6 +1181,13 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
     b.deco('metal', mx - 0.025, mx + 0.025, 0, 2.6, mz - 0.025, mz + 0.025); b.deco('metal', mx - 0.35, mx + 0.35, 2.3, 2.33, mz - 0.015, mz + 0.015);
     b.deco('metal', mx - 0.25, mx + 0.25, 2.0, 2.03, mz - 0.015, mz + 0.015); b.deco('red', mx - 0.04, mx + 0.04, 2.6, 2.66, mz - 0.04, mz + 0.04);
   }
+  // 貨櫃區的工作燈：兩盞裝在工廠外牆，一盞吊在鋼板平台底下
+  for (const x of [15.3, 22.6]) {
+    b.deco('metal', x - .03, x + .03, 3.32, 3.38, -48, -47.5, { skip: 'pz nz' }); b.deco('metal', x - .22, x + .22, 3.2, 3.34, -47.66, -47.38); b.deco('lamp', x - .18, x + .18, 3.18, 3.2, -47.63, -47.41, { skip: 'py' });
+    M.lights.push({ p: new THREE.Vector3(x, 3, -47.2), c: 0xdbe6ff, i: 34, d: 14 });
+  }
+  b.deco('metal', 34.75, 35.05, 2.5, 2.62, -41.1, -40.1, { skip: 'py ny' }); b.deco('lamp', 34.8, 35, 2.48, 2.5, -41.05, -40.15, { tint: [1.5, 1.02, .6], skip: 'py' });
+  M.lights.push({ p: new THREE.Vector3(34.9, 2.3, -40.6), c: 0xffc27d, i: 20, d: 10 });
   M.zones.D = { x0: -44, x1: 36, z0: -48, z1: -34 };
 
   // ============================================================ E 貨櫃場（x 14～46，z -34～20）→ 第 3 章前
@@ -1324,6 +1334,11 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
   // 機庫燈：屋頂下的大燈（發光體）＋幾盞點光
   for (let x = HX0 + 12; x < HX1; x += 12) for (let z = HZ0 + 10; z < HZ1; z += 16) b.deco('lamp', x - 1.2, x + 1.2, HH - 1.8, HH - 1.7, z - 0.4, z + 0.4, { solid: false });
   M.lights.push({ p: new THREE.Vector3(MX, 20, MZ - 8), c: 0xbfd6ff, i: 260, d: 50 });
+  // 西側檢修走道的壁燈
+  for (const z of [54, 66, 78]) {
+    b.deco('metal', HX0 + .25, HX0 + .41, CW + 2.5, CW + 2.62, z - .5, z + .5, { skip: 'nx ny' }); b.deco('lamp', HX0 + .27, HX0 + .39, CW + 2.47, CW + 2.5, z - .46, z + .46, { skip: 'nx py' });
+    M.lights.push({ p: new THREE.Vector3(HX0 + 1, CW + 2.1, z), c: 0xffe3bd, i: 22, d: 10 });
+  }
   M.lights.push({ p: new THREE.Vector3(24, 16, 70), c: 0xffd9a8, i: 160, d: 40 });
   M.lights.push({ p: new THREE.Vector3(56, 16, 70), c: 0xffd9a8, i: 160, d: 40 });
   // 屋頂鋼桁架（上下弦＋斜撐），每 6 m 一榀
@@ -1677,8 +1692,8 @@ function buildDecals(scene, list) {
   const blob = (cx, cy, rad, a, col = '20,17,15') => { const g = x.createRadialGradient(cx, cy, 0, cx, cy, rad); g.addColorStop(0, `rgba(${col},${a})`); g.addColorStop(1, `rgba(${col},0)`); x.fillStyle = g; x.fillRect(cx - rad, cy - rad, rad * 2, rad * 2); };
   x.save(); x.beginPath(); x.rect(0, 0, 256, 256); x.clip();
   // 0 燒焦：不規則的一片焦黑，邊緣碎斑
-  for (let i = 0; i < 120; i++) { const a = r() * 6.28, d = Math.pow(r(), 0.6) * 100; blob(128 + Math.cos(a) * d, 128 + Math.sin(a) * d, 8 + r() * 30, 0.1 + r() * 0.22); }
-  blob(128, 128, 80, 0.45);
+  for (let i = 0; i < 120; i++) { const a = r() * 6.28, d = Math.pow(r(), 0.6) * 100; blob(128 + Math.cos(a) * d, 128 + Math.sin(a) * d, 6 + r() * 24, 0.06 + r() * 0.17, '40,36,33'); }
+  blob(128, 128, 80, 0.12);
   x.restore(); x.save(); x.beginPath(); x.rect(256, 0, 256, 256); x.clip();
   // 1 油漬／濕的地面
   for (let i = 0; i < 60; i++) { const a = r() * 6.28, d = Math.pow(r(), 0.7) * 85; blob(384 + Math.cos(a) * d, 128 + Math.sin(a) * d * 0.7, 8 + r() * 24, 0.06 + r() * 0.12, '34,31,28'); }
@@ -1737,7 +1752,7 @@ function dress(PL, P, rnd) {
   A('modular_fire_escape', -88.6, 3.4, -70, -Math.PI / 2, { scale: 0.95 });
   A('utility_box_02', -94.75, 0.6, -86, Math.PI / 2, { scale: 0.9 });
   A('security_light', -94.7, 3.2, -64, Math.PI / 2);
-  for (const [x, z] of [[-93.9, -84], [-89.3, -77.8], [-93.6, -66.2]]) A('old_tyre', x, 0.28, z, rnd() * 6, { tilt: 1.4 + rnd() * 0.3 });   // 第二個原本在 (-89, -74.5)，擋在修車行西門口
+  for (const [x, z] of [[-93.9, -84], [-89.3, -77.8], [-93.6, -66.2]]) A('old_tyre', x, 0.1, z, rnd() * 6, { tilt: 1.54 + rnd() * 0.06 });   // 第二個原本在 (-89, -74.5)，擋在修車行西門口
   A('water_manhole_cover', -91.5, 0.01, -78, 0, { cast: false });
   for (let i = 0; i < 6; i++) A('trashbag', -93.8 + rnd() * 0.6, 0, -88 + rnd() * 3, rnd() * 6, { scale: 0.9 + rnd() * 0.4 });
   // 市場廣場：塑膠箱、油桶、推車、發電機
@@ -1752,10 +1767,10 @@ function dress(PL, P, rnd) {
   for (const x of [-28, -2, 22]) A('water_manhole_cover', x, 0.01, -41, 0, { cast: false });
   A('old_military_crate', 9, 0, -40, 0.3, { solid: true }); A('old_military_crate', 9.1, 0.3, -40, 0.25, { solid: true });
   A('portable_generator', 14.6, 0, -48, 0.2, { solid: true });
-  for (const [x, z] of [[-18, -35], [-17.4, -35.4], [3, -47]]) A('old_tyre', x, 0.28, z, rnd() * 6, { tilt: 1.5 });
+  for (const [x, z] of [[-18, -35], [-17.4, -35.4], [3, -47]]) A('old_tyre', x, 0.1, z, rnd() * 6, { tilt: 1.55 });
   // 工場沿用本關的掃描素材，不另載入模型。
   for(const [name,x,z,a] of [['tool_cart',-105.9,-85.58,.1],['tool_cart',-100,-80.2,1.5],['hand_truck',-106,-78.7,1.7],['metal_office_desk',-103.8,-91.1,Math.PI],['utility_box_02',-108,-91.42,0],['metal_trash_can',-96.2,-71.77,.6],['plastic_crate_02',-99.7,-62.94,.3]])A(name,x,0,z,a,{solid:true});
-  for(let i=0;i<4;i++)A('old_tyre',-106.12,.28+i*.32,-87.6,i*.24,{tilt:1.57,solid:true});
+  for(let i=0;i<8;i++)A('old_tyre',-106.12+.03*Math.sin(i*2.4),.09+i*.162,-87.6+.03*Math.cos(i*1.7),i*.74,{tilt:1.57,solid:true});
   for(const [x,y,z]of [[-110,3.36,-89],[-110,3.36,-81],[-104,3.36,-85],[-101,3.36,-81],[-110,6.81,-89],[-100,7.3,-87]])A('mounted_fluorescent_lights',x,y,z,Math.PI/2,{cast:false});
   // 貨櫃場：油桶、木箱、推車
   for (const [x, z] of [[17, -24], [34, 13], [44, -2]]) { A('wooden_military_crate', x, 0, z, rnd() * 3, { solid: true }); A('wooden_military_crate', x + 0.1, 0.46, z, rnd() * 3, { solid: true }); }

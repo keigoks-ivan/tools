@@ -210,6 +210,7 @@ JSON 參數的單引號在 Git Bash 可以直接用；PowerShell 可能會吃掉
 ## 5. 規則
 - 不動玩法數值、關卡、碰撞、命中判定、劇情、HUD 文字。匯出名稱、欄位、骨架名稱保留。
 - 改 shader 保留 `#include` 標記，在它後面覆寫；`customProgramCacheKey` 要跟著變。曾經把 `#include <map_fragment>` 展開，害路面和磁磚編譯失敗。
+- 找懸空的東西：`python dev/realism/afloat.py zero`，列出沒接到地面或建築的零件，再用眼睛確認。前傳落地物件的影子在 `zero/contact.mjs`，任何畫質都有；新的碰撞盒不要影子就設 `noContact`。前傳本體三角形上限 32 萬（`kitano-integration.test.mjs`），已經貼著上限，加東西要先拿掉看不到的面。
 - 效能目標是 M1／M2、1080p、60 fps，不是你這台 Windows。draw call 和三角形不比正式站多超過約 25%。
 - 貼圖每張 ≤ 2048。每一塊新增素材 ≤ 8 MB，用 webp／glb。
 - 素材只用 CC0（Poly Haven、ambientCG），來源寫進同層 `CREDITS.md`。原始下載檔不在 repo，要用再抓：`python dl.py <資料夾> t:材質名:2k m:模型名:1k`。`mech-surface` 那兩張貼圖的重烘腳本需要 ambientCG 的 Leaking012A、Scratches005、Metal009。

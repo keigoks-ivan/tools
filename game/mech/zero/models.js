@@ -20,6 +20,24 @@ export const PROPS = ['Barrel_01', 'barrel_03', 'cardboard_box_01', 'cement_bag'
 
 const SOLID1 = new Set(['Barrel_01', 'barrel_03', 'cement_bag', 'concrete_road_barrier_02', 'covered_car', 'metal_jerrycan_green', 'old_military_crate', 'old_tyre', 'portable_generator', 'propane_tank', 'trashbag', 'utility_box_02', 'water_manhole_cover', 'wooden_military_crate']);
 
+// 麻布沙包：袋與袋的接縫壓暗、上緣受光，每袋深淺略不同，近看有織紋；沒有這些，整堆會糊成一塊木板
+function burlap(sh, height) {
+  sh.uniforms.bagH = { value: height() || .17 };
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float bagH; varying vec4 vBag; varying vec3 vBagP;')
+    .replace('#include <begin_vertex>', `#include <begin_vertex>
+      vBagP = position; vBag = vec4(position.y / bagH, 0., 0., 0.);
+      #ifdef USE_INSTANCING
+        vBag.y = fract(sin(dot(instanceMatrix[3].xyz, vec3(12.99, 78.23, 37.72))) * 43758.5);
+      #endif`);
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vBag; varying vec3 vBagP;')
+    .replace('#include <color_fragment>', `#include <color_fragment>
+      { float bh = clamp(vBag.x, 0., 1.);
+        float seam = smoothstep(0., .34, bh) * (1. - .45 * smoothstep(.8, 1., bh));
+        float weave = sin(vBagP.x * 1050.) * sin(vBagP.z * 1050. + vBagP.y * 700.) * (1. - smoothstep(.0008, .003, fwidth(vBagP.x) + fwidth(vBagP.z)));
+        diffuseColor.rgb *= mix(.2, 1., seam) * (.74 + .5 * vBag.y) * (1. + .16 * weave);
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.86, .95, .82), step(.62, fract(vBag.y * 7.3))); }`);
+}
+
 export class Models {
   static async load(onStep = () => {}, aniso = 4) {
     const L = new GLTFLoader(), M = new Models();
@@ -51,7 +69,7 @@ export class Models {
       if (name === 'rollershutter_door' && !mat.userData.grime) { mat.color.multiplyScalar(0.62); mat.userData.grime = 0.9; mat.onBeforeCompile = (sh) => grimeShader(sh, mat); }   // 鐵捲門原本白得發亮：壓暗、加髒污
       if (name === 'vending') mat.color.setScalar(0.5);   // 褪色的紅，不搶畫面
       if (SOLID1.has(name)) mat.side = THREE.FrontSide;   // 封閉的實心道具：背面看不到，不畫（省一半三角形的點陣化）
-      if (name === 'cement_bag') { mat.color.set(0x5f5443); mat.map = null; mat.userData.grime = 0.8; mat.onBeforeCompile = (sh) => grimeShader(sh, mat); }   // 水泥袋改成沙包色（麻布）：拿掉印著 CEMENT 字和紅條的貼圖，只留布紋凹凸
+      if (name === 'cement_bag') { mat.color.set(0x6a5e49); mat.map = null; mat.userData.grime = 0.8; mat.onBeforeCompile = (sh) => { grimeShader(sh, mat); burlap(sh, () => parts.length && parts[0].geo.boundingBox.max.y); }; }   // 水泥袋改成麻布沙包：拿掉印著 CEMENT 字和紅色的圖
       // 壓縮過的頂點（int16 正規化）先轉回浮點數，不然套矩陣會被截在 ±1
       const g = new THREE.BufferGeometry();
       for (const [k, a] of Object.entries(o.geometry.attributes)) {

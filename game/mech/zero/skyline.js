@@ -81,7 +81,8 @@ export function cityWall(b, side, a0, a1, face, hMin, o = {}) {
   const P = (a, d) => along ? [a, face + out * d] : [face + out * d, a];
   // 從街區裡面看：左邊→右邊在世界座標的方向
   const flip = side === 'n' || side === 'w' ? false : true;
-  const box = (mat, p, q, y0, y1, d0, d1, opt = {}) => { const A = P(p, d0), B = P(q, d1); b.deco(mat, Math.min(A[0], B[0]), Math.max(A[0], B[0]), y0, y1, Math.min(A[1], B[1]), Math.max(A[1], B[1]), opt); };
+  const box = (mat, p, q, y0, y1, d0, d1, opt = {}) => { if (o.flush && p >= o.flush[0] && q <= o.flush[1] && y1 <= o.flush[2]) return; if (o.flush && d1 > 0 && y0 < o.flush[2] && p < o.flush[1] && q > o.flush[0]) { if (d0 >= 0 || mat === 'canvas') return; d1 = 0; }   // flush：[a0,a1,高] 這段緊貼著可進入的房間，凸出物不能穿牆
+    const A = P(p, d0), B = P(q, d1); b.deco(mat, Math.min(A[0], B[0]), Math.max(A[0], B[0]), y0, y1, Math.min(A[1], B[1]), Math.max(A[1], B[1]), opt); };
   const wall = (kind, p, q, y0, y1, d, tint, s, v) => { const L = P(flip ? q : p, d), R = P(flip ? p : q, d); facadeWall(b, kind, L, R, y0, y1, N, tint, s, v); };
   const flank = (kind, a, dir, y0, y1, tint) => {   // 樓與樓之間露出的側牆；dir＝+1 朝 a 增加的方向
     const n = along ? [dir, 0, 0] : [0, 0, dir], near = P(a, 0), far = P(a, -depth);

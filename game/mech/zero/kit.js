@@ -14,7 +14,7 @@ const SURF = {
   brick: { tex: 'red_brick_03', tile: 2.4, color: 0xc9b5a5, ceil: 'concrete_wall_006' },
   // 牆面以完整的油漆灰泥為主，只有成片剝落處露出紅磚；天花板是樓板底面的清水模
   plaster: { tex: 'damaged_plaster', tile: 2.6, color: 0xd2cbc0, clean: 'painted_plaster_wall', ceil: 'concrete_wall_006' },
-  floor: { tex: 'concrete_floor_02', tile: 4.0, color: 0xa39d95 },
+  floor: { tex: 'concrete_floor_02', tile: 4.0, color: 0xa39d95, slab: 4.8 },   // 底片的斑駁太像泥土：壓低對比、去黃，加澆置分縫
   tile: { tex: 'floor_tiles_02', tile: 1.8, color: 0xb8b2a6 },
   metal: { tex: 'metal_plate', tile: 2.0, color: 0x9ca1a6, metal: true },
   rust: { tex: 'rusty_metal_02', tile: 2.5, color: 0xb0a090, metal: true, fade: .62 },
@@ -42,8 +42,8 @@ export async function loadSurfaces(renderer, onStep = () => {}) {
     m.aoMapIntensity = .72;
     m.normalScale.setScalar(k === 'floor' || k === 'tile' ? .42 : s.metal ? .7 : .65);
     // aoMap 預設吃第二組 UV：這裡直接用第一組（每個頂點都用同一套世界 UV）
-    m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <aomap_fragment>', AO_CHUNK); grimeShader(sh, m); layerShader(sh, clean, ceil); };
-    m.customProgramCacheKey = function () { return this.onBeforeCompile.toString() + (clean ? 'c' : '') + (ceil ? 'u' : ''); };
+    m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <aomap_fragment>', AO_CHUNK); grimeShader(sh, m); layerShader(sh, clean, ceil, s.slab); };
+    m.customProgramCacheKey = function () { return this.onBeforeCompile.toString() + (clean ? 'c' : '') + (ceil ? 'u' : '') + (s.slab ? 's' : ''); };
     m.userData.tile = s.tile; m.userData.grime = s.metal ? 0.6 : 1; m.userData.fade = s.fade || 0;
     out[k] = m;
   }));
@@ -63,7 +63,7 @@ const AO_CHUNK = `
 #endif`;
 
 // 同一面牆的分層：完整灰泥／剝落處／樓板底面，另用自己的低頻明暗打散重複感。貼圖都是掃描材質，沒有多 draw call。
-function layerShader(sh, clean, ceil) {
+function layerShader(sh, clean, ceil, slab) {
   if (clean) { sh.uniforms.cleanMap = { value: clean[0] }; sh.uniforms.cleanNor = { value: clean[1] }; }
   if (ceil) { sh.uniforms.ceilMap = { value: ceil[0] }; sh.uniforms.ceilNor = { value: ceil[1] }; }
   const decl = (clean ? 'uniform sampler2D cleanMap, cleanNor;' : '') + (ceil ? 'uniform sampler2D ceilMap, ceilNor;' : '') + ' float surfClean = 0.0, surfCeil = 0.0;';
@@ -85,6 +85,16 @@ function layerShader(sh, clean, ceil) {
         vec3 paint = texture2D( cleanMap, vMapUv * 0.9 + 0.13 ).rgb * vec3( 0.83, 0.82, 0.78 );
         paint *= mix( 0.72, 1.0, 1.0 - smoothstep( 0.555, 0.60, worn ) );   // 剝落邊緣的底灰
         texel = mix( texel, paint, surfClean );` : ''}
+      ${slab ? `
+        if ( abs( normalize( vGN ).y ) > 0.5 ) {
+          vec3 W = vec3( 0.2126, 0.7152, 0.0722 );
+          float base = dot( mean, W ), rel = dot( texel, W ) / max( base, 0.02 );
+          vec2 cell = vGW.xz / ${slab.toFixed(1)}, id = floor( cell ), e = ( 0.5 - abs( fract( cell ) - 0.5 ) ) * ${slab.toFixed(1)};
+          float edge = min( e.x, e.y ), fw = fwidth( vGW.x ) + fwidth( vGW.z );
+          float joint = ( 1.0 - smoothstep( 0.006, 0.016 + fw, edge ) ) * 0.016 / ( 0.016 + fw * 0.5 );
+          float tone = 0.93 + 0.14 * fract( sin( dot( id, vec2( 12.99, 78.23 ) ) ) * 43758.5 );
+          texel = vec3( 1.0, 0.985, 0.955 ) * base * 1.22 * mix( 1.0, rel, 0.36 ) * tone * ( 1.0 - 0.55 * joint ) * ( 1.0 - 0.14 * ( 1.0 - smoothstep( 0.0, 0.22, edge ) ) );
+        }` : ''}
       ${ceil ? `
         surfCeil = smoothstep( 0.5, 0.75, -normalize( vGN ).y );
         texel = mix( texel, texture2D( ceilMap, vGW.xz / 3.6 ).rgb * vec3( 1.35, 1.52, 1.72 ), surfCeil );

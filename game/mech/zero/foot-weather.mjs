@@ -4,7 +4,7 @@ import * as THREE from 'three';
 const blueHour = [
   // 天光、直射光色與強度、反射、地平線、霧密度、漫射天光、降雨
   [.19, 0xb4ceff, .72, .57, 0x4a5d74, .0054, 0x94b8e4, 1],
-  [.34, 0xcddcff, 1.13, .67, 0x5c6b7e, .0042, 0xa4c6e5, .48],
+  [.34, 0xcddcff, 1.13, .86, 0x5c6b7e, .0042, 0xa4c6e5, .48],
   [.58, 0xffce9b, 2.03, .81, 0x857870, .0024, 0xacc7df, 0],
   [.85, 0xffcb8c, 2.83, .76, 0x8c7c70, .0029, 0xb8c9dd, 0],
   [.78, 0xffd69d, 2.45, .69, 0x8a7d76, .0022, 0xa8bfdc, 0],
@@ -70,7 +70,8 @@ function showers(scene, solid) {
         const cell=((a%width+width)%width)*width+(b%width+width)%width;
         for(let i=cell*2;i<count*4;i+=count*2){
           const px=a+seed.getX(i),pz=b+seed.getX(i+1);
-          const y=solid.floorAt(px,pz,80);
+          let y=solid.floorAt(px,pz,80);
+          for(const s of solid.shelters||[])if(px>s.x0&&px<s.x1&&pz>s.z0&&pz<s.z1&&s.y>y)y=s.y;   // 只擋雨、不擋人的屋頂
           coords.setXYZ(i,px,y,pz);coords.setXYZ(i+1,px,y,pz);
         }
       }

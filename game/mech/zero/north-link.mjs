@@ -426,6 +426,7 @@ export function createNorthLink(parent,solid,mats,M){
       const first=!g.visible;visible(true);show(s,dt,snap||first,action);
     }});
   }
+  solid.shelters=(solid.shelters||[]).concat([66,73,80,87,94,101].map(x=>({x0:x,x1:x+4.6,z0:-59.5,z1:-32.5,y:8.17})));   // 車庫屋頂板之間留著採光縫，雨只從縫裡落下
   zone('東側救急車庫',2,86,-46,70,(g,add)=>depot(g,mats,add));
   let gardens=false;
   function gardensInit(){

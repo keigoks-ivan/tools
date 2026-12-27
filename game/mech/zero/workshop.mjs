@@ -8,7 +8,7 @@ import { signAtlas } from '../front-scenery.mjs';
 export function buildWorkshop(scene,M,b,P,solid,mats) {
   const amber=[2.3,1.18,.52],day=[.54,1.3,1.63],teal=[.19,.48,.53],wood=[.76,.45,.28];
   const light=(x,y,z,c,i=35)=>M.lights.push({p:new THREE.Vector3(x,y,z),c,i,d:12});
-  const wall=(x0,x1,z0,z1,h=0,t=3.83)=>b.block('plaster',x0,x1,h,t,z0,z1);
+  const wall=(x0,x1,z0,z1,h=0,t=3.83)=>b.block('plaster',x0,x1,h,t,z0,z1,{skip:'ny'});
   wall(-114,-113.76,-92,-61,0,8);
   for(const z of [-92,-61.24])wall(-114,-95,z,z+.24,0,8);
   wall(-114,-95,-77.65,-77.37,0,7.99);
@@ -20,7 +20,7 @@ export function buildWorkshop(scene,M,b,P,solid,mats) {
   b.block('brick',-95.34,-95,7.12,8.12,-92,-61);
   for(let i=0;i<10;i++){
     const z=-92+3.1*i;
-    b.block('brick',-95.34,-95,4.9,7.12,z,z+.36);
+    b.block('brick',-95.34,-95,4.9,7.12,z,z+.36,{skip:'ny py'});
     b.block('glass',-95.23,-95.2,4.9,7.12,z+.36,z+3.1,{breakable:'glass',noMove:true,noFloor:true});
     for(const dz of [.38,1.72,3.04])b.deco('metal',-95.34,-95.1,4.9,7.12,z+dz,z+dz+.06);
     b.deco('paint2',-95.41,-94.81,4.79,4.92,z,z+3.08);
@@ -129,6 +129,7 @@ export function buildWorkshop(scene,M,b,P,solid,mats) {
     for(let x=-107.84;x<-98.89;x+=.24)mesh.deco('painted',x,x+.19,.1,1.01,-69.99,-69.93,{tint:[.49,.266,.12]});
     mesh.deco('painted',-107.9,-98.77,1,1.06,-70.06,-69.15,{tint:[1.07,.687,.28]});
     // 餐館後牆的層架、杯碟、瓶罐與罩燈。
+    for(const x of [-107.96,-105.24,-102.52,-99.8,-97.08])mesh.deco('metal',x-.03,x+.03,1.19,2.95,-62.2,-62.11,{skip:'ny pz'});   // 立柱站在檯面上，層架才有東西撐
     for(const y of [1.35,2.03,2.71]){
       mesh.deco('metal',-108,-97,y,y+.07,-62.78,-62.11);
       for(let j=0;j<30;j++) {
@@ -162,12 +163,13 @@ export function buildWorkshop(scene,M,b,P,solid,mats) {
       mesh.mesh('paint2',bowl,x,1.1,-69.75,0,{shade:1});bowl.dispose();
       mesh.deco('metal',x-.055,x+.055,0,.53,-70.91,-70.78);
       mesh.deco('paint2',x-.34,x+.34,.59,.68,-71.19,-70.52);
-      mesh.deco('painted',x-.54,x+.54,1.55,2.91,-62.14,-61.4,{tint:wood});
+      mesh.deco('painted',x-.54,x+.54,1.55,2.91,-62.14,-61.24,{tint:wood,skip:'pz'});
     }
-    for(let x=-108;x<-96;x+=2.5)for(const y of [3.6,7.55])mesh.deco('painted',x,x+.145,y,y+.24,-92,-61,{tint:teal});
+    for(let x=-108;x<-96;x+=2.5)for(const y of [3.6,7.55])mesh.deco('painted',x,x+.145,y,y+.24,-92,-61,{tint:teal,skip:'pz nz'});
     for(let z=-91;z<-62;z+=3.8)mesh.deco('metal',-113.8,-95.2,8.01,8.038,z,z+.04);
     for(const z of [-90,-81,-69]){
       const tank=new THREE.CylinderGeometry(1.14,1.14,2.2,16);
+      mesh.deco('concrete',-113.1,-110.9,8,8.24,z-.95,z-.55,{skip:'ny py'});mesh.deco('concrete',-113.1,-110.9,8,8.24,z+.55,z+.95,{skip:'ny py'});
       mesh.mesh('metal',tank,-112,9.32,z,0,{shade:.84,solid:true});tank.dispose();
       for(const y of [8.26,9.57,10.36]) {
         const ring=new THREE.TorusGeometry(1.14,.045,5,18).rotateX(Math.PI/2);

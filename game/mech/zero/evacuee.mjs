@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 
 let hardhat;
-const white=0xf7f9ed,green=0x087554,ink=0x223848,tape=0xe7ffb8;
+const white=0xc4c5b8,green=0x087554,ink=0x223848,tape=0xb3bf94;
 const fabric=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.82});
 const lining=new THREE.MeshStandardMaterial({color:0x354457,roughness:.94,normalScale:new THREE.Vector2(.54,.54)});
 
@@ -157,7 +157,7 @@ function fitPoncho(cut,color,medic) {
 }
 
 export function dressEvacuee(actor,index,medic=false){
-  const color=medic?0x13aa99:index?0xff8529:0xf3c62d;
+  const color=medic?0x178074:index?0xb8541c:0xb08a24;
   hardhat??=helmet();
   actor.evacuee=true;
   actor.eye.visible=false;

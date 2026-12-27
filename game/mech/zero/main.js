@@ -22,6 +22,7 @@ import { belowStreet, openServiceStairs, cutCurbs } from './service-levels.mjs';
 import { footWeather } from './foot-weather.mjs';
 import { cleanupTargets } from './cleanup.mjs';
 import { LightVolume } from '../light-volume.mjs';
+import { ContactShadows } from './contact.mjs';
 
 // 本篇的 env.js 用相對路徑 './assets/' 讀天空、HDR、城市貼圖：
 //   前傳有縮小的 webp 版（assets/env/，遠景看不出差別、下載少 12 MB）；沒有的才去本篇資料夾拿
@@ -312,6 +313,7 @@ for (const w of placer.bagWalls) D.bagWall(w.box, w.bags);
 for (const s of map.b.breakables) D.surface(s);
 for (const f of map.b.furniture()) D.furniture(f);
 map.b.release();
+const grounded = new ContactShadows(scene, solid);
 // 任務目標（map.targets）接上對應的可破壞物件
 for (const id in map.targets) { const T = map.targets[id]; T.obj = D.objs.find((o) => o.handle === T.h) || null; }
 const _v = new THREE.Vector3(), _w = new THREE.Vector3();
@@ -1446,6 +1448,7 @@ function frame(now = performance.now()) {
   if (!frameGate.ready(now, state === 'title' ? 30 : FPS)) return;
   speed.frame(now, renderer.info);
   spare.tick(now);
+  grounded.tick(.016, camera.position);
   const dt = Math.min(0.05, clock.getDelta());
   if (state === 'paused') { input.endFrame(); return; }
   if(watch&&state==='play'){

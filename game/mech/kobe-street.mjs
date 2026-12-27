@@ -98,7 +98,7 @@ export function kobeStreetDetails(out, segments) {
         plane(u-.45,u+.45,.026,edge-side*.38,edge-side*.16,steel);
         for(let k=0;k<7;k++)plane(u-.4+k*.12,u-.36+k*.12,.031,edge-side*.38,edge-side*.16,[.45,.48,.46,0,2]);
       }
-      for(const u of [start+3,end-3])block(u-.055,u+.055,.13,.92,edge+side*.7-.055,edge+side*.7+.055,green);
+      for(const u of [start+3,end-3])block(u-.055,u+.055,0,.92,edge+side*.7-.055,edge+side*.7+.055,green);
     }
     const center=[length*.16,0,-width*.17],r=.36;
     for(let i=0;i<12;i++) {
