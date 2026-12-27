@@ -1,4 +1,5 @@
-// 音效用 Web Audio 即時合成；戰役配樂在入關後非同步載入共用管弦樂取樣。
+// 音效以真實錄音疊成的成品為主（audio-bank.mjs），配樂是分層的管弦錄音（music-stems.mjs）。
+// 兩者都在第一次操作後才下載；載好之前、或載不到時，由本檔的 Web Audio 即時合成頂上。
 // 聲音分四條匯流排：
 //   hull ：自機結構音（腳步、液壓、推進器、落地），在座艙裡聽到，低通＋低頻加強，悶而厚。
 //   arm  ：自機武器（光束、飛彈、光劍），稍亮，帶一點城市回音。
@@ -9,6 +10,8 @@
 // 原創樂譜即時排程；錄音尚未就緒時，同一份樂譜以合成樂器演奏。
 
 import { loadOrchestra, playOrchestra } from './orchestra.mjs';
+import { Bank, REAL, MIX } from './audio-bank.mjs?v=1';
+import { StemPlayer, cueOf } from './music-stems.mjs?v=1';
 import { CHAPTER_SCORES } from './chapter-scores.mjs?v=2';
 
 const SOS = 343;          // 音速（公尺／秒）
@@ -43,6 +46,7 @@ const HALL_IR = {
 // ───────────────────────── 配樂：常數與樂譜工具（全部原創） ─────────────────────────
 const MUS_CAP = 48;       // 配樂同時發聲上限（獨立計數，不佔音效名額）
 const MUS_K = 0.21;       // 配樂匯流排增益（setMusicVolume(1) 的實際倍率）
+const REC_K = 3.4;        // 錄音版配樂相對於合成樂器的增益
 const MUS_LA = 0.25;      // 排程預看秒數（音訊時鐘）
 const MUS_LA_BG = 1.2;    // 分頁在背景時計時器被節流，預看拉長
 const VEH_CAP = 6;        // 同時運作的載具引擎聲上限（超過就保留最近的）
@@ -796,6 +800,9 @@ export class Audio {
     this._live = false;
     this._duckT = 0; this._duckA = 1;
     this.vl = new Map();         // 載具引擎循環（id → Rig）
+    this.fxb = null;             // 真實音效庫（載好才有）
+    this.packs = ['common', 'mech'];
+    this.rec = null;             // 錄音版配樂播放器
   }
 
   get ready() { return this._ready; }
@@ -826,6 +833,7 @@ export class Audio {
     this._live = !!live;
     if (live) {
       this._startAmbience();
+      this._loadBank();
       if (this._dangerWant) this.setDanger(true);
     }
     if (this._musWant) { const k = this._musWant; this._musWant = null; this._musStart(k); }
@@ -833,6 +841,7 @@ export class Audio {
 
   setVolume(v) {
     this.vol = clamp(num(v, this.vol), 0, 1);
+    this._wake();
     if(this.mtr?.S.orchestra)this._prepareOrchestra();
     if (this._ready) this.masterG.gain.setTargetAtTime(this.vol, this.ctx.currentTime, 0.04);
   }
@@ -931,7 +940,7 @@ export class Audio {
       if (k < .2) return;
       const R = this.air = new Rig(this.ctx), t = now, g = R.gain(0, this.bus.world);
       R.g = g; R.low = R.filt('bandpass', 260, .5, R.gain(1.1, g)); R.high = R.filt('bandpass', 1300, .7, R.gain(.5, g));
-      R.noise(this.nb.p, R.low, t); R.noise(this.nb.w, R.high, t); R.on = now;
+      R.noise(this._loop('windLoop', this.nb.p), R.low, t); R.noise(this.nb.w, R.high, t); R.on = now;
     }
     const A = this.air, v = Math.max(0, (k - .2) / .8);
     A.call = now;
@@ -1793,8 +1802,36 @@ export class Audio {
   // 配樂音量 0..1（預設 0.7，明顯壓在音效底下）
   setMusicVolume(v) {
     this.musVol = clamp(num(v, this.musVol), 0, 1);
+    this._wake();
     if(this.mtr?.S.orchestra)this._prepareOrchestra();
     if (this._ready) this.musVolG.gain.setTargetAtTime(this.musVol * MUS_K, this.ctx.currentTime, 0.05);
+  }
+
+  // 靜音時不下載；音量打開才補載
+  _wake() {
+    if (!this._live || !this.vol) return;
+    this._loadBank();
+    if (this._recWait && this.musVol) { const k = this._recWait; this._recWait = null; this._musStart(k); }
+  }
+
+  _loadBank() {
+    if (this.fxb || this._fxLoad || !this.vol) return;
+    this._fxLoad = new Bank().load(this.packs).then((b) => { this.fxb = b; this._ambReal(b); })
+      .catch((e) => { this.lastError = e; }).finally(() => { this._fxLoad = null; });
+  }
+
+  // 循環音：音效庫載好用錄音，否則用雜訊
+  _loop(k, noise) { return this.fxb?.loop(k) || noise; }
+  _rig() { return new Rig(this.ctx); }
+
+  // 音效庫載好後，座艙的機房聲與外面的風接到常駐環境音
+  _ambReal(B) {
+    const t = this.ctx.currentTime, R = this._rig(), g = R.gain(0, this.ambG);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + 3);
+    R.noise(B.loop('cockpitLoop'), R.filt('lowpass', 1500, .5, R.gain(.06, g)), t);
+    R.noise(B.loop('windLoop'), R.gain(.035, g), t);
+    this.ambG.gain.setTargetAtTime(.38, t + 3, 1);          // 合成的嗡聲退到底下
+    this.ambR = R;
   }
 
   _prepareOrchestra() {
@@ -1805,8 +1842,18 @@ export class Audio {
     return this.bankReady;
   }
 
-  _musStart(key) {
-    const c = this.ctx, now = c.currentTime, old = this.mtr;
+  _musStart(key, synth) {
+    const c = this.ctx, now = c.currentTime, old = this.mtr, cue = this._live && !synth && key !== 'off' ? cueOf(key) : null;
+    this._recWait = null;
+    if (cue) {
+      if (!this.vol || !this.musVol) { this._recWait = key; this.rec?.stop(.4); return; }
+      this.rec ||= new StemPlayer(c, this.musRec);
+      this.rec.play(cue, () => { if (this._musKey === key) this._musStart(key, true); });
+      if (old) { this._mFade(old, now, 1); this.mtr = null; }
+      this._musClock();
+      return;
+    }
+    this.rec?.stop(key === 'off' ? 1 : .4);
     const S = key === 'off' ? null : (this.campaignScores?.[key]?.() ?? scoreOf(key));
     if (old) {
       this._mFade(old, now, S && !S.loop ? 0.35 : 1.0);
@@ -1821,12 +1868,15 @@ export class Audio {
     g.linearRampToValueAtTime(1, t0 + (old && S.loop ? 0.6 : 0.03));
     this.musDly.delayTime.setTargetAtTime(0.75 * 60 / S.bpm, now, 0.05);
     this.mtr = tr;
-    if (this._live && !this._mIv) {
-      this._mIv = setInterval(() => {
-        try { if (this._ok()) { this._musTick(); this._tick(); } } catch (e) { this.lastError = e; }
-      }, 40);
-    }
+    this._musClock();
     this._musTick();
+  }
+
+  _musClock() {
+    if (!this._live || this._mIv) return;
+    this._mIv = setInterval(() => {
+      try { if (this._ok()) { this._musTick(); this._tick(); } } catch (e) { this.lastError = e; }
+    }, 40);
   }
 
   _mFade(tr, now, sec) {
@@ -1846,6 +1896,11 @@ export class Audio {
     const dt = clamp(now - (this._mT ?? now), 0, 1);
     this._mT = now;
     this.musI += (this.musIT - this.musI) * (1 - Math.exp(-dt / 2.5));
+    if (this.rec) {
+      this.rec.tick(this.musIT);
+      const p = this._dangerWant && this.rec.pulse(MUS_LA);
+      if (p) { this._mPulse(p[0], 1); this._mPulse(p[0] + p[1], .6); }
+    }
     const tr = this.mtr;
     if (!tr || tr.done) return;
     this._mLayers(tr, now);
@@ -2438,9 +2493,11 @@ export class Audio {
     const flo = R.osc('sine', 11.3, null, t);
     const flg = R.gain(0.12); flo.connect(flg); flg.connect(fl.gain);
     const lp = R.filt('lowpass', 150, 0.9, R.gain(1.1, fl));
+    const jet = this._loop('jetLoop', null);
     R.noise(nb.b, lp, t);
-    const bp = R.filt('bandpass', 700, 0.9, R.gain(0.9, fl));
-    R.noise(nb.p, bp, t);
+    if (jet) R.noise(jet, R.gain(.95, fl), t);
+    const bp = R.filt('bandpass', 700, 0.9, R.gain(jet ? 1.5 : 0.9, fl));
+    R.noise(jet || nb.p, bp, t);
     R.noise(nb.w, R.filt('highpass', 2600, 0.7, R.gain(0.16, fl)), t);
     R.osc('sine', 44, R.gain(0.22, fl), t);
     const tw = R.osc('sine', 700, R.gain(0.018, fl), t);
@@ -2490,7 +2547,9 @@ export class Audio {
     const pn = R.pan(g); pn.connect(sg);
     const lp = R.filt('lowpass', 8000, 0.5, pn);
     const bp = R.filt('bandpass', 900, 0.8, lp);
-    R.noise(this.nb.p, bp, t);
+    const jet = this._loop('jetLoop', null);
+    if (jet) R.noise(jet, R.gain(.9, lp), t);
+    R.noise(jet || this.nb.p, bp, t);
     R.noise(this.nb.b, R.filt('lowpass', 200, 0.8, R.gain(1.2, lp)), t);
     Object.assign(R, { g, sg, pn, lp, bp, seen: t, on: t });
     return R;
@@ -2515,7 +2574,8 @@ export class Audio {
       // 柴油引擎：低頻鋸齒＋次八度方波，棕噪以點火頻率調幅（突突突）
       const eng = R.osc('sawtooth', P.f, R.filt('lowpass', 160, 1.2, R.gain(0.5, lp)), t);
       const sub = R.osc('square', P.f / 2, R.filt('lowpass', 90, 0.8, R.gain(0.3, lp)), t);
-      const rum = R.gain(0.6, lp);
+      const rum = R.gain(0.6, lp), real = this._loop('engineLoop', null);
+      if (real) { R.src = R.noise(real, R.gain(.75, lp), t); }
       R.noise(nb.b, R.filt('lowpass', 260, 0.7, rum), t);
       const fire = R.osc('sine', P.f / 2, null, t), fg = R.gain(0.4);
       fire.connect(fg); fg.connect(rum.gain);
@@ -2530,7 +2590,8 @@ export class Audio {
       // 旋翼：正弦 LFO 經窄脈衝曲線 → 切碎低頻雜訊＋低頻「砰」；渦輪高頻鳴＋嘶聲
       const rot = R.osc('sine', P.r0, null, t);
       const sh = R.add(c.createWaveShaper()); sh.curve = this.curves.chop;
-      const chop = R.gain(0, lp);
+      const chop = R.gain(0, lp), real = this._loop('heliLoop', null);
+      if (real) { R.src = R.noise(real, R.gain(.5, lp), t); }
       rot.connect(sh); sh.connect(chop.gain);
       R.noise(nb.p, R.filt('lowpass', 700, 0.8, R.gain(1.4, chop)), t);
       R.osc('sine', 62, R.gain(0.8, chop), t);
@@ -2540,8 +2601,9 @@ export class Audio {
       Object.assign(R, { rot, wh });
     } else {
       // 噴射機：粉紅噪帶通（呼嘯）＋高頻嘶＋低頻轟＋渦輪鋸齒鳴
-      const bp = R.filt('bandpass', 900, 0.7, R.gain(1.0, lp));
-      R.noise(nb.p, bp, t);
+      const bp = R.filt('bandpass', 900, 0.7, R.gain(1.0, lp)), real = this._loop('jetLoop', null);
+      if (real) { R.src = R.noise(real, R.gain(1.2, lp), t); }
+      R.noise(real || nb.p, bp, t);
       R.noise(nb.w, R.filt('highpass', 3000, 0.7, R.gain(0.25, lp)), t);
       R.noise(nb.b, R.filt('lowpass', 220, 0.7, R.gain(0.7, lp)), t);
       const wh = R.osc('sawtooth', 2000, R.filt('lowpass', 4000, 1, R.gain(0.05, lp)), t);
@@ -2557,6 +2619,7 @@ export class Audio {
     this._st(e.sg.gain, P.rv * Math.min(1, Math.sqrt(G.att) * 1.25) * (0.5 + 0.5 * lv), now, 0.1);
     if (e.pn.pan) this._st(e.pn.pan, G.pan, now, 0.08);
     this._st(e.lp.frequency, G.fc, now, 0.08);
+    if (e.src) this._st(e.src.playbackRate, (e.kind === 'apc' ? 1.05 : .8) * (1 + (e.eng ? .45 : .15) * lv) * dop, now, 0.15);
     if (e.eng) {
       const f = P.f * (1 + 0.7 * lv) * dop;
       this._st(e.eng.frequency, f, now, 0.2);
@@ -2827,6 +2890,7 @@ export class Audio {
     this.musLP = F('lowpass', this._dangerWant ? 1500 : 20000, 0.6, this.musVolG);
     this.musDuck = G(1, this.musLP);
     this.musIn = G(1, this.musDuck);
+    this.musRec = G(REC_K, this.musIn);
     const hv = c.createConvolver(); hv.normalize = true; hv.buffer = this._makeIR(HALL_IR);
     this.musRvb = G(1, F('highpass', 220, 0.7, hv));
     hv.connect(G(0.55, this.musIn));
@@ -2845,11 +2909,14 @@ for (const k of [
   'beam', 'missileLaunch', 'reload', 'saberOn', 'saberOff', 'saberSwing', 'lockTick', 'lockMulti', 'hitmarker',
   'hurt', 'alert', 'setLockAlert', 'setDanger', 'overdrive', 'ui', 'enemyStep', 'enemyBoost', 'enemyBeam', 'mg',
   'cannon', 'missileLaunch3d', 'whiz', 'impact', 'explosion', 'debris', 'trample',
-  'music', 'setIntensity', 'setMusicVolume', 'vehicleLoop', 'vehicleStop',
+  'music', 'setIntensity', 'setMusicVolume', 'vehicleLoop', 'vehicleStop', 'cannonCharge', 'cannonFire', 'collapse', 'groan', 'airflow',
 ]) {
-  const f = Audio.prototype[k];
+  const f = Audio.prototype[k], real = REAL[k];
   Audio.prototype[k] = function (...args) {
-    try { return f.apply(this, args); } catch (e) {
+    try {
+      if (real && this.fxb) { if (!this._ok()) return; this.fxb.k = MIX[k] ?? 1; if (real.call(this, this.fxb, ...args) !== false) return; }
+      return f.apply(this, args);
+    } catch (e) {
       this.lastError = e;
       if (!this._warned) { this._warned = true; console.warn('[audio] ' + k + ' 失敗：', e); }
     }

@@ -7,6 +7,7 @@
 // 沿用父類：music、explosion、impact、debris、ui、enemyStep（巨型敵機）、setPaused、setVolume、setIntensity、setDanger。
 
 import { Audio } from '../audio.js';
+import { REAL_FOOT, MIX_FOOT } from '../audio-bank.mjs?v=1';
 import { fieldScores } from './campaign-score.mjs';
 
 const SOS = 343;
@@ -65,6 +66,7 @@ export class ZeroAudio extends Audio {
   constructor() {
     super();
     this.campaignScores = fieldScores;
+    this.packs = ['common', 'mech', 'foot'];
     this.dn = new Map();       // 無人機循環（id → Rig）
     this.hb = null;            // 低血量心跳循環
     this.al = null;            // 基地警報循環
@@ -642,6 +644,7 @@ export class ZeroAudio extends Audio {
     if (e.pn.pan) this._st(e.pn.pan, G.pan, now, 0.08);
     this._st(e.lp.frequency, G.fc, now, 0.08);
     const f = (150 + 90 * lv) * dop;
+    if (e.src) this._st(e.src.playbackRate, (.85 + .35 * lv) * dop, now, .12);
     this._st(e.b1.frequency, f, now, 0.12);
     this._st(e.b2.frequency, f * 1.068, now, 0.12);
     this._st(e.bl.frequency, f * 0.2, now, 0.12);
@@ -840,7 +843,25 @@ export class ZeroAudio extends Audio {
   }
 
   // 警報號笛：同一支 LFO 同時開關閘門並推高音高（同父類 _klaxon 的做法，較慢、較低、送大量殘響）
+  // 音效庫載好後：街上的風、遠處的火；警報換成真的警鈴
+  _ambReal(B) {
+    const t = this.ctx.currentTime, R = this._rig(), g = R.gain(0, this.ambG);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + 3);
+    R.noise(B.loop('windLoop'), R.filt('lowpass', 2600, .5, R.gain(.16, g)), t);
+    R.noise(B.loop('fireLoop'), R.filt('lowpass', 900, .5, R.gain(.03, g)), t);
+    this.ambG.gain.setTargetAtTime(.38, t + 3, 1);          // 合成的風聲退到底下
+    this.ambR = R;
+    if (this.al) { this._fadeKill(this.al, .3); this.al = this._alarmLoop(); }
+  }
+
   _alarmLoop() {
+    const bell = this._loop('alarmLoop', null);
+    if (bell) {
+      const t = this._now(), R = this._rig(), out = R.gain(0, this.bus.world);
+      out.gain.setValueAtTime(0, t); out.gain.linearRampToValueAtTime(.2, t + .3); out.connect(R.gain(.5, this.rvbIn));
+      R.noise(bell, R.filt('lowpass', 3200, .7, out), t); R.out = out;
+      return R;
+    }
     const c = this.ctx, t = this._now(), R = new Rig(c);
     const out = R.gain(0, this.bus.world);
     out.gain.setValueAtTime(0, t);
@@ -870,6 +891,8 @@ export class ZeroAudio extends Audio {
     const b1 = R.osc('sawtooth', 190, buzz, t), b2 = R.osc('sawtooth', 203, buzz, t);
     const bl = R.osc('sine', 38, null, t), blg = R.gain(0.35);
     bl.connect(blg); blg.connect(buzz.gain);
+    const rotor = this._loop('rotor', null);
+    if (rotor) R.src = R.noise(rotor, R.gain(.4, lp), t);
     R.osc('sine', 95, R.gain(0.18, lp), t);
     R.osc('triangle', 190, R.gain(0.05, lp), t);
     R.noise(nb.p, R.filt('bandpass', 1800, 0.8, R.gain(0.35, lp)), t);
@@ -950,11 +973,14 @@ export class ZeroAudio extends Audio {
 for (const k of [
   'rifle', 'pistol', 'dry', 'reload', 'swap', 'scope', 'step', 'jump', 'land', 'breath', 'holdBreath',
   'hurt', 'shieldBreak', 'shieldRecharge', 'lowHealth', 'enemyShot', 'sniperGlint', 'whiz', 'hit', 'hitmark',
-  'bodyFall', 'trooperStep', 'radio', 'droneLoop', 'droneStop', 'alarm', 'door', 'mechBoot', 'grenade',
+  'bodyFall', 'trooperStep', 'radio', 'droneLoop', 'droneStop', 'alarm', 'door', 'mechBoot', 'grenade', 'smg', 'throw',
 ]) {
-  const f = ZeroAudio.prototype[k];
+  const f = ZeroAudio.prototype[k], real = REAL_FOOT[k];
   ZeroAudio.prototype[k] = function (...args) {
-    try { return f.apply(this, args); } catch (e) {
+    try {
+      if (real && this.fxb) { if (!this._ok()) return; this.fxb.k = MIX_FOOT[k] ?? 1; if (real.call(this, this.fxb, ...args) !== false) return; }
+      return f.apply(this, args);
+    } catch (e) {
       this.lastError = e;
       if (!this._warned) { this._warned = true; console.warn('[zero-audio] ' + k + ' 失敗：', e); }
     }
