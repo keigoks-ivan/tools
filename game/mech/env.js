@@ -1013,12 +1013,13 @@ function buildingMaterial(A, fi) {
     emissive: new THREE.Color(1.0, 0.62, 0.3), emissiveIntensity: 1,
   });
   m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, { surfaceAtlas: A.surfaceAtlas, surfaceReady: A.surfaceReady });
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float burn; varying float vBurn; varying vec3 vBW;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvBurn = burn; vBW = (modelMatrix * vec4(transformed,1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying float vBurn; varying vec3 vBW;
+        varying float vBurn; varying vec3 vBW; uniform sampler2D surfaceAtlas; uniform float surfaceReady;
         float bh(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
         float bn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
           return mix(mix(bh(i),bh(i+vec2(1,0)),f.x), mix(bh(i+vec2(0,1)),bh(i+vec2(1,1)),f.x), f.y); }
@@ -1040,7 +1041,19 @@ function buildingMaterial(A, fi) {
         float room = 0.75 + 0.25 * bh(paneCell + 1.7);
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * room + vec3(0.035, 0.032, 0.024) * blind, winMask * (1.0 - bfac));
         roughnessFactor = mix(roughnessFactor, 0.2 + 0.18 * bh(paneCell), winMask * (1.0 - bfac));
-        roughnessFactor = mix(roughnessFactor, 0.95, bfac);`)
+        roughnessFactor = mix(roughnessFactor, 0.95, bfac);
+        {
+          // 近看的牆面：立面貼圖一公尺只有幾十個像素，走近時疊上公尺尺度的水泥掃描、水痕與修補色差；遠了自動淡掉
+          vec2 wall = vec2(hz, vBW.y); float px = max(fwidth(wall.x), fwidth(wall.y)), closeK = (1.0 - smoothstep(.02, .11, px)) * (1.0 - winMask) * (1.0 - bfac);
+          if (closeK > .01 && surfaceReady > .5) {
+            vec2 cuv = wall / 3.4, g1 = dFdx(cuv) * .484, g2 = dFdy(cuv) * .484;
+            float scan = dot(textureGrad(surfaceAtlas, vec2(.508) + fract(cuv) * .484, g1, g2).rgb, vec3(.33));
+            float run = bn(vec2(hz * 2.3, vBW.y * .09)) * bn(vec2(hz * 7.0, vBW.y * .05 + 3.0));
+            float patchy = bn(wall * vec2(.31, .42) + 7.0);
+            diffuseColor.rgb *= mix(1.0, (.42 + scan * 1.5) * (1.0 - .38 * smoothstep(.22, .6, run)) * mix(.86, 1.1, patchy), closeK * .8);
+            roughnessFactor = mix(roughnessFactor, clamp(.98 - scan * .3, .5, 1.0), closeK * .6);
+          }
+        }`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
         metalnessFactor = winMask * (1.0 - bfac) * 0.06;`)
       .replace('#include <emissivemap_fragment>', `
@@ -1051,7 +1064,7 @@ function buildingMaterial(A, fi) {
         vec3 wc = mix(vec3(1.0, 0.62, 0.3), vec3(0.95, 0.85, 0.7), step(0.7, bh(cell + 3.1)));
         totalEmissiveRadiance = (wc * lit * 0.25 + vec3(3.0, 0.9, 0.2) * fire) * winMask * (0.4 + 0.6 * bh(cell + 9.7));`);
   };
-  m.customProgramCacheKey = () => 'facade-' + fi + '-v5' + (A.fac[fi][0].userData.baked ? 'b' : '');
+  m.customProgramCacheKey = () => 'facade-' + fi + '-v6' + (A.fac[fi][0].userData.baked ? 'b' : '');
   patchGroundAO(m);
   return m;
 }
@@ -1099,6 +1112,15 @@ function architecturalMaterial(A) {
             vec2 tile=vSurface<1.5?vec2(.5,.5):vec2(0.0,.5);
             vec3 scan=texture2D(surfaceAtlas,tile+vec2(.008)+fract(surfaceUV/(vSurface<1.5?4.0:5.0))*.484).rgb;
             diffuseColor.rgb*=mix(vec3(1.0),scan*1.75,vSurface<1.5?.8:.9);
+            if(vSurface<1.5 && abs(vAN.y)<.5){
+              // 清水模：1.8 × 0.9 m 模板縫、每片深淺、繫件孔、從上往下的水痕；縫和孔由導數抗鋸齒
+              vec2 q=surfaceUV/vec2(1.8,.9),id=floor(q),f=fract(q),aa=max(fwidth(q),vec2(.0015));
+              vec2 e=min(f,1.0-f);float seam=1.0-min(smoothstep(.004-aa.x,.007+aa.x,e.x),smoothstep(.008-aa.y,.013+aa.y,e.y));
+              float tone=fract(sin(dot(id,vec2(127.1,311.7)))*43758.5453);
+              vec2 h=vec2(abs(abs(f.x-.5)-.25)*1.8,abs(f.y-.5)*.9);float hole=1.0-smoothstep(.016,.024+aa.x*1.8,length(h));
+              float drip=sin(surfaceUV.x*5.1+sin(surfaceUV.x*13.7)*1.3+sin(surfaceUV.y*.6)*.35);drip=smoothstep(.35,1.0,drip)*(.6+.4*sin(surfaceUV.x*2.3+surfaceUV.y*.21));
+              diffuseColor.rgb*=mix(.9,1.06,tone)*(1.0-seam*.34*(1.0-smoothstep(.05,.3,aa.y)))*(1.0-hole*.55*(1.0-smoothstep(.02,.1,aa.x)))*(1.0-drip*.17);
+            }
           }
           if (vSurface > 2.5 && vSurface < 3.5) {
             float tile = max(step(0.94, fract(vAW.z / 0.38)), step(0.92, fract(vAW.x / 0.24)));
@@ -1138,9 +1160,9 @@ function architecturalMaterial(A) {
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
         metalnessFactor = vSurface > 1.5 && vSurface < 2.5 ? 0.68 : vSurface > 3.5 && vSurface < 4.5 ? 0.15 : 0.0;`)
       .replace('vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;', `vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;
-        if (vSurface > 0.5) mapN.xy *= vSurface > 3.5 && vSurface < 4.5 ? 0.03 : 0.2;`);
+        if (vSurface > 0.5) mapN.xy *= vSurface > 3.5 && vSurface < 4.5 ? 0.03 : vSurface < 1.5 ? 0.42 : 0.2;`);
   };
-  m.customProgramCacheKey = () => 'architecture-v5';
+  m.customProgramCacheKey = () => 'architecture-v6';
   patchGroundAO(m);
   return m;
 }
@@ -2660,7 +2682,7 @@ export class World {
     }
     const curbMat=architecturalMaterial(this.A);curbMat.color.setHex(0xffffff);
     const curbMesh = new THREE.Mesh(curb.geometry(),curbMat);
-    curbMesh.receiveShadow = true; scene.add(curbMesh);
+    curbMesh.name = 'city-curbs'; curbMesh.receiveShadow = true; scene.add(curbMesh);
 
     // 神戶港塔與住宅神社放在既有公園用地，保留戰鬥道路和目標建築。
     const parks = this.blocks.filter(b => b.kind === 'park' && Math.hypot(b.x, b.z) > 200);

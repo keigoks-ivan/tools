@@ -8,6 +8,7 @@ import { streetFloor, serviceRail } from './service-levels.mjs';
 import { buildZeroJourney } from './zero-journey.mjs';
 import { Builder, eraseRange, grimeShader } from './kit.js';
 import * as PR from './props.js';
+import { furnisher } from './furnish.js';
 import { facade, FLOOR } from './models.js';
 import { shopMaterial, shopUV, civicMaterial, japaneseWall, kobeRoadMaterial, streetGlassMaterial } from '../urban.js';
 import { roofline } from '../roofline.js';
@@ -135,7 +136,7 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
     floor.customProgramCacheKey=()=> 'street-surface-floor-rain-v2';
   }
   const b = new Builder(mats, solid);
-  const M = { b, lights: [], zones: {}, marks: {}, targets: {}, items: {}, cars: [] };
+  const M = { b, rooms: [], lights: [], zones: {}, marks: {}, targets: {}, items: {}, cars: [] };
   // ---- 任務用（script.js 的 targets／pickups 用 id 找）
   // 要炸掉的目標：可破壞的道具（destruct.js 的 BRK 裡有的模型，例如 portable_generator、utility_box_02）；沒有模型就不放，那一段的「炸掉目標」自動算完成
   const target = (id, name, x, z, ry = 0, y = 0, o = {}) => { const h = PL && PL.M.has(name) ? PL.add(name, x, y, z, ry, { solid: true, hit: 'metal', ...o }) : null; if (h) M.targets[id] = { h, p: new THREE.Vector3(x, y + 0.9, z) }; };
@@ -476,6 +477,7 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
   // 室內空間：地板、天花板、四面牆（有門窗）、上方樓層量體
   const room = (x0, x1, z0, z1, o = {}) => {
     const h = o.h || H1, t = 0.3, wm = o.wall || 'plaster', ext = o.ext || wm;
+    M.rooms.push([x0 - t, x1 + t, z0 - t, z1 + t]);
     if(o.stairwell) streetFloor(b,o.floor||'tile',x0,x1,z0,z1);
     else b.deco(o.floor || 'tile', x0, x1, 0, 0.03, z0, z1, { skip: 'ny', dim: 0.8 });
     if (!o.open) b.block(o.ceil || 'plaster', x0 - t, x1 + t, h, h + 0.3, z0 - t, z1 + t, { dim: 0.75 });
@@ -727,14 +729,7 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
     const g = new THREE.BoxGeometry(0.08, 0.25, len);
     b.mesh('metal', g.rotateX(-ang), x, (y0 + y1) / 2 - 0.1, (z0 + z1) / 2, 0, { shade: 0.85 });   // 預設明暗以放置點為地面，樑下半段會變全黑
   }
-  // 病床：碰撞跟原本的方塊一樣；外觀是鐵床架、四腳、白床墊、枕頭
-  function bed(x, z0, z1) {
-    solid.add({ x0: x - 0.5, x1: x + 0.5, y0: 0, y1: 0.6, z0, z1, mat: 'metal' });
-    b.deco('metal', x - 0.5, x + 0.5, 0.42, 0.52, z0, z1);
-    for (const px of [x - 0.46, x + 0.42]) for (const pz of [z0 + 0.05, z1 - 0.1]) b.deco('metal', px, px + 0.04, 0, 0.42, pz, pz + 0.04);
-    b.deco('canvas', x - 0.45, x + 0.45, 0.52, 0.75, z0 + 0.08, z1 - 0.1, { tint: [0.78, 0.78, 0.74] });
-    b.deco('canvas', x - 0.3, x + 0.3, 0.75, 0.84, z1 - 0.48, z1 - 0.14, { tint: [0.85, 0.85, 0.82] });
-  }
+  const F = furnisher(b, solid);
   // 車的碰撞盒：正放一個盒子；斜放切成沿車長的三段，各自取外接盒（原本一個大外接盒，斜的車四角會有看不見的牆）
   function carBoxes(g, x, y, z, ry) {
     const bb = new THREE.Box3();
@@ -1093,7 +1088,7 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
   doorFrame('z', -60.15, -42, 1.8); doorFrame('z', -43.85, -42, 1.8);
   // 貨架
   for (const z of [-47.5, -44.5, -39, -36.5]) P.shelf(-57, -50, z - 0.3, z + 0.3, 1.8, 'olive', [0.6, 1.2]);
-  b.block('paint2', -49, -46, 0, 1.0, -38.5, -37.5); b.deco('metal', -49.05, -45.95, 1.0, 1.05, -38.55, -37.45);   // 櫃台（淺色烤漆＋鐵檯面）
+  F.counter(-49, -46, -38.5, -37.5, 1.05, { back: 'z1', base: 1.0 });   // 收銀櫃台
   // 挖通原本的基座，兩端分別接上傳令所、商店貨梯口。
   keepRnd(() => {
     mass(-60, -36, -92, -50, 13, 'wall', 'w', { y0:3.7 });
@@ -1446,10 +1441,9 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
       mass(-43.7, -36, 6, 18, 16, 'concrete', 's', { y0: 3.9 });
       // 病歷櫃兩排（東西向）、東牆的辦公桌、東南角的檔案櫃、東北角的矮櫃、一個倒下的櫃子、地上散落的病歷
       P.shelf(-43.3, -39.8, 7.5, 8.1, 2.1, 'paint', [0.45, 1.0, 1.55]); P.shelf(-43.3, -39.8, 9.3, 9.9, 2.1, 'paint', [0.45, 1.0, 1.55]);
-      b.block('paint2', -37.25, -36.3, 0, 0.74, 10.3, 12.1); b.deco('metal', -37.3, -36.3, 0.74, 0.78, 10.25, 12.15, { solid: false });
-      b.block('paint', -36.95, -36.3, 0, 1.3, 6.5, 9.6); for (const z of [7.53, 8.57]) b.deco('void', -36.97, -36.95, 0.05, 1.28, z - 0.01, z + 0.01, { solid: false });
-      for (const y of [0.45, 0.88]) b.deco('void', -36.97, -36.95, y - 0.01, y + 0.01, 6.5, 9.6, { solid: false });
-      b.block('paint', -38.6, -36.3, 0, 1.25, 17.05, 17.7); b.deco('metal', -38.62, -36.3, 1.25, 1.28, 17.03, 17.7, { solid: false });
+      F.counter(-37.25, -36.3, 10.3, 12.1, 0.78, { back: 'x0', base: 0.74, lip: .03 });
+      F.cabinet(-36.95, -36.3, 6.5, 9.6, 1.3, { side: 'x0', rows: 4, n: 6, mat: 'paint', tint: [.1, .125, .115] });
+      F.cabinet(-38.6, -36.3, 17.05, 17.7, 1.28, { side: 'z0', rows: 3, n: 4, mat: 'paint', tint: [.1, .125, .115] });
       b.block('paint', -41.2, -39.6, 0, 0.55, 14.1, 14.7);   // 倒下的檔案櫃（矮掩體）
       for (const [x, z, ry] of [[-42.2, 12.4, 0.3], [-41.6, 11.2, 1.2], [-39.3, 13.1, 2.1], [-40.4, 15.8, 0.7], [-38.1, 10.4, 2.6], [-42.8, 14.9, 1.9], [-45.2, 13.3, 0.9], [-39.2, 7.0, 0.4]])
         b.obox('canvas', x, 0.034, z, 0.15, 0.004, 0.21, ry, { solid: false, tint: [0.86, 0.85, 0.8] });
@@ -1462,6 +1456,9 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
       hk = k0;
     }
     b.block('concrete', -43.7, -36, 0, 3.6, 18, 18.3);   // 病房南邊、大廳東邊之間 30 cm 的縫補起來
+    // 兩間之間 30 cm 的牆縫：地板和天花板補滿，不然會透出外面的亮光
+    b.deco('tile', -44, -43.7, 0, .03, 6.3, 18.3); b.deco('tile', -59.6, -44, 0, .03, 18, 18.3);
+    b.deco('concrete', -44, -43.7, 4, 4.3, 6, 18.3); b.deco('concrete', -59.6, -44, 4, 4.3, 18, 18.3);
     // 急診雨遮＋紅十字
     b.block('concrete', -55.5, -48.5, 3.9, 4.2, 2.8, 6); P.column(-55, 3.3, 3.9, 0.2); P.column(-49, 3.3, 3.9, 0.2);
     b.deco('red', -52.4, -51.6, 5.2, 7.6, 5.9, 6.0, { solid: false }); b.deco('red', -53.2, -50.8, 6.0, 6.8, 5.9, 6.0, { solid: false });
@@ -1470,7 +1467,7 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
     if (PL) for (const [x, z, ry] of [[-56.75, 5.4, 1.3], [-48.8, 5.5, 0.2], [-51.8, 1.3, 2.9]]) PL.add('Barrel_01', x, 0, z, ry, { solid: true, hit: 'metal' });
     for (const [x, z] of [[-55.9, 5.3], [-49.6, 5.3], [-52.6, 1.6]]) b.deco('void', x - 0.012, x + 0.012, 0.03, 0.045, z - 1.1, z - 0.36, { solid: false });   // 桶子接出來的引線
     // 大廳：掛號櫃台、候診椅、推床、敵人的沙包
-    b.block('paint2', -50, -45.5, 0, 1.1, 11.6, 12.6); b.deco('metal', -50.1, -45.4, 1.1, 1.16, 11.5, 12.7, { solid: false });
+    F.counter(-50, -45.5, 11.6, 12.6, 1.16, { back: 'z1', base: 1.1, tint: [.21, .25, .22] });
     // 候診椅：一排五張（碰撞仍是一整條）
     for (const z of [8.5, 10.5]) {
       solid.add({ x0: -58.5, x1: -54, y0: 0, y1: 0.5, z0: z, z1: z + 0.6, mat: 'metal' });
@@ -1478,22 +1475,22 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
       for (let i = 0; i < 5; i++) { const x = -58.5 + 0.1 + i * 0.88; b.deco('paint', x, x + 0.8, 0.4, 0.46, z + 0.04, z + 0.52, { tint: [0.5, 0.62, 0.75] }); b.deco('paint', x, x + 0.8, 0.5, 0.92, z + 0.52, z + 0.58, { tint: [0.5, 0.62, 0.75] }); }
       for (const x of [-58.3, -56.25, -54.2]) b.deco('metal', x - 0.03, x + 0.03, 0, 0.36, z + 0.25, z + 0.35);
     }
-    b.block('metal', -46.5, -45, 0.6, 0.8, 7.5, 9.6); for (const [x, z] of [[-46.3, 7.7], [-45.2, 7.7], [-46.3, 9.4], [-45.2, 9.4]]) b.deco('metal', x - 0.03, x + 0.03, 0, 0.6, z - 0.03, z + 0.03, { solid: false });
+    F.trolley(-46.5, -45, 7.5, 9.6);
     P.sandbags(-51, 15, 3, 0); P.crate(-57.5, 16.5, 1.0, 0.3);
     // 病房區：床、隔簾、半高隔牆（掩護）、護理站
     for (const x of [-57, -52, -47, -42]) {
-      bed(x, 31.6, 33.6); b.deco('metal', x - 0.5, x + 0.5, 0.6, 1.3, 33.5, 33.6, { solid: false });
+      F.bed(x, 31.6, 33.6, { made: x !== -52 });
       b.mesh('canvas', PR.curtain(3.8, 2.3), x + 2.32, 0.2, 31.9, 0, { shade: 0.95, tint: [0.44, 0.54, 0.52] });   // 淡綠色病床隔簾（有皺褶）
-      b.deco('metal', x + 2.29, x + 2.35, 2.5, 2.54, 29.95, 33.85); for (const rz of [30.4, 33.4]) b.deco('metal', x + 2.305, x + 2.335, 2.54, 3.6, rz, rz + 0.03);   // 隔簾的軌道和吊桿（原本簾子浮在半空）
+      F.tube(x + 2.32, 2.52, 29.95, x + 2.32, 2.52, 33.85, .016); for (const rz of [30.4, 33.4]) F.tube(x + 2.32, 2.52, rz, x + 2.32, 3.6, rz, .009);   // 隔簾的軌道和吊桿（原本簾子浮在半空）
     }
     for (const x of [-56, -45]) b.block('plaster', x - 1.8, x + 1.8, 0, 1.4, 25.8, 26.1);
-    b.block('paint2', -51.5, -48.5, 0, 1.05, 21.5, 23);   // 護理站
+    F.counter(-51.5, -48.5, 21.5, 23, 1.05, { back: 'z0', lip: .03, tint: [.14, .23, .22] });   // 護理站
     b.block('plaster', -41, -40.7, 0, 1.4, 19, 23);
     // 隼的病床（最東邊）：空的床、床單上的血、床邊桌上的啟動金鑰
     const kx = -38.6, kz = 32.4;
-    bed(kx - 1.2, 31.6, 33.6);
+    F.bed(kx - 1.2, 31.6, 33.6, { made: false });
     b.deco('red', kx - 1.5, kx - 0.95, 0.751, 0.76, 32.2, 33.1, { solid: false }); b.deco('red', kx - 2.2, kx - 1.2, 0.035, 0.04, 30.8, 31.6, { solid: false });
-    b.block('metal', kx - 0.4, kx + 0.4, 0, 0.8, kz - 0.4, kz + 0.4);
+    F.cabinet(kx - 0.4, kx + 0.4, kz - 0.4, kz + 0.4, 0.8, { side: 'z0' });
     const key = new THREE.Group();
     key.add(new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.035, 0.24), new THREE.MeshStandardMaterial({ color: 0x1e2227, roughness: 0.4, metalness: 0.8 })));
     const kl = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.037, 0.2), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.3, 1.6, 2.6) })); kl.userData.noAO = true; key.add(kl);

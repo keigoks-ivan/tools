@@ -34,6 +34,41 @@ export function streetFloor(b,mat,x0,x1,z0,z1) {
   split(x0,x1,z0,z1,(l,r,a,d)=>b.deco(mat,l,r,0,mat==='floor'?.02:.03,a,d,{skip:'ny nx px nz pz'}));
 }
 
+// 城市路網的路緣石是整條街廓一根，會從後蓋的房間地板冒出來：把落在房間裡的那一段切掉（rooms＝[x0,x1,z0,z1]）
+export function cutCurbs(g, rooms) {   // 每根 5 面、20 頂點、30 索引（env.js 的 addBox）
+  const P=g.attributes.position,names=Object.keys(g.attributes),src=Object.fromEntries(names.map(n=>[n,g.attributes[n]]));
+  const out=Object.fromEntries(names.map(n=>[n,[]])),idx=[],old=g.index.array;
+  for(let i=0;i<P.count;i+=20){
+    let lo=[1e9,1e9],hi=[-1e9,-1e9];
+    for(let j=i;j<i+20;j++){const q=[P.getX(j),P.getZ(j)];for(const k of [0,1]){lo[k]=Math.min(lo[k],q[k]);hi[k]=Math.max(hi[k],q[k]);}}
+    const a=hi[0]-lo[0]>hi[1]-lo[1]?0:1,c=1-a;
+    let keep=[[lo[a],hi[a]]];
+    for(const r of rooms){
+      const R=[[r[0],r[1]],[r[2],r[3]]];
+      if(R[c][0]>=hi[c]||R[c][1]<=lo[c])continue;
+      keep=keep.flatMap(([s,e])=>[[s,Math.min(e,R[a][0])],[Math.max(s,R[a][1]),e]].filter(([x,y])=>y-x>.02));
+    }
+    for(const [s,e] of keep){
+      const base=out.position.length/3;
+      for(let j=i;j<i+20;j++){
+        const v=[P.getX(j),P.getZ(j)][a],t=v-lo[a]<hi[a]-v?s:e,f=i+Math.floor((j-i)/4)*4;
+        for(const n of names)for(let k=0;k<src[n].itemSize;k++){
+          let value=src[n].getComponent(j,k);
+          if(n==='position')value=k===(a?2:0)?t:value;
+          else if(/^uv/.test(n)&&t!==v){
+            // 同一面上、沿長邊的另一個角，用來換算貼圖要縮多少
+            for(let m=f;m<f+4;m++){const w=[P.getX(m),P.getZ(m)][a];if(Math.abs(w-v)>.1&&P.getY(m)===P.getY(j)&&[P.getX(m),P.getZ(m)][c]===[P.getX(j),P.getZ(j)][c]){value+=(src[n].getComponent(m,k)-value)*(t-v)/(w-v);break;}}
+          }
+          out[n].push(value);
+        }
+      }
+      for(let j=i/20*30;j<i/20*30+30;j++)idx.push(old[j]-i+base);
+    }
+  }
+  for(const n of names)g.setAttribute(n,new THREE.BufferAttribute(new src[n].array.constructor(out[n]),src[n].itemSize,src[n].normalized));
+  g.setIndex(idx);g.computeBoundingSphere();
+}
+
 // 原地形中央兩格涵蓋整座市區。只切這兩格，保留山稜的取樣與 UV。
 export function openServiceStairs(g) {
   const p=g.attributes.position,idx=g.index.array,points=Array.from(p.array),tri=[];

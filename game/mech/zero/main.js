@@ -17,7 +17,7 @@ import { collectMissionItem, syncMissionProps } from './mission-props.mjs';
 import { footCue } from './campaign-cues.mjs';
 import { ScenicMusic } from '../scenic-music.mjs';
 import { VehicleOps } from './vehicle-ops.mjs';
-import { belowStreet, openServiceStairs } from './service-levels.mjs';
+import { belowStreet, openServiceStairs, cutCurbs } from './service-levels.mjs';
 import { footWeather } from './foot-weather.mjs';
 import { cleanupTargets } from './cleanup.mjs';
 import { LightVolume } from '../light-volume.mjs';
@@ -153,6 +153,7 @@ if(!campaign) THREE.ShaderChunk.fog_pars_fragment=THREE.ShaderChunk.fog_pars_fra
 const solid = new Solid();
 const placer = new Placer(MODELS, solid);
 const map = buildMap(scene, SURF, solid, placer, A, world);
+{ const curbs = scene.getObjectByName('city-curbs'); if (curbs && !campaign) cutCurbs(curbs.geometry, map.rooms); }
 const storeInterior = campaign ? null : (await import('./market-interior.mjs')).marketInterior(scene,map,solid);
 if (demo) map.operationProps.G2 = [map.operationProps.G3[0]];
 world.refreshEnvironment();

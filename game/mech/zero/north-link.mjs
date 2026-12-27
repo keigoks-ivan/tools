@@ -1,4 +1,5 @@
 // 北區接駁庫、山路上的救護站和醫院分別建模。碰撞只在所屬章節啟用。
+import { furnisher } from './furnish.js';
 import * as THREE from 'three';
 import { Soldier } from './human.js';
 import { dressEvacuee } from './evacuee.mjs';
@@ -358,18 +359,25 @@ const evacEnd=-18.2;
 const evacZ=x=>29.2-Math.max(0,Math.min(1,(x+44)/5))*1.16;
 
 function ward(root,mats){
-  const b=new Builder(mats),lamps=group(root,'北棟床頭燈'),a=new Builder(mats);
+  const b=new Builder(mats),lamps=group(root,'北棟床頭燈'),a=new Builder(mats),F=furnisher(b,null);
   for(const x of [-57,-52,-47,-42,-39.8]){
-    b.deco('landmarkPaint',x-.46,x+.46,1.45,1.73,33.36,33.51,{tint:teal});
-    a.deco('lamp',x-.37,x+.37,1.52,1.65,33.33,33.37,{tint:x===-39.8?amber:ice});
-    b.deco('metal',x+.71,x+.74,0,2.24,32.03,32.06);
-    b.deco('metal',x+.5,x+.77,2.24,2.28,32.03,32.06);
-    b.deco('canvas',x+.51,x+.68,1.79,2.21,32.01,32.08,{tint:white});
+    // 床頭設備帶：鋁殼、燈槽、氣體與電源插座
+    F.rb(F.PAINT,x-.62,x+.62,1.44,1.74,33.4,33.51,.02,[.3,.32,.31]);
+    F.rb(F.METAL,x-.62,x+.62,1.435,1.455,33.385,33.5,.004,[.45,.47,.48]);
+    for(const [k,c] of [[-.52,[.05,.2,.07]],[-.44,[.32,.27,.05]],[.44,[.35,.36,.35]],[.52,[.35,.36,.35]]]){
+      F.rb(F.PAINT,x+k-.03,x+k+.03,1.56,1.62,33.385,33.41,.008,c);F.rb(F.METAL,x+k-.014,x+k+.014,1.576,1.604,33.37,33.39,.005,[.4,.41,.42]);
+    }
+    a.deco('lamp',x-.37,x+.37,1.52,1.65,33.375,33.4,{tint:x===-39.8?amber:ice});
+    // 點滴架：五爪底座、伸縮桿、掛鉤、軟袋與滴管
+    const px=x+.725,pz=32.045;F.tube(px,.09,pz,px,1.2,pz,.014);F.tube(px,1.2,pz,px,2.22,pz,.009);F.tube(px-.17,2.22,pz,px+.17,2.22,pz,.007);
+    for(let i=0;i<5;i++){const q=i*1.2566+x,ex=px+Math.sin(q)*.26,ez=pz+Math.cos(q)*.26;F.tube(px,.1,pz,ex,.055,ez,.011);F.tube(ex,.012,ez,ex,.055,ez,.02,[.03,.03,.032]);}
+    F.rb(F.PAINT,px-.22,px-.09,1.86,2.17,pz-.022,pz+.022,.02,[.5,.53,.52]);F.rb(F.PAINT,px-.2,px-.11,1.93,2.05,pz-.0235,pz+.0235,.004,[.2,.27,.36]);
+    F.tube(px-.155,2.17,pz,px-.155,2.22,pz,.003);F.tube(px-.155,1.86,pz,px-.15,1.72,pz,.008,[.5,.52,.52]);F.tube(px-.15,1.72,pz,px-.34,1.0,pz+.12,.0028,[.45,.47,.47]);
   }
   const slips=[];
   for(const [x,y,z] of [[-36.9,.78,11.1],[-50,1.05,22.76]]){
     b.deco('metal',x-.26,x+.26,y,y+.49,z-.18,z+.18);
-    b.deco('lamp',x-.27,x+.27,y+.09,y+.39,z-.19,z+.19,{tint:ice});
+    b.deco('lamp',x-.27,x+.27,y+.09,y+.39,z-.19,z+.19,{tint:[.2,.44,.58]});
     const office=x>-40;
     const slip=group(root,office?'住院索引':'呼叫紀錄'),d=new Builder(mats);
     slip.position.set(x,y+.49,z);slip.rotation.y=office?-Math.PI/2:0;
