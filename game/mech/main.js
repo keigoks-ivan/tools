@@ -1047,7 +1047,7 @@ async function game() {
     const C = combat;
     const radar = C.radar();
     cockpit.update(dt, hero, {
-      yaw: player.yaw, pitch: player.pitch, boot, scopeZoom: scopeView ? scopeZoom : 1, penetratorArmed: C.penetratorArmed,
+      yaw: player.yaw, pitch: player.pitch, vel: player.vel, calm: !shake, boot, scopeZoom: scopeView ? scopeZoom : 1, penetratorArmed: C.penetratorArmed,
       move: { x: inp.mx, y: inp.my }, turn: { x: inp.lookX * 25, y: inp.lookY * 25 },
       boost: player.boosting, rush: rushV, hover: player.hovering, speed: player.speed, alt: agl, vs: player.vel.y,
       ap: player.ap, apMax: player.apMax, en: player.en / 100, parts: C.parts,

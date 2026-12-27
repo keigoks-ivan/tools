@@ -336,6 +336,7 @@ export class Cockpit {
     this.holoRoot.matrixAutoUpdate = false;
     this.root.add(this.holoRoot);
     this.hLag = new THREE.Vector3();
+    this.mass = { p: 0, pv: 0, r: 0, rv: 0, y: 0, yv: 0, vx: 0, vz: 0, after: 0, afterS: 0, afterD: 0 };   // 機體的餘勢（慢擺）
     this.shellScale = new THREE.Vector3(1, 1, 1);
     scene.environment = world.envMap;
     scene.environmentIntensity = 0.15;
@@ -595,7 +596,27 @@ export class Cockpit {
   }
   // 重量感衝量（參數由 main.js 的 WEIGHT 給；舊流程不呼叫）：drop 頭部下沉、pitch 前點、roll 左右傾（dir 帶正負）
   bump(s, { drop, pitch, roll, vib }, dir = 0) {
+    const M = this.mass; M.afterS = s; M.afterD = dir; M.after = dir ? .12 : .2; M.yv -= (dir ? .10 : .85) * s;
     this.offV.y -= drop * s; this.sp.pv -= pitch * s; this.sp.rv += roll * dir * s; this.vib = Math.max(this.vib, vib * s);
+  }
+  // 幾十噸的餘勢：起步時人往後仰、煞車往前點、橫移往外倒，停下來後還會慢慢晃兩下（約一秒一個來回）；
+  // 腳踩實之後裝甲與骨架再沉一次。只動鏡頭，準星照樣對著瞄準點。鏡頭晃動關掉時整組歸零
+  sway(dt, ui) {
+    const M = this.mass, v = ui.vel;
+    if (!v || ui.calm || dt <= 0) { M.p = M.pv = M.r = M.rv = M.y = M.yv = M.after = 0; if (v) { M.vx = v.x; M.vz = v.z; } return; }
+    let ax = (v.x - M.vx) / dt, az = (v.z - M.vz) / dt; M.vx = v.x; M.vz = v.z;
+    const a = Math.hypot(ax, az), lim = a > 60 ? 60 / a : 1; ax *= lim; az *= lim;
+    const sn = Math.sin(ui.yaw), cs = Math.cos(ui.yaw), tp = (ax * sn + az * cs) * .00055, tr = (ax * cs - az * sn) * .00045;
+    if (M.after > 0 && (M.after -= dt) <= 0) {
+      const s = M.afterS; this.offV.y -= .30 * s; this.sp.pv -= .16 * s; this.sp.rv -= .10 * M.afterD * s; this.vib = Math.max(this.vib, .22 * s);
+    }
+    const n = Math.max(1, Math.ceil(dt / .008)), h = dt / n, w = 5.4, z = .27;
+    for (let i = 0; i < n; i++) {
+      M.pv += (w * w * (tp - M.p) - 2 * z * w * M.pv) * h; M.p += M.pv * h;
+      M.rv += (w * w * (tr - M.r) - 2 * z * w * M.rv) * h; M.r += M.rv * h;
+      M.yv += (-w * w * M.y - 2 * .42 * w * M.yv) * h; M.y += M.yv * h;
+    }
+    M.p = clamp(M.p, -.05, .05); M.r = clamp(M.r, -.045, .045); M.y = clamp(M.y, -.32, .2);
   }
   // 閃光（開火、爆炸）：c＝THREE.Color，i＝強度，pos＝方向（艙內座標，可省略）
   flashAt(c, i, x = 0.3, y = 0.1, z = -1.2) {
@@ -649,8 +670,9 @@ export class Cockpit {
       sp.rv += (-w * w * sp.r - 2 * z * w * sp.rv) * h; sp.r += sp.rv * h;
       sp.yv += (-w * w * sp.y - 2 * z * w * sp.yv) * h; sp.y += sp.yv * h;
     }
+    this.sway(dt, ui);
     this.off.x = clamp(this.off.x, -0.12, 0.12); this.off.y = clamp(this.off.y, -0.2, 0.2); this.off.z = clamp(this.off.z, -0.12, 0.12);
-    cam.position.copy(eye).add(this.off);
+    cam.position.copy(eye).add(this.off); cam.position.y += this.mass.y;
 
     // ---- 視線：瞄準方向＋一半的機身前傾／側傾＋晃動
     this.vib = Math.max(this.vib * Math.exp(-dt * 7), (ui.boost || 0) * 0.3 + (ui.hover || 0) * 0.15);
@@ -658,9 +680,9 @@ export class Cockpit {
     const jx = (Math.sin(t * 57) + Math.sin(t * 91) * 0.5) * 0.0035 * vb, jy = (Math.sin(t * 63) + Math.sin(t * 83) * 0.5) * 0.0025 * vb;
     const tX = b.torso.rotation.x + b.pelvis.rotation.x, tZ = b.torso.rotation.z + b.pelvis.rotation.z;
     const tY = mech.legYaw + b.pelvis.rotation.y + b.torso.rotation.y;
-    const vp = ui.pitch - 0.5 * tX + this.sp.p * 0.1 + jx;
+    const vp = ui.pitch - 0.5 * tX + this.sp.p * 0.1 + this.mass.p + jx;
     const vy = ui.yaw + Math.PI + this.sp.y * 0.08 + jy;
-    const vr = -0.5 * tZ + this.sp.r * 0.1;
+    const vr = -0.5 * tZ + this.sp.r * 0.1 + this.mass.r;
     const scoped = ui.scopeZoom > 1;
     cam.quaternion.setFromEuler(scoped ? _e.set(ui.pitch, ui.yaw + Math.PI, 0, 'YXZ') : _e.set(vp, vy, vr, 'YXZ'));
     this.fovKick = damp(this.fovKick, 0, 4, dt);
@@ -673,8 +695,8 @@ export class Cockpit {
 
     // ---- 駕駛艙相對視線：機身慢半拍（扭轉）、頭部彈簧位移、推進器高頻震
     const rY = clamp(wrap(tY - ui.yaw) * 0.5, -0.07, 0.07);
-    const rP = clamp(-0.12 * ui.pitch - 0.5 * tX, -0.12, 0.12) + jx * 1.5;
-    const rR = -0.5 * tZ + jy;
+    const rP = clamp(-0.12 * ui.pitch - 0.5 * tX + .35 * this.mass.p, -0.12, 0.12) + jx * 1.5;
+    const rR = -0.5 * tZ + .35 * this.mass.r + jy;
     this.root.quaternion.setFromEuler(_e.set(rP, rY, rR, 'YXZ'));
     _q.copy(cam.quaternion).invert();
     this.root.position.copy(this.off).negate().applyQuaternion(_q);

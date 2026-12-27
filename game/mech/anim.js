@@ -92,7 +92,7 @@ export class MechMotion {
     this.brace = 0; this.braking = 0; this.previousSpeed = 0;
     const b = m.bones, L = m.L;
     this.shoulderZ = b.shoulderR.position.z;
-    this.guard = 0; this.stagger = 0;
+    this.guard = 0; this.stagger = 0; this.heave = 0;
     this.landingPrep = 0; this.touchdown = 0; this.descent = 0; this.wasAirborne = false;
     this.signalLeft = 0;
     this.aimBlend = 0; this.lastStride = 0;
@@ -116,6 +116,7 @@ export class MechMotion {
     this.fPrev = 0; this.sPrev = 0; this.accF = 0; this.accS = 0;
     this.yawPrev = null; this.travelYaw = null; this.travelTurn = 0;
     this.dip = new Spring(11, 0.42);
+    this.slack = new Spring(19, .20); this.shoulderY = b.shoulderR.position.y;   // 肩甲與手臂掛在肩軸上的餘隙
     this.lean = new Spring(6.5, 0.32); this.roll = new Spring(6.5, 0.34);
     this.twist = new Spring(15, 0.5);
     this.armLX = new Spring(8, 0.36); this.armLZ = new Spring(8, 0.4);
@@ -176,7 +177,7 @@ export class MechMotion {
 
   // 外部撞擊／著地（0..1+）
   impact(s, travel) {
-    this.dip.v -= 5 * s;
+    this.dip.v -= 5 * s; this.slack.v -= 2.2 * Math.min(s, 1.2);
     if (this.gait) this.dip.v = Math.max(-10, this.dip.v);
     this.shock = Math.max(this.shock, Math.min(1.5, s));
     if (!this.gait || !travel) return;
@@ -798,6 +799,9 @@ export class MechMotion {
     b.torso.rotation.x = this.lean.step(leanT + (P ? this.brace * 0.06 - rc * 0.09 : 0), dt) + Math.sin(this.t * 47) * quake;
     b.torso.rotation.z = this.roll.step(rollT, dt) - b.pelvis.rotation.z * 0.8 + Math.sin(this.t * 39) * quake * 0.7;
     b.torso.rotation.x -= (P ? .065 : .13) * this.braking;
+    if (m.footfall) this.slack.v -= 1.1 * Math.min(1, af / 9 + .3);
+    const slack = clamp(this.slack.step(0, dt), -.09, .06);   // 踩地後兩側肩甲一前一後往下沉、彈兩下
+    b.shoulderR.position.y = this.shoulderY + slack * (m.footfall < 0 ? .7 : 1); b.shoulderL.position.y = this.shoulderY + slack * .8;
     if (P) {
       b.shoulderR.position.z = this.shoulderZ - clamp(rc, 0, 1.2) * .78;
       const cushion = Math.max(this.landingPrep, this.touchdown);
@@ -812,7 +816,8 @@ export class MechMotion {
       const steady = Math.max(tracking, this.aimBlend);
       const pivotLead = clamp(yawRate * .064, -.21, .21) * (1 - tracking) * walkW;
       b.torso.rotation.y += pivotLead * (1 - smooth(2, 9, af));
-      b.torso.rotation.x += loadPose[4] * g * (1 - .44 * walk) * (1 - .6 * steady) + change[1] * this.forwardStride;
+      this.heave = damp(this.heave, change[1], 8.5 / P.weight, dt);   // 上半身有幾十噸，起步與收步的前壓要跟著壓下去，不能一格到位
+      b.torso.rotation.x += loadPose[4] * g * (1 - .44 * walk) * (1 - .6 * steady) + this.heave * this.forwardStride;
       // 抵銷肩部彈簧的一部分延遲。腳到達步幅盡頭時，對側手臂也開始收回。
       const lead = clamp((stride - this.lastStride) * .055 / Math.max(.001, dt), -.45, .45);
       this.lastStride = stride;
