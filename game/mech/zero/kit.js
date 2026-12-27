@@ -245,6 +245,12 @@ function shadeY(y, o) { const base = o.dim ?? 1; const g = Math.max(0,y - (o.gro
 
 // ---------------------------------------------------------------- 碰撞盒
 // 每個盒子 {x0,x1,y0,y1,z0,z1, mat}；可選 ramp:{axis:'x'|'z', dir:±1}（樓梯：頂面沿軸線從 y0 升到 y1）
+// 兩種材質剛好貼在同一個平面時會互相閃爍（牆上的磚、水泥上的草）。替材質排前後：數字大的蓋在上面，只差幾格深度，看不出位移
+const LAYER = { concrete: 0, wall: 1, plaster: 1, kplaster: 1, metal: 1, kitanoGarden: 1, corr: 2, tile: 2, brick: 2, kbrick: 2, facade: 3, jpconcrete: 4, rust: 4, kitanoHeritage: 4, painted: 5, landmarkPaint: 5, void: 5 };
+export function layerOffset(m, k) {
+  const n = LAYER[k]; if (!n || m.transparent || m.polygonOffset) return;
+  m.polygonOffset = true; m.polygonOffsetFactor = 0; m.polygonOffsetUnits = -2 * n;   // 只差 1 格時遠看還是有條紋
+}
 export class Solid {
   constructor(cell = 6) { this.list = []; this.cell = cell; this.grid = new Map(); this.stamp = 0; }
   add(b) {
@@ -278,6 +284,8 @@ export class Solid {
     if (this.lowerLevels) for (const l of this.lowerLevels) {
       if (x > l.x0 && x < l.x1 && z > l.z0 && z < l.z1) { h = l.y; break; }
     }
+    // 連續的山坡（北野）：格子內插出來的高度，不用一格一個碰撞盒
+    if (this.hills) for (const l of this.hills) if (x > l.x0 && x < l.x1 && z > l.z0 && z < l.z1) h = Math.max(h, l.at(x, z));
     for (const b of this.near(x, z, r + 0.1, this._n1 || (this._n1 = []))) {
       if (b.noFloor || b.noMove || x < b.x0 - r || x > b.x1 + r || z < b.z0 - r || z > b.z1 + r) continue;
       const t = this.top(b, clamp(x, b.x0, b.x1), clamp(z, b.z0, b.z1));
@@ -361,6 +369,20 @@ export class Solid {
         if (x > l.x0 && x < l.x1 && z > l.z0 && z < l.z1) {
           best = t; bn = 1; bs = 1; bb = null;
         }
+      }
+    }
+    if (this.hills) for (const l of this.hills) {
+      let a = 0, e = best;   // 射線在山坡範圍內的那一段，每公尺看一次有沒有鑽到地面下
+      for (const [oo, dd, mn, mx] of [[o.x, d.x, l.x0, l.x1], [o.z, d.z, l.z0, l.z1], [o.y, d.y, -1e9, l.y1]]) {
+        if (Math.abs(dd) < 1e-9) { if (oo < mn || oo > mx) e = -1; continue; }
+        const p = (mn - oo) / dd, q = (mx - oo) / dd; a = Math.max(a, Math.min(p, q)); e = Math.min(e, Math.max(p, q));
+      }
+      if (e <= a) continue;
+      const over = (t) => o.y + t * d.y - l.at(o.x + t * d.x, o.z + t * d.z);
+      let last = a; if (over(a) < 0) continue;
+      for (let t = a; last < e; t++) {
+        const c = Math.min(t, e); if (over(c) < 0) { let lo = last, hi = c; for (let i = 0; i < 8; i++) { const m = (lo + hi) / 2; if (over(m) < 0) hi = m; else lo = m; } best = lo; bn = 1; bs = 1; bb = null; break; }
+        last = c;
       }
     }
     if (bn < 0 && best >= maxT) return null;
@@ -477,6 +499,7 @@ export class Builder {
       if (this.T[k]) continue;   // 別名：跟本尊同一個桶，不要畫兩次
       const g = b.geometry(); if (!g) continue;
       const m = new THREE.Mesh(g, this.mats[k]);
+      layerOffset(this.mats[k], k);
       m.castShadow = !this.mats[k].userData.noCast; m.receiveShadow = true;   // noCast：燈片、玻璃、地上的警示線投影子沒意義，省影子那一趟
       m.name = 'lvl-' + k; b.mesh = m;
       scene.add(m); out.push(m);

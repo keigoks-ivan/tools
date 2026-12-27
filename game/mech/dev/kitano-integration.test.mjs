@@ -33,7 +33,7 @@ function walk(solid,points,name) {
 for(const [name,build,script,harbor]of [['前傳',zeroMap,zeroScript,false],['續作',harborMap,harborScript,true]])
 test(`${name} 北野入口與地標連續可步行，獨立預算且保留任務點與駐軍`,t=>{
   const {scene,solid,map}=fixture(build,harbor,t),K=map.kitano;
-  assert(K.triangles<44000);assert(map.kitanoConnector.triangles<200);assert(map.meshes.length<=(harbor?15:31));
+  assert(K.triangles<52000);assert(map.kitanoConnector.triangles<200);assert(map.meshes.length<=(harbor?15:31));
   assert(map.baseTriangles<(harbor?130000:320000));
   assert(K.houses.length>=14&&Object.keys(K.routes).length>=18,'洋館庭院支路不完整');
   assert(Math.hypot(K.routes.walk.at(-1)[0]-K.routes.walk[0][0],K.routes.walk.at(-1)[2]-K.routes.walk[0][2])>=270,'北野主街不夠長');

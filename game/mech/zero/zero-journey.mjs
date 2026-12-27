@@ -130,18 +130,20 @@ function passages(scene,b,P,M) {
     b.deco('metal',x-.02,x+.02,2.57,3.34,z-.02,z+.02);
   const clear=[];
   for(const x of [-31.1,-18.95]) {
-    for(let z=-31;z<-21;z+=2) {
+    // 後面的牆到 z=-22 為止，最後一片只有半寬，尾端補一根立柱收邊
+    for(let z=-31;z<-22;z+=2) {const e=Math.min(z+2,-22);
       // 玻璃隔間：鋁框、踢腳板、中橫桿、防撞條；玻璃裝在框槽裡
       const frame=b.B.carMetal?'carMetal':'metal',A=[.06,.062,.066],D=[.05,.055,.06];
-      clear.push([x-.008,x+.008,.36,2.62,z+.03,z+1.94]);
+      clear.push([x-.008,x+.008,.36,2.62,z+.03,e-.06]);
       b.deco(frame,x-.035,x+.035,.03,2.72,z-.035,z+.03,{tint:A});
-      b.deco(frame,x-.03,x+.03,.29,.36,z+.03,z+1.965,{tint:A});
-      b.deco(frame,x-.03,x+.03,2.62,2.72,z+.03,z+1.965,{tint:A});
-      b.deco('landmarkPaint',x-.016,x+.016,.09,.29,z+.03,z+1.965,{tint:[.12,.13,.13]});
-      b.deco(frame,x-.03,x+.03,.03,.09,z+.03,z+1.965,{tint:D});
-      b.deco(frame,x-.022,x+.022,1.02,1.055,z+.03,z+1.965,{tint:A});
-      for(const [y,h] of [[1.38,.07],[1.49,.018]])b.deco('landmarkPaint',x-.0095,x+.0095,y,y+h,z+.03,z+1.965,{tint:[.055,.06,.06]});
-      b.deco('lamp',x-.12,x+.12,2.72,2.84,z,z+1.97,{tint:amber});
+      if(e===-22)b.deco(frame,x-.035,x+.035,.03,2.72,e-.035,e+.03,{tint:A});
+      b.deco(frame,x-.03,x+.03,.29,.36,z+.03,e-.035,{tint:A});
+      b.deco(frame,x-.03,x+.03,2.62,2.72,z+.03,e-.035,{tint:A});
+      b.deco('landmarkPaint',x-.016,x+.016,.09,.29,z+.03,e-.035,{tint:[.12,.13,.13]});
+      b.deco(frame,x-.03,x+.03,.03,.09,z+.03,e-.035,{tint:D});
+      b.deco(frame,x-.022,x+.022,1.02,1.055,z+.03,e-.035,{tint:A});
+      for(const [y,h] of [[1.38,.07],[1.49,.018]])b.deco('landmarkPaint',x-.0095,x+.0095,y,y+h,z+.03,e-.035,{tint:[.055,.06,.06]});
+      b.deco('lamp',x-.12,x+.12,2.72,2.84,z,e-.03,{tint:amber});
     }
   }
   scene.add(panes(clear));

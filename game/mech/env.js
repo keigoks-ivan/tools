@@ -2721,7 +2721,8 @@ export class World {
           else streetDetails.face(a,b,c,d,col);
         },
         sign: (pts,id) => signs.quad(...pts,normal(...pts),kitanoSignUV(id),[1,1,1]),
-        solid: b => this.kitanoSolid.add({ ...b, mat:'concrete' }),
+        solid: b => this.kitanoSolid.add({ mat:'concrete', ...b }),
+        hill: b => (this.kitanoSolid.hills ||= []).push(b),
         floor: b => this.kitanoSolid.add({ ...b, mat:'concrete' }),
       }, { ...KITANO_MAIN, ground });
       // 西側の既存道路から坂の入口まで、段差のない短い連絡路。

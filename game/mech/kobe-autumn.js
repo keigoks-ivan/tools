@@ -199,7 +199,7 @@ export function buildAutumnTrees(scene, points, height = () => 0, { light = fals
     const g=new THREE.BufferGeometry();
     for(const [name,array,size] of [['position',pos,3],['normal',normal,3],['uv',uv,2],['color',col,3]])g.setAttribute(name,new THREE.Float32BufferAttribute(array,size));
     g.setAttribute('leaf',new THREE.Float32BufferAttribute(new Float32Array(pos.length/3).fill(1),1));
-    const leaves=new THREE.Mesh(g,material);leaves.name='kobe-autumn-litter';leaves.receiveShadow=true;leaves.userData.noAO=true;scene.add(leaves);meshes.push(leaves);
+    const leaves=new THREE.Mesh(g,material);leaves.name='kobe-autumn-litter';leaves.position.y=.008;leaves.receiveShadow=true;leaves.userData.noAO=true;scene.add(leaves);meshes.push(leaves);
   }
   return {meshes,count:points.length};
 }

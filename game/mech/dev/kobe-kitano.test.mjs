@@ -43,7 +43,7 @@ test('完整北野近景與遠景保留地標、280m長街及不同洋館體量�
       for(const p of [a,b,c,d])assert(p[0]>=K.bounds.x0-.001&&p[0]<=K.bounds.x1+.001&&p[2]>=K.bounds.z0-.001&&p[2]<=K.bounds.z1+.001,'Geometry outside declared bounds');
     }
   }
-  assert(a.district.triangles<=44000);assert(far.district.triangles<=10000);
+  assert(a.district.triangles<=52000);assert(far.district.triangles<=12000);
   assert(a.district.planting.plants>=40);assert.equal(far.district.planting.plants,0);
 });
 

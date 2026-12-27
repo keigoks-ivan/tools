@@ -1207,11 +1207,11 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
     mass(36, 48, -38, -34, 9, 'concrete', 'nw', { kit: 'factory' });
     ground('floor', 36, 52, -42, -38);   // 檢查哨側巷直接接外圍作業坪
   }, [36, 48, -48, -34, 9, 'nw', { kit: 'factory' }]);
-  // 東側維修通道留六公尺缺口，可從貨櫃區繞入外圍哨站。
+  // 東側維修通道留六公尺缺口，可從貨櫃區繞入外圍哨站。（這個模型的網面離原點一公尺，往西擺 1 公尺才會跟碰撞同一條線）
   for (const [z0, z1] of [[-34, -12], [-6, 20]]) {
     if (PL && PL.M.has('modular_chainlink_fence')) {
       const L = PL.size('modular_chainlink_fence').x, count = Math.ceil((z1 - z0) / L), span = (z1 - z0) / count;
-      for (let i = 0; i < count; i++) PL.add('modular_chainlink_fence', 47, 0, z0 + (i + .5) * span, Math.PI / 2, { scale: [span / L, 1.3, 1] });
+      for (let i = 0; i < count; i++) PL.add('modular_chainlink_fence', 46, 0, z0 + (i + .5) * span, Math.PI / 2, { scale: [span / L, 1.3, 1] });
       solid.add({ x0: 46.8, x1: 47.2, y0: 0, y1: 3.3, z0, z1, mat: 'metal', noRay: true });
     } else P.fence('z', 47, z0, z1, 3.2);
   }

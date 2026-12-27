@@ -320,7 +320,9 @@ function stationModel(group,cab,mats,solid,panels){
   for(let x=-109;x<=83;x+=4){
     paint(x,y+2.24,-104.25,.21,4.48,.25,ink);
     light(x,y+1.16,-104,.14,.1,.38,x>=-25&&x<=-11?green:ice);
-    light(x,y+.42,-98.96,.25,.18,.18,x>=-25&&x<=-11?green:amber);
+    // 有牆的地方掛在牆上；門洞和月台缺口沒有牆，改成嵌在地上的燈條，才不會浮在半空
+    if(x>-100&&x<-26||x>-10&&x<71||x>75)light(x,y+.42,-98.96,.25,.18,.18,amber);
+    else light(x,y+.012,-98.96,.25,.024,.18,x>=-25&&x<=-11?green:amber);
   }
   for(let x=-32;x<=-28;x+=.6)line(x,-96,.3,3.2);
   for(let x=-25;x< -11;x+=1.2)line(x,-98.15,.94,.38);

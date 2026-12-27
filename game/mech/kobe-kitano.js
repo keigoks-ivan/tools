@@ -47,7 +47,7 @@ export function kitanoScenery(out,{x=0,z=0,ground=0,yaw=0,scale=1,length=280,det
   const co=Math.cos(yaw),si=Math.sin(yaw),P=(u,y,v)=>[x+scale*(u*co+v*si),ground+y*scale,z+scale*(-u*si+v*co)];
   const H=v=>v<=70?Math.max(0,v)*.115:v<=84?8.05:8.05+(v-84)*.115;
   const roadX=v=>v<=70?0:v<84?(v-70)*27/14:v<=136?27:v<164?27*(164-v)/28:0;
-  let triangles=0;const solids=[],floors=[],landmarks=[],treePoints=[],gardenSites=[],houses=[],lanes=[];
+  let triangles=0;const solids=[],floors=[],landmarks=[],treePoints=[],gardenSites=[],houses=[],lanes=[],cover=[];
   const tree=(u,y,v,s=.68)=>{const p=P(u,y,v);treePoints.push([p[0],p[2],s*scale,p[1]]);};
   const F=(a,b,c,d,col)=>{out.face(P(...a),P(...b),P(...c),P(...d),col);triangles+=2;};
   const B=(a,b,lo,hi,c,d,col)=>{
@@ -67,11 +67,11 @@ export function kitanoScenery(out,{x=0,z=0,ground=0,yaw=0,scale=1,length=280,det
     return {x0:Math.min(...pts.map(p=>p[0])),x1:Math.max(...pts.map(p=>p[0])),y0:ground+lo*scale,y1:ground+hi*scale,z0:Math.min(...pts.map(p=>p[2])),z1:Math.max(...pts.map(p=>p[2]))};
   };
   const solid=(a,b,lo,hi,c,d)=>{const q=bounds(a,b,lo,hi,c,d);solids.push(q);if(colliders)out.solid?.(q);};
-  const floor=(a,b,c,d,y0,y1=y0,axis='z')=>{
+  const floor=(a,b,c,d,y0,y1=y0,axis='z',inset=0)=>{
     const q=bounds(a,b,Math.min(y0,y1),Math.max(y0,y1),c,d);
     if(y0!==y1)q.ramp={axis:axis==='z'?(Math.abs(co)>.5?'z':'x'):(Math.abs(co)>.5?'x':'z'),dir:(axis==='z'?(Math.abs(co)>.5?co:si):(Math.abs(co)>.5?co:-si))*(y1-y0)>0?1:-1};
     else q.y0=q.y1-.08*scale;
-    floors.push(q);if(colliders)out.floor?.(q);
+    floors.push(q);cover.push([a+inset,b-inset,c,d,y0,y1,axis]);if(colliders)out.floor?.(q);
   };
   const beam=(a,b,r,col,sides=4)=>{
     const d=b.map((v,i)=>v-a[i]),L=Math.hypot(...d);if(L<.001)return;
@@ -90,6 +90,8 @@ export function kitanoScenery(out,{x=0,z=0,ground=0,yaw=0,scale=1,length=280,det
     floor(a,b,c,d,ya,yb,'x');if(Math.min(ya,yb)>.1)solid(a,b,0,Math.min(ya,yb)-.03,c,d);
   };
   const rail=(a,b,col=C.iron,spacing=1.05)=>{
+    // 平的欄杆擋人不擋子彈；沿階梯斜放的兩側已經有階梯本體
+    if(colliders&&Math.abs(a[1]-b[1])<.01){const q=bounds(Math.min(a[0],b[0])-.05,Math.max(a[0],b[0])+.05,a[1],a[1]+1.05,Math.min(a[2],b[2])-.05,Math.max(a[2],b[2])+.05);out.solid?.({...q,mat:'metal',noRay:true,noFloor:true,noContact:true});}
     if(!detail){for(const y of [.28,1])F([a[0],a[1]+y-.025,a[2]],[b[0],b[1]+y-.025,b[2]],[b[0],b[1]+y+.025,b[2]],[a[0],a[1]+y+.025,a[2]],col);for(const p of [a,b])beam(p,[p[0],p[1]+1.08,p[2]],.055,col);return;}
     beam([a[0],a[1]+1,a[2]],[b[0],b[1]+1,b[2]],.045,col);
     beam([a[0],a[1]+.28,a[2]],[b[0],b[1]+.28,b[2]],.028,col);
@@ -212,21 +214,23 @@ export function kitanoScenery(out,{x=0,z=0,ground=0,yaw=0,scale=1,length=280,det
     }
     dome(cx,cz,r+.18,y+h,1.55,C.roof);beam([cx,y+h+1.5,cz],[cx,y+h+2.3,cz],.025,C.iron);
   };
-  const garden=(a,b,c,d,y,frontTreeZ)=>{
+  // gate：從正面階梯進來的庭園，門開在階梯那裡；其他庭園從路邊的側門進
+  const garden=(a,b,c,d,y,frontTreeZ,gate)=>{
+    const middle=gate??(a+b)/2;
     path(a,b,c,d,y,C.grass);
     // 庭の擁壁を地表の草斜面につなぎ、街全体を独立した高い箱にしない。
     const side=(a+b)/2<roadX((c+d)/2)?-1:1,inner=side<0?b:a,outer=side<0?a:b,edge=side<0?-55.85:55.85;
     if(Math.abs(edge-outer)>.05){const pts=[[outer,y,c],[outer,y,d],[edge,0,d],[edge,0,c]];if(normal(...pts)[1]<0)pts.reverse();F(...pts,tint(C.grass,.9));floor(Math.min(outer,edge),Math.max(outer,edge),c,d,side<0?0:y,side<0?y:0,'x');}
-    for(let v=c;v<d;v+=4){const end=Math.min(d,v+4),rx=roadX(v)+side*4.7,nx=roadX(end)+side*4.7;
+    for(let v=c,end;v<d;v=end){end=Math.min(d,v+(roadX(v)===roadX(Math.min(d,v+4))?4:1));const rx=roadX(v)+side*4.7,nx=roadX(end)+side*4.7;
       if(side*(inner-rx)<=0||side*(inner-nx)<=0)continue;
       const pts=[[inner,y,v],[inner,y,end],[nx,H(end)+.025,end],[rx,H(v)+.025,v]];if(normal(...pts)[1]<0)pts.reverse();F(...pts,C.grass);
       const mid=roadX((v+end)/2)+side*4.7,ry=H((v+end)/2)+.025;floor(Math.min(inner,mid),Math.max(inner,mid),v,end,side<0?y:ry,side<0?ry:y,'x');
     }
-    const middle=(a+b)/2;for(const [lo,hi]of [[a,middle-2.5],[middle+2.5,b]]){const pts=[[lo,H(c-3)+.025,c-3],[hi,H(c-3)+.025,c-3],[hi,y,c],[lo,y,c]];if(normal(...pts)[1]<0)pts.reverse();F(...pts,tint(C.grass,.9));floor(lo,hi,c-3,c,H(c-3)+.025,y);}
+    for(const [lo,hi]of [[a,middle-2.5],[middle+2.5,b]]){const pts=[[lo,H(c-3)+.025,c-3],[hi,H(c-3)+.025,c-3],[hi,y,c],[lo,y,c]];if(normal(...pts)[1]<0)pts.reverse();F(...pts,tint(C.grass,.9));floor(lo,hi,c-3,c,H(c-3)+.025,y);}
     for(const edge of [[a,c,b,c],[a,d,b,d],[a,c,a,d],[b,c,b,d]]){
-      const [u,v,s,t]=edge;if(v===c&&t===c){rail([u,y,v],[(u+s)/2-1.3,y,t],C.iron);rail([(u+s)/2+1.3,y,v],[s,y,t],C.iron);}else rail([u,y,v],[s,y,t]);
+      const [u,v,s,t]=edge;if(v===c&&t===c){rail([u,y,v],[middle-1.5,y,t],C.iron);rail([middle+1.5,y,v],[s,y,t],C.iron);}else rail([u,y,gate===undefined&&u===inner&&s===inner?v+3.1:v],[s,y,t]);
     }
-    path((a+b)/2-1.05,(a+b)/2+1.05,c,d,y+.015);
+    path(middle-1.05,middle+1.05,c,d,y+.015);
     for(const [u,v]of [[a+3,c+3],[b-3,d-3]]){
       const treeZ=v===c+3&&frontTreeZ!==undefined?frontTreeZ:v;tree(u,y+(treeZ===v?.13:0),treeZ,detail?.68:.5);
       if(detail)B(u-1.7,u+1.7,y,y+.12,v-1.5,v+1.5,C.stone);path(u-1.6,u+1.6,v-1.4,v+1.4,y+.13,C.soil);
@@ -234,10 +238,44 @@ export function kitanoScenery(out,{x=0,z=0,ground=0,yaw=0,scale=1,length=280,det
     }
   };
 
+  // 高台と高台のあいだを埋める山肌。建物・道・庭のすぐ下を通り、空いたところは周りの高さからなめらかにつなぐ。
+  // 入口八メートルは平らなまま。接駁車が坂の下を横切る。
+  const hillside=()=>{
+    const cell=detail?2:4,nu=112/cell,nv=Math.ceil(length/cell),W=113,top=new Float32Array(W*(length+1)).fill(1e9),used=new Uint8Array(top.length);
+    for(const [a,b,c,d,y0,y1,axis]of cover)for(let v=Math.max(0,Math.ceil(c));v<=Math.min(length,d);v++)for(let u=Math.max(-56,Math.ceil(a));u<=Math.min(56,b);u++){
+      const t=axis==='x'?(u-a)/(b-a):(v-c)/(d-c),i=v*W+u+56,y=y0+(y1-y0)*t;top[i]=used[i]?Math.max(top[i],y):y;used[i]=1;}
+    // 庭や道の下では、斜面の高さをその表面に合わせる。段差の脇から芝の下へ潜り込ませない。
+    const near=new Map();
+    for(const q of cover)for(let i=Math.floor((q[0]+56)/4);i<=Math.floor((q[1]+56)/4);i++)for(let j=Math.floor(q[2]/4);j<=Math.floor(q[3]/4);j++){const k=j*64+i;let l=near.get(k);if(!l)near.set(k,l=[]);l.push(q);}
+    const over=(u,v,y)=>{const l=near.get(Math.floor(v/4)*64+Math.floor((u+56)/4));
+      if(l)for(const [a,b,c,d,y0,y1,axis]of l)if(u>=a&&u<=b&&v>=c&&v<=d)y=Math.max(y,y0+(y1-y0)*(axis==='x'?(u-a)/(b-a):(v-c)/(d-c)));return y;};
+    const N=nu+1,h=new Float32Array(N*(nv+1)),fixed=new Uint8Array(h.length);
+    for(let j=0;j<=nv;j++)for(let i=0;i<N;i++){const k=j*N+i,cu=i*cell,cv=j*cell;let lo=1e9;
+      for(let v=Math.max(0,cv-cell);v<=Math.min(length,cv+cell);v++)for(let u=Math.max(0,cu-cell);u<=Math.min(112,cu+cell);u++)if(used[v*W+u])lo=Math.min(lo,top[v*W+u]);
+      if(lo<1e9){h[k]=lo-.14;fixed[k]=1;}else h[k]=H(cv)*.6;
+      if(i===0||i===nu||cv<=8){h[k]=Math.min(h[k],-.12);fixed[k]=1;}}
+    for(let n=0;n<240;n++)for(let j=1;j<=nv;j++)for(let i=1;i<nu;i++){const k=j*N+i;if(!fixed[k])h[k]=Math.max(.06,(h[k-1]+h[k+1]+h[k-N]+h[j<nv?k+N:k-N])/4);}
+    const cv=j=>Math.min(length,j*cell);
+    for(let j=0;j<nv;j++)for(let i=0;i<nu;i++){
+      let open=false;   // 二十五センチ刻みで確かめる。道と石垣の間の細い隙間も残さない。
+      for(let v=j*cell+.125;v<Math.min(length,(j+1)*cell)&&!open;v+=.25)for(let u=i*cell-55.875;u<(i+1)*cell-56;u+=.25)if(over(u,v,-1e9)<-1e8){open=true;break;}
+      if(!open)continue;
+      const a=i*cell-56,b=a+cell,c=cv(j),d=cv(j+1),k=j*N+i,slope=Math.max(Math.abs(h[k+1]-h[k]),Math.abs(h[k+N]-h[k]),Math.abs(h[k+N+1]-h[k+1]),Math.abs(h[k+N+1]-h[k+N]))/cell;
+      const col=slope>1.5?C.stone:tint(C.grass,.80+.08*Math.sin(i*1.7+j*.9));F([a,h[k+N],d],[b,h[k+N+1],d],[b,h[k+1],c],[a,h[k],c],col);}
+    for(let i=0;i<nu;i++){const k=nv*N+i,a=i*cell-56;if(Math.max(h[k],h[k+1])>.05)F([a,0,length],[a+cell,0,length],[a+cell,Math.max(.03,h[k+1]),length],[a,Math.max(.03,h[k]),length],C.stone);}
+    const at=(wx,wz)=>{const dx=(wx-x)/scale,dz=(wz-z)/scale,u=(dx*co-dz*si+56)/cell,v=(dx*si+dz*co)/cell;if(u<0||v<0||u>nu||v>length/cell)return -1e9;
+      const i=Math.min(nu-1,Math.floor(u)),j=Math.min(nv-1,Math.floor(v)),p=u-i,q=v-j,k=j*N+i;
+      // 描く三角形と同じ対角線で高さを取る
+      const y=q>=p?h[k]+(h[k+N+1]-h[k+N])*p+(h[k+N]-h[k])*q:h[k]+(h[k+1]-h[k])*p+(h[k+N+1]-h[k+1])*q;return ground+over(u*cell-56,v*cell,y)*scale;};
+    if(colliders)out.hill?.({...bounds(-56,56,0,H(length),0,length),at});
+    return at;
+  };
   // 自然な斜面、幅六メートルの北野坂、側溝、石畳の歩道。中央は常に通れる。
-  F([-56,0,length],[56,0,length],[56,0,0],[-56,0,0],C.soil);
   for(let v=0;v<length;v+=7){const next=Math.min(length,v+7),a=H(v)+.035,b=H(next)+.035,cx=roadX(v),nx=roadX(next);
-    F([cx-4.5,a,v],[nx-4.5,b,next],[nx+4.5,b,next],[cx+4.5,a,v],C.paving);floor(Math.min(cx,nx)-4.5,Math.max(cx,nx)+4.5,v,next,a,b);if(a>.1)solid(Math.min(cx,nx)-4.5,Math.max(cx,nx)+4.5,0,a-.03,v,next);
+    F([cx-4.5,a,v],[nx-4.5,b,next],[nx+4.5,b,next],[cx+4.5,a,v],C.paving);
+    // 彎道斜著走：踩得到的範圍切成小段貼著路面，不讓轉角外側有看不見的地板
+    for(let n=cx===nx?1:14,i=0;i<n;i++){const p=i/n,q=(i+1)/n,u=cx+(nx-cx)*p,w=cx+(nx-cx)*q,c=v+(next-v)*p,d=v+(next-v)*q,ya=a+(b-a)*p,yb=a+(b-a)*q;
+      floor(Math.min(u,w)-4.5,Math.max(u,w)+4.5,c,d,ya,yb,'z',Math.abs(w-u));if(ya>.1)solid(Math.min(u,w)-4.5,Math.max(u,w)+4.5,0,ya-.03,c,d);}
     // 閉じた擁壁で、道路の斜面を下から見ても空洞にしない。
     for(const side of [-1,1]){const edge=cx+side*4.5,end=nx+side*4.5;
       const pts=[[edge,0,v],[end,0,next],[end,b,next],[edge,a,v]];if(side<0)pts.reverse();F(...pts,C.stone);
@@ -281,13 +319,14 @@ export function kitanoScenery(out,{x=0,z=0,ground=0,yaw=0,scale=1,length=280,det
   landmarks.push({id:'moegi',label:KITANO_LABELS[2],position:P(-32,my,77),entrance:P(-32,my,64)});
 
   // 風見鶏の館：赤れんが、半地下の石台、石造ポーチ、木骨の二階と角塔。
-  const ky=H(84)+.55;garden(-17,15,85,113,ky,103.5);const kh=house(-2,101,18,13,ky+.3,8.3,C.brick);
+  const ky=H(84)+.55;garden(-17,15,85,113,ky,103.5,-2);const kh=house(-2,101,18,13,ky+.3,8.3,C.brick);
   panel(kh.a,kh.b,ky+4.4,ky+8.6,kh.c-.025,C.white);
   for(const u of [-10.3,-6.3,-2.3,1.7,5.7])B(u,u+.16,ky+4.4,ky+8.6,kh.c-.08,kh.c+.06,C.wood);
   for(const u of [-8,-4,0,4])window(u,ky+5.1,kh.c-.13,1.05,1.9,false,C.wood);
   for(const yy of [ky+4.45,ky+6.28,ky+8.42])panel(kh.a,kh.b,yy,yy+.13,kh.c-.12,C.wood);
   // 公式の外観写真では塔の最上階のみ白い充填と木骨、下二層は赤れんが。
   B(3.1,7.4,ky+.3,ky+8.15,93,97.8,C.brick);B(3.1,7.4,ky+8.15,ky+11.6,93,97.8,C.white);
+  solid(3.1,7.4,ky+.3,ky+11.6,93,97.8);for(const u of [-9,-5.1])solid(u,u+.6,ky+.35,ky+2.65,91.5,94.7);
   for(const yy of [ky+8.12,ky+11.46])B(3.04,7.46,yy,yy+.14,92.94,97.86,C.wood);
   for(const u of [3.08,7.26])for(const v of [92.94,97.66])B(u,u+.14,ky+8.15,ky+11.6,v,v+.20,C.wood);
   for(const v of [92.94,97.72])B(5.17,5.31,ky+8.15,ky+11.6,v,v+.14,C.wood);
@@ -304,7 +343,7 @@ export function kitanoScenery(out,{x=0,z=0,ground=0,yaw=0,scale=1,length=280,det
   landmarks.push({id:'kazamidori',label:KITANO_LABELS[1],position:P(-2,ky,101),entrance:P(-2,ky,85)});
 
   // うろこの家：低い横棟と丸い張出塔、丸屋根、石片の帯。尖った円錐にしない。
-  const uy=12.5;garden(32,55.8,85,114,uy);const uh=house(43,103,19,12,uy+.2,7.9,C.slate,false,'gable');
+  const uy=12.5;garden(32,55.8,85,114,uy,undefined,43);const uh=house(43,103,19,12,uy+.2,7.9,C.slate,false,'gable');
   archedWindow(43,uh.y+uh.h+.52,uh.c-.57,1.25,1.45);
   for(const u of [uh.a-.45,uh.b+.45])beam([u,uh.y+uh.h,uh.c-.64],[43,uh.y+uh.h+3.2,uh.c-.64],.06,C.roof);
   tower(36.8,96.4,1.6,uy+.25,9);tower(49.5,96.4,1.6,uy+.25,8.5);
@@ -345,6 +384,7 @@ export function kitanoScenery(out,{x=0,z=0,ground=0,yaw=0,scale=1,length=280,det
   if(detail)for(let i=0;i<120;i++){const v=8+(i*13.17)%(length-15),u=roadX(v)+(i%2?1:-1)*(3.5+(i%5)*.15),y=H(v)+.055,w=.14+(i%4)*.05;
     F([u,y+.015,v-.18],[u+w,y,v],[u,y+.015,v+.18],[u-w,y,v],i%3?C.gold:C.red);
   }
+  const hill=hillside();
   const planting=detail?gardenPlanting({face:(...args)=>{out.face(...args);triangles+=2;}},{sites:gardenSites}):{plants:0,triangles:0};
   const routes={walk:[[0,.035,0],[0,H(60)+.035,60],[0,sy,70],[0,sy,81],[-2,ky,85]],
     moegi:[[0,.035,0],[0,H(64)+.035,64],[-17,my+.02,65.5],[-32,my+.015,64.5]],
@@ -354,7 +394,7 @@ export function kitanoScenery(out,{x=0,z=0,ground=0,yaw=0,scale=1,length=280,det
   routes.walk=[[0,.035,0],...[56,70,84,112,136,164,196,224,252,length].filter(v=>v<=length).map(v=>[roadX(v),H(v)+.035,v])];
   for(const [i,l]of lanes.entries())routes['villa_'+(i+1)]=[[0,.035,0],...[70,84,136,164].filter(v=>v<l.v).map(v=>[roadX(v),H(v)+.035,v]),[roadX(l.v),H(l.v)+.035,l.v],[l.road,l.ry,l.v],[l.edge,l.y,l.v],[l.cx,l.y,l.v]];
   for(const k of Object.keys(routes))routes[k]=routes[k].map(p=>P(...p));
-  const heightAt=(wx,wz)=>{let top=ground;for(const q of floors)if(wx>=q.x0&&wx<=q.x1&&wz>=q.z0&&wz<=q.z1){const t=q.ramp?(q.ramp.axis==='x'?(wx-q.x0)/(q.x1-q.x0):(wz-q.z0)/(q.z1-q.z0)):1;const y=q.ramp?q.y0+(q.y1-q.y0)*(q.ramp.dir>0?t:1-t):q.y1;top=Math.max(top,y);}return top;};
+  const heightAt=(wx,wz)=>{let top=ground;for(const q of floors)if(wx>=q.x0&&wx<=q.x1&&wz>=q.z0&&wz<=q.z1){const t=q.ramp?(q.ramp.axis==='x'?(wx-q.x0)/(q.x1-q.x0):(wz-q.z0)/(q.z1-q.z0)):1;const y=q.ramp?q.y0+(q.y1-q.y0)*(q.ramp.dir>0?t:1-t):q.y1;top=Math.max(top,y);}return Math.max(top,hill(wx,wz));};
   return {bounds:bounds(-56,56,0,H(length)+20,0,length),landmarks,routes,treePoints,gardenSites,planting,heightAt,houses,solids,floors,triangles,detail};
 }
 
@@ -364,6 +404,6 @@ export function kitanoBuilder(b,options={}) {
   return kitanoScenery({
     face:(a,c,d,e,col)=>b.B[mat(col)].quad(a,c,d,e,normal(a,c,d),[1,1,1,1],null,col.slice(0,3)),
     sign:(pts,id)=>b.B.kitanoSigns.quad(...pts,normal(...pts),[1,1,1,1],kitanoSignUV(id)),
-    solid:q=>b.solid.add({...q,mat:'concrete'}),floor:q=>b.solid.add({...q,mat:'concrete'}),
+    solid:q=>b.solid.add({mat:'concrete',...q}),floor:q=>b.solid.add({...q,mat:'concrete'}),hill:q=>(b.solid.hills||=[]).push(q),
   },options);
 }
