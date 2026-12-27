@@ -463,7 +463,7 @@ export function makeEnemyRifle(kind = 'carbine') {
     P.dark.push(box(0.064, 0.012, 0.3, 0, 0.0, 0.35));
     P.dark.push(rotX(rbox(0.03, 0.1, 0.04, 0.006, 0, -0.07, 0.3), -0.15, -0.03, 0.3));          // 握把
     P.accent.push(rotX(rbox(heavy ? 0.07 : 0.045, heavy ? 0.12 : 0.1, heavy ? 0.12 : 0.07, 0.006, 0, -0.09, 0.45), 0.1, -0.03, 0.45)); // 彈匣
-    P.glow.push(rotX(box(0.047, 0.006, 0.05, 0, -0.1, 0.45), 0.1, -0.03, 0.45));
+    P.glow.push(box(0.062, 0.006, 0.05, 0, -0.03, 0.45));
     P.shell.push(cylZ(0.03, 0.03, L - 0.6, 0.53, 6));                                            // 護木
     P.dark.push(box(0.064, 0.015, L - 0.62, 0, 0, 0.53 + (L - 0.6) / 2));
     P.metal.push(cylZ(0.014, 0.012, 0.14, L - 0.1, 12));
@@ -480,8 +480,9 @@ export function makeEnemyRifle(kind = 'carbine') {
   const { P, M, L } = ENEMY[kind];
   if (!ENEMY[kind].geo) ENEMY[kind].geo = Object.fromEntries(Object.entries(P).filter(([, v]) => v.length).map(([k, v]) => [k, merge(v)]));
   const g = new THREE.Group();
-  for (const [k, geo] of Object.entries(ENEMY[kind].geo)) { const m = new THREE.Mesh(geo, M[k]); m.castShadow = k !== 'glow'; g.add(m); }
-  g.userData = { kind, muzzle: new THREE.Vector3(0, 0, L + 0.09),
+  for (const [k, geo] of Object.entries(ENEMY[kind].geo)) { const m = new THREE.Mesh(geo, M[k]); m.castShadow = k !== 'glow'; m.name = k; g.add(m); }
+  g.userData = { kind, mag: g.getObjectByName('accent'),   // 彈匣單獨一個網格，換彈時真的拆下來
+    muzzle: new THREE.Vector3(0, 0, L + 0.09),
     gripR: new THREE.Vector3(-0.027, -0.025, 0.225), gripL: new THREE.Vector3(0.07, -0.055, kind === 'heavy' ? 0.48 : 0.46) };
   return g;
 }

@@ -6,7 +6,7 @@ import * as THREE from 'three';
 let seed = 0x41fb873d;
 function random() { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; }
 const rr = (a, b) => a + random() * (b - a);
-const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion();
+const UP = new THREE.Vector3(0, 1, 0), _v = new THREE.Vector3(), _w = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion();
 
 function softTex(kind) {
   const c = document.createElement('canvas'); c.width = c.height = 128;
@@ -204,7 +204,7 @@ export class FXL {
   constructor(scene) {
     this.scene = scene;
     this.streak = new Streaks(scene, 900);
-    this.smoke = new Puffs(scene, 220, softTex('smoke'), false);
+    this.smoke = new Puffs(scene, 300, softTex('smoke'), false);
     this.glow = new Puffs(scene, 160, softTex('glow'), true);
     this.decals = new Decals(scene, 120);
     this.sparks = [];   // {p, v, life, t, w, c:[r,g,b], grav}
@@ -213,7 +213,7 @@ export class FXL {
     // 閃光用的點光源（優先重用較暗的一盞）：場景裡每多一盞點光，每個像素都要多算一次（沒在閃也算）；閃光只有 0.07～0.25 秒，兩盞就夠
     this.lights = [];
     for (let i = 0; i < 2; i++) { const l = new THREE.PointLight(0xffffff, 0, 12, 2); l.castShadow = false; scene.add(l); this.lights.push({ l, t: 0, life: 1, I: 0 }); }
-    this.quality = 1;
+    this.quality = 1; this.eye = new THREE.Vector3(); this.glow.mesh.onBeforeRender = this.smoke.mesh.onBeforeRender = (r, s, cam) => this.eye.setFromMatrixPosition(cam.matrixWorld);
   }
   setFog(color, d) { for (const p of [this.smoke, this.glow]) { p.mesh.material.uniforms.fogColor.value.copy(color); p.mesh.material.uniforms.fogD.value = d; } }
 
@@ -297,6 +297,23 @@ export class FXL {
       if (i % 2 === 0) this.smoke.add({ p: center.clone(), v: v.clone().setY(.1).multiplyScalar(2.15), t: 0, life: rr(.6, .98),
         s0: .1 * s, s1: .84 * s, a: .39, c: new THREE.Color(.4, .34, .28), rot: phi, drag: 2.15 });
     }
+    // 燒完留在原地的煙：先被推開，慢慢往上飄、攤薄，三到五秒才散
+    for (let i = 0; i < (low ? 5 : 11); i++) {
+      const a = i * 2.4 + rr(-.3, .3), k = rr(.5, 2.6) * s, g = rr(.065, .15);
+      this.smoke.add({ p: center.clone().add(new THREE.Vector3(Math.cos(a) * .3 * s, rr(-.1, .5) * s, Math.sin(a) * .3 * s)), v: new THREE.Vector3(Math.cos(a) * k, rr(.5, 2.4) * s, Math.sin(a) * k), t: 0, life: rr(2.8, 5.2),
+        s0: .3 * s, s1: rr(1.3, 2.3) * s, a: .62, c: new THREE.Color(g, g * .94, g * .88), rot: a, spin: rr(-.35, .35), drag: 2.4, rise: .32 });
+    }
+    // 貼著地面掃出去的塵、炸飛的碎塊、地上的焦痕
+    for (let i = 0; i < (low ? 6 : 14); i++) {
+      const a = i / (low ? 6 : 14) * 6.283 + rr(-.2, .2), k = rr(5, 8.5) * s;
+      this.smoke.add({ p: new THREE.Vector3(p.x + Math.cos(a) * .2, p.y - .05, p.z + Math.sin(a) * .2), v: new THREE.Vector3(Math.cos(a) * k, rr(.1, .5), Math.sin(a) * k), t: 0, life: rr(1.1, 2.1),
+        s0: .16 * s, s1: rr(.7, 1.15) * s, a: .4, c: new THREE.Color(.36, .32, .27), rot: a, drag: 3.2, rise: .12 });
+    }
+    for (let i = 0; i < (low ? 5 : 11); i++) {
+      const v = new THREE.Vector3(rr(-1, 1), rr(.35, 1.3), rr(-1, 1)).normalize().multiplyScalar(rr(4, 11) * s);
+      this.spark(center, v, rr(1.1, 2.1), rr(.028, .06), i % 3 ? [.5, .16, .05] : [3.4, .9, .16], 9.8, .25);
+    }
+    this.decals.add(new THREE.Vector3(p.x, p.y - .28, p.z), UP, rr(1.5, 2.1) * s);
     for (let i = 0; i < (low ? 32 : 62); i++) {
       const v = new THREE.Vector3(rr(-1, 1), rr(-.25, 1), rr(-1, 1)).normalize().multiplyScalar(rr(6, 24) * s);
       this.spark(center, v, rr(.32, 1.36), rr(.012, .043), [5.8, 1.76, .32], 12, rr(.9, 2.4));
@@ -331,6 +348,7 @@ export class FXL {
       _v.copy(o.p).addScaledVector(o.dir, -o.len);
       S.push(_v, o.p, o.w * 1.8, o.c[0], o.c[1], o.c[2], 1, .48);
       S.push(_v, o.p, o.w * 4.3, o.c[0], o.c[1], o.c[2], .24, .6);
+      this.glow.add({ p: o.p.clone(), v: new THREE.Vector3(), t: 0, life: dt * 1.6 + 1e-4, s0: o.w * 7, s1: o.w * 7, a: 1.6, c: { r: o.c[0], g: o.c[1], b: o.c[2] }, rot: 0, spin: 0, rise: 0 });
     }
     // 火花
     for (let k = this.sparks.length - 1; k >= 0; k--) {
@@ -350,5 +368,11 @@ export class FXL {
     S.end();
     this.smoke.update(dt); this.glow.update(dt);
     for (const L of this.lights) { L.t += dt; L.l.intensity = L.t < L.life ? L.I * (1 - L.t / L.life) : 0; }
+    // 飛過來的光彈會掃亮旁邊的牆和地：借用沒在閃的那盞燈，跟著離玩家最近的一發
+    const idle = this.lights.find((L) => L.l.intensity <= 0);
+    if (idle && this.bolts.length) {
+      let near = null, best = 400; for (const o of this.bolts) { const d = o.p.distanceToSquared(this.eye); if (d < best) { best = d; near = o; } }
+      if (near) { idle.l.position.copy(near.p); idle.l.color.setRGB(near.c[0], near.c[1], near.c[2]).multiplyScalar(1 / Math.max(...near.c)); idle.l.distance = 5.5; idle.l.intensity = 5; idle.t = idle.life = 1; }
+    }
   }
 }

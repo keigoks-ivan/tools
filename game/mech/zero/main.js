@@ -868,6 +868,8 @@ function playerShoot(shot) {
   G.lastShot = G.t;
   const bigFlash = shot.weapon === 'rifle';
   fx.beam(muzzle, end, shot.weapon);
+  // 擦過身邊的子彈會讓敵兵縮一下
+  for (const e of G.enemies) if (e !== target && !e.dead && e.s?.flinch) { const c = e.s.headPos(_w).sub(eye), a = c.dot(d); if (a > 1 && a < maxT + 1 && c.addScaledVector(d, -a).lengthSq() < .8) e.s.flinch(d); }
   if (!vm.scoped) fx.muzzle(muzzle, _w.subVectors(end, muzzle).normalize(), bigFlash ? [.6, 2.6, 4.2] : [.5, 2.2, 3.8], bigFlash);
   G.stats.shots++;
   if (target) {

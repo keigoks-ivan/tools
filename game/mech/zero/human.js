@@ -393,6 +393,7 @@ export class Soldier {
     this.contacts = createContactMesh(this.root, 2);
     this.contacts.visible = false;
     this.root.addEventListener('removed', () => {
+      this.spent?.removeFromParent();
       this.contacts.geometry.dispose();
       this.contacts.dispose();
     });
@@ -404,6 +405,7 @@ export class Soldier {
     this.turn = null; this.supportBias = 0;
     this.glanceK = this.restK = this.signalK = this.nodK = this.listenK = 0;
     this.grade = this.brakeK = this.injuryT = this.injuryK = this.vaultK = 0;
+    this.startle = 0; this.spent = null; this.spentV = 0;
     this.traverse = null;
     this.hipOffset = new THREE.Vector3();
     this.hipDrop = 0; this.footBlend = 0; this.captureGait = 0;
@@ -452,6 +454,12 @@ export class Soldier {
     for (const name of ['HitChest', 'HitHead']) this.hitAct[name].stop();
     this.hitAction = this.hitAct[head ? 'HitHead' : 'HitChest'];
     this.hitAction.reset().setEffectiveWeight(0).play(); this.hitT = 0;
+  }
+
+  // 子彈從旁邊擦過：縮頭、聳肩，不影響瞄準和移動
+  flinch(dir) {
+    if (this.dead || this.startle > .5) return;
+    this.startle = 1; this.hitV.addScaledVector(dir, .7); this.headSnap = .6;
   }
 
   // 中彈閃一下：身體換成亮版材質 0.08 秒（面罩不換）
@@ -514,14 +522,20 @@ export class Soldier {
       const d = this.death; d.t += dt;
       const w = clamp(d.t / 0.16, 0, 1);
       for (const [key, a] of Object.entries(this.act)) a.setEffectiveWeight(d.weights[key] * (1 - w));
-      d.action.setEffectiveWeight(w); this.mixer.update(dt); this.root.updateMatrixWorld(true);
+      d.action.setEffectiveWeight(w); this.mixer.update(dt);
+      // 從中彈當下的姿勢（雙手還握著槍）接過去，不會先跳回空手的站姿
+      if (w < 1) { const k = w * w * (3 - 2 * w); for (const [b, q] of d.from) b.quaternion.slerp(_q.copy(q), 1 - k); this.B.Hips.position.lerp(d.hips, 1 - k); }
+      this.root.updateMatrixWorld(true);
       if (this.weapon && d.grip) {
         this.weapon.position.copy(this.B.RightHand.localToWorld(d.grip.p.clone()));
         this.weapon.quaternion.copy(this.B.RightHand.getWorldQuaternion(_q)).multiply(d.grip.q);
       }
       if (d.t >= d.duration) {
         this.rag = new Ragdoll(this, d.dir, d.k, d.part, d.world);
+        // 停掉動作時混合器會把骨頭還原成雙手平舉的原始姿勢，先記下來再放回去
+        const pose = d.from.map(([b]) => [b, b.quaternion.clone()]), hips = this.B.Hips.position.clone();
         this.mixer.stopAllAction(); this.death = null;
+        for (const [b, q] of pose) b.quaternion.copy(q); this.B.Hips.position.copy(hips); this.root.updateMatrixWorld(true);
         if (this.weapon) this.weapon.userData.drop = true;
       }
       return;
@@ -534,6 +548,7 @@ export class Soldier {
     const decel=Math.hypot(this.lastVX,this.lastVZ)-sp;
     this.brakeK=Math.max(this.brakeK*Math.exp(-dt*8),clamp((decel-4*dt)/Math.max(.01,18*dt),0,1));
     this.injuryT=Math.max(0,this.injuryT-dt);
+    this.startle*=Math.exp(-dt*3.6);
     this.injuryK=damp(this.injuryK,Math.min(1,this.injuryT*.95),10,dt);
     const wRun = this._locomotion(dt,sp);
     const resting = !far && sp<.3 && !this.traverse && !this.turn && this.mode==='patrol' && this.reloadT<0;
@@ -598,7 +613,7 @@ export class Soldier {
     const pitch = clamp(this.aimPitch, -0.9, 0.9) * (0.4 + 0.6 * this.aimW);
     const brace = this.weapon ? .064 + .066*this.aimW + .12*this.runW : 0;
     const climb=this.grade*moving;
-    const lean = brace + .017*this.bounce + this.recoil*.048 + .28*climb + .42*this.vaultK + .115*this.injuryK;
+    const lean = brace + .017*this.bounce + this.recoil*.048 + .28*climb + .42*this.vaultK + .115*this.injuryK + .13*this.startle;
     const braceLeg=(this.injurySide||0)*this.injuryK*(.04+.05*Math.sin(phase));
     const roll = this.bank + braceLeg + this.restK*.042 + this.sway*(.035-.025*this.aimW);
     const bodyRight = _b.set(-Math.cos(this.bodyYaw), 0, Math.sin(this.bodyYaw));
@@ -688,6 +703,7 @@ export class Soldier {
     if (this.reloadT >= 0) {
       const u = clamp(this.reloadT / 1.6, 0, 1);
       const inspect = THREE.MathUtils.smoothstep(u, 0, .19) * (1 - THREE.MathUtils.smoothstep(u, .65, 1));
+      outP.addScaledVector(U, -.13 * inspect * sc).addScaledVector(F, .05 * inspect * sc);   // 槍放低到胸前，看得到彈匣口
       outQ.multiply(_q.setFromAxisAngle(_a.set(0,0,1), -.44 * inspect));
       outQ.multiply(_q.setFromAxisAngle(_a.set(1,0,0), -.18 * inspect));
     }
@@ -1134,14 +1150,22 @@ export class Soldier {
     // 右手握把、左手護木（換彈時左手去彈匣）
     w.localToWorld(gripRight.copy(this.grip));
     let fore = this.fore;
-    let leftCurl = .78;
+    let leftCurl = .78, belt = 0;
     if (this.reloadT >= 0) {
       const t = this.reloadT;
-      const k = THREE.MathUtils.smoothstep(t,0,.3)*(1-THREE.MathUtils.smoothstep(t,1.1,1.45));
-      leftCurl -= .53 * Math.sin(Math.PI * k);
-      fore = _e.copy(this.fore).lerp(_d.set(0, -0.2 - 0.12 * Math.sin(clamp((t - 0.3) / 0.8, 0, 1) * Math.PI), 0.33), k);
+      // 左手：握住空匣 → 往下抽掉 → 腰側拿新匣 → 插回去 → 回護木
+      const to = THREE.MathUtils.smoothstep(t,0,.24), back = THREE.MathUtils.smoothstep(t,1.22,1.48);
+      const pull = THREE.MathUtils.smoothstep(t,.26,.42)*(1-THREE.MathUtils.smoothstep(t,.98,1.16));
+      belt = THREE.MathUtils.smoothstep(t,.40,.70)*(1-THREE.MathUtils.smoothstep(t,.78,1.04));
+      leftCurl -= .42 * (Math.sin(Math.PI * to) + Math.sin(Math.PI * back)) + .3 * belt;
+      fore = _e.copy(this.fore).lerp(MAG_HOLD, to * (1 - back)); fore.y -= .13 * pull;
     }
     w.localToWorld(gripLeft.copy(fore));
+    if (belt > 0) {
+      B.Hips.getWorldPosition(_a); const s = Math.sin(this.bodyYaw), c = Math.cos(this.bodyYaw);
+      _a.x += (c * .21 + s * .13) * sc; _a.z += (c * .13 - s * .21) * sc; _a.y += .07 * sc;
+      gripLeft.lerp(_a, belt);
+    }
     // Translate the whole rifle towards the shoulders if either wrist would have to detach.
     B.RightArm.getWorldPosition(rightPole).sub(gripRight);
     B.LeftArm.getWorldPosition(leftPole).sub(gripLeft);
@@ -1177,6 +1201,7 @@ export class Soldier {
       leftCurl*=1-.78*k;
     }
     ik2(B.LeftArm, B.LeftForeArm, B.LeftHand, gripLeft, leftPole);
+    this._magazine(dt, far);
     if(this.traverse){this._braceHand();leftCurl*=1-this.vaultK;}
     // 手型：握把（右）／托護木（左）
     gunForward.set(0, 0, 1).applyQuaternion(this._wq); gunUp.set(0, 1, 0).applyQuaternion(this._wq);
@@ -1190,6 +1215,33 @@ export class Soldier {
       rightPole.lerp(UP,this.listenK);leftPole.lerp(gunRight,this.listenK);
     }
     this._hand('Left',rightPole,leftPole,leftCurl,!far);
+  }
+
+  // 彈匣跟著左手走；空匣放手後掉到腳邊，留到下次換彈
+  _magazine(dt, far) {
+    const w = this.weapon, mag = w.userData.mag; if (!mag) return;
+    const t = this.reloadT, held = t > .26 && t < 1.16;
+    if (held) w.worldToLocal(mag.position.copy(gripLeft)).sub(MAG_HOLD); else mag.position.set(0, 0, 0);
+    mag.visible = !(t > .44 && t < .72);
+    if (t < 0 || t > .44) this.magHeld = false; else if (held) this.magHeld = true;
+    if (this.magWas && !this.magHeld && t > .44 && !far && this.root.parent) {
+      const m = this.spent ||= Object.assign(new THREE.Mesh(mag.geometry, mag.material), { castShadow: true });
+      if (m.parent !== this.root.parent) this.root.parent.add(m);
+      mag.updateMatrixWorld(true); mag.matrixWorld.decompose(m.position, m.quaternion, m.scale); this.spentV = -.4;
+      // 網格以槍的原點為準，改成以彈匣自己為準才會原地翻倒
+      m.position.add(_a.copy(MAG_AT).applyQuaternion(m.quaternion).multiplyScalar(m.scale.x)); this.spentFloor = this.pos.y + .025 * m.scale.x;
+      m.userData.q = m.quaternion.clone(); m.userData.s = 0;
+    }
+    this.magWas = this.magHeld;
+    const m = this.spent;
+    if (m && this.spentV !== 0) {
+      const c = m.userData.c ||= m.position.clone(); if (m.userData.s === 0) c.copy(m.position);
+      m.userData.s += dt; this.spentV -= 9.8 * dt; c.y += this.spentV * dt;
+      if (c.y <= this.spentFloor) { c.y = this.spentFloor; this.spentV = this.spentV < -1 ? -this.spentV * .22 : 0; }
+      const flat = clamp(m.userData.s / .42, 0, 1);
+      m.quaternion.copy(m.userData.q).slerp(_q.setFromAxisAngle(_b.set(0, 0, 1), Math.PI / 2).premultiply(_q2.setFromAxisAngle(UP, this.bodyYaw + .7)), flat);
+      m.position.copy(c).sub(_a.copy(MAG_AT).applyQuaternion(m.quaternion).multiplyScalar(m.scale.x));
+    }
   }
 
   // 手的世界朝向：D＝手指方向、S＝食指→小指方向；curl＝握拳程度
@@ -1217,7 +1269,8 @@ export class Soldier {
     this.root.updateMatrixWorld(true);
     const grip = this.weapon ? { p: this.B.RightHand.worldToLocal(this.weapon.position.clone()),
       q: this.B.RightHand.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(this.weapon.quaternion) } : null;
-    this.death = { action, clip: deathClip, grip, weights: Object.fromEntries(Object.entries(this.act).map(([n, a]) => [n, a.getEffectiveWeight()])), t: 0,
+    const from = [...new Set(Object.values(this.B))].filter((b) => b?.isBone).map((b) => [b, b.quaternion.clone()]);
+    this.death = { from, hips: this.B.Hips.position.clone(), action, clip: deathClip, grip, weights: Object.fromEntries(Object.entries(this.act).map(([n, a]) => [n, a.getEffectiveWeight()])), t: 0,
       duration: hitPart === 'head' ? 0.22 : hitPart === 'legs' ? 0.48 : 0.36, dir: dir.clone(), k, part: hitPart, world };
   }
 }
@@ -1246,6 +1299,7 @@ function visorLens() {
   return lens;
 }
 const EYE_GEO = visorLens();
+const MAG_AT = new THREE.Vector3(0, -.09, .45), MAG_HOLD = new THREE.Vector3(.055, -.17, .42);   // 敵槍彈匣中心、左手握匣的手腕位置（槍座標）
 const FINGER_BEND = [1.05, 1.1, .75], INDEX_BEND = [.9, .8, .5], THUMB_BEND = [.25, .45, .45];
 
 function curlFingers(B, cal, side, curl, indexCurl = curl, fromRest = false) {

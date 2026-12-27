@@ -754,7 +754,7 @@ export class FX {
     this._pa(from,a,3,2000,12);this._pa(a,b,3,2000,12);this._pa(b,to,3,2000,12);
   }
 
-  tracer(from, to) { this._pa(from, to, 2, 900, 7); }
+  tracer(from, to) { this._pa(from, to, 2, 900, 18); }   // 光痕要比一幀飛的距離（15 m）長，連著看才是一道線
 
   // 戰車砲彈：慢速粗曳光，回傳槽位（可用 projEnd 提前結束）
   shellTracer(from, to, speed) { return this._pa(from, to, 4, speed || 260, 6); }
@@ -1531,7 +1531,7 @@ export class FX {
     const hA = y - gy;
     const nearG = hA < D * 0.9;
     // 前緣跑在火球之前，二次爆炸與小火點不再疊加。
-    if (!secondary && s >= .65) this._wave(x, y + (nearG ? .42 * R : 0), z, R * 3.9, 1, .48, .11, .31 + .07 * s);
+    if (!secondary && s >= .65) this._wave(x, y + (nearG ? .42 * R : 0), z, R * 3.9, .20, .17, .14, .31 + .07 * s);
     // 閃光
     this._glow(x, y, z, R * 0.8, 1, 0.84, 0.6, secondary ? 6 : 8, 0.1, 2);
     this._glow(x, y + R * 0.3, z, D * 1.5, 1, 0.52, 0.22, secondary ? 0.4 : 0.7, 0.3, 1.5);
@@ -1548,17 +1548,17 @@ export class FX {
       const sp = R * rr(4, 8);
       V.x[i] = x + dx * off; V.y[i] = Math.max(y + dy * off, gy + R * 0.25); V.z[i] = z + dz * off;
       V.vx[i] = dx * sp; V.vy[i] = dy * sp; V.vz[i] = dz * sp;
-      V.life[i] = (1.5 + 1.8 * s) * rr(0.8, 1.2);
+      V.life[i] = (3.2 + 2.1 * s) * rr(0.75, 1.25);
       V.s0[i] = R * rr(0.26, 0.40); V.s1[i] = R * rr(0.48, 0.74); V.sk[i] = rr(5, 8); V.grow[i] = R * rr(0.025, 0.05);
       const inner = 1 - off / (R * 0.3);
       // 大火球外層先冷卻成橘紅火舌，避免所有粒子疊成一團純白。
-      V.temp[i] = rr(0.72, 0.87) + .23 * inner - .075 * sstep(1, 3, s); V.hold[i] = rr(0.03, 0.1) * Math.sqrt(s);
-      V.cool[i] = rr(1.4, 2.0) / (0.3 + 0.3 * s) * (1.2 - 0.4 * inner);
+      V.temp[i] = rr(0.72, 0.87) + .23 * inner - .075 * sstep(1, 3, s); V.hold[i] = rr(0.02, 0.07) * Math.sqrt(s);
+      V.cool[i] = rr(1.8, 2.6) / (0.3 + 0.3 * s) * (1.2 - 0.4 * inner);
       V.drag[i] = rr(0.5, 0.9); V.dragB[i] = 9; V.rise[i] = rr(1, 2.5) + 0.8 * s; V.buoy[i] = 1.5 * s; V.wf[i] = 0.6;
-      V.a0[i] = rr(0.7, 0.85); V.fin[i] = 0; V.fout[i] = 0.32; V.erode[i] = 0.7;
+      V.a0[i] = rr(0.82, 0.95); V.fin[i] = 0; V.fout[i] = 0.4; V.erode[i] = 0.62;   // 燒完是一團黑煙，慢慢破碎散掉
       const c = rr(0.03, 0.05);
       V.r[i] = c * 1.1; V.g[i] = c; V.b[i] = c * 0.9; V.lit[i] = 1.5;
-      V.glow[i] = 2; V.glowK[i] = 2 / Math.sqrt(s);
+      V.glow[i] = 1.7; V.glowK[i] = 2.6 / Math.sqrt(s);
       V.cell[i] = Math.random() < 0.6 ? 4.3 : (Math.random() * 4) | 0;
       V.rotV[i] = (dx > 0 ? 1 : -1) * rr(0.15, 0.5);
       V.turb[i] = 1;
@@ -1797,18 +1797,19 @@ export class FX {
       } else {
         // 爆炸後：從火球位置持續冒出上升的黑煙，越來越少
         const R = E.sc[j], k01 = t / dur;
-        E.accS[j] += 3.5 * (0.55 + 0.45 * qn) * (1 - k01) * dt;
+        E.accS[j] += 6.5 * (0.5 + 0.5 * qn) * (1 - k01) * dt;
         while (E.accS[j] >= 1) {
           E.accS[j] -= 1;
-          const i = this._smoke(x + rr(-0.4, 0.4) * R, y + rr(0, 0.5) * R, z + rr(-0.4, 0.4) * R, rr(-2, 2), rr(5, 9), rr(-2, 2), rr(7, 10), R * rr(0.28, 0.42), R * rr(0.85, 1.35), 0.44, 0.04, 0.036, 0.032);
-          if (i >= 0) { V.drag[i] = 0.3; V.rise[i] = rr(3, 5); V.sk[i] = 0.18; V.grow[i] = R * 0.022; V.glow[i] = 2.5 * (1 - k01); V.glowK[i] = 0.8; V.lit[i] = 1.5; V.cell[i] = Math.random() < 0.5 ? 4 : (Math.random() * 4) | 0; V.erode[i] = 0.6; V.flags[i] |= F_TURB; V.turb[i] = 0.8; V.fout[i] = 0.5; }
+          const i = this._smoke(x + rr(-0.4, 0.4) * R, y + rr(0, 0.5) * R, z + rr(-0.4, 0.4) * R, rr(-2, 2), rr(5, 9), rr(-2, 2), rr(7, 10), R * rr(0.28, 0.42), R * rr(0.8, 1.25), 0.74, 0.04, 0.036, 0.032);
+          if (i >= 0) { V.drag[i] = 0.3; V.rise[i] = rr(3, 5); V.sk[i] = 0.18; V.grow[i] = R * 0.022; V.glow[i] = 1.8 * (1 - k01); V.glowK[i] = 1; V.lit[i] = 1.5; V.cell[i] = Math.random() < 0.5 ? 4 : (Math.random() * 4) | 0; V.erode[i] = 0.6; V.flags[i] |= F_TURB; V.turb[i] = 0.8; V.fout[i] = 0.5; }
         }
-        E.accF[j] += 6 * qn * (1 - k01) * dt;
+        E.accF[j] += 13 * qn * (1 - k01) * dt;
         while (E.accF[j] >= 1) {
           E.accF[j] -= 1;
           const a = Math.random() * 6.2832, r = Math.sqrt(Math.random()) * R * 0.5;
           const gy = this.world.height(x + Math.cos(a) * r, z + Math.sin(a) * r);
-          this._flame(x + Math.cos(a) * r, gy + rr(0, 1), z + Math.sin(a) * r, 0, rr(1.5, 3), 0, rr(1.5, 2.8) * Math.sqrt(R / 8), rr(0.65, 0.85), rr(0.5, 0.9));
+          const f = this._flame(x + Math.cos(a) * r * .6, gy + rr(0.4, 1.2), z + Math.sin(a) * r * .6, 0, rr(1.5, 3), 0, rr(.7, 1.3) * Math.sqrt(R / 8), rr(0.6, 0.8), rr(0.4, 0.7));
+          if (f >= 0) { V.gy[f] = gy; V.asp[f] = Math.min(V.asp[f], 1.25); }   // 貼地處淡出，火苗底部不留一刀切的邊
         }
       }
     }
@@ -1930,7 +1931,7 @@ export class FX {
       const env = sstep(0, V.fin[i] + 1e-4, lt) * (1 - sstep(V.fout[i], 1, lt));
       let a = V.a0[i] * env;
       let to = V.temp[i];
-      if (fl & F_FIREBALL) { const c = to > 1 ? 1 : to; a *= 0.5 + 0.5 * c; }
+      if (fl & F_FIREBALL) { const c = to > 1 ? 1 : to; a *= 0.86 + 0.14 * c; }
       if (fl & F_FLAME) to *= env;
       V.sz[i] = size; V.ao[i] = a; V.to[i] = to; V.lf[i] = lt;
       V.eo[i] = V.erode[i] * sstep(0.25, 1, lt);
@@ -2043,6 +2044,7 @@ export class FX {
         continue;
       }
       if (kind === 2) {
+        this._imm(hx, hy, hz, tx, ty, tz, .42, K_BEAM, 1.5, .5, .12, 0); this._imm(hx, hy, hz, hx, hy, hz, 1.1, K_GLOW, 3.2, 1.3, .35, 0);
         this._imm(hx, hy, hz, tx, ty, tz, 0.16, K_SPARK, 12, 7, 2.2, 0.25);
         this._imm(hx, hy, hz, hx, hy, hz, 0.7, K_GLOW, 2, 1.1, 0.35, 0);
         continue;
