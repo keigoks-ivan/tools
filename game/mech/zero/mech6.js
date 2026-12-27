@@ -14,6 +14,7 @@ import { HUD as MechHUD } from '../hud.js';
 import { Cockpit } from '../cockpit.js';
 import { SEE, lerpAngle } from '../mechs.js';
 import { waveArrivalTime } from '../reinforcements.mjs';
+import { ViewWheel } from '../view-wheel.mjs?v=1';
 
 const clamp = THREE.MathUtils.clamp;
 const HANGAR = { x0: 10.5, x1: 69.5, z0: 52.5, z1: 111.5, h: 28 };
@@ -153,7 +154,7 @@ export async function startMech(X) {
     compact.addEventListener('change', () => { if (hintPage >= 0) page(hintPage); });
     showPage = page;
   }
-  for (const [id, t] of M6.touch) { const b = $(id); if (b) { b.textContent = t; if(id==='tSupport') b.style.display='flex'; } }
+  for (const [id, t] of M6.touch) { const b = $(id); if (b) { if (t) b.textContent = t; else b.style.display = 'none'; } }
   const nb = $('tNade'); if (nb) nb.style.display = 'none';
   if($('tJump'))$('tJump').textContent='上升';
 
@@ -181,7 +182,7 @@ export async function startMech(X) {
   }
   place(M6.start);
 
-  // ---------------------------------------------------------------- 視角：預設機體後方（看得到蒼焰的背），V 換駕駛艙
+  // ---------------------------------------------------------------- 視角：預設機體後方（看得到蒼焰的背），滾輪拉近到底換駕駛艙
   let tpView = true, chaseD = 9;
   function cockpitView(on) {
     hero.setFirstPerson(on);
@@ -194,7 +195,12 @@ export async function startMech(X) {
     if (tpView && Math.abs(player.pitch) < 0.02) player.pitch = -0.12;
     cockpitView(!tpView); cockpit.root.visible = !tpView; if (!tpView) seeOff();
   }
-  const onWheel = (e) => { if (tpView) chaseD = clamp(chaseD * Math.exp(e.deltaY * 0.001), 6, 40); };
+  const viewWheel = new ViewWheel(chaseD); let wheelView = false;
+  const onWheel = (e) => {
+    if (!input.enabled || ending || mission?.blocked) return;
+    if (viewWheel.scroll(e, tpView, performance.now() / 1000)) wheelView = true;
+    chaseD = viewWheel.distance;
+  };
   addEventListener('wheel', onWheel, { passive: true });
   // 正後上方鏡頭（同本篇 main.js 的 chaseCam）：機體置中，撞到建築先縮抬高量再縮距離
   const chasePivot = new THREE.Vector3(), chaseLift = new THREE.Vector3(), chaseOff = new THREE.Vector3(), chaseN = new THREE.Vector3(), chaseE = new THREE.Euler();
@@ -510,6 +516,7 @@ export async function startMech(X) {
     if ((M6.demo || sortie) && (input.pressed('Tfire') || input.pressed('M0'))) inp.fire = true;
     if (window.__m6.fake) Object.assign(inp, window.__m6.fake);
     if (inp.pause && !ending) { input.unlock(); pause(); return; }
+    if (wheelView) { wheelView = false; inp.view = true; }
     if (inp.view && !ending) { tpView = !tpView; applyView(); }
     if (!(boot > 0.85 && !C.dead && !ending && !mission?.blocked)) inp = Object.assign({}, inp, IDLE);
     if (C.cannon.phase) inp = Object.assign({}, inp, { lookX: inp.lookX * 0.45, lookY: inp.lookY * 0.45, mx: inp.mx * 0.35, my: inp.my * 0.35, boost: false });

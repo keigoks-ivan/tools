@@ -55,7 +55,7 @@ export const STAGE_DATA = [
       secs: [
         { at: 1, pre: 'tank@far', amb: 'tank@out', amb2: 'tank@side*2', amb3: 'tank@out*2 grunt@side*2', waveGap: 12, tip: '先觀察前方哨車——左鍵射擊，增援會分批抵達',
           lines: [[OP, '先處理前方哨車。支路有增援訊號，留意轉角。']] },
-        { at: 2, amb: 'tank@side grunt@drop*2 tank@out', amb2: 'tank@out*2 grunt@drop grunt@side', amb3: 'grunt@drop tank@side grunt@side', tip: '敵機從天而降——Tab 換目標，落地前就打',
+        { at: 2, amb: 'tank@side grunt@drop*2 tank@out', amb2: 'tank@out*2 grunt@drop grunt@side', amb3: 'grunt@drop tank@side grunt@side', tip: '敵機從天而降——準心移過去就會鎖定，落地前就打',
           go: [[ALLY, '……這裡是第三裝甲連……有人聽得到嗎……'], [OP, '聽得到。撐住，我們過去。']],
           lines: [[OP, '上空有機體降落，是獵犬的量產機。']], clear:[[OP,'前面兵分兩路。轉彎接應裝甲車，或沿街直行找搶修班。']] },
         { at: 3, amb: 'grunt@roof tank@out tank@side', amb2: 'grunt@roof tank@out*2 grunt@side', tip: '樓頂也會有敵機——往上看，空白鍵按住能懸浮',
@@ -75,7 +75,7 @@ export const STAGE_DATA = [
         { at: 11, through:true, amb:'tank@side grunt@drop heli@rise', go:[[ALLY,'東區公園還有四輛車能動。衝過西路，不用等我！']] },
         { at: 12, pre: 'tank@far*2', amb: 'grunt@drop tank@side*2', amb2: 'heli@rise tank@out*2 grunt@drop grunt@side', tip: 'Shift 按住衝刺——拉近距離再打',
           lines: [[ALLY, '轉角那幾輛在朝公園開砲！先解決它們！']], clear: [[ALLY, '打得好！那幾輛一直在轟我們。']] },
-        { at: 14, amb: 'heli@rise tank@out*2 grunt@drop tank@side', amb2: 'grunt@roof tank@out*2 heli@rise grunt@side', amb3: 'grunt@drop tank@side*2 grunt@side', tip: 'OD 槽滿了按 Q 覺醒——十秒內全面變強',
+        { at: 14, amb: 'heli@rise tank@out*2 grunt@drop tank@side', amb2: 'grunt@roof tank@out*2 heli@rise grunt@side', amb3: 'grunt@drop tank@side*2 grunt@side', tip: 'OD 槽滿了按 E——覺醒和光波砲一起放，十秒內全面變強',
           go: [[OP, '公園就在前面。獵犬的兵力全往那裡去了。']], lines: [[ALLY, '他們又衝上來了！撐不了多久！']], clear: [[ME, '快到了。再撐一下。']] },
         { at: 15, boss:{kind:'grunt',name:'圍獵隊長・赤狼',ap:1.65,where:'drop',halfWave:'tank@side*2',half:[[ALLY,'那台隊長機在叫援軍！']]}, amb: 'tank@ring*3 grunt@drop', amb2: 'grunt@roof tank@ring*3 grunt@drop heli@rise grunt@side', amb3: 'grunt@drop*2 tank@ring*3 grunt@side', tip: '擊破圍獵隊長與殘餘部隊，讓裝甲連撤出公園',
           beats: [{ t: 18, lines: [[ALLY, '他們繞到後面了！'], [OP, '側翼有降落訊號。別只盯著正面。']], spawn: 'grunt@side' }],

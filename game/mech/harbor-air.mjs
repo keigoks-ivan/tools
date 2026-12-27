@@ -37,7 +37,7 @@ export class HarborAirBattle {
       this.spawn('grunt', 1, 16, 258, 79, { role: 'interceptor', side: 1, heightBias: 21, range: 111 }),
     ];
     this.interceptors.forEach((e, i) => { e.ap = e.apMax = i ? 2700 : 2300; e.label = i ? '攔截 02' : '攔截 01'; });
-    C.say('空域遭攔截', '兩架機甲接近；飛行時按 Tab 換鎖定目標', 3.2, 'rd');
+    C.say('空域遭攔截', '兩架機甲接近；準心移過去就會換鎖定目標', 3.2, 'rd');
     C.audio.alert('lock');
     return this.status;
   }

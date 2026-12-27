@@ -146,7 +146,7 @@ export class Player {
     if (slope > 0) this.useEN(FLIGHT.riseCost * slope * dt);
     // 衝刺飛行放開後離地不高：自己落地，不用再按別的鍵
     const settle = this.flying && this.dashFlight && !this.boosting && !vertical && !aiming && this.airT > .8 && this.speed < 60 && !overBay(w, this.pos)
-      && this.pos.y - w.support(this.pos.x, this.pos.z, P.r, this.pos.y) < FLIGHT.settle;
+      && this.pos.y - w.support(this.pos.x, this.pos.z, P.r, this.pos.y) < (this.pitch < -FLIGHT.look ? FLIGHT.settleDown : FLIGHT.settle);
     if(this.flying&&!this.useEN(((hasIn&&!this.boosting&&vertical>=0?FLIGHT.moveCost:0)+(vertical>0?FLIGHT.riseCost:0))*dt)) {this.flying=false;this.flightCut=true;}
     if(this.flying&&this.en<=0){this.flying=false;this.flightCut=true;}
     const hov = this.flying;

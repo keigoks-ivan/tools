@@ -78,7 +78,10 @@ export const W = {
   cannon: { dmg: 420, stag: 26, cd: 20, charge: 0.9, dur: 1.6, tick: 0.1, r: 5.5, range: 1500, bld: 1.2, pierce: 2 },
 };
 // 鎖定輔助：自動鎖定的錐角、準心吸附的錐角與力道、Tab 換目標時鏡頭轉過去的速度
-const LOCK = { auto: 0.62, assistCone: 0.38, assist: 4.5, snap: 13, snapT: 0.4 };
+//   switch：準心移到別台敵機旁（near 弧度內、比原目標近一半以上）多久就自動換鎖定
+const LOCK = { auto: 0.62, assistCone: 0.38, assist: 4.5, snap: 13, snapT: 0.4, near: 0.13, away: 0.09, switch: 0.15 };
+// 自動換彈：停火 idle 秒、剩不到 below 的彈量就先換；換到一半開火會中斷，剩下的子彈照打
+const AUTO_RELOAD = { idle: 1.4, below: 0.5 };
 const PINK = new THREE.Color(1, 0.35, 0.8), ORANGE = new THREE.Color(1, 0.55, 0.2), SHIELD_COLOR = new THREE.Color(0.24, 1.25, 2), CANNON = new THREE.Color(0.8, 1.6, 3);
 
 const ENEMY_SABER = new THREE.Color(3, 0.6, 0.2);
@@ -441,6 +444,8 @@ export class Combat {
       R.reload += dt / this.weapons.rifle.reload;
       if (R.reload >= 1) { R.reload = -1; R.ammo = R.mag; }
     } else if (inp.reload && R.ammo < R.mag) this.startReload();
+    this.fireIdle = inp.fire ? 0 : (this.fireIdle || 0) + dt;
+    if (R.reload < 0 && this.fireIdle > AUTO_RELOAD.idle && R.ammo <= R.mag * AUTO_RELOAD.below) this.startReload(true);
     if (inp.fire && CN.phase === null) this.fireRifle();
     // 飛彈：按住右鍵掃過敵人上鎖，放開發射
     if (M.cd < 1) M.cd = Math.min(1, M.cd + dt / this.weapons.msl.cd);
@@ -473,22 +478,24 @@ export class Combat {
     }
     // 光波砲（覺醒中冷卻快一倍）
     if (CN.cd < 1 && CN.phase === null) CN.cd = Math.min(1, CN.cd + dt / this.weapons.cannon.cd * (OD.active ? 2 : 1));
-    if (inp.cannon && CN.cd >= 1 && CN.phase === null) this.startCannon();
-    this.updateCannon(dt);
-    // 覺醒
-    if (OD.active) {
-      OD.gauge -= dt / 10;
-      if (OD.gauge <= 0) { OD.gauge = 0; OD.active = false; pl.odT = 0; this.note('OVERDRIVE END', 'dim'); }
-    } else if (inp.od && OD.gauge >= 1) {
+    // E 是唯一的大招鍵：覺醒槽滿了就先覺醒，光波砲也好了就一起放（光波砲吃到覺醒加成）
+    const burst = (inp.od || inp.cannon) && OD.gauge >= 1 && !OD.active;
+    if (burst) {
       OD.active = true; OD.told = false; pl.odT = 10;
       this.audio.overdrive();
       this.say('OVERDRIVE', '覺醒', 1.6, 'rd');
       this.cockpit.kick('qb', 1);
+    }
+    if (inp.cannon && CN.cd >= 1 && CN.phase === null) this.startCannon();
+    this.updateCannon(dt);
+    if (OD.active) {
+      OD.gauge -= dt / 10;
+      if (OD.gauge <= 0) { OD.gauge = 0; OD.active = false; pl.odT = 0; this.note('OVERDRIVE END', 'dim'); }
     } else if (OD.gauge >= 1 && !OD.told) {
       // 槽剛滿：提醒一次（有別的大字正在顯示就改用小字，不蓋掉它）
       OD.told = true;
-      if (!this.banner) this.say('OVERDRIVE READY', '覺醒可用　按 Q', 2.2, 'pk');
-      else this.note('OVERDRIVE READY  [Q]', 'pk');
+      if (!this.banner) this.say('OVERDRIVE READY', '覺醒可用　按 E', 2.2, 'pk');
+      else this.note('OVERDRIVE READY  [E]', 'pk');
     }
   }
 
@@ -497,10 +504,26 @@ export class Combat {
     const c = e.chest(_a).sub(this.eye), d = c.length();
     return Math.acos(clamp(c.dot(this.aimDir) / Math.max(d, 1e-3), -1, 1));
   }
+  // 玩家把準心移到別台敵機上：回傳那一台，否則 null
+  aimedAway(L) {
+    if (this.snapT > 0) return null;
+    const from = this.angTo(L);
+    if (from < LOCK.away) return null;
+    let best = null, near = Math.min(LOCK.near, from * .5);
+    for (const e of this.enemies) {
+      if (e === L || e.dead || e.dropping || !e.los) continue;
+      const a = this.angTo(e);
+      if (a < near) { near = a; best = e; }
+    }
+    return best;
+  }
   // 自動鎖定：沒有目標（或目標躲起來太久）時，挑準心附近看得到的敵機
   autoLock(dt) {
     const L = this.lockTarget;
     if (L && !L.dead) {
+      const aimed = this.aimedAway(L);
+      if (aimed !== this.aimNext) { this.aimNext = aimed; this.aimNextT = 0; }
+      if (aimed && (this.aimNextT += dt) > LOCK.switch) { this.lockTarget = aimed; this.aimNext = null; this.audio.lockTick(); return; }
       L.hideT = L.los ? 0 : (L.hideT || 0) + dt;
       if (L.hideT < 1.5 || this.snapT > 0) return;
     }
@@ -521,6 +544,7 @@ export class Combat {
     this.snapT = Math.max(0, (this.snapT || 0) - dt);
     if (!L || L.dead) return;
     const snap = this.snapT > 0;
+    if (!snap && this.aimNext) return;   // 正要換目標：不要把準心拉回原來那台
     if (!snap && (!L.los || this.angTo(L) > LOCK.assistCone)) return;
     const c = L.chest(_a).sub(this.eye);
     if (!Number.isFinite(c.lengthSq())) { this.lockTarget = null; this.snapT = 0; return; }
@@ -530,10 +554,11 @@ export class Combat {
     pl.pitch = clamp(pl.pitch + (wp - pl.pitch) * k, -FLIGHT.pitch, FLIGHT.pitch);
   }
 
-  startReload() { if (this.rifle.reload < 0) { this.rifle.reload = 0; this.audio.reload(); } }
+  startReload(auto = false) { if (this.rifle.reload < 0) { this.rifle.reload = 0; this.rifle.auto = auto; this.audio.reload(); } }
 
   fireRifle() {
     const R = this.rifle, pl = this.player, hero = this.hero, w = this.world;
+    if (R.reload >= 0 && R.auto && R.ammo > 0) R.reload = -1;
     if (R.reload >= 0 || R.cd > 0 || this.dead) return;
     if (R.ammo <= 0) { this.startReload(); return; }
     R.ammo--;

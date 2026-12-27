@@ -11,7 +11,7 @@ export function mountGroundControls(root,touch) {
   const labels={tJump:'跳躍',tBoost:'衝刺',tMsl:'瞄準',tShield:'換彈',tCannon:'切換',tOd:'蹲伏',tLock:'操作',tFire:'射擊',tView:'暫停'};
   const controls=[...root.querySelectorAll('.tb')].map(button=>{
     const before={button,label:button.textContent,style:button.style.cssText};
-    if(labels[button.id])button.textContent=labels[button.id];
+    if(labels[button.id]){button.textContent=labels[button.id];button.style.display='';}   // 機甲收起來的蹲伏、操作鈕，步行時要顯示
     else button.style.display='none';
     if(button.id==='tView')Object.assign(button.style,{top:'10px',right:'12px',bottom:'auto',width:'50px',height:'50px'});
     return before;

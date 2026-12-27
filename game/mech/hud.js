@@ -358,7 +358,7 @@ export class HUD {
     this.text('EN', x0 - 6 * s, y0 + 11 * s, 9, 'dim', 0.95, 'right');
     this.bar(x0, y0 + 10 * s, bw, 2 * s, P.en / 100, enC);
     if (P.overheat > 0) this.text('EN OVERHEAT', cx, y0 + 22 * s, 11, 'rd', 1, 'center', 700);
-    else if(P.flying)this.text(P.boosting?'抬頭爬升　低頭俯衝':'按住 Shift 高速飛　空白鍵上升　C 下降',cx,y0-9*s,11,'cy',.9,'center',600,SANS);
+    else if(P.flying)this.text(P.boosting?'抬頭爬升　低頭俯衝':'Shift 照視線飛　空白鍵上升',cx,y0-9*s,11,'cy',.9,'center',600,SANS);
     const M = C.msl, SH = C.shield, CN = C.cannon, OD = C.od;
     const chip = (i, label, val, v, col, hot) => {   // 五格武器：比血條寬一點，字才不會擠在一起
       const x = cx - cb / 2 + i * cw + 4 * s, w = cw - 8 * s;
@@ -377,7 +377,7 @@ export class HUD {
     const shieldText = SH.active ? `ON ${Math.ceil(SH.level * 100)}%` : shieldReady ? 'READY' : `${Math.ceil(SH.cooldown)}s`;
     chip(2, 'SHIELD F', shieldText, SH.level, SH.active ? (SH.level < 0.3 ? 'am' : 'cy') : shieldReady ? 'gr' : 'dim', shieldReady || SH.active);
     chip(3, C.def.pilot === '斑鳩' ? '貫穿 E' : C.weapons.rifle.mobile ? '羽陣 E' : 'CANNON E', C.penetratorArmed ? '已裝填' : CN.phase ? (CN.phase === 'charge' ? 'CHARGE' : 'FIRE') : CN.cd >= 1 ? 'READY' : `${Math.ceil((1 - CN.cd) * C.weapons.cannon.cd)}s`, CN.phase ? 1 : CN.cd, CN.phase || CN.cd >= 1 ? 'cy' : 'dim', CN.cd >= 1 || !!CN.phase);
-    chip(4, 'OD Q', OD.active ? 'ACTIVE' : OD.gauge >= 1 ? 'READY' : `${Math.floor(OD.gauge * 100)}%`, OD.gauge, 'pk', OD.gauge >= 1 || OD.active);
+    chip(4, 'OD E', OD.active ? 'ACTIVE' : OD.gauge >= 1 ? 'READY' : `${Math.floor(OD.gauge * 100)}%`, OD.gauge, 'pk', OD.gauge >= 1 || OD.active);
 
     // ---- 頭目：畫面最上方名字＋血條
     const BS = C.boss;

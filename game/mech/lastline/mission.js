@@ -173,7 +173,7 @@ export function createMission({ scene, world, player, fx, config, combat, zhud, 
       return;
     }
     if (!operation || operation.done) return;
-    const p=operation.point,ground=world.height(p[0],p[1]),goal=h.proj(Q.set(p[0],ground+(p.altitude??5),p[1]),{}),connect=input.touch.on?'按住接通':'按住 B';
+    const p=operation.point,ground=world.height(p[0],p[1]),goal=h.proj(Q.set(p[0],ground+(p.altitude??5),p[1]),{});
     if(operation.def.flyby){
       const hint=player.flying ? '高度 '+p.altitude+'m' : input.touch.on?'按住上升起飛':'按住空白鍵起飛';
       const caption='空中廣播 '+(operation.index+1)+'/3　'+hint;
@@ -181,7 +181,7 @@ export function createMission({ scene, world, player, fx, config, combat, zhud, 
       else h.edgeMark(goal,'cy',caption,h.w,h.h,1);
       return;
     }
-    const label=operation.kind==='defend'?`${p.label} ${Math.ceil(p.seconds-operation.progress)} 秒`:`${Math.abs(player.pos.y-ground)>=4?'降落後':''}${connect}・${p.label} ${Math.round(operation.fraction*100)}%`;
+    const label=operation.kind==='defend'?`${p.label} ${Math.ceil(p.seconds-operation.progress)} 秒`:`${Math.abs(player.pos.y-ground)>=4?'降落後':''}接通・${p.label} ${Math.round(operation.fraction*100)}%`;
     if (goal.front) {
       const cockpit = combat().cockpit;
       let y = goal.y - 25 * h.s;
@@ -204,7 +204,6 @@ export function createMission({ scene, world, player, fx, config, combat, zhud, 
       cooldown = 7; pending = null; setupOperation(k);
       if (checkpoint?.wave === k) operation?.restore(checkpoint.operation);
       syncRelay();
-      const connect = input.touch.on ? '按住接通' : '按住 B 接通';
       if (requiresTowers()){
         zhud.say('白鷺',config.final?'雙塔替鎖潮分攤傷害。先摧毀兩座護盾塔，再到海側閘門接通電源。':'射擊琥珀標記的追蹤塔。全部摧毀後再前往現場作業。',5,true);
       } else if (operation?.done) {
@@ -215,7 +214,7 @@ export function createMission({ scene, world, player, fx, config, combat, zhud, 
         const altitude = operation.point?.altitude;
         const objective = altitude ? `升至離地 ${altitude} 公尺，在標記空域掩護作業。` : '留在指定區域保護作業，離開區域會停止進度。';
         zhud.say('白鷺', operation.kind === 'defend' ? objective
-          : `前往現場控制站，${connect}。放開或受擊會中斷；已完成的控制站會保留。`, 5, true);
+          : '前往現場控制站，落地站進標記就會自動接通。離開或受擊會中斷；已完成的控制站會保留。', 5, true);
       }
       saveWave(k);
     },
@@ -234,7 +233,7 @@ export function createMission({ scene, world, player, fx, config, combat, zhud, 
       towers?.link(C.boss);
       if(operation&&!operation.done&&C.phase==='fight'&&!requiresTowers()) {
         const before=operation.index, p=operation.point;
-        operation.step(dt,{flying:player.flying,player:[player.pos.x,player.pos.z],altitude:player.pos.y-world.height(p[0],p[1])-(p.altitude??0),held:input.keys.has('KeyB')||input.keys.has('Tsupport'),hurt:C.damageFx>.35});
+        operation.step(dt,{flying:player.flying,player:[player.pos.x,player.pos.z],altitude:player.pos.y-world.height(p[0],p[1])-(p.altitude??0),held:true,hurt:C.damageFx>.35});
         if(operation.index!==before) {
           syncRelay();
           C.note(operation.def.flyby?'空中廣播 '+operation.index+'/3':'現場作業完成','gr');

@@ -13,9 +13,10 @@ import { ScenicMusic } from './scenic-music.mjs';
 import { HistoryReader } from './kobe-history.mjs';
 import { createHistoryPlaques } from './kobe-history-plaques.mjs';
 import { CODA_START, CODA_STOPS, CODA_BYPASS, CODA_CHASE, CODA_ARCHIVE, CODA_SCENES, codaApproach, codaStationPoint, codaStations } from './harbor-coda.js?v=6';
-import { HarborAirBattle } from './harbor-air.mjs?v=4';
+import { HarborAirBattle } from './harbor-air.mjs?v=5';
 import { HarborCinematic } from './harbor-cinematic.mjs?v=1';
 import { LESSONS } from './tutorial.mjs?v=2';
+import { ViewWheel } from './view-wheel.mjs?v=1';
 
 const q = new URLSearchParams(location.search);
 const taipei = q.get('campaign') === 'taipei';
@@ -186,7 +187,14 @@ async function game() {
     if (adjustPitch && tpView && Math.abs(player.pitch) < 0.02) player.pitch = -0.12;
     cockpitView(!tpView); cockpit.root.visible = !tpView; if (!tpView) seeOff();
   }
-  addEventListener('wheel', (e) => { if (!tpView) return; chaseD = clamp(chaseD * Math.exp(e.deltaY * 0.001), 6, 40); store.set('camd2', chaseD.toFixed(1)); }, { passive: true });
+  // 滾輪：拉近到底坐進駕駛艙，往後滾回到機體後方；暫停與選單裡捲動不算
+  const viewWheel = new ViewWheel(9); let wheelView = false;
+  addEventListener('wheel', (e) => {
+    if (!input.enabled || scopeView || openingShot || !['play', 'coda'].includes(state)) return;
+    viewWheel.distance = chaseD;
+    if (viewWheel.scroll(e, tpView, performance.now() / 1000)) wheelView = true;
+    if (chaseD !== viewWheel.distance) { chaseD = viewWheel.distance; store.set('camd2', chaseD.toFixed(1)); }
+  }, { passive: true });
   // 機體正後上方視角：機體置中、鏡頭高過頭部，略微俯看；跟著瞄準方向轉。
   //   鏡頭正前方＝瞄準方向，所以畫面中央（準心）就是子彈會去的地方。
   //   撞到建築：先縮抬高量、再縮後退距離（縮短立刻、恢復慢慢來，轉角不會一直跳）
@@ -883,7 +891,7 @@ async function game() {
     text(codaHint, coda.wait > 0 ? '接收通訊中…'
       : point.near ? `${input.touch.on ? '觸碰互動' : '按 E'}　${point.action}`
         : point.height ? (input.touch.on ? '按住上升，飛到天線旁的光圈' : '按住空白鍵升空，靠近空中的光圈')
-          : player.grounded ? '跟著指示接近地面的光圈' : (input.touch.on ? '用下降鍵落地' : '按 C 降落；落地後才能接通'));
+          : player.grounded ? '跟著指示接近地面的光圈' : '按住衝刺低頭飛下去，貼近地面放開；落地後才能接通');
     if (!use || !point.near || coda.wait > 0) return;
     coda.index++;
     combat.sub = null; combat.subQ.length = 0;
@@ -1007,6 +1015,7 @@ async function game() {
       openingShot = null;
       applyView();
     }
+    if (wheelView) { wheelView = false; inp.view = true; }
     if (inp.view && live) { tpView = !tpView; store.set('view', tpView ? 1 : 0); applyView(); }
     const canMove = live && (state !== 'boot' || boot > 0.85) && !combat.dead;
     if (!canMove) inp = Object.assign({}, inp, idle, { fire: false, lockHold: false, lockRelease:false, qb: false, boost: false, jump: false, hover: false, flight:false,descend:false,flightBlocked:true, shield: false, cannon: false, hardLock: false, od: false, reload: false, lookX: state === 'result' ? 0 : inp.lookX, lookY: state === 'result' ? 0 : inp.lookY });

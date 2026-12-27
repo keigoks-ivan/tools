@@ -38,7 +38,7 @@ function fixture(t) {
     scene, world: { height: () => 0 }, fx: { explosion: noop },
     player: pilot,
     combat: () => fight, zhud: { say: (...line) => said.push(line) },
-    input: { reset: noop, unlock: noop, touch: { on: true }, keys: new Set(['KeyB']) },
+    input: { reset: noop, unlock: noop, touch: { on: true }, keys: new Set() },
     saveChapter: chapter => chapters.push(chapter),
   });
   const fight = { stats: { kills: 3 }, phase: 'fight', damageFx: 0, enemies: [], events: [], note: noop, hurt: noop, audio: { explosion: noop } };
