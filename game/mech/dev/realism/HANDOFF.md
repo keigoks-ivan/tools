@@ -113,7 +113,7 @@ JSON 參數的單引號在 Git Bash 可以直接用；PowerShell 可能會吃掉
 - **調色** `post.js`：三部共用，暗角與顆粒只在這裡設，各部不另外改。續作曝光 1.2、前傳 1.12、本篇 1。量亮度：`tone.py`。
 - **配樂** `music-stems.mjs`：每首戰鬥曲三層（`-calm`／`-drive`／`-full`）同時起播，`setIntensity()` 只改各層音量。`USE` 決定哪個曲目代號用哪首錄音。重算：`python dev/audio/compose.py <樂器庫根目錄> <索引.json> <主題.json> <輸出> [曲名…]`，每首約 30 秒；它印出的 `len` 要填回 `CUES`（循環點靠它）。
 - **音效** `audio-bank.mjs`：`REAL`（機甲）、`REAL_FOOT`（步行）是現行做法，`MIX`／`MIX_FOOT` 是每種音效的總音量；`audio.js`、`zero/sfx.js` 裡的即時合成只在載好之前或載不到時頂上。音檔由 `dev/audio/sfx.py` 產生（原始錄音不在 repo，來源見 `assets/CREDITS.md`；部分錄音開頭有人報名稱，`TALK` 會擋掉）。量響度：`python dev/audio/check.py 8977 [wav 目錄] [M. 或 Z.]`。改了音檔要把兩個模組裡的 `V` 加一。
-- **前傳敵人密度**：`python zero/dev/expose.py 8977 zero` 量每一段被幾個人看到、最近的掩體多遠。
+- **前傳敵人密度**：`python zero/dev/expose.py 8977 zero` 量每一段被幾個人看到、最近的掩體多遠。 加了掩體要跑 `python zero/dev/walk.py 8977`，確認沒擋住任何一段任務路線。`playtest.py` 不懂選路，停在第 2 章封鎖線是正常的。
 - 還沒做：真人從頭玩一遍、Mac 上的格數與第 10 關黑畫面、手機觸控、僚機在戰鬥中的樣子。
 - 最後三部整體檢查，才進 `main`。
 

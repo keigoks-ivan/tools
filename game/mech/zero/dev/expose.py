@@ -1,6 +1,6 @@
 """每一段開始時，玩家看得到（也會被看到）幾個敵人、最近的多遠、幾公尺內有能躲的地方。
 用法：python zero/dev/expose.py [埠] [lastline|zero]；要先開 dev/realism/serve.py。"""
-import sys, os, tempfile
+import sys, os, tempfile; sys.stdout.reconfigure(encoding='utf-8')
 from playwright.sync_api import sync_playwright
 port = sys.argv[1] if len(sys.argv) > 1 else '8977'; game = sys.argv[2] if len(sys.argv) > 2 else 'zero'
 JS = r'''()=>{

@@ -3,7 +3,7 @@
 #   先在 repo 根目錄開伺服器：python3 -m http.server 8951
 #   另外會先做一次「指示檢查」：每一段的導引終點要落在觸發範圍裡、路線點不能卡在牆裡
 #   輸出：每一章花了幾幀（60 幀＝1 秒，敵人秒倒，所以是「走路＋任務」的下限）、卡住／沒指示的地方（附截圖）、錯誤
-import argparse, json, os, time
+import argparse, json, os, sys, time
 from playwright.sync_api import sync_playwright
 
 ap = argparse.ArgumentParser()
@@ -11,11 +11,12 @@ ap.add_argument('--port', type=int, default=8951)
 ap.add_argument('--ch', type=int, default=1)
 ap.add_argument('--to', type=int, default=5)
 ap.add_argument('--out', default='/tmp/zero-playtest')
+ap.add_argument('--sec', type=int, default=3000, help='最多跑幾秒')
 ap.add_argument('--shots', type=int, default=600, help='每幾幀存一張截圖（0＝不存）')
 A = ap.parse_args()
 os.makedirs(A.out, exist_ok=True)
 
-CTL = '''window.__raf=[];window.requestAnimationFrame=(fn)=>{__raf.push(fn);return __raf.length};window.cancelAnimationFrame=()=>{};window.__step=(n=1)=>{for(let i=0;i<n;i++){const q=__raf.splice(0);for(const f of q)f(performance.now());}};'''
+CTL = '''window.__raf=[];window.__now=0;window.requestAnimationFrame=(fn)=>{__raf.push(fn);return __raf.length};window.cancelAnimationFrame=()=>{};window.__step=(n=1)=>{for(let i=0;i<n;i++){const q=__raf.splice(0);__now+=1000/60;for(const f of q)f(__now);}};'''
 
 CHECK = r'''() => {
   const S = __S, bad = [];
@@ -66,7 +67,7 @@ BOT = r'''(frames) => {
     for (const e of alive) { e._age = (e._age || 0) + 1; if (e._age > 90) e.damage(1e5, new window.T.Vector3(0, 0, 1), 'head', null); }
     __step(1);
     if (window.__m6) return { ev: 'mech', f: b.f };
-    if (G.hud.prompt) return { ev: 'prompt', text: G.hud.prompt, f: b.f, ch: __flow.chapter };
+    if (G.hud.prompt && !/駕駛裝甲車|搭乘|上車|騎/.test(G.hud.prompt)) return { ev: 'prompt', text: G.hud.prompt, f: b.f, ch: __flow.chapter };
     if (b.f - b.shotF >= (window.__SHOTS || 1e9)) { b.shotF = b.f; return { ev: 'shot', f: b.f, ch: __flow.chapter, obj: G.objText, sub: G.objSub, pos: P.pos.toArray().map((v) => +v.toFixed(1)) }; }
     if (b.f - b.lastF >= 180) {
       const moved = P.pos.distanceTo(b.last); b.last.copy(P.pos); b.lastF = b.f;
@@ -82,20 +83,20 @@ BOT = r'''(frames) => {
 }'''
 
 with sync_playwright() as p:
-    br = p.chromium.launch(headless=True, args=['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'])
+    br = p.chromium.launch(headless=True, args=['--use-angle=' + ('d3d11' if os.name == 'nt' else 'metal'), '--enable-gpu', '--ignore-gpu-blocklist', '--force_high_performance_gpu'])
     pg = br.new_page(viewport={'width': 1100, 'height': 660}); errs = []
     pg.on('pageerror', lambda e: errs.append('PAGEERR ' + str(e)))
     pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' else None)
     pg.add_init_script(CTL)
-    pg.goto(f'http://localhost:{A.port}/game/mech/zero/?ch={A.ch}&god&mute&nocdn', wait_until='networkidle', timeout=240000)
+    pg.goto(f'http://localhost:{A.port}/game/mech/zero/?ch={A.ch}&god&mute&nocdn&fps=0', wait_until='commit', timeout=240000)
     pg.wait_for_function('window.__G?.playing', timeout=240000, polling=500)
-    pg.evaluate("async()=>{const T=await import('three');window.T=T;T.Clock.prototype.getDelta=()=>1/60;__step(30)}")
+    pg.evaluate("async()=>{const T=await import('three');window.T=T;T.Clock.prototype.getDelta=()=>1/60;const R=__post.render.bind(__post);let k=0;__post.render=(...a)=>{if(++k%45===0)R(...a)};__step(30)}")   # 每 45 格才畫一次：一口氣畫太多會把顯示卡塞爆
     if A.shots: pg.evaluate(f'window.__SHOTS={A.shots}')
     bad = pg.evaluate(CHECK)
     print('== 指示檢查：', '全部 OK' if not bad else f'{len(bad)} 個問題'); [print('  !!', x) for x in bad]
     log, chF, lastCh, lastF, t0, n = [], {}, A.ch, 0, time.time(), 0
-    while time.time() - t0 < 3000:
-        try: r = pg.evaluate(BOT, 600)
+    while time.time() - t0 < A.sec:
+        try: r = pg.evaluate(BOT, 90)
         except Exception as e:
             if 'navigat' in str(e).lower() or 'context' in str(e).lower(): log.append('（頁面跳走了）'); break
             raise
@@ -119,7 +120,7 @@ with sync_playwright() as p:
         elif ev == 'arrived-nothing':
             log.append(f"?? 到了但沒反應 f{r['f']} 第{r['ch']}章 「{r['obj']}」{r['sub']} 在 {r['pos']} active={r['active']}")
             pg.evaluate('()=>{__B.wait=0}'); pg.evaluate('__step(300)')
-    print('\n'.join(log))
+    sys.stdout.reconfigure(encoding='utf-8'); print('\n'.join(log))
     print('== 每章幀數（60 幀＝1 秒，敵人秒倒）：', json.dumps(chF))
     print('== 錯誤：', errs[:8] if errs else '無')
     br.close()
