@@ -1259,6 +1259,24 @@ export class FX {
     if (R.n === RSAMP) { R.t.copyWithin(0, 1); R.a.copyWithin(0, 3); R.b.copyWithin(0, 3); R.n--; }
     // 同一幀重複呼叫：覆蓋最後一筆
     if (R.n > 0 && R.t[R.n - 1] === now) R.n--;
+    // 刀揮得快時一幀跨好幾十度：中間沿弧線補幾刀，光痕才會是圓的
+    if (R.n > 0) {
+      const p = (R.n - 1) * 3, A = R.a, B = R.b, t0 = R.t[R.n - 1];
+      const ax = A[p], ay = A[p + 1], az = A[p + 2];
+      let ux = B[p] - ax, uy = B[p + 1] - ay, uz = B[p + 2] - az, vx = b.x - a.x, vy = b.y - a.y, vz = b.z - a.z;
+      const lu = Math.hypot(ux, uy, uz) || 1, lv = Math.hypot(vx, vy, vz) || 1;
+      ux /= lu; uy /= lu; uz /= lu; vx /= lv; vy /= lv; vz /= lv;
+      const w = Math.acos(Math.max(-1, Math.min(1, ux * vx + uy * vy + uz * vz))), n = w > 2.9 ? 0 : Math.min(5, Math.floor(w / .12));
+      for (let i = 1; i <= n; i++) {
+        const f = i / (n + 1), p0 = Math.sin((1 - f) * w) / Math.sin(w), p1 = Math.sin(f * w) / Math.sin(w), l = lu + (lv - lu) * f;
+        if (R.n >= RSAMP - 1) { R.t.copyWithin(0, 1); R.a.copyWithin(0, 3); R.b.copyWithin(0, 3); R.n--; }
+        const q = R.n * 3, x = ax + (a.x - ax) * f, y = ay + (a.y - ay) * f, z = az + (a.z - az) * f;
+        R.t[R.n] = t0 + (now - t0) * f;
+        R.a[q] = x; R.a[q + 1] = y; R.a[q + 2] = z;
+        R.b[q] = x + (ux * p0 + vx * p1) * l; R.b[q + 1] = y + (uy * p0 + vy * p1) * l; R.b[q + 2] = z + (uz * p0 + vz * p1) * l;
+        R.n++;
+      }
+    }
     const k = R.n;
     R.t[k] = now;
     R.a[k * 3] = a.x; R.a[k * 3 + 1] = a.y; R.a[k * 3 + 2] = a.z;
@@ -1610,20 +1628,11 @@ export class FX {
       const i = this._spark(x, y + R * 0.3, z, d[0] * sp, d[1] * sp, d[2] * sp, rr(2.5, 5), 0.08, rr(0.8, 1.0), 0.2);
       if (i >= 0) { S.flags[i] = S_HOT | S_EMBER | S_FLICK; S.grav[i] = -0.6; S.drag[i] = 0.9; S.st[i] = 0.08; }
     }
-    // 碎片（部分燃燒，拖著煙）
+    // 碎片：低低地往外散，很快落地；不拖煙，也不往天上飛
     const nD = secondary ? 0 : (s >= 1.5 ? Math.round((3 + 2.5 * s) * (0.5 + 0.5 * qn)) : 2);
     for (let k = 0; k < nD; k++) {
-      const a = Math.random() * 6.2832, el = rr(0.35, 1.25);
-      const sp = rr(16, 34) * Math.pow(s, 0.35);
-      const vx = Math.cos(a) * Math.cos(el) * sp, vy = Math.sin(el) * sp, vz = Math.sin(a) * Math.cos(el) * sp;
-      let i;
-      if (Math.random() < 0.65) {
-        i = this._spark(x, y + R * 0.2, z, vx, vy, vz, rr(3, 5.5), rr(0.18, 0.35), 1.15, 0.16);
-        if (i >= 0) { S.flags[i] = S_HOT | S_BOUNCE | S_TRAIL | S_FIRETRAIL; S.st[i] = 0.02; S.drag[i] = 0.08; }
-      } else {
-        i = this._debris(x, y + R * 0.2, z, vx, vy, vz, rr(3, 5.5), rr(0.3, 0.6), 0.1, 0.09, 0.085, S_TRAIL);
-        if (i >= 0) S.drag[i] = 0.08;
-      }
+      const a = Math.random() * 6.2832, sp = rr(9, 20) * Math.pow(s, 0.35);
+      this._debris(x, y + R * 0.1, z, Math.cos(a) * sp, rr(0, 5), Math.sin(a) * sp, rr(1.8, 3), rr(0.2, 0.45), 0.1, 0.09, 0.085);
     }
     // 之後持續冒出的濃煙
     if (!secondary && s >= 1.5) this._ea(1, x, Math.max(y, gy + R * 0.5), z, 3 + 3 * s, R);

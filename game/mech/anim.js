@@ -31,10 +31,10 @@ const GAITS = {
 };
 // 只給敵機。glide 是腳步能追上的速度上限，bank、drive 是側傾與前壓幅度，plant 是開火時額外的屈膝量。
 const ENEMY = {
-  grunt:   { glide: 16, bank: .11, drive: .09, plant: .23 },
-  brawler: { glide: 19, bank: .15, drive: .22, plant: .16 },
-  ace:     { glide: 18, bank: .21, drive: .14, plant: .12 },
-  heavy:   { glide: 10, bank: .07, drive: .05, plant: .63 },
+  grunt:   { glide: 18, bank: .20, drive: .20, plant: .23 },
+  brawler: { glide: 20, bank: .22, drive: .27, plant: .16 },
+  ace:     { glide: 20, bank: .27, drive: .22, plant: .12 },
+  heavy:   { glide: 12, bank: .10, drive: .12, plant: .63 },
 };
 // 重量模式（mech.heavy = true 才啟用，預設關閉＝舊行為）：機身轉向限速、落腳多沉＋落地相位拉長、上身微晃
 export const HEAVY = {
@@ -93,6 +93,9 @@ export class MechMotion {
     const b = m.bones, L = m.L;
     this.shoulderZ = b.shoulderR.position.z;
     this.guard = 0; this.stagger = 0; this.heave = 0;
+    // 近身戰：reeling＝剛失衡往後仰、kneel＝單膝跪地、over＝砍空往前衝過頭、parryT＝格擋後手臂被彈開／頂回去、coil＝蓄力壓低
+    this.reeling = 0; this.reelT = 9; this.reelKind = ''; this.kneel = 0; this.kneelSide = 'R'; this.over = 0; this.buckle = 0; this.buckleSide = 1;
+    this.parryT = 9; this.coil = 0; this.rush = 0;
     this.landingPrep = 0; this.touchdown = 0; this.descent = 0; this.wasAirborne = false;
     this.signalLeft = 0;
     this.aimBlend = 0; this.lastStride = 0;
@@ -176,7 +179,8 @@ export class MechMotion {
   }
 
   // 外部撞擊／著地（0..1+）
-  impact(s, travel) {
+  // height＝打中的高度（機體座標）：打腿軟腳、打肩轉肩，打中段整個上身往後仰
+  impact(s, travel, height) {
     this.dip.v -= 5 * s; this.slack.v -= 2.2 * Math.min(s, 1.2);
     if (this.gait) this.dip.v = Math.max(-10, this.dip.v);
     this.shock = Math.max(this.shock, Math.min(1.5, s));
@@ -186,13 +190,26 @@ export class MechMotion {
     if (this.enemy) {
       this.flinch = Math.min(1, this.flinch + s / this.gait.weight);
       this.hitSide = clamp(side, -1, 1);
-      this.twist.v = clamp(this.twist.v + 3 * this.hitSide * this.flinch, -5, 5);
+      if (Number.isFinite(height)) {
+        const lean = Math.abs(this.hitSide) > .25 ? Math.sign(this.hitSide) : Math.random() < .5 ? -1 : 1;
+        if (height < 9.4) { this.buckle = Math.min(1, this.buckle + .55 + .5 * s); this.buckleSide = lean; }
+        else if (height > 11.4) this.hitSide = lean * Math.max(.75, Math.abs(this.hitSide));
+      }
+      this.twist.v = clamp(this.twist.v + 5.5 * this.hitSide * this.flinch, -8, 8);
     }
-    const impulse = 7 * Math.min(s, 1.2) / this.gait.weight;
-    this.roll.v = clamp(this.roll.v - side * impulse, -6, 6);
-    this.lean.v = clamp(this.lean.v + fore * impulse, -6, 6);
+    const impulse = (this.enemy ? 11 : 7) * Math.min(s, 1.2) / this.gait.weight, cap = this.enemy ? 9 : 6;
+    this.roll.v = clamp(this.roll.v - side * impulse, -cap, cap);
+    this.lean.v = clamp(this.lean.v + fore * impulse, -cap, cap);
     this.headX.v = clamp(this.headX.v + s * 2.4, -4, 4);
   }
+
+  // 失衡開始：往後踉蹌再跪下。parry＝光劍手被彈開、cut＝被劈退
+  reel(kind = '') {
+    this.reelT = 0; this.reelKind = kind;
+    this.kneelSide = this.hitSide > 0 ? 'L' : 'R';
+  }
+  // 自機格擋：手臂頂住、被推後，再反推出去
+  parry() { this.parryT = 0; this.dip.v -= 3.5; this.lean.v -= 2.6; this.slack.v -= 2; }
 
   signalAdvance() { this.signalLeft = 1.2; }
 
@@ -235,7 +252,15 @@ export class MechMotion {
     }
     const sp = Math.hypot(vx, vz);
     const focus = enemy ? st.lookAt || st.aim : st.aim;
-    this.flinch *= Math.exp(-7 * dt);
+    this.flinch *= Math.exp(-5.5 * dt); this.buckle *= Math.exp(-4.2 * dt);
+    const down = enemy && st.stagger > 0 ? 1 : 0, feetDown = st.grounded ? 1 : .3;
+    if (down && !this.wasDown && this.reelT > .3) this.reel();
+    this.wasDown = down; this.reelT += dt; this.parryT += dt;
+    const throwT = this.reelKind === 'parry' ? .5 : .3;
+    this.reeling = damp(this.reeling, down ? smooth(0, .07, this.reelT) * (1 - smooth(throwT, throwT + .36, this.reelT)) : 0, 24, dt);
+    this.kneel = damp(this.kneel, Math.max(down * feetDown * smooth(throwT - .02, throwT + .42, this.reelT) * smooth(0, .5, st.stagger || 0), st.plant > 0 ? smooth(0, .45, st.plant) : 0), st.plant > 0 ? 26 : 15, dt);   // plant＝砸地落下、還跪著
+    this.over = damp(this.over, enemy && st.over > 0 ? smooth(0, .3, st.over) : 0, 13, dt);
+    this.coil = damp(this.coil, st.coil || 0, 17, dt); this.rush = damp(this.rush, st.rush || 0, 14, dt);
     this.collapse = enemy ? smooth(0, 1, st.collapse || 0) : 0;
     this.guard = damp(this.guard, st.guard ? 1 : 0, 9, dt);
     if (P) {
@@ -466,8 +491,9 @@ export class MechMotion {
     const drop = P && (walkW < .5 || glide) ? 0 : Math.min(P ? this.legLen * .36 : 1.8, reachCrouch);
     this.supportDrop = Math.max(drop, damp(this.supportDrop || 0, drop, 4.7 - 2.2 * Math.max(strafe,-this.forwardStride), dt));
     this.low=damp(this.low||0,st.low||0,6,dt);
-    const braceDrop = enemy ? (this.brace * enemy.plant + .24 * this.flinch + 2.45 * this.collapse) * walkW : 0;
-    const loadDrop = braceDrop + Math.max(this.low*.78, this.guard*.85, this.stagger*1.25);
+    const braceDrop = enemy ? (this.brace * enemy.plant + .24 * this.flinch + 2.45 * this.collapse
+      + this.legLen * (.13 * this.buckle + .16 * this.over + .10 * this.reeling)) * walkW : 0;
+    const loadDrop = braceDrop + Math.max(this.low*.78, this.guard*.85, enemy ? this.legLen * .49 * this.kneel : this.stagger*1.25, this.coil * 1.9);
     const baseDrop = Math.max(loadDrop + 0.3 + (Sn ? Sn.bend : P.bend) * idle + this.brace * 0.12 * idle + g * Math.min(0.75, af * 0.045), this.supportDrop * walkW);
     // 雙腳交接時骨盆最低，單腳承重經過腳掌上方時伸膝。起伏量隨步距變化。
     const span = Math.min(.44 * this.legLen, af * D / (2 * cadence));
@@ -510,6 +536,11 @@ export class MechMotion {
       b.pelvis.rotation.y += .10 * (g * this.sideStride * Math.sin(pc) + Bst * this.boostLead);
       b.pelvis.rotation.z -= .045 * sway + .12 * this.collapse;
       b.pelvis.position.x += .44 * this.collapse;
+      // 打腿：那一側的髖先垮；踉蹌時重心甩到腳跟外，砍空時甩到腳尖前
+      b.pelvis.rotation.z += .20 * this.buckle * this.buckleSide * walkW;
+      b.pelvis.position.x -= .5 * this.buckle * this.buckleSide * walkW;
+      b.pelvis.position.z += (1.25 * this.over - 1.15 * this.reeling - .5 * this.kneel) * walkW;
+      b.pelvis.rotation.x += (.20 * this.over - .16 * this.reeling + .12 * this.kneel) * walkW;
     }
 
     // ---- 雙腳：支撐腳固定世界位置，擺動腳預測半個支撐期後的落點。
@@ -698,6 +729,15 @@ export class MechMotion {
         pitch = lerp(pitch, .04 * lead + .03 * this.airBrake, Bst);
         footYaw = lerpAngle(footYaw, m.legYaw + sx * .13 + side * .24, Bst);
       }
+      if (enemy && this.kneel > .001 && walkW > .5) {
+        // 單膝跪地：後腳往後拖、腳尖點地，前腳踩在身前撐住
+        const w = this.kneel * walkW, rear = n === this.kneelSide;
+        _v.x = lerp(_v.x, hp.position.x + sx * (rear ? .15 : .75), w);
+        _v.z = lerp(_v.z, this.ankleZ + (rear ? -3.35 : 2.0), w);
+        _v.y += (rear ? 1.35 : 0) * w + .9 * Math.sin(Math.PI * this.kneel) * (rear ? 1 : 0);
+        pitch = lerp(pitch, rear ? -1.0 : 0, w);
+        footYaw = lerpAngle(footYaw, m.legYaw + sx * (rear ? .06 : .16), w);
+      }
       foot.target.copy(_v); foot.pitch = pitch; foot.heading = footYaw; foot.opening = opening;
       if (groundStep && !launch) {
         // 依兩腳實際高度及骨盆旋轉限制髖高，保留一點膝彎，支撐腳才不會被拉離坡面。
@@ -805,7 +845,7 @@ export class MechMotion {
     if (P) {
       b.shoulderR.position.z = this.shoulderZ - clamp(rc, 0, 1.2) * .78;
       const cushion = Math.max(this.landingPrep, this.touchdown);
-      b.torso.rotation.x += .22 * this.guard + .31 * this.stagger + .27 * this.touchdown + .10 * this.landingPrep;
+      b.torso.rotation.x += .22 * this.guard + (enemy ? 0 : .31 * this.stagger) + .34 * this.coil + .16 * this.rush + .27 * this.touchdown + .10 * this.landingPrep;
       b.torso.rotation.z -= .20 * this.airBank * Air + .08 * this.airLead * cushion;
       b.torso.rotation.y += (.20 * Air - .13 * cushion) * this.airLead * (1 - .85 * tracking);
       // The chest counter-rotates over the loaded hip; the carried arm is freer at a run.
@@ -833,7 +873,11 @@ export class MechMotion {
       const flank = this.sideStride * (g + .65 * Air);
       const recoil = rc * this.brace;
       b.torso.rotation.z -= enemy.bank * flank + .09 * recoil + .36 * this.collapse;
-      b.torso.rotation.y += .12 * recoil + .08 * this.flinch * this.hitSide;
+      b.torso.rotation.y += .12 * recoil + .34 * this.flinch * this.hitSide;
+      const heavyBreath = this.kneel * Math.sin(this.t * 3.1);
+      b.torso.rotation.x += .50 * this.kneel + .025 * heavyBreath - .52 * this.reeling + .46 * this.over + .20 * this.buckle - .10 * this.flinch * (1 - this.kneel);
+      b.torso.rotation.y += this.reeling * (this.reelKind === 'parry' ? .62 : .30 * (this.kneelSide === 'R' ? -1 : 1)) + .42 * this.over;
+      b.torso.rotation.z += .10 * this.kneel * (this.kneelSide === 'R' ? 1 : -1) - .14 * this.over;
       b.torso.rotation.x += enemy.drive * (g * this.forwardStride + Bst)
         + .15 * this.touchdown + .16 * this.brace * enemy.plant + .38 * this.collapse;
       // 突進最後 .30 秒蓄勢；剩下 .45 秒時掠過正面，再放鬆肩腰。
@@ -843,6 +887,11 @@ export class MechMotion {
         b.torso.rotation.x += (.07 * wind + .21 * cut) * hold;
         b.torso.rotation.z += lerp(-.14 * wind, .15, cut) * hold;
       }
+    }
+    if (P && !enemy) {
+      // 格擋：被推得往後坐，再用肩膀頂回去
+      const push = smooth(0, .06, this.parryT) * (1 - smooth(.12, .24, this.parryT)), shove = smooth(.16, .28, this.parryT) * (1 - smooth(.36, .62, this.parryT));
+      b.torso.rotation.x += -.24 * push + .34 * shove; b.torso.rotation.y += Math.sign(b.shoulderL.position.x) * (.16 * push - .42 * shove);
     }
     if (HR && !P) {
       // 走路時上身跟著步伐反向扭一點；站著時慢慢呼吸（機體不會完全僵住）
@@ -883,7 +932,7 @@ export class MechMotion {
     b.head.rotation.y = this.headY.step(lookYaw + yawComp, dt) - yawComp;
     b.head.rotation.x = this.headX.step(lookPitch + pitchComp + .16 * this.guard + .38 * this.stagger, dt) - pitchComp;
     if (P) b.head.rotation.z = -.6 * (b.torso.rotation.z + b.pelvis.rotation.z);
-    if (enemy) b.head.rotation.x += .12 * this.flinch + .52 * this.collapse;
+    if (enemy) b.head.rotation.x += .12 * this.flinch + .52 * this.collapse + .42 * this.kneel - .40 * this.reeling + .15 * this.over;
     if (m.eye) {
       if (this.t > lk.eyeNext) { lk.eye = (Math.random() * 2 - 1) * 0.35; lk.eyeNext = this.t + 0.25 + Math.random() * 1.1; }
       const track = enemy && focus ? clamp(lk.y - b.head.rotation.y, -.55, .55) : 0;
@@ -902,7 +951,7 @@ export class MechMotion {
       const left = m.handMeshes.L.morphTargetInfluences, right = m.handMeshes.R.morphTargetInfluences;
       const signal = smooth(0, .26, this.signalLeft) * (1 - smooth(.88, 1.2, this.signalLeft));
       const open = clamp(.47 + (P ? loadPose[7] * g + change[4] : .20 * g * Math.cos(pc)) - .29 * run - .26 * this.brace
-        + .45 * this.guard + .25 * this.braking + .4 * signal - .55 * m.swing + .45 * this.flinch + .5 * this.collapse, 0, 1);
+        + .45 * this.guard + .25 * this.braking + .4 * signal - .55 * m.swing + .45 * this.flinch + .5 * this.collapse + .6 * this.reeling, 0, 1);
       const release = P ? .22 * braking + .20 * Math.abs(this.corner) - .19 * this.surge : 0;
       poseFreeHand(left, clamp(open + release, 0, 1), dt, signal);
       // Take up the trigger on the shot; the other three fingers stay wrapped around the grip.
@@ -949,18 +998,22 @@ export class MechMotion {
         px += counter;
         ex -= counter;
       }
-      px += .38 * this.stagger;
+      px += this.enemy ? 0 : .38 * this.stagger;
       ex -= .22 * this.guard;
       if (this.enemy) {
         // 俯身時交由肘部補足仰角，避免整條手臂高舉過肩。
         if (px < -.68) { ex += px + .68; px = -.68; }
         px += .32 * this.flinch + .45 * this.collapse;
         ex += .38 * this.collapse;
+        // 失衡：先被甩開，跪下後槍口垂到地上
+        px = lerp(lerp(px, .42, this.reeling), -.34, this.kneel); ex = lerp(lerp(ex, -.75, this.reeling), -.16, this.kneel);
+        yaw = lerp(yaw, -.1, this.kneel);
+        px += .5 * this.over;
       }
     }
     sh.rotation.y = damp(sh.rotation.y, yaw, 14, dt);
     sh.rotation.x = damp(sh.rotation.x, px + rc * 0.22, 14, dt);
-    sh.rotation.z = damp(sh.rotation.z, !aim && this.m.stance ? lerp(this.m.stance.armR, 0.08, g) : 0.08, 10, dt);
+    sh.rotation.z = damp(sh.rotation.z, !aim && this.m.stance ? lerp(this.m.stance.armR, 0.08, g) : 0.08 + (this.enemy ? Math.sign(sh.position.x) * (.95 * this.reeling + .5 * this.over + .1 * this.kneel) : 0), this.reeling > .2 ? 20 : 10, dt);
     el.rotation.x = damp(el.rotation.x, ex - rc * 0.35, 14, dt);
   }
   // 左手：跟著步伐反向擺，帶一點慣性延遲
@@ -1023,6 +1076,19 @@ export class MechMotion {
         elbow = lerp(elbow, -1.65 + 1.44 * sweep, signal);
       }
     }
+    if (this.enemy) {
+      const thrown = this.reelKind === 'parry';   // 光劍被彈開：左臂整條往上後方甩
+      raise = lerp(lerp(raise, thrown ? -2.75 : -.35, this.reeling), -.62, this.kneel);
+      spread = lerp(lerp(spread, sign * (thrown ? .55 : 1.25), this.reeling), sign * .16, this.kneel) + sign * .75 * this.over;
+      elbow = lerp(lerp(elbow, thrown ? -.3 : -.7, this.reeling), -.42, this.kneel);
+      raise += .55 * this.over;
+      if (this.reeling > .1) { this.armLX.x += (raise - this.armLX.x) * (1 - Math.exp(-15 * dt)); this.armLZ.x += (spread - this.armLZ.x) * (1 - Math.exp(-15 * dt)); }
+    } else if (this.gait && this.parryT < .7) {
+      const t = this.parryT, up = smooth(0, .05, t) * (1 - smooth(.18, .3, t)), out = smooth(.16, .28, t) * (1 - smooth(.4, .7, t));
+      raise = lerp(lerp(raise, -1.75, up), -1.45, out); elbow = lerp(lerp(elbow, -1.7, up), -.25, out);
+      yaw = lerp(yaw, -sign * .75, up); spread = lerp(spread, sign * .5, out);
+      this.armLX.x += (raise - this.armLX.x) * (1 - Math.exp(-26 * dt));
+    }
     sh.rotation.y = damp(sh.rotation.y, yaw, 8, dt);
     sh.rotation.x = this.armLX.step(raise, dt);
     sh.rotation.z = this.armLZ.step(spread, dt);
@@ -1040,6 +1106,21 @@ export class MechMotion {
       sh.rotation.x = lerp(sh.rotation.x, lerp(-1.55, -1.03, cut), blend);
       sh.rotation.z = lerp(sh.rotation.z, lerp(.52, .05, cut), blend);
       el.rotation.x = lerp(el.rotation.x, -.83 + .64 * Math.sin(Math.PI * cut), blend);
+      if (m.saber) m.saber.visible = true;
+      return;
+    }
+    if (this.gait) {
+      // 自機處決：刀先收到對側肩後，腰、胸、肩依序甩出去，從高處斜劈到另一側膝外；最後把刀收回身側
+      const sg = Math.sign(sh.position.x), wind = smooth(0, .16, t), cut = smooth(.3, .47, t), hips = smooth(.27, .42, t), rest = smooth(.68, 1, t);
+      const hold = 1 - rest;
+      sh.rotation.y = lerp(sh.rotation.y, sg * lerp(-1.05, .85, cut), wind * hold);
+      sh.rotation.x = lerp(sh.rotation.x, lerp(-2.55, -.62, cut) - .35 * Math.sin(Math.PI * cut), wind * hold);
+      sh.rotation.z = lerp(sh.rotation.z, sg * lerp(-.2, .55, cut), wind * hold);
+      el.rotation.x = lerp(el.rotation.x, lerp(-1.45, -.12, cut), wind * hold);
+      b.torso.rotation.y += sg * lerp(-.62 * wind, .78, hips) * hold;
+      b.torso.rotation.x += (-.10 * wind + .46 * hips) * hold;
+      b.torso.rotation.z += sg * lerp(.20 * wind, -.22, hips) * hold;
+      this.armLX.x = sh.rotation.x; this.armLX.v = 0; this.armLZ.x = sh.rotation.z; this.armLZ.v = 0;
       if (m.saber) m.saber.visible = true;
       return;
     }

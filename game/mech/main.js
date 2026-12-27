@@ -192,19 +192,24 @@ async function game() {
   //   撞到建築：先縮抬高量、再縮後退距離（縮短立刻、恢復慢慢來，轉角不會一直跳）
   const chaseQ = new THREE.Quaternion(), chaseZ = new THREE.Vector3(0, 0, 1);
   const chasePivot = new THREE.Vector3(), chaseLift = new THREE.Vector3(), chaseOff = new THREE.Vector3(), chaseN = new THREE.Vector3(), chaseE = new THREE.Euler();
+  let cineV = 0; const cineAt = new THREE.Vector3();
   let rushV = 0;   // 高速巡航的強度，平滑過
   let chaseK = 1, chaseBack = 9, chaseSkip = 0, chaseLiftK = 1;   // 後退距離被擠短的比例、實際離機體多遠、鏡頭到機體中心沿瞄準線多遠（公尺）
   function chaseCam(dt) {
     const k = hero.scale;
-    camera.quaternion.setFromEuler(chaseE.set(player.pitch, player.yaw + Math.PI, 0, 'YXZ'));
+    // 光劍處決：鏡頭拉開、繞到斜後方，兩台都看得到；結束後滑回正後方
+    const duel = combat?.cq?.exec, cine = cineV += ((duel ? 1 : 0) - cineV) * (1 - Math.exp(-dt * (duel ? 6 : 3.2)));
+    camera.quaternion.setFromEuler(chaseE.set(player.pitch + (-.17 - player.pitch) * cine, player.yaw + Math.PI + .72 * cine, 0, 'YXZ'));
     hero.bones.torso.getWorldPosition(chasePivot);
+    if (duel) cineAt.copy(duel.e.pos).sub(player.pos).setY(0).clampLength(0, 26).multiplyScalar(.5);
+    chasePivot.addScaledVector(cineAt, cine);
     chasePivot.y += 5 * k;
     // 保持正後方，抬高鏡頭讓頭部與背包留在準心下方
-    chaseLift.set(0, 5 * k, 0).applyQuaternion(camera.quaternion).add(chasePivot);
+    chaseLift.set(0, 5 * k * (1 - .7 * cine), 0).applyQuaternion(camera.quaternion).add(chasePivot);
     let hit = world.raycast(chasePivot, chaseLift, chaseN);
     chaseLiftK = hit >= 0 && hit <= 1 ? Math.max(0, hit - 0.08) : 1;
     chaseLift.lerpVectors(chasePivot, chaseLift, chaseLiftK);
-    const distance = chaseD + Math.min(7, 40 - chaseD) * (hero.chasePull || 0) + rushV * 5;
+    const distance = chaseD + Math.min(7, 40 - chaseD) * (hero.chasePull || 0) + rushV * 5 + 13 * cine;
     chaseOff.set(0, 0, distance * k).applyQuaternion(camera.quaternion).add(chaseLift);
     hit = world.raycast(chaseLift, chaseOff, chaseN);
     const want = hit >= 0 && hit <= 1 ? Math.max(0.03, hit - 0.04) : 1;
@@ -226,7 +231,7 @@ async function game() {
   const seeP = new THREE.Vector3(), seeQ = new THREE.Vector3();
   function seeOff() { SEE.c.value.w = 0; SEE.t.value.w = 0; SEE.a.value = 0; }
   function seeThrough(C) {
-    if (!tpView) { seeOff(); return; }
+    if (!tpView || C.cq.active) { seeOff(); return; }
     const asp = camera.aspect;
     renderer.getDrawingBufferSize(SEE.res.value);
     SEE.c.value.set(asp / 2, 0.5, 0.13, 1);

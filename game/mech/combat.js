@@ -1,5 +1,7 @@
 // 戰鬥：敵機 AI、玩家武器（光束步槍、多重鎖定飛彈、防護罩、覺醒）、子彈與飛彈、傷害與失衡、擊毀碎片、波次
 import * as THREE from 'three';
+import { CQ, CloseCombat, equipSaber, cleavePose, blade } from './close-quarters.mjs?v=1';
+import { planEntry, stepEntry } from './enemy-entry.mjs?v=1';
 import { Mech } from './mechs.js';
 import { Vehicles, VKIND } from './vehicles.js';
 import { parse, encGroups, setRoute, Encounter } from './encounter.js';
@@ -20,11 +22,18 @@ const UP = new THREE.Vector3(0, 1, 0);
 
 // 敵機種類：耐久、走速、衝刺速、喜歡的距離、失衡上限
 const KIND = {
-  grunt: { style: 'grunt', scheme: 'grunt', ap: 2400, walk: 12, boost: 38, pref: [130, 260], stag: 100, range: 520, score: 100 },
-  ace: { style: 'grunt', scheme: 'ace', ap: 5200, walk: 16, boost: 58, pref: [55, 150], stag: 170, range: 420, score: 400 },
-  heavy: { style: 'heavy', scheme: 'heavy', ap: 6800, walk: 8, boost: 26, pref: [230, 420], stag: 240, range: 760, score: 300 },
+  grunt: { style: 'grunt', scheme: 'grunt', ap: 2400, walk: 15, boost: 50, pref: [130, 260], stag: 60, range: 520, score: 100 },
+  ace: { style: 'grunt', scheme: 'ace', ap: 6000, walk: 18, boost: 66, pref: [55, 150], stag: 118, range: 420, score: 400 },
+  heavy: { style: 'heavy', scheme: 'heavy', ap: 7800, walk: 10, boost: 34, pref: [230, 420], stag: 165, range: 760, score: 300 },
   // 突擊型：比王牌脆、比雜兵耐打；貼身散彈＋光劍突擊，主要往前逼近
-  brawler: { style: 'grunt', scheme: 'brawler', ap: 3200, walk: 17, boost: 52, pref: [20, 60], stag: 120, range: 220, score: 180 },
+  brawler: { style: 'grunt', scheme: 'brawler', ap: 3700, walk: 18, boost: 58, pref: [20, 60], stag: 82, range: 220, score: 180 },
+};
+// 走位節奏：隔 pace 秒換一次方向；dash＝換位時用噴射的機率、len＝噴射幾秒；react＝被你打中時側閃的機率（每秒）、hop＝換位時順勢跳起的機率
+const TEMPO = {
+  grunt: { pace: [.9, 2.0], dash: .62, len: [.45, .95], react: .9, hop: .22 },
+  brawler: { pace: [.6, 1.3], dash: .75, len: [.4, .8], react: 1.4, hop: .16 },
+  ace: { pace: [.55, 1.3], dash: .82, len: [.45, .9], react: 1.6, hop: .30 },
+  heavy: { pace: [2.0, 3.8], dash: .42, len: [.7, 1.3], react: 0, hop: 0 },
 };
 // 關卡：資料在 stages.js（劇情、路線、任務）；有 route 的關解析成遭遇戰（enc），groups 只拿來算評價份量
 export function prepareStages(data) { return data.map((D, i) => {
@@ -73,13 +82,6 @@ const LOCK = { auto: 0.62, assistCone: 0.38, assist: 4.5, snap: 13, snapT: 0.4 }
 const PINK = new THREE.Color(1, 0.35, 0.8), ORANGE = new THREE.Color(1, 0.55, 0.2), SHIELD_COLOR = new THREE.Color(0.24, 1.25, 2), CANNON = new THREE.Color(0.8, 1.6, 3);
 
 const ENEMY_SABER = new THREE.Color(3, 0.6, 0.2);
-// 光劍刀身兩端（世界座標）；沒有光劍模型的機體用左手往前算
-function blade(m) {
-  const h = m.bones.handL;
-  h.updateWorldMatrix(true, false);
-  return [h.localToWorld(new THREE.Vector3(0, -0.9, 1.9)), h.localToWorld(new THREE.Vector3(0, -0.9, 12.1))];
-}
-
 // 光束從樓的表面 p 往 d 方向穿出去要走多遠（樓＝x0..x1、z0..z1、gy..top 的盒子）
 function exitBox(p, d, b) {
   let t = 400;
@@ -100,10 +102,11 @@ class Enemy {
   constructor(kind, id) {
     this.kind = kind; this.K = KIND[kind]; this.id = id;
     this.m = new Mech(this.K.style, this.K.scheme);
+    if (W.lunge[kind]) equipSaber(this.m, ENEMY_SABER);
     this.pos = this.m.root.position;
     this.vel = V3();
     this.ap = this.K.ap; this.apMax = this.K.ap;
-    this.stag = 0; this.stagT = 0; this.lastHit = 9;
+    this.stag = 0; this.stagT = 0; this.overT = 0; this.lastHit = 9;   // overT＝光劍砍空、衝過頭收不回來的秒數
     this.face = 0;
     this.strafe = Math.random() < 0.5 ? -1 : 1; this.strafeT = rand(1.5, 3.5);
     this.boostT = 0; this.qbT = 0; this.qbCd = rand(1, 3); this.qbV = V3();
@@ -159,6 +162,7 @@ export class Combat {
     this.hitstop = 0; this.slowmo = 0; this.timeScale = 1;
     this.parts = { head: 1, torso: 1, armL: 1, armR: 1, legL: 1, legR: 1 };
     this.dmgDirs = [];
+    this.callout = null;               // 近身戰的大字（處決、極限閃避、精準格擋）
     this.hitMark = 0; this.critMark = 0; this.killMark = 0;
     this.banner = null; this.notes = [];
     this.incoming = 0; this.lockAlert = 0;
@@ -167,6 +171,7 @@ export class Combat {
     this.damageFx = 0;
     this.dead = false;
     this.onEnd = o.onEnd || (() => {});
+    this.cq = new CloseCombat(this);      // 光劍處決、極限閃避、精準格擋
     this.vehicles = new Vehicles(this);   // 戰車、直升機、戰機
     // 遭遇戰：先收起所有路障（prep() 再依關卡擺上）；從檢查點繼續＝沿用當時的成績、從那一區開始
     setRoute(this.world, null);
@@ -293,6 +298,8 @@ export class Combat {
     } else {
       e.pos.set(x, (at && at.y != null ? at.y : w.height(x, z)) + 150 + i * 10, z);   // 從前方街上（out）出現的沒有高度：照地面算
       e.vel.set(0, -80, 0);
+      e.entry = planEntry(this, e, x, at && at.y != null ? at.y : w.height(x, z), z);
+      if (e.entry) e.pos.copy(e.entry.a);
     }
     e.face = Math.atan2(p.x - x, p.z - z);
     e.lastSeen.copy(p);
@@ -319,9 +326,10 @@ export class Combat {
     const S = this.stats;
     if (this.phase !== 'done') S.time += dt;
     this.hitstop -= rdt; this.slowmo -= rdt;
-    this.timeScale = this.hitstop > 0 ? 0.08 : this.slowmo > 0 ? 0.3 : 1;
+    this.timeScale = this.hitstop > 0 ? 0.08 : this.slowmo > 0 ? 0.3 : this.cq?.focusT > 0 ? CQ.dodge.scale : 1;
     this.updateEvents(dt);
     if (this.banner) { this.banner.t -= rdt; if (this.banner.t <= 0) this.banner = null; }
+    if (this.callout && (this.callout.t -= rdt) <= 0) this.callout = null;
     this.updRadio(rdt);
     for (const nt of this.notes) nt.t -= rdt;
     this.notes = this.notes.filter((nt) => nt.t > 0);
@@ -350,12 +358,13 @@ export class Combat {
     const canFight = !this.dead && this.phase !== 'done' && inp;
     const lesson = this.enc?.training?.step || (this.phase !== 'fight' && this.enc?.wantsTutorial ? 'move' : null);
     if (!canFight) this.stopShield();
-    this.updateShield(dt, canFight && inp.shield && (!lesson || lesson === 'shield'));
+    const struck = this.cq.update(dt, rdt, canFight ? inp : null, !!canFight && !lesson && this.phase === 'fight');
+    this.updateShield(dt, canFight && !struck && inp.shield && (!lesson || lesson === 'shield'));
     this.updateAim();
     if (canFight) this.playerWeapons(dt, lesson ? {
       fire: lesson === 'rifle' && inp.fire, reload: lesson === 'rifle' && inp.reload,
       lockHold: lesson === 'missile' && inp.lockHold, lockRelease: lesson === 'missile' && inp.lockRelease,
-    } : inp);
+    } : this.cq.active ? {} : inp);
     if (canFight && this.phase === 'fight') {
       this.joinCompanion(dt);
       if (!this.enc?.front) {
@@ -552,7 +561,7 @@ export class Combat {
       const sc = Math.min(1, tgt.scale);   // 載具很矮，散布跟著縮（不然會打進地面）
       to.x += rand(-1.2, 1.2) * sc; to.y += rand(-2.5, 2.5) * sc; to.z += rand(-1.2, 1.2) * sc;
       // 王牌機會閃
-      if (tgt.kind === 'ace' && tgt.stagT <= 0 && tgt.qbCd <= 0 && Math.random() < 0.4 && !tgt.dropping) {
+      if (tgt.kind === 'ace' && tgt.stagT <= 0 && !this.cq?.crit && !(tgt.overT > 0) && tgt.qbCd <= 0 && Math.random() < 0.4 && !tgt.dropping) {
         this.enemyQB(tgt, 1);
         const side = _a.set(this.aimDir.z, 0, -this.aimDir.x).normalize().multiplyScalar(tgt.strafe * rand(9, 14));
         to.add(side);
@@ -590,7 +599,9 @@ export class Combat {
     this.cockpit.flashAt(this.weapons.rifle.mobile ? ORANGE : PINK, 5, 0.45, -0.25, -1.1);
     if (hitE) {
       const d = from.distanceTo(to), fall = d > 600 ? clamp(1 - (d - 600) / 800, 0.5, 1) : 1;
-      this.damageEnemy(hitE, this.weapons.rifle.dmg * fall * (this.od.active ? 1.25 : 1), this.weapons.rifle.stag * (this.weapons.rifle.mobile && pl.speed >= 12 ? 1.65 : 1), to, dir);
+      const crit = this.cq?.takeCrit();   // 極限閃避後的重擊
+      if (crit) { this.critMark = 1; this.hitstop = Math.max(this.hitstop, .07); this.note('重擊', 'cy'); this.fx.impact(to, _n.copy(dir).negate(), 'armor'); this.cockpit.kick('fire', 2); }
+      this.damageEnemy(hitE, this.weapons.rifle.dmg * fall * (this.od.active ? 1.25 : 1) * (crit ? crit.dmg : 1), this.weapons.rifle.stag * (this.weapons.rifle.mobile && pl.speed >= 12 ? 1.65 : 1) + (crit ? crit.stag : 0), to, dir);
       this.fx.impact(to, _n.copy(dir).negate(), 'beam');
       this.audio.impact(to, 'beam');
       if (this.pursuit?.ready && !hitE.dead && !hitE.gone) {
@@ -659,7 +670,8 @@ export class Combat {
   stopShield(broken = false) {
     if (!this.shield.active) return;
     this.shield.remaining = 0;
-    this.shield.cooldown = W.shield.cooldown;
+    this.shield.cooldown = this.cq?.refund ? CQ.guard.refund : W.shield.cooldown;   // 精準格擋成功：很快就能再開
+    if (this.cq) this.cq.refund = false;
     this.hero.shieldField?.update(0, false, 0);
     if (broken) this.note('防護罩破裂', 'am');
   }
@@ -802,13 +814,12 @@ export class Combat {
       this.hitMark = 1;
       if (!this.quiet) this.audio.hitmarker();
     }
-    e.m.impact(clamp(dmg / 900, 0.25, 1.2), dir);
+    e.m.impact(clamp(dmg / 900, 0.25, 1.2), dir, pos && !e.vehicle && e.pos ? (pos.y - e.pos.y) / e.scale : undefined);
     if (e.stagT <= 0) {
       e.stag += stag;
       if (e.stag >= e.K.stag) {
-        e.stag = 0; e.stagT = 2.6;
-        e.m.impact(1.4);
-        this.note('STAGGER', 'am');
+        if (this.cq) this.cq.stagger(e);
+        else { e.stag = 0; e.stagT = CQ.stagT; e.m.impact(1.4); this.note('STAGGER', 'am'); }
         this.audio.impact(pos, 'armor');
       }
     }
@@ -825,7 +836,7 @@ export class Combat {
     this.fx.impact(e.chest(V3()), UP, 'armor');
   }
   kill(e, byAlly = false) {
-    e.dead = true; e.dying = e.kind === 'grunt' ? 0.45 : 0.9; e.ap = 0;
+    e.dead = true; e.dying = e.cleave ? 1.05 : e.kind === 'grunt' ? 0.45 : 0.9; e.ap = 0;
     if (!e.vehicle && e.m) {
       e.m.swing = 0;
       // 陣地戰的行進和朝向由戰線控制，交還給死亡動畫時沿用最後一幀。
@@ -852,7 +863,7 @@ export class Combat {
     this.killMark = 1;
     this.hitstop = Math.max(this.hitstop, e.vehicle ? 0.05 : 0.14);
     if (e.vehicle) this.vehicles.killed(e);
-    this.note(S.chain > 1 ? `DESTROYED  ×${S.chain}` : 'DESTROYED', 'rd');
+    if (!e.cleave) this.note(S.chain > 1 ? `DESTROYED  ×${S.chain}` : 'DESTROYED', 'rd');
   }
   boom(e) {
     const c = e.chest(V3()), w = this.world;
@@ -865,8 +876,8 @@ export class Combat {
     const dist = c.distanceTo(this.player.pos);
     const s = clamp(1 - dist / 260, 0, 1);
     if (s > 0) { this.cockpit.kick('hit', s * 0.8, 0); this.cockpit.flashAt(ORANGE, 14 * s, 0, 0.2, -1.4); }
-    if (dist < 32) this.hurt(900 * (1 - dist / 32), c, 'blast');
-    // 拆成碎片飛出去
+    if (dist < 32 && !e.cleave) this.hurt(900 * (1 - dist / 32), c, 'blast');
+    // 拆成碎片，在原地垮下來：不往天上飛、不拖煙
     const pieces = e.m.shatter();
     for (const pc of e.harborAir ? pieces.slice(0, 12) : pieces) {
       const mesh = pc.mesh;
@@ -874,28 +885,32 @@ export class Combat {
       mesh.removeFromParent();
       mesh.position.copy(pc.pos); mesh.quaternion.copy(pc.q); mesh.scale.copy(pc.sc);
       this.scene.add(mesh);
-      const out = _a.subVectors(pc.pos, c); out.y = Math.max(0, out.y) + 2;
-      const v = out.normalize().multiplyScalar(rand(10, 34)).add(_b.set(0, rand(8, 24), 0)).add(_c.copy(e.vel).multiplyScalar(0.5));
+      const out = _a.subVectors(pc.pos, c); out.y = 0; if (out.lengthSq() < .01) out.set(rand(-1, 1), 0, rand(-1, 1));
+      const v = out.normalize().multiplyScalar(rand(2, 9)).add(_b.set(0, rand(-2, 3), 0)).add(_c.copy(e.vel).setY(0).multiplyScalar(0.2));
       const ax = V3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize();
-      this.debris.push({ mesh, vel: v, ax, av: rand(2, 8), t: 0, burn: Math.random() < 0.4 });
+      this.debris.push({ mesh, vel: v.clone(), ax,   // 每片要有自己的速度，不能共用暫存向量
+        av: rand(.6, 2.6), t: 0, burn: false });
     }
     e.m.root.removeFromParent();
     e.gone = true;
   }
 
-  hurt(dmg, from, kind = 'bullet') {
+  // e＝出手的敵機（光劍、光束、散彈才會帶），給精準格擋判斷
+  hurt(dmg, from, kind = 'bullet', e = null) {
+    if (this.cq?.safeT > 0) return false;   // 處決、極限閃避的瞬間不會受傷
     dmg *= this.tier.dmg;
     if (this.dead || this.phase === 'done') return false;
     const pl = this.player;
     if (this.od.active) dmg *= 0.75;
     const shield = this.shield;
     if (shield.active && dmg > 0) {
+      const perfect = this.cq?.guard(e, kind, from), taken = perfect ? 0 : 1;
       const absorbed = Math.min(dmg, shield.hp);
       if (this.pursuit && !this.pursuit.ready && shield.hp === W.shield.capacity && absorbed > 0) {
         this.pursuit.ready = true;
-        this.note('格擋成功・追擊彈就緒', 'cy');
+        if (!perfect) this.note('格擋成功・追擊彈就緒', 'cy');
       }
-      shield.hp -= absorbed;
+      shield.hp -= absorbed * taken;
       dmg -= absorbed;
       this.hero.shieldField?.hit(from);
       if (shield.feedback <= 0) {
@@ -918,6 +933,7 @@ export class Combat {
     const s = clamp(dmg / 600, 0.15, 1.5);
     this.dmgDirs.push({ ang, t: 1.2, s });
     this.cockpit.kick('hit', s, -Math.sign(ang));
+    this.hero.impact?.(Math.min(1.1, s), _b.copy(d).setY(0).normalize().negate());
     this.audio.hurt(s, -Math.sin(ang));
     this.damageFx = Math.min(1, this.damageFx + s * 0.6);
     // 部位損傷（看子彈打在哪個高度）
@@ -965,7 +981,8 @@ export class Combat {
         }
         e.vel.x = damp(e.vel.x, 0, 3, dt); e.vel.z = damp(e.vel.z, 0, 3, dt);
         this.moveEnemy(e, dt, true);
-        m.animate(dt, { vel: e.vel, grounded: e.grounded, boost: 0, torsoYaw: e.face, pitch: 0, thrust: 0, aim: null, lean: .2, collapse: 1 - e.dying / (e.kind === 'grunt' ? .45 : .9), groundAt: e.groundAt });
+        m.animate(dt, { vel: e.vel, grounded: e.grounded, boost: 0, torsoYaw: e.face, pitch: 0, thrust: 0, aim: null, lean: .2, collapse: e.cleave ? 0 : 1 - e.dying / (e.kind === 'grunt' ? .45 : .9), stagger: e.cleave ? 2 : 0, groundAt: e.groundAt });
+        if (e.cleave) cleavePose(e, dt);
         if (e.dying <= 0) this.boom(e);
         continue;
       }
@@ -990,8 +1007,9 @@ export class Combat {
       const dirP = toP.divideScalar(Math.max(1, dist));
       e.noLos = e.los ? 0 : (e.noLos || 0) + dt;
       const heading = relay ? Math.atan2(relay.target.x - e.pos.x, relay.target.z - e.pos.z) : Math.atan2(dirP.x, dirP.z);
-      e.face = e.face + wrap(heading - e.face) * (1 - Math.exp(-dt * (e.stagT > 0 ? 0.5 : 4)));
+      e.face = e.face + wrap(heading - e.face) * (1 - Math.exp(-dt * (e.stagT > 0 ? 0.5 : 6.5)));
 
+      if (e.dropping && e.entry) { stepEntry(this, e, dt); continue; }
       if (e.dropping) {
         // 從天而降：快落地時噴射減速
         const g = w.support(e.pos.x, e.pos.z, 3.4 * k, e.pos.y);
@@ -1049,7 +1067,9 @@ export class Combat {
           if (e.volley) e.fireCd = Math.max(e.fireCd, 2.2);
           e.charge = 0; e.volley = 0; e.warn = 0; air.warning = 0;
         }
-      } else {
+      } else if (e.overT > 0) e.overT -= dt;
+      else if (e.landT > 0) e.landT -= dt;   // 剛落地：先站穩
+      else {
         const [lo, hi] = K.pref;
         const hunt = e.noLos > 1.2;
         const recentContact=e.los||this.stats.time-e.reportedAt<1.8;
@@ -1067,8 +1087,12 @@ export class Combat {
         e.strafeT -= dt;
         if (e.strafeT <= 0) {
           e.strafe = Math.random() < 0.7 ? -e.strafe : e.strafe;
-          e.strafeT = rand(1.8, 4.5);
-          if (Math.random() < (e.kind === 'ace' ? 0.6 : e.kind === 'brawler' ? 0.5 : e.kind === 'grunt' ? 0.35 : 0.15)) e.boostT = rand(0.8, 1.8);
+          const P = TEMPO[e.kind];
+          e.strafeT = rand(...P.pace);
+          if (!e.lunge && Math.random() < P.dash) {
+            e.boostT = rand(...P.len); e.strafeT = e.boostT + rand(.25, .8);   // 噴射換位，煞停後才開下一輪
+            if (e.grounded && !e.airborne && e.los && Math.random() < P.hop) { e.vel.y = rand(15, 21); e.grounded = false; e.hover = rand(.3, .9); e.jumpCd = rand(2, 4); }
+          }
         }
         const perp = _b.set(dirP.z, 0, -dirP.x).multiplyScalar(e.strafe);
         wish.copy(dirP).multiplyScalar(radial).addScaledVector(perp, hunt ? 0.35 : 0.85);
@@ -1131,9 +1155,13 @@ export class Combat {
         else { wish.set(0, 0, 0); e.boostT = 0; }
         e.lockReact = !relay && e.locks > 0 ? e.lockReact + dt : 0;
         if (!relay && e.lockReact > 0.5 && e.kind !== 'heavy' && e.qbCd <= 0) { this.enemyQB(e, 1); e.lockReact = 0; }
+        // 正被你打：往旁邊一噴，不站著挨子彈
+        if (!relay && !air && e.lastHit < .12 && e.los && e.qbCd <= 0 && e.lunge <= 0 && e.charge <= 0 && Math.random() < TEMPO[e.kind].react * .5) {
+          this.enemyQB(e, Math.random() < .5 ? 1 : -1); if (e.kind === 'grunt') e.qbCd += 1.6;
+        }
         // 王牌近身：光劍突擊
         const LG = W.lunge[e.kind];
-        if (LG && air?.phase !== 'missiles' && dist < LG.r && Math.abs(e.pos.y-pl.pos.y)<45 && e.fireCd < 0.8 && e.lunge <= 0 && (e.kind !== 'brawler' || e.charge <= 0) && e.los && Math.random() < dt * 1.2 && this.canAttack(e)
+        if (LG && air?.phase !== 'missiles' && dist < LG.r && Math.abs(e.pos.y-pl.pos.y)<45 && e.fireCd < 0.8 && e.lunge <= 0 && (e.kind !== 'brawler' || e.charge <= 0) && e.los && Math.random() < dt * 1.6 && this.canAttack(e)
           && (LG.max >= 9 || this.enemies.reduce((n, o) => n + (o.lunge > 0 ? 1 : 0), 0) < LG.max)) {
           const pn = lungePlan(LG, dist); e.lunge = 0.45 + pn.t; e.lungeV = pn.v;
           this.note('WARNING  MELEE', 'rd'); this.audio.alert('lock');
@@ -1148,12 +1176,13 @@ export class Combat {
       const hv = _b.set(e.vel.x, 0, e.vel.z);
       const braced=e.grounded&&e.kind==='heavy'&&(e.charge>0||e.volley>0);
       const tgtV = wish.multiplyScalar(vmax*(braced?.25:1));
-      let rate = e.grounded ? 26 : e.airborne?28:10;
-      if (hv.length() > vmax + 2) rate = e.grounded ? 36 : 14;
+      let rate = e.grounded ? (e.boostT > 0 ? K.boost * 1.5 : 34) : e.airborne?28:e.hover>0?30:10;
+      if (hv.length() > vmax + 2) rate = e.grounded ? K.boost * 1.25 : 14;
       if (e.grounded && !braced && e.stagT <= 0 && !e.airborne) {
         rate *= 1 + brakeForTurn(hv, tgtV.x, tgtV.z) * (e.kind === 'heavy' ? .35 : .85);
       }
       if (e.qbT > 0) rate = 0;
+      if (e.overT > 0) rate = 60;
       const dv = tgtV.sub(hv), L = dv.length();
       if (L > rate * dt) dv.multiplyScalar(rate * dt / L);
       e.vel.x += dv.x; e.vel.z += dv.z;
@@ -1162,12 +1191,14 @@ export class Combat {
         e.lunge -= dt;
         // 最後 .30 秒進入揮擊；命中時 swing=.6，保留 .45 秒收招。
         m.swing = clamp(e.lunge / .75, 0, 1);
-        if (e.lunge > 0.45) { const lv = e.lungeV || W.lunge[e.kind].v; e.vel.x = dirP.x * lv; e.vel.z = dirP.z * lv; if(e.airborne)e.vel.y=clamp((pl.pos.y-e.pos.y)*3,-32,32); e.thrust = 1; }
+        if (e.lunge > 0.45) { const lv = Math.min(e.lungeV || W.lunge[e.kind].v, Math.max(0, dist - 15) * 14);   // 停在刀尖夠得到的距離，不整台貼上來
+          e.vel.x = dirP.x * lv; e.vel.z = dirP.z * lv; if(e.airborne)e.vel.y=clamp((pl.pos.y-e.pos.y)*3,-32,32); e.thrust = 1; }
         else if (!e.lungeHit) {
           e.lungeHit = true;
           this.audio.saberSwing();
-          if (e.pos.distanceTo(pl.pos) < 30 && this.player.qbT <= 0) this.hurt(W.lunge[e.kind].dmg, e.pos, 'saber');
-          else this.note('DODGED', 'gr');
+          const gap = e.pos.distanceTo(pl.pos), near = gap < 30, away = gap < 50 && (pl.qbT > 0 || this.cq?.qbAge <= CQ.dodge.window);   // 太遠的揮空不算閃避
+          if (near && !away) this.hurt(W.lunge[e.kind].dmg, e.pos, 'saber', e);
+          else if ((near || away) && !this.cq?.dodged(e, 'saber')) this.note('DODGED', 'gr');
         }
         if (e.lunge <= 0) { e.lungeHit = false; e.m.swing = 0; e.fireCd = rand(1.5, 2.5); }
       }
@@ -1190,14 +1221,14 @@ export class Combat {
         relay.left = Math.max(0, relay.left - dt);
         e.warn = 1;
         if (relay.left <= 0) this.finishHarborRelay(e, true);
-      } else if (e.stagT <= 0 && e.lunge <= 0) this.enemyFire(e, dt, dist, playerChest);
+      } else if (e.stagT <= 0 && e.lunge <= 0 && !(e.overT > 0)) this.enemyFire(e, dt, dist, playerChest);
       const firing = relay || e.burst > 0 || e.charge > 0 || e.volley > 0;
       const gunReady = e.lunge <= 0 && (firing || m.recoil > .1 || (e.kind === 'heavy' ? e.altCd : e.fireCd) < .6);
       m.animate(dt, {
         vel: e.walkVelocity, grounded: e.grounded, contactRange: dist, clearance: e.clearance, groundAt: e.groundAt,
         boost: !e.components?.booster?.disabled && e.grounded && (e.boostT > 0 || e.qbT > 0 || e.lunge > .45 || e.rushT > 0) ? 1 : 0, flight: e.airborne ? 1 : 0,
         torsoYaw: e.face, pitch: 0, thrust: e.thrust, lookAt: aim, aim: gunReady ? aim : null, low: braced ? .7 : 0,
-        guard: !!e.cover && e.coverT > 0, stagger: e.stagT,
+        guard: !!e.cover && e.coverT > 0, stagger: e.stagT, over: e.overT, plant: e.landT,
         brace: firing ? 1 : 0,
       });
       if (m.swing > .4 && m.swing < .75) {
@@ -1219,7 +1250,7 @@ export class Combat {
       for (let j = i + 1; j <= all.length; j++) {
         const bp = j === all.length ? this.player.pos : all[j].pos;
         const dx = bp.x - a.pos.x, dz = bp.z - a.pos.z, d = Math.hypot(dx, dz), min = 11;
-        if (d < min && d > 1e-3 && Math.abs(bp.y - a.pos.y) < 15) {
+        if (d < min && d > 1e-3 && Math.abs(bp.y - a.pos.y) < 15 && !(a.dead && a.cleave)) {
           const push = (min - d) / d * 0.5;
           a.pos.x -= dx * push; a.pos.z -= dz * push;
           if (j === all.length) { bp.x += dx * push; bp.z += dz * push; }
@@ -1354,18 +1385,10 @@ export class Combat {
           this.fx.muzzle(from, _a.subVectors(to, from), 'beam');
           this.audio.enemyBeam(from);
           if (!miss && !blocked) {
-            const counter = this.pursuit && e === this.boss && this.shield.remaining >= W.shield.duration - .6;
-            const absorbed = this.hurt(520, from, 'beam');
+            this.hurt(520, from, 'beam', e);
             this.fx.impact(to, _n.subVectors(from, to).normalize(), 'beam');
-            if (counter && absorbed) {
-              const target = e.chest(V3()), direction = V3().subVectors(target, to).normalize();
-              this.fx.beam(to, target, 'player');
-              this.damageEnemy(e, 760, 90, target, direction, true);
-              this.critMark = 1;
-              this.note('精準格擋・光束反射', 'cy');
-            }
           }
-          else { this.note(e.dodged ? 'DODGED' : 'MISS', 'gr'); if (tw >= 0) { this.fx.impact(end, _n, 'building'); this.world.hitBuilding(end, 1.5, _n); } }
+          else { if (!(e.dodged && this.cq?.dodged(e, 'beam'))) this.note(e.dodged ? 'DODGED' : 'MISS', 'gr'); if (tw >= 0) { this.fx.impact(end, _n, 'building'); this.world.hitBuilding(end, 1.5, _n); } }
           e.dodged = false;
         }
       } else if (e.fireCd <= 0 && canSee) {
@@ -1475,8 +1498,8 @@ export class Combat {
         if (tw >= 0 && i < 3) this.fx.impact(hp, _n, _n.y > 0.7 ? 'ground' : 'building');
       }
     }
-    if (hits) { this.hurt(B.dmg * hits, from, 'bullet'); this.audio.impact(from, 'armor'); }
-    else this.note(miss ? 'DODGED' : 'MISS', 'gr');
+    if (hits) { this.hurt(B.dmg * hits, from, 'shot', e); this.audio.impact(from, 'armor'); }
+    else if (!(miss && this.cq?.dodged(e, 'shot'))) this.note(miss ? 'DODGED' : 'MISS', 'gr');
   }
   // 機槍子彈：瞬間判定，有散布，玩家跑得快就比較打不中
   bullet(e, from, pc, dist) {
@@ -1531,6 +1554,7 @@ export class Combat {
       // 玩家快速閃避：附近追蹤中的敵方飛彈失去鎖定
       if (M.own === 'enemy' && M.turn > 0 && pl.qbT > 0 && M.pos.distanceTo(pc) < 240) {
         M.turn = 0;
+        if (M.pos.distanceTo(pc) < CQ.dodge.missile && this.cq?.dodged(null, 'missile')) this.evadeNote = this.stats.time;
         if (!this.evadeNote || this.stats.time - this.evadeNote > 0.5) { this.note('MISSILE EVADED', 'gr'); this.evadeNote = this.stats.time; }
       }
       let tp = null;

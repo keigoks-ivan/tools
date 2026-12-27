@@ -98,7 +98,7 @@ const world = new World(renderer, scene, A, { terrainSegments: 72, city: !campai
 {
   const zero = new THREE.Matrix4().makeScale(0, 0, 0);
   world.trample = world.trample.filter((o) => {
-    if (Math.abs(o.x) < 118 && Math.abs(o.z) < 118) { for (const m of o.mesh) { m.setMatrixAt(o.i, zero); m.instanceMatrix.needsUpdate = true; } return false; }
+    if (Math.abs(o.x) < 118 && Math.abs(o.z) < 118) { for (const m of o.mesh) { m.setMatrixAt(o.i, zero); m.instanceMatrix.needsUpdate = true; } o.down = 1; return false; }
     return true;
   });
   // 省效能：街區外的樹／路燈／車／瓦礫（實例化）全部被外圍高樓擋住，直接不畫；遠方城市與地形不投影子、不算 AO

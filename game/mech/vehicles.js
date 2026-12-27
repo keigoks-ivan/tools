@@ -811,7 +811,7 @@ export class Vehicles {
     this.C = C;
     this.list = [];       // 活的＋墜落中＋殘骸（combat.enemies 只放活的）
     this.shots = [];      // 戰車砲彈、直升機火箭
-    this.pops = [];       // 被炸飛的砲塔
+    this.pops = [];       // 被掀下來的砲塔（落在車旁，不飛上天）
     this.budget = BUDGET.cap;
     this.pvy = 0; this.pGround = true;
     this.pc = V3();
@@ -1411,7 +1411,7 @@ export class Vehicles {
     v.turretOn = false;
     const pos = V3(v.pos.x - Math.sin(v.yaw) * 0.4, v.pos.y + 1.5, v.pos.z - Math.cos(v.yaw) * 0.4);
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(v.pitch, v.yaw + v.tYaw, v.roll, 'YXZ'));
-    const vel = V3(rand(-5, 5), rand(15, 21), rand(-5, 5)).addScaledVector(v.vel, 0.5);
+    const vel = V3(rand(-4, 4), rand(3, 5), rand(-4, 4)).addScaledVector(v.vel, 0.3);
     this.pops.push({ owner: v, pos, q, vel, ax: V3(rand(-1, 1), rand(-0.3, 0.3), rand(-1, 1)).normalize(), av: rand(3, 7), elev: v.elev, rest: false });
   }
   tankWreck(v, dt) {

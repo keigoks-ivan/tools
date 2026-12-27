@@ -85,7 +85,7 @@ export class HUD {
     X.globalAlpha = on;
     const C = g.combat, P = g.player;
     if (!C) return;
-    this.inCab = !g.tp && !g.scoped;
+    this.inCab = !g.tp && !g.scoped; this.called = !!C.callout;
     this.framed = this.inCab && !C.cockpit?.panorama;
     this.panoramic = this.inCab && !this.framed;
     this.lit = this.inCab;
@@ -185,8 +185,10 @@ export class HUD {
       this.text(`${Math.round(dist)}m`, tx, ty, locked ? 12 : 11, contact?'am':col, 0.95, align, 700);
       this.text(e.label || (e.kind === 'ace' ? 'ACE' : e.kind === 'heavy' ? 'HVY' : 'GNT'), tx, ty + line, contact?12:10, contact?'am':col, contact?1:.85, align, contact?700:400);
       if (locked) this.text(`VC ${this.vc >= 0 ? '+' : '-'}${pad(Math.abs(this.vc))}`, tx, ty + 2*line, 10, 'am', 0.9, align);
-      if (e.stagT > 0) this.text('STAGGER', p.x, p.y - by - (locked ? 16 : 10) * s, 12, 'am', 0.6 + 0.4 * Math.sin(this.t * 14), 'center', 700);
+      if (e === C.cq?.target) this.finisher(p, bx, by);
+      else if (e.stagT > 0) this.text('STAGGER', p.x, p.y - by - (locked ? 16 : 10) * s, 12, 'am', 0.6 + 0.4 * Math.sin(this.t * 14), 'center', 700);
       if (warn) this.text(e.kind === 'heavy' ? 'MISSILE' : e.lunge > 0 ? 'MELEE' : 'CHARGE', p.x, yb + 16 * s, 12, 'rd', 1, 'center', 700);
+      this.timing(e, p, hh);
       // 飛彈鎖定數：框外一圈小菱形
       const nl = C.msl.locks.filter((x) => x === e).length;
       if (nl) {
@@ -406,6 +408,14 @@ export class HUD {
     const kills = C.notes.filter((n) => n.text.startsWith('DESTROYED')), last = kills[kills.length - 1];
     C.notes.filter((n) => n === last || !kills.includes(n)).forEach((n, i) => this.text(n.text, ax + (g.scoped ? 110 : 96) * s, ay + (58 + i * 18) * s, 13, n.color, clamp(n.t / 0.4, 0, 1) * .9, 'left', 700, SANS));
 
+    // ---- 近身戰大字：處決、極限閃避、精準格擋
+    if (C.callout && !g.scoped) {
+      const B = C.callout, age = B.T - B.t, a = clamp(age / .06, 0, 1) * clamp(B.t / .35, 0, 1), y = H * (this.inCab ? .66 : .22), pop = 1 + .5 * Math.max(0, 1 - age / .12);
+      const w = 190 * s * clamp(age / .16, 0, 1);
+      X.fillStyle = rgba(B.color, .75 * a); X.fillRect(W / 2 - w, y + 20 * s, w * 2, 2);
+      this.text(B.text, W / 2, y, 34 * pop, B.color, a, 'center', 800, SANS);
+      if (B.sub) this.text(B.sub, W / 2, y + 36 * s, 15, this.ink, a * .95, 'center', 600, SANS);
+    }
     // ---- 橫幅
     if (C.banner && !g.scoped && EN?.cur?.advance && C.def.route?.district) {
       if (!C.incoming && C.lockAlert<=.3) this.districtBanner(C.banner,W,H);
@@ -419,6 +429,31 @@ export class HUD {
       if (B.sub) this.text(B.sub, W / 2, y + (this.inCab ? Math.max(17, 23*s) : 22*s), 15, B.color, 0.8 * a, 'center', 600, SANS, span);
     }
     X.globalAlpha = 1;
+  }
+
+  // 可以處決的敵機：四角收緊的框＋按鍵
+  finisher(p, bx, by) {
+    const X = this.x, s = this.s, beat = .5 + .5 * Math.sin(this.t * 11), r = Math.max(bx, by) + (10 + 7 * beat) * s, c = 13 * s;
+    X.beginPath();
+    for (const [sx, sy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {
+      const x = p.x + sx * r, y = p.y + sy * r;
+      X.moveTo(x - (sy ? c : -sx * c), y - (sx ? c : -sy * c)); X.lineTo(x, y); X.lineTo(x + (sy ? c : sx * c), y + (sx ? c : sy * c));
+    }
+    this.sk('am', .7 + .3 * beat, 2.6);
+    const y = Math.max(p.y - by - 26 * s, this.h * (this.inCab ? .27 : this.called ? .32 : .16)), k = 13 * s, x = p.x - 32 * s;
+    X.fillStyle = rgba('am', .92); X.fillRect(x - k, y - k, k * 2, k * 2);
+    X.font = `800 ${Math.round(18 * s * 1.1)}px ${SANS}`; this._f = null; X.textAlign = 'center'; X.textBaseline = 'middle';
+    X.fillStyle = '#10151b'; X.fillText('F', x, y + 1);
+    this.text('處決', p.x + 14 * s, y, 20, 'am', 1, 'center', 800, SANS);
+  }
+  // 出手時機：外圈往內縮，縮到變成青色那一刻閃避或開防護罩
+  timing(e, p, hh) {
+    if (e.vehicle || e.stagT > 0) return;
+    const left = e.lunge > .45 ? e.lunge - .45 : e.charge > 0 && e.kind !== 'grunt' ? e.charge : 0;
+    if (!left || left > .8) return;
+    const X = this.x, r0 = Math.max(26 * this.s, hh * .55), now = left < .3;
+    X.beginPath(); X.arc(p.x, p.y, r0, 0, Math.PI * 2); this.sk(now ? 'cy' : 'rd', .8, 1.4);
+    X.beginPath(); X.arc(p.x, p.y, r0 * (1 + 2.2 * left / .6), 0, Math.PI * 2); this.sk(now ? 'cy' : 'rd', 1, now ? 4 : 2.4);
   }
 
   // 俯仰梯（貼著真實地平線畫，機身側傾時跟著斜）：每 10° 一條，上方實線、下方虛線，兩端小勾指向地平線

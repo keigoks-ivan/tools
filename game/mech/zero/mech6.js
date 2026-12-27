@@ -262,7 +262,7 @@ export async function startMech(X) {
   let boss = null, bossTold = false, started = false, wave = 0;
   // 市區：gate＝目前的目標點（上一波打完、這一波還沒開打）；cp＝大破時從哪裡重來；fled＝基地那台黑犬已經逃了
   let gate = null, cp = M6.restart, fled = false;
-  const told = new Set(), flyers = [], pods = [];
+  const told = new Set(), flyers = [];
   const reached = (W) => Math.hypot(player.pos.x - W.go[0], player.pos.z - W.go[1]) < W.go[2];
   // 還沒輪到的劇情對白丟掉（戰鬥喊話留著）：打得快的時候，上一段的對白不會一路排到下一段、排到結尾
   const flushTalk = () => { const q = zhud.subQ; for (let i = q.length - 1; i >= 0; i--) if (!q[i].now) q.splice(i, 1); };
@@ -324,8 +324,7 @@ export async function startMech(X) {
     if (C) C.dispose();
     fx.clear && fx.clear();
     for (const f of flyers) f.e.m.root.removeFromParent();
-    for (const p of pods) scene.remove(p.m);
-    flyers.length = 0; pods.length = 0;
+    flyers.length = 0;
     C = new Combat({ scene, world, camera, player, hero, fx, audio: au, cockpit, post, onEnd, stage: 3, stageDef: DEF });
     Object.defineProperty(C, 'tier', { value: TIER });
     C.enemyCap = M6.demo ? 3 : S.FIRST_MECH === 4 ? 7 : 9;
@@ -416,28 +415,6 @@ export async function startMech(X) {
         e.m.root.removeFromParent(); au.enemyBoost(e.id, p, 0);
         flyers.splice(n, 1);
       }
-    }
-  }
-  // 決戰：黑犬的逃生艙從胸口彈出去（小膠囊＋橘燈，拖著煙往上飛，幾秒後消失）
-  const podGeo = new THREE.CapsuleGeometry(0.9, 1.8, 3, 8), podMat = new THREE.MeshStandardMaterial({ color: 0x2c2f33, metalness: 0.6, roughness: 0.45, emissive: 0xff6a20, emissiveIntensity: 0.35 });
-  function eject(e) {
-    const m = new THREE.Mesh(podGeo, podMat);
-    e.chest(m.position); m.position.y += 2;
-    const away = _f.subVectors(e.pos, player.pos).setY(0).normalize();
-    scene.add(m);
-    pods.push({ m, vel: new THREE.Vector3(away.x * 10, 52, away.z * 10), t: 0, smoke: 0 });
-    au.explosion(m.position, 0.6);
-  }
-  function updPods(dt) {
-    for (let n = pods.length - 1; n >= 0; n--) {
-      const P = pods[n];
-      P.t += dt;
-      P.vel.y -= 14 * dt;
-      P.m.position.addScaledVector(P.vel, dt);
-      P.m.rotation.x += dt * 3; P.m.rotation.z += dt * 1.7;
-      P.smoke += dt * 30;
-      while (P.smoke >= 1) { P.smoke -= 1; fx.trail(P.m.position); }
-      if (P.t > 4.5) { scene.remove(P.m); pods.splice(n, 1); }
     }
   }
   // 戰車被擠進基地（路口封了，但重新找路時可能落在外圍高樓底下）：搬回這一波的戰場旁邊的路上
@@ -578,9 +555,9 @@ export async function startMech(X) {
       sortie?.save(wave, false, fled);
       for (const [w, t, now] of M6.flee.lines) zhud.say(w, t, 3.4, now);
     }
-    // 市區的黑犬被打倒：逃生艙彈出去，剩下的僚機跟著撤
+    // 市區的黑犬被打倒：剩下的僚機跟著撤
     if (boss && boss.dead && !bossTold && !boss.flee) {
-      bossTold = true; eject(boss);
+      bossTold = true;
       for (const [w, t] of M6.bossDown) zhud.say(w, t, 3.6, true);
       C.events = C.events.filter((ev) => !ev.spawn);
       for (const e of C.enemies.slice()) {
@@ -603,7 +580,7 @@ export async function startMech(X) {
     if (!ending && !C.dead && M6.chapter === 4 && scoredChoice !== mission?.convoy?.choice) scoreWave(wave, false);
     if (ending) mission?.cinematic(rdt);
     if (!mission?.blocked || ending) C.update(dt, ending ? null : inp, rdt);
-    updFlyers(dt); updPods(dt); tankGuard();
+    updFlyers(dt); tankGuard();
     beaconFx(rdt);
     fx.update(dt); fxl.update(dt, true); D.update(dt);
     world.update(dt);
@@ -658,6 +635,6 @@ export async function startMech(X) {
 
   applyView();
   window.__m6 = { fake: null, get combat() { return C; }, player, hero, get wave() { return wave; }, get ending() { return ending; }, fight, tick,
-    get gate() { return gate; }, get boss() { return boss; }, get fled() { return fled; }, get cp() { return cp; }, mission, restart, flyers, pods };
+    get gate() { return gate; }, get boss() { return boss; }, get fled() { return fled; }, get cp() { return cp; }, mission, restart, flyers };
   return { tick, cockpit, get combat() { return C; }, get holdsInput() { return !!mission?.blocked; }, setPaused: (on) => { if (mission) mission.panel.style.visibility = on ? 'hidden' : ''; }, setQuality: (q) => fx.setQuality(q) };
 }

@@ -1790,7 +1790,7 @@ export class Mech {
     }
     this.footContacts?.update(st);
   }
-  impact(s, travel) { this.motion.impact(s, travel); }
+  impact(s, travel, height) { this.motion.impact(s, travel, height); }
 
   capsule() {
     const p = this.root.position, k = this.scale;

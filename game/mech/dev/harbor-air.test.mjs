@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import { CloseCombat } from '../close-quarters.mjs?v=1';
 import { Combat, W } from '../combat.js';
 import { Mech, initMechMaterials } from '../mechs.js';
 import { HarborAirBattle, HARBOR_BOSS } from '../harbor-air.mjs';
@@ -39,21 +40,22 @@ function fixture(relay) {
   return { battle, combat, player, tick, hit };
 }
 
-test('only the demo returns an unblocked boss beam caught at the start of a shield', t => {
+test('a beam caught in the first moment of a shield returns to its sender', t => {
   t.mock.method(Math,'random',()=>.9);
   const { combat, battle }=fixture(), boss=battle.startBoss(), full=boss.ap;
-  combat.hurt=Combat.prototype.hurt;
+  combat.hurt=Combat.prototype.hurt; combat.cq=new CloseCombat(combat);
   function beam(remaining) {
     Object.assign(combat.shield,{active:true, remaining, hp:W.shield.capacity, feedback:0});
-    boss.charge=.01; boss.los=true;
+    boss.charge=.01; boss.los=true; boss.stagT=0; combat.cq.safeT=0;
     combat.enemyFire(boss,.025,120,combat.player.pos);
   }
-  beam(2.4); assert.equal(boss.ap,full);
+  beam(1.6); assert.equal(boss.ap,full);
+  assert(combat.shield.hp<W.shield.capacity,'太早開只是普通格擋，會扣防護罩');
+  beam(2.4); assert.equal(boss.ap,full-760); assert.equal(combat.shield.hp,W.shield.capacity);
   combat.pursuit={ready:false};
-  beam(1.6); assert.equal(boss.ap,full); assert.equal(combat.pursuit.ready,true);
-  beam(2.4); assert.equal(boss.ap,full-760);
+  beam(1.6); assert.equal(boss.ap,full-760); assert.equal(combat.pursuit.ready,true);
   combat.world.raycast=()=>.4;
-  beam(2.4); assert.equal(boss.ap,full-760);
+  beam(2.4); assert.equal(boss.ap,full-760,'被掩體擋住的光束不算格擋');
 });
 
 test('two local interceptors stay airborne when the pilot lands or is hidden, and the boss does not overlap their wave', () => {

@@ -2985,10 +2985,10 @@ export class World {
       const kind = this.trample.find((o) => o.mesh[0] === m).kind; this.addCrowd(m, kind === 'tree' ? { near: 160, far: m.geometry.userData.far?.() } : { near: kind === 'car' ? 420 : 620 });
     }
     this.tgrid = new Map();
-    this.trample.forEach((o, i) => {
+    this.trample.forEach((o) => {
       const k = Math.floor(o.x / 20) * 10007 + Math.floor(o.z / 20);
       if (!this.tgrid.has(k)) this.tgrid.set(k, []);
-      this.tgrid.get(k).push(i);
+      this.tgrid.get(k).push(o);
     });
   }
 
@@ -2998,8 +2998,7 @@ export class World {
       for (let gz = Math.floor((z - radius) / 20); gz <= Math.floor((z + radius) / 20); gz++) {
         const l = this.tgrid.get(gx * 10007 + gz);
         if (!l) continue;
-        for (const i of l) {
-          const o = this.trample[i];
+        for (const o of l) {
           if (o.down) continue;
           if (Math.hypot(o.x - x, o.z - z) > radius + o.r) continue;
           o.down = 1;

@@ -85,6 +85,7 @@ test('flat fire and the separate 1200 m scoped round use the exact sight, 36-rou
   const count=c.stats.shots;c.playerWeapons(.016,{lockRelease:true});assert.equal(c.stats.shots,count);
   c.playerWeapons(2,{lockHold:true});c.playerWeapons(.016,{});c.playerWeapons(.016,{lockRelease:true});
   assert.equal(c.stats.shots,count);
+  far.stag=far.stagT=0;   // 量單發傷害：失衡中會多吃四成
   c.playerWeapons(.016,{lockPress:true,lockRelease:true});assert.equal(c.stats.shots,count+1);
   c.msl.cd=1;far.pos.z=1230;lookAt(c,far.chest(V()));scopeShot(c);
   assert.equal(far.ap,18000-2*IKARUGA_WEAPONS.msl.dmg);

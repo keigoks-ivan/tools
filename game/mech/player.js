@@ -61,6 +61,8 @@ export class Player {
 
   update(dt, inp) {
     const H = this.hooks, w = this.world;
+    // 光劍處決中：身體交給近身戰系統，方向鍵與推進暫停
+    if (this.act?.lock) inp = { ...inp, mx: 0, my: 0, lookX: inp.lookX * .25, lookY: inp.lookY * .25, qb: false, boost: false, jump: false, hover: false, flight: false, descend: false, fire: false, lockHold: false, cannon: false };
     this.weaponReadyT = inp.fire || inp.lockHold || inp.lockRelease || inp.hardLock || inp.cannon || this.m.recoil > .15
       ? .85 : Math.max(0, this.weaponReadyT - dt);
     if(!inp.hover)this.flightCut=false;
@@ -236,8 +238,8 @@ export class Player {
   // 給動作系統的狀態
   animState(aim, guard = false, cannonActive = false) {
     return {
-      vel: this.vel, grounded: this.grounded, clearance: this.clearance, guard, boost: this.grounded ? Math.max(this.boosting, this.qbT > 0 ? 1 : 0) : 0,
-      torsoYaw: this.yaw, pitch: this.pitch, thrust: this.thrust, aim: cannonActive || this.weaponReadyT > 0 ? aim : null, lean: this.dashT > 0 ? 0.25 : 0, flight: this.flying?1:0, groundAt: this.groundAt,
+      vel: this.vel, grounded: this.grounded, clearance: this.clearance, guard, boost: this.grounded ? Math.max(this.boosting, this.qbT > 0 || this.act && this.dashT > 0 ? 1 : 0) : 0,
+      torsoYaw: this.yaw, pitch: this.pitch, thrust: this.thrust, aim: cannonActive || this.weaponReadyT > 0 ? aim : null, lean: this.act?.lean ?? (this.dashT > 0 ? 0.25 : 0), coil: this.act?.coil || 0, rush: this.act && this.dashT > 0 ? 1 : 0, flight: this.flying?1:0, groundAt: this.groundAt,
     };
   }
 }
