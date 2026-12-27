@@ -1105,7 +1105,7 @@ async function game() {
       scenic = scenicMusic.update(rdt,player.pos,world.battlefield === 'city' ? world.kitano?.bounds : null,scenicThreat || C.lockAlert > .1 || C.damageFx > .04);
       missionMusic(scenic);
     }
-    audio.setIntensity(state !== 'play' && !airCombat ? 0.15 : scenic ? .22 : clamp(0.2 + near * 0.08 + C.lockAlert * 0.25 + C.damageFx * 0.3 + (danger ? 0.2 : 0) + odV * 0.35, 0, 1));
+    audio.setIntensity(state !== 'play' && !airCombat ? 0.15 : scenic ? .22 : clamp(0.2 + near * 0.08 + C.lockAlert * 0.25 + C.damageFx * 0.3 + (danger ? 0.2 : 0) + odV * 0.35 + (C.heat?.level || 0) * .05, 0, 1));
 
     // ---- 畫面後製
     odV += ((C.od.active ? 1 : 0) - odV) * (1 - Math.exp(-rdt * 4));

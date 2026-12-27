@@ -104,6 +104,7 @@ function bodyHit(enemy,from,dir,range){
 }
 
 export class IkarugaCombat extends Combat {
+  get ownParts(){return true;}   // 肩炮、背包有自己的部位系統，不掛共用的
   constructor(options){
     super({...options,loadout:IKARUGA_WEAPONS});
     this.componentKit=componentKit();
@@ -203,7 +204,7 @@ export class IkarugaCombat extends Combat {
     const r=this.rifle;
     if(this.dead||r.cd>0||r.reload>=0)return;
     if(r.ammo<=0){this.startReload();return;}
-    r.ammo--;r.cd=this.weapons.rifle.rof*(this.od.active?.65:1);
+    r.ammo--;r.cd=this.weapons.rifle.rof*(this.od.active?.65:1)*(this.heat?.rof||1);
     this.shoot(false);
     if(!r.ammo)this.startReload();
   }
@@ -239,7 +240,7 @@ export class IkarugaCombat extends Combat {
       let travel=stop<0?length:stop*length;
       for(const hit of this.contacts(start,dir,travel)){
         if(shot.damaged.has(hit.enemy))continue;
-        const dmg=spec.dmg*(ap?1.16:1)*(this.od.active?1.25:1)*Math.pow(.82,shot.damaged.size);
+        const dmg=spec.dmg*(ap?1.16:1)*this.power*Math.pow(.82,shot.damaged.size);
         point.copy(start).addScaledVector(dir,hit.distance);
         if(hit.part)this.damagePart(hit.enemy,hit.part,dmg);
         const enemy=hit.enemy;

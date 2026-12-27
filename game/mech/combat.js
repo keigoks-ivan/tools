@@ -1,7 +1,10 @@
 // 戰鬥：敵機 AI、玩家武器（光束步槍、多重鎖定飛彈、防護罩、覺醒）、子彈與飛彈、傷害與失衡、擊毀碎片、波次
 import * as THREE from 'three';
-import { CQ, CloseCombat, equipSaber, cleavePose, blade } from './close-quarters.mjs?v=1';
+import { CQ, CloseCombat, equipSaber, cleavePose, blade } from './close-quarters.mjs?v=2';
 import { planEntry, stepEntry } from './enemy-entry.mjs?v=1';
+import { Heat } from './heat.mjs?v=1';
+import { PartDamage, PARTS } from './mech-parts.mjs?v=1';
+import { BossPhases, DUEL } from './boss-phases.mjs?v=1';
 import { Mech } from './mechs.js';
 import { Vehicles, VKIND } from './vehicles.js';
 import { parse, encGroups, setRoute, Encounter } from './encounter.js';
@@ -175,6 +178,9 @@ export class Combat {
     this.dead = false;
     this.onEnd = o.onEnd || (() => {});
     this.cq = new CloseCombat(this);      // 光劍處決、極限閃避、精準格擋
+    this.heat = new Heat(this);           // 連殺升溫
+    this.wreck = new PartDamage(this);    // 打壞敵機部位
+    this.duel = new BossPhases(this);     // 頭目分階段
     this.vehicles = new Vehicles(this);   // 戰車、直升機、戰機
     // 遭遇戰：先收起所有路障（prep() 再依關卡擺上）；從檢查點繼續＝沿用當時的成績、從那一區開始
     setRoute(this.world, null);
@@ -209,6 +215,7 @@ export class Combat {
 
   start() { this.phase = 'intro'; this.phaseT = 1.2; this.group = 0; if (!this.enc?.wantsTutorial) this.lines(this.def.start); }
   get weapons() { return this.loadout || W; }
+  get power() { return (this.od.active ? 1.25 : 1) * (this.heat?.power || 1); }   // 玩家武器的威力倍率：覺醒、連殺升溫
   get def() { return STAGES[this.stage - 1]; }
   get tier() { return TIER[clamp((this.def.tier ?? this.stage) - 1, 0, TIER.length - 1)]; }
   // 無線電對白：一句一句排隊播；now＝戰鬥喊話，插隊馬上播，被打斷的劇情句還沒看完七成就放回最前面重播
@@ -240,12 +247,16 @@ export class Combat {
   // 同時出手的台數有上限：輪不到的先移動、晚一點再打
   canAttack(e) {
     let n = 0;
-    for (const o of this.enemies) if (o !== e && !o.dead && o.stagT <= 0 && (o.burst > 0 && o.los || o.charge > 0 || o.volley > 0 || o.lunge > 0)) n++;
+    for (const o of this.enemies) if (o !== e && !o.dead && o.stagT <= 0 && (o.burst > 0 && o.los || o.charge > 0 || o.volley > 0 || o.lunge > 0 || o.slam)) n++;
     return n < this.tier.atk;
   }
 
   say(text, sub = '', t = 2.4, color = 'cy') { this.banner = { text, sub, t, T: t, color }; }
-  note(text, color = 'cy') { this.notes.push({ text, t: 1.6, color }); if (this.notes.length > 4) this.notes.shift(); }
+  note(text, color = 'cy') {
+    const last = this.notes[this.notes.length - 1];
+    if (last && last.text === text && last.t > 1.2) { last.t = 1.6; return; }   // 同一句話不連著疊兩行
+    this.notes.push({ text, t: 1.6, color }); if (this.notes.length > 4) this.notes.shift();
+  }
 
   // ---------------------------------------------------------------- 出動敵機（第一批＝開場，之後＝增援）
   spawnGroup() {
@@ -265,6 +276,7 @@ export class Combat {
     const T = this.tier;
     e.ap = e.apMax = Math.round(e.K.ap * T.ap);
     e.fireCd *= T.fire; e.altCd *= T.fire;
+    this.wreck?.attach(e);
     let x = at ? at.x : 0, z = at ? at.z : 0, fx = 0, fz = 0, found = !!at;
     const pc = _b.set(p.x, p.y + 12, p.z);
     for (let tries = 0; tries < 80 && !found; tries++) {
@@ -375,6 +387,7 @@ export class Combat {
         this.secondaryCompanion?.update(dt);
       }
     }
+    this.heat.update(dt); this.wreck.update(dt); this.duel.update(dt);
     this.updateEnemies(dt);
     this.vehicles.update(dt);
     this.updateMissiles(dt);
@@ -402,8 +415,9 @@ export class Combat {
     }
     this.soft = best;
     if (this.lockTarget && (this.lockTarget.dead || this.lockTarget.pos.distanceTo(pl.pos) > 1300)) this.lockTarget = null;
-    const t = this.fireTarget();
-    if (t) t.chest(this.aimPoint);
+    const t = this.fireTarget(), spot = this.wreck?.aim(t && !t.vehicle ? t : null, this.eye, this.aimDir);
+    if (spot) this.aimPoint.copy(spot.pos);
+    else if (t) t.chest(this.aimPoint);
     else {
       // 準心那條線（從鏡頭出發）打到的第一個東西；後方視角時鏡頭在機體後面，機體背後那段跳過
       const k = this.aimSkip, far = _b.copy(this.eye).addScaledVector(this.aimDir, 1400);
@@ -542,11 +556,13 @@ export class Combat {
   aimAssist(dt) {
     const L = this.lockTarget, pl = this.player;
     this.snapT = Math.max(0, (this.snapT || 0) - dt);
-    if (!L || L.dead) return;
+    if (!L || L.dead || L.slam) return;   // 敵機跳起來重擊時不拉視線，牠會落在你前方
     const snap = this.snapT > 0;
     if (!snap && this.aimNext) return;   // 正要換目標：不要把準心拉回原來那台
     if (!snap && (!L.los || this.angTo(L) > LOCK.assistCone)) return;
-    const c = L.chest(_a).sub(this.eye);
+    // 準心已經壓在某個部位上：改吸到那個部位，方便瞄著打
+    const spot = !snap && this.wreck?.focus?.e === L ? this.wreck.focus.pos : null;
+    const c = (spot ? _a.copy(spot) : L.chest(_a)).sub(this.eye);
     if (!Number.isFinite(c.lengthSq())) { this.lockTarget = null; this.snapT = 0; return; }
     const wy = Math.atan2(c.x, c.z), wp = Math.atan2(c.y, Math.hypot(c.x, c.z));
     const k = 1 - Math.exp(-(snap ? LOCK.snap : LOCK.assist) * dt);
@@ -562,7 +578,7 @@ export class Combat {
     if (R.reload >= 0 || R.cd > 0 || this.dead) return;
     if (R.ammo <= 0) { this.startReload(); return; }
     R.ammo--;
-    R.cd = this.weapons.rifle.rof * (this.od.active ? .5 : 1);
+    R.cd = this.weapons.rifle.rof * (this.od.active ? .5 : 1) * (this.heat?.rof || 1);
     this.stats.shots++;
     hero.muzzle.updateWorldMatrix(true, false);
     const from = hero.muzzle.getWorldPosition(V3());
@@ -581,9 +597,10 @@ export class Combat {
         }
       }
     }
+    let part = tgt && this.wreck?.focus?.e === tgt ? this.wreck.focus.key : null;   // 準心壓著的部位
     if (tgt) {
-      tgt.chest(to);
-      const sc = Math.min(1, tgt.scale);   // 載具很矮，散布跟著縮（不然會打進地面）
+      if (part) to.copy(this.wreck.focus.pos); else tgt.chest(to);
+      const sc = Math.min(1, tgt.scale) * (part ? .3 : 1);   // 載具很矮，散布跟著縮（不然會打進地面）
       to.x += rand(-1.2, 1.2) * sc; to.y += rand(-2.5, 2.5) * sc; to.z += rand(-1.2, 1.2) * sc;
       // 王牌機會閃
       if (tgt.kind === 'ace' && tgt.stagT <= 0 && !this.cq?.crit && !(tgt.overT > 0) && tgt.qbCd <= 0 && Math.random() < 0.4 && !tgt.dropping) {
@@ -603,6 +620,7 @@ export class Combat {
         const t = rayCapsule(this.eye, this.aimDir, e.m.capsule(), 1600);
         if (t >= k && t < best) { best = t; hitE = e; }
       }
+      if (hitE && !hitE.vehicle) part = this.wreck?.pick(hitE, this.eye, this.aimDir);
       to.copy(this.eye).addScaledVector(this.aimDir, best);
     }
     // 被建築或地形擋住
@@ -626,9 +644,11 @@ export class Combat {
       const d = from.distanceTo(to), fall = d > 600 ? clamp(1 - (d - 600) / 800, 0.5, 1) : 1;
       const crit = this.cq?.takeCrit();   // 極限閃避後的重擊
       if (crit) { this.critMark = 1; this.hitstop = Math.max(this.hitstop, .07); this.note('重擊', 'cy'); this.fx.impact(to, _n.copy(dir).negate(), 'armor'); this.cockpit.kick('fire', 2); }
-      this.damageEnemy(hitE, this.weapons.rifle.dmg * fall * (this.od.active ? 1.25 : 1) * (crit ? crit.dmg : 1), this.weapons.rifle.stag * (this.weapons.rifle.mobile && pl.speed >= 12 ? 1.65 : 1) + (crit ? crit.stag : 0), to, dir);
+      const dealt = this.weapons.rifle.dmg * fall * this.power * (crit ? crit.dmg : 1);
+      this.damageEnemy(hitE, dealt, this.weapons.rifle.stag * (this.weapons.rifle.mobile && pl.speed >= 12 ? 1.65 : 1) + (crit ? crit.stag : 0), to, dir);
       this.fx.impact(to, _n.copy(dir).negate(), 'beam');
       this.audio.impact(to, 'beam');
+      if (part) this.wreck.hit(hitE, part, dealt);
       if (this.pursuit?.ready && !hitE.dead && !hitE.gone) {
         this.pursuit.ready = false;
         this.queueMissiles([hitE], 3, true);
@@ -777,7 +797,7 @@ export class Combat {
   // 一次結算：光束附近的敵人全部挨打，穿過的樓重擊
   cannonHit(from, to) {
     const CN = this.cannon, K = this.weapons.cannon, w = this.world, S = this.stats, OD = this.od;
-    const mult = OD.active ? 1.25 : 1, hits0 = S.hits, g0 = OD.gauge;
+    const mult = this.power, hits0 = S.hits, g0 = OD.gauge;
     let any = false, fresh = 0;
     this.quiet = true;
     for (const e of this.enemies) {
@@ -807,12 +827,14 @@ export class Combat {
   damageEnemy(e, dmg, stag, pos, dir, crit = false, support = false) {
     const frontline = support === 'frontline';
     if (e.dead || (support && !frontline && (e === this.boss || e.bossName || e.fleeAt))) return;
-    if (e.fleeAt && e.ap - dmg <= e.apMax * e.fleeAt) { e.ap = e.apMax * e.fleeAt; this.flee(e); return; }
     if (e.stagT > 0 && !crit) dmg *= 1.4;
     if (e.shieldEscort && !e.shieldEscort.dead) { dmg *= .35; stag *= .35; }
     const air = e.harborAir;
     if (air?.exposed > 0) { dmg *= 1.25; stag *= 1.2; }
     if (air?.shiftT > 0) dmg *= 0.25;
+    const act = this.duel?.limit(e, dmg, stag);   // 頭目換階段：一下打不穿門檻
+    if (act) { dmg = act.dmg; stag = act.stag; }
+    if (e.fleeAt && e.ap - dmg <= e.apMax * e.fleeAt) { e.ap = e.apMax * e.fleeAt; this.flee(e); return; }
     const shift = air?.phase === 'beam' && e.ap - dmg <= e.apMax * .55;
     if (shift) dmg = Math.max(0, e.ap - e.apMax * .55);
     if (e.vehicle) dmg = Math.min(dmg, Math.max(1, e.ap));   // 載具：不多算溢出的分數
@@ -835,7 +857,7 @@ export class Combat {
     if (!support) {
       this.stats.hits++;
       this.stats.score += Math.round(dmg / 10);
-      if (!this.od.active) this.od.gauge = Math.min(1, this.od.gauge + dmg / 9000);
+      if (!this.od.active) this.od.gauge = Math.min(1, this.od.gauge + dmg / 9000 * (this.heat?.odGain || 1));
       this.hitMark = 1;
       if (!this.quiet) this.audio.hitmarker();
     }
@@ -849,6 +871,7 @@ export class Combat {
       }
     }
     if (shift) this.shiftHarborBoss(e);
+    else if (act?.shift) this.duel.shift(e);
     else if (e.ap <= 0) this.kill(e, frontline);
   }
   shiftHarborBoss(e) {
@@ -886,6 +909,7 @@ export class Combat {
     S.lastKill = S.time;
     S.score += e.K.score * S.chain;
     this.killMark = 1;
+    this.heat?.kill(e);
     this.hitstop = Math.max(this.hitstop, e.vehicle ? 0.05 : 0.14);
     if (e.vehicle) this.vehicles.killed(e);
     if (!e.cleave) this.note(S.chain > 1 ? `DESTROYED  ×${S.chain}` : 'DESTROYED', 'rd');
@@ -1056,8 +1080,10 @@ export class Combat {
         continue;
       }
 
+      if (e.slam) { this.duel.step(e, dt); continue; }   // 頭目跳躍重擊
+      const grounding = !!e.components?.booster?.disabled;   // 推進器壞了：飛不起來
       if(e.los)e.airContact=3;else e.airContact=Math.max(0,e.airContact-dt);
-      if(!e.airborne&&highPlayer&&e.los&&e.kind!=='heavy'&&airSlots>0&&dist<600&&e.stagT<=0) {
+      if(!grounding&&!e.airborne&&highPlayer&&e.los&&e.kind!=='heavy'&&airSlots>0&&dist<600&&e.stagT<=0) {
         e.airborne=true;airSlots--;e.grounded=false;e.vel.y=Math.max(e.vel.y,14);e.airNavT=0;
       }
       if (air) {
@@ -1065,7 +1091,7 @@ export class Combat {
         air.shiftT = Math.max(0, (air.shiftT || 0) - dt);
         air.exposed = Math.max(0, (air.exposed || 0) - dt);
         if (e.grounded && e.stagT <= 0) { e.grounded = false; e.vel.y = 12; }
-      } else if (w.fieldRoute?.bayCrossing && e.kind !== 'heavy' && (e.airborne || airSlots > 0)
+      } else if (!grounding && w.fieldRoute?.bayCrossing && e.kind !== 'heavy' && (e.airborne || airSlots > 0)
         && (this.enc?.cur?.flight || Math.abs(e.pos.x) < BAY.shore + 8 && e.pos.x * e.vel.x <= 0 || overBay(w, e.pos))) {
         if (!e.airborne) { airSlots--; e.airNavT = 0; e.vel.y = Math.max(12, e.vel.y); }
         e.airborne = true; e.grounded = false;
@@ -1186,9 +1212,10 @@ export class Combat {
         }
         // 王牌近身：光劍突擊
         const LG = W.lunge[e.kind];
-        if (LG && air?.phase !== 'missiles' && dist < LG.r && Math.abs(e.pos.y-pl.pos.y)<45 && e.fireCd < 0.8 && e.lunge <= 0 && (e.kind !== 'brawler' || e.charge <= 0) && e.los && Math.random() < dt * 1.6 && this.canAttack(e)
+        if (LG && air?.phase !== 'missiles' && dist < LG.r * (e.eager ? 1.6 : 1) && Math.abs(e.pos.y-pl.pos.y)<45 && (e.fireCd < 0.8 || e.eager) && !(e.shiftT > 0) && e.lunge <= 0 && (e.kind !== 'brawler' || e.charge <= 0) && e.los && (e.eager || Math.random() < dt * (e.act ? 3.2 : 1.6)) && this.canAttack(e)
           && (LG.max >= 9 || this.enemies.reduce((n, o) => n + (o.lunge > 0 ? 1 : 0), 0) < LG.max)) {
-          const pn = lungePlan(LG, dist); e.lunge = 0.45 + pn.t; e.lungeV = pn.v;
+          const pn = lungePlan(LG, dist); e.lunge = 0.45 + pn.t; e.lungeV = pn.v; e.eager = false;
+          this.duel?.startCombo(e);
           this.note('WARNING  MELEE', 'rd'); this.audio.alert('lock');
           e.m.swing = 0;
         }
@@ -1225,7 +1252,7 @@ export class Combat {
           if (near && !away) this.hurt(W.lunge[e.kind].dmg, e.pos, 'saber', e);
           else if ((near || away) && !this.cq?.dodged(e, 'saber')) this.note('DODGED', 'gr');
         }
-        if (e.lunge <= 0) { e.lungeHit = false; e.m.swing = 0; e.fireCd = rand(1.5, 2.5); }
+        if (e.lunge <= 0) { e.lungeHit = false; e.m.swing = 0; e.fireCd = rand(1.5, 2.5); this.duel?.nextSlash(e, dist, (d) => lungePlan(W.lunge[e.kind], d)); }
       }
       if (e.rushT > 0) { e.vel.x = e.rushV.x; e.vel.z = e.rushV.z; e.thrust = 1; }   // 破牆伏擊：穿牆突進（不做碰撞）
       const lastX=e.pos.x,lastZ=e.pos.z;
@@ -1252,7 +1279,7 @@ export class Combat {
       m.animate(dt, {
         vel: e.walkVelocity, grounded: e.grounded, contactRange: dist, clearance: e.clearance, groundAt: e.groundAt,
         boost: !e.components?.booster?.disabled && e.grounded && (e.boostT > 0 || e.qbT > 0 || e.lunge > .45 || e.rushT > 0) ? 1 : 0, flight: e.airborne ? 1 : 0,
-        torsoYaw: e.face, pitch: 0, thrust: e.thrust, lookAt: aim, aim: gunReady ? aim : null, low: braced ? .7 : 0,
+        torsoYaw: e.face, pitch: 0, thrust: e.thrust, lookAt: aim, aim: gunReady ? aim : null, low: braced ? .7 : e.lame ? .85 : 0,
         guard: !!e.cover && e.coverT > 0, stagger: e.stagT, over: e.overT, plant: e.landT,
         brace: firing ? 1 : 0,
       });
@@ -1359,7 +1386,8 @@ export class Combat {
   }
 
   enemyFire(e, dt, dist, pc) {
-    if (e.components?.cannon?.disabled) return;
+    const unarmed = e.components?.cannon?.disabled;
+    if (unarmed && !(e.hull && e.kind === 'heavy')) { if (e.hull) e.fireCd -= dt; return; }   // 掉了槍：王牌與突擊型還有光劍，重裝還有肩部飛彈
     const K = e.K, T = this.tier;
     e.fireCd -= dt; e.altCd -= dt; e.warn = Math.max(0, e.warn - dt * 2);
     if (e.harborAir?.phase === 'missiles') { this.harborMissiles(e, dt, dist, pc); return; }
@@ -1372,7 +1400,7 @@ export class Combat {
         e.burstT -= dt;
         if (e.burstT <= 0) { e.burst--; e.burstT = 0.085; this.bullet(e, muz(), pc, dist); }
       } else if (e.fireCd <= 0 && canSee) {
-        if (this.canAttack(e)) { e.burst = 9; e.burstT = 0; e.fireCd = rand(2.2, 3.6) * T.fire; } else e.fireCd = rand(0.3, 0.8);
+        if (this.canAttack(e)) { e.burst = this.duel?.burst(e) || 9; e.burstT = 0; e.fireCd = rand(2.2, 3.6) * T.fire; } else e.fireCd = rand(0.3, 0.8);
       }
       // 火箭砲（前兩波不開）
       if (e.altCd <= 0 && canSee && dist < 450) {
@@ -1399,7 +1427,7 @@ export class Combat {
         if (this.player.qbT > 0) e.dodged = true;
         if (e.charge <= 0) {
           const from = muz(), to = V3().copy(pc);
-          const miss = e.dodged || Math.random() < clamp(this.player.speed / 110, 0, 0.5) + (T.aim - 1) * 0.5;
+          const miss = e.dodged || Math.random() < clamp(this.player.speed / 110, 0, 0.5) + (T.aim - 1) * 0.5 + (e.blind ? .4 : 0);
           if (miss) to.add(_a.set(rand(-1, 1), rand(-0.3, 0.3), rand(-1, 1)).normalize().multiplyScalar(rand(10, 18)));
           const ext = V3().subVectors(to, from).normalize().multiplyScalar(miss ? 400 : 0).add(to);
           const tw = this.world.raycast(from, ext, _n);
@@ -1410,14 +1438,15 @@ export class Combat {
           this.fx.muzzle(from, _a.subVectors(to, from), 'beam');
           this.audio.enemyBeam(from);
           if (!miss && !blocked) {
-            this.hurt(520, from, 'beam', e);
+            this.hurt(520 * (e.follow ? DUEL.beam : 1), from, 'beam', e);
             this.fx.impact(to, _n.subVectors(from, to).normalize(), 'beam');
           }
           else { if (!(e.dodged && this.cq?.dodged(e, 'beam'))) this.note(e.dodged ? 'DODGED' : 'MISS', 'gr'); if (tw >= 0) { this.fx.impact(end, _n, 'building'); this.world.hitBuilding(end, 1.5, _n); } }
           e.dodged = false;
+          if (e.shots > 0 && e.stagT <= 0) { e.shots--; e.follow = true; e.charge = DUEL.gap; }   // 最終階段：接著補光束
         }
       } else if (e.fireCd <= 0 && canSee) {
-        if (this.canAttack(e)) { e.charge = 0.5; e.fireCd = rand(1.6, 2.4) * T.fire; e.dodged = false; } else e.fireCd = rand(0.3, 0.8);
+        if (this.canAttack(e)) { e.charge = 0.5; e.fireCd = rand(1.6, 2.4) * T.fire; e.dodged = false; e.follow = false; this.duel?.beams(e); } else e.fireCd = rand(0.3, 0.8);
       }
     } else {
       // 重裝：飛彈齊射（先響鎖定警報）＋砲擊
@@ -1429,11 +1458,12 @@ export class Combat {
           const v = V3(rand(-8, 8), rand(26, 34), 0).add(_a.set(Math.sin(e.face), 0, Math.cos(e.face)).multiplyScalar(14));
           this.missiles.push({ own: 'enemy', pos: p, vel: v, target: 'player', t: 0, speed: v.length(), vmax: 115, acc: 90, turn: 1.45, dmg: 300, h: this.fx.missile('enemy'), life: 7.5, from: e.pos.clone() });
           this.audio.missileLaunch3d(p);
+          if (!e.volley && e.act >= 2) this.duel.open(e, DUEL.open.volley);
         }
       } else if (e.fireCd <= 0 && canSee && dist > 90) {
-        if (this.canAttack(e)) { e.volley = 6; e.volleyT = 1.1; e.fireCd = rand(8, 11) * T.fire; this.audio.alert('lock'); } else e.fireCd = rand(0.4, 1);
+        if (this.canAttack(e)) { e.volley = this.duel?.volley(e) || 6; e.volleyT = 1.1; e.fireCd = rand(8, 11) * T.fire; this.audio.alert('lock'); } else e.fireCd = rand(0.4, 1);
       }
-      if (e.altCd <= 0 && canSee) { e.altCd = rand(3.5, 5.5) * T.fire; if (this.canAttack(e)) this.shell(e, muz(), pc, 210, 800); }
+      if (!unarmed && e.altCd <= 0 && canSee) { e.altCd = rand(3.5, 5.5) * T.fire; if (this.canAttack(e)) this.shell(e, muz(), pc, 210, 800); }
     }
   }
   harborMissiles(e, dt, dist, pc) {
@@ -1503,7 +1533,7 @@ export class Combat {
     e.dodged = false; e.m.recoil = 0.85;
     this.fx.muzzle(from, _a.subVectors(pc, from), 'mg'); this.audio.cannon(from);
     if (allyInLane(from, pc, this.enemies, e, 5, 19)) return;
-    const spread = B.spread * dist * this.tier.aim;
+    const spread = B.spread * dist * this.tier.aim * (e.blind ? 2 : 1);
     let hits = 0;
     for (let i = 0; i < B.n; i++) {
       const to = V3().copy(pc).addScaledVector(pl.vel, dist / 700 * 0.5);
@@ -1534,7 +1564,7 @@ export class Combat {
     // 子彈瞬間判定，提前量就是失準：玩家再快也只算到 70 m/s，高速飛行不會完全打不中
     const lead = dist / 900 * rand(0.3, 1.1) * Math.min(1, 70 / Math.max(1, pl.vel.length()));
     const to = V3().copy(pc).addScaledVector(pl.vel, lead);
-    const spread = 0.022 * dist * this.tier.aim;
+    const spread = 0.022 * dist * this.tier.aim * (e.blind ? 2.2 : 1);
     to.x += rand(-spread, spread); to.y += rand(-spread * 0.7, spread * 0.7); to.z += rand(-spread, spread);
     const dir = _a.subVectors(to, from).normalize();
     const cap = this.hero.capsule();
@@ -1562,6 +1592,7 @@ export class Combat {
     const pl = this.player, dist = from.distanceTo(pc);
     const to = V3().copy(pc);
     if (lead) to.addScaledVector(pl.vel, dist / speed * rand(0.6, 1.0));
+    if (e.blind) to.add(_c.set(rand(-1, 1), 0, rand(-1, 1)).multiplyScalar(dist * .09));
     const v = to.sub(from).normalize().multiplyScalar(speed);
     this.missiles.push({ own: 'enemy', pos: from.clone(), vel: v, target: null, t: 0, speed, vmax: speed, acc: 0, turn: 0, dmg, h: this.fx.missile('enemy'), life: 5, shell: true, from: e.pos.clone() });
     this.fx.muzzle(from, v, 'cannon');
@@ -1638,7 +1669,11 @@ export class Combat {
         this.audio.explosion(hit, M.shell ? 1.5 : 1);
         w.blast(hit, M.shell ? 9 : 8, M.own === 'player' ? 1 : M.shell ? 1 : 0.6);   // 爆炸波及建築
         if (M.own === 'player') {
-          if (hitE) this.damageEnemy(hitE, M.dmg * (this.od.active ? 1.25 : 1), this.weapons.msl.stag, hit, M.vel.clone().normalize());
+          if (hitE) {
+            this.damageEnemy(hitE, M.dmg * this.power, this.weapons.msl.stag, hit, M.vel.clone().normalize());
+            // 飛彈炸在準心壓著的部位；沒特別瞄就炸腿
+            if (!hitE.vehicle) this.wreck?.hit(hitE, this.wreck.focus?.e === hitE ? this.wreck.focus.key : 'legs', M.dmg * this.power * PARTS.missile);
+          }
           const splash = _d.copy(hit);
           if (tw >= 0 && !hitE) splash.addScaledVector(dir, -.15);
           for (const e of this.enemies) {
@@ -1710,7 +1745,7 @@ export class Combat {
 
   // 清場（重新開始用）
   dispose() {
-    this.stopShield();
+    this.stopShield(); this.duel?.dispose();
     this.companion?.dispose();
     this.companion = null;
     this.secondaryCompanion?.dispose();

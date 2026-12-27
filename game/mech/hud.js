@@ -4,6 +4,8 @@
 //   下：AP／EN、武器存量；另有飛彈鎖定圈、受擊方向、遭遇戰目標點、橫幅、警報
 import * as THREE from 'three';
 import { BODY as SANS, MONO, drawCaption, layoutText } from './typography.mjs';
+import { PARTS } from './mech-parts.mjs?v=1';
+import { DUEL } from './boss-phases.mjs?v=1';
 
 const clamp = THREE.MathUtils.clamp;
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
@@ -85,6 +87,7 @@ export class HUD {
     X.globalAlpha = on;
     const C = g.combat, P = g.player;
     if (!C) return;
+    this.C = C;
     this.inCab = !g.tp && !g.scoped; this.called = !!C.callout;
     this.framed = this.inCab && !C.cockpit?.panorama;
     this.panoramic = this.inCab && !this.framed;
@@ -186,8 +189,10 @@ export class HUD {
       this.text(e.label || (e.kind === 'ace' ? 'ACE' : e.kind === 'heavy' ? 'HVY' : 'GNT'), tx, ty + line, contact?12:10, contact?'am':col, contact?1:.85, align, contact?700:400);
       if (locked) this.text(`VC ${this.vc >= 0 ? '+' : '-'}${pad(Math.abs(this.vc))}`, tx, ty + 2*line, 10, 'am', 0.9, align);
       if (e === C.cq?.target) this.finisher(p, bx, by);
+      else if (e.openT > 0 && e.stagT <= 0) this.text('破綻', p.x, p.y - by - 14 * s, 17, 'am', .7 + .3 * Math.sin(this.t * 16), 'center', 800, SANS);
       else if (e.stagT > 0) this.text('STAGGER', p.x, p.y - by - (locked ? 16 : 10) * s, 12, 'am', 0.6 + 0.4 * Math.sin(this.t * 14), 'center', 700);
       if (warn) this.text(e.kind === 'heavy' ? 'MISSILE' : e.lunge > 0 ? 'MELEE' : 'CHARGE', p.x, yb + 16 * s, 12, 'rd', 1, 'center', 700);
+      else if (locked && e.hull) this.hull(e, p.x, yb + 8 * s, bw);
       this.timing(e, p, hh);
       // 飛彈鎖定數：框外一圈小菱形
       const nl = C.msl.locks.filter((x) => x === e).length;
@@ -311,9 +316,8 @@ export class HUD {
       X.beginPath(); X.moveTo(x, hy + 3 * s); X.lineTo(x + q, hy + 3 * s + q); X.lineTo(x, hy + 3 * s + q * 2); X.lineTo(x - q, hy + 3 * s + q); X.closePath();
       this.sk('cy', Math.abs(rb) > 30 ? 0.55 : 1, 1.3);
     }
-    const chainOn = !g.ceasefire && C.stats.chain > 1 && C.stats.time - C.stats.lastKill < 8;
-    // 連殺數放在航向帶右端外側，正中央留給準星與敵人
-    if (chainOn) this.text(`CHAIN ×${C.stats.chain}`, hx + hw + 12 * s, hy - 4 * s, 13, 'am', 1, 'left', 700);
+    // 連殺升溫放在航向帶右端外側，正中央留給準星與敵人
+    if (!g.ceasefire && C.heat?.value > 0) this.heat(C, hx + hw + 12 * s, hy - 4 * s);
     if (EN) this.objective(EN, hy + 25 * s, W, H, g.scoped);
 
     // ---- 主注意（琥珀、常亮）／主警告（紅、閃）：亮起時下面列出原因
@@ -384,8 +388,10 @@ export class HUD {
     if (BS && !BS.dead) {
       const by = this.tp(0, 0.5)[1] - 34 * s, bw = 360 * s, r = Math.max(0, BS.ap / BS.apMax);
       const bossLabel=BS.shieldEscort && !BS.shieldEscort.dead ? BS.bossName+'・護盾連結中' : BS.bossName;
-      this.text(bossLabel || 'ACE', W / 2, by - 8 * s, 15, 'am', 1, 'center', 700, SANS);
-      this.bar(W / 2 - bw / 2, by, bw, 5 * s, r, r < 0.3 ? 'rd' : 'am', true);
+      const phased = C.duel?.eligible(BS), act = phased ? C.duel.name(BS) : '';
+      this.text((bossLabel || 'ACE') + (act ? '　' + act : ''), W / 2, by - 8 * s, 15, BS.act >= 2 ? 'rd' : 'am', 1, 'center', 700, SANS);
+      this.bar(W / 2 - bw / 2, by, bw, 5 * s, r, BS.shiftT > 0 ? 'dim' : r < 0.3 ? 'rd' : 'am', !phased);
+      if (phased) { X.fillStyle = this.ink ? rgba('ink2', .95) : '#fff'; for (let i = 0; i < 2; i++) X.fillRect(W / 2 - bw / 2 + bw * C.duel.cut(BS, i) - 1, by - 3 * s, 2, 11 * s); }
     }
     // ---- 無線電對白（下方、AP 列上面）
     if (C.sub) {
@@ -397,7 +403,9 @@ export class HUD {
     }
     // ---- 警報
     const ay0 = this.tp(0, 0.27)[1];
-    if (C.incoming > 0) {
+    const slam = C.duel?.slam?.slam;
+    if (slam) this.slamAlert(DUEL.slam.T - slam.t, W, H, ay0);
+    else if (C.incoming > 0) {
       const a = 0.55 + 0.45 * Math.sin(this.t * 22);
       this.text('▲ MISSILE ALERT ▲', W / 2, ay0, 18, 'rd', a, 'center', 700);
       this.text('點 SHIFT 閃避', W / 2, ay0 + 20 * s, 15, 'rd', 0.9, 'center', 700, SANS);
@@ -426,11 +434,41 @@ export class HUD {
       X.fillStyle = rgba(B.color, 0.08 * a); X.fillRect(this.framed ? (W - span) / 2 : 0, y - 34 * s, this.framed ? span : W, 68 * s);
       X.fillStyle = rgba(B.color, 0.6 * a); X.fillRect(W / 2 - 260 * s * a, y - 34 * s, 520 * s * a, 1.5); X.fillRect(W / 2 - 260 * s * a, y + 33 * s, 520 * s * a, 1.5);
       this.text(B.text, W / 2, y - (this.framed ? 9 : 6) * s, this.framed ? 32 : 40, B.color, a, 'center', 700, SANS, span);
-      if (B.sub) this.text(B.sub, W / 2, y + (this.inCab ? Math.max(17, 23*s) : 22*s), 15, B.color, 0.8 * a, 'center', 600, SANS, span);
+      if (B.sub) this.text(B.sub, W / 2, y + (this.inCab ? Math.max(17, 23*s) : 22*s), 15, B.color === 'rd' ? 'ink2' : B.color, 0.9 * a, 'center', 600, SANS, span);
     }
     X.globalAlpha = 1;
   }
 
+  // 連殺升溫：四格火力，下面一條是冷卻倒數
+  heat(C, x, y) {
+    const X = this.x, s = this.s, T = C.heat, w = 15 * s, lv = T.level, full = lv >= 4, col = full ? 'rd' : 'am';
+    this.text(full ? '火力全開' : lv ? `連殺火力 ${lv}` : '連殺火力', x, y, 14, col, full ? .8 + .2 * Math.sin(this.t * 9) : 1, 'left', 800, SANS);
+    for (let i = 0; i < 4; i++) {
+      X.fillStyle = HALO(.4); X.fillRect(x + i * (w + 3 * s) - 1, y + 10 * s - 1, w + 2, 5 * s + 2);
+      X.fillStyle = rgba(col, .22); X.fillRect(x + i * (w + 3 * s), y + 10 * s, w, 5 * s);
+      X.fillStyle = rgba(col, 1); X.fillRect(x + i * (w + 3 * s), y + 10 * s, w * clamp(T.value - i, 0, 1), 5 * s);
+    }
+    X.fillStyle = rgba('ink2', .8); X.fillRect(x, y + 17.5 * s, (w * 4 + 9 * s) * clamp(T.left / T.span, 0, 1), 1.5 * s);
+  }
+  // 鎖定目標的部位：準心壓著的那個顯示名稱與剩餘耐久，已經打壞的列在下面
+  hull(e, x, y, bw) {
+    const X = this.x, s = this.s, f = this.C?.wreck?.focus, H = e.hull;
+    if (f?.e === e) {
+      const w = Math.max(54 * s, bw * .7);
+      this.text(PARTS[f.key].name, x, y + 9 * s, 14, 'cy', 1, 'center', 800, SANS);
+      this.bar(x - w / 2, y + 18 * s, w, 3 * s, H[f.key].hp, 'cy'); y += 20 * s;
+    }
+    const lost = ['head', 'arm', 'legs', 'back'].filter((k) => H[k].broken).map((k) => PARTS[k].short + '損壞');
+    if (lost.length) this.text(lost.join('・'), x, y + 9 * s, 12, 'dim', .95, 'center', 700, SANS);
+  }
+  // 頭目跳躍重擊：準星外一圈往內縮，縮到底就是落地
+  slamAlert(left, W, H, y) {
+    const X = this.x, s = this.s, now = left < .32, r = 34 * s;
+    this.text('▼ 跳躍重擊 ▼', W / 2, y, 19, 'rd', .65 + .35 * Math.sin(this.t * 24), 'center', 800, SANS);
+    this.text('點 SHIFT 閃開', W / 2, y + Math.max(20, 23 * s), 15, now ? 'cy' : 'rd', 1, 'center', 700, SANS);
+    X.beginPath(); X.arc(W / 2, H / 2, r, 0, Math.PI * 2); this.sk(now ? 'cy' : 'rd', .8, 1.5);
+    X.beginPath(); X.arc(W / 2, H / 2, r * (1 + 2.6 * clamp(left, 0, 1.4)), 0, Math.PI * 2); this.sk(now ? 'cy' : 'rd', 1, now ? 4 : 2.6);
+  }
   // 可以處決的敵機：四角收緊的框＋按鍵
   finisher(p, bx, by) {
     const X = this.x, s = this.s, beat = .5 + .5 * Math.sin(this.t * 11), r = Math.max(bx, by) + (10 + 7 * beat) * s, c = 13 * s;

@@ -300,7 +300,7 @@ export async function startMech(X) {
         }
         const e = this.spawn(kind, i, list.length, at);
         if (W.boss?.name && kind === 'ace') { this.boss = e; e.bossName = W.boss.name; }
-        if (kind === 'ace' && W.boss) { boss = e; e.ap = e.apMax = Math.round(e.apMax * W.boss.ap); e.flee = W.boss.flee || 0; e.label = W.boss.name || 'BLACK DOG'; }
+        if (kind === 'ace' && W.boss) { boss = e; e.ap = e.apMax = Math.round(e.apMax * W.boss.ap); e.flee = W.boss.flee || 0; e.duel = true; e.label = W.boss.name || 'BLACK DOG'; }
       } });
     });
   }
@@ -472,8 +472,8 @@ export async function startMech(X) {
     const bx = hx + clamp(rb, -30, 30) * kp, q = 4 * s;
     X.beginPath(); X.moveTo(bx, hy + 3 * s); X.lineTo(bx + q, hy + 3 * s + q); X.lineTo(bx, hy + 3 * s + q * 2); X.lineTo(bx - q, hy + 3 * s + q); X.closePath();
     h.sk('cy', Math.abs(rb) > 30 ? 0.55 : 1, 1.3);
-    // 目標字＋距離（航向帶下方；連殺字樣出現時往下讓）；還在基地裡就多一行怎麼過牆
-    const chainOn = C.stats.chain > 1 && C.stats.time - C.stats.lastKill < 8;
+    // 目標字＋距離（航向帶下方；連殺升溫出現時往下讓）；還在基地裡就多一行怎麼過牆
+    const chainOn = C.heat?.value > 0;
     const y = hy + (chainOn ? 42 : 25) * s;
     h.text(`${g.W.obj}  ▶ ${dm}`, W / 2, y, 15, 'cy', 0.8 + 0.2 * Math.sin(h.t * 4), 'center', 700, SANS);
     if (g.W.hint && Math.abs(player.pos.x) < 128 && Math.abs(player.pos.z) < 128) h.text(g.W.hint, W / 2, y + 19 * s, 13, 'am', 0.95, 'center', 600, SANS);

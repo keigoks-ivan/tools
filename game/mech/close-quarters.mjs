@@ -4,7 +4,7 @@ import * as THREE from 'three';
 
 export const CQ = {
   // range＝幾公尺內能處決、angle＝離準心幾弧度內、reach＝停在敵機前幾公尺；boss＝頭目吃掉的耐久比例（不會一刀死）
-  exec: { range: 130, angle: .95, dy: 60, speed: 165, reach: 12, wind: .16, rush: 1.15, strike: .16, recover: .5, boss: .2, bossMin: 2200, least: .3, od: .08 },
+  exec: { range: 130, angle: .95, dy: 60, speed: 165, reach: 12, wind: .16, rush: 1.15, strike: .16, recover: .5, boss: .13, bossMin: 900, least: .3, od: .08 },
   // window＝閃避後幾秒內躲過攻擊算極限閃避；focus＝慢動作的實際秒數；crit＝重擊保留幾秒
   dodge: { window: .3, missile: 46, focus: .6, scale: .35, cd: 1.1, crit: 3, dmg: 2.2, stag: 90, whiff: .95 },
   // window＝開罩後幾秒內被打中算精準格擋；refund＝成功後防護罩只要冷卻幾秒
@@ -108,6 +108,7 @@ export class CloseCombat {
   // 失衡：中斷手上的攻擊並跪地。kind＝parry 時光劍手被彈開
   stagger(e, t = CQ.stagT, kind = '') {
     const C = this.C;
+    e.reels = (e.reels || 0) + 1;
     e.stag = 0; e.stagT = t; e.charge = 0; e.burst = 0; e.volley = 0; e.lunge = 0; e.lungeHit = false; e.warn = 0; e.overT = 0;
     if (e.m) { e.m.swing = 0; e.m.motion?.reel?.(kind); e.m.impact(1.4); }
     C.note('STAGGER', 'am');
@@ -231,6 +232,7 @@ export class CloseCombat {
     pl.en = 100; pl.overheat = 0;
     C.rifle.ammo = C.rifle.mag; C.rifle.reload = -1; C.msl.cd = 1;
     if (!C.od.active) C.od.gauge = Math.min(1, C.od.gauge + K.od);
+    C.heat?.add('exec');
     C.stats.score += 150; this.stats.exec++; this.safeT = 1.1;
     this.callout('光劍處決', '能量・彈藥全滿', 'am');
   }
@@ -253,7 +255,7 @@ export class CloseCombat {
     }
     if (this.qbAge > D.window || this.cd > 0 || C.dead) return false;
     this.cd = D.cd; this.focusT = D.focus; this.critT = D.crit; this.safeT = Math.max(this.safeT, .25);
-    this.stats.dodge++; C.stats.score += 60;
+    this.stats.dodge++; C.stats.score += 60; C.heat?.add('dodge');
     if (e && kind === 'saber' && !e.dead) e.stag = Math.min(e.K.stag - 1, e.stag + e.K.stag * .6);
     C.audio.whiz(C.player.pos); C.audio.lockMulti(6);
     C.cockpit.fovKick = 10; C.cockpit.flashAt(CYAN, 5, 0, .2, -1.2);
@@ -268,7 +270,7 @@ export class CloseCombat {
     const C = this.C, G = CQ.guard, S = C.shield, pl = C.player;
     const window = C.pursuit && e === C.boss ? .6 : G.window;
     if (!e || e.dead || !S.active || S.remaining < 2.5 - window || !(kind === 'saber' || kind === 'beam' || kind === 'shot')) return false;
-    this.refund = true; this.stats.guard++; C.stats.score += 60;
+    this.refund = true; this.stats.guard++; C.stats.score += 60; C.heat?.add('guard');
     const chest = C.hero.bones.torso.getWorldPosition(V3()), d = V3().subVectors(e.pos, pl.pos).setY(0).normalize();
     C.hero.shieldField?.hit(from); C.hero.motion?.parry?.();
     if (pl.grounded) { pl.vel.x -= d.x * 17; pl.vel.z -= d.z * 17; C.fx.skid(pl.pos, _b.copy(d).negate(), 1); }
