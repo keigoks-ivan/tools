@@ -1,6 +1,7 @@
 // 關卡積木：材質（Poly Haven CC0 照片貼圖，世界座標貼 UV）、合併幾何、3D 碰撞盒（移動／子彈／視線）
 //   所有同材質的東西合併成一個網格：整張地圖約 12 個 draw call
 import * as THREE from 'three';
+import { uploadNow } from '../image-release.mjs';
 
 const ASSET = new URL('./assets/', import.meta.url).href;
 export const clamp = THREE.MathUtils.clamp;
@@ -28,7 +29,7 @@ export async function loadSurfaces(renderer, onStep = () => {}) {
   const T = (n, srgb) => tl.loadAsync(ASSET + n).then((t) => {
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso;
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-    onStep(); return t;
+    uploadNow([t]); onStep(); return t;
   });
   const out = {}, shared = {};
   const S = (n, srgb) => (shared[n] ||= T(n, srgb));
@@ -154,8 +155,19 @@ export function grimeShader(sh, m) {
 }
 
 // ---------------------------------------------------------------- 合併幾何
+// 會長大的浮點陣列：一般陣列每個數要 8 位元組，還會留下一堆搬家的舊份，建城市時多吃幾百 MB
+class Floats {
+  constructor() { this.a = new Float32Array(3072); this.n = 0; }
+  room(k) { if (this.n + k > this.a.length) { const b = new Float32Array(Math.ceil(this.a.length * 1.6)); b.set(this.a); this.a = b; } return this.a; }
+  add(x, y, z) { const a = this.room(3); a[this.n++] = x; a[this.n++] = y; a[this.n++] = z; }
+  add2(x, y) { const a = this.room(2); a[this.n++] = x; a[this.n++] = y; }
+  get view() { return this.a.subarray(0, this.n); }
+  clear() { this.a = new Float32Array(0); this.n = 0; }
+}
 class Bucket {
-  constructor(tile) { this.tile = tile; this.p = []; this.n = []; this.u = []; this.c = []; }
+  constructor(tile) { this.tile = tile; this.P = new Floats(); this.N = new Floats(); this.U = new Floats(); this.C = new Floats(); }
+  // 對外就像陣列：length、[i] 讀寫、slice、fill；不能存著用（長大會換一塊記憶體）
+  get p() { return this.P.view; } get n() { return this.N.view; } get u() { return this.U.view; } get c() { return this.C.view; }
   // 四邊形 a b c d（逆時針朝外），n＝法線，shade＝頂點亮度（暗角／室內）
   quad(a, b, c, d, n, shade = [1, 1, 1, 1], uvs = null, tint = null) {
     const T = this.tile, t = tint || ONE;
@@ -163,8 +175,8 @@ class Bucket {
     const ax = Math.abs(n[0]) > 0.5 ? [2, 1] : Math.abs(n[1]) > 0.5 ? [0, 2] : [0, 1];
     const uv = uvs || P.map((p) => [p[ax[0]] / T * (n[0] < -0.5 || n[2] > 0.5 ? 1 : n[1] > 0.5 ? 1 : -1), p[ax[1]] / T]);
     for (const i of [0, 1, 2, 0, 2, 3]) {
-      this.p.push(P[i][0], P[i][1], P[i][2]); this.n.push(n[0], n[1], n[2]);
-      this.u.push(uv[i][0], uv[i][1]); const s = shade[i]; this.c.push(s * t[0], s * t[1], s * t[2]);
+      this.P.add(P[i][0], P[i][1], P[i][2]); this.N.add(n[0], n[1], n[2]);
+      this.U.add2(uv[i][0], uv[i][1]); const s = shade[i]; this.C.add(s * t[0], s * t[1], s * t[2]);
     }
   }
   // 方塊；skip＝不畫的面 'px nx py ny pz nz'；shade(y)＝依高度的亮度（牆腳髒一點）
@@ -200,14 +212,14 @@ class Bucket {
     const v = new THREE.Vector3(), n = new THREE.Vector3();
     for (let i = 0; i < P.count; i++) {
       v.fromBufferAttribute(P, i).applyMatrix4(M); n.fromBufferAttribute(N, i).applyMatrix3(nm).normalize();
-      this.p.push(v.x, v.y, v.z); this.n.push(n.x, n.y, n.z);
+      this.P.add(v.x, v.y, v.z); this.N.add(n.x, n.y, n.z);
       const ax = Math.abs(n.x), ay = Math.abs(n.y), az = Math.abs(n.z);
-      if (ax >= ay && ax >= az) this.u.push(v.z / T, v.y / T); else if (ay >= az) this.u.push(v.x / T, v.z / T); else this.u.push(v.x / T, v.y / T);
-      const s = typeof shade === 'function' ? shade(v.y) : shade; if (C) this.c.push(s * t[0] * C.getX(i), s * t[1] * C.getY(i), s * t[2] * C.getZ(i)); else this.c.push(s * t[0], s * t[1], s * t[2]);
+      if (ax >= ay && ax >= az) this.U.add2(v.z / T, v.y / T); else if (ay >= az) this.U.add2(v.x / T, v.z / T); else this.U.add2(v.x / T, v.y / T);
+      const s = typeof shade === 'function' ? shade(v.y) : shade; if (C) this.C.add(s * t[0] * C.getX(i), s * t[1] * C.getY(i), s * t[2] * C.getZ(i)); else this.C.add(s * t[0], s * t[1], s * t[2]);
     }
   }
   geometry() {
-    if (!this.p.length) return null;
+    if (!this.P.n) return null;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
@@ -448,7 +460,7 @@ export class Builder {
     return out.map((f) => ({ box: f.box, mat: f.mat, hide() { for (const q of f.pieces) eraseRange(q.bucket, q.start, q.end); } }));
   }
   // 頂點都抄進幾何、家具也認完之後，把建模用的大陣列放掉（前傳約 110 MB）
-  release() { for (const b of Object.values(this.B)) if (b.mesh) b.p = b.n = b.u = b.c = []; }
+  release() { for (const b of Object.values(this.B)) if (b.mesh) for (const f of [b.P, b.N, b.U, b.C]) f.clear(); }
   build(scene) {
     const out = [];
     for (const [k, b] of Object.entries(this.B)) {

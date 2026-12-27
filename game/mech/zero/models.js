@@ -1,5 +1,6 @@
 // 照片掃描模型（Poly Haven CC0）：載入、擺放（同模型用 instancing、按區塊切開好讓看不到的區塊不畫）、外牆模組
 import { shrinkDetail } from '../texture-budget.mjs';
+import { uploadNow } from '../image-release.mjs';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -23,13 +24,15 @@ export class Models {
   static async load(onStep = () => {}, aniso = 4) {
     const L = new GLTFLoader(), M = new Models();
     await Promise.all(PROPS.map(async (n) => {
-      try { const g = await L.loadAsync(BASE + n + '.glb'); M._add(n, shrinkDetail(g.scene, 1024), aniso); }
+      try { const g = await L.loadAsync(BASE + n + '.glb'); M._add(n, shrinkDetail(g.scene, 1024), aniso); uploadNow(M.textures()); }
       catch (e) { console.warn('[models] 載入失敗', n, e); }
       onStep();
     }));
     return M;
   }
   constructor() { this.lib = {}; this.nodes = {}; }
+  // 這個檔裡所有零件用到的圖（_set 檔一次裝好幾種，全部掃過；已經放掉的會自動略過）
+  textures() { const out = []; for (const l of [...Object.values(this.lib).map((x) => x.parts), ...Object.values(this.nodes)]) for (const p of l) for (const k in p.mat) if (p.mat[k]?.isTexture) out.push(p.mat[k]); return out; }
   // 整個模型烤成一組零件（道具）；外牆套件另外把每個模組分開存（去掉展示用的位移）
   _add(name, scene, aniso) {
     if (name.endsWith('_set')) { for (const o of [...scene.children]) { const g = new THREE.Group(); g.add(o); this._add(o.name, g, aniso); } return; }   // 一個檔裝好幾種道具、共用貼圖

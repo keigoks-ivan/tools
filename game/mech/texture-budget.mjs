@@ -3,9 +3,9 @@ export function shrink(texture, max) {
   const i = texture?.image, w = i?.width ?? 0, h = i?.height ?? 0, k = max / Math.max(w, h);
   if (!(k < 1) || typeof document === 'undefined' || texture.isCompressedTexture || texture.isDataTexture) return texture;
   const c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
-  const x = c.getContext('2d'); if (!x) return texture;
+  const x = c.getContext('2d', { willReadFrequently: true }); if (!x) return texture;
   x.imageSmoothingQuality = 'high'; x.drawImage(i, 0, 0, c.width, c.height);
-  texture.image = c; texture.needsUpdate = true; i.close?.(); return texture;
+  c.settled = true; texture.image = c; texture.needsUpdate = true; i.close?.(); return texture;
 }
 // 模型的法線、粗糙、遮蔽圖縮到 max，顏色圖保留原尺寸
 export function shrinkDetail(root, max, keys = ['normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']) {

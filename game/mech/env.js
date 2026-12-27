@@ -92,6 +92,7 @@ export async function loadAssets(renderer, onProgress = () => {}, compact = true
     if (k === 'c') t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); t.userData.baked = true; return t; }))).catch(() => null);
   const baked = kobe ? await Promise.all(['glass', 'office', null, 'mansion', 'corridor'].map((n) => n && bakedFacade(n))) : [];
   const fac = kobe ? FACADES.map((f,i) => (baked[i] || japaneseFacade(i)).map(step)) : [];
+  for (const f of fac.slice(2, 5)) if (f[0]) f[0].userData.keepImage = true;   // 住宅街進場時還要從這三張取色（hillside-architecture.mjs）
   const [wearM, wearN, frameM, frameN] = await Promise.all([T('wear_mask.jpg'), T('wear_nor.jpg'), T('frame_mask.jpg'), T('frame_nor.jpg')]);
   return { hdr, sky, grassD, grassN, grassA, asphD, asphN, asphA, rubD, rubN, rockD, rockN, rockA, fac, wearM, wearN, frameM, frameN, relief, ridge };
 }

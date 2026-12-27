@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { grimeShader } from './kit.js';
 import { shopUV } from '../urban.js';
+import { uploadNow } from '../image-release.mjs';
 
 const TEX = {};
 export async function loadFacades(aniso = 8) {
@@ -11,7 +12,7 @@ export async function loadFacades(aniso = 8) {
     await Promise.all(['c', 'n', 'r'].map(async (k) => {
       const t = await L.loadAsync(new URL(`./assets/facades_${k}.webp`, import.meta.url).href);
       if (k === 'c') t.colorSpace = THREE.SRGBColorSpace;
-      t.anisotropy = aniso; TEX[k] = t;
+      t.anisotropy = aniso; uploadNow([t]); TEX[k] = t;
     }));
   } catch (e) { for (const k in TEX) delete TEX[k]; console.warn('[skyline] 立面貼圖載入失敗，改用原本的外牆', e); }
 }

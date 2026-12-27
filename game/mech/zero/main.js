@@ -12,6 +12,7 @@ import { qualityLevel, pixelRatio, FrameGate } from '../runtime.js';
 import { releaseOnLeave } from '../leave-page.mjs';
 import { LiteMode } from '../lite-mode.mjs';
 import { shrink, shrinkScene } from '../texture-budget.mjs';
+import { ImageRelease } from '../image-release.mjs';
 import { autoQuality, builtInGPU, gpuName } from '../auto-quality.mjs';
 import { collectMissionItem, syncMissionProps } from './mission-props.mjs';
 import { footCue } from './campaign-cues.mjs';
@@ -62,6 +63,8 @@ try { ({ ZeroAudio: Audio } = await import('./sfx.js')); } catch (e) { console.w
 const canvas = $('gl');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 releaseOnLeave(renderer, () => [scene, vScene]);
+const lowGPU = builtInGPU(gpuName(renderer.getContext()), navigator.userAgent);
+const spare = new ImageRelease(renderer, () => [scene, vScene]).early(lowGPU ? 512 : 0); window.__spare = spare;
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = campaign ? 1.2 : 1.12;
@@ -1442,6 +1445,7 @@ function frame(now = performance.now()) {
   if (document.hidden || state === 'paused') { clock.getDelta(); input.endFrame(); return; }
   if (!frameGate.ready(now, state === 'title' ? 30 : FPS)) return;
   speed.frame(now, renderer.info);
+  spare.tick(now);
   const dt = Math.min(0.05, clock.getDelta());
   if (state === 'paused') { input.endFrame(); return; }
   if(watch&&state==='play'){
@@ -1593,6 +1597,7 @@ function frame(now = performance.now()) {
   else hud.draw(dt, G);
   input.endFrame();
 }
-if (builtInGPU(gpuName(renderer.getContext()), navigator.userAgent)) shrinkScene(512, scene, vScene);
+if (lowGPU) shrinkScene(512, scene, vScene);
+spare.arm();
 frame();
 if (!demo && q.has('ch')) launch(+q.get('ch'));
