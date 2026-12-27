@@ -46,6 +46,7 @@ const HALL_IR = {
 // ───────────────────────── 配樂：常數與樂譜工具（全部原創） ─────────────────────────
 const MUS_CAP = 48;       // 配樂同時發聲上限（獨立計數，不佔音效名額）
 const MUS_K = 0.21;       // 配樂匯流排增益（setMusicVolume(1) 的實際倍率）
+const SFX_K = 0.46;       // 音效總音量（各音效之間的比例在 audio-bank.mjs 的 MIX）
 const REC_K = 3.4;        // 錄音版配樂相對於合成樂器的增益
 const MUS_LA = 0.25;      // 排程預看秒數（音訊時鐘）
 const MUS_LA_BG = 1.2;    // 分頁在背景時計時器被節流，預看拉長
@@ -2835,17 +2836,22 @@ export class Audio {
       if (dest) b.connect(dest);
       return b;
     };
-    // 輸出段：混音 → 壓縮 → 限幅 → 軟削波 → 主音量 → 暫停閘 → 喇叭
+    // 輸出段：各自壓縮 → 合在一起 → 限幅 → 軟削波 → 主音量 → 暫停閘 → 喇叭
     this.pauseG = G(this.paused ? 0 : 1, c.destination);
     this.masterG = G(this.vol, this.pauseG);
     const clip = c.createWaveShaper(); clip.curve = this.curves.clip; clip.connect(this.masterG);
     const lim = c.createDynamicsCompressor();
     lim.threshold.value = -4; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.12;
     lim.connect(clip);
-    const comp = c.createDynamicsCompressor();
-    comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 3.5; comp.attack.value = 0.004; comp.release.value = 0.3;
-    comp.connect(lim);
-    this.mix = G(0.8, comp);
+    // 音效與配樂各有自己的壓縮：音效先壓好再整體乘 SFX_K，大小聲的比例才不會跟著變；調音效也不會動到配樂
+    const squash = (to) => {
+      const k = c.createDynamicsCompressor(); k.connect(to);
+      k.threshold.value = -16; k.knee.value = 12; k.ratio.value = 3.5; k.attack.value = 0.004; k.release.value = 0.3; return k;
+    };
+    const top = c.createDynamicsCompressor(); top.connect(G(SFX_K, lim));
+    top.threshold.value = -4; top.knee.value = 0; top.ratio.value = 20; top.attack.value = 0.001; top.release.value = 0.12;
+    this.mix = G(0.8, squash(top));      // 全部音效（含環境聲）
+    this.musOut = G(0.8, squash(lim));   // 配樂
 
     // 城市殘響（world 與 arm 的回音），回授進座艙隔音低通
     const wLP = F('lowpass', 7600, 0.55, this.mix);
@@ -2884,8 +2890,8 @@ export class Audio {
     }
     this.echoIn.connect(G(0.35, this.rvbIn));
 
-    // 配樂：各曲目 → musIn → 閃避 → 危急低通 → 配樂音量 → mix（一樣經過壓縮、限幅、主音量、暫停閘）
-    this.musVolG = G(this.musVol * MUS_K, this.mix);
+    // 配樂：各曲目 → musIn → 閃避 → 危急低通 → 配樂音量 → musOut（一樣經過壓縮、限幅、主音量、暫停閘）
+    this.musVolG = G(this.musVol * MUS_K, this.musOut);
     this.musPulse = G(1, this.musVolG);
     this.musLP = F('lowpass', this._dangerWant ? 1500 : 20000, 0.6, this.musVolG);
     this.musDuck = G(1, this.musLP);
