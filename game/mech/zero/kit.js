@@ -447,6 +447,8 @@ export class Builder {
     this.pieces.length = 0;
     return out.map((f) => ({ box: f.box, mat: f.mat, hide() { for (const q of f.pieces) eraseRange(q.bucket, q.start, q.end); } }));
   }
+  // 頂點都抄進幾何、家具也認完之後，把建模用的大陣列放掉（前傳約 110 MB）
+  release() { for (const b of Object.values(this.B)) if (b.mesh) b.p = b.n = b.u = b.c = []; }
   build(scene) {
     const out = [];
     for (const [k, b] of Object.entries(this.B)) {
