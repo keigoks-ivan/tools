@@ -29,7 +29,7 @@ const ikaruga = q.get('campaign') === 'ikaruga' || unit === 'ikaruga';
 const sideStory = taipei || ikaruga || selectable;
 // 大檔案（貼圖、HDR、模型）改從 jsDelivr 下載，網站主機給大檔很慢；不能用時照舊從本站（見 cdn.js）
 if (!selectable || ['cangyan','falcon','ikaruga'].includes(unit)) {
-  try { const f = await (await import('./cdn.js?v=4')).useCDN(); if (f) THREE.DefaultLoadingManager.setURLModifier(f); } catch (e) {}
+  try { const f = await (await import('./cdn.js?v=5')).useCDN(); if (f) THREE.DefaultLoadingManager.setURLModifier(f); } catch (e) {}
   if (q.has('show') || q.has('free')) await import('./preview.js');
   else await game();
 }
