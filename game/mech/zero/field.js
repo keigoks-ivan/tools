@@ -5,7 +5,7 @@ export class FieldOps {
   snapshot() { return { claimed: [...this.claimed] }; }
   secured(o) { const rs = this.G.patrols.group(o); return rs.length === o.enemies.length && rs.length > 0 && rs.every(r => r.dead); }
   position(o) { return this.G.fieldItems[o.id]; }
-  waypoint() { if(this.selected==='__kitano')return this.G.scenicWaypoint || null;const o = this.outposts.find(o => o.id === this.selected); return o ? { p: this.position(o), name: o.name } : null; }
+  waypoint() { if(this.selected==='__pin')return this.pin ? { p: this.pin, name: '我的標記' } : null; if(this.selected==='__kitano')return this.G.scenicWaypoint || null;const o = this.outposts.find(o => o.id === this.selected); return o ? { p: this.position(o), name: o.name } : null; }
   status(o) { return this.claimed.has(o.id) ? '補給已領取' : this.secured(o) ? '已清除 · 可領補給' : '敵軍駐守'; }
   update(input) {
     const G = this.G;

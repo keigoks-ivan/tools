@@ -467,7 +467,7 @@ G.patrols = patrols; G.footExtent = S.FOOT_EXTENT || 140; G.arrivalExtent = camp
 G.field = new FieldOps(G, S.OUTPOSTS || []);
 G.onFieldClaim = saveJourney;
 G.mission = () => active.find(a => a.operation?.choices && !a.operation.done)?.operation;
-const fieldMap = G.fieldMap = new FieldMap(G, S.FIELD_BOUNDS, () => { fieldMap.close(); input.reset(); resume(); }, { places: S.PLACES, camera: new MapCamera(renderer, scene, () => {
+const fieldMap = G.fieldMap = new FieldMap(G, S.FIELD_BOUNDS, () => { fieldMap.close(); input.reset(); resume(); }, { places: S.PLACES, info: () => ({ n: chapter, name: S.CHAPTERS[chapter - 1]?.name }), camera: new MapCamera(renderer, scene, () => {
   // 沒發現的敵人不能從空照圖裡露餡
   const off = []; if (world.skyDome?.visible) { world.skyDome.visible = false; off.push(world.skyDome); }
   for (const e of G.enemies) for (const o of [e.s?.root, e.s?.weapon, e.root, e.shield?.root, e.laser]) if (o?.visible) { o.visible = false; off.push(o); }

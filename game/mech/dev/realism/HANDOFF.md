@@ -212,7 +212,7 @@ JSON 參數的單引號在 Git Bash 可以直接用；PowerShell 可能會吃掉
 - 改 shader 保留 `#include` 標記，在它後面覆寫；`customProgramCacheKey` 要跟著變。曾經把 `#include <map_fragment>` 展開，害路面和磁磚編譯失敗。
 - 找懸空的東西：`python dev/realism/afloat.py zero`，列出沒接到地面或建築的零件，再用眼睛確認。前傳落地物件的影子在 `zero/contact.mjs`，任何畫質都有；新的碰撞盒不要影子就設 `noContact`。前傳本體三角形上限 32 萬（`kitano-integration.test.mjs`），已經貼著上限，加東西要先拿掉看不到的面。
 - 防彈盾在 `zero/shield.mjs`：敵兵（`ai.js` 的 `shield`）、地上、玩家手上是同一面盾，耐久和彈痕跟著走。命中判定回傳 `part: 'shield'`；爆炸不經過盾，直接傷到人。玩家按 4 舉起或收起，舉著只能用手槍。
-- 戰術地圖在 `zero/field-map.mjs`：開圖或停下拖動時用正交相機拍一次場景當底圖（約 0.05 秒），遊戲中不拍；縮到每公尺不到 3 像素時只畫線條，不要在那個比例拍，整區一起畫會吃光記憶體。沒發現的敵人在拍照時先藏起來。遊戲文字裡的東西南北前後不一，地圖故意不標北方。
+- 戰術地圖在 `zero/field-map.mjs`：開圖或停下拖動時用正交相機拍一次場景當底圖（約 0.05 秒），遊戲中不拍；牆和掩體是 `paint()` 畫的立體沙盤，動了才重畫，路線、圖示、掃描在 `draw()` 每格畫（約 0.5 毫秒），關掉地圖就停。測試腳本要按 M 開圖，直接呼叫 `open()` 不會暫停，滑鼠會被遊戲鎖走。縮到每公尺不到 3 像素時只畫沙盤，不要在那個比例拍，整區一起畫會吃光記憶體。沒發現的敵人在拍照時先藏起來。遊戲文字裡的東西南北前後不一，地圖故意不標北方。
 - 效能目標是 M1／M2、1080p、60 fps，不是你這台 Windows。draw call 和三角形不比正式站多超過約 25%。
 - 貼圖每張 ≤ 2048。每一塊新增素材 ≤ 8 MB，用 webp／glb。
 - 素材只用 CC0（Poly Haven、ambientCG），來源寫進同層 `CREDITS.md`。原始下載檔不在 repo，要用再抓：`python dl.py <資料夾> t:材質名:2k m:模型名:1k`。`mech-surface` 那兩張貼圖的重烘腳本需要 ambientCG 的 Leaking012A、Scratches005、Metal009。
