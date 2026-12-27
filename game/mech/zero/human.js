@@ -1488,65 +1488,6 @@ class Ragdoll {
   }
 }
 
-// ---------------------------------------------------------------- 第一人稱手臂（駕駛員）
-// 從同一個模型只取出前臂＋手＋上臂三角形，綁同一副骨架，放在視角場景（camera 空間：−Z 前方）
-export class Arms {
-  constructor(kit) {
-    this.kit = kit;
-    const m = (this.model = SkeletonUtils.clone(kit.gltf.scene));
-    this.root = new THREE.Group();
-    this.root.add(m);
-    const mats = kit.material('pilot');
-    this.B = boneMap(m);
-    let body = null;
-    m.traverse((x) => { if (x.isSkinnedMesh) { if (/visor/i.test(x.name)) x.visible = false; else body = x; } });
-    const keep = new Set();
-    body.skeleton.bones.forEach((b, i) => { if (/(Arm|ForeArm|Hand)/.test(b.name) && !/Shoulder/.test(b.name)) keep.add(i); });
-    const g = body.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, idx = g.index.array;
-    const dom = (v) => { let bi = 0, bw = -1; for (let k = 0; k < 4; k++) { const w = sw.getComponent(v, k); if (w > bw) { bw = w; bi = si.getComponent(v, k); } } return bi; };
-    const out = [];
-    for (let t = 0; t < idx.length; t += 3) {
-      const a = idx[t], b = idx[t + 1], c = idx[t + 2];
-      if (keep.has(dom(a)) && keep.has(dom(b)) && keep.has(dom(c))) out.push(a, b, c);
-    }
-    const ng = g.clone(); ng.setIndex(out);
-    body.geometry = ng; body.material = mats.body;
-    body.frustumCulled = false; body.castShadow = false;
-    this.mesh = body;
-    // 用 T 姿勢放好：眼睛＝原點
-    this.mixer = new THREE.AnimationMixer(m);
-    this.mixer.clipAction(kit.clips.Idle).play(); this.mixer.update(0.4);
-    this.root.updateMatrixWorld(true);
-    const eye = this.B.Head.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.09, -0.09));
-    m.position.sub(eye); m.position.z -= 0.2;   // 肩窩前移，護木落在手臂可達範圍
-    this.root.updateMatrixWorld(true);
-    this.rest = [];
-    m.traverse((x) => { if (x.isBone) this.rest.push([x, x.quaternion.clone()]); });
-    this.grip = { R: new THREE.Vector3(), L: new THREE.Vector3(), RD: new THREE.Vector3(), RS: new THREE.Vector3(), LD: new THREE.Vector3(), LS: new THREE.Vector3(), curlR: 1, curlL: 0.8 };
-    this.rPole = new THREE.Vector3(-0.8, -0.9, 0.35); this.lPole = new THREE.Vector3(0.6, -1, 0.3);
-  }
-  // 目標（camera 空間）：R/L＝手腕位置，RD/RS、LD/LS＝手指方向／食指→小指方向
-  update() {
-    const B = this.B;
-    for (const [b, q] of this.rest) b.quaternion.copy(q);
-    this.root.updateMatrixWorld(true);
-    const G = this.grip;
-    ik2(B.RightArm, B.RightForeArm, B.RightHand, G.R, _e.copy(G.R).add(this.rPole));
-    ik2(B.LeftArm, B.LeftForeArm, B.LeftHand, G.L, _e.copy(G.L).add(this.lPole));
-    this._hand('Right', G.RD, G.RS, G.curlR);
-    this._hand('Left', G.LD, G.LS, G.curlL);
-  }
-  _hand(side, D, S, curl) {
-    const c = this.kit.cal.hand[side];
-    basisOf(D, S, _m); basisOf(c.D, c.S, _m2); _m2.invert();
-    _q.setFromRotationMatrix(_m.multiply(_m2));
-    // 標定時模型轉了 180°、這裡沒轉：基底和手朝向都差同一個轉動，互相抵消
-    _q.multiply(c.Q);
-    setW(this.B[side + 'Hand'], _q);
-    curlFingers(this.B, this.kit.cal, side, curl);
-  }
-}
-
 // ---------------------------------------------------------------- 小工具
 export function wrap(a) { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; }
 export function lerpAngle(a, b, t) { return a + wrap(b - a) * t; }

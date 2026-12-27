@@ -79,7 +79,7 @@ const [A, SURF, MODELS, kit, , lightVolume] = await Promise.all([
   loadAssets(renderer, () => step(0.008)), loadSurfaces(renderer, () => step(0.008)), Models.load(() => step(0.008), Math.min(8, renderer.capabilities.getMaxAnisotropy())),
   HumanKit.load(new URL('./assets/soldier.glb', import.meta.url).href).then((k) => { step(0.1); return k; }), loadHeroMech(),
   q.has('nogi') ? null : LightVolume.load(new URL(campaign ? './assets/light-port.bin' : './assets/light-zero.bin', import.meta.url).href).catch((e) => { console.warn('[zero] 光照格點載入失敗，改用原本的環境光', e); return null; }),
-  import('./guns.js').then((m) => m.loadGuns()), import('./car-models.js').then((m) => m.loadCars()), import('./skyline.js').then((m) => m.loadFacades()), import('./props.js').then((m) => m.loadPlumes()),
+  import('./guns.js').then((m) => m.loadGuns()), import('./arms.js').then((m) => m.loadArms()), import('./car-models.js').then((m) => m.loadCars()), import('./skyline.js').then((m) => m.loadFacades()), import('./props.js').then((m) => m.loadPlumes()),
 ]);
 // 前傳在街上走，天空和遠處的城市用一半大小就夠；記憶體少的電腦才不會撐爆
 shrink(A.sky, 3072); for (const set of A.fac) for (const t of set) if (t?.isTexture) shrink(t, 512);
@@ -392,6 +392,7 @@ function saveFoot() {
 // 手榴彈的樣子：墨綠色小圓柱＋一顆閃爍的紅燈（越接近爆炸閃越快）
 const NADE = { body: new THREE.CylinderGeometry(0.045, 0.05, 0.12, 10), lamp: new THREE.SphereGeometry(0.018, 8, 6),
   metal: new THREE.MeshStandardMaterial({ color: 0x3b4430, roughness: 0.6, metalness: 0.5 }), red: new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 0.4, 0.25) }) };
+vm.nade = new THREE.Group(); vm.nade.add(new THREE.Mesh(NADE.body, NADE.metal)); vm.nade.scale.setScalar(.62); vm.nade.visible = false; vScene.add(vm.nade);   // 左手裡的那顆
 function updateGrenades(dt) {
   for (let i = G.grenades.length - 1; i >= 0; i--) {
     const g = G.grenades[i]; g.t += dt;
@@ -1510,7 +1511,7 @@ function frame(now = performance.now()) {
     shakeK *= Math.exp(-dt * 5);
     const sh = shakeK * 0.02;
     camera.position.set(player.pos.x, eyeY + Math.abs(bob), player.pos.z);
-    camera.rotation.set(pitch + (Math.random() - 0.5) * sh, yaw + Math.PI + (Math.random() - 0.5) * sh, bob * 0.3 + player.vaultLean * .038 + (Math.random() - 0.5) * sh * 0.5);
+    camera.rotation.set(pitch + (Math.random() - 0.5) * sh, yaw + Math.PI + (Math.random() - 0.5) * sh, bob * 0.3 + (vm.camRoll || 0) + player.vaultLean * .038 + (Math.random() - 0.5) * sh * 0.5);
     G.playerEye.set(player.pos.x, eyeY, player.pos.z);
     if (player.dead) { camera.position.y = player.pos.y + 0.35; camera.rotation.z = 0.7; }
   } else updateFinale(dt,c);

@@ -83,7 +83,7 @@ JSON 參數的單引號在 Git Bash 可以直接用；PowerShell 可能會吃掉
 - **前傳室內**：貨架、倒地販賣機、工廠機台已換成烘焙模型（`zero/dev/props-src/`）。還是方塊的有：櫃台、病床、店內玻璃隔間。
 - **破壞**：前傳的道具都打得壞。掃描模型在 `zero/destruct.js` 的 `BRK` 登記耐久與破法；用 `Builder` 蓋的家具、燈管由 `kit.js` 的 `furniture()` 自動認出來（碰撞盒大小像家具、不是結構材質）。牆會破洞，但柱子、樓梯、平台、貨櫃、整片門板刻意打不壞，不然關卡路線會斷。
 - **敵人判斷**：`zero/ai.js`＋`tactics.js`。掩體爛了或被繞側就換位、重傷後退、最多兩人搜索其他人壓制、會射玩家旁邊的油桶。血量、傷害、準度沒動。
-- **手與動作**：長槍、手槍、衝鋒槍已換成 Blender 模型（`zero/dev/guns-src/`，`blender -b --factory-startup -P rifle.py -- <輸出資料夾>`）。手和手套還很粗；換彈、後座、走路晃動的動作還沒做。
+- **手與動作**：長槍、手槍、衝鋒槍已換成 Blender 模型（`zero/dev/guns-src/`，`blender -b --factory-startup -P rifle.py -- <輸出資料夾>`）。手套與袖子在 `zero/dev/arms-src/`：`arms.py` 建模、烘焙、直接寫出 `pilot_arms.glb`；`grips.py` 定義怎麼握，`grasp.py` 讓手指自動貼合槍身；`export.py` 寫成 `zero/grips.mjs`。槍模改了要重跑握法。執行時 `zero/arms.js` 解手肘與前臂扭轉，`zero/viewmodel.js` 的 `RELOAD` 是換彈時間軸（音效時間點不動），`_inertia()` 是槍的重量。看動作：`python hands.py 輸出資料夾 [動作...]`。
 - **機甲動作**：`anim.js` 還沒動。要有重量感：重心轉移、腳踩實、起步與煞車的慣性、落地下沉、裝甲的細微晃動。
 - **城市**：爆炸；近處建築的水泥牆還偏平。遠景大樓、天空、山、煙柱、車、樹已重做（見下面「遠景怎麼做」）。
 - **機甲關卡的路線**：持有人說「一直在同一個場景裡面繞來繞去」，決定每關做一條三、四公里長的全新長條地圖，全程不斷景、一路往前推。十關都已改完：

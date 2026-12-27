@@ -23,6 +23,7 @@ TINT = {'shell': (1, 0, 0), 'trim': (0, 1, 0), 'suit': (0, 0, 1)}
 CLOTH = {
     'leather': ((.060, .051, .040), (.030, .025, .020), .56, 'leather'),   # 掌面與指腹的羊皮
     'hide':    ((.024, .023, .023), (.012, .011, .011), .52, 'leather'),   # 防眩罩與扶手的黑皮
+    'glove':   ((.088, .068, .047), (.040, .031, .023), .60, 'fine'),      # 步兵手套：細紋山羊皮
     'nomex':   ((.110, .122, .118), (.058, .066, .064), .86, 'knit'),      # 手背耐火針織
     'suit':    ((.125, .140, .150), (.070, .080, .088), .84, 'weave'),     # 飛行衣斜紋布
     'thread':  ((.30, .28, .24), (.18, .16, .14), .80, 'thread'),
@@ -58,9 +59,10 @@ def surface(m, name):
     ao = N('AmbientOcclusion', samples=16); ao.inputs['Distance'].default_value = .012; deep = ramp(ao.outputs['AO'], .82, .30)
     big, mid = noi(24, 4), noi(110, 4, .5)
     pt = N('NewGeometry').outputs['Pointiness']; ridge = ramp(pt, .505, .56); crease = ramp(pt, .495, .44)
-    if kind == 'leather':
-        v = N('TexVoronoi', feature='DISTANCE_TO_EDGE'); L(co, v.inputs['Vector']); v.inputs['Scale'].default_value = 620
-        v2 = N('TexVoronoi', feature='DISTANCE_TO_EDGE'); L(co, v2.inputs['Vector']); v2.inputs['Scale'].default_value = 235
+    if kind in ('leather', 'fine'):
+        fine = 2.4 if kind == 'fine' else 1
+        v = N('TexVoronoi', feature='DISTANCE_TO_EDGE'); L(co, v.inputs['Vector']); v.inputs['Scale'].default_value = 620 * fine
+        v2 = N('TexVoronoi', feature='DISTANCE_TO_EDGE'); L(co, v2.inputs['Vector']); v2.inputs['Scale'].default_value = 235 * fine
         cells = M('ADD', M('MULTIPLY', ramp(v.outputs['Distance'], 0, .16), .7), M('MULTIPLY', ramp(v2.outputs['Distance'], 0, .10), .5))
         h, amp = M('ADD', cells, M('MULTIPLY', mid, .35)), .00022
         rr = M('SUBTRACT', rough, M('MULTIPLY', ridge, .20)); rr = M('SUBTRACT', rr, M('MULTIPLY', ramp(big, .52, .72), .05))

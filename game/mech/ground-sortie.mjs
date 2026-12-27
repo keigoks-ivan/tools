@@ -5,6 +5,8 @@ import { HumanKit } from './zero/human.js';
 import { Pilot } from './zero/player.js';
 import { Trooper, hearNoise, rayCapsule } from './zero/ai.js';
 import { ViewModel } from './zero/viewmodel.js';
+import { loadGuns } from './zero/guns.js';
+import { loadArms } from './zero/arms.js';
 import { FXL } from './zero/fxl.js';
 import { GroundRoute, distance } from './ground-routes.mjs';
 import { buildFootSite } from './ground-scenery.mjs';
@@ -26,7 +28,7 @@ function footAudio(sound,player){
 }
 
 export async function loadGroundKit(){
-  const kit=await HumanKit.load(new URL('./zero/assets/soldier.glb',import.meta.url).href);
+  const [kit]=await Promise.all([HumanKit.load(new URL('./zero/assets/soldier.glb',import.meta.url).href),loadGuns(['smg','rifle','pistol']),loadArms()]);
   return {deploy:game=>new Sortie(game,kit)};
 }
 

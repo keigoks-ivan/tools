@@ -92,3 +92,5 @@ python3 dev/retarget_motion.py --locomotion 100STYLE/Neutral assets/soldier.glb 
 - 遠方煙柱：同一張雜訊圖做的 shader（props.js）。
 
 2026-12-26 擬真材質：Poly Haven CC0（https://polyhaven.com）`painted_plaster_wall`、`concrete_wall_006`、`concrete_pavement`；`env/` 的柏油、草地、碎石、岩石與磨損貼圖改用較高解析度重新編碼。
+
+2026-12-27 第一人稱手臂 `models/pilot_arms.glb`：自製（`zero/dev/arms-src/`，Blender 建模、烘焙），沒有外來素材。
