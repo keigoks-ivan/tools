@@ -118,7 +118,7 @@ const world = new World(renderer, scene, A, { terrainSegments: 72, city: !campai
     const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, P.getX(i), P.getZ(i));
     if (old.attributes.uv) { const ou = old.attributes.uv, op = old.attributes.position; const sx = (ou.getX(1) - ou.getX(0)) / ((op.getX(1) - op.getX(0)) || 1); for (let i = 0; i < uv.count; i++) uv.setXY(i, P.getX(i) * sx, P.getZ(i) * sx); }
     for (const k of Object.keys(old.attributes)) if (!g.attributes[k]) { const a = old.attributes[k]; g.setAttribute(k, new THREE.BufferAttribute(new a.array.constructor(P.count * a.itemSize).fill(1), a.itemSize)); }
-    world.terrainMesh.geometry = g; old.dispose();
+    world.terrainMesh.geometry = g; world.terrainTiles.userData.adopt(); old.dispose();   // 畫的是分塊，分塊也要一起換
   }
   // 影子：人的尺度，範圍縮小
   const sc = world.sun.shadow.camera;

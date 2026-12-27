@@ -612,14 +612,15 @@ export function buildMap(scene, mats, solid, PL, A, world) {
       for (let i = 0; i < p.count; i++) p.setY(i,source(p.getX(i),p.getZ(i)));
       p.needsUpdate = true; mesh.geometry.computeVertexNormals(); mesh.geometry.computeBoundingSphere();
     }
+    world.terrainTiles?.userData.refresh();
     const floor = solid.floorAt.bind(solid);
     solid.floorAt = (x, z, ...args) => { const y = floor(x, z, ...args); return x > SHORE && y === 0 ? -10 : y; };
     const material = world.terrainMesh.material, compile = material.onBeforeCompile;
     material.onBeforeCompile = sh => {
       compile(sh);
-      sh.fragmentShader = sh.fragmentShader.replace('vec2 cityP=', `if(vTW.x > ${SHORE.toFixed(1)}) discard;\n        vec2 cityP=`);
+      sh.fragmentShader = sh.fragmentShader.replace('vec2 cityP=', `if(vTW.x > ${SHORE.toFixed(1)} || (vTW.x > -249. && vTW.z > -589. && vTW.z < 319.)) discard;   // 港區鋪面（portGround）底下不畫，遠看才不會互相閃爍\n        vec2 cityP=`);
     };
-    material.customProgramCacheKey = () => 'lastline-coast-v2'; material.needsUpdate = true;
+    material.customProgramCacheKey = () => 'lastline-coast-v3'; material.needsUpdate = true;
     scene.fog.color.setRGB(.39, .47, .52); scene.fog.density = .0003;
     world.sun.color.setRGB(1, .85, .67); world.sun.intensity = 2.25;
     world.skyDome.material.uniforms.gain.value *= .39;

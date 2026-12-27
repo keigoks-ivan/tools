@@ -56,6 +56,8 @@ export function buildNightTrain(scene,M,solid,mats){
       const edge=x+side*1.18;
       solid.add({x0:edge-.047,x1:edge+.047,y0:y,y1:1,z0:a,z1:b,mat:'metal'});
     }
+    // 樓梯口靠下層那一頭的矮牆：從站廳走過去不會直接掉下去，樓梯從底下通過
+    solid.add({x0:x-1.227,x1:x+1.227,y0:-.32,y1:1,z0:a-.094,z1:a,mat:'metal'});
   }
   function position(state){
     supply(state);
@@ -237,7 +239,7 @@ function stationModel(group,cab,mats,solid,panels){
     for(let i=0;i<30;i++) {
       const z=a+(d-a)*i/30,h=y-y*(i+1)/30;
       b.deco('concrete',x-1.15,x+1.15,h-.19,h,z,z+(d-a)/30,base);
-      paint(x,h+.005,z+.022,2.24,.01,.044,i%5?ivory:gold);
+      paint(x,h+.005,z+.022,2.24,.01,.044,i%5?ivory:gold,'ny nx px pz');
       for(const side of [-1,1]){
         const u=x+side*1.18;
         paint(u,h/2+.46,z+.16,.12,.96-h,.342,blue);
@@ -245,6 +247,7 @@ function stationModel(group,cab,mats,solid,panels){
       }
     }
     for(const side of [-1,1])paint(x+side*1.18,.98,(a+d)/2,.13,.07,d-a,ivory);
+    paint(x,.315,a-.047,2.48,1.27,.094,blue);paint(x,.98,a-.047,2.49,.07,.13,ivory);
   }
   // 站廳、剪票口及兩座月台之間為實牆，中途沒有橫越軌道的捷徑。
   wall(-115,-59,-65,-64.6);wall(-55,-53,-65,-64.6);

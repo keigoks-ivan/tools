@@ -391,7 +391,7 @@ class Terrain {
 }
 
 // 地形切成 cut×cut 塊：頂點共用，每塊只有自己的索引與外接球
-function terrainTiles(mesh, seg, cut = 3) {
+export function terrainTiles(mesh, seg, cut = 3) {
   const g = new THREE.Group(), n = seg + 1; g.name = 'terrain-tiles';
   for (let b = 0; b < cut; b++) for (let a = 0; a < cut; a++) {
     const i0 = Math.round(a * seg / cut), i1 = Math.round((a + 1) * seg / cut), j0 = Math.round(b * seg / cut), j1 = Math.round((b + 1) * seg / cut);
@@ -410,6 +410,21 @@ function terrainTiles(mesh, seg, cut = 3) {
     }
   };
   g.userData.refresh();
+  // 地形換了幾何（前傳挖開樓梯口、續作裁海岸）：畫面上的分塊改用新的頂點，三角形按中心點分到各塊
+  g.userData.adopt = () => {
+    const src = mesh.geometry, at = src.attributes.position, ix = src.index.array, step = (at.getX(n * n - 1) - at.getX(0)) / seg, x0 = at.getX(0), z0 = at.getZ(0);
+    const cell = (v) => Math.min(seg - 1, Math.max(0, Math.floor(v / step))), lists = g.children.map(() => []);
+    for (let q = 0; q < ix.length; q += 3) {
+      const a = ix[q], b = ix[q + 1], c = ix[q + 2];
+      const i = cell((at.getX(a) + at.getX(b) + at.getX(c)) / 3 - x0), j = cell((at.getZ(a) + at.getZ(b) + at.getZ(c)) / 3 - z0);
+      lists[g.children.findIndex(({ userData: { corner: [i0, i1, j0, j1] } }) => i >= i0 && i < i1 && j >= j0 && j < j1)].push(a, b, c);
+    }
+    g.children.forEach((m, k) => {
+      const t = new THREE.BufferGeometry(); for (const [name, q] of Object.entries(src.attributes)) t.setAttribute(name, q);
+      t.setIndex(new THREE.BufferAttribute(new Uint32Array(lists[k]), 1)); m.geometry.dispose(); m.geometry = t;
+    });
+    g.userData.refresh();
+  };
   return g;
 }
 

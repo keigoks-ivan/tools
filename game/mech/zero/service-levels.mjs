@@ -30,6 +30,8 @@ export function railCeiling(solid) {
   split(x0,x1,z0,z1,(x0,x1,z0,z1)=>panels.push(solid.add({x0,x1,z0,z1,y0:-.32,y1:0,mat:'concrete'})));
   return panels;
 }
+// 地面標線：遇到樓梯口就斷開，不懸在開口上方
+export function streetLine(x0,x1,z0,z1,draw) { split(x0,x1,z0,z1,draw); }
 export function streetFloor(b,mat,x0,x1,z0,z1) {
   split(x0,x1,z0,z1,(l,r,a,d)=>b.deco(mat,l,r,0,mat==='floor'?.02:.03,a,d,{skip:'ny nx px nz pz'}));
 }
@@ -345,6 +347,11 @@ export function buildServiceLevels(scene,M,b,P,solid,mats) {
     for(const z of [z0,z1])shell.block('concrete',x0,x1,y,0,z-.2,z+.2,base);
     for(const [x,a,d] of l.stairs) {
       P.stairs(x-1.15,x+1.15,a,d,y,0,'z',-1,'concrete');
+      // 每階前緣的防滑條，往下走時看得出一階一階；階數與 P.stairs 相同
+      for(let i=0,n=Math.round(-y/.19);i<n;i++) {
+        const h=y-y*(i+1)/n,z=d-(d-a)*i/n;
+        shell.deco('painted',x-1.12,x+1.12,h,h+.008,z-.05,z+.004,{ground:y,tint:i%5?[.92,.9,.8]:[1.3,.78,.12],skip:'ny nx px nz pz'});
+      }
       for(const s of [-1,1]) {
         const edge=x+s*1.17;
         serviceRail(b,'z',edge,a,d,0);

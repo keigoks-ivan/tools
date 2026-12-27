@@ -4,7 +4,7 @@
 //         → E 貨櫃場 → F 基地走廊 → G 第七機庫（鋼彈）
 //   座標：公尺；x 東、z 北；地面 y＝0
 import * as THREE from 'three';
-import { streetFloor, serviceRail } from './service-levels.mjs';
+import { streetFloor, streetLine, serviceRail } from './service-levels.mjs';
 import { buildZeroJourney } from './zero-journey.mjs';
 import { Builder, eraseRange, grimeShader } from './kit.js';
 import * as PR from './props.js';
@@ -660,11 +660,11 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
     ac(x, y, z, ry = 0) { if (PL) { PL.add('exterior_aircon_unit', x, y - 0.45, z, ry, { scale: 0.6 }); return; } b.obox('metal', x, y, z, 0.45, 0.35, 0.3, ry, { solid: false }); b.obox('void', x, y, z, 0.3, 0.25, 0.31, ry, { solid: false }); },
     // 樓梯（視覺階梯＋斜坡碰撞）；axis＝往哪個方向爬，dir＝±1
     stairs(x0, x1, z0, z1, y0, y1, axis, dir, mat = 'metal') {
-      const n = Math.max(3, Math.round((y1 - y0) / 0.19));
+      const n = Math.max(3, Math.round((y1 - y0) / 0.19)); const deep = mat === 'metal' ? 0.06 : (y1 - y0) / n;   // 水泥、磁磚的階梯連立面一起做，不會看穿到後面
       for (let i = 0; i < n; i++) {
         const t0 = i / n, t1 = (i + 1) / n, yy = y0 + (y1 - y0) * t1;
-        if (axis === 'z') { const za = dir > 0 ? z0 + (z1 - z0) * t0 : z1 - (z1 - z0) * t1, zb = dir > 0 ? z0 + (z1 - z0) * t1 : z1 - (z1 - z0) * t0; b.deco(mat, x0, x1, yy - 0.06, yy, za, zb); }
-        else { const xa = dir > 0 ? x0 + (x1 - x0) * t0 : x1 - (x1 - x0) * t1, xb = dir > 0 ? x0 + (x1 - x0) * t1 : x1 - (x1 - x0) * t0; b.deco(mat, xa, xb, yy - 0.06, yy, z0, z1); }
+        if (axis === 'z') { const za = dir > 0 ? z0 + (z1 - z0) * t0 : z1 - (z1 - z0) * t1, zb = dir > 0 ? z0 + (z1 - z0) * t1 : z1 - (z1 - z0) * t0; b.deco(mat, x0, x1, yy - deep, yy, za, zb); }
+        else { const xa = dir > 0 ? x0 + (x1 - x0) * t0 : x1 - (x1 - x0) * t1, xb = dir > 0 ? x0 + (x1 - x0) * t1 : x1 - (x1 - x0) * t0; b.deco(mat, xa, xb, yy - deep, yy, z0, z1); }
       }
       // 側邊樑
       if (axis === 'z') { rampBeam(x0, z0, z1, y0, y1, dir); rampBeam(x1, z0, z1, y0, y1, dir); }
@@ -694,7 +694,7 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
       for (let a = a0; a < a1; a += 3) { if (axis === 'x') b.deco('metal', a - 0.03, a + 0.03, h, h + 0.9, fixed - 0.03, fixed + 0.03); else b.deco('metal', fixed - 0.03, fixed + 0.03, h, h + 0.9, a - 0.03, a + 0.03); }
       for (const dy of [0.3, 0.6, 0.85]) { if (axis === 'x') b.deco('metal', a0, a1, h + dy, h + dy + 0.02, fixed - 0.01, fixed + 0.01); else b.deco('metal', fixed - 0.01, fixed + 0.01, h + dy, h + dy + 0.02, a0, a1); }
     },
-    stripe(x0, x1, z0, z1) { b.deco('hazard', x0, x1, 0.02, 0.035, z0, z1, { solid: false, skip: 'ny' }); },
+    stripe(x0, x1, z0, z1) { streetLine(x0, x1, z0, z1, (l, r, a, d) => b.deco('hazard', l, r, 0.02, 0.035, a, d, { solid: false, skip: 'ny nx px nz pz' })); },
     // 貨架：鐵架（底座、層板、兩端立柱、中間背板）＋層板上的貨（原本是實心鐵塊，貨被包在裡面看不到）；碰撞仍是整塊
     shelf(x0, x1, z0, z1, h, goods, ys) {
       const ax = x1 - x0 > z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;

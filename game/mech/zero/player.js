@@ -62,6 +62,7 @@ export class Pilot {
     this.moveK = 0;    // 移動速度 0..1（給晃動、準心擴散）
     this.stam = 0;     // 喘（衝刺累積）
     this.frozen = false; this.vault = null; this.vaultLean = 0;
+    this.stepLag = this.lastRise = 0;   // 踩上一階、走進樓梯口時身體一格就到位，視線慢半拍跟上
   }
   // Each game can tune recovery without changing the series movement or defaults.
   setRecovery(profile = {}) {
@@ -71,7 +72,7 @@ export class Pilot {
   reset(p, yaw) {
     this.frozen = false; this.vault = null; this.vaultLean = 0;
     this.sprint = false; this.sprintK = this.moveK = this.airT = this.stam = 0; this.grounded = true;
-    this.stepPh = 0; this.stepSide = 0;
+    this.stepPh = 0; this.stepSide = 0; this.stepLag = this.lastRise = 0;
     this.pos.copy(p); this.vel.set(0, 0, 0); this.yaw = yaw; this.pitch = 0;
     this.hp = P.hp; this.shield = P.shield; this.dead = false; this.hurtT = 99; this.crouchK = 0; this.eyeH = P.stand;
     this.pos.y = this.solid.floorAt(p.x, p.z, p.y + 1);
@@ -110,7 +111,7 @@ export class Pilot {
     let want = c.crouch ? 1 : 0;
     if (!want && this.crouchK > 0.05 && S.ceilAt(p.x, p.z, p.y + 0.5, P.r * 0.8) < p.y + P.stand + 0.1) want = 1;
     this.crouchK += clamp(want - this.crouchK, -dt * 6, dt * 6);
-    this.eyeH = THREE.MathUtils.lerp(P.stand, P.crouch, this.crouchK);
+    const tall = THREE.MathUtils.lerp(P.stand, P.crouch, this.crouchK), y0 = p.y;   // 碰撞用的身高，不受視線緩衝影響
     // 目標速度
     const fwd = new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
     const right = new THREE.Vector3(-fwd.z, 0, fwd.x);   // 右手在 −X（面向 +Z）
@@ -136,7 +137,7 @@ export class Pilot {
     for (let i = 0; i < n; i++) {
       p.x += this.vel.x * dt / n; p.z += this.vel.z * dt / n;
       const bx = p.x, bz = p.z;
-      S.pushOut(p, P.r, p.y, p.y + this.eyeH + P.head, P.step);
+      S.pushOut(p, P.r, p.y, p.y + tall + P.head, P.step);
       // 撞牆：把速度裡朝牆的分量拿掉（沿牆滑）
       const px = p.x - bx, pz = p.z - bz, pl = Math.hypot(px, pz);
       if (pl > 1e-5) { const nx = px / pl, nz = pz / pl, vn = this.vel.x * nx + this.vel.z * nz; if (vn < 0) { this.vel.x -= vn * nx; this.vel.z -= vn * nz; } }
@@ -145,12 +146,19 @@ export class Pilot {
     // 地面／樓梯／頂到天花板
     const floor = S.floorAt(p.x, p.z, p.y + P.step, P.r * 0.6);
     const ceil = S.ceilAt(p.x, p.z, p.y + 0.4, P.r * 0.6);
-    if (p.y + this.eyeH + P.head > ceil && this.vel.y > 0) { this.vel.y = 0; p.y = ceil - this.eyeH - P.head; }
+    if (p.y + tall + P.head > ceil && this.vel.y > 0) { this.vel.y = 0; p.y = ceil - tall - P.head; }
     const was = this.grounded;
     if (p.y <= floor + 0.001 || (was && this.vel.y <= 0 && p.y - floor < 0.3)) {
       if (!was && this.airT > 0.25 && this.onLand) this.onLand(clamp(-this.vel.y / 12, 0, 1.5));
       p.y = floor; if (this.vel.y < 0) this.vel.y = 0; this.grounded = true; this.airT = 0;
     } else { this.grounded = false; this.airT += dt; }
+    // 樓梯兩端與路緣會在一格內升降十幾公分；只緩衝突然多出來的那一段，走在斜面上不延遲
+    this.stepLag *= Math.exp(-dt * 14);
+    if (was && this.grounded) {
+      const jolt = p.y - y0 - this.lastRise, ease = clamp(jolt, -1.5 * dt, 1.5 * dt);   // 上下的速度逐格靠近，差額交給緩衝
+      this.lastRise += ease; this.stepLag = clamp(this.stepLag - jolt + ease, -0.3, 0.3);
+    } else this.lastRise = 0;
+    this.eyeH = tall + this.stepLag;
     // 摩擦（沒按方向鍵時）
     if (this.grounded && wl < 0.1) { const f = Math.exp(-P.fric * dt); this.vel.x *= f; this.vel.z *= f; }
     const sp = Math.hypot(this.vel.x, this.vel.z);
