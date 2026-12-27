@@ -457,7 +457,7 @@ export function makeEnemyRifle(kind = 'carbine') {
     const M = mats('hound');
     const P = { shell: [], dark: [], accent: [], metal: [], red: [], glow: [], glass: [] };
     const long = kind === 'sniper', heavy = kind === 'heavy';
-    const L = long ? 1.3 : heavy ? 1.1 : 0.92;
+    const L = kind === 'compact' ? 0.74 : long ? 1.3 : heavy ? 1.1 : 0.92;
     P.dark.push(rbox(0.045, 0.12, 0.2, 0.01, 0, -0.01, 0.1));                                    // 槍托
     P.shell.push(rbox(heavy ? 0.08 : 0.06, heavy ? 0.11 : 0.09, 0.36, 0.008, 0, 0.01, 0.35));   // 機匣
     P.dark.push(box(0.064, 0.012, 0.3, 0, 0.0, 0.35));

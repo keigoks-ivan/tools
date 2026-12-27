@@ -125,7 +125,7 @@ export const ENCOUNTERS = [
       { type: 'trooper', x: -18, z: -45, yaw: -Math.PI / 2, patrol: [[-18, -45], [-24, -36], [-12, -40]] },
       { type: 'officer', x: 5, z: -40, yaw: -Math.PI / 2 },
       { type: 'trooper', x: 8, z: -46, yaw: -Math.PI / 2, post: true },
-      { type: 'trooper', x: 12, z: -38, yaw: -Math.PI / 2 },
+      { type: 'shield', x: 12, z: -38, yaw: -Math.PI / 2 },
       { type: 'sniper', x: 33.5, z: -42.5, y: 2.62, yaw: -Math.PI / 2, post: true },
       { type: 'drone', x: -5, z: -41, y: 7 },
     ],
@@ -164,7 +164,7 @@ export const ENCOUNTERS = [
       { type: 'trooper', x: 20, z: -33.9, y: 5.2, yaw: Math.PI, post: true },
       { type: 'trooper', x: 31, z: -33.9, y: 5.2, yaw: Math.PI, post: true },
       { type: 'officer', x: 22, z: -41, yaw: -Math.PI / 2 },
-      { type: 'trooper', x: 16, z: -37.1, yaw: -Math.PI / 2 },
+      { type: 'shield', x: 16, z: -37.1, yaw: -Math.PI / 2 },
       { type: 'trooper', x: 27, z: -44, yaw: -Math.PI / 2, patrol: [[27, -44], [20, -45], [30, -40]] },
       { type: 'drone', x: 18, z: -40, y: 7 },
       {type:'trooper',x:81,z:-46.2,yaw:-Math.PI/2,patrol:[[81,-46.2],[71,-46.2],[71,-42.3],[81,-42.3]]},
@@ -186,7 +186,7 @@ export const ENCOUNTERS = [
       { type: 'officer', x: -33, z: -41, yaw: Math.PI / 2, alert: true },
       { type: 'trooper', x: -9, z: -51, yaw: 0, alert: true },
       { type: 'drone', x: -28, z: -41, y: 8, alert: true },
-      { type: 'trooper', x: -35, z: -45.5, yaw: Math.PI / 2 },
+      { type: 'shield', x: -35, z: -45.5, yaw: Math.PI / 2 },
     ],
     op('接駁庫已解封・返回北區', G=>{
       const s=G.journeyState, pass=s.rewire||s.cashier||s.transit;
@@ -217,7 +217,7 @@ export const ENCOUNTERS = [
       { type: 'trooper', x: -23, z: 5.3, y: 3.6, yaw: Math.PI, post: true },
       { type: 'trooper', x: -31.9, z: 3, yaw: Math.PI / 2, patrol: [[-31.9, 3], [-26, -3], [-35, -2]] },
       { type: 'officer', x: -40, z: -1, yaw: Math.PI / 2 },
-      { type: 'trooper', x: -46, z: 3, yaw: Math.PI / 2 },
+      { type: 'shield', x: -46, z: 3, yaw: Math.PI / 2 },
       { type: 'drone', x: -28, z: -2, y: 7 },
     ],
     op('北野聯絡完成・趕往市立醫院', G=>{
@@ -270,7 +270,7 @@ export const ENCOUNTERS = [
     ]), {done:[[OP,'隼一直在北棟。病房的緊急門開了，快下樓。']]}),
   phase('I1', 3, '從二樓返回北棟病房', [-43,23.5], [
       { type: 'trooper', x: -44, z: 27, yaw: Math.PI },
-      { type: 'trooper', x: -52, z: 30, yaw: Math.PI },
+      { type: 'shield', x: -52, z: 30, yaw: Math.PI },
       { type: 'officer', x: -40, z: 24, yaw: Math.PI },
       { type: 'trooper', x: -57.5, z: 24, yaw: Math.PI / 2 },
       {perimeter:true,type:'trooper',x:-8,z:22,yaw:Math.PI},
@@ -290,7 +290,7 @@ export const ENCOUNTERS = [
   }),
   phase('I2', 3, '擺脫追兵，撤往醫院後院', [-33,28], [
       { type: 'trooper', x: -48, z: 12, yaw: 0, alert: true },
-      { type: 'trooper', x: -51, z: 9, yaw: 0, alert: true },
+      { type: 'shield', x: -51, z: 9, yaw: 0, alert: true },
       { type: 'heavy', x: -46, z: 15, yaw: 0, alert: true },
       { type: 'officer', x: -54, z: 11, yaw: 0, alert: true },
       { type: 'trooper', x: -57, z: 8, yaw: 0, alert: true },
@@ -307,7 +307,7 @@ export const ENCOUNTERS = [
   // 04  上橋前救護車已在路上。橋面斷裂會封住一條車道，保留另一側和下橋通路。
   phase('J1', 4, '登上高架，追上救護車隊', [-30.75,41,6], [
       { type: 'trooper', x: -15.3, z: 47.8, y: 6, yaw: -Math.PI / 2 },
-      { type: 'trooper', x: -9, z: 42.2, y: 6, yaw: -Math.PI / 2 },
+      { type: 'shield', x: -9, z: 42.2, y: 6, yaw: -Math.PI / 2 },
       { type: 'trooper', x: -3, z: 48.7, y: 6, yaw: -Math.PI / 2, patrol: [[-3, 48.7], [-10, 45], [2, 44]] },
       { type: 'heavy', x: -6, z: 44.6, y: 6, yaw: -Math.PI / 2 },
       { type: 'officer', x: 1, z: 45.5, y: 6, yaw: -Math.PI / 2 },
@@ -337,7 +337,7 @@ export const ENCOUNTERS = [
   phase('J2', 4, '從匝道下到倉庫', [2,25], [
       { type: 'trooper', x: 4.5, z: 20.5, yaw: 0, alert: true },
       { type: 'officer', x: -1.4, z: 16.6, yaw: 0, alert: true },
-      { type: 'trooper', x: 10, z: 16.5, yaw: -Math.PI / 2, alert: true },
+      { type: 'shield', x: 10, z: 16.5, yaw: -Math.PI / 2, alert: true },
       { type: 'heavy', x: 12, z: 17.5, yaw: -Math.PI / 2, alert: true },
     ],
     op('離開高架道路',[
@@ -379,7 +379,7 @@ export const ENCOUNTERS = [
   // 05  保險絲與電箱沿用實體道具。開機作業由載人升降台及懸空天橋接替。
   phase('F', 5, '潛入機庫地面設施', [32,39], [
       { type: 'trooper', x: 23, z: 33, yaw: Math.PI },
-      { type: 'trooper', x: 40, z: 33.5, yaw: Math.PI },
+      { type: 'shield', x: 40, z: 33.5, yaw: Math.PI },
       { type: 'officer', x: 39, z: 44, yaw: -Math.PI / 2 * -1 },
       { type: 'heavy', x: 32, z: 49, yaw: Math.PI },
       { type: 'trooper', x: 24, z: 48, yaw: Math.PI / 2 },
@@ -403,7 +403,7 @@ export const ENCOUNTERS = [
     }),
   phase('G1', 5, '切斷兩座拖吊發電機', [32,56], [
       { type: 'trooper', x: 26, z: 70, yaw: Math.PI },
-      { type: 'trooper', x: 40, z: 72, yaw: Math.PI },
+      { type: 'shield', x: 40, z: 72, yaw: Math.PI },
       { type: 'trooper', x: 54, z: 76, yaw: Math.PI },
       { type: 'officer', x: 40, z: 84, yaw: Math.PI },
       { type: 'trooper', x: 22, z: 86, yaw: Math.PI },
@@ -453,7 +453,7 @@ export const ENCOUNTERS = [
     }),
   phase('G4', 5, '搭乘維修升降台', [16.5,85,7], [
       { type: 'trooper', x: 73, z: 66, yaw: -Math.PI / 2, alert: true },
-      { type: 'trooper', x: 73, z: 71, yaw: -Math.PI / 2, alert: true },
+      { type: 'shield', x: 73, z: 71, yaw: -Math.PI / 2, alert: true },
       { type: 'drone', x: 72, z: 68, y: 9, alert: true },
     ],
     op('抵達胸甲高度',G=>[
@@ -468,7 +468,7 @@ export const ENCOUNTERS = [
       { type: 'heavy', x: 82, z: 72, yaw: -Math.PI / 2, alert: true },
       { type: 'officer', x: 86, z: 68, yaw: -Math.PI / 2, alert: true },
       { type: 'trooper', x: 78, z: 60, yaw: -Math.PI / 2, alert: true },
-      { type: 'trooper', x: 78, z: 76, yaw: -Math.PI / 2, alert: true },
+      { type: 'shield', x: 78, z: 76, yaw: -Math.PI / 2, alert: true },
       { type: 'trooper', x: 90, z: 70, yaw: -Math.PI / 2, alert: true },
     ],
     op('艙門已解鎖', () => [go('沿著燈帶穿過維修橋',[40,96,12.4],[[18.6,85,12.4],[40,85,12.4],[40,94,12.4]],{r:1.6,fallback:HATCH_ROUTE})]),{

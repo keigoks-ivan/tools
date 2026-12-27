@@ -66,10 +66,10 @@ export const ENCOUNTERS = [
     operation:passage(-35.5,-104,'穿過冷庫出貨門',3.3), trigger:p=>p.x>-95 && p.x<-34 && p.z>-129 && p.z<-79,
     stealth: { reinforce: [soldier(-48, -98), soldier(-68, -88)], lines: [[EN, '發現入侵者！關閉冷藏站的出貨門！', true]] },
     lines: [[OP, '藍燈輸送帶最快。左邊綠燈下有一批血漿，蹲低穿過兩道感應架就能改送醫療隊。']], done: [[OP, '沿東門出去，再往南繞到干擾器後面。']] }),
-  encounter('D', 2, '衝過檢查哨，轉入港邊貨櫃巷', [-31, -100], [soldier(-22, -96), soldier(-26, -86, 'heavy'), soldier(-12, -98), drone(-24, -89), soldier(-19, -91)], {
+  encounter('D', 2, '衝過檢查哨，轉入港邊貨櫃巷', [-31, -100], [soldier(-22, -96), soldier(-26, -86, 'heavy'), soldier(-12, -98), drone(-24, -89), soldier(-19, -91, 'shield')], {
     response:{delay:7,enemies:[soldier(-22,-96), soldier(-12,-98)]},
     operation:passage(-31,-78,'通過貨櫃巷口',5), trigger:p=>p.x>-43 && p.x<0 && p.z>-117 && p.z<-66, lines: [[EN, '冷藏區突破！重裝隊守住出口！', true]], done: [[OP, '回到貨櫃南側。三台干擾器沿岸排開了。']] }),
-  encounter('D1', 2, '摧毀封鎖鏈路', [-34, -65], [soldier(-56, -65), soldier(-17, -62), drone(-45, -60), soldier(-39, -66)], {
+  encounter('D1', 2, '摧毀封鎖鏈路', [-34, -65], [soldier(-56, -65), soldier(-17, -62), drone(-45, -60), soldier(-39, -66, 'shield')], {
     response:{delay:7,enemies:[soldier(-56,-65), soldier(-17,-62)]},
     operation:passage(-34,-65,'港務頻道恢復',8), route: [[-31, -78]], targets: ['jam1', 'jam2', 'jam3'], tgName: '干擾器',
     lines: [[OP, '砲陣靠這三台干擾器遮蔽命令。先用貨櫃當掩護，再逐台打掉。']], done: [[CIV, '頻道回來了！我們往貨運站南出口移動。']] }),

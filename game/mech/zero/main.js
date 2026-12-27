@@ -23,6 +23,7 @@ import { footWeather } from './foot-weather.mjs';
 import { cleanupTargets } from './cleanup.mjs';
 import { LightVolume } from '../light-volume.mjs';
 import { ContactShadows } from './contact.mjs';
+import { Guard, ShieldYard } from './shield.mjs';
 
 // 本篇的 env.js 用相對路徑 './assets/' 讀天空、HDR、城市貼圖：
 //   前傳有縮小的 webp 版（assets/env/，遠景看不出差別、下載少 12 MB）；沒有的才去本篇資料夾拿
@@ -284,8 +285,12 @@ const G = {
   splash(p, r, dmg) {
     const d = player.pos.distanceTo(p), sd = G.scout?.active ? G.scout.pos.distanceTo(p) : r;
     if (sd < r) G.scout.damage(dmg * (1 - sd / r));
-    if (d < r) hurtPlayer(dmg * (1 - d / r), p);
-    for (const e of G.enemies) if (!e.dead && e.pos.distanceTo(p) < r) e.damage(dmg * 2, _v.subVectors(e.pos, p).normalize().clone(), 'body', p);
+    if (d < r) { const k = dmg * (1 - d / r); hurtPlayer(guard.stops(k, _v.subVectors(player.pos, p), true) ? k * .35 : k, p); }
+    for (const e of G.enemies) if (!e.dead && e.pos.distanceTo(p) < r) {
+      const n = _v.subVectors(e.pos, p).normalize().clone();
+      if (e.shield) e.shieldHit(120, n, p);   // 爆炸繞過盾牌傷到人，盾也會壞一截
+      e.damage(dmg * 2, n, 'body', p);
+    }
     shake(0.4 * (1 - Math.min(1, d / 20)));
   },
 };
@@ -308,6 +313,7 @@ const rescuedCrew=[];
 window.__flow = { get chapter() { return chapter; }, get done() { return [...done]; }, get active() { return active.map((a) => a.E.id); }, get operations() { return active.filter(a=>a.operation).map(a=>({id:a.E.id,operation:a.operation})); }, get mech() { return !!mechWalk; } };
 // 可破壞的道具：地圖建好時登記的全部接上
 const D = (G.destruct = new Destruct(G));
+const yard = (G.shieldYard = new ShieldYard(scene, solid)), guard = (G.guard = new Guard({ player, vm, vScene, hud, audio, fx, yard })), guardBtn = $('tGuard');
 for (const r of placer.reg) D.register(r.name, r.h, r.box);
 for (const w of placer.bagWalls) D.bagWall(w.box, w.bags);
 for (const s of map.b.breakables) D.surface(s);
@@ -447,6 +453,7 @@ function clearEnemies() {
   for (const e of G.enemies) e.dispose();
   for (const g of G.grenades) scene.remove(g.m);
   for (const L of G.loot) scene.remove(L.m); G.loot.length = 0;
+  yard.clear(); guard.clear();
   G.enemies.length = 0; G.bolts.length = 0; fx.bolts.length = 0; G.grenades.length = 0;
 }
 function spawn(def) {
@@ -887,7 +894,7 @@ function playerShoot(shot) {
   if (target) {
     G.contacts.reveal(target, G.contacts.now);
     const dmg = part === 'head' ? W.head : part === 'limb' ? W.limb : W.dmg;
-    const armored = !!(target.T && target.T.armor && part !== 'head');   // 重裝兵打身體：裝甲擋掉四成
+    const plate = part === 'shield', armored = plate || !!(target.T && target.T.armor && part !== 'head');   // 重裝兵打身體：裝甲擋掉四成；盾牌整發擋下
     const killed = target.damage(dmg, d.clone(), part, player.pos);
     G.stats.hits++; G.lastHit = G.t;
     // 打中人的火花和打牆分得出來：牆是青色，打中人是橘色（爆頭大一點、偏黃），重裝兵裝甲是冷白的金屬火花
@@ -899,7 +906,8 @@ function playerShoot(shot) {
     audio.hit(eye.clone().addScaledVector(d, Math.min(maxT, 3)), part === 'head' ? 'head' : target.type === 'drone' ? 'metal' : armored ? 'armor' : 'body');
     audio.hitmark(killed ? 'kill' : part === 'head' ? 'head' : 'hit');
     hud.marker(killed ? 'kill' : part === 'head' ? 'head' : armored ? 'armor' : 'hit');
-    if (armored && !killed && !G.armorTip) { G.armorTip = true; hud.note('重裝兵有裝甲　打頭  AIM FOR THE HEAD', '#9ec3dc'); }
+    if (plate) { if (!target.shield) hud.note('盾牌碎了', '#7ff3ff'); else if (!G.plateTip) { G.plateTip = true; hud.note('盾牌擋住了　繞到側面、丟手榴彈，或一直打到它碎', '#9ec3dc'); } }
+    else if (armored && !killed && !G.armorTip) { G.armorTip = true; hud.note('重裝兵有裝甲　打頭  AIM FOR THE HEAD', '#9ec3dc'); }
     if (killed) { G.stats.kills++; if (part === 'head') G.stats.heads++; if (target.type !== 'drone') hud.note(part === 'head' ? '爆頭  HEADSHOT' : '擊倒  DOWN', part === 'head' ? '#ffb347' : '#7ff3ff'); }
   } else if (wh) {
     const kind = /metal|rust|corr|olive/.test(wh.mat) ? 'metal' : wh.mat === 'glass' ? 'glass' : wh.mat === 'wood' ? 'concrete' : 'concrete';
@@ -922,7 +930,7 @@ function scoutShoot(shot) {
   hearNoise(G, G.scout.pos, 45, .8);
   if (target) {
     const dmg = part === 'head' ? shot.head : part === 'limb' ? shot.limb : shot.dmg;
-    const armored = target.T?.armor && part !== 'head', killed = target.damage(dmg, d.clone(), part, G.scout.pos);
+    const armored = part === 'shield' || target.T?.armor && part !== 'head', killed = target.damage(dmg, d.clone(), part, G.scout.pos);
     G.contacts.reveal(target, G.contacts.now); G.stats.hits++; G.lastHit = G.t;
     fx.impact(end, d.clone().negate(), target.type === 'drone' ? 'metal' : armored ? 'armor' : 'body', [3, 1.6, .6], .7);
     audio.hit(from.clone().addScaledVector(d, Math.min(maxT, 3)), part === 'head' ? 'head' : armored ? 'armor' : 'body');
@@ -938,7 +946,7 @@ function vehicleShoot(shot) {
   let t=wh?.t??range,target=null,part=null;
   for(const e of G.enemies){const h=e.hitTest(from,d,t);if(h){t=h.t;target=e;part=h.part;}}
   const end=from.clone().addScaledVector(d,t);fx.beam(from,end,'drone');fx.muzzle(from,d,[3.2,1.5,.5]);audio.enemyShot(from,'trooper');G.stats.shots++;
-  if(target){const killed=target.damage(dmg*(part==='head'?1.6:part==='limb'?.75:1),d.clone(),part,from);G.contacts.reveal(target,G.contacts.now);G.stats.hits++;G.lastHit=G.t;fx.impact(end,d.clone().negate(),target.type==='drone'?'metal':target.T?.armor?'armor':'body',[3,1.5,.6],.8);hud.marker(killed?'kill':part==='head'?'head':'hit');audio.hitmark(killed?'kill':'hit');if(killed){G.stats.kills++;if(part==='head')G.stats.heads++;}}
+  if(target){const killed=target.damage(dmg*(part==='head'?1.6:part==='limb'?.75:1),d.clone(),part,from);G.contacts.reveal(target,G.contacts.now);G.stats.hits++;G.lastHit=G.t;fx.impact(end,d.clone().negate(),target.type==='drone'?'metal':target.T?.armor||part==='shield'?'armor':'body',[3,1.5,.6],.8);hud.marker(killed?'kill':part==='head'?'head':'hit');audio.hitmark(killed?'kill':'hit');if(killed){G.stats.kills++;if(part==='head')G.stats.heads++;}}
   else if(wh){fx.impact(end,wh.n,/metal|rust|corr/.test(wh.mat)?'metal':'concrete',[2,1.3,.6],.7);if(wh.b?.obj)D.hit(wh.b.obj,dmg,end,d);else D.wall(end,wh.n,wh.mat,dmg);}
   hearNoise(G,from,80,1);
 }
@@ -960,6 +968,10 @@ function updateBolts(dt) {
     if (droneHit >= 0 && (hit < 0 || droneHit < hit) && !finale) {
       const p = b.p.clone().addScaledVector(b.dir, droneHit);
       G.scout.damage(b.dmg); fx.impact(p, b.dir.clone().negate(), 'metal', [4, .6, .3], .5);
+      G.bolts.splice(i, 1); continue;
+    }
+    if (hit >= 0 && !player.dead && !finale && !G.ground.occupied && !G.scout.active && guard.stops(b.dmg, b.dir)) {
+      fx.impact(b.p.clone().addScaledVector(b.dir, Math.max(0, hit - .3)), b.dir.clone().negate(), 'armor', [3, 2.2, 1.2], .5); shake(.06);
       G.bolts.splice(i, 1); continue;
     }
     if (hit >= 0 && !player.dead && !finale) {
@@ -1213,6 +1225,16 @@ function nadeHits(hp0) {
   G.lastHit = G.t; G.stats.hits += hit; G.stats.kills += kill;
   audio.hitmark(kill ? 'kill' : 'hit'); hud.marker(kill ? 'kill' : 'hit');
   if (kill) hud.note(kill > 1 ? `手榴彈　擊倒 ${kill} 個  MULTI KILL` : '擊倒  DOWN', '#7ff3ff');
+}
+// 倒下的盾兵留下盾牌：按 E 撿起來；手上已經有的話，換成比較完整的那面
+function updateShields() {
+  if (player.dead || G.scout.active || hud.prompt) return;
+  const it = yard.near(player.pos); if (!it) return;
+  if (guard.shield && it.shield.k <= guard.k) return;
+  hud.prompt = guard.shield ? '按 E 換這面防彈盾' : '按 E 撿起防彈盾';
+  if (!input.pressed('KeyE') && !input.pressed('Tlock')) return;
+  hud.prompt = null; guard.carry(yard.take(it));
+  hud.note(input.touch.on ? '舉盾只能用手槍　點「盾牌」收起' : '舉盾只能用手槍　按 4 收起', '#b9d6dc');
 }
 function updateLoot() {
   for (const e of G.enemies) {
@@ -1499,6 +1521,7 @@ function frame(now = performance.now()) {
   const lookK = vm.scoped ? WEAPONS.rifle.fov / FOV * 1.1 : 1 - vm.ads * 0.3;
   let ctl = { mx: c.mx, my: c.my, lookX: c.lookX * lookK, lookY: c.lookY * lookK, jump: c.jump, sprint: run && !vm.scoped, crouch: crouchToggle || K.has('ControlLeft'), ads: K.has('M2') || K.has('Tmsl') };
   if (window.__botCtl) ctl = { mx: 0, my: 0, lookX: 0, lookY: 0, jump: false, sprint: false, crouch: false, ads: false, ...window.__botCtl };   // 測試腳本用：自動走路
+  if (guard.up) { ctl.slow = guard.slow; ctl.sprint = false; }
   if (stage === 'play' && !finale) {
     G.railInput=inCab?ctl:null;
     if(inCab) {player.frozen=true;vm.scoped=false;vm.ads=0;crouchToggle=false;}
@@ -1538,6 +1561,8 @@ function frame(now = performance.now()) {
   // 武器
   if (stage === 'play' && !finale && !player.dead && !G.scout.active && !G.ground.occupied && !inCab) {
     if (!player.vault && (input.pressed('KeyG') || input.pressed('Tnade'))) { if (G.nadeN <= 0) hud.note('沒有手榴彈了', '#8aa3ab'); else if (vm.throwNade()) audio.throw(); }
+    if (input.pressed('Digit4') || input.pressed('Tguard')) { if (guard.shield) guard.toggle(); else hud.note('還沒有防彈盾　打倒拿盾的敵人就能撿', '#8aa3ab'); }
+    guard.update(dt);
     const interact = !!hud.prompt && (K.has('KeyE') || K.has('Tlock') || input.pressed('KeyE') || input.pressed('Tlock'));
     // 快點可能在同一幀內按下又放開。
     const trigger = K.has('M0') || K.has('Tfire') || input.pressed('M0') || input.pressed('Tfire');
@@ -1545,6 +1570,9 @@ function frame(now = performance.now()) {
     if (shot) playerShoot(shot);
     if (vm.nadeGo) playerNade();
   } else if (player.dead || inCab) { vm.holder.visible = false; vm.arms.root.visible = false; }
+  if (guard.shield && !vm.arms.root.visible) guard.shield.root.visible = false;
+  if (guardBtn) guardBtn.style.display = guard.shield ? '' : 'none';
+  yard.tick(dt);
   // 視角場景的光：在陰影裡嗎（往太陽方向打一條線）
   const inShade = !!solid.ray(G.playerEye, world.lightDir, 80);
   G.ground.cameraOverride();
@@ -1561,7 +1589,7 @@ function frame(now = performance.now()) {
   updateGrenades(dt);
   D.update(dt); placer.update(camera, performance.now() / 1000);
   if (stage === 'play' && !finale) {
-    if(!G.ground.occupied){updateEncounters();updateHatch(dt);updateMissions(dt);updatePickup();updateLoot();G.field.update(input);journey?.assist?.(dt,G,input,done);}
+    if(!G.ground.occupied){updateEncounters();updateHatch(dt);updateMissions(dt);updatePickup();updateLoot();G.field.update(input);updateShields();journey?.assist?.(dt,G,input,done);}
     else hud.prompt=null;
     if (!demo&&!finale) G.ground.update(dt,chapter,done);
     if(inCab)G.ground.shortcuts.hidden=true;

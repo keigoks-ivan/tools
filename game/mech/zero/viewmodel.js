@@ -17,7 +17,7 @@ const track = (u, k) => { if (u <= k[0]) return k[1]; for (let i = 2; i < k.leng
 // 手的朝向：手指方向、手背方向（左手用鏡像座標）
 const facing = (fx, fy, fz, bx, by, bz) => { const z = new THREE.Vector3(-fx, -fy, -fz).normalize(), y = new THREE.Vector3(bx, by, bz); y.addScaledVector(z, -y.dot(z)).normalize(); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(y, z), y, z)); };
 const HOLDS = Object.fromEntries(Object.entries(GRIPS).map(([k, g]) => [k, { p: new THREE.Vector3(...g.p), q: new THREE.Quaternion(...g.q), f: g.f }]));
-const THROW = [facing(0, 1, .25, .1, -.25, 1), facing(-.05, .35, -1, 0, 1, .35), facing(-.15, -.8, -.6, 0, .6, -.8)], PLANT = facing(-.25, -.12, -1, 0, 1, -.1), REACH = facing(-.15, .22, -.96, .93, .35, 0);
+const THROW = [facing(0, 1, .25, .1, -.25, 1), facing(-.05, .35, -1, 0, 1, .35), facing(-.15, -.8, -.6, 0, .6, -.8)], PLANT = facing(-.25, -.12, -1, 0, 1, -.1), REACH = facing(-.15, .22, -.96, .93, .35, 0), GUARD = facing(-.35, .05, -1, .9, .1, -.2);
 // 換彈（u＝0..1）：槍往左翻露出彈匣口、拔、換、撞進去、（長槍、衝鋒槍）拍一下、拉柄、回位
 //   mag＝彈匣離開彈匣口的路線（槍座標，左正）；well＝槍身翻轉；hit＝撞擊的時刻與方向（給慣性彈簧）
 const RELOAD = {
@@ -391,6 +391,7 @@ export class ViewModel {
       hold(L, 'L'); mix(f0, span(t, .38, .61), .03, .5);
       if (this.nade) { this.nade.visible = t > .02 && t < .2; _v.set(.004, -.048, -.088).applyQuaternion(L.q).add(L.p); this.nade.position.set(-_v.x, _v.y, _v.z); this.nade.quaternion.set(L.q.x, -L.q.y, -L.q.z, L.q.w); }
     } else if (this.nade) this.nade.visible = false;
+    if (this.guardK > 0 && this.guardAt && this.nadeT < 0) { const g = this.guardAt; put(-g.x + .055, g.y + .012, g.z + .07, GUARD); mix(POSES.ball, ease(Math.min(1, this.guardK * 1.4))); }
     if ((this.vaultK || 0) > 0) { put(.13, -.27 - .05 * (this.vaultT || 0), -.40 + .16 * (this.vaultT || 0), PLANT); mix(POSES.flat, this.vaultK); }
     if (this.reach && u < 0 && !this.busy && this.ads < .1) {
       const k = ease(this.reach), g = .5 + .5 * Math.cos(10 * this.t);

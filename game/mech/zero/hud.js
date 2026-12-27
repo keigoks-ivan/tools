@@ -274,6 +274,13 @@ export class HUD {
     // 手榴彈
     x.font = `600 16px ${BODY}`; x.fillStyle = G.nadeN ? '#b8e07a' : '#5d7178';
     x.fillText(`[G] 手榴彈 ×${G.nadeN}`, rx, H - (this.inCombat ? 109 : 124));
+    // 防彈盾：耐久條，剩越少越紅
+    const guard = G.guard;
+    if (guard?.shield) {
+      const y = H - (this.inCombat ? 133 : 148), k = guard.k, col = k > .7 ? '#b9d6dc' : k > .35 ? AM : RD;
+      x.fillStyle = col; x.globalAlpha = guard.up ? 1 : .7; x.fillText(`[4] 防彈盾${guard.up ? '' : '（收起）'}`, rx - 92, y);
+      x.fillStyle = 'rgba(200,220,225,.18)'; x.fillRect(rx - 82, y - 10, 82, 8); x.fillStyle = col; x.fillRect(rx - 82, y - 10, 82 * k, 8); x.globalAlpha = 1;
+    }
     x.restore();
   }
 

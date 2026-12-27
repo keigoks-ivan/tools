@@ -1146,6 +1146,7 @@ export class Soldier {
     this.recoil = Math.max(0, this.recoil - dt * 6);
     this._weaponFrame(this._wp, this._wq);
     w.position.copy(this._wp); w.quaternion.copy(this._wq); w.scale.setScalar(sc);
+    if (this.shield) this._placeShield(w, sc);
     w.updateMatrixWorld(true);
     // 右手握把、左手護木（換彈時左手去彈匣）
     w.localToWorld(gripRight.copy(this.grip));
@@ -1166,12 +1167,13 @@ export class Soldier {
       _a.x += (c * .21 + s * .13) * sc; _a.z += (c * .13 - s * .21) * sc; _a.y += .07 * sc;
       gripLeft.lerp(_a, belt);
     }
+    if (this.shield) this.shield.root.localToWorld(gripLeft.fromArray(this.shield.grip));
     // Translate the whole rifle towards the shoulders if either wrist would have to detach.
     B.RightArm.getWorldPosition(rightPole).sub(gripRight);
     B.LeftArm.getWorldPosition(leftPole).sub(gripLeft);
     const reach = (this.cal.len.armU + this.cal.len.armL) * sc * .96;
     const worstSq = Math.max(rightPole.lengthSq(),leftPole.lengthSq());
-    if (worstSq > reach * reach) {
+    if (worstSq > reach * reach && !this.shield) {
       const distance = Math.sqrt(worstSq), centered = .5 * rightPole.distanceTo(leftPole);
       const fraction = centered >= reach ? 1 : (distance - reach) / (distance - centered);
       gripCorrection.addVectors(rightPole,leftPole).multiplyScalar(.5 * fraction);
@@ -1214,7 +1216,16 @@ export class Soldier {
     if(this.listenK>.002){
       rightPole.lerp(UP,this.listenK);leftPole.lerp(gunRight,this.listenK);
     }
+    if(this.shield){rightPole.copy(gunRight).addScaledVector(gunForward,.5);leftPole.copy(DOWN);leftCurl=.92;}
     this._hand('Left',rightPole,leftPole,leftCurl,!far);
+  }
+  // 左手的盾立在身前偏左，槍從盾的右緣伸出去
+  _placeShield(w, sc) {
+    const r = this.shield.root, yaw = this.aimYaw, s = Math.sin(yaw), c = Math.cos(yaw), low = this.crouch || 0, aw = this.aimW;
+    const f = (.47 + .03 * aw - .03 * this.recoil) * sc, l = (.15 - .02 * aw) * sc;
+    r.position.set(this.pos.x + s * f + c * l, this.pos.y + (1.0 + .05 * aw - .3 * low + .012 * (this.bounce || 0)) * sc, this.pos.z + c * f - s * l);
+    r.rotation.set(-.07 + .05 * (1 - aw), yaw + .06, 0, 'YXZ'); r.scale.setScalar(sc); r.updateMatrixWorld(true);
+    w.position.x -= c * .10 * sc; w.position.z += s * .10 * sc;
   }
 
   // 彈匣跟著左手走；空匣放手後掉到腳邊，留到下次換彈

@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { Soldier, wrap, lerpAngle, damp } from './human.js';
 import { loseContact, watchGesture } from './guard-duty.mjs';
 import { makeEnemyRifle } from './guns.js';
+import { Shield, SHIELD } from './shield.mjs';
 import { steer, squadFlank, searchPoint, coveringFire, shareContact, flankAvailable, segmentBox, routeDirection, allyInLane, blastRisk, hazardShot, mayHunt } from '../tactics.js';
 
 const clamp = THREE.MathUtils.clamp, rr = (a, b) => a + Math.random() * (b - a);
@@ -20,6 +21,8 @@ export const TYPES = {
   officer: { hp: 250, walk: 1.6, run: 5.5, burst: [4, 7], gap: 0.15, dmg: 10, speed: 66, acc: 0.030, scale: 1.02, look: 'officer', gun: 'carbine', score: 250, nades: 2 },
   heavy: { hp: 650, walk: 1.2, run: 2.8, burst: [7, 12], gap: 0.1, dmg: 8, speed: 55, acc: 0.06, scale: 1.12, look: 'heavy', gun: 'heavy', armor: 0.6, score: 400 },
   sniper: { hp: 110, walk: 1.3, run: 3.8, burst: [1, 1], gap: 1, dmg: 50, speed: 150, acc: 0.005, scale: 1, look: 'sniper', gun: 'sniper', score: 300 },
+  // 盾兵：盾擋正面，慢慢往前壓；轉身慢，露出頭頂、腿和右手
+  shield: { hp: 170, walk: 1.35, run: 2.5, burst: [3, 5], gap: 0.2, dmg: 8, speed: 60, acc: 0.05, scale: 1.02, look: 'officer', gun: 'compact', score: 250 },
 };
 
 export function hearNoise(G, p, radius, strength) {
@@ -53,7 +56,7 @@ export function spotScout(e, dt) {
   S.spotted = 1.5; e.alert(S.pos, 1); return S;
 }
 
-const MAG = { trooper: 18, officer: 24, heavy: 40, sniper: 4 };
+const MAG = { trooper: 18, shield: 22, officer: 24, heavy: 40, sniper: 4 };
 const PEEK_SPEED = 1.6;
 const STILL = { vel: new THREE.Vector3(), moveK: 0, crouchK: 0 };   // 打固定的地方：不預判移動
 // 場上會爆的東西，每秒整理一次給所有敵人共用
@@ -70,6 +73,7 @@ export class Trooper {
     this.type = def.type || 'trooper';
     this.s = new Soldier(G.kit, T.look, { weapon: makeEnemyRifle(T.gun), scale: T.scale, world: G.solid });
     G.scene.add(this.s.root); G.scene.add(this.s.weapon);
+    if (this.type === 'shield') { this.shield = this.s.shield = new Shield(SHIELD.enemy); G.scene.add(this.shield.root); }
     this.pos = this.s.pos; this.pos.set(def.x, def.y || 0, def.z);
     this.pos.y = G.solid.floorAt(def.x, def.z, (def.y || 0) + 0.5);
     this.s.yaw = this.s.aimYaw = this.s.bodyYaw = def.yaw ?? 0;
@@ -93,7 +97,7 @@ export class Trooper {
     this.nades = T.nades ? (T.nades >= 1 ? T.nades : (Math.random() < T.nades ? 1 : 0)) : 0;
     this.notSeen = 0; this.hunt = false; this.aimedT = 0; this.duckAt = rr(0.3, 0.7);
     this.side = this.id % 2 ? 1 : -1; this.navT = 0; this.nav = new THREE.Vector3(); this.reportT = 0; this.pushCd = 0;
-    this.role = this.type === 'heavy' || this.type === 'sniper' ? 'support' : this.id % 3 === 0 || this.type === 'officer' ? 'flank' : 'line';
+    this.role = this.type === 'heavy' || this.type === 'sniper' || this.type === 'shield' ? 'support' : this.id % 3 === 0 || this.type === 'officer' ? 'flank' : 'line';
     this.exposedT = 0; this.peeks = 0; this.suppressing = false; this.hazard = null; this.hazardCd = rr(1, 4); this.fellBack = false;
     this.path = {}; this.pushT = 0; this.pushSide = this.side; this.reaction = rr(0.2, 0.32);
   }
@@ -110,6 +114,7 @@ export class Trooper {
     let first = null; const hs = [];
     for (const [a, b, ka, kb, r, part] of HITCAPS) {
       const A = B[a], Bb = B[b]; if (!A || !Bb) continue;
+      if (this.shield && (a === 'LeftForeArm' || a === 'LeftHand')) continue;   // 握盾的手貼在盾背後，不能搶在盾前面
       const p = _v.setFromMatrixPosition(A.matrixWorld), q = _w.setFromMatrixPosition(Bb.matrixWorld);
       if (ka !== 0 || kb !== 1) { const qx = q.x - p.x, qy = q.y - p.y, qz = q.z - p.z; q.set(p.x + qx * kb, p.y + qy * kb, p.z + qz * kb); p.x += qx * ka; p.y += qy * ka; p.z += qz * ka; }
       const t = rayCapsule(o, d, p, q, r * sc);
@@ -118,10 +123,21 @@ export class Trooper {
       if (!first || t < first.t) { first = { t, part }; this.legHit = /Leg|Foot/.test(a); }   // 打腿倒下的動作不同
     }
     if (first && first.part === 'limb') { let bt = 0.45 * sc; for (let i = 0; i < hs.length; i += 2) if (hs[i + 1] !== 'limb' && hs[i] - first.t < bt) { bt = hs[i] - first.t; first.part = hs[i + 1]; } }
-    return first;
+    const plate = this.shield?.ray(o, d, first ? first.t : maxT);   // 盾在身體前面：先打到盾
+    return plate != null ? { t: plate, part: 'shield' } : first;
+  }
+  // 盾挨子彈：不傷人，重的那幾發會把人頂退；碎掉之後就是一般步兵
+  shieldHit(dmg, dir, from) {
+    const gone = this.shield.hit(dmg); this.alert(from, 1);
+    if (dmg > 60 || gone) { this.stagger = gone ? 1.1 : .16; this.stagV = dir.clone().setY(0).normalize().multiplyScalar(gone ? 1.5 : .8); this.burst = 0; this.aimT = 0; }
+    if (!gone) return false;
+    const G = this.G; G.shieldYard?.shatter(this.shield.root.position.clone(), this.s.aimYaw, dir); G.audio.shieldBreak?.();
+    this.shield.dispose(); this.shield = this.s.shield = null; this.role = 'line'; this.cover = null; this.coverT = 0;
+    return false;
   }
   damage(dmg, dir, part, from) {
     if (this.dead) return false;
+    if (part === 'shield') { if (this.shield) return this.shieldHit(dmg, dir, from); part = 'body'; }
     const T = this.T, armored = !!(T.armor && part !== 'head');
     if (armored) dmg *= T.armor;
     this.hp -= dmg;
@@ -137,6 +153,7 @@ export class Trooper {
       this.dead = true;
       this.s.die(dir, clamp(dmg / 120, 0.7, 1.6), part === 'head' ? 'head' : part === 'limb' && this.legHit ? 'legs' : 'chest', this.G.solid);
       if (this.laser) this.laser.visible = false;
+      if (this.shield) { if (this.G.shieldYard) this.G.shieldYard.drop(this.shield, this.s.aimYaw); else this.shield.dispose(); this.shield = this.s.shield = null; }
       this.G.audio.bodyFall(this.pos);
       return true;
     }
@@ -354,7 +371,7 @@ export class Trooper {
           else { this.phase = 'hide'; this.phaseT = rr(0.7, 1.8); if (Math.random() < 0.3) this.coverT = 0; }
         }
         // 被玩家用瞄準鏡對準（準心 3 度以內）一下子就縮回去，有時直接換位置
-        if (this.sees && !scout && G.ads > 0.6 && G.aimDir && !this.post) {
+        if (this.sees && !scout && !this.shield && G.ads > 0.6 && G.aimDir && !this.post) {
           const to = s.chestPos(_u).sub(G.playerEye).normalize();
           if (to.dot(G.aimDir) > 0.9986) this.aimedT += dt; else this.aimedT = Math.max(0, this.aimedT - dt);
           if (this.aimedT > this.duckAt && this.burst <= 0) {
@@ -367,7 +384,7 @@ export class Trooper {
       // 守點的（樓頂狙擊手、貨櫃牆上的兵）被打得踉蹌後走回原位：不然一路被推到樓頂裡面，看不到也打不到，這段就清不完
       if (this.post && this.stagger <= 0) { _v.set(this.def.x - this.pos.x, 0, this.def.z - this.pos.z); if (_v.length() > 0.3) { mv.copy(_v).normalize(); speed = T.walk; } }
       // 太近：退後＋側移，邊打
-      if (targetSeen && dist < 4.5 && !this.post) {
+      if (targetSeen && dist < (this.shield ? 2.6 : 4.5) && !this.post) {
         mv.set(this.pos.x - attack.pos.x, 0, this.pos.z - attack.pos.z).normalize().add(_v.set(Math.cos(G.t + this.id), 0, Math.sin(G.t + this.id)).multiplyScalar(0.6)).normalize();
         moveGoal = null;
         speed = T.walk * 1.6; mode = 'aim'; s.crouchT = 0; this.phase = 'peek'; this.phaseT = Math.max(this.phaseT, 0.5);
@@ -390,7 +407,7 @@ export class Trooper {
       const mayFire = targetSeen || this.suppressing || this.hazard;
       const mz = s.chestPos(new THREE.Vector3());
       const dy = aimTgt.y - mz.y, dh = Math.hypot(aimTgt.x - mz.x, aimTgt.z - mz.z);
-      s.aimYaw = lerpAngle(s.aimYaw, Math.atan2(aimTgt.x - mz.x, aimTgt.z - mz.z), 1 - Math.exp(-dt * (mode === 'aim' ? 10 : 5)));
+      s.aimYaw = lerpAngle(s.aimYaw, Math.atan2(aimTgt.x - mz.x, aimTgt.z - mz.z), 1 - Math.exp(-dt * (this.shield ? 2.4 : mode === 'aim' ? 10 : 5)));
       s.aimPitch = damp(s.aimPitch, Math.atan2(dy, dh), 6, dt);
       // 開槍
       if (mode === 'aim' && mayFire) {
@@ -543,6 +560,12 @@ export class Trooper {
     const G = this.G, S = G.solid, P = G.player, eye = this.sees ? G.playerEye : this.lastSeen.clone().add(new THREE.Vector3(0, 1.5, 0));
     const PP = this.sees ? P.pos : this.lastSeen;
     (this.coverTarget ||= new THREE.Vector3()).copy(PP);
+    // 舉盾的人自己就是掩體：正面往前壓到六公尺左右
+    if (this.shield) {
+      const L = Math.max(.01, Math.hypot(this.pos.x - PP.x, this.pos.z - PP.z)), k = Math.min(L, 6.5) / L, a = this.side * .16;
+      const x = (this.pos.x - PP.x) * k, z = (this.pos.z - PP.z) * k, v = new THREE.Vector3(PP.x + x * Math.cos(a) - z * Math.sin(a), this.pos.y, PP.z + x * Math.sin(a) + z * Math.cos(a));
+      S.pushOut(v, 0.4, v.y, v.y + 1.7, 0.45); v.crouch = false; v.protected = false; return v;
+    }
     // 同伴在玩家哪個方向（包抄：不要擠在同一邊）
     const mates = [];
     for (const e of G.enemies) if (e !== this && !e.dead && e.state === 'combat' && e.pos) mates.push(Math.atan2(e.pos.x - PP.x, e.pos.z - PP.z));
@@ -611,6 +634,7 @@ export class Trooper {
     for (const skeleton of new Set(this.s.meshes.map(m => m.skeleton))) skeleton.dispose();
     G.scene.remove(this.s.root); G.scene.remove(this.s.weapon);
     if (this.laser) G.scene.remove(this.laser);
+    this.shield?.dispose();
   }
 }
 
