@@ -7,7 +7,8 @@ import { carMaterials } from './props.js';
 import { Reinforcements } from '../reinforcements.mjs';
 import { Patrols, arrivalPoint, updateInfantry, MAX_ACTORS } from './patrol.js';
 import { Contacts, Scout } from './recon.js';
-import { FieldOps, FieldMap } from './field.js';
+import { FieldOps } from './field.js';
+import { FieldMap, MapCamera } from './field-map.mjs';
 import { qualityLevel, pixelRatio, FrameGate } from '../runtime.js';
 import { releaseOnLeave } from '../leave-page.mjs';
 import { LiteMode } from '../lite-mode.mjs';
@@ -465,7 +466,13 @@ G.contacts = new Contacts(); G.scout = new Scout(G); G.onScoutLost = bodyCamera;
 G.patrols = patrols; G.footExtent = S.FOOT_EXTENT || 140; G.arrivalExtent = campaign ? 320 : 140;
 G.field = new FieldOps(G, S.OUTPOSTS || []);
 G.onFieldClaim = saveJourney;
-const fieldMap = new FieldMap(G, S.FIELD_BOUNDS, () => { fieldMap.close(); input.reset(); resume(); });
+G.mission = () => active.find(a => a.operation?.choices && !a.operation.done)?.operation;
+const fieldMap = G.fieldMap = new FieldMap(G, S.FIELD_BOUNDS, () => { fieldMap.close(); input.reset(); resume(); }, { places: S.PLACES, camera: new MapCamera(renderer, scene, () => {
+  // 沒發現的敵人不能從空照圖裡露餡
+  const off = []; if (world.skyDome?.visible) { world.skyDome.visible = false; off.push(world.skyDome); }
+  for (const e of G.enemies) for (const o of [e.s?.root, e.s?.weapon, e.root, e.shield?.root, e.laser]) if (o?.visible) { o.visible = false; off.push(o); }
+  return () => { for (const o of off) o.visible = true; };
+}) });
 G.ground = new VehicleOps({G,campaign:campaign?'lastline':'zero',materials:carMaterials(),surfaces:SURF,map,input,camera,pause,resume,
   canOpen:()=>!demo&&state==='play'&&stage==='play'&&!finale&&!player.dead,
   fallback:()=>map.marks[S.CHAPTERS[chapter-1].start],spawn:d=>G.enemies.filter(e=>!e.dead).length<MAX_ACTORS?spawn(d):null,shoot:vehicleShoot,

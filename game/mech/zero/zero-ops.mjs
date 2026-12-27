@@ -9,7 +9,7 @@ export function createFootOperation(E, G, input) {
   const state = G.journeyState;
   const spec = E.operation;
   const steps = spec.steps(G);
-  let index = 0, route, selected, preview;
+  let index = 0, route, selected, preview, chosen;
   const resume = state.trail;
   if (resume?.id === E.id && Number.isInteger(resume.next) && resume.next>0 && resume.next<steps.length && steps[resume.next-1].checkpoint) index=resume.next;
   // 舊版只有完成現場互動後才寫入 work。保留已選的路線，接回原步驟。
@@ -46,7 +46,13 @@ export function createFootOperation(E, G, input) {
     }
     if (index === steps.length && E.targets) G.hud.obj = null;
   }
+  const P = q => v(q), way = (step, id) => (step.fork[id] || [...step.via, step.at]).map(P);
   return {
+    // 戰術地圖用：現在有哪幾條路、選了哪一條、附近的支線
+    get chosen() { return chosen || preview; },
+    get choices() { const step = steps[index]; return step?.fork && !state.transport ? ['arcade', 'vehicle', 'factory', 'street'].map(id => ({ id, pts: way(step, id) })) : []; },
+    get spur() { const s = steps[index]?.spur; return s && !state[s.id] ? { label: s.label, p: v(s.at) } : null; },
+    pick(id) { chosen = id; route = null; G.hud.obj = G.routeObj(steps[index].fork[id] || [...steps[index].via, steps[index].at]); preview = id; },
     task, crew: [],
     get done() { return index === steps.length; },
     get status() {
@@ -68,7 +74,7 @@ export function createFootOperation(E, G, input) {
         return;
       }
       if (step.fork) {
-        const side = p.z > -40 ? 'arcade' : p.z < -43.4 ? 'factory' : 'vehicle';
+        const side = chosen || (p.z > -40 ? 'arcade' : p.z < -43.4 ? 'factory' : 'vehicle');
         if (preview !== side || !G.hud.obj) {
           preview = side;
           route = G.routeObj(step.fork[side] || [...step.via, step.at]);
