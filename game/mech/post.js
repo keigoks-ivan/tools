@@ -58,8 +58,10 @@ const MonitorShader = {
         col.g = hdr(uv).g;
         col.b = hdr(0.5 + c * (1.0 - ab * r2 * 4.0)).b;
       }
-      // 調色：陰影偏青、亮部偏暖
+      // 調色（三部共用；暗角與顆粒也只在這裡設）：先把最暗的一段提開，剪影裡還看得到東西；再讓陰影偏青、亮部偏暖
       float l = dot(col, vec3(0.299, 0.587, 0.114));
+      col *= 1.0 + .38 * (1.0 - smoothstep(.02, .20, l));
+      l = dot(col, vec3(0.299, 0.587, 0.114));
       float shade = 1.0 - smoothstep(.10,.50,l);
       float highlight = smoothstep(.51,.98,l);
       col += vec3(.018,.032,.048)*shade*smoothstep(.0,.11,l);

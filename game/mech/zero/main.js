@@ -64,7 +64,7 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPrefer
 releaseOnLeave(renderer, () => [scene, vScene]);
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = campaign ? 1 : 1.12;
+renderer.toneMappingExposure = campaign ? 1.2 : 1.12;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
@@ -193,7 +193,6 @@ vScene.environment = world.envMap;
 const post = new Post(renderer, scene, camera, vScene, vCam);
 post.gtao.updateGtaoMaterial({ radius: 0.9, distanceExponent: 1.5, thickness: 0.8, scale: 1.1, distanceFallOff: 1 });
 post.gtao.updatePdMaterial({ radius: 4, rings: 2, samples: 12 });
-post.u.vignette.value = campaign ? 0.3 : 0.2; post.u.grain.value = 0.012;
 
 // 手上的槍跟著所在的房間受光：燈的顏色與方向、天光多寡都從格點取
 const _hq = new THREE.Quaternion(), roomFill = new THREE.DirectionalLight(0xffffff, 0), roomLight = { lamp: new THREE.Color(), axis: new THREE.Vector3(), sky: 1 }, roomNow = { lamp: new THREE.Color(), axis: new THREE.Vector3(0, 1, 0), sky: 1 };
@@ -1153,7 +1152,6 @@ async function startMech(replayBreakout = false) {
     if(!campaign) {
       renderer.toneMappingExposure=1;scene.environmentIntensity=.72;
       world.hemi.color.setRGB(.46,.52,.62);world.hemi.groundColor.setRGB(.25,.23,.20);world.hemi.intensity=.65;
-      post.u.vignette.value=.3;
     }
     let config = S.MECH_CONFIGS?.[chapter];
     if (demo) config = S.makeSortie(!boarding);

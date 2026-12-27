@@ -623,8 +623,8 @@ export function buildMap(scene, mats, solid, PL, A, world) {
     scene.fog.color.setRGB(.39, .47, .52); scene.fog.density = .0003;
     world.sun.color.setRGB(1, .85, .67); world.sun.intensity = 2.25;
     world.skyDome.material.uniforms.gain.value *= .39;
-    world.hemi.color.setRGB(.44, .57, .74); world.hemi.intensity = .68;
-    scene.environmentIntensity = .7;
+    world.hemi.color.setRGB(.44, .57, .74); world.hemi.intensity = .98;
+    scene.environmentIntensity = .95;
     world.skyDome.material.uniforms.fogCol.value.copy(scene.fog.color);
     world.buildKobeBackdrop({harbor:true});
     if (A.ridge && A.relief) { const r = ridgeModule.buildRidge(A.ridge, A.relief); r.rotation.y = Math.PI / 2; r.position.set(SHORE - KOBE_RELIEF.anchorZ, 0, KOBE_RELIEF.anchorX); scene.add(r); world.ridge = r; world.terrainMesh.material.userData.ridgeSink.value = 1; }

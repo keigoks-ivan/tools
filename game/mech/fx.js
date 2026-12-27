@@ -345,9 +345,16 @@ const STK_VS = /* glsl */`
     vec2 nrm = vec2(-dir.y, dir.x);
     float py = projectionMatrix[1][1] * hr.y;
     float wh = iH.w * py / ch.w, wt = iH.w * py / ct.w;
+    // 細火花噴到座艙前面時不會變成一根根粗白條：寬度封頂，貼近鏡頭的一端再壓暗
+    float dimH = 1.0;
+    if (iT.w < 0.5 && iH.w < 0.2) {
+      float cap = hr.y * 0.0075; wh = min(wh, cap); wt = min(wt, cap);
+      dimH = mix(0.12, 1.0, smoothstep(2.0, 16.0, min(ch.w, ct.w)));
+    }
     float eh = max(wh, 0.9), et = max(wt, 0.9);
     float energy = (wh + wt) / (eh + et);         // 細於一像素時變暗，不閃
     energy /= 1.0 + max(0.0, max(eh, et) / hr.y - 0.3) * 2.5;
+    energy *= dimH;
     // 只讓短促的壓力波在遠景展開，爆點貼近座艙時隱去外圈。
     if (iT.w > 3.5) energy *= 1.0 - smoothstep(0.24, 0.68, eh / hr.y);
     bool isH = position.x > 0.5;
