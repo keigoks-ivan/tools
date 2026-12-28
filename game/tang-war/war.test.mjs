@@ -4,7 +4,7 @@ import { War, TANG, YAN } from './war.js';
 import { begin } from './mission.js';
 import { battles } from './battles.js';
 import { arts, lords, four } from './arts.js';
-import { freeBoost, read, step } from './save.js';
+import { freeBoost, read, step, settleTrials, write } from './save.js';
 import { weapon } from './smith.js';
 import { cast } from './cast.js';
 import { musou } from './musou.js';
@@ -17,6 +17,14 @@ export const growth=b=>({hp:1+.05*step(b),power:1+.045*step(b)});
 export const open=(b,{hero='yue',seed=1,hard=false,from=0,taken=[],crowd=150,boost=growth(b)}={})=>{
   const random=dice(seed),w=new War({hero,crowd,random,hard,field:b.field,boost});begin(w,b,{from,taken,mates:b.heroes});return [w,random];
 };
+test('walking caps diagonal ground speed and releases immediately for every hero',()=>{
+  for(const id of Object.keys(arts)){
+    const w=new War({hero:id,random:dice(3)});w.script=null;
+    w.step(1/60,{x:1,z:1,walk:true});assert.equal(w.hero.speed,1.65);
+    w.step(1/60,{x:1,z:1});assert.equal(w.hero.speed,arts[id].speed);
+    w.step(1/60,{walk:true});assert.equal(w.hero.state,'idle');
+  }
+});
 test('each light-then-heavy chain gives its own charge',()=>{
   for(const id of Object.keys(arts))for(let n=0;n<=5;n++){
     const w=new War({hero:id,random:dice(3)});w.script=null;let seen='';
@@ -35,6 +43,52 @@ test('fast fingers: every chain comes out, at once, and mashing is never slower 
   for(const id of four){const w=new War({hero:id,random:dice(3)});w.script=null;let n=0;
     for(let i=0;i<300;i++){w.step(1/60,i%6===0?{presses:['attack']}:{});for(const e of w.drain())if(e.type==='swing')n++}
     assert.ok(n/5>=(id==='hong'?6:4),id+' '+n/5+' a second');for(let i=0;i<70;i++)w.step(1/60,{});w.drain();run(w,.5);assert.ok(!w.drain().some(e=>e.type==='swing'),id+' stops when the fingers stop')}
+});
+test('連按只預留一刀，按住攻擊再擋也能穩定防禦',()=>{
+  const w=new War({hero:'yue',random:dice(1)});
+  for(let i=0;i<=25;i++)w.step(1/60,{attackNow:i%5===0});
+  w.drain();run(w,1);assert.ok(w.drain().filter(e=>e.type==='swing').length<=1);
+  run(w,.5,()=>({hold:true}));
+  for(let i=0;i<60;i++){w.step(1/60,{guard:true,hold:true});assert.equal(w.hero.state,'guard')}
+  run(w,.5,()=>({hold:true}));assert.equal(w.hero.state,'move');
+});
+test('連閃仍有受擊空檔，精準閃避只在起步時觸發',()=>{
+  for(const fps of [30,60,120]){
+    const w=new War({random:dice(2)});let gaps=0;
+    for(let i=0;i<fps*4;i++){w.step(1/fps,{dodgeNow:i%Math.round(fps/4)===0});if(!w.hero.invuln)gaps++}
+    assert.ok(gaps>fps*.5);
+  }
+  const w=new War();w.step(1/60,{dodgeNow:true});run(w,.14);
+  const h=w.hero;w.hurt(15,0,0);assert.equal(h.hp,h.max);assert.equal(h.slipped,undefined);
+});
+test('潼關：從斷後重試，超額傷害也不會跳過對刀或打死崔乾祐',()=>{
+  const b=battles.find(b=>b.id==='tongguan'),[w]=open(b,{from:b.parts.length-1});
+  const o=w.script.foes[0];w.hero.lock=o;
+  const strike=()=>w.wound(o,1e6,{heavy:true},w.hero);
+  strike();assert.equal(o.hp,o.max*.78);assert.ok(w.script.tideOverride.off);
+  strike();assert.equal(o.hp,o.max*.78);
+  run(w,1.3);assert.ok(!o.ward);strike();assert.equal(o.hp,o.max*.52);assert.ok(w.fires.length>=2);
+  run(w,1.3);assert.ok(!o.ward);strike();assert.ok(o.alive&&o.fled);run(w,3);
+  assert.equal(w.hero.lock,null);assert.equal(w.over,'won');
+});
+test('潼關：精準防守後只強化一次直接命中，逾時失效',()=>{
+  const b=battles.find(b=>b.id==='tongguan'),[w]=open(b,{from:b.parts.length-1});
+  const o=w.script.foes[0],h=w.hero;
+  h.x=o.x;h.z=o.z+2;h.yaw=Math.PI;
+  w.act('dodge',{});w.hurt(10,o.x,o.z,{by:o});assert.equal(w.stats.ripostes,1);
+  w.set(h,'move');const hit=()=>{const hp=o.hp;w.cleave({arc:6.28,reach:3,push:0,dmg:10},true);return hp-o.hp};
+  const first=hit(),second=hit();assert.ok(second>0&&Math.abs(first-2*second)<1e-6);
+  o.onDefended();w.time+=1.6;assert.equal(hit(),second);
+});
+test('潼關：舊存檔可讀，戰功只在每人首次完成時給兵器點',()=>{
+  let raw='{"won":{"tongguan":{"mark":2}}}';
+  const store={get:()=>raw,set:(k,v)=>{raw=v}},s=read(store),w=new War({hero:'yue'});
+  Object.assign(w.stats,{rescued:18,best:500,ripostes:2});
+  assert.equal(settleTrials(s,w,false).bonus,0);
+  assert.equal(settleTrials(s,w,true).bonus,8);write(store,s);
+  const back=read(store);assert.equal(back.won.tongguan.mark,2);
+  assert.equal(settleTrials(back,w,true).bonus,0);
+  w.hero.id='chuan';w.stats.musou=1;assert.equal(settleTrials(back,w,true).bonus,6);
 });
 test('擋: the front holds, the back is open, the right moment throws him off',()=>{
   const fresh=()=>{const w=new War({random:dice(5)}),h=w.hero;h.x=h.z=0;h.yaw=0;w.script=null;return [w,h]};

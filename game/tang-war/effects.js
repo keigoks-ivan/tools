@@ -60,10 +60,10 @@ class Trail{
       uniforms:{color:{value:new T.Color(1,.7,.35)},power:{value:1}},
       vertexShader:'attribute vec2 mixer;varying vec2 m;void main(){m=mixer;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
       fragmentShader:`uniform vec3 color;uniform float power;varying vec2 m;void main(){
-        float age=clamp(m.x,0.,1.),across=clamp(m.y,0.,1.);float a=pow(1.-age,1.7)*smoothstep(0.,.75,across);
+        float age=clamp(m.x,0.,1.),across=clamp(m.y,0.,1.);float a=pow(1.-age,2.1)*smoothstep(.22,.94,across);
         float edge=smoothstep(.80,.99,across)*(1.-age);
         float streak=.72+.28*sin(across*46.+age*5.);
-        gl_FragColor=vec4((color*a*1.15*streak+mix(color,vec3(1.,.95,.85),.6)*edge*1.5)*power,1.);
+        gl_FragColor=vec4((color*a*.78*streak+mix(color,vec3(1.,.95,.85),.6)*edge*1.5)*power,1.);
         #include <colorspace_fragment>
       }`});
     this.mesh=new T.Mesh(g,this.material);this.mesh.frustumCulled=false;this.mesh.renderOrder=5;scene.add(this.mesh);

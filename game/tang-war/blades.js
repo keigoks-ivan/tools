@@ -185,7 +185,7 @@ function silk(c){
 }
 // A silk ribbon tied to the weapon. Its points live in the world: they hang, swing behind a blow,
 // and drift in a little wind. The strip turns its face to the camera.
-function liveRibbon(anchor,len,wid,color){
+function liveRibbon(anchor,len,wid,color,hips){
   const N=16,seg=len/N,pos=new Float32Array((N+1)*6),flow=new Float32Array((N+1)*2),hem=new Float32Array((N+1)*2),idx=[];
   for(let i=0;i<=N;i++){flow[i*2]=flow[i*2+1]=i/N;hem[i*2+1]=1}
   for(let i=0;i<N;i++){const a=i*2;idx.push(a,a+2,a+1,a+1,a+2,a+3)}
@@ -202,18 +202,25 @@ function liveRibbon(anchor,len,wid,color){
   };
   m.customProgramCacheKey=()=>'tang-ribbon'+len;
   const mesh=new T.Mesh(g,m);mesh.frustumCulled=false;mesh.matrixAutoUpdate=false;mesh.matrixWorldAutoUpdate=false;
-  const P=[],Q=[],a=new T.Vector3(),d=new T.Vector3(),v=new T.Vector3(),side=new T.Vector3(),eye=new T.Vector3();let last=0;
+  const center=new T.Vector3(),P=[],Q=[],a=new T.Vector3(),d=new T.Vector3(),v=new T.Vector3(),side=new T.Vector3(),eye=new T.Vector3();let last=0;
   mesh.onBeforeRender=(r,sc,cam)=>{
-    mesh.matrixWorld.identity();anchor.getWorldPosition(a);
+    anchor.getWorldPosition(a);mesh.matrixWorld.makeTranslation(a.x,a.y,a.z);
     const now=performance.now()/1000,dt=min(.05,last?now-last:0);last=now;
     if(!P.length||P[0].distanceToSquared(a)>9){P.length=Q.length=0;for(let i=0;i<=N;i++){P.push(new T.Vector3(a.x,a.y-i*seg,a.z));Q.push(P[i].clone())}}
     P[0].copy(a);Q[0].copy(a);
-    for(let i=1;i<=N;i++){v.subVectors(P[i],Q[i]).multiplyScalar(.94);Q[i].copy(P[i]);P[i].add(v);P[i].y-=6*dt*dt;
-      P[i].x+=sin(now*2.3+i*.7)*.0007*i;P[i].z+=cos(now*1.9+i*.5)*.0007*i}
-    for(let k=0;k<3;k++)for(let i=1;i<=N;i++){d.subVectors(P[i],P[i-1]);const L=d.length()||1e-6;P[i].copy(P[i-1]).addScaledVector(d,seg/L);if(P[i].y<.02)P[i].y=.02}
+    if(hips)center.setFromMatrixPosition(hips.matrixWorld);
+    for(let i=1;i<=N;i++){v.subVectors(P[i],Q[i]).multiplyScalar(.94);Q[i].copy(P[i]);P[i].add(v);P[i].y-=10*dt*dt;
+      P[i].x+=sin(now*2.3+i*.7)*.00023*i;P[i].z+=cos(now*1.9+i*.5)*.00023*i}
+    for(let k=0;k<3;k++)for(let i=1;i<=N;i++){d.subVectors(P[i],P[i-1]);const L=d.length()||1e-6;P[i].copy(P[i-1]).addScaledVector(d,seg/L);if(P[i].y<.02)P[i].y=.02;
+      if(hips&&Math.abs(P[i].y-center.y)<.5){
+        v.subVectors(P[i],center).setY(0);
+        const r=v.length(),radius=.245+Math.max(0,center.y-P[i].y)*.16;
+        if(r>1e-5&&r<radius)P[i].addScaledVector(v,Math.min(seg,radius-r)/r);
+      }
+    }
     cam.getWorldPosition(eye);
     for(let i=0;i<=N;i++){const j=min(i,N-1);d.subVectors(P[j+1],P[j]);v.subVectors(eye,P[i]);side.crossVectors(d,v).normalize().multiplyScalar(wid*.5*(1-.45*i/N));
-      pos.set([P[i].x-side.x,P[i].y-side.y,P[i].z-side.z,P[i].x+side.x,P[i].y+side.y,P[i].z+side.z],i*6)}
+      v.subVectors(P[i],a);pos.set([v.x-side.x,v.y-side.y,v.z-side.z,v.x+side.x,v.y+side.y,v.z+side.z],i*6)}
     g.attributes.position.needsUpdate=true;g.computeVertexNormals();
   };
   return mesh;
@@ -304,7 +311,7 @@ function bowParts(trim,sig){
 
 const shapes=new Map();
 // A group of meshes for one hand. inv carries the T-pose into the hand bone's space.
-export function makeWeapon(kind,hand,inv,{trim,tassel:hair,plain:bare=false,big=1,sig=null}={}){
+export function makeWeapon(kind,hand,inv,{trim,tassel:hair,plain:bare=false,big=1,sig=null,hips=null}={}){
   if(!SIG[sig])sig=null;
   const key=kind+hand+trim+hair+bare+big+sig;
   if(!shapes.has(key)){
@@ -319,7 +326,7 @@ export function makeWeapon(kind,hand,inv,{trim,tassel:hair,plain:bare=false,big=
   }
   const {P,make,R}=shapes.get(key),group=new T.Group(),mats={};
   for(const [g,k] of P){const m=mats[k]??=make[k]();const x=new T.Mesh(g,m);x.castShadow=k!=='silk';x.frustumCulled=false;if(m.time)x.onBeforeRender=()=>{m.time.value=performance.now()/1000};group.add(x)}
-  const silks=R.map(([v,len,wid])=>{const knot=new T.Object3D();knot.position.copy(v);group.add(knot);const r=liveRibbon(knot,len,wid,SIG[sig]?.silk??0xffffff);group.add(r);return r});
+  const silks=R.map(([v,len,wid])=>{const knot=new T.Object3D();knot.position.copy(v);group.add(knot);const r=liveRibbon(knot,len*.35,wid*.48,SIG[sig]?.silk??0xffffff,hips);group.add(r);return r});
   group.edge=(level,tint)=>{const m=mats.steel;if(m)m.glow.value.set(tint).multiplyScalar(level>=5?.9:level>=4?.6:level>=3?.38:sig?.22:.14);if(mats.gem)mats.gem.emissiveIntensity=level>=5?3:level>=3?2.2:1.5};
   group.dispose=()=>{for(const m of Object.values(mats))m.dispose();for(const r of silks){r.material.dispose();r.geometry.dispose()}};
   return group;

@@ -1,3 +1,4 @@
+import { ranks } from './pass.js';
 import { TANG, YAN, kinds } from './war.js';
 
 // Eighteen real battles of the 安史之亂, in order. People, places and turns of events follow
@@ -23,12 +24,12 @@ export const battles=[
   after:[
     {art:'story/silent',head:'阿七沒有回來',text:'二十萬人出關，回來八千多。行川站在照月面前，說不出話。\n「他把馬給了我。他叫我跟你說……鞋子很合腳。」\n照月低頭，看著手上那雙他換下來的舊鞋。'},
     {art:'story/vow',head:'「我沒有看到他倒下。」',text:'照月看著關外。煙還沒有散。\n「那他就還活著。幫我找到他。」\n行川說：「這條命，我欠你們家。」'}],
-  fact:'真的：朝廷逼哥舒翰出關，他大哭一場才走。敵人假裝又少又亂，把唐軍騙進靈寶的窄路，再從山上丟石頭和木頭，用草車放火。同羅騎兵從南山繞到後面。關外三條壕溝，掉下去的人把溝填滿了。編的：照月、行川、阿七，崔乾祐站在山上下令，還有在溝口擋敵人。',
+  fact:'真的：朝廷逼哥舒翰出關，他大哭一場才走。敵人假裝又少又亂，把唐軍騙進靈寶的窄路，再從山上丟石頭和木頭，用草車放火。同羅騎兵從南山繞到後面。關外三條壕溝，掉下去的人把溝填滿了。編的：照月、行川、阿七，崔乾祐站在山上下令，還有在溝口擋敵人、護送傷兵和三度交鋒。',
   field:{w:17,n:-120,s:112},lanes:[-9,0,9],start:{x:0,z:46},tide:{yan:.40,tang:.30},
   setup(m){m.wang=m.lead('wang',-6,40,{hp:800,home:{x:-6,z:22}})},
   parts:[
     {id:'in',scene:'meet',goal:'跟著大軍往前打',kills:36,front:2,
-      enter(m){m.say('wang','敵人好少，隊伍也亂亂的。大家追！',1);m.say('chuan','不對……他們在騙我們往裡面走。',6)}},
+      enter(m){m.later(10,()=>{ranks(m.w,0,m.h.z-12);m.hint('盾後有弓手！重擊破盾，或繞到陣後。')});m.say('wang','敵人好少，隊伍也亂亂的。大家追！',1);m.say('chuan','不對……他們在騙我們往裡面走。',6)}},
     // 阿七 at last, with a ring of men round him.
     {id:'find',goal:'阿七被圍住了，快去救他',at:{x:0,z:26},front:-4,tide:{yan:.22,tang:.16,quiet:true},rest:1,
       enter(m){const {w}=m,[x,z]=[2,-6];brother(m,x,z);m.qi.home={x,z};m.ring=[...w.squad(YAN,Math.round(22*m.size)+6,x,z,{spread:6,mix:['spear','guard','blade'],goal:{x,z}})];for(const u of m.ring)u.chase=true;m.say('qi','不要過來！我、我有槍！',.4);m.say('yue','阿七——！',3)},
@@ -40,7 +41,17 @@ export const battles=[
         const {w,h}=m,z=max(-8,min(20,h.z));
         for(const x of [-13,-8,-3,3,8,13])w.fires.push({x,z:z-17+abs(x)*.3,r:3,t:0});
         for(const [x,k] of [[-9,36],[8,50],[-7,66],[10,80]])w.fires.push({x,z:k,r:2.4,t:0});
-        brother(m);m.wang.home={x:0,z:96};m.convoy(22,h.x,z+2,[{x:2,z:44},{x:-2,z:60},{x:2,z:74},{x:0,z:104}],10,{hp:290});
+        brother(m);m.wang.home={x:0,z:96};m.wounded=m.convoy(22,h.x,z+2,[{x:2,z:44},{x:-2,z:60},{x:2,z:74},{x:0,z:104}],10,{hp:290});
+        for(const u of m.wounded)u.onArrive=()=>{w.stats.rescued=++m.saved};
+        // A different flank and troop type on each retreat. The column keeps moving.
+        const flank=w.rand()<.5?-1:1,bows=w.rand()<.5;
+        m.later(4,()=>{
+          const lead=m.wounded.find(u=>u.alive&&!u.arrived);if(!lead)return;
+          const x=flank*14,Z=min(92,lead.z+14);
+          const ambush=w.squad(YAN,bows?6:4,x,Z,{mix:[bows?'archer':'rider'],spread:2});
+          for(const u of ambush)u.quarry=lead;
+          m.hint((flank<0?'西':'東')+'側有'+(bows?'弓手埋伏':'騎兵追擊')+'，護住傷兵！');
+        });
         m.say('wang','火！前面的路被燒斷了！',.3);m.say('me','往回跑！受傷的先走！',3.4);w.emit('horn',{foe:true});m.roll=1.5;
       },
       step(m,dt){if((m.roll-=dt)<0){m.roll=m.hard?2:2.7;m.w.roll(21,m.h.z+m.w.r(-4,22),-9,m.w.r(-1.5,1.5),1+m.w.rand()*.35)}},
@@ -49,8 +60,41 @@ export const battles=[
       {at:{x:0,z:66},enter:brother,front:50,from:['behind','ahead','around'],mix:['rider','rider','spear','rider','blade'],n:[20,28,40],captain:'yancap3'}),
     rush('wang','人太多了！你們兩個開路，大家跟著殺出去！',{at:{x:0,z:60},front:46}),
     hold('trench','守住壕溝口，讓大家爬過去',[0,86],40,{at:{x:0,z:84},enter:brother,front:70,help:'大家就爬過去了',first:['wang','關口前面有三條溝，人都掉下去了！幫他們擋一下！'],late:['qi','手給我！上來！'],relief:['wang','最後一隊馬軍，跟我回頭衝一次！'],tide:{from:'ahead',yan:.5}}),
-    {id:'cui',scene:'stand',goal:'擋住崔乾祐',detail:'他舉刀發紅光時，按閃避',at:{x:0,z:84},front:60,tide:{yan:.36,tang:.25},
-      enter(m){if(m.qi)m.qi.gone=true;m.foe('cui',0,max(40,m.h.z-24),{hp:1250,style:'long',retreat:.3,power:.9,line:'一個都別放回潼關！',up:'兩個小姑娘，擋得住我一萬人？'});m.say('me','把他還給我！',4)}}
+    {id:'cui',scene:'stand',goal:'擋住崔乾祐',detail:m=>m.s.order,at:{x:0,z:84},front:60,tide:{yan:.26,tang:.2},
+      enter(m){
+        const {w,h,s}=m;if(m.qi)m.qi.gone=true;
+        const z=max(40,h.z-24);
+        const o=m.foe('cui',0,z,{hp:1250,style:'long',retreat:.3,power:.9,line:'一個都別放回潼關！'});
+        s.order='一 · 破陣　重擊破盾，從兩翼切入';
+        ranks(w,0,z+5);
+        const moves=o.style.moves;
+        o.style={...o.style,moves:moves.filter(a=>!a.leap&&!a.again)};
+        o.onDefended=()=>{
+          w.stats.ripostes=(w.stats.ripostes||0)+1;
+          o.counterUntil=w.time+1.5;
+        };
+        o.threshold=.78;
+        o.onPhase=()=>{
+          const duel=o.threshold===.78;
+          o.threshold=duel?.52:0;
+          s.order=duel?'二 · 對刀　看準落刀再擋或閃':'三 · 斷後　避開火線，逼他退兵';
+          s.tideOverride=duel?{off:true}:{yan:.38,tang:.2};
+          o.bigGap=duel?5:4;o.power=duel?1:1.08;
+          o.style={...o.style,moves:duel?moves.map(a=>a.hard?{...a,tell:a.tell+.2}:a):
+            moves.filter(a=>a.leap||!a.hard).map(a=>a.leap?{...a,tell:.62}:a)};
+          if(duel){
+            for(const u of w.units)if(u.side===YAN&&u.alive&&hypot(u.x-o.x,u.z-o.z)<16){u.leave=w.time+.1;u.fade=1.6}
+          }else{
+            for(const side of [-1,1]){
+              w.fires.push({x:side*12,z:o.z+2,r:2.2,t:0});
+              w.squad(YAN,6,side*13,o.z-10,{mix:['rider','blade','spear'],spread:3,chase:true});
+            }
+            w.say(o.who,'兩個小姑娘，擋得住我一萬人？',{side:YAN});
+          }
+          w.crawl(.42,.5);w.emit('turning',{x:o.x,z:o.z,duel});
+        };
+        m.say('me','把他還給我！',4);
+      }}
   ],won:'能走的，都走了'},
 
 { id:'changan',chief:'cuig',morale:35,title:'長安',sub:'逃出京城',year:756,date:'七月',act:'一、家沒了',xy:[400,244],place:'ward',tier:.88,heroes:['yue','chuan','hong'],people:['po','su'],

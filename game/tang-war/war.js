@@ -137,28 +137,32 @@ export class War{
     const h=this.hero,Q=h.queue;if(input.lockNow)this.lockOn();
     // Raising the guard forgets the blows still waiting.
     if(input.guard&&!h.want)h.queue=Q.filter(q=>q.b!=='attack'&&q.b!=='heavy');
-    h.want=!!input.guard;h.heldT=input.hold?h.heldT+real:0;
+    h.want=!!input.guard;h.heldT=input.hold&&!input.guard?h.heldT+real:0;
     const list=input.presses||['special','heavy','attack','dodge','jump','ride'].filter(a=>input[a+'Now']);
-    for(const b of list)this.press(b);
+    for(const b of list)if(!input.guard||h.mounted||!['attack','heavy'].includes(b)||h.state==='guard')this.press(b);
   }
   press(b){
     const h=this.hero,Q=h.queue,at=this.time,blow=b==='attack'||b==='heavy';
     if(b==='attack')h.heldT=0;
     // Stepping aside, leaping and the great blow never wait their turn.
     if(!blow){h.queue=[{b,at}];return}
-    for(const q of Q)q.at=at;
-    const lights=Q.filter(q=>q.b==='attack').length;
-    if(b==='attack'){if(lights<5&&Q.length<6)Q.push({b,at});return}
-    const chain=!Q.some(q=>q.b==='heavy')&&(h.state==='move'||h.state==='idle'||h.state==='run')?h.stage:0;
-    if(Q.filter(q=>q.b==='heavy').length>1)return;
-    let n=0;while(Q.length&&Q.at(-1).b==='attack'){Q.pop();n++}
-    Q.push({b,at,n:min(5,chain+n)});
+    // Remember the charge sequence without committing the player to more swings.
+    if(b==='attack'){
+      const last=Q.at(-1);
+      if(last?.b==='attack'){last.at=at;last.taps=min(5,last.taps+1)}
+      else if(Q.length<2)Q.push({b,at,taps:1});
+      return;
+    }
+    if(Q.some(q=>q.b==='heavy'))return;
+    const chain=h.state==='move'||h.state==='idle'||h.state==='run'?h.stage:0;
+    let n=0;while(Q.length&&Q.at(-1).b==='attack'){n+=Q.pop().taps}
+    Q.push({b,at,n:min(5,chain+n+(h.extra||0))});
   }
   take(...names){
     const h=this.hero,q=h.queue[0];
-    if(q&&names.includes(q.b)){h.queue.shift();h.charge=q.n;return q.b}
+    if(q&&names.includes(q.b)){h.queue.shift();h.charge=q.n;h.extra=q.b==='attack'&&h.stage<6?(h.extra||0)+q.taps-1:0;return q.b}
     // Holding the key keeps the chain going, at its own pace.
-    if(!q&&h.heldT>.26&&names.includes('attack'))return 'attack';
+    if(!q&&!h.want&&h.heldT>.26&&names.includes('attack'))return 'attack';
     return null;
   }
   set(h,state){h.state=state;h.t=0}
@@ -173,14 +177,14 @@ export class War{
     };
     this.near(h.x,h.z,range,u=>{if(u.side===YAN)look(u)});
     for(const g of this.targets)if(!g.broken)look(g);
-    for(const o of this.officers)if(o.alive&&!o.gone&&o.side===YAN)look(o);
+    for(const o of this.officers)if(o.alive&&!o.gone&&!o.fled&&!o.cage&&o.side===YAN)look(o);
     h.yaw=best?atan2(best.x-h.x,best.z-h.z):want;
     return best;
   }
   // One key: hold the eye on the nearest enemy general, or let go. Nobody near: look where the hero looks.
   lockOn(){
     const h=this.hero;if(h.lock){h.lock=null;return this.emit('lock',{on:false})}
-    let best=null,bs=34;for(const o of this.officers)if(o.alive&&!o.gone&&o.side===YAN){const d=hypot(o.x-h.x,o.z-h.z)+(this.view===undefined?0:abs(turn(atan2(o.x-h.x,o.z-h.z)-this.view-PI))*3);if(d<bs){bs=d;best=o}}
+    let best=null,bs=34;for(const o of this.officers)if(o.alive&&!o.gone&&!o.fled&&!o.cage&&o.side===YAN){const d=hypot(o.x-h.x,o.z-h.z)+(this.view===undefined?0:abs(turn(atan2(o.x-h.x,o.z-h.z)-this.view-PI))*3);if(d<bs){bs=d;best=o}}
     h.lock=best;this.emit(best?'lock':'face',{on:true});
   }
   begin(move,input){
@@ -219,7 +223,7 @@ export class War{
   // Straight to the enemy general, if there is one in reach.
   hunt(range){
     const h=this.hero;let best=h.lock&&hypot(h.lock.x-h.x,h.lock.z-h.z)<range+4?h.lock:null,bd=range;
-    if(!best)for(const o of this.officers)if(o.alive&&!o.gone&&o.side===YAN){const d=hypot(o.x-h.x,o.z-h.z);if(d<bd){bd=d;best=o}}
+    if(!best)for(const o of this.officers)if(o.alive&&!o.gone&&!o.fled&&!o.cage&&o.side===YAN){const d=hypot(o.x-h.x,o.z-h.z);if(d<bd){bd=d;best=o}}
     if(!best)return;const x0=h.x,z0=h.z,d=hypot(best.x-h.x,best.z-h.z);h.yaw=atan2(best.x-h.x,best.z-h.z);
     if(d>2.4){this.slide(h,sin(h.yaw)*(d-2),cos(h.yaw)*(d-2));this.emit('blink',{x0,z0,x:h.x,z:h.z,yaw:h.yaw})}
     h.invuln=max(h.invuln,.3);
@@ -240,12 +244,17 @@ export class War{
   fury(seconds=9){const h=this.hero,fresh=!h.rage;h.rage=max(h.rage,seconds);if(fresh){this.emit('rage',{x:h.x,z:h.z});this.burst(h.x,h.z,6,12,9,5)}}
   stepHero(dt,input){
     const h=this.hero,A=h.art;
-    if(h.lock&&(!h.lock.alive||h.lock.gone||hypot(h.lock.x-h.x,h.lock.z-h.z)>46))h.lock=null;
-    // The hand keeps up with the fingers: the more blows are waiting, the faster this one goes.
-    const keen=h.queue.reduce((n,q)=>n+(q.b==='attack'||q.b==='heavy'?1:0),0);
-    h.quick=h.state!=='move'?1:(h.move.heavy?[1.1,1.42,1.65][min(2,keen)]:[1.12,1.6,1.9,2.1][min(3,keen)])*(h.rage>0?1.22:1);
+    if(!h.stage)h.extra=0;
+    if(h.lock&&(h.lock.fled||!h.lock.alive||h.lock.gone||hypot(h.lock.x-h.x,h.lock.z-h.z)>46))h.lock=null;
+    while(h.queue.length&&this.time-h.queue[0].at>(h.queue[0].b==='heavy'?.5:h.queue[0].b==='attack'?.18:.32))h.queue.shift();
+    const chaining=h.queue.some(q=>q.b==='attack'||q.b==='heavy')||h.heldT>.26;
+    h.quick=h.state!=='move'?1:(h.move.heavy?(chaining?1.35:1.1):(chaining?1.85:1.2))*(h.rage>0?1.22:1);
+    const school=h.school;
+    if(school&&h.state==='move'){
+      if(school.flow&&h.combo>=40&&!h.move.heavy)h.quick*=school.flow;
+      if(school.dash&&this.time<h.flying)h.quick*=school.dash;
+    }
     h.t+=dt*h.quick;h.speed=0;
-    while(h.queue.length&&this.time-h.queue[0].at>(h.queue[0].b==='heavy'?1.2:h.queue[0].b==='attack'?.6:.45))h.queue.shift();
     h.invuln=max(0,h.invuln-dt);h.hurtT=max(0,h.hurtT-dt);h.dodgeT=max(0,h.dodgeT-dt);
     if(h.state==='dead'||this.over)return;
     const len=hypot(input.x||0,input.z||0),moving=len>.15,ix=moving?input.x/max(1,len):0,iz=moving?input.z/max(1,len):0;
@@ -263,7 +272,8 @@ export class War{
     if(h.state==='down'){if(h.t>1.0){this.set(h,'idle');h.invuln=.9}return}
     if(h.state==='dodge'){
       const v=13.5*max(0,1-h.t/.44);this.slide(h,sin(h.yaw)*v*dt,cos(h.yaw)*v*dt);h.speed=v;
-      if(h.t>.19){const b=this.take('attack','heavy','special','dodge');if(b)return this.act(b,input)}
+      if(h.t>.12&&h.want)return this.raise(input);
+      if(h.t>.14&&(h.queue[0]?.b!=='dodge'||h.t>.31)){const b=this.take('attack','heavy','special','dodge');if(b)return this.act(b,input)}
       if(h.t>.42)this.set(h,'idle');
       return;
     }
@@ -290,7 +300,7 @@ export class War{
     const b=this.take('attack','heavy','special','dodge','jump','ride');if(b)return this.act(b,input);
     if(h.want&&!h.mounted)return this.raise(input);
     if(h.mounted){
-      const top=12.2;h.rideT=approach(h.rideT,moving?1:0,dt*(moving?1.5:3));
+      const top=12.2*(h.school?.run||1);h.rideT=approach(h.rideT,moving?1:0,dt*(moving?1.5:3));
       if(moving){const t=atan2(ix,iz);h.yaw+=clamp(turn(t-h.yaw),-dt*5.2,dt*5.2)}
       h.speed=top*h.rideT;this.slide(h,sin(h.yaw)*h.speed*dt,cos(h.yaw)*h.speed*dt);
       h.state=h.rideT>.05?'run':'idle';
@@ -299,7 +309,7 @@ export class War{
     }
     if(moving){
       if(h.state!=='run')this.set(h,'run');
-      h.yaw=atan2(ix,iz);h.speed=A.speed*min(1,len);
+      h.yaw=atan2(ix,iz);h.speed=(input.walk?1.65:A.speed*(school?.run||1))*min(1,len);
       this.slide(h,sin(h.yaw)*h.speed*dt,cos(h.yaw)*h.speed*dt);
     }else if(h.state!=='idle')this.set(h,'idle');
   }
@@ -307,7 +317,7 @@ export class War{
   // very moment the blow lands, it throws him off instead.
   raise(input){
     const h=this.hero;this.aim(6,input);
-    h.keen=this.time-(h.lowered??-9)>.35?.24:0;h.stage=0;h.shove=0;this.set(h,'guard');this.emit('guard',{x:h.x,z:h.z});
+    h.keen=this.time-(h.lowered??-9)>.35?.24+(h.school?.keen||0):0;h.stage=0;h.shove=0;this.set(h,'guard');this.emit('guard',{x:h.x,z:h.z});
   }
   stepGuard(dt,ix,iz,input){
     const h=this.hero,b=this.take('attack','heavy','special','dodge','jump','ride');
@@ -316,16 +326,19 @@ export class War{
     const o=h.lock||this.duel;
     if(o&&hypot(o.x-h.x,o.z-h.z)<9)h.yaw+=clamp(turn(atan2(o.x-h.x,o.z-h.z)-h.yaw),-dt*8,dt*8);
     if(h.shove>0){h.shove-=dt;this.slide(h,-sin(h.yaw)*h.shoveV*dt,-cos(h.yaw)*h.shoveV*dt);return}
-    h.speed=(ix||iz)?2.5:0;this.slide(h,ix*h.speed*dt,iz*h.speed*dt);
+    h.speed=(ix||iz)?(h.school?.guardSpeed||2.5):0;this.slide(h,ix*h.speed*dt,iz*h.speed*dt);
   }
   // True when the blade took it.
   block(dmg,x,z,hard,by){
     const h=this.hero;if(h.state!=='guard'||abs(turn(atan2(x-h.x,z-h.z)-h.yaw))>2)return false;
     h.yaw=atan2(x-h.x,z-h.z);h.blocks=(h.blocks||0)+1;
     if(h.t<h.keen){
+      if(h.school?.mend)h.hp=min(h.max,h.hp+h.max*h.school.mend);
+      h.gauge+=h.school?.charge||0;
       h.keen=0;h.parried=this.time;h.invuln=max(h.invuln,.45);h.gauge=min(100,h.gauge+(hard?16:8));this.crawl(.25,hard?.5:.3);
       this.later(0,()=>{const n=this.burst(h.x,h.z,3.6,12*h.power,9,5);if(n)this.credit(n,false)});
       if(by?.named&&by.alive&&!by.ward&&!by.duo){
+        by.onDefended?.();
         by.engaged=true;by.lastHit=this.time;by.poise-=hard?100:40;by.move=null;by.cd=max(by.cd||0,.5);
         if(by.poise<=0){by.poise=0;this.set(by,'broken');this.emit('broken',{o:by,x:by.x,z:by.z})}else this.set(by,'hit');
       }
@@ -360,7 +373,7 @@ export class War{
     }
     if(b==='dodge'){
       const x=input.x||0,z=input.z||0;if(hypot(x,z)>.15)h.yaw=atan2(x,z);
-      this.set(h,'dodge');h.invuln=max(h.invuln,.34);h.dodgeT=.26;h.stage=0;this.emit('dodge',{x:h.x,z:h.z});return;
+      this.set(h,'dodge');h.roll=(h.roll||0)+1;h.flying=this.time+1;h.invuln=max(h.invuln,this.time<(h.nextRoll||0)?.08:.22);h.nextRoll=this.time+.31;h.dodgeT=min(.105,h.invuln);h.stage=0;this.emit('dodge',{x:h.x,z:h.z});return;
     }
     if(b==='jump'){h.vy=8.6;h.y=.05;h.leapV=h.speed||(hypot(input.x||0,input.z||0)>.15?5.5:0);this.set(h,'jump');this.emit('jump');return}
     if(b==='attack'){
@@ -404,7 +417,8 @@ export class War{
   // A blow: everyone inside the arc, at once.
   cleave(m,last,by=this.hero){
     const hero=by.hero,wild=hero&&by.rage>0,power=(hero?by.power*by.art.power*(wild?1.35:1):1),list=[];
-    const face=by.yaw,half=m.arc/2,R=m.reach*(wild?1.2:1)*(hero&&by.edge>=3?1.06:1);
+    const school=by.school,wideBlade=m.heavy&&school?.sweep||1;
+    const face=by.yaw,half=m.arc/2*wideBlade,R=m.reach*wideBlade*(m.far&&school?.range||1)*(wild?1.2:1)*(hero&&by.edge>=3?1.06:1);
     // Whoever stands right beside an archer gets the bow itself, all the way round.
     const beside=hero&&m.far?(m.heavy?3.6:3.1):0;let swept=0;
     const inside=v=>{
@@ -418,17 +432,21 @@ export class War{
     for(const u of list){
       const dx=u.x-by.x,dz=u.z-by.z,d=max(.3,hypot(dx,dz));
       const wide=beside&&d<beside&&half<3&&abs(turn(atan2(dx,dz)-face))>half+.25/max(.5,d);if(wide)swept++;
-      let k=(wide?max(6,m.push):m.push)*this.r(.8,1.25),kx=dx/d*k,kz=dz/d*k;
+      let k=(wide?max(6,m.push):m.push)*(m.heavy&&school?.push||1)*this.r(.8,1.25),kx=dx/d*k,kz=dz/d*k;
       if(m.pull&&!(last&&m.last)){kx=-dx*1.7;kz=-dz*1.7}
       // A shield turns a light blow aside until a heavy one splits it.
-      const facing=u.k.shield&&!m.heavy&&u.state!=='hit'&&abs(turn(atan2(-dx,-dz)-u.yaw))<1&&(u.guard??=2)>0;
+      const facing=u.k.shield&&!school?.pierce&&!(school?.ride&&by.mounted)&&!m.heavy&&u.state!=='hit'&&abs(turn(atan2(-dx,-dz)-u.yaw))<1&&(u.guard??=2)>0;
       if(facing){u.guard--;u.flash=.5;u.vx+=kx*.4;u.vz+=kz*.4;this.emit('clash',{x:u.x,z:u.z});n++;continue}
       const up=m.up?m.up*this.r(.75,1.15):0;
-      if(this.harm(u,m.dmg*(wide?.85:1)*power*this.r(.9,1.12),kx,kz,up,by))kills++;
+      const flank=school?.flank&&dx*sin(u.yaw)+dz*cos(u.yaw)>=0;
+      if(this.harm(u,m.dmg*(wide?.85:1)*power*this.r(.9,1.12)*(flank?school.flank:1),kx,kz,up,by))kills++;
+      else if(m.heavy&&school?.pin)u.stun=this.time+school.pin;
       n++;
     }
     for(const o of this.officers)if(o.alive&&!o.gone&&o.side!==by.side&&inside(o)){
-      this.wound(o,m.dmg*power*(m.named||1),m,by);n++;
+      const counter=hero&&by.state==='move'&&o.counterUntil>this.time&&!o.ward;
+      if(counter){o.counterUntil=0;this.emit('counter',{x:o.x,z:o.z})}
+      this.wound(o,m.dmg*power*(m.named||1)*(counter?2:1),m,by);n++;
     }
     if(hero)for(const g of this.targets)if(!g.broken&&inside({...g,x:g.x-sin(atan2(g.x-by.x,g.z-by.z))*g.r,z:g.z-cos(atan2(g.x-by.x,g.z-by.z))*g.r,y:0})){this.smash(g,m.dmg*power);n++}
     if(hero){
@@ -450,7 +468,7 @@ export class War{
       }
       if(n){
         this.credit(n);
-        this.stop(min(.085,(m.heavy?.045:.022)+n*.0025)/(hero?by.quick:1));
+        this.stop(m.heavy?min(.085,.055+n*.0025):min(.032,.014+n*.0015));
         this.emit('hit',{n,kills,heavy:!!m.heavy,x:by.x+sin(face)*1.6,z:by.z+cos(face)*1.6,at:m.far?list.slice(0,7).map(u=>[u.x,u.z]):null});
         if(m.slow&&n>5)this.crawl(.35,m.slow);
         else if(kills>11)this.crawl(.4,.22);
@@ -581,6 +599,7 @@ export class War{
     if(u.side===YAN){
       if(by?.hero){
         const h=this.hero,s=this.stats;s.ko++;
+        if(h.school?.heal&&s.ko%30===0)h.hp=min(h.max,h.hp+h.max*h.school.heal);
         this.morale=min(100,this.morale+.03*(1-this.morale/120));
         this.emit('ko',{x:u.x,z:u.z,ko:s.ko,captain:!!u.captain});
         // Every hundred men: a breath, and the blood is up. Not more than once in ten seconds: in the thick of a
@@ -674,7 +693,9 @@ export class War{
     const h=this.hero;
     if(this.over||h.state==='dead')return false;
     if(h.dodgeT>0){
-      if(!h.slipped||this.time-h.slipped>1.2){h.slipped=this.time;h.gauge=min(100,h.gauge+9);this.crawl(.3,.42);this.emit('slip',{x:h.x,z:h.z})}
+      if(!h.slipped||this.time-h.slipped>1.2){
+        by?.onDefended?.();
+        h.slipped=this.time;h.gauge=min(100,h.gauge+9);this.crawl(.3,.42);this.emit('slip',{x:h.x,z:h.z})}
       return false;
     }
     if(h.invuln>0)return false;
@@ -746,7 +767,7 @@ export class War{
         u.landed=true;
         if(k.far){if(T)this.loose(u,T)}
         else if(T===h){
-          if(hypot(h.x-u.x,h.z-u.z)<k.reach+.35&&h.y<1.2)this.hurt(k.dmg*(u.captain?1.8:1),u.x,u.z,{by:u});
+          if(hypot(h.x-u.x,h.z-u.z)<k.reach+(u.line&&!u.line.broken&&u.kind==='spear'?.9:.35)&&h.y<1.2)this.hurt(k.dmg*(u.captain?1.8:1),u.x,u.z,{by:u});
         }else if(T&&T.alive&&hypot(T.x-u.x,T.z-u.z)<k.reach+.6){
           if(T.named)this.wound(T,(T.general?(T.chief?3.6:4.8):2.2)*(this.melee?.25:1),{push:0},u);
           else if(this.rand()<.62){
@@ -765,12 +786,29 @@ export class War{
       const want=u.side===YAN&&h.state!=='dead'&&(u.chase||hd<(u.base?13:10))&&hd<(u.chase?60:17);
       u.hunting=want&&(this.chasers<(this.hard?34:28)||u.hunting||u.captain);
       if(u.hunting)u.target=h;
-      else if(u.quarry?.alive&&!u.quarry.gone)u.target=u.quarry;
+      else if(u.quarry?.alive&&!u.quarry.gone&&!u.quarry.arrived)u.target=u.quarry;
       else u.target=this.foeOf(u,u.k.far?16:this.melee?12:u.state==='stand'?6:8.5);
     }
     const k=u.k,T=u.target&&(u.target===h?h.state!=='dead':u.target.alive&&!u.target.gone)?u.target:null;
     let gx,gz,stop=1.2,face=null;
-    if(T){
+    const line=u.line;
+    if(line&&!line.broken&&line.checked!==this.time){
+      line.checked=this.time;
+      const standing=line.guards.filter(g=>g.alive&&g.guard>0&&abs(g.z-line.z)<3&&g.state!=='air');
+      if(standing.length<4||line.dir*(h.z-line.z)<-1||this.time>line.until){
+        line.broken=true;
+        if(this.time<=line.until){this.emit('breach',{x:line.x,z:line.z});for(const g of standing){g.guard=0;g.stun=this.time+1.1}}
+      }
+    }
+    if(u.crossing&&(hd>k.reach||u.cd>0)){
+      gx=u.x;gz=u.crossing+3;
+    }else if(line&&!line.broken){
+      gx=u.slot;gz=line.z-line.dir*u.depth;stop=.4;face=line.dir>0?0:PI;
+      const reach=k.far?k.reach:k.reach+(u.depth?.9:0);
+      if(hd<reach&&u.cd<=0&&(!k.far||hd>4)){
+        u.target=h;return this.attack(u,atan2(hx,hz));
+      }
+    }else if(T){
       const dx=T.x-u.x,dz=T.z-u.z,d=hypot(dx,dz)||.01;face=atan2(dx,dz);
       if(T===h){
         // Only a few step in at once. The others press close and wait for an opening.
@@ -907,7 +945,7 @@ export class War{
     if(hero){
       o.engaged=true;
       if(!open){
-        o.poise-=m.heavy?13:4.5;
+        o.poise-=m.heavy?13+(by.school?.crush||0):4.5;
         if(o.poise<=0){o.poise=0;this.set(o,'broken');o.move=null;this.emit('broken',{o,x:o.x,z:o.z});this.crawl(.3,.35)}
         else if(m.heavy&&o.state!=='attack'&&o.state!=='tell'){this.set(o,'hit')}
         else if(o.state==='idle'||o.state==='run')this.set(o,'hit');
@@ -915,12 +953,17 @@ export class War{
       const dx=o.x-by.x,dz=o.z-by.z,d=max(.4,hypot(dx,dz)),k=(open?2.6:1.2)*(m.heavy?1.6:1);
       o.vx=dx/d*k*2;o.vz=dz/d*k*2;
     }
+    if(o.onPhase&&o.threshold>0&&o.hp<=o.max*o.threshold){
+      o.hp=o.max*o.threshold;o.poise=100;o.ward=true;o.move=null;o.cd=.85;o.big=this.time+1.1;
+      this.set(o,'idle');this.later(.8,()=>{o.ward=false});o.onPhase(o);return;
+    }
     if(o.onRise&&!o.risen&&o.hp>0&&o.hp<o.max*.5){
       const h=this.hero;o.risen=true;o.hp=o.max*.5;o.poise=100;o.power*=1.15;o.ward=true;this.later(1.1,()=>{o.ward=false});this.set(o,'idle');o.move=null;o.cd=1.2;o.big=this.time+2;
       this.emit('rise',{o,x:o.x,z:o.z});this.crawl(.25,.8);
       if(hypot(h.x-o.x,h.z-o.z)<9&&h.state!=='special'&&h.y<1){const a=atan2(h.x-o.x,h.z-o.z);this.slide(h,sin(a)*4,cos(a)*4);h.invuln=max(h.invuln,1)}
       o.onRise(o);return;
     }
+    if(o.onPhase&&o.retreat&&o.hp<=0)o.hp=1;
     if(o.hp<=0){
       if(o.immortal){o.hp=1;return}
       // The one general who must stand: if he goes down, the battle is lost.
@@ -1001,7 +1044,7 @@ export class War{
       if(o.cd<=0&&d<(T===h?4.6:o.far?13:3)){
         const list=o.style.moves.filter(m=>d<m.reach+(m.dash||m.leap?3.5:.2)&&(m.dash||m.leap||d>.2)&&m!==o.lastMove&&!m.hard),big=this.time>(o.big||=this.time+this.r(2,4))&&o.style.moves.filter(m=>m.hard&&d<m.reach+(m.leap?3.5:.2));
         const m=big?.length?this.pick(big):list.length?this.pick(list):null;
-        if(m){if(m.hard)o.big=this.time+this.r(6,9)*(this.hard?.7:1);o.move=m;o.lastMove=m;this.set(o,'tell');if(T===h)this.emit('tell',{id:o.id,x:o.x,z:o.z,tell:m.tell,hard:m.hard,reach:m.reach,o});return}
+        if(m){if(m.hard)o.big=this.time+(o.bigGap||this.r(6,9))*(this.hard?.7:1);o.move=m;o.lastMove=m;this.set(o,'tell');if(T===h)this.emit('tell',{id:o.id,x:o.x,z:o.z,tell:m.tell,hard:m.hard,reach:m.reach,o});return}
       }
       if(o.cd>.25&&d<4.6&&T===h){
         const a=yaw+PI+o.orbit*.5;gx=T.x+sin(a)*3.6;gz=T.z+cos(a)*3.6;stop=.5;if(this.rand()<dt*.4)o.orbit*=-1;
