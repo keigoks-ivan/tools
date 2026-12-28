@@ -41,7 +41,7 @@ test('optional posts stay outside story gates and preserve stealth bypass routes
     assert.equal(posts.length,3);assert.equal(posts.reduce((n,p)=>n+p.enemies.length,0),12);
     for(const p of posts){assert(!es.some(e=>e.id===p.id));assert(!p.after);assert(p.enemies.some(d=>d.patrol));}
   }
-  assert.equal(ZERO.find(e=>e.id==='B2').enemies.length,3);assert.equal(ZERO.find(e=>e.id==='E0').enemies.length,3);
+  assert.equal(ZERO.find(e=>e.id==='B2').enemies.length,3);
   assert.equal(LAST.find(e=>e.id==='B4').enemies.length,1);assert.equal(LAST.find(e=>e.id==='D2C').enemies.length,1);
 });
 

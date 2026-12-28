@@ -30,7 +30,7 @@ function searchlight(scene) {
   const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
     uniforms: { color: { value: white.clone() }, power: { value: 0 } },
     vertexShader: 'varying float vL;varying float vF;void main(){vL=position.z;vec4 p=modelViewMatrix*vec4(position,1.);vec3 n=normalize(normalMatrix*vec3(position.xy,0.));vF=abs(dot(n,normalize(-p.xyz)));gl_Position=projectionMatrix*p;}',
-    fragmentShader: 'uniform vec3 color;uniform float power;varying float vL;varying float vF;void main(){float a=power*pow(vF,1.6)*mix(1.,.16,sqrt(vL))*smoothstep(1.,.86,vL);gl_FragColor=vec4(color*a,a);}' });
+    fragmentShader: 'uniform vec3 color;uniform float power;varying float vL;varying float vF;void main(){float a=power*pow(max(vF,1e-4),1.6)*mix(1.,.16,sqrt(clamp(vL,0.,1.)))*smoothstep(1.,.86,vL);gl_FragColor=vec4(color*a,a);}' });
   const cone = new THREE.Mesh(geo, mat); cone.name = '獨眼・光束'; cone.userData.noAO = true; cone.frustumCulled = false; cone.visible = false; cone.renderOrder = 6; scene.add(cone);
   const flare = new THREE.Mesh(new THREE.CircleGeometry(1, 24), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { color: mat.uniforms.color, power: mat.uniforms.power },
     vertexShader: 'varying vec2 vP;void main(){vP=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',

@@ -24,9 +24,6 @@ export function createFootOperation(E, G, input) {
     if(E.id==='A'&&index===0)state.reliefVented=true;
     switch(step.event){
       case 'dispatch':state.reliefConvoy=true;break;
-      case 'stretcher':state.traceLanes=true;break;
-      case 'split':state.traceRiders??=state.ambulance?4:2;break;
-      case 'storeGate':state.traceLift=true;break;
     }
     if (step.event==='radio') G.audio.radio('in');
     else if (step.use) G.audio.door(v(step.at));
@@ -93,7 +90,6 @@ export function createFootOperation(E, G, input) {
         if (target?.alive) G.hud.pins.push({ p: targets[step.alternate].p, h: .5 });
       }
       if (G.scout?.active) return;
-      if(step.event==='diversion'&&state.diverted){advance(step);return;}
       if (step.rescue&&!state.ambulance) {
         const van=[-17,39.8,-4.2];
         G.hud.pins.push({p:v(van,1.3),h:.4});

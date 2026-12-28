@@ -81,8 +81,8 @@ test('mech event queue respects seven or nine live units while death events stay
 test('all three campaigns have finite authored reinforcements and leave infiltration objectives optional', () => {
   // The prequel now uses resident patrols, alarm responses and story-triggered pursuers.
   assert.equal(ENCOUNTERS.flatMap(e => e.response?.enemies || []).length, 0);
-  assert.equal(ENCOUNTERS.flatMap(e => e.stealth?.reinforce || []).length, 5);
-  assert.deepEqual(ENCOUNTERS.filter(e=>e.after).map(e=>[e.id,e.enemies.length]), [['D1',5],['D2',3],['D3',3],['I2',7],['J4',2],['G4',3],['G2',6]]);
+  assert.equal(ENCOUNTERS.flatMap(e => e.stealth?.reinforce || []).length, 4);
+  assert.deepEqual(ENCOUNTERS.filter(e=>e.after).map(e=>[e.id,e.enemies.length]), [['D1',5],['D2',3],['D3',3],['I2',7],['G4',3],['G2',6]]);
   assert.equal(LAST.flatMap(e => e.response?.enemies || []).length, 19);
   assert.equal(MECH6.waves.flatMap(w => w.reinforce || []).length, 8);
   assert.equal(Object.values(MECH_CONFIGS).flatMap(c => c.waves).flatMap(w => w.reinforce).length, 22);

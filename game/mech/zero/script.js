@@ -1,7 +1,8 @@
 // 前五章沿用原檢查點識別碼。敵人獨立巡邏，任務由玩家行動推進。
 import * as THREE from 'three';
-import { garrison } from './muster.mjs?v=4';
+import { garrison } from './muster.mjs?v=5';
 import { RIOT, F2 } from './blackout.mjs';
+import { PARK } from './highway-plan.mjs';
 
 const V = (x, z, y = 0) => new THREE.Vector3(x, y, z);
 const OP = '白鷺（指揮所）', ME = '零號', EN = '獵犬軍團通訊', DOG = '黑犬（獵犬軍團）', NOISE = '通訊';
@@ -25,8 +26,8 @@ export const CHAPTERS = [
   { n: 5, name: '第七機庫', en: 'HANGAR 7', start: 'ch5', yaw: 0, music: 5 },
   { n: 6, name: '蒼焰', en: 'IGNITION', mech: true },   // 開蒼焰（見 MECH6、mech6.js）
 ];
-// J2 之後由 main 接手真正的圍牆外機甲。
-export const MECH_WALK = { ch: 4, after: 'J2', at: p => p.x > 14 && p.z > -34 };
+// J3 之後由 main 接手真正的圍牆外機甲。
+export const MECH_WALK = { ch: 4, after: 'J3', at: p => p.x > 14 && p.z > -34 };
 
 const go = (label, at, via = [], extra) => ({ label, at, via, ...extra });
 const use = (label, at, event, via = [], extra) => go(label, at, via, { use: .6, event, ...extra });
@@ -34,7 +35,6 @@ const op = (success, steps, choice) => ({ bypass: true, success, choice, steps: 
 const phase = (id, ch, obj, guide, enemies, operation, extra) =>
   ({ id, ch, obj, guide, enemies, operation, trigger: () => true, lines: [], done: [], ...extra });
 const viaWest = [[14,68],[14.1,54.28,7],[11.3,54.6,7],[11.4,70,7]];
-const rampExit = [[-4.4,41.3,6],[-2.9,42.7,6],[-1.95,41.2,6],[1,38.6,5.4]];
 
 // 從車尾的鋼箱裡繞出來，沿街走到北門
 const fromVan = [[-43,-38.4],[-43,-42],[-24,-41.4],[-20.4,-43.9],[-12,-43.9],[-10,-42.4],[-10,-38]];
@@ -218,77 +218,31 @@ export const ENCOUNTERS = [
     ]),
     { after:'KEY', wait:1, mark:V(-22,28), next:'離開北區', lines:[[EN,'他在病房。封死整棟！']] }),
 
-  // 04  上橋前救護車已在路上。橋面斷裂會封住一條車道，保留另一側和下橋通路。
-  phase('J1', 4, '登上高架，追上救護車隊', [-30.75,41,6], [
+  // 04  開車逃命：上橋搶車，獨眼落在身後（highway.mjs）；公路跑完摔進貨場，走到第七機庫。
+  phase('J1', 4, '上橋，搶那台車', [-30.75,41,6], [
       { type: 'trooper', x: -15.3, z: 47.8, y: 6, yaw: -Math.PI / 2 },
-      { type: 'shield', x: -9, z: 42.2, y: 6, yaw: -Math.PI / 2 },
+      { type: 'trooper', x: -9, z: 42.2, y: 6, yaw: -Math.PI / 2 },
       { type: 'trooper', x: -3, z: 48.7, y: 6, yaw: -Math.PI / 2, patrol: [[-3, 48.7], [-10, 45], [2, 44]] },
-      { type: 'heavy', x: -6, z: 44.6, y: 6, yaw: -Math.PI / 2 },
-      { type: 'officer', x: 1, z: 45.5, y: 6, yaw: -Math.PI / 2 },
-      { type: 'trooper', x: 4, z: 48.5, y: 6, yaw: -Math.PI / 2 },
-      { type: 'sniper', x: -24, z: 62.7, y: 16, yaw: Math.PI, post: true },
-      { type: 'drone', x: -16, z: 45, y: 12 },
+      { type: 'officer', x: 1, z: 45.2, y: 6, yaw: -Math.PI / 2 },
     ],
-    op('找到橋上的救援班',[
-      go('由逃生梯上橋',[-30.75,41,6],[[-30.75,30]],{event:'convoy',checkpoint:true,
-        say:['救護隊','西側的救護員被鎖在護欄邊了。能把隔離門打開嗎？']}),
-      use('打開護欄讓救援班撤到西梯',[-33.2,46.6,6],'stretcher',[[-32.6,44,6]],{r:1.3}),
-    ])),
-  phase('J3', 4, '替車隊開通出口', [-19.5,41.3,6], [
-      { type: 'drone', x: -6, z: 45, y: 10 },
-      { type: 'drone', x: -11, z: 47.5, y: 11 },
-    ],
-    op('車隊開始移動',[use('扳開分流閘或擊破高處的干擾器',[-19.5,41.3,6],'split',[[-27,46.1,6],[-21.35,46.2,6],[-21.3,43.2,6]],{alternate:'jamC',
-      spur:{id:'beacon',at:[-29.2,48.2,6],label:'接上救護車隊的備用燈，引開獵犬',after:'車隊正在引開獵犬，打開分流閘'}})],'convoyRoute'),
-    {done:[[OP,'……是我，零號。他們打碎了電台。車隊已經過橋！']]}),
-  phase('J4', 4, '橋面斷裂！從南側車道撤離', [1,38.6,5.4], [
-      { type: 'trooper', x: 4.5, z: 15.2, yaw: 0, alert: true },
-      { type: 'trooper', x: -1.2, z: 18.5, yaw: 0, alert: true },
-    ],
-    op('通過斷橋',[go('沿紅燈下匝道',[1,36.3,4.4],rampExit)]),{
-      after:'J3',lines:[[EN,'獵犬機已進入高架路。']],
-    }),
-  phase('J2', 4, '從匝道下到倉庫', [2,25], [
-      { type: 'trooper', x: 4.5, z: 20.5, yaw: 0, alert: true },
-      { type: 'officer', x: -1.4, z: 16.6, yaw: 0, alert: true },
-      { type: 'shield', x: 10, z: 16.5, yaw: -Math.PI / 2, alert: true },
-      { type: 'heavy', x: 12, z: 17.5, yaw: -Math.PI / 2, alert: true },
-    ],
-    op('離開高架道路',[
-      go('離開匝道，進入橋下卸貨棚',[1.5,24],[[1.5,26]],{r:1.15,event:'canopy',
-        say:[ME,'倉庫裡還有工人。把貨倉側門拉起來，他就能從橋下撤走。']}),
-      use('從卸貨棚解除貨倉絞盤的煞車',[-.82,21.65],'storeGate',[],{checkpoint:true,r:1.36}),
-      go('從貨車前方穿過，進入倉庫',[4,16.6],[[.5,21.55],[3.95,21.55]]),
-    ])),
-  phase('E0', 4, '擺脫追蹤，開通吊運線', [16.5,16.5], [
-      { type: 'trooper', x: 40, z: 15.4, yaw: Math.PI / 2 },
-      { type: 'trooper', x: 15.6, z: -4, yaw: Math.PI, patrol: [[15.6, -4], [15.6, -20]] },
-      { type: 'trooper', x: 44, z: -22, yaw: Math.PI / 2 },
-    ],
-    op('已穿過吊運線',[
-      go('從貨倉東門出發',[16.5,16.5],[[6.3,16.5],[10,16.5]],{checkpoint:true}),
-      go('沿西側貨櫃掩護前進',[26,-8.7],[[17.4,12],[18.35,5],[18.44,-.88],[25.9,-1.4]],{r:1.9,say:[ME,'感應板還有電。我能借獵犬的衝擊把貨櫃吊起來！']}),
-      use('引紅圈到黃環，或手動起吊',[26,-10.45],'diversion',[],{use:1.12,r:1.68}),
-      go('從升起的貨櫃下方穿過',[35,-9.92],[[29.72,-10.9],[33.6,-10.9]],{checkpoint:true}),
-      go('穿過鐵網缺口，從外圍登上裝卸棧橋',[59.4,-9.1,4.6],[[43,-9.9],[49,-9.1],[57.8,-9.1,4.6]],{checkpoint:true,r:1.12,
-        say:[OP,'橋還吊著。北側的控制室能放橋，想避開獵犬就先關掉轉播台。']}),
-      use('前往棧橋北端，放下跨線橋',[59.2,12.9,4.6],'span',[[59.3,1.5,4.6],[59.3,7.8,4.6]],{checkpoint:true,r:1.3,
-        spur:{id:'relayOff',at:[59.8,-4.85,4.6],label:'切斷轉播台，讓獵犬失去追蹤',after:'追蹤中斷，去北端放下跨線橋'}}),
-      go('跨越圍欄，沿西梯下到基地入口',[35.5,3.1],[[59.2,16.4,4.6],[43.25,16.4,4.6],[43.25,14.6,4.6],[43.25,7.76],[41.5,7.76],[41.5,3.1]]),
-    ]),
-    {stealth:{quietIf:'relayOff',reinforce:[{type:'drone',x:43,z:-17,y:7}],lines:[[EN,'貨場有動靜！']]} }),
-  phase('E', 4, '趕在獵犬機之前打開基地大門', [28,18.5], [
-      { type: 'trooper', x: 23, z: -20, yaw: Math.PI, patrol: [[23, -20], [31, -20]] },
+    op('甩掉牠',[
+      go('上橋',[-30.75,41,6],[[-30.75,30]],{checkpoint:true}),
+      use('搶下那台車',[1.2,48.95,6],'escape',[[-28,46,6],[-21.35,47.6,6],[-15,48.4,6],[-8.4,48.4,6],[-3,48.95,6]],{r:2.1}),
+    ]),{noReserve:true}),
+  phase('J3', 4, '甩掉獨眼', PARK, [],
+    op('甩掉了',[go('一路往東衝',PARK,[],{auto:G=>G.map.journey.road.finished})])),
+  phase('E', 4, '進第七機庫', [28,18.5], [
+      { type: 'trooper', x: 23, z: 1, yaw: Math.PI, patrol: [[25, 0], [30, 4]] },
       { type: 'heavy', x: 24.6, z: 13.4, yaw: Math.PI },
-      { type: 'trooper', x: 42, z: 10, yaw: Math.PI },
+      { type: 'trooper', x: 36, z: 4, yaw: Math.PI },
       { type: 'officer', x: 27.5, z: 16, yaw: Math.PI },
-      { type: 'drone', x: 30, z: -4, y: 7 },
-      { type: 'trooper', x: 33, z: -23, yaw: Math.PI },
+      { type: 'drone', x: 30, z: 4, y: 7 },
     ],
-    op('第七機庫的引道已開', G=>G.journeyState.convoyRoute==='manual'
-      ? [go('救護隊從裡面接應，穿越大門',[28,19.7],[[35.2,9.8],[32.1,10.5],[32.1,14.5],[34.65,14.58],[34.65,19]],{event:'gate'})]
-      : [use('在貨場手動解鎖大門',[18.3,7.8],'gate',[[34.1,3.1],[26,2.1],[18.42,1.68]]),go('從北側入口接近基地',[28,19.7],[[17.2,17.5],[21,18.5]])]),
-    { mark:V(28,23),next:'進入基地大門' }),
+    op('大門開了', [
+      use('打開大門',[18.3,7.8],'gate',[[38,-20],[38,-14.2],[26,-13],[26,-8],[25.6,-2.4],[18.42,1.68]],{checkpoint:true}),
+      go('進機庫',[28,19.7],[[17.2,17.5],[21,18.5]]),
+    ]),
+    { mark:V(28,23),next:'進機庫' }),
 
   // 05  保險絲與電箱沿用實體道具。開機作業由載人升降台及懸空天橋接替。
   phase('F', 5, '潛入機庫地面設施', [32,39], [
@@ -479,7 +433,7 @@ export const LINES = {
   start: [[EN,'修蒼焰的人在樓裡。獨眼，拆了。'],[OP,'零號，快跑！往上！']],
   ch2: [[ME,'前面那台車裡有無人機。借我用。']],
   ch3: [[ME,'蒼焰的鑰匙在醫院裡。進去拿。']],
-  ch4: [[OP, '接應隊上了高架。從逃生梯追上去。'], [EN, '找到聯邦指揮所了。突入！'], [OP, '零號，別回頭。把金鑰帶到機庫——'], [NOISE, '（槍聲、雜訊）……訊號中斷……'], [ME, '白鷺？……白鷺！']],
+  ch4: [[ME,'去機庫要過橋。橋上有車。']],
   ch5: [[OP, '大門後面就是第七機庫。'], [OP, '他們已經打進去了……快，零號。'], [OP, '金鑰收好。那是隼交給你的。']],
   mech: [[OP, '……停下。別動。', NOW], [OP, '圍牆外面，那是獵犬機。它的感測器掃過來了。', NOW], [OP, '……它往北走了。繼續前進。', NOW]],
   hatch: [[OP, '駕駛艙開了。金鑰插右手邊，轉到底——進去吧，零號。']],

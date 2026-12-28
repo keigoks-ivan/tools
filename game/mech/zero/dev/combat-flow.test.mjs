@@ -13,34 +13,17 @@ function setup(id,story={}){
 }
 
 test('legacy work and result checkpoints resume the original event once and preserve the selected route',()=>{
-  for(const [id,event] of [['C3','railSupply'],['J3','split'],['G3','east'],['G4','lift']]){
+  for(const [id,event] of [['C3','railSupply'],['G3','east'],['G4','lift']]){
     const {e,G,input,events}=setup(id),steps=e.operation.steps(G);
     const i=steps.findIndex(step=>step.event===event);
     assert(i>=0);
     const s=G.journeyState;
     s.work={encounter:id,label:steps[i].label,selected:'alternate',data:{round:1}};
-    if(id==='J3')s.work.result={flags:{silentExit:true}};
     const op=createFootOperation(e,G,input);
     op.update(.01);
     assert.equal(op.task.index,i+1);
     assert.deepEqual(events,[event]);
     assert(!s.work);
-    if(id==='J3'){assert(s.silentExit);op.complete();assert.equal(s.convoyRoute,'alternate');}
-  }
-});
-
-test('a single interaction or a destroyed target immediately opens the convoy route',()=>{
-  for(const key of ['KeyE','Tlock','alternate']){
-    const {e,G,input,events}=setup('J3');
-    G.player.pos={x:-19.5,y:6,z:41.3};
-    input.pressed=k=>k===key;
-    if(key==='alternate')G.map.targets.jamC={obj:{alive:false}};
-    const op=createFootOperation(e,G,input);
-    op.update(.01);
-    assert(op.done);
-    op.complete();
-    assert.deepEqual(events,['split']);
-    assert.equal(G.journeyState.convoyRoute,key==='alternate'?'alternate':'manual');
   }
 });
 

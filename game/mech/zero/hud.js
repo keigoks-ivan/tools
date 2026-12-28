@@ -24,6 +24,7 @@ export class HUD {
   resize() { const d = Math.min(devicePixelRatio, 2); this.c.width = innerWidth * d; this.c.height = innerHeight * d; this.d = d; this.touchLayout = globalThis.matchMedia?.('(pointer: coarse)').matches && innerWidth >= 650 && innerWidth > innerHeight; }
   // now＝戰鬥喊話（發現敵人、狙擊手、重裝兵）：插隊馬上播，不排在一長串劇情對白後面；
   //   被打斷的劇情句還沒看完七成就放回隊伍最前面，喊話播完從頭再播一次
+  hush() { this.sub = null; this.subQ.length = 0; }
   say(who, text, t = 3.5, now = false) {
     const it = { who, text, t, T: t, now };
     if (!now) { this.subQ.push(it); return; }
@@ -60,6 +61,8 @@ export class HUD {
     for (let i = this.dmg.length - 1; i >= 0; i--) {
       if ((this.dmg[i].t -= dt) <= 0) this.dmg.splice(i, 1);
     }
+    if(G.road?.booting&&!P.dead)return;
+    if(G.road?.active){G.road.draw(this,W,H,dt);if(!P.dead){if(this.touchLayout)this._touchVitals(W,H,G,true);else this._vitals(W,H,G,true);}this._subs(dt,W,H);return;}
     if(G.railInput&&this.rail&&!P.dead){
       this._rail(W,H);this._subs(dt,W,H);
       this.hit=Math.max(0,this.hit-dt);
@@ -225,16 +228,17 @@ export class HUD {
     x.restore();
   }
 
-  _touchVitals(W, H, G) {
+  _touchVitals(W, H, G, bare = false) {
     const x = this.x, vm = G.vm, P = G.player;
     const left = 155, right = W - 215, mid = (left + right) / 2;
     const bars = Math.min(110, (right - left) * .23);
     x.save();
-    x.fillStyle = 'rgba(5,15,20,.85)'; x.fillRect(left, H - 58, right - left, 52);
+    x.fillStyle = 'rgba(5,15,20,.85)'; x.fillRect(left, H - 58, bare ? bars + 62 : right - left, 52);
     x.textAlign = 'left'; x.textBaseline = 'middle'; x.font = `600 15px ${BODY}`;
     x.fillStyle = '#d3e4e7'; x.fillText('護盾', left + 9, H - 43); x.fillText('生命', left + 9, H - 21);
     this._bar(left + 48, H - 47, bars, 7, P.shield / 60, CY, '#33494f');
     this._bar(left + 48, H - 25, bars, 7, P.hp / 100, P.hp < 35 ? RD : '#e8f3f6', '#33494f');
+    if (bare) { x.restore(); return; }
     x.fillStyle = CY; x.fillText(vm.reloadT >= 0 ? '換彈中…' : vm.W.name, mid + 8, H - 43, right - mid - 20);
     x.fillStyle = AM; x.fillText(`手榴彈 ×${G.nadeN}`, mid + 8, H - 20);
     x.textAlign = 'right'; x.font = `700 23px ${DISPLAY}`; x.fillStyle = vm.ammo[vm.cur] ? '#eef6f8' : RD;
@@ -243,7 +247,8 @@ export class HUD {
     x.restore();
   }
 
-  _vitals(W, H, G) {
+  // bare＝只畫生命和護盾（開車逃命時手上沒有槍）
+  _vitals(W, H, G, bare = false) {
     const x = this.x, vm = G.vm, P = G.player;
     x.save(); x.shadowColor = 'rgba(0,0,0,.9)'; x.shadowBlur = 3;
     // ---- 左下：生命＋護盾
@@ -254,6 +259,7 @@ export class HUD {
     x.shadowBlur = 0;
     this._bar(bx + 52, by - 36, bw, 8, P.shield / 60, CY, 'rgba(127,243,255,0.15)');
     this._bar(bx + 52, by - 8, bw, 12, P.hp / 100, P.hp < 35 ? RD : '#e8f3f6', 'rgba(255,255,255,0.12)');
+    if (bare) { x.restore(); return; }
     // ---- 右下：武器與彈量
     const n = vm.ammo[vm.cur], mag = vm.W.mag;
     const rx = W - 34;

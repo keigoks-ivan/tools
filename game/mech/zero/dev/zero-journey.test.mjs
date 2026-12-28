@@ -119,8 +119,8 @@ test('停電醫院：拿盾牌、上二樓、穿過病房、拿鑰匙，等牆�
   assert(G.journeyState.dark&&G.journeyState.wallOpen);
   assert(CHAPTERS[2].end.at(player.pos));
 });
-test('bridge, ramp and service yard lead to hangar gate',()=>{
-  play(['J1','J3','J4','J2','E0','E'],4,[-33,27]);
+test('上橋搶車、開到貨場，走到第七機庫',()=>{
+  play(['J1','J3','E'],4,[-33,27]);
   walk([[28,23]],'gate');
   assert(CHAPTERS[3].end.at(player.pos));
 });
@@ -149,24 +149,6 @@ test('the garage shutter moves with its collider and closes on checkpoint reset'
   map.journey.reset(1,new Set(['B','B2']),G);
   assert(!panel.visible&&!blocks());
 });
-test('a remote bridge release leaves the yard gate to be operated by hand',()=>{
-  G.journeyState={};
-  map.journey.reset(4,new Set(),G);
-  const jam=map.targets.jamC;
-  const prev=jam.obj;
-  try{
-    jam.obj={alive:false};
-    player.reset(at([-30.75,41,6]),0);
-    const op=createFootOperation(E('J3'),G,input);
-    op.update(dt);assert(op.done);op.complete();
-    assert.equal(G.journeyState.convoyRoute,'alternate');
-    assert.equal(E('E').operation.steps(G)[0].event,'gate');
-    assert(E('E').operation.steps(G)[0].use>0);
-    G.journeyState.convoyRoute='manual';
-    assert.equal(E('E').operation.steps(G)[0].use,undefined);
-  }finally{jam.obj=prev;}
-});
-
 test('if the pilot falls after the lift, the old stairs still reach the hatch',()=>{
   const done=new Set(ENCOUNTERS.filter(e=>e.id!=='G2').map(e=>e.id));
   G.journeyState={};
@@ -192,11 +174,6 @@ test('蒼焰折返市場和封鎖線時，重試落點在目標區內，周圍�
   }
 });
 
-test('the alternate convoy choice leaves a walkable manual gate route',()=>{
-  play(['E'],4,[35.5,3.1],{convoyRoute:'alternate',diverted:'shock'});
-  walk([[28,23]],'gate');
-  assert(CHAPTERS[3].end.at(player.pos));
-});
 test('the east winch checkpoint resumes underground and leads through the opened door',()=>{
   const done=new Set(ENCOUNTERS.filter(e=>e.ch<5).map(e=>e.id).concat(['F','F2','G1']));
   G.journeyState={east:true,trail:{id:'G3',next:2}};
