@@ -44,20 +44,6 @@ function scenario(n,xyz,finished=[],state={}) {
   return {G,p,done,saves,tick,start,walk,hold};
 }
 
-test('冷庫負載分流必須通過兩端感應架和低通道；正門仍可直接走',()=>{
-  const c=scenario(2,[-90,0,-110]);
-  const op=c.start('D0');
-  c.walk(-85,-110);c.tick(90,{my:1});
-  assert(c.p.x<-79.5);assert(!c.G.journeyState.plasma);
-  c.walk(-51,-110,true);assert(c.G.journeyState.plasma);
-  c.walk(-45,-110);c.walk(-44,-104);c.walk(-35.5,-104);
-  assert(op.done);c.tick(100);assert(!scene.getObjectByName('blood-coolers').visible);
-  const direct=scenario(2,[-90,0,-101]);
-  const d0=direct.start('D0');
-  direct.walk(-44,-101);direct.walk(-35.5,-104);
-  assert(d0.done);assert(!direct.G.journeyState.plasma);
-});
-
 test('追上滑車後玩家確實被帶動，離開再踏上時重新同步，離線檢查點保留停靠位置',()=>{
   const c=scenario(3,[39,0,50],['F3']);
   c.start('G1');
@@ -111,16 +97,6 @@ test('選擇繞道獲得的額外支援會改變機甲戰，舊檢查點不繼�
   assert.equal(plan(7).waves[0].intercept.list.length,1);
   assert.equal(plan(7).waves[1].operation.points[0].seconds,25);
   assert.equal(MECH_CONFIGS[7].waves[0].intercept.list.length,2);
-});
-
-test('遠離冷庫會略去室內細節，切換無人機視野會恢復，碰撞全程有效',()=>{
-  const c=scenario(2,[92,0,-12]);
-  const fridge=scene.getObjectByName('refrigeration-line'),yard=scene.getObjectByName('transfer-lane');
-  c.tick(12);
-  assert(!fridge.visible&&yard.visible);assert.equal(solid.floorAt(-85,-101,.36),.28);
-  c.G.scout.active=true;c.G.camera={position:new THREE.Vector3(-87,4,-105)};
-  c.tick(12);
-  assert(fridge.visible&&!yard.visible);assert.equal(solid.floorAt(-85,-101,.36),.28);
 });
 
 test('胸前空橋要等蒼焰實際對準；錯誤的拖吊進度不能污染角色座標',()=>{

@@ -110,21 +110,6 @@ export function createFootOperation(E,G,input) {
         }
         else if(alternate&&E.id==='B5')guide('leave',[[-169,-145,3.6],[-169,-135],[-180,-133],[-180,-125]],'走下夾層，從北側出貨口離開');
         else if(E.id==='C')guide('west-door',[[-170,-105],[-153,-100],heading(point)]);
-        else if(E.id==='D0'){
-          if(onFoot&&!ledger.plasma&&p.x>-91&&p.x<-44&&Math.abs(p.z+110)<1.48&&p.y<.45){
-            if(!ledger.coldEntry&&Math.abs(p.x+85)<1.4){
-              ledger.coldEntry=true;G.hud.note('血漿箱已定位．蹲低通過另一端綠燈感應架','#96f3ce');
-            }
-            if(ledger.coldEntry&&Math.abs(p.x+68)<1.4)ledger.coldMiddle=true;
-            if(ledger.coldMiddle&&Math.abs(p.x+51)<1.4){
-              ledger.plasma=true;G.audio.door(p);G.saveJourney();
-              G.hud.note('血漿改送醫療站．出貨門已開，北堤可直接轉運','#96f3ce');
-            }
-          }
-          if(ledger.plasma)guide('blood',[[-45,-110],[-44,-104],heading(point)],'血漿已改送．從東側大門出去');
-          else if(p.z<-107&&p.x<-44)guide(ledger.coldEntry?'low':'lowEntry',ledger.coldEntry?[[-51,-110]]:[[-85,-110]],'蹲低穿越綠色感應架，改送血漿');
-          else guide('cold',[[-90,-101],[-44,-101],heading(point)],'藍燈輸送帶直達出口．左側綠燈通道可改送血漿');
-        }
         else if(point===BRAKE){
           const north=p.z>82;
           guide(p.y>4?'onLoft':north?'highN':'highS',p.y>4?[heading(point)]:[[66,north?100:63],[66,north?87:76,4.2],heading(point)],'登上東側橙梯，解除船塢止退鎖');
@@ -191,7 +176,6 @@ export function createFootOperation(E,G,input) {
         G.hud.say('白鷺',alternate?'橙梯上面是貨運紀錄。走過燈架時，左側辦公室還有夜班醫護的名字。':'柵門可以開了。楠的工程隊就在門後。',4,true);
       }
       if(E.id==='B4'&&ledger?.roster)recordSupport('roster');
-      if(E.id==='D0'&&ledger?.plasma)recordSupport('plasma');
       if(E.id==='G1'&&ledger?.braked)recordSupport('winch');
       if(def.reward)try {
         const record=JSON.parse(localStorage.getItem('lastline.operations'))||{};

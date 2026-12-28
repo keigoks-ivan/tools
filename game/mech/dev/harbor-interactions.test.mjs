@@ -30,12 +30,12 @@ test('所有港區 E 拿取與控制站即使沒有掃描資產也有對應實�
       const p=h.p.clone();solid.pushOut(p,.35,0,1.7,.45);assert(p.distanceTo(h.p)<.01,E.id+' 站點不可通行');
     }
   }
-  assert.equal(stations,10);assert(map.keyHandle.triangles>0);
+  assert.equal(stations,5);
   const {trucks,triangles}=map.openingConvoy;
   assert.equal(map.meshes.length,15);assert.equal(map.totalMeshes,20);assert(map.baseTriangles<150000);assert(map.kitano.triangles<52000);
   assert(trucks.length*triangles<4000);assert(trucks.reduce((n,truck)=>n+truck.children.length,0)<=12);
   const truckBoxes=solid.list.filter(box=>box.openingTruck);
-  assert.equal(truckBoxes.length,2);assert.equal(map.baseColliders-truckBoxes.length,2938,'夜間貨場的貨櫃、掩體、探照燈塔與無線電室設備');
+  assert.equal(truckBoxes.length,2);assert.equal(map.baseColliders-truckBoxes.length,2932,'夜間貨場的貨櫃、掩體、探照燈塔與無線電室設備');
 });
 test('拿取與安裝可重設，操作只更新道具本身，不更動其他合併幾何',()=>{
   const {map}=harbor(),item=map.items.codes.h,peer=map.items.smap.h;
@@ -43,7 +43,6 @@ test('拿取與安裝可重設，操作只更新道具本身，不更動其他�
   item.hide();item.hide();assert(item.ranges.every(r=>current(r).every(v=>v===0)));
   assert.deepEqual(peer.ranges.map(current),outside);
   item.reset();item.show();assert.deepEqual(item.ranges.map(current),original);
-  map.keyMesh.visible=false;assert(!map.keyHandle.visible);map.keyMesh.visible=true;assert(map.keyHandle.visible);
   const radio=map.items.radio;assert(radio.persistent);radio.h.install();assert(radio.h.visible&&radio.h.installed);
   radio.h.hide();radio.h.reset();assert(radio.h.visible&&radio.h.signal.visible&&!radio.h.installed);
   for(const handles of Object.values(map.operationProps))for(const h of handles) {

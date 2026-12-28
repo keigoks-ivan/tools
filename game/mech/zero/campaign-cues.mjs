@@ -5,10 +5,10 @@ const footChapters = ['zFall', 'zCord', 'zNorth', 'zRoad', 'zHangar'];
 export function footCue(sequel, chapter, done, scenic) {
   if (sequel) {
     if (chapter === 1 && done.has('N4')) return 'lAlarm';
-    if (chapter === 2 && done.has('KEY')) return 'lAuth';
+    if (chapter === 2 && done.has('K2')) return 'lFreeze';
     if (scenic) return 'lHill';
     if (chapter === 1) return 'lNight';
-    return chapter === 2 ? 'lOrders' : 'lDocks';
+    return chapter === 2 ? 'lCold' : 'lDocks';
   }
   if (chapter === 3 && done.has('KEY')) return 'zKey';
   if (chapter === 5 && done.has('G3')) return 'zIgnite';

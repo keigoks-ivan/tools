@@ -971,36 +971,23 @@ export function buildMap(scene, mats, solid, PL, A, world) {
     }
     for(const y of [3.13,3.72,10.54])wall('metal',82,y,.33,58.7,.29,y===3.72?brass:oxide);
   }
-  for(const x of [-90,-75,-55])for(const dx of [-.47,.47])for(const y of [.16,.87,1.58,2.29])
-    prop('cardboard_box_01',x+dx,-88,y,dx*.15,{solid:false,scale:(x===-75?.77:.94)});
   for(const x of [-81,-64,-47]){
     detail(x,.05,-127.25,8.8,2.8,.22,oxide);
     for(let k=0;k<6;k++)detail(x,.56+k*.31,-127.06,7.92,.12,.17,slate);
     for(const dx of [-4.2,4.2])detail(x+dx,.32,-127.,.18,2.27,.26,brass);
   }
   // 同款箱籠各自有碰撞與破壞判定。保持兩門間的主通道及巡邏點暢通。
-  for(const [x,z] of [[-82,-105],[-77,-95],[-67,-112],[-58,-105],[-52,-93],[28,69],[32,82],[20,74],[55.5,74]]){
+  for(const [x,z] of [[-83,-107.2],[-73.6,-100.4],[-67,-113.2],[-59.4,-107.6],[-56,-98.8],[28,69],[32,82],[20,74],[55.5,74]]){
     for(const d of [-.65,.65])for(const y of [0,.55])prop('wooden_military_crate',x+d,z,y,0,{scale:1.2,hit:'wood'});
     prop('plastic_crate_02',x+.4,z,1.1,.17);
     prop('barrel_03',x+1.7,z);
   }
-  for (const x of [-90, -75, -55]) { prop('plastic_crate_02', x, -117); prop('steel_frame_shelves_01', x, -88, 0, 0, { scale: .14 }); }
-  for (const [x, z, c] of [[-95, -50, [.55, .38, .3]], [-60, -52, paint], [-20, -74, [.63, .58, .4]], [30, -85, paint]]) container(x, z, c);
-  for (const [x, z] of [[-78, -64], [-42, -59], [-8, -63], [22, -58], [0, 24], [29, 35]]) prop('concrete_road_barrier_02', x, z, 0, Math.PI / 2);
+  for (const [x, z, c] of [[-95, -50, [.55, .38, .3]], [-60, -52, paint], [30, -85, paint]]) container(x, z, c);
+  for (const [x, z] of [[-78, -64], [-42, -59], [22, -58], [0, 24], [29, 35]]) prop('concrete_road_barrier_02', x, z, 0, Math.PI / 2);
   // 第 3 章起點前方的掩體，留出中間往起重架的路。
   for (const [x, z] of [[-3.5, 10.4], [-1.9, 10.4], [-7, 14.5], [-5.4, 14.5]]) prop('concrete_road_barrier_02', x, z, 0, 0);
-  target('jam1', -71, -71); target('jam2', -38, -71); target('jam3', -4, -71);
   shed(10, 36, -51, -23, 5.2, 'z', 1.4);
-  prop('metal_office_desk', 25, -31); item('rec_a', 'cardboard_box_01', 20, -31, .8);
-  item('rec_b', 'cardboard_box_01', 25, -31, .8); item('rec_c', 'cardboard_box_01', 30, -31, .8);
-  target('exitLock',26,-18);
-  M.marks.key = V(25, -37, .8);
-  table(25,-37,.76,.8,.6);
-  M.keyMesh = M.keyHandle = visual(()=>{
-    detail(25,.8,-37,.33,.035,.2,[.58,.68,.66]);detail(25,.837,-37,.28,.007,.16,darkPanel);
-    for(let i=0;i<4;i++)detail(24.9+i*.065,.845,-36.945,.035,.006,.055,brass);
-    detail(25,.845,-37.025,.16,.009,.06,[.58,.68,.66]);
-  });
+  prop('metal_office_desk', 25, -31);
   // 第 3 章：修船棚的圓拱輪廓與機體維修架，樓梯可從地面一路走到胸前。
   shed(10, 70, 52, 112, 24, 'z', 7);
   // 修船棚只畫可見的翼板、桁架腹板與地面標線，沿用靜態批次。

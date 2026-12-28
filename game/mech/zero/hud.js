@@ -128,6 +128,11 @@ export class HUD {
       for (const e of c.marks) { if (e.dead) continue; const p = e.s.headPos(this._mk ||= P.pos.clone()); p.y += .34; p.project(this.cam); if (p.z > 1 || Math.abs(p.x) > 1 || Math.abs(p.y) > 1) continue; const X = (p.x * .5 + .5) * W, Y = (-p.y * .5 + .5) * H; x.beginPath(); x.moveTo(X - 7, Y - 9); x.lineTo(X + 7, Y - 9); x.lineTo(X, Y); x.closePath(); x.fill(); }
       const w = 86 * Math.max(0, Math.min(1, c.t / 2.3)); x.fillStyle = 'rgba(6,10,14,.5)'; x.fillRect(cx - 44, cy + 34, 88, 4); x.fillStyle = RD; x.fillRect(cx - w / 2, cy + 35, w, 2);
     }
+    // ---- 隊友頭上的名字
+    if (G.mate?.on && G.mate.armed && !vm.scoped) {
+      const p = G.mate.s.headPos(this._mk ||= P.pos.clone()), d = p.distanceTo(P.pos); p.y += .36; p.project(this.cam);
+      if (p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1 && d > 2.4) { const X = (p.x * .5 + .5) * W, Y = (-p.y * .5 + .5) * H; x.globalAlpha = Math.min(.9, Math.hypot(X - cx, Y - cy) / 120); x.font = `600 13px ${BODY}`; x.textAlign = 'center'; x.lineWidth = 3; x.strokeStyle = 'rgba(6,10,14,.7)'; x.strokeText('黑犬', X, Y); x.fillStyle = '#f0f3f2'; x.fillText('黑犬', X, Y); x.globalAlpha = 1; }
+    }
     // ---- 目標標記
     if (this.obj && !vm.scoped) this._objective(W, H, G);
     // ---- 搜索區域（畫面外貼邊用箭頭指方向）

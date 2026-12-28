@@ -7,7 +7,7 @@ import { carMaterials } from './props.js';
 import { Reinforcements } from '../reinforcements.mjs';
 import { han, preloadShots, prologue, warmTitles } from '../chapter-card.mjs?v=4';
 import { titleScreen, titleType } from '../title-screen.mjs?v=4';
-import { Reserve, Calm } from './muster.mjs?v=7';
+import { Reserve, Calm } from './muster.mjs?v=8';
 import { Patrols, arrivalPoint, updateInfantry, actorLimit } from './patrol.js';
 import { droneLocked } from './blockade.mjs';
 import { Contacts, Scout } from './recon.js';
@@ -303,7 +303,7 @@ G.armorMaps = A;   // 戰車塗裝用的磨損貼圖
 window.__G = G; window.__S = S; window.__placer = placer; window.__light = lightVolume;   // 測試與光照烘焙用
 const bootPanel = campaign ? null : await import('./first-ignition.mjs');
 const footOps = campaign ? await import('../lastline/foot-ops.js') : await import('./zero-ops.mjs');
-const journey = demo ? null : map.journey; G.night = journey?.night;
+const journey = demo ? null : map.journey; G.night = journey?.night; G.ice = journey?.cold;
 let watch,timing;
 if(!campaign){
   const log=await import('./watch-log.mjs');
@@ -557,7 +557,7 @@ function updateMissions(dt) {
         if (H.lines && H.lines[a.wave]) for (const [w, t, now] of H.lines[a.wave]) hud.say(w, t, 3.4, now);
         a.wave++; hud.note('敵方增援', '#ff6a55');
       }
-      if (a.holdT >= H.t) { hud.note('撐過去了', '#ffb347'); if (H.done) for (const [w, t, now] of H.done) hud.say(w, t, 3.4, now); }
+      if (a.holdT >= H.t && !a.operation) { hud.note('撐過去了', '#ffb347'); if (H.done) for (const [w, t, now] of H.done) hud.say(w, t, 3.4, now); }
     }
     if (E.stealth && !(E.stealth.quietIf && G.journeyState[E.stealth.quietIf]) && !a.spotted && a.list.some((e) => !e.dead && e.state === 'combat')) {
       a.spotted = true;
@@ -782,7 +782,7 @@ function updateFoes() {
   const a = active[0]; if (!a) return;
   const E = a.E, left = a.list.filter((e) => !e.dead), sub = [];
   if(a.operation)sub.push(a.operation.status);
-  if (E.hold) sub.push(a.holdT < E.hold.t ? `撐住 ${mm(E.hold.t - a.holdT)}` : '時間到　清掉剩下的');
+  if (E.hold && !(a.operation && a.holdT >= E.hold.t)) sub.push(a.holdT < E.hold.t ? `撐住 ${mm(E.hold.t - a.holdT)}` : '時間到　清掉剩下的');
   if (E.stealth && !a.spotted && !optionalCombat(E)) sub.push('別被發現');
   if (a.tg) sub.push(`${E.tgName || '目標'} ${a.tg.filter((o) => !o.alive).length}/${a.tg.length}`);
   if (E.pickups) sub.push(`${E.itemName || '情報'} ${a.got.size}/${E.pickups.length}`);
@@ -1476,7 +1476,7 @@ function frame(now = performance.now()) {
   speed.frame(now, renderer.info);
   spare.tick(now);
   grounded.tick(.016, camera.position);
-  const rdt = Math.min(0.05, clock.getDelta()), dt = rdt * (stage === 'mech' ? 1 : brawl.scale(rdt) * (!campaign && journey?.road?.timeScale || 1) * (journey?.hauler?.timeScale ?? 1) * (journey?.night?.timeScale ?? 1));   // 擊倒的停頓、最後一人的慢動作
+  const rdt = Math.min(0.05, clock.getDelta()), dt = rdt * (stage === 'mech' ? 1 : brawl.scale(rdt) * (!campaign && journey?.road?.timeScale || 1) * (journey?.hauler?.timeScale ?? 1) * (journey?.night?.timeScale ?? 1) * (journey?.cold?.timeScale ?? 1));   // 擊倒的停頓、最後一人的慢動作
   if (state === 'paused') { input.endFrame(); return; }
   if(watch&&state==='play'){
     const combat=stage==='mech'?M6?.combat?.phase==='fight':hud.inCombat;
@@ -1656,6 +1656,7 @@ async function warmShaders() {
   // 每種敵人各擺一個進場景一起編，編完收起來（留著參照，著色器才不會被回收）
   const before = new Set(scene.children);
   warmCast.push(...['trooper', 'officer', 'heavy', 'sniper', 'shield'].map((type) => new Trooper(G, { type, x: 0, z: 0 })), new Drone(G, { x: 0, z: 0 }));
+  journey?.cold?.warm(warmCast[1]);   // 結凍的外殼也先編好，第一次凍住人才不會停一下
   const cast = scene.children.filter((o) => !before.has(o));
   const riot = new Shield(1); riot.glass.material = guard.clearM; vScene.add(riot.root); warmCast.push(riot);
   const back = renderer.getRenderTarget(); renderer.setRenderTarget(post.composer.renderTarget1);

@@ -6,11 +6,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Solid, SURFACES } from '../zero/kit.js';
 import { Pilot } from '../zero/player.js';
 import { Models, Placer } from '../zero/models.js';
-import { GroundVehicle } from '../zero/ground-vehicle.mjs';
 import { buildMap } from '../lastline/map.js';
 import { createFootOperation } from '../lastline/foot-ops.js';
-import { ENCOUNTERS, HATCH_ROUTE, MECH_CONFIGS } from '../lastline/script.js';
-import { applyEscortSupport, escortSupport } from '../lastline/campaign-support.mjs';
+import { ENCOUNTERS, HATCH_ROUTE } from '../lastline/script.js';
 
 // 用實際 GLB 邊界和碰撞，不開 WebGL 或音效。
 const material=new THREE.MeshStandardMaterial(),models=new Models();
@@ -30,8 +28,8 @@ function run(n,start,finished=[],state={}){
   const done=new Set(finished),saved=[];
   const G={map,scene,solid,player:pilot,scout:{active:false},enemies:[],operationProps:map.operationProps,journeyState:{...state},hero:{root:new THREE.Group()},
     hud:{note(){},say(){},pins:[]},audio:{door(){}},routeObj:r=>r,
-    saveJourney(){saved.push({state:{...this.journeyState},pos:pos.toArray(),vehicle:this.ground.vehicle?.snapshot()});},
-    ground:{story:{},ensureTransport(type,id,location,yaw){this.vehicle=new GroundVehicle({id,type,pos:location,yaw,solid});}}};
+    saveJourney(){saved.push({state:{...this.journeyState},pos:pos.toArray(),});},
+    ground:{story:{}}};
   map.journey.reset(n,done,G);pilot.reset(new THREE.Vector3(...start),0);
   function tick(ctl=idle,active=[]){
     map.journey.update(dt,G,n,done,input,active);
@@ -57,44 +55,6 @@ function operate(G,id){
   op.complete();op.dispose();
 }
 
-test('冷庫輸送帶長距離推進，警報後站立被擋而蹲姿可過',()=>{
-  const trip=run(2,[-90,0,-101]);
-  for(let i=0;i<180;i++)trip.tick(idle,[{E:objective('D0'),spotted:true}]);
-  assert(trip.G.journeyState.coldAlarm);
-  assert(Math.abs(pos.x+90-2.36*3)<.12);
-  for(let i=0;i<830;i++){pilot.yaw=Math.PI/2;trip.tick({...idle,my:1});}
-  assert(pos.x< -40.6 && pos.x> -42);
-  const op=createFootOperation(objective('D0'),trip.G,input);
-  op.update(dt);assert(!op.done);
-  trip.walk([[-39,-101],[-35.5,-104]],true);
-  op.update(dt);assert(op.done&&op.escaped);
-  trip.done.add('D0');trip.walk([[-31,-100],[-31,-78],[-34,-65],[-34,-45],[-12,-43],[-3,-40]]);
-  trip.done.add('D2');
-  trip.walk(objective('D2B').operation.route);
-  trip.walk([[0,-56],[23,-56],[23,-42],[30,-31],[25,-37],[23,-21],[23,-15],[0,-13],[0,5]]);
-});
-test('裝甲車沿轉運區迴轉並復原途中檢查點，直接步行保留原車隊配置',()=>{
-  let trip=run(2,[36,0,-14],['D3','D2']);
-  let v=trip.G.ground.vehicle;
-  assert(v.enter(pos));trip.tick();
-  let resumed=false;
-  for(let i=0;i<4800&&!trip.G.journeyState.detour;i++){
-    const [x,z]=trip.G.hud.obj[0];
-    const error=v.yaw-Math.atan2(x-pos.x,z-pos.z);
-    v.update(dt,{throttle:1,steer:Math.max(-1,Math.min(1,Math.atan2(Math.sin(error),Math.cos(error))*2.25))});
-    pos.copy(v.pos);trip.tick();
-    assert(!v.lastBlock,v.lastBlock+' at '+v.pos.toArray());
-    if(trip.saved.length&&!resumed){
-      const cp=trip.saved[0];
-      trip=run(2,cp.pos,['D3','D2'],cp.state);v=trip.G.ground.vehicle;
-      assert(v.reset(cp.vehicle));assert(v.enter(pos));trip.tick();resumed=true;
-    }
-  }
-  assert(resumed&&trip.G.journeyState.detour,'detour incomplete at '+pos.toArray());
-  const base=MECH_CONFIGS[4];
-  assert.equal(applyEscortSupport(base,escortSupport({decoy:true})).waves[1].reinforce.length,base.waves[1].reinforce.length-1);
-  assert.equal(applyEscortSupport(base,{}).waves[1].reinforce.length,base.waves[1].reinforce.length);
-});
 test('修船棚滑車、升降台、空橋登艙和西側樓梯，死亡後不掉至地面',()=>{
   const trip=run(3,[0,0,5]);
   trip.walk([[4,15],[5,24],[8,30],[14,37],[19,40],[5,40],[8,47]]);
@@ -126,7 +86,7 @@ test('章節切換只保留一組動態景物和碰撞，重玩不重複配置',
     assert.equal(sections.length,1);
     let triangles=0,calls=0;
     sections[0].traverse(o=>{assert(!o.isLight);if(o.isMesh){calls++;triangles+=o.geometry.attributes.position.count/3;}});
-    assert(triangles<(n===3?8500:5500)&&calls<=12,'extra geometry '+triangles+' calls '+calls);
+    assert(triangles<(n===2?34000:n===3?8500:5500)&&calls<=(n===2?30:12),'extra geometry '+triangles+' calls '+calls);
   }
   assert.equal(solid.list.length,count);
   map.journey.hide();

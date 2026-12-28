@@ -66,7 +66,7 @@ export const MIX = {
   enemyStep: .7, enemyBeam: 1.6, mg: 1.1, missileLaunch3d: .42, whiz: .3, impact: .5, explosion: 1, debris: .35, collapse: .95, groan: .6, trample: .42,
 };
 export const MIX_FOOT = {
-  rifle: 1.25, pistol: 1.1, smg: .62, dry: .4, reload: .6, throw: .75, swap: .55, step: .5, jump: .5, land: .65, hurt: 1, enemyShot: .72, whiz: .26, hit: .48, bodyFall: .5, trooperStep: .32, grenade: .8, door: .7, mechBoot: .7,
+  rifle: 1.25, pistol: 1.1, smg: .62, dry: .4, reload: .6, throw: .75, swap: .55, step: .5, jump: .5, land: .65, hurt: 1, enemyShot: .72, whiz: .26, hit: .48, bodyFall: .5, trooperStep: .32, grenade: .8, door: .7, mechBoot: .7, iceCrack: .5, iceBreak: .62, coldBurst: .7, slam: .85,
 };
 
 // 定位聲：建立後把 {v,o,t,d,k} 交給 f；距離遠到聽不見就什麼都不做
@@ -288,6 +288,11 @@ export const REAL_FOOT = {
   trooperStep(B, pos) { at(this, pos, { ref: 8, rv: .1, prio: 1, min: .01 }, (v, o, t) => { B.hit(v, o, 'stepHard', t, .5, rnd(.85, 1)); if (Math.random() < .5) B.hit(v, o, 'rattle', t + .02, .16, rnd(.9, 1.2)); }); },
   grenade(B, pos) { at(this, pos, { ref: 10, rv: .2, prio: 1 }, (v, o, t) => { for (const [dt, g] of [[0, 1], [.28, .6], [.47, .4], [.6, .25]]) B.hit(v, o, 'hitMetal', t + dt * rnd(.95, 1.05), .3 * g, rnd(1.7, 2), { d: .25 }); }); },
   door(B, pos) { at(this, pos, { ref: 30, rv: .5, prio: 2, min: .002 }, (v, o, t) => { B.hit(v, o, 'hull', t, .5, .7); B.hit(v, o, 'door', t + .05, 1.2, .86); B.hit(v, o, 'creak', t + .5, .5, .8); B.hit(v, o, 'land', t + 3, .7, .8); }); this._duck(3, this._now() + 3, .3); },
+  // 冰：結凍的細碎裂聲、整尊倒地碎掉、氮氣管爆開、鋼門砸上去
+  iceCrack(B, pos) { at(this, pos, { ref: 14, rv: .3, prio: 1 }, (v, o, t) => { for (let i = 0; i < 3; i++) B.hit(v, o, 'glass', t + i * rnd(.03, .08), .28, rnd(1.5, 2.1), { d: .22, hp: 1400 }); B.hit(v, o, 'creak', t, .3, 1.9, { d: .4 }); }); },
+  iceBreak(B, pos, k) { const g = clamp(num(k, 1), .4, 1.6); at(this, pos, { ref: 18, rv: .35, prio: 2 }, (v, o, t) => { B.hit(v, o, 'glass', t, .8 * g, rnd(.72, .86)); B.hit(v, o, 'glass', t + .05, .5 * g, rnd(1.2, 1.5)); B.hit(v, o, 'debris', t + .02, .55 * g, rnd(1.2, 1.4), { d: 1 }); if (g > 1) B.hit(v, o, 'bodyFall', t, .7, .9); }); },
+  coldBurst(B, pos, k) { const g = clamp(num(k, 1), .5, 2); at(this, pos, { ref: 26, rv: .45, prio: 2 }, (v, o, t) => { B.hit(v, o, 'hull', t, .5 * g, 1.3); B.hit(v, o, 'hiss', t, 1.1 * g, rnd(.8, .95)); B.hit(v, o, 'boostOn', t, .5 * g, 1.35, { hp: 500 }); B.hit(v, o, 'glass', t + .06, .35, 1.6, { hp: 1200 }); if (g > 1.5) B.hit(v, o, 'explL', t, .7, .6, { lp: 500 }); }); },
+  slam(B, pos) { at(this, pos, { ref: 30, rv: .5, prio: 2 }, (v, o, t) => { B.hit(v, o, 'hull', t, 1.2, .7); B.hit(v, o, 'land', t, 1, .8); B.hit(v, o, 'door', t + .02, .8, 1.1); B.hit(v, o, 'debrisMetal', t + .1, .8, .85); B.hit(v, o, 'creak', t + .3, .5, .7); }); this._duck(4, this._now(), .25); },
   // 主角機甦醒：原本的和聲與伺服聲保留，真實的充能、點火與鋼鐵重擊疊上去
   mechBoot(B, pos) { at(this, pos, { ref: 40, rv: .5, prio: 2, min: .002 }, (v, o, t) => { B.hit(v, o, 'load', t, .7, .7); for (let i = 0; i < 5; i++) B.hit(v, o, 'servo', t + .5 + i * .45, .5, .7 + i * .05); B.hit(v, o, 'charge', t + .4, .6, .62); B.hit(v, o, 'explL', t + 3, 1, .7); B.hit(v, o, 'boostOn', t + 3, .9, .75); }); return false; },
 };

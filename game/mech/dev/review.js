@@ -1151,7 +1151,7 @@ async function campaignFoot() {
     if(E.operation?.bypass)assert(bypassFoes.some(e=>!e.dead)&&bypassFoes.some(e=>G.enemies.includes(e)),E.id+' 巡邏隊繼續存在，不必清光也能離開');
     assert(win.__flow.done.includes(E.id), `${E.id} 擊倒／目標／互動／守點完成` + (win.__flow.done.includes(E.id)?'':JSON.stringify({sub:G.objSub,player:G.player.pos.toArray(),residents:G.patrols.group(E).map(r=>({key:r.key,dead:r.dead,state:r.state,pos:r.pos.toArray(),loaded:!!r.actor})),alive:G.enemies.filter(e=>!e.dead).map(e=>({group:e.resident?.E.id,state:e.state,pos:e.pos.toArray()}))})));
     if(E.id==='B5'){G.player.reset(new T.Vector3(-180,0,-134),0);step(3);renderer.render=render;await save('lastline-rescue');renderer.render=()=>{};frame.focus();}
-    if (E.id === 'C7' || E.id === 'D3') {
+    if (E.id === 'C7') {
       const p = E.mark; G.player.reset(new T.Vector3(p.x, 0, p.z), 0); step(4);
       assert(win.__flow.chapter === E.ch + 1, `自然銜接第 ${E.ch + 1} 章`);
     }
@@ -1313,7 +1313,7 @@ const assertSilent = (ok, text) => { if (!ok) throw Error(text); };
 
 const FIELD_BASE = {
   zero: {B:2,B2:3,C:6,C2:0,C3:0,D0:5,D:7,D1:3,D2:6,D3:5,H1:7,H3:5,H2:4,I0:3,I1:5,KEY:0,I2:5,J1:9,J3:2,J4:2,J2:5,E0:3,E:8,F:6,F2:3,G1:8,G3:5,G4:3,G2:6},
-  lastline: {B:2,B2:3,B3:2,B4:1,B5:2,C:4,C2:0,C4:0,C3:0,C5:2,C6:2,C7:0,D0:3,D:4,D1:3,D2:2,D2B:2,D2C:1,H2:2,I0:0,KEY:0,KEY2:1,D3:3,F:4,F2:2,F3:2,G1:4,G3:2,G3B:2,G4:3,G4B:1,G2:4}
+  lastline: {B:2,B2:3,B3:2,B4:1,B5:2,C:4,C2:0,C4:0,C3:0,C5:2,C6:2,C7:0,K1:8,K2:0,K3:0,K4:6,K5:8,F:4,F2:2,F3:2,G1:4,G3:2,G3B:2,G4:3,G4B:1,G2:4}
 };
 async function fieldAudit() {
   const audits=[];
@@ -1851,7 +1851,7 @@ async function scenicMusicCheck() {
 
 async function groundVehicles() {
   const checks=[],stats=[];
-  for(const [campaign,id,ch,after] of [['zero','zero_patrol',2,'D1'],['zero','zero_kitano',3,'I2'],['lastline','lastline_manifest',1,'B5'],['lastline','lastline_channel',2,'D2C'],['lastline','lastline_shuttle',3,'F3']]) {
+  for(const [campaign,id,ch,after] of [['zero','zero_patrol',2,'D1'],['zero','zero_kitano',3,'I2'],['lastline','lastline_manifest',1,'B5'],['lastline','lastline_channel',2,'K4'],['lastline','lastline_shuttle',3,'F3']]) {
     await load('/game/mech/'+campaign+'/index.html',`?mute&god&ch=${ch}&all&fps=0`);result=checks;
     const G=win.__G,T=win.__T,O=G.ground;renderer=win.__renderer;post={render:()=>win.__step(1)};
     T.Clock.prototype.getDelta=()=>.05;const render=renderer.render.bind(renderer);renderer.render=()=>{};

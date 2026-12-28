@@ -1,6 +1,6 @@
 // 續作港口撤離線：前三章有自己的地圖、觸發區與敵人，僅共用操作介面。
 import * as THREE from 'three';
-import { garrison } from '../zero/muster.mjs?v=7';
+import { garrison } from '../zero/muster.mjs?v=8';
 import { MECH6 as PREQUEL_CONTROLS } from '../zero/script.js';
 export { customsClueForEscort, customsConvoyConfig } from './convoy-plan.mjs';
 export { escortSupport, applyEscortSupport } from './campaign-support.mjs';
@@ -22,7 +22,7 @@ export const INTRO = [
 ];
 export const CHAPTERS = [
   { n: 1, name: '無聲入港', en: 'QUIET HARBOR', start: 'start', yaw: 0, music: 1, end: { after: 'N5', at: p => Math.hypot(p.x + 105, p.z + 100) < 4 } },
-  { n: 2, name: '冷藏站的假命令', en: 'COLD FREIGHT', start: 'ch2', yaw: Math.PI / 2, music: 3, end: { after: 'D3', at: p => Math.hypot(p.x, p.z - 5) < 4 } },
+  { n: 2, name: '冷凍庫', en: 'DEEP FREEZE', start: 'ch2', yaw: Math.PI / 2, music: 3, end: { after: 'K5', at: p => Math.hypot(p.x, p.z - 5) < 4.6 } },
   { n: 3, name: '修船棚點火', en: 'DRYDOCK IGNITION', start: 'ch3', yaw: 0, music: 5 },
   { n: 4, name: '最後一班撤離車', en: 'LAST CONVOY', mech: true },
   { n: 5, name: '失落防線', en: 'LAST LINE', mech: true },
@@ -73,31 +73,36 @@ export const ENCOUNTERS = [
       [soldier(-105, -97, 'heavy'), soldier(-107, -103), soldier(-158, -104), soldier(-157, -97), drone(-106, -96, 5)],
       [soldier(-159, -98, 'heavy'), soldier(-156, -104, 'shield'), soldier(-105, -102), soldier(-104, -97), drone(-152, -103, 5), drone(-108, -104, 5)]] },
     lines: [] }),
-  encounter('D0', 2, '搭輸送帶穿越冷庫，或從兩側繞行', [-85, -100], [soldier(-78, -107), soldier(-61, -98, 'officer'), soldier(-51, -108), soldier(-69, -105)], {
-    operation:passage(-35.5,-104,'穿過冷庫出貨門',3.3), trigger:p=>p.x>-95 && p.x<-34 && p.z>-129 && p.z<-79,
-    stealth: { reinforce: [soldier(-48, -98), soldier(-68, -88)], lines: [[EN, '發現入侵者！關閉冷藏站的出貨門！', true]] },
-    lines: [[OP, '藍燈輸送帶最快。左邊綠燈下有一批血漿，蹲低穿過兩道感應架就能改送醫療隊。']], done: [[OP, '沿東門出去，再往南繞到干擾器後面。']] }),
-  encounter('D', 2, '衝過檢查哨，轉入港邊貨櫃巷', [-31, -100], [soldier(-22, -96), soldier(-26, -86, 'heavy'), soldier(-12, -98), drone(-24, -89), soldier(-19, -91, 'shield')], {
-    response:{delay:7,enemies:[soldier(-22,-96), soldier(-12,-98)]},
-    operation:passage(-31,-78,'通過貨櫃巷口',5), trigger:p=>p.x>-43 && p.x<0 && p.z>-117 && p.z<-66, lines: [[EN, '冷藏區突破！重裝隊守住出口！', true]], done: [[OP, '回到貨櫃南側。三台干擾器沿岸排開了。']] }),
-  encounter('D1', 2, '摧毀封鎖鏈路', [-34, -65], [soldier(-56, -65), soldier(-17, -62), drone(-45, -60), soldier(-39, -66, 'shield')], {
-    response:{delay:7,enemies:[soldier(-56,-65), soldier(-17,-62)]},
-    operation:passage(-34,-65,'港務頻道恢復',8), route: [[-31, -78]], targets: ['jam1', 'jam2', 'jam3'], tgName: '干擾器',
-    lines: [[OP, '砲陣靠這三台干擾器遮蔽命令。先用貨櫃當掩護，再逐台打掉。']], done: [[CIV, '頻道回來了！我們往貨運站南出口移動。']] }),
-  encounter('H2', 2, '進入港務醫療站', [23, -47], [soldier(18, -40), soldier(29, -35, 'officer'), soldier(24, -42)], {
-    route: [[0, -56], [23, -56]], operation:passage(23,-42,'進入港務醫療站',4), lines: [[OP, '隼把蒼焰的離線授權留在港務醫療站。白色低屋頂，南門進。']], done: [[OP, '桌上的錄音機還在轉。聽聽隼最後說了什麼。']] }),
-  encounter('I0', 2, '播放隼的最後一段交班錄音', [30, -31], [], {
-    pickups:[{id:'rec_c',text:'按 E　播放交班錄音',lines:[
-      [HAYA,'要是指揮所沒回應，就用這份備援。醫療車還有人，就把人送出去。'],
-      [OP,'醫院那把金鑰能啟動機體。這裡的授權卡能讓蒼焰脫離總部，獨立驗證。'],
-    ]}],itemName:'交班錄音' }),
-  encounter('KEY', 2, '取得隼留下的備援授權卡', [25, -37], [], {
-    pickup: { at: 'key', text: '按 E　拿起備援授權卡' }, trigger: () => true,
-    lines: [[OP, '金屬卡就在桌邊，那就是隼留下的備份。']], done: [[ME, '拿到了。先在這裡驗證，蒼焰才認得它。']] }),
-  encounter('D3', 2, '解除北門封鎖，衝出醫療站', [23, -37], [soldier(22, -53, 'heavy', { alert: true }), soldier(28, -59, 'officer', { alert: true }), drone(24, -58)], {
-    response:{delay:7,enemies:[soldier(28,-59), soldier(22,-53)]},
-    after: 'KEY2', wait: 1, operation:passage(23,-15,'穿越北門',5), targets: ['exitLock'], tgName: '北門封鎖器', mark: V(0, 5), next: '搭東側裝甲車繞行，或向西穿過步道', nextRoute: [[23, -13], [0, -13]],
-    lines: [[EN, '醫療站有授權異動！封住南門！', true], [OP, '守軍從南門追來。打掉北門外那台封鎖器，從維修道脫離。']], done: [[OP, '東邊有裝甲車！繞過東側轉運區，把追兵引離醫療隊。也可以走西邊的維修道。']] }),
+  // 第二章：打破氮氣管把人凍住；救出黑犬；開總閥；躲在他扛的鋼門後面推進
+  encounter('K1', 2, '殺進冷凍庫', [-88, -104], [
+    soldier(-79.4, -107.4, 'trooper', { yaw: -Math.PI / 2 }), soldier(-72.6, -107.6, 'trooper', { yaw: -Math.PI / 2 }), soldier(-69.4, -101.2, 'officer', { yaw: -Math.PI / 2 }), soldier(-78.4, -100.2, 'trooper', { yaw: -Math.PI / 2 }),
+    soldier(-62.8, -106.8, 'trooper', { yaw: -Math.PI / 2, patrol: [[-62.8, -106.8], [-68.4, -107]] }), soldier(-63.6, -101.4, 'shield', { yaw: -Math.PI / 2 }), soldier(-60.2, -110.8, 'trooper', { yaw: -Math.PI / 2 }), soldier(-60, -93, 'trooper', { yaw: Math.PI, patrol: [[-60, -93], [-73, -92.6]] })], {
+    trigger: p => p.x > -98 && p.x < -40 && p.z < -79, noReserve: true, fight: '清空冷凍庫' }),
+  encounter('K2', 2, '打開冷凍艙', [-67, -118.9], [], {
+    trigger: () => true, noReserve: true, operation: { bypass: true, steps: () => [
+      { at: [-67, -119.2], via: [[-70.6, -107], [-69.8, -115.6]], label: '打開冷凍艙', use: true, event: 'cell' },
+      { at: [-67, -117.4], label: '黑犬', auto: (G) => G.ice.freed }] } }),
+  encounter('K3', 2, '撐到總閥充滿', [-64, -107], [], {
+    after: 'K2', wait: .1, noReserve: true, lines: [[EN, '封門！一個都不准走！']],
+    hold: { t: 34, gap: 8, slack: 99, waves: [
+      [soldier(-98, -101), soldier(-98, -106), soldier(-37, -101), soldier(-37, -105.6)],
+      [soldier(-99, -103, 'shield'), soldier(-98, -107), soldier(-37, -100, 'officer'), drone(-37, -104, 4)],
+      [soldier(-37, -106, 'heavy'), soldier(-36.6, -101), soldier(-98, -101), soldier(-99, -105, 'officer')],
+      [soldier(-98, -103, 'heavy'), soldier(-98, -107), soldier(-37, -102, 'shield'), soldier(-36.6, -106)]] },
+    operation: { bypass: true, steps: () => { let t0 = null; return [
+      { at: [-64, -107], via: [[-70.6, -115.4], [-70.2, -108.6]], label: '總閥充壓中', auto: (G) => G.t - (t0 ??= G.t) > 34 },
+      { at: [-53.5, -113.4], via: [[-60.6, -109.4]], label: '轉開總閥', use: true, event: 'valve', r: 2 },
+      { at: [-57, -110], label: '打碎他們', auto: (G) => G.ice.cleared }]; } } }),
+  encounter('K4', 2, '躲在黑犬後面推進', [-45.4, -103.2], [
+    { type: 'heavy', x: 4, z: -103.2, yaw: -Math.PI / 2, post: true, gunner: true }, soldier(-18.8, -109, 'trooper', { y: 2.62, yaw: -Math.PI / 2, post: true }), soldier(-31.4, -97.4, 'trooper', { y: 2.62, yaw: -Math.PI / 2, post: true }), soldier(-6.2, -97.4, 'officer', { y: 2.62, yaw: -Math.PI / 2, post: true }),
+    soldier(9.4, -99.6, 'trooper', { yaw: -Math.PI / 2 }), soldier(9.6, -106.6, 'trooper', { yaw: -Math.PI / 2 })], {
+    trigger: () => true, noReserve: true, operation: { bypass: true, steps: () => [
+      { at: [-44.6, -103.2], via: [[-52.4, -108.6], [-46, -104.6]], label: '跟上黑犬', auto: (G) => G.ice.nestDown || G.ice.lane?.phase === 'push' },
+      { at: [-1, -103.2], label: '躲在鋼門後面', auto: (G) => G.ice.nestDown }] } }),
+  encounter('K5', 2, '跑到船塢', [1.6, -3], [
+    soldier(4.6, -84, 'trooper', { yaw: Math.PI }), soldier(-3.4, -72, 'shield', { yaw: Math.PI }), soldier(3.4, -56, 'trooper', { yaw: Math.PI }), soldier(-5.6, -50, 'officer', { yaw: Math.PI }), soldier(1.6, -36, 'trooper', { yaw: Math.PI }), soldier(-4.4, -25, 'trooper', { yaw: Math.PI }), soldier(2.6, -15, 'heavy', { yaw: Math.PI }), drone(8, -46, 6)], {
+    trigger: () => true, noReserve: true, mark: V(0, 5), next: '跑到船塢', lines: [['黑犬', '蒼焰在船塢。']], operation: { bypass: true, steps: () => [
+      { at: [.4, -6], via: [[1.6, -107.2], [7, -106.4], [5, -92], [5.4, -86], [5.8, -72], [0, -61], [.2, -44], [3.9, -31], [3.6, -23]], label: '跑到船塢', r: 4 }] } }),
   encounter('F', 3, '沿起重機陰影穿過修船場', [5, 24], [
     soldier(9,36,'trooper',{patrol:[[9,36],[6,31],[1,31]],yaw:Math.PI/2}),
     soldier(18,46,'officer',{patrol:[[18,46],[23,46],[29,46]],yaw:Math.PI/2}),
@@ -126,7 +131,6 @@ export const ENCOUNTERS = [
 ];
 export const LINES = {
   start: [[OP, '裡面很多人。一個一個來。']],
-  ch2: [[OP, '冷氣從貨門漏出來了。輸送帶還在轉，順著藍燈往裡走。']],
   ch3: [[OP, '修船棚裡的吊架在移動！有人在拖走蒼焰。'], [ME, '拿回機體，再把車隊送到防波堤。']],
   mech: [[EN, '修船場機動巡邏開始。'], [OP, '外側吊車軌道有敵機。藏在棚內，讓它過去。'], [OP, '它走遠了。繼續啟動。']],
   hatch: [[OP, '本機授權通過。胸前艙門開了，按 E 上機。']],
@@ -154,20 +158,6 @@ export const MECH6 = MECH_CONFIGS[4];
 const consoleOp=(points,reward=null,bypass=true)=>({kind:'console',points,radius:2.2,reward,bypass,breakthrough:!bypass});
 const escortOp=(route,reward)=>({kind:'escort',route,radius:17,speed:3.2,breakthrough:true,reward,success:'救援工程兵抵達安全區'});
 const insertAfter=(id,...entries)=>ENCOUNTERS.splice(ENCOUNTERS.findIndex(e=>e.id===id)+1,0,...entries);
-insertAfter('D1',
-  encounter('D2',2,'拆除冷藏站的封鎖電源',[-10,-43],[soldier(-16,-39),soldier(-4,-34,'officer'), soldier(-8, -39)],{
-    route:[[-34,-45]],operation:consoleOp([node(-12,-43,'隔離冷庫電路',.7),node(-3,-40,'升起貨運閘門',1)],'power'),
-    lines:[['楠','正門已鎖死。我能旁路，前提是你把這兩個配電箱打開。']],done:[[OP,'追蹤鏈路少了一段。後面的車隊不會再每個路口都被標定。']]}),
-  encounter('D2B',2,'帶工程兵繞過冷藏站北側封鎖',[-3,-40],[soldier(-28,-48),drone(-19,-40),drone(79,-9,9),drone(109,4,7),drone(91,19,8)],{
-    response:{delay:7,enemies:[soldier(-28,-48)]},
-    operation:escortOp([[-3,-40],[-22,-40],[-22,-16],[0,-16]],'relay'),
-    lines:[['楠','我得把光纖沿北牆拉到中繼站。先替我探路，北面轉角看不見哨兵。']],done:[[OP,'楠留在港內。他在圖上標了砲陣的供電位置。']]}),
-  encounter('D2C',2,'潛入中繼站，保留敵軍識別頻道',[0,-16],[soldier(-3,-29,'trooper',{patrol:[[-3,-29],[-16,-22]]})],{
-    operation:consoleOp([node(0,-16,'保留港內識別頻道',1.2)],'frequency',true),stealth:{reinforce:[soldier(-27,-40,'heavy')],lines:[[EN,'頻道有人複製！切換備用識別！',true]]},
-    lines:[[OP,'不要直接炸中繼站。留下識別頻道，之後能在砲陣開火前知道落點。']],done:[[ME,'這一次，先看見我們的不是他們。']]}));
-insertAfter('KEY',encounter('KEY2',2,'用隼的備援授權隔離停機命令',[23,-37],[soldier(19,-55,'officer')],{
-  operation:consoleOp([node(30,-32,'驗證隼的授權',.9),node(20,-32,'切換為本機控制',1.2)],'auth'),
-  lines:[[HQ,'蒼焰一開機就會執行停機令。機體交回來，車隊就能走。'],[OP,'他們只是鎖了聯邦控制線。把隼的備份接進本機驗證台，停機令就進不了駕駛艙的啟動程序。']],done:[[ME,'駕駛艙本機驗證完成。剩下的路，我們自己決定。']]}));
 insertAfter('F2',encounter('F3',3,'讓修船吊架恢復手動控制',[8,43],[soldier(13,44),soldier(3,48,'officer')],{
   operation:consoleOp([node(5,40,'釋放吊架制動',.8),node(8,47,'接管吊架',.8)],'crane'),
   lines:[['楠','他們不是在維修蒼焰。一鬆開煞車，拖車就會往船塢走。跟上它，我去接西側電源。']],done:[[ME,'拖車動了！我去追右邊那塊黃踏板，站上去就能接管煞車。']]}));

@@ -28,6 +28,7 @@ export const LOOKS = {
   sniper: { armor: 0x677177, cloth: 0x42483f, accent: 0x6b5a3a, under: 0x19191a, eye: [5, 0.9, 0.2] },
   officer: { armor: 0x934038, cloth: 0x40373b, accent: 0x2a2a2e, under: 0x161515, eye: [6, 0.4, 0.3] },
   heavy: { armor: 0x5c6876, cloth: 0x353c44, accent: 0xb85c18, under: 0x151617, eye: [6, 2.2, 0.3] },
+  dog: { armor: 0x1d2025, cloth: 0x15161a, accent: 0xa3141b, under: 0x0d0e10, eye: [2.6, 2.9, 3.2] },
   pilot: { armor: 0xdfe2de, cloth: 0x1c2f63, accent: 0xb6262e, under: 0x14161b, eye: [0.3, 2.2, 3] },
 };
 

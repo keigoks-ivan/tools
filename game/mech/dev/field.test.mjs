@@ -42,7 +42,6 @@ test('optional posts stay outside story gates and preserve stealth bypass routes
     for(const p of posts){assert(!es.some(e=>e.id===p.id));assert(!p.after);assert(p.enemies.some(d=>d.patrol));}
   }
   assert.equal(ZERO.find(e=>e.id==='B2').enemies.length,3);
-  assert.equal(LAST.find(e=>e.id==='D2C').enemies.length,1);
 });
 
 test('北野觀景路標可獨立選取，不改哨站補給或主線狀態',()=>{

@@ -14,9 +14,8 @@ const world = () => Object.assign(Object.create(World.prototype), {
   boxes: [], grid: new Map(), cellSize: 80, height: () => 0,
 });
 
-test('冷藏站出口要實際解除封鎖，修船棚改成依序徒步穿過感應門', () => {
+test('修船棚依序徒步穿過感應門', () => {
   const get = id => ENCOUNTERS.find(e => e.id === id);
-  assert.deepEqual(get('D3').targets, ['exitLock']);
   const op = new Operation(get('G4').operation);
   const [a, b, c] = op.def.points;
   for (const args of [{player:b}, {player:a,onFoot:false}, {player:a,altitude:7}]) op.step(.1,args);

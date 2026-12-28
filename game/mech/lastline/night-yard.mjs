@@ -1,5 +1,6 @@
 // 第一章的貨櫃迷宮：倉庫裡的走道、裝卸坪的貨櫃、探照燈塔、無線電室的掩體。
 // 位置同時給畫面、碰撞和敵人的巡邏路線用。
+import { containerStack } from './cold-store.mjs';
 export const TOWER = { x: -160, z: -88, deck: 7.2, lamp: 8.5, lx: -161.35, lz: -89.35 };
 export const FUSE = [-187.2, -204.3];            // 南門旁的總電源箱，面向北
 export const RADIO = [-135, -106];
@@ -12,7 +13,6 @@ export const STACKS = [
   [-187, -116, 'z', 2, 1], [-176, -109, 'x', 1, 4], [-193, -99, 'x', 2, 0], [-179, -95, 'z', 1, 2], [-168.5, -99.5, 'z', 2, 3], [-160, -112, 'x', 1, 0],
   [-183, -84, 'x', 1, 3], [-206, -110, 'z', 2, 2], [-206, -92, 'z', 1, 1], [-160, -78, 'x', 2, 4],
 ];
-const TINT = [[.36, .55, .58], [.74, .30, .20], [.62, .56, .42], [.24, .38, .56], [.56, .47, .26]];
 // 蹲著能躲的矮掩體：成對的彈藥箱
 export const CRATES = [
   [-185, -196], [-173.5, -194], [-197, -177], [-181, -178], [-190.5, -174], [-173.8, -158], [-182.3, -160], [-191.4, -160], [-183, -146], [-190, -146.5], [-184, -136.5],
@@ -22,23 +22,7 @@ export const CRATES = [
 
 export function nightYard({ b, box, beam, prop, M, V, metal }) {
   const steel = [.16, .19, .21], hazard = [.86, .55, .08];
-  function stack(x, z, axis, levels, k) {
-    const X = axis === 'x', L = 6.1, W = 1.22;
-    const at = (mat, u0, u1, y0, y1, v0, v1, o) => X ? box(mat, x + v0, x + v1, y0, y1, z + u0, z + u1, o) : box(mat, x + u0, x + u1, y0, y1, z + v0, z + v1, o);
-    for (let i = 0; i < levels; i++) {
-      const y = i * 2.62, tint = TINT[(k + i * 2) % TINT.length];
-      at('corr', -W, W, y + .06, y + 2.58, -L, L, { tint });
-      for (const u of [-W, W]) for (const v of [-L, L]) at('metal', u - .07, u + .07, y, y + 2.62, v - .08, v + .08, { tint: steel, solid: false });
-      for (const u of [-W, W]) for (const h of [0, 2.5]) at('metal', u - .05, u + .05, y + h, y + h + .12, -L, L, { tint: steel, solid: false });
-      for (const e of [-1, 1]) {
-        at('metal', -W, W, y + 2.5, y + 2.62, e * L - .06, e * L + .06, { tint: steel, solid: false });
-        // 門桿與把手
-        for (const u of [-.78, -.3, .3, .78]) at('metal', u - .022, u + .022, y + .12, y + 2.46, e * (L + .05) - .02, e * (L + .05) + .02, { tint: [.5, .52, .5], solid: false });
-        for (const u of [-.54, .54]) at('metal', u - .26, u + .26, y + 1.02, y + 1.07, e * (L + .08) - .02, e * (L + .08) + .02, { tint: [.5, .52, .5], solid: false });
-      }
-    }
-  }
-  for (const s of STACKS) stack(...s);
+  for (const s of STACKS) containerStack(box, ...s);
   CRATES.forEach(([x, z], i) => {
     const turn = i % 2 ? 0 : Math.PI / 2, dx = turn ? 0 : .72, dz = turn ? .72 : 0;
     for (const d of [-1, 1]) for (const y of [0, .56]) if (y === 0 || d < 0 || i % 3) prop('wooden_military_crate', x + d * dx, z + d * dz, y, turn, { scale: 1.22, hit: 'wood' });

@@ -138,6 +138,7 @@ export class Trooper {
   }
   damage(dmg, dir, part, from) {
     if (this.dead) return false;
+    if (this.iced && this.G.ice) return this.G.ice.shatter(this, dir);   // 凍住的人一打就碎
     if (part === 'shield') { if (this.shield) return this.shieldHit(dmg, dir, from); part = 'body'; }
     const T = this.T, armored = !!(T.armor && part !== 'head');
     if (armored) dmg *= T.armor;
@@ -182,6 +183,7 @@ export class Trooper {
   update(dt) {
     const G = this.G, s = this.s, T = this.T, P = G.player;
     this.hitFlash -= dt;
+    if (this.iced) return;   // 凍住：整個人定格
     if (this.dead || this.held) { s.update(dt); return; }   // held＝被抓住了
     if (s.traverse) { s.stepTraverse(dt); return; }
     const eye = G.playerEye;

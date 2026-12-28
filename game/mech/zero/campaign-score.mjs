@@ -43,6 +43,8 @@ const line = {
   lCustoms: cue('海關的名冊', 110, 'tide', 'Cm Ab Eb Bb Cm Fm Ab G7 Eb Bb Fm G', [67,63,65,67,68,70], [72,75,74,70,67,71]),
   lNight: cue('無聲入港', 100, 'drive', 'Cm Fm Ab G7 Cm Eb Fm G Ab Eb Fm G', [60,67,66,67,63,62], [72,70,68,67,65,62]),
   lAlarm: cue('全港警報', 154, 'drive', 'Ab Eb Fm Db Ab Cm Db Eb7 Fm Db Bbm Eb', [72,70,68,75,72,70], [77,75,72,73,70,68]),
+  lCold: cue('零下三十度', 96, 'tide', 'Am F Am G Dm F Am E7 F Am Dm E', [69,76,72,71,69,67], [77,76,74,72,71,69]),
+  lFreeze: cue('兩隻瘋狗', 140, 'drive', 'Em C D Bm Em G Am B7 C D Em B', [64,67,71,72,74,71], [79,81,83,79,78,76]),
   lOrders: cue('冷藏站的假命令', 121, 'drive', 'Cm Gm Ab G Cm Bb Fm G7 Ab Eb Fm G', [67,70,68,67,63,62], [72,74,75,71,72,67]),
   lAuth: cue('隼的第二份簽章', 110, 'hymn', 'Dm Bb F C Gm Dm Bb A7 Bb F Gm A', falcon, [77,76,74,69,70,73]),
   lDocks: cue('吊架之下', 116, 'tide', 'Fm Db Ab Eb Fm Bbm Db C7 Ab Eb Bbm C', [65,68,72,70,68,67], [77,75,73,72,70,67]),

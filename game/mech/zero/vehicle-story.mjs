@@ -52,7 +52,7 @@ export const VEHICLE_MISSIONS=freeze([
     ],
   },
   {
-    id:'lastline_channel',campaign:'lastline',setting:'fiction',title:'識別頻道',vehicle:'4x4',capacity:2,minChapter:2,maxChapter:3,after:['D2C'],historyCard:'railway-industry',
+    id:'lastline_channel',campaign:'lastline',setting:'fiction',title:'識別頻道',vehicle:'4x4',capacity:2,minChapter:2,maxChapter:3,after:['K4'],historyCard:'railway-industry',
     offer:'白鷺：識別頻道副本已留下。外圈還有一座監聽端，可以提前看見封鎖車隊的呼叫。開巡邏車去確認，不要炸掉終端。',
     outcome:'外圈監聽端保留了頻道副本。這份預警只替地面隊爭取時間，蒼焰的離線授權仍要照原流程解除。',fallback:'監聽支路先放下。原始識別副本仍在，回醫療站完成離線授權。',
     reward:{id:'channel-warning',label:'地面頻道預警',warningSeconds:2},bonus:{id:'quiet-channel',label:'未驚動監聽哨',condition:'quiet',warningSeconds:1},

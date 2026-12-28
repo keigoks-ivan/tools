@@ -7,7 +7,7 @@
 // 沿用父類：music、explosion、impact、debris、ui、enemyStep（巨型敵機）、setPaused、setVolume、setIntensity、setDanger。
 
 import { Audio } from '../audio.js';
-import { REAL_FOOT, MIX_FOOT } from '../audio-bank.mjs?v=2';
+import { REAL_FOOT, MIX_FOOT } from '../audio-bank.mjs?v=3';
 import { fieldScores } from './campaign-score.mjs';
 
 const SOS = 343;
@@ -969,11 +969,14 @@ export class ZeroAudio extends Audio {
   }
 }
 
+// 只有真實錄音版的音效：音效庫還沒載完就先不出聲
+for (const k of ['iceCrack', 'iceBreak', 'coldBurst', 'slam']) ZeroAudio.prototype[k] = function () {};
+
 // 任何音效錯誤都不能拖垮遊戲迴圈：子類公開方法一樣包 try／catch，只警告一次。
 for (const k of [
   'rifle', 'pistol', 'dry', 'reload', 'swap', 'scope', 'step', 'jump', 'land', 'breath', 'holdBreath',
   'hurt', 'shieldBreak', 'shieldRecharge', 'lowHealth', 'enemyShot', 'sniperGlint', 'whiz', 'hit', 'hitmark',
-  'bodyFall', 'trooperStep', 'radio', 'droneLoop', 'droneStop', 'alarm', 'door', 'mechBoot', 'grenade', 'smg', 'throw',
+  'bodyFall', 'trooperStep', 'radio', 'droneLoop', 'droneStop', 'alarm', 'door', 'mechBoot', 'grenade', 'smg', 'throw', 'iceCrack', 'iceBreak', 'coldBurst', 'slam',
 ]) {
   const f = ZeroAudio.prototype[k], real = REAL_FOOT[k];
   ZeroAudio.prototype[k] = function (...args) {

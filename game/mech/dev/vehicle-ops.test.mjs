@@ -45,7 +45,7 @@ function fixture(campaign = 'zero') {
   };
   const camera = new THREE.PerspectiveCamera(70, 1, .1, 2000), fallback = new THREE.Vector3(0, 0, 0);
   const ops = new VehicleOps({ G, campaign, materials, surfaces, map: {}, input, camera, pause() {}, resume() {}, canOpen: () => true, changed: () => changed++, spawn, shoot: shot => shots.push(shot), fallback: () => fallback });
-  ops.chapter = campaign === 'zero' ? 3 : 3; ops.done = new Set(campaign === 'zero' ? ['D3', 'I2'] : ['B5', 'D2C', 'F3']);
+  ops.chapter = campaign === 'zero' ? 3 : 3; ops.done = new Set(campaign === 'zero' ? ['D3', 'I2'] : ['B5', 'K4', 'F3']);
   const x = new Proxy({}, { get: (_, key) => key === 'measureText' ? () => ({ width: 0 }) : () => {}, set: () => true });
   const hud = { x, _pin(...args) { pins.push(args); } };
   return { ops, G, solid, input, scene, camera, shots, notes, sayings, pins, hud, changed: () => changed, spawnCount: () => spawnCount, disposed: () => disposed };
@@ -233,7 +233,7 @@ test('real repair/drive/foot-cargo/return/unload adapter completes once and neve
 
 test('主線裝甲車途中檢查點保留位置、車況和座位，忽略其他章的車', () => {
   for (const campaign of ['zero','lastline']) {
-    const id=campaign==='zero'?'zero-breach':'lastline-cold';
+    const id=campaign==='zero'?'zero-breach':'lastline-road';
     const {ops,G}=fixture(campaign);
     const v=ops.ensureTransport('apc',id,[0,0,0],0);
     v.pos.set(12,0,7);v.damage(25);G.player.pos.copy(v.pos);
