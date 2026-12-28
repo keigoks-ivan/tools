@@ -44,6 +44,12 @@ export class HUD {
     const th = Math.tan(THREE.MathUtils.degToRad(this.fov0 / 2)), ta = th * this.w / this.h;
     return [this.w / 2 + x / ta * this.w / 2, this.h / 2 - y / th * this.h / 2];
   }
+  caption(y, on) {
+    const S = this.C.sub, X = this.x; if (!S) return;
+    X.globalAlpha = clamp(Math.min(S.t, S.T - S.t) * 4, 0, 1) * on;
+    const color = /獵犬|黑犬|灰狼/.test(S.who) ? 'rd' : S.who === '零號' ? 'cy' : 'am';
+    drawCaption(X, this.layouts, this.w, y, S.who, S.text, rgba(color, 1)); X.globalAlpha = on;
+  }
   clear() { this.x.setTransform(1, 0, 0, 1, 0, 0); this.x.clearRect(0, 0, this.c.width, this.c.height); }
 
   // 世界座標 → 螢幕；回傳 {x,y,front}（p 可以是任何暫存向量）
@@ -90,6 +96,7 @@ export class HUD {
     const C = g.combat, P = g.player;
     if (!C) return;
     this.C = C;
+    if (g.film) { X.globalAlpha = 1; this.caption(H - 70 * s, 1); return; }   // 演戲時只留對白
     this.inCab = !g.tp && !g.scoped; this.called = !!C.callout;
     this.framed = this.inCab && !C.cockpit?.panorama;
     this.panoramic = this.inCab && !this.framed;
@@ -331,7 +338,7 @@ export class HUD {
     if (P.overheat > 0) caut.push('EN OVHT');
     if (R.reload >= 0) caut.push('RIFLE RLD'); else if (R.ammo <= 3) caut.push('AMMO LOW');
     if (apR >= 0.3 && apR < 0.55) caut.push(`AP ${Math.round(apR * 100)}%`);
-    for (const k in PN) if (pc[k] !== undefined && pc[k] < 0.3) { caut.push(`DMG ${PN[k]}`); break; }
+    for (const k in PN) if (pc[k] !== undefined && pc[k] < 0.3 && !(C.blade?.on && k === 'armR')) { caut.push(`DMG ${PN[k]}`); break; }
     this.master(this.tp(-0.42, 0.4), 'CAUTION', 'am', caut, true);
     this.master(this.tp(0.42, 0.4), 'WARNING', 'rd', wrn, Math.sin(this.t * 10) > -0.2);
 
@@ -376,14 +383,17 @@ export class HUD {
       this.text(val, x + w / 2, wy + this.fontSize(13) + 3, 13, col, hot ? 1 : 0.75, 'center', 700, MONO, w);
       this.bar(x, Math.min(H-4, wy + this.fontSize(13) * 1.6 + 5), w, 2 * s, v, col);
     };
-    chip(0, C.def.pilot === '斑鳩' ? '平射炮' : C.weapons.rifle.mobile ? '掠翼' : 'RIFLE', R.reload >= 0 ? 'RELOAD' : `${R.ammo}/${R.mag}`, R.reload >= 0 ? R.reload : R.ammo / R.mag, R.reload >= 0 || R.ammo <= 3 ? 'am' : 'cy', true);
-    if (C.def.pilot === '斑鳩') chip(1, '精準炮', M.cd >= 1 ? '就緒' : ((1-M.cd)*M.cooldownSeconds).toFixed(1)+'s', M.cd, M.cd >= 1 ? 'cy' : 'am', true);
+    const BO = C.blade?.on;
+    if (BO) { chip(0, '光劍', '左鍵', 1, 'cy', true); chip(1, 'MSL', 'LOST', 0, 'rd', false); }
+    else chip(0, C.def.pilot === '斑鳩' ? '平射炮' : C.weapons.rifle.mobile ? '掠翼' : 'RIFLE', R.reload >= 0 ? 'RELOAD' : `${R.ammo}/${R.mag}`, R.reload >= 0 ? R.reload : R.ammo / R.mag, R.reload >= 0 || R.ammo <= 3 ? 'am' : 'cy', true);
+    if (BO) ; else if (C.def.pilot === '斑鳩') chip(1, '精準炮', M.cd >= 1 ? '就緒' : ((1-M.cd)*M.cooldownSeconds).toFixed(1)+'s', M.cd, M.cd >= 1 ? 'cy' : 'am', true);
     else chip(1, C.weapons.rifle.mobile ? '羽標' : 'MSL', M.cd >= 1 ? 'READY' : `${Math.ceil((1 - M.cd) * M.cooldownSeconds)}s`, M.cd, M.cd >= 1 ? 'gr' : 'dim', M.cd >= 1);
     const shieldReady = SH.cooldown <= 0 && !SH.active;
     const shieldText = SH.active ? `ON ${Math.ceil(SH.level * 100)}%` : shieldReady ? 'READY' : `${Math.ceil(SH.cooldown)}s`;
     chip(2, 'SHIELD F', shieldText, SH.level, SH.active ? (SH.level < 0.3 ? 'am' : 'cy') : shieldReady ? 'gr' : 'dim', shieldReady || SH.active);
-    chip(3, C.def.pilot === '斑鳩' ? '貫穿 E' : C.weapons.rifle.mobile ? '羽陣 E' : 'CANNON E', C.penetratorArmed ? '已裝填' : CN.phase ? (CN.phase === 'charge' ? 'CHARGE' : 'FIRE') : CN.cd >= 1 ? 'READY' : `${Math.ceil((1 - CN.cd) * C.weapons.cannon.cd)}s`, CN.phase ? 1 : CN.cd, CN.phase || CN.cd >= 1 ? 'cy' : 'dim', CN.cd >= 1 || !!CN.phase);
-    chip(4, 'OD E', OD.active ? 'ACTIVE' : OD.gauge >= 1 ? 'READY' : `${Math.floor(OD.gauge * 100)}%`, OD.gauge, 'pk', OD.gauge >= 1 || OD.active);
+    if (BO) { chip(3, 'CANNON', 'LOST', 0, 'rd', false); chip(4, '一閃 E', OD.gauge >= 1 ? 'READY' : `${Math.floor(OD.gauge * 100)}%`, OD.gauge, 'cy', OD.gauge >= 1); }
+    else chip(3, C.def.pilot === '斑鳩' ? '貫穿 E' : C.weapons.rifle.mobile ? '羽陣 E' : 'CANNON E', C.penetratorArmed ? '已裝填' : CN.phase ? (CN.phase === 'charge' ? 'CHARGE' : 'FIRE') : CN.cd >= 1 ? 'READY' : `${Math.ceil((1 - CN.cd) * C.weapons.cannon.cd)}s`, CN.phase ? 1 : CN.cd, CN.phase || CN.cd >= 1 ? 'cy' : 'dim', CN.cd >= 1 || !!CN.phase);
+    if (!BO) chip(4, 'OD E', OD.active ? 'ACTIVE' : OD.gauge >= 1 ? 'READY' : `${Math.floor(OD.gauge * 100)}%`, OD.gauge, 'pk', OD.gauge >= 1 || OD.active);
 
     // ---- 頭目：畫面最上方名字＋血條
     const BS = C.boss;
@@ -396,13 +406,7 @@ export class HUD {
       if (phased) { X.fillStyle = this.ink ? rgba('ink2', .95) : '#fff'; for (let i = 0; i < 2; i++) X.fillRect(W / 2 - bw / 2 + bw * C.duel.cut(BS, i) - 1, by - 3 * s, 2, 11 * s); }
     }
     // ---- 無線電對白（下方、AP 列上面）
-    if (C.sub) {
-      const S = C.sub, a = clamp(Math.min(S.t, S.T - S.t) * 4, 0, 1), sy = H - 98 * s - 62 * s;
-      X.globalAlpha = a * on;
-      const color = /獵犬|黑犬|灰狼/.test(S.who) ? 'rd' : S.who === '零號' ? 'cy' : 'am';
-      drawCaption(X, this.layouts, W, sy + 10 * s, S.who, S.text, rgba(color, 1));
-      X.globalAlpha = on;
-    }
+    this.caption(H - 150 * s, on);
     // ---- 警報
     const ay0 = this.tp(0, 0.27)[1];
     const slam = C.duel?.slam?.slam;

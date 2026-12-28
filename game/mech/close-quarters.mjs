@@ -80,18 +80,22 @@ export class CloseCombat {
 
   // 座艙視角：手臂不擋窗，光劍從右下角揮過整個畫面。放在鏡頭前的世界座標，會照亮、會被敵機擋住
   cabBlade(on) {
-    const C = this.C;
-    if (!on) { this.fp?.removeFromParent(); return; }
+    const C = this.C, X = this.exec || this.view;
+    if (!on || !X) { this.fp?.removeFromParent(); return; }
     if (!C.hero.firstPerson || !C.camera?.quaternion) return;
     if (!this.fp) { const rig = { bones: { handL: new THREE.Group() } }; this.fp = equipSaber(rig, HERO_BLADE); this.fp.removeFromParent(); this.fp.visible = true; }
     if (!this.fp.parent) C.scene.add(this.fp);
-    const X = this.exec, K = CQ.exec, cam = C.camera, g = this.fp;
+    const K = CQ.exec, cam = C.camera, g = this.fp;
     const cut = X.phase === 'cut' ? ease(.02, K.strike + .07, X.t) : 0, rest = X.phase === 'cut' ? ease(K.strike + .1, K.strike + K.recover, X.t) : 0;
     const raise = X.phase === 'wind' ? ease(0, K.wind, X.t) : 1;
     _from.set(.42, .9, -.5).normalize(); _to.set(-.93, -.12, -.5).normalize();
-    // 舉在右上，沿弧線斜劈到左下
+    const m = this.exec ? 1 : X.side || 1, idle = X.phase === 'idle'; g.scale.set(this.exec ? 1 : .6, this.exec ? 1 : 1.12, this.exec ? 1 : .6);
+    if (idle) { _from.set(.2 * m, .74, -.64); _to.copy(_from).x += .001; }
+    // 舉在右上，沿弧線斜劈到左下；連斬時左右輪流
     const w = Math.acos(_from.dot(_to)), dir = _dir.copy(_from).multiplyScalar(Math.sin((1 - cut) * w)).addScaledVector(_to, Math.sin(cut * w)).divideScalar(Math.sin(w)).normalize();
-    g.position.set(5.2 - 3.4 * cut, -4.6 - 7 * (1 - raise) - 6 * rest + 1.2 * Math.sin(Math.PI * cut), -5.4 - 1.6 * Math.sin(Math.PI * cut)).applyQuaternion(cam.quaternion).add(cam.position);
+    if (m < 0 && !idle) dir.x = -dir.x;
+    if (idle) g.position.set(5.4, -6.7 + .12 * Math.sin(X.t * 1.7), -7.2).applyQuaternion(cam.quaternion).add(cam.position);
+    else g.position.set((5.2 - 3.4 * cut) * m, -4.6 - 7 * (1 - raise) - 6 * rest + 1.2 * Math.sin(Math.PI * cut), -5.4 - 1.6 * Math.sin(Math.PI * cut)).applyQuaternion(cam.quaternion).add(cam.position);
     dir.applyQuaternion(cam.quaternion);
     g.quaternion.setFromUnitVectors(UP, dir);
     if (cut > 0 && cut < 1) C.fx.saberArc(_a.copy(g.position).addScaledVector(dir, 2.4), _b.copy(g.position).addScaledVector(dir, 12), HERO_BLADE);

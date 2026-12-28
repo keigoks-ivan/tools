@@ -34,35 +34,7 @@ export function buildMountainSortie(world, group, _layout, kit) {
   art.finish();
 
   const Y=new THREE.Vector3(0,1,0), hit=new THREE.Vector3();
-  let run, courier;
-  function pursue(e,dt) {
-    const C=e.C;
-    if(!courier) {
-      const a=C.spawn('ace',0,1,{x:120,z:-10,ground:true});
-      a.label='灰鷂';a.frontActor={};a.airborne=true;a.grounded=false;a.thrust=1;
-      a.pos.set(120,38,-10);a.vel.set(0,0,-26);
-      courier=a;
-      C.say('追截灰鷂','在護航機抵達上站前擊落它，解除黑犬的護盾',3.5,'am');
-    }
-    if(courier.dead) {
-      if(!courier.fled && !C.stats.intercepted) {
-        C.stats.intercepted=true;C.note('攔截成功・黑犬失去護盾','gr');
-      }
-      return;
-    }
-    const a=courier;
-    a.stagT=Math.max(0,a.stagT-dt);
-    const v=a.stagT>0?8:27;
-    const z=a.pos.z-v*dt,x=120+22*Math.sin((z+10)*.018),y=38+8*Math.sin((z+10)*.03);
-    a.vel.set((x-a.pos.x)/dt,(y-a.pos.y)/dt,-v);
-    a.pos.set(x,y,z);
-    a.face=Math.atan2(a.vel.x,a.vel.z);
-    a.m.animate(dt,{vel:a.vel,grounded:false,boost:1,flight:1,torsoYaw:a.face,thrust:1,stagger:a.stagT});
-    if(z<-600) {
-      C.flee(a);
-      C.lines([['白鷺','灰鷂已進入山後。最後交戰時，先打掉護航機。']],true);
-    }
-  }
+  let run;
   function cascade(e,dt) {
     for(const line of pumps) {
       const [left,hub,right]=line.row;
@@ -87,18 +59,12 @@ export function buildMountainSortie(world, group, _layout, kit) {
       if(flow)flow.value+=dt;
       const c=route.secs[e.sec],C=e.C;
       if(run!==e) {
-        run=e;courier=null;
+        run=e;
         for(const l of pumps){l.next=l.delay=0;}
         for(const door of doors)door.set(e.sec>door.i?1:0);
       }
       if(c.climb || c.tunnel)e.gate=e.E.pts[c.at];
       if(pumps.length)cascade(e,dt);
-      if(c.pursuit && dt>0)pursue(e,dt);
-      if(route.sortie==='ropeway' && e.cur.last && e.bossE && !C.stats.intercepted && !e.bossE.shieldEscort) {
-        const a=C.spawn('ace',0,1,{x:113,z:-1762,ground:true});
-        a.label='灰鷂';e.bossE.shieldEscort=a;
-        C.lines([['斑鳩','護航機正在保護黑犬。先擊破灰鷂！']],true);
-      }
       for(const door of doors) {
         if(door.open>=1)continue;
         if(e.sec>door.i || (e.sec===door.i && e.state==='fight' && e.tgDone()))
@@ -132,7 +98,6 @@ export function buildMountainSortie(world, group, _layout, kit) {
           e.deviceHint=(e.C.player.pos.y>12?'降至 12m 以下':'貼地前進')+'・'+e.cur.advance;
           e.wp.y=12;
         }
-        if(c.pursuit && courier && !courier.dead)e.deviceHint='追截灰鷂・'+e.cur.advance;
         if(c.cascade)e.deviceHint='鎖定主泵・'+e.cur.advance;
       }
     },

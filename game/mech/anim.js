@@ -1089,11 +1089,12 @@ export class MechMotion {
       yaw = lerp(yaw, -sign * .75, up); spread = lerp(spread, sign * .5, out);
       this.armLX.x += (raise - this.armLX.x) * (1 - Math.exp(-26 * dt));
     }
+    if (m.bladeOut) { raise -= .34; elbow -= .5; spread += sign * .12; }   // 光劍一直握在手上：刀尖斜指前方
     sh.rotation.y = damp(sh.rotation.y, yaw, 8, dt);
     sh.rotation.x = this.armLX.step(raise, dt);
     sh.rotation.z = this.armLZ.step(spread, dt);
     el.rotation.x = damp(el.rotation.x, elbow, 8, dt);
-    if (m.saber) m.saber.visible = false;
+    if (m.saber) m.saber.visible = !!m.bladeOut && !m.firstPerson;
   }
   saberPose() {
     const m = this.m, b = m.bones, sh = b.shoulderL, el = b.elbowL;
@@ -1113,6 +1114,12 @@ export class MechMotion {
       // 自機處決：刀先收到對側肩後，腰、胸、肩依序甩出去，從高處斜劈到另一側膝外；最後把刀收回身側
       const sg = Math.sign(sh.position.x), wind = smooth(0, .16, t), cut = smooth(.3, .47, t), hips = smooth(.27, .42, t), rest = smooth(.68, 1, t);
       const hold = 1 - rest;
+      if (m.swingSide < 0 && m.bladeOut) {   // 反手：從另一側膝外往上撩
+        sh.rotation.y = lerp(sh.rotation.y, sg * lerp(.95, -.85, cut), wind * hold); sh.rotation.x = lerp(sh.rotation.x, lerp(-.5, -2.05, cut) - .4 * Math.sin(Math.PI * cut), wind * hold);
+        sh.rotation.z = lerp(sh.rotation.z, sg * lerp(.5, -.1, cut), wind * hold); el.rotation.x = lerp(el.rotation.x, lerp(-.9, -.1, cut), wind * hold);
+        b.torso.rotation.y += sg * lerp(.72 * wind, -.66, hips) * hold; b.torso.rotation.x += (.26 * wind - .3 * hips) * hold; b.torso.rotation.z += sg * lerp(-.16 * wind, .2, hips) * hold;
+        this.armLX.x = sh.rotation.x; this.armLX.v = 0; this.armLZ.x = sh.rotation.z; this.armLZ.v = 0; if (m.saber) m.saber.visible = true; return;
+      }
       sh.rotation.y = lerp(sh.rotation.y, sg * lerp(-1.05, .85, cut), wind * hold);
       sh.rotation.x = lerp(sh.rotation.x, lerp(-2.55, -.62, cut) - .35 * Math.sin(Math.PI * cut), wind * hold);
       sh.rotation.z = lerp(sh.rotation.z, sg * lerp(-.2, .55, cut), wind * hold);

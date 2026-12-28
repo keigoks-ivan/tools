@@ -569,7 +569,8 @@ async function game() {
     $('title').classList.remove('hide');
   }
   function missionMusic(scenic=false) {
-    if(combat.enc?.gunner?.score) return audio.music(combat.enc.gunner.score);   // 巨砲戰有自己的曲子
+    const own=combat.enc?.gunner?.score || combat.enc?.hound?.score;   // 重頭戲有自己的曲子
+    if(own) return audio.music(own);
     const part=combat.enc?.front?.scorePart;
     if(part!==undefined)audio.music(combat.enc.front.phase==='done'?'landingHome':'landing',{part});
     else {
@@ -1040,7 +1041,8 @@ async function game() {
 
     // ---- 自機
     if (combat.enc?.front?.pilot) inp = combat.enc.front.pilot(dt, inp);
-    const seat = combat.enc?.gunner?.on ? combat.enc.gunner : null;   // 坐在巨砲上：操作與鏡頭都交給它
+    const seat = combat.enc?.stager || null;   // 坐在巨砲上、斷手的戲：操作與鏡頭都交給它
+    if (seat && input.pressed('Enter')) seat.skip?.();
     if (seat) inp = seat.pilot(dt, inp);
     if (!!seat !== gunView) { gunView = !!seat; if (seat) { cockpitView(false); cockpit.root.visible = false; seeOff(); } else { applyView(false); camera.fov = cockpit.baseFov; camera.updateProjectionMatrix(); } }
     const aiming = !!(ikaruga && canMove && !openingShot && combat.phase !== 'done' && (inp.lockHold || inp.lockRelease || (scopeView && combat.followingShot && !inp.fire && !inp.view)));
@@ -1083,7 +1085,7 @@ async function game() {
       move: { x: inp.mx, y: inp.my }, turn: { x: inp.lookX * 25, y: inp.lookY * 25 },
       boost: player.boosting, rush: rushV, hover: player.hovering, speed: player.speed, alt: agl, vs: player.vel.y,
       ap: player.ap, apMax: player.apMax, en: player.en / 100, parts: C.parts,
-      rifle: C.rifle, msl: { ready: C.msl.cd >= 1 ? C.msl.max : 0, max: C.msl.max, marked:C.markFor, cd: C.msl.cd, locks: C.msl.locks.length },
+      blade: C.blade?.on, rifle: C.rifle, msl: { ready: C.msl.cd >= 1 ? C.msl.max : 0, max: C.msl.max, marked:C.markFor, cd: C.msl.cd, locks: C.msl.locks.length },
       shield: C.shield, cannon: C.cannon, od: C.od, lockAlert: C.lockAlert, danger: player.ap / player.apMax < 0.3 ? 1 : 0,
       radar, px: player.pos.x, pz: player.pos.z, route: C.enc && C.enc.ahead, wp: C.enc && C.enc.wp, streets: C.enc?.front?.chart,
     });
@@ -1094,7 +1096,7 @@ async function game() {
       const bow = world.landingSite.ship.position.x;
       camera.position.set(bow - 155 + 31 * boot, 64 - 12 * boot, -143 + 24 * boot);
       camera.lookAt(bow + 39, 7, 14);
-    } else if (gunView) combat.enc.gunner.camera(camera);
+    } else if (gunView) combat.enc.stager?.camera(camera);
     else if (tpView && !scopeView) chaseCam(rdt);
     if (C.enc?.front?.cameraRoll && !C.killcam?.active) camera.rotateZ(C.enc.front.cameraRoll);
     C.aimSkip = tpView && !scopeView ? chaseSkip : 0; const cine = !!C.killcam?.active;
@@ -1150,7 +1152,7 @@ async function game() {
     post.render(t);
 
     if (openingShot || cine) hud.clear();
-    else hud.draw(rdt, { boot: state === 'boot' ? boot : 1, combat: C, player, stages: STAGES.length, groundY, tp: tpView && !scopeView, scoped: scopeView,
+    else hud.draw(rdt, { film: !!C.enc?.stager?.film, boot: state === 'boot' ? boot : 1, combat: C, player, stages: STAGES.length, groundY, tp: tpView && !scopeView, scoped: scopeView,
       label: coda ? `STAGE ${STAGES.length + 1}` : undefined, ceasefire: !!coda && !airCombat });
     input.endFrame();
   }

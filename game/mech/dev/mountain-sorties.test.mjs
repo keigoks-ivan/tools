@@ -38,10 +38,10 @@ function fixture(n,sec=0) {
   return {w,C,e,R,E,site:w.mountainSite,p:C.player,group,triangles};
 }
 
-test('山區四線各有十二段（第 4 關中段換成搶巨砲，十段），沿途穿過實體設施後可以抵達終點',()=>{
+test('山區四線各有十二段（第 4 關中段換成搶巨砲十段、第 5 關斷手後只剩光劍九段），沿途穿過實體設施後可以抵達終點',()=>{
   for(const n of [4,5,6,9]) {
     const {w,E,e,site,R,triangles,group}=fixture(n);
-    assert.equal(E.secs.length,n===4?10:12);
+    assert.equal(E.secs.length,({4:10,5:9})[n]??12);
     assert(E.len>=3300 && E.len<3700, n+' / '+E.len);
     assert(triangles<{4:42000,5:26000,6:98000,9:48000}[n], n+' / '+triangles);
     assert(group.children.length<=40, n+' / '+group.children.length);
@@ -68,29 +68,6 @@ test('兩道高堰須同時滿足高度、通過位置和飛行狀態，從檢�
     p.pos.x=at.x;p.pos.y=h-1;assert(site.blocked(e));
     p.pos.y=h;e.update(.05);
     assert.equal(e.state,'fight');
-  }
-});
-
-test('空中護航機實際沿纜線移動，擊落結果寫入檢查點並改變黑犬的護盾',()=>{
-  for(const intercepted of [false,true]) {
-    const {C,e,site,E}=fixture(5,5);
-    site.update(e,.05);
-    const courier=C.enemies[0],start=courier.pos.z;
-    for(let i=0;i<30;i++)site.update(e,.05);
-    assert(courier.pos.z<start-30);
-    e.sec=6;
-    if(intercepted)courier.dead=true;
-    for(let i=0;i<500;i++)site.update(e,.05);
-    assert.equal(!!C.stats.intercepted,intercepted);
-    assert.equal(!!courier.fled,!intercepted);
-    e.sec=7;C.rifle={};C.parts={};e.clear(e.cur);
-    assert.equal(C.cp.sec,8);
-    assert.equal(!!C.cp.stats.intercepted,intercepted);
-    const retry=new Encounter(C,E,C.cp.sec);
-    retry.sec=11;retry.bossE={};retry.state='fight';
-    site.update(retry,.05);site.update(retry,.05);
-    assert.equal(!!retry.bossE.shieldEscort,!intercepted);
-    assert.equal(C.enemies.length,intercepted?1:2);
   }
 });
 

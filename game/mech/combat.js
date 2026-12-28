@@ -3,7 +3,7 @@ import { shortLine, GAP, HOLD } from './terse.mjs?v=1';
 import * as THREE from 'three';
 import { toughness } from './toughness.mjs?v=1';
 import { stepDeath } from './death-show.mjs?v=1';
-import { CQ, CloseCombat, equipSaber, cleavePose, blade } from './close-quarters.mjs?v=4';
+import { CQ, CloseCombat, equipSaber, cleavePose, blade } from './close-quarters.mjs?v=5';
 import { planEntry, stepEntry } from './enemy-entry.mjs?v=1';
 import { Heat } from './heat.mjs?v=1';
 import { PartDamage, PARTS } from './mech-parts.mjs?v=1';
@@ -218,7 +218,7 @@ export class Combat {
 
   get alive() { return this.enemies.filter((e) => !e.dead); }
 
-  start() { this.phase = 'intro'; this.phaseT = 1.2; this.group = 0; if (!this.enc?.wantsTutorial) this.lines(this.def.start); }
+  start() { this.phase = 'intro'; this.phaseT = 1.2; this.group = 0; if (!this.enc?.wantsTutorial && !(this.enc?.hound && this.enc.sec > 0)) this.lines(this.def.start); }
   get weapons() { return this.loadout || W; }
   get power() { return (this.od.active ? 1.25 : 1) * (this.heat?.power || 1) * (this.enc?.front?.drive ?? 1); }   // 玩家武器的威力倍率：覺醒、連殺升溫、外傳任務的速度增幅
   get def() { return STAGES[this.stage - 1]; }
@@ -449,6 +449,7 @@ export class Combat {
 
   // ---------------------------------------------------------------- 玩家武器
   playerWeapons(dt, inp) {
+    if (this.blade?.on) return this.blade.update(dt, inp);   // 右手沒了：只剩光劍
     const R = this.rifle, M = this.msl, CN = this.cannon, OD = this.od, pl = this.player;
     // 硬鎖定切換
     // Tab：換下一個目標（全方位，依離準心的角度排），鏡頭自動轉過去
@@ -991,6 +992,7 @@ export class Combat {
     if (this.dead || this.phase === 'done') return false;
     const pl = this.player;
     if (this.od.active) dmg *= 0.75;
+    if (this.blade?.on) dmg *= 1.9;   // 只剩一隻手，又老是貼身打：挨到就痛
     const shield = this.shield;
     if (shield.active && dmg > 0) {
       const perfect = this.cq?.guard(e, kind, from), taken = perfect ? 0 : 1;
@@ -1011,6 +1013,7 @@ export class Combat {
       else this.hero.shieldField?.update(0, true, shield.level);
       if (dmg <= 0) return true;  // 防護罩完整吸收這次命中。
     }
+    if (pl.ap - dmg <= 0 && this.lastStand?.()) return false;   // 這場戲不讓你倒在這裡
     pl.ap -= dmg;
     this.stats.dmgTaken += dmg;
     const src = this.stats.src || (this.stats.src = {});

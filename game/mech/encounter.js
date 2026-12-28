@@ -11,6 +11,7 @@ import { buildOperation } from './kobe-sorties.mjs';
 import { MechTutorial } from './tutorial.mjs?v=2';
 import { HillsideFront } from './hillside-front.mjs';
 import { GunSeat } from './siege-gun.mjs';
+import { HoundDuel } from './hound-duel.mjs';
 import { LandingFront } from './landing-front.mjs?v=12';
 
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -49,7 +50,7 @@ export function parse(R, n) {
   const secs = R.secs.map((c, i) => {
     const a = P[c.at - 1], b = P[c.at], d = P[c.at + 1];
     const turn = !!d && Math.abs((b.x - a.x) * (d.z - b.z) - (b.z - a.z) * (d.x - b.x)) > 1;
-    return { i, at: c.at, s: b.s, turn, tip: c.tip, posts:c.posts?.map(preparePost), strike:c.strike, gun:c.gun, releaseFerry:c.releaseFerry, last: i === N - 1, trig: i === N - 1 ? R.fin : 58, pre: L(c.pre), waves: [c.amb, c.amb2, c.amb3].filter(Boolean).map(L),
+    return { i, at: c.at, s: b.s, turn, tip: c.tip, posts:c.posts?.map(preparePost), strike:c.strike, gun:c.gun, hound:c.hound, releaseFerry:c.releaseFerry, last: i === N - 1, trig: i === N - 1 ? R.fin : 58, pre: L(c.pre), waves: [c.amb, c.amb2, c.amb3, c.amb4].filter(Boolean).map(L),
       advance: R.advance?.[i], flight: c.flight, altitude: c.altitude, through: c.through, go: c.go, lines: c.lines, talkClear: c.clear, hold: c.hold, gap: c.gap, waveGap: c.waveGap ?? R.waveGap,
       boss: c.boss ? { ...c.boss, post: c.boss.post && preparePost(c.boss.post), halfWave: L(c.boss.halfWave), lowWave: L(c.boss.lowWave) } : null,
       beats: (c.beats || []).map(b => ({ ...b, spawn: L(b.spawn) })), targets: c.targets };
@@ -420,7 +421,24 @@ export class Encounter {
     C.stats.healed = C.stats.healed || 0;
     const gun = this.E.secs.findIndex(c => c.gun);   // 搶巨砲的區域
     if (gun >= 0 && !this.front && C.world?.mountainSite?.guns) this.gunner = new GunSeat(this, this.sec > gun);
+    const dog = this.E.secs.findIndex(c => c.hound === 'duel');   // 輸給黑犬、斷一隻手的那一區
+    if (dog >= 0 && !this.front && C.hero?.bones) this.hound = new HoundDuel(this, this.sec > dog);
   }
+  // 敵機被打飛、追得太遠：離戰區和玩家都遠了幾秒，就噴射跳回來，免得要滿山找最後一台
+  tether(dt, c) {
+    const C = this.C, p = C.player.pos, V = this.E.pts[c.at];
+    for (const e of C.enemies) {
+      if (e.dead || e.gone || e.dropping || e.script || e.fleeAt || e.fled || e.frontFriendly) continue;
+      const away = Math.hypot(e.pos.x - V.x, e.pos.z - V.z), far = Math.hypot(e.pos.x - p.x, e.pos.z - p.z);
+      e.strayT = away > 230 && far > 190 || e.pos.y < C.world.height(e.pos.x, e.pos.z) - 12 ? (e.strayT || 0) + dt : 0;
+      if (e.strayT < (e.vehicle ? 6 : 3)) continue;
+      if (e.vehicle) { C.damageEnemy(e, 1e6, 0, e.chest(new THREE.Vector3()), new THREE.Vector3(0, 1, 0), true); continue; }   // 落在後頭的戰車、直升機不用回頭找
+      const a = Math.atan2(p.x - V.x, p.z - V.z) + 2.4 + Math.random() * 1.4, x = V.x + Math.sin(a) * 60, z = V.z + Math.cos(a) * 60;
+      e.strayT = 0; e.pos.set(x, C.world.support(x, z, 4, 1e4) + 90, z); e.vel.set(0, -40, 0); e.grounded = e.airborne = false; e.dropping = true; e.entry = null; e.lunge = e.charge = 0;
+    }
+  }
+  // 正在接管操作與鏡頭的重頭戲（巨砲、斷手）
+  get stager() { return this.gunner?.on ? this.gunner : this.hound?.on ? this.hound : null; }
   get cur() { return this.E.secs[this.sec]; }
   get fork() {
     const fork=this.baseRoute?.fork;
@@ -540,8 +558,10 @@ export class Encounter {
       this.reinforce(c.waves[0]);
     }
     this.updQueue(dt);
+    if (c.boss || this.hound) this.tether(dt, c);
     C.world?.mountainSite?.update(this,dt);
     if (c.gun && this.gunner) return this.gunner.update(dt) ? this.clear(c) : false;
+    if (c.hound && this.hound) { const r = this.hound.update(dt, c); if (r === true) return this.clear(c); if (r === false) return false; }
     const live = this.alive() + this.queue.length;
     if (live > this.peak) this.peak = live;
     if (this.state === 'move') {
@@ -605,7 +625,7 @@ export class Encounter {
   }
   // 伏擊：先亮警示、1 秒後才出現；同時在場有上限，多的排隊
   ambush(b, again = false) {   // again＝守點時輪回第一波（不重新開場）
-    const C = this.C, c = this.cur, L = c.waves[b - 1];
+    const C = this.C, c = this.cur, L = c.waves[b - 1] || [];
     this.state = 'fight'; this.beat = b; this.beatT = 0; this.clrT = 0;
     if (b === 1 && !again) {
       for (const v of this.mine) if (v.pre && !v.dead) v.hold = rand(0.2, 1.2);   // 停著的戰車開始動
@@ -1126,7 +1146,7 @@ export class Encounter {
     }
     const seat = c?.gun && this.gunner && !this.gunner.done ? this.gunner : null;
     if (seat) this.deviceHint = seat.hint;
-    const target=this.training?.marker || this.front?.marker || (seat && !seat.on && seat.marker) || (ranged && ranged.chest(this.strikeMarker));
+    const target=this.training?.marker || this.front?.marker || (seat && !seat.on && seat.marker) || (c?.hound === 'ladder' && this.hound?.marker) || (ranged && ranged.chest(this.strikeMarker));
     this.wp = seat?.on ? null : target || (move && wp && !this.front ? { x: wp.x, y: w.height(wp.x, wp.z) + 38, z: wp.z } : null);
     this.dist = target ? C.player.pos.distanceTo(target) : c ? Math.max(0, c.s - this.prog) : 0;
     const A = this.ahead; A.length = 0;
@@ -1178,6 +1198,7 @@ export class Encounter {
     }
   }
   dispose() {
+    this.hound?.dispose();
     this.front?.dispose?.();
     this.operation?.dispose();
     const B = this.B;

@@ -60,5 +60,5 @@ test('the final mission waits for the bridge defense, and a saved checkpoint can
   combat.joinCompanion(0);
   assert(combat.companionCheck > 0, 'joining is attempted after the fifth sector');
   assert.deepEqual(STAGES.flatMap((stage, i) => stage.companion ? [i + 1] : []), [5, 7, 9, 10]);
-  assert.equal(STAGES[4].companion.afterAreas, 8);
+  assert.equal(STAGES[4].companion.afterAreas, 6);
 });

@@ -799,7 +799,7 @@ export class Cockpit {
     const dt = clamp(this.t - g.tt, 0, 0.1); g.tt = this.t;
     const T = target && !target.dead ? target : null;
     // 目標被擊毀：鏡頭停在殘骸上，等它爆開後再看 1.1 秒（擊殺鏡頭，慢慢拉遠）→ NO TGT → 0.8 秒後換回武裝頁
-    if (g.T && g.T !== T) { if (g.T.dead) { g.dead = (g.T.dying || 0) + 1.1; g.hit = 0.4; } g.T = null; }
+    if (g.T && g.T !== T) { if (g.T.dead && !g.T.fled) { g.dead = (g.T.dying || 0) + 1.1; g.hit = 0.4; } g.T = null; }
     if (g.dead > 0) g.dead -= dt;
     else if (T && T !== g.T) {
       g.T = T; g.acq = 0; g.acc = 1; g.pap = -1; g.pd = 0; g.vc = 0; g.lrf = 0.2; g.rng = 0;
@@ -1345,6 +1345,13 @@ export class Cockpit {
     const rf = ui.rifle || { ammo: 40, mag: 40, reload: -1 };
     const ms = ui.msl || { cd: 1, max: 6, locks: 0 }, sh = ui.shield;
     const cn = ui.cannon || { cd: 1 }, od = ui.od || { gauge: 0 };
+    if (ui.blade) {   // 只剩光劍
+      const o = ui.od || { gauge: 0 }, g = o.gauge >= 1;
+      this.tx(x, 'BEAM SABER', L, 78, C.cy, 33, true); this.hb(x, L, 109, R - L, 15, 1, C.cy);
+      [['ARM R', 153], ['MISSILE', 208], ['CANNON', 263]].forEach(([n, y]) => { this.tx(x, n, L, y, C.dim, 26, true); this.tx(x, 'LOST', R, y, C.rd, 27, true, 'right'); this.hb(x, L, y + 21, R - L, 9, 0, C.rd); });
+      this.tx(x, '一閃  E', L, 320, C.wh, 26, true); this.tx(x, g ? 'READY' : Math.floor(o.gauge * 100) + '%', R, 320, g ? C.am : C.cy, 27, true, 'right'); this.hb(x, L, 341, R - L, 9, o.gauge, g ? C.am : C.cy);
+      return;
+    }
     const label = this.ikaruga ? '平射炮' : this.falcon ? (ui.speed >= 12 ? '掠翼・機動' : '掠翼') : 'BEAM RIFLE';
     this.tx(x, rf.reload >= 0 ? 'RELOAD' : label, L, 78, rf.reload >= 0 ? C.am : C.wh, 29, true);
     this.tx(x, pad(rf.ammo, 2), R - 70, 75, rf.ammo === 0 ? C.rd : rf.ammo <= 3 ? C.am : C.wh, 49, true, 'right');

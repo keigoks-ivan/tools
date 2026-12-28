@@ -11,7 +11,7 @@
 
 import { loadOrchestra, playOrchestra } from './orchestra.mjs';
 import { Bank, REAL, MIX } from './audio-bank.mjs?v=1';
-import { StemPlayer, cueOf } from './music-stems.mjs?v=2';
+import { StemPlayer, cueOf } from './music-stems.mjs?v=3';
 import { CHAPTER_SCORES } from './chapter-scores.mjs?v=2';
 
 const SOS = 343;          // 音速（公尺／秒）
@@ -561,7 +561,7 @@ const STAGES = [
 const SCORES = {
   title: titleScore, kitano: kitanoScore, landing: tideScore, landingHome: tideHomeScore,
   ...Object.fromEntries(Object.entries(CHAPTER_SCORES).map(([key,cue])=>[key,()=>chapterScore(cue)])),
-  siege: () => chapterScore(CHAPTER_SCORES.stronghold),   // 錄音載不到時的替身
+  siege: () => chapterScore(CHAPTER_SCORES.stronghold), blade: () => chapterScore(CHAPTER_SCORES.blackDog), blaze: () => chapterScore(CHAPTER_SCORES.supply), oath: () => chapterScore(CHAPTER_SCORES.stronghold),   // 錄音載不到時的替身
   battle1: () => battleScore(STAGES[0]), battle2: () => battleScore(STAGES[1]), battle3: () => battleScore(STAGES[2]),
   battle4: () => battleScore(STAGES[3]), battle5: () => battleScore(STAGES[4]),
   // 終章：E 小調 170 BPM，第 24～30 小節升到 F♯ 小調
