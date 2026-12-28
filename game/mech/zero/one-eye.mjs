@@ -205,6 +205,7 @@ export function createOneEye(root, mats, solid) {
     const p = G.player.pos, h = H(), was = zone; zone = zoneOf(p, done);
     if (zone !== was) { cool = Math.max(cool, zone === 'plaza' ? 2.2 : .8); seenT = 0; }
     if (!dropped) { if (t > .55) { dropped = true; arrive(LANE, -85); } else return; }
+    if (zone !== 'under') { inside = 0; if (mode === 'gone') mode = 'wait'; }   // 下去地下又跑回街上：牠也回來，鐵門才有人開
     if (mode === 'wait') { mode = 'walk'; if (!h.root.visible) { if (zone === 'under') mode = 'gone'; else arrive(...(['garage', 'plaza', 'post'].includes(zone) ? [-79, -40] : [LANE, clamp(p.z, NORTH, SOUTH)])); } }
     if (zone === 'under') {
       if (mode !== 'gone' && (inside += dt) > .4) { mode = 'gone'; quiet(); }
@@ -213,21 +214,20 @@ export function createOneEye(root, mats, solid) {
       else if (!done.has('C3') && p.y < -3 && p.x < -40 && !G.player.dead && (quakeT -= dt) < 0) { quakeT = rr(6, 9); quake(.7, 4); }
       return;
     }
-    if (mode === 'gone') return;
     steer(dt); if (G.player.dead && mode !== 'blind') { mode = 'walk'; cool = 2; }
     clock += dt;
     const sees = !leap && G.solid.sees(eye, G.playerEye), indoor = zone === 'home' || zone === 'roof' || zone === 'shop';
     if (sees || indoor) { last.copy(G.playerEye); seenT += dt; hideT = 0; } else { seenT = Math.max(0, seenT - dt * 2); hideT += dt; }
-    let warm = 0, fistK = 0;
+    let warm = 0, fistK = 0; const knock = zone === 'plaza' && !gate && Math.hypot(p.x - GATE.x, p.z - GATE.z) < GATE.reach - .6;   // 人站在鐵門前：看不看得到都朝那裡轟
     if (mode === 'punch') {
       if (clock < PUNCH * .62) hold.lerp(_a.copy(G.player.pos).setY(p.y + .9), 1 - Math.exp(-9 * dt)); hold.x = Math.max(hold.x, -98.2);
       warm = 1; look.lerp(hold, 1 - Math.exp(-10 * dt));
       if (clock < PUNCH) { fist.set(base().x - .5, hold.y + 5.2, hold.z + (side === 'L' ? 2.4 : -2.4)); fistK = .85; }
       else { fist.copy(hold); fistK = 1; if (clock - dt < PUNCH) smashAt(hold); if (clock > PUNCH + .7) { mode = 'walk'; cool = rr(1.5, 2.2); } }
     } else if (mode === 'lock') {
-      warm = Math.min(1, clock * 2.6); if (clock < LOCK * .66) aim.lerp(_a.copy(sees || indoor ? G.playerEye : last).setY((sees || indoor ? p.y : last.y - 1.4) + .5), 1 - Math.exp(-7 * dt)); look.copy(aim);
+      warm = Math.min(1, clock * 2.6); if (clock < LOCK * .66) aim.lerp(_a.copy(sees || indoor || knock ? G.playerEye : last).setY((sees || indoor || knock ? p.y : last.y - 1.4) + .5), 1 - Math.exp(-7 * dt)); look.copy(aim);
       if (clock > LOCK) {
-        _a.subVectors(aim, eye); const far = _a.length() + 2; _a.normalize(); const hit = G.solid.ray(eye, _a, far), end = hit ? eye.clone().addScaledVector(_a, Math.max(.5, hit.t - .25)) : aim.clone();
+        _a.subVectors(aim, eye); const far = _a.length() + 2; _a.normalize(); const hit = G.solid.ray(eye, _a, far); let end = hit ? eye.clone().addScaledVector(_a, Math.max(.5, hit.t - .25)) : aim.clone(); if (knock && Math.hypot(end.x - GATE.x, end.z - GATE.z) >= GATE.reach) end = aim.clone();
         G.fx.beam(eye, end); for (const w of [.05, .11]) G.fx.beams.push({ a: eye.clone(), b: end.clone(), t: 0, life: .26, w, c: [6, 1.1, .22] });
         G.fx.flash(eye, new THREE.Color(1, .4, .2), 150, 18, .18); G.audio.enemyBeam?.(eye); boom(end, .95); mode = 'walk'; cool = zone === 'plaza' ? rr(1.9, 2.6) : rr(1.7, 2.3); seenT = 0;
       }
@@ -242,7 +242,7 @@ export function createOneEye(root, mats, solid) {
         else if (zone === 'roof') { if (p.x > -99.5 && close) punch(); else lock(); }
         else if (zone === 'diner' || zone === 'garage' || zone === 'post') { quake(zone === 'garage' ? .85 : 1); cool = rr(2.3, 3.4); }
         else if (zone === 'alley') lock();
-        else if (zone === 'plaza') { if (seenT > .45) lock(); else if (hideT > 5) { lock(last); hideT = 0; } }
+        else if (zone === 'plaza') { if (seenT > .45 || knock) lock(); else if (hideT > 5) { lock(last); hideT = 0; } }
       }
     }
     armK += (fistK - armK) * (1 - Math.exp(-(mode === 'punch' && clock >= PUNCH ? 38 : 7) * dt));
