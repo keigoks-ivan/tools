@@ -6,9 +6,9 @@ const FACES = {
   heavy: 'Dela Gothic One', pop: 'Potta One', brush: 'Yuji Boku', mincho: 'Shippori Mincho B1:wght@800', title: 'Noto Serif TC:wght@900', prose: 'Noto Serif TC:wght@600',
 };
 const SANS = '"Noto Sans JP","Hiragino Kaku Gothic ProN","BIZ UDPGothic","Yu Gothic","Meiryo",sans-serif', SERIF = '"Hiragino Mincho ProN","Yu Mincho","BIZ UDPMincho",serif';
-const BATCHES = 6, stacks = {}, wanted = {}, asked = {}, count = {}, redraws = new Set();
+const BATCHES = 6, MORE = { title: 14 }, stacks = {}, wanted = {}, asked = {}, count = {}, redraws = new Set();
 for (const k of Object.keys(FACES)) {
-  stacks[k] = Array.from({ length: BATCHES }, (_, i) => `"sign-${k}-${i}"`).join(',') + ',' + (k === 'title' || k === 'prose' ? '"Noto Serif TC","Songti TC","PMingLiU",serif' : k === 'mincho' || k === 'brush' ? SERIF : SANS);
+  stacks[k] = Array.from({ length: MORE[k] || BATCHES }, (_, i) => `"sign-${k}-${i}"`).join(',') + ',' + (k === 'title' || k === 'prose' ? '"Noto Serif TC","Songti TC","PMingLiU",serif' : k === 'mincho' || k === 'brush' ? SERIF : SANS);
   wanted[k] = new Set(); asked[k] = new Set(); count[k] = 0;
 }
 // 店名或業種 → 字體。排在前面的先算
@@ -36,7 +36,7 @@ export const signFamily = (kind, text) => { signFont(kind, 10, text); return sta
 export function onSignType(redraw) { redraws.add(redraw); return redraw; }
 
 async function load() {
-  const jobs = Object.keys(FACES).filter(k => wanted[k].size && count[k] < BATCHES).map(async (k) => {
+  const jobs = Object.keys(FACES).filter(k => wanted[k].size && count[k] < (MORE[k] || BATCHES)).map(async (k) => {
     const chars = [...wanted[k]].slice(0, 420), id = count[k]++; for (const c of chars) { wanted[k].delete(c); asked[k].add(c); }
     const css = await (await fetch(`https://fonts.googleapis.com/css2?family=${FACES[k].replace(/ /g, '+')}&text=${encodeURIComponent(chars.join(''))}&display=swap`)).text();
     const url = css.match(/url\((https:\/\/fonts\.gstatic\.com\/[^)]+)\)/)?.[1]; if (!url) return false;

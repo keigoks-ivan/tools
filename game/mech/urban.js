@@ -1,7 +1,7 @@
 // 共用日文招牌圖集；介面與劇情仍由各遊戲使用繁體中文。
 import * as THREE from 'three';
 import { paintTownSigns } from './town-signs.mjs';
-import { signFont, signKind, onSignType } from './sign-type.mjs?v=1';
+import { signFont, signKind, onSignType } from './sign-type.mjs?v=2';
 export const SHOP_LABELS = ['パン屋', '喫茶店', '青果店', '理容室', '食堂', '薬局', 'さくら旅館', '自転車店'];
 
 export const SHOP_SUBTITLES = ['焼きたてパン', '自家焙煎珈琲', '新鮮な野菜', 'カット・シェービング', '', '', '素泊まり歓迎', '修理承ります'];

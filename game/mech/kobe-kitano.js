@@ -3,7 +3,7 @@
 // https://kobe-ijinkan.net/uroko/ https://www.kobe-kitano.net/about/
 // 道路は local +Z が上り。地形データを変更せず、静的な斜面と床だけを追加する。
 import * as THREE from 'three';
-import { signFont, signKind, onSignType } from './sign-type.mjs?v=1';
+import { signFont, signKind, onSignType } from './sign-type.mjs?v=2';
 import { gardenPlanting } from './kobe-autumn.js';
 
 export const KITANO_LABELS = ['北野異人館街','風見鶏の館','萌黄の館','うろこの家','北野坂','北野天満神社','山本通','北野町広場'];

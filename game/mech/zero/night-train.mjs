@@ -1,5 +1,5 @@
 // 西站到東站的保線車在同一座城市的地底行駛。只在車站附近繪製車體、隧道和燈。
-import { signFont, onSignType } from '../sign-type.mjs?v=1';
+import { signFont, onSignType } from '../sign-type.mjs?v=2';
 import * as THREE from 'three';
 import { Soldier } from './human.js';
 import { dressEvacuee } from './evacuee.mjs';

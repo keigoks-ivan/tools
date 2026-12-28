@@ -3,7 +3,8 @@
 //   上：任務列、航向帶、主注意／主警告；左右：對地速度帶、離地高度帶；中：俯仰梯、飛行路徑標、準心、目標指示框（距離＋接近率）、鎖定符號；
 //   下：AP／EN、武器存量；另有飛彈鎖定圈、受擊方向、遭遇戰目標點、橫幅、警報
 import * as THREE from 'three';
-import { BODY as SANS, MONO, drawCaption, layoutText } from './typography.mjs';
+import { BODY as SANS, DISPLAY, MONO, drawCaption, layoutText } from './typography.mjs';
+import { signFamily } from './sign-type.mjs?v=2';
 import { PARTS } from './mech-parts.mjs?v=1';
 import { DUEL } from './boss-phases.mjs?v=1';
 
@@ -430,11 +431,13 @@ export class HUD {
     } else if (C.banner && !g.scoped) {
       const B = C.banner, age = B.T - B.t;
       const a = clamp(age / 0.25, 0, 1) * clamp(B.t / 0.5, 0, 1);
-      const y = H * 0.38, span = this.framed ? W * .58 : W - 32;
-      X.fillStyle = rgba(B.color, 0.08 * a); X.fillRect(this.framed ? (W - span) / 2 : 0, y - 34 * s, this.framed ? span : W, 68 * s);
-      X.fillStyle = rgba(B.color, 0.6 * a); X.fillRect(W / 2 - 260 * s * a, y - 34 * s, 520 * s * a, 1.5); X.fillRect(W / 2 - 260 * s * a, y + 33 * s, 520 * s * a, 1.5);
-      this.text(B.text, W / 2, y - (this.framed ? 9 : 6) * s, this.framed ? 32 : 40, B.color, a, 'center', 700, SANS, span);
-      if (B.sub) this.text(B.sub, W / 2, y + (this.inCab ? Math.max(17, 23*s) : 22*s), 15, B.color === 'rd' ? 'ink2' : B.color, 0.9 * a, 'center', 600, SANS, span);
+      const y = H * .36, span = this.framed ? W * .58 : W - 32, m = /^STAGE (\d+)\s*(.+)$/.exec(B.text), name = m ? m[2] : B.text, zh = /[^\x00-\x7f]/.test(name);
+      const shade = X.createLinearGradient(W / 2 - 360 * s, 0, W / 2 + 360 * s, 0); shade.addColorStop(0, HALO(0)); shade.addColorStop(.5, HALO(.66 * a)); shade.addColorStop(1, HALO(0));
+      X.fillStyle = shade; X.fillRect(W / 2 - 360 * s, y - 38 * s, 720 * s, 92 * s);
+      if (m) this.text('STAGE ' + m[1].padStart(2, '0'), W / 2, y - 40 * s, 17, 'am', a, 'center', 700, DISPLAY);
+      this.text(name, W / 2, y, this.framed ? 38 : 48, 'ink2', a, 'center', zh ? 900 : 700, zh ? signFamily('title', name) : DISPLAY, span);
+      const line = 150 * s * clamp(age / .35, 0, 1); X.fillStyle = rgba(B.color, .95 * a); X.fillRect(W / 2 - line, y + 31 * s, line * 2, 2.5 * s);
+      if (B.sub) this.text(B.sub, W / 2, y + Math.max(48 * s, 44), 16, 'ink2', a, 'center', 600, SANS, span);
     }
     X.globalAlpha = 1;
   }
@@ -734,7 +737,7 @@ export class HUD {
     const top=Math.min(this.C?.enc?.front ? H*.37 : H*.30,H*.46-height);
     X.fillStyle=HALO(.89*a); X.fillRect(center-width/2,top,width,height);
     X.fillStyle=rgba(ink,a); X.fillRect(center-width/2,top,3,height);
-    this.text(B.text,center,top+offset/2+6,22,ink,a,'center',700,SANS,width-20);
+    this.text(B.text,center,top+offset/2+6,22,ink,a,'center',900,signFamily('title',B.text),width-20);
     if(B.sub)sub.lines.forEach((line,i)=>this.text(line,center,top+offset+10+size/2+i*(size+4),15,'ink2',a,'center',600,SANS,span));
   }
 

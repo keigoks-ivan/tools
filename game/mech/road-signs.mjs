@@ -2,7 +2,7 @@
 //   一張 2048² 畫布圖集，全部自己畫（地名用拼音對照）；街上的標誌是實例化網格，可被機體踩倒。
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { signFont, signKind, onSignType } from './sign-type.mjs?v=1';
+import { signFont, signKind, onSignType } from './sign-type.mjs?v=2';
 
 const SIZE = 2048, GREEN = '#0b6b4a', BLUE = '#12479b', WHITE = '#f3f4ee', RED = '#c0272d', YELLOW = '#f0b71c', INK = '#17191b';
 // 圖格：[x, y, 寬, 高]（畫布像素）。board＝高速 4:1、guide＝路口 4:3、name＝路口名牌 4:1、rule＝規制 1:1

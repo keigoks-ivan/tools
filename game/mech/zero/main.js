@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import { frameTitle, createHangarTitleLighting } from '../title-visual.mjs?v=3';
 import { carMaterials } from './props.js';
 import { Reinforcements } from '../reinforcements.mjs';
-import { prologue, warmTitles } from '../chapter-card.mjs?v=1';
+import { prologue, warmTitles } from '../chapter-card.mjs?v=2';
+import { titleScreen, titleType } from '../title-screen.mjs?v=1';
 import { Reserve, Calm } from './muster.mjs?v=1';
 import { Patrols, arrivalPoint, updateInfantry, actorLimit } from './patrol.js';
 import { Contacts, Scout } from './recon.js';
@@ -53,8 +54,8 @@ const readSave = (key) => { try { return JSON.parse(localStorage.getItem((S.SAVE
 const writeSave = (key, value) => { try { localStorage.setItem((S.SAVE_KEY || 'zero') + '.' + key, JSON.stringify(value)); } catch {} };
 const $ = (id) => document.getElementById(id);
 const clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp;
-const bar = document.querySelector('#bar i'), status = $('status');
-let prog = 0; const step = (k) => { prog = Math.min(1, prog + k); bar.style.width = (prog * 100).toFixed(0) + '%'; };
+const loading = titleScreen();
+let prog = 0; const step = (k) => { prog = Math.min(1, prog + k); loading.step(prog * .8); };
 
 const [{ loadAssets, World }, { Post }, { Mech, loadHeroMech, initMechMaterials }, { loadSurfaces, Solid }, { buildMap }, { HumanKit, Soldier, wrap }, { ViewModel, WEAPONS }, { FXL }, { HUD }, { Pilot }, { Trooper, Drone, hearNoise }, { Input }, S, { Models, Placer }] = await Promise.all([
   import('../env.js'), import('../post.js'), import('../mechs.js'), import('./kit.js'), import(campaign ? '../lastline/map.js' : './map.js'), import('./human.js'), import('./viewmodel.js'),
@@ -84,7 +85,6 @@ camera.rotation.order = 'YXZ';
 const vScene = new THREE.Scene();
 const vCam = new THREE.PerspectiveCamera(54, innerWidth / innerHeight, 0.01, 10);
 
-status.textContent = '載入城市';
 const [A, SURF, MODELS, kit, , lightVolume] = await Promise.all([
   loadAssets(renderer, () => step(0.008)), loadSurfaces(renderer, () => step(0.008)), Models.load(() => step(0.008), Math.min(8, renderer.capabilities.getMaxAnisotropy())),
   HumanKit.load(new URL('./assets/soldier.glb', import.meta.url).href).then((k) => { step(0.1); return k; }), loadHeroMech(),
@@ -94,8 +94,7 @@ const [A, SURF, MODELS, kit, , lightVolume] = await Promise.all([
 // 前傳在街上走，天空和遠處的城市用一半大小就夠；記憶體少的電腦才不會撐爆
 shrink(A.sky, 3072); for (const set of A.fac) for (const t of set) if (t?.isTexture) shrink(t, 512);
 lightVolume?.install(campaign ? { gain: 1.8, floor: .2 } : { gain: 2.6, floor: .26 });   // 要在任何材質編譯之前接上
-status.textContent = campaign ? '建立港區' : '建立街區';
-await new Promise((r) => setTimeout(r, 0));
+await loading.step(.84, campaign ? '建立港區' : '建立街區');
 initMechMaterials(A);
 const world = new World(renderer, scene, A, { terrainSegments: 72, city: !campaign, kitano: false, sceneryReserve: campaign ? null : { x0:120,x1:420,z0:-82,z1:92 } });
 // 街區內原本的路燈、車、樹拿掉（地圖自己擺道具）
@@ -1333,15 +1332,14 @@ function renderChapters() {
     $('replayBreakout').onclick = () => { resumeSave = false; launch(S.FIRST_MECH, true); };
   }
 }
-status.textContent = demo ? '修船棚已就緒' : '選擇章節';
 if (campaign && $('storyHandoff')) {
   $('storyHandoff').hidden = demo || q.get('from') !== 'mech';
   if (linkedRelay) $('storyHandoff').textContent = linkedRelay === 'intact'
     ? '接續本篇・中繼台完好。選第一章，直接接應醫療車隊。繼續檢查點則沿用原本的進度。'
     : '接續本篇・中繼台受損。選第一章，先在港區接通備用電台。繼續檢查點則沿用原本的進度。';
 }
-bar.style.width = '100%';
-renderChapters();
+renderChapters(); titleType(S.CHAPTERS.map((c) => c.name), '繼續上次檢查點機甲序章修船棚突圍陣亡載入中斷');
+loading.ready(demo ? '修船棚已就緒' : '選擇章節');
 $('chapters').style.display = 'flex';
 $('chapters').addEventListener('click', (ev) => {
   const b=ev.target.closest('.chp');

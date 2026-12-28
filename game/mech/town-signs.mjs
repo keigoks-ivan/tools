@@ -1,6 +1,6 @@
 // 街上的大型招牌：大樓側面的直式袖看板、屋頂廣告。店名與品牌都是虛構或通用業種。
 //   畫在店招圖集的下半張（urban.js 的 shopMaterial），和建築寫進同一個桶，樓塌時一起倒。
-import { signFont, signKind } from './sign-type.mjs?v=1';
+import { signFont, signKind } from './sign-type.mjs?v=2';
 export const SLEEVES = 16, BOARDS = 8;
 // 畫布像素 → 店招圖集的 UV。上半張是原本的店招，這裡的 v 落在 0 以下
 const cellUV = (x, y, w, h, p = 1.5) => { const u0 = (x + p) / 2048, u1 = (x + w - p) / 2048, v0 = 1 - (y + h - p) / 1024, v1 = 1 - (y + p) / 1024; return [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]; };

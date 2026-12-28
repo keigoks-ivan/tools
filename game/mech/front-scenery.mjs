@@ -1,4 +1,4 @@
-import { signFont, signKind, onSignType } from './sign-type.mjs?v=1';
+import { signFont, signKind, onSignType } from './sign-type.mjs?v=2';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 

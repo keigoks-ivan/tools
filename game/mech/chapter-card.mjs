@@ -1,6 +1,6 @@
 // 章節開場畫面：電影字幕式的大標題，左側排版、上下黑邊，三部遊戲共用。
 //   chapterCard＝進關時疊在畫面上，幾秒後自己退場，不擋操作；briefCard＝出擊前的整頁；prologue＝開場旁白，一次一句。
-import { signFamily } from './sign-type.mjs?v=1';
+import { signFamily } from './sign-type.mjs?v=2';
 const CSS = `
 .cc{position:fixed;inset:0;z-index:6;pointer-events:none;color:#f4efe6;overflow:hidden;--t:4s;--hot:#ff9a3d}
 .cc *{box-sizing:border-box}
@@ -35,6 +35,7 @@ body:has(.cc-bar) .groundShortcuts{opacity:0;pointer-events:none}.cc-yield,#hud2
 #brief.cc .cc-shade{background:linear-gradient(90deg,rgba(3,5,8,.95),rgba(3,5,8,.8) 40%,rgba(3,5,8,.28) 74%,rgba(3,5,8,.12)),linear-gradient(0deg,rgba(3,5,8,.7),transparent 34%);animation:none}
 #brief.cc .cc-bar{animation:none}
 .cc-line{position:relative;margin:1.5em 0 0;max-width:24em;padding-left:.95em;border-left:3px solid var(--hot);font:600 clamp(18px,1.85vw,31px)/1.55 var(--type-body,sans-serif);color:#ece7dc;text-wrap:balance;text-shadow:0 1px 6px #000}
+.cc-line span{display:inline-block}
 .cc .launchPrompt{position:absolute;left:clamp(26px,7.4vw,150px);bottom:3.3vh;font:600 clamp(15px,1.35vw,21px)/1.4 var(--type-body,sans-serif);letter-spacing:.14em;color:#f1d3ae;animation:ccPulse 1.9s infinite ease-in-out}
 @keyframes ccPulse{50%{opacity:.45}}
 #intro.cc{z-index:7;background:radial-gradient(ellipse at 74% 78%,#2c150b 0,#120b0a 32%,#040506 70%);pointer-events:auto;cursor:pointer;text-align:left}
@@ -53,6 +54,7 @@ body:has(.cc-bar) .groundShortcuts{opacity:0;pointer-events:none}.cc-yield,#hud2
 let styled = false;
 function style() { if (styled) return; styled = true; const s = document.createElement('style'); s.textContent = CSS; document.head.appendChild(s); }
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const clauses = (t) => t.replace(/.+?(?:[，。；：]|——|$)/g, '<span>$&</span>');   // 斷行只斷在標點
 const pad = (n) => String(n).padStart(2, '0');
 // 「第 2 章　封鎖線」→ { no: 2, name: '封鎖線' }；沒有章號就是地點名
 export function splitTitle(big) { const m = /^(?:第\s*(\d+)\s*章|CHAPTER\s*(\d+))[\s\u3000]*(.+)$/.exec(big); return m ? { no: +(m[1] || m[2]), name: m[3] } : { no: 0, name: String(big) }; }
@@ -84,14 +86,14 @@ export function chapterCard(big, en, seconds = 4, clear = true) {
 }
 export function briefCard(el, { no, name, en, line, prompt, kicker }) {
   style(); el.className = 'cc cc-live';
-  el.innerHTML = `<div class="cc-shade"></div><i class="cc-bar t"></i><i class="cc-bar b"></i><div class="cc-body" style="animation:none">${titleHTML({ no, name, en, kicker })}${line ? `<p class="cc-line">${esc(line)}</p>` : ''}</div><div class="launchPrompt">${esc(prompt)}</div>`;
+  el.innerHTML = `<div class="cc-shade"></div><i class="cc-bar t"></i><i class="cc-bar b"></i><div class="cc-body" style="animation:none">${titleHTML({ no, name, en, kicker })}${line ? `<p class="cc-line">${clauses(esc(line))}</p>` : ''}</div><div class="launchPrompt">${esc(prompt)}</div>`;
   el.querySelector('h2').style.fontFamily = signFamily('title', name);
 }
 // 旁白：一次一句，按任何鍵直接開始
 export function prologue(el, lines, then) {
   style(); el.className = 'cc'; el.style.display = 'block';
   const box = el.querySelector('#introText'), all = lines.join('');
-  box.innerHTML = lines.map((t) => `<p>${esc(t).replace(/[^。]+。?/g, (s) => `<b>${s.replace(/.+?(?:[，。；：]|——|$)/g, '<span>$&</span>')}</b>`)}</p>`).join('') ; box.style.fontFamily = signFamily('prose', all);
+  box.innerHTML = lines.map((t) => `<p>${esc(t).replace(/[^。]+。?/g, (s) => `<b>${clauses(s)}</b>`)}</p>`).join('') ; box.style.fontFamily = signFamily('prose', all);
   el.querySelector('.cc-dots')?.remove(); const dots = document.createElement('div'); dots.className = 'cc-dots'; dots.innerHTML = lines.map(() => '<i></i>').join(''); el.appendChild(dots);
   const ps = [...box.querySelectorAll('p')]; let i = -1, tm = 0, over = false; const t0 = performance.now();
   const finish = () => { if (over) return; over = true; clearTimeout(tm); el.style.display = 'none'; removeEventListener('keydown', skip); el.removeEventListener('pointerdown', skip); then(); };

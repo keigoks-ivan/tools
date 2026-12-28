@@ -1,7 +1,8 @@
 // 鋼鐵黃昏 IRON DUSK：主程式
 //   流程：標題（機體展示鏡頭＋選關）→ 開機（擋板升起）→ 戰鬥（一關）→ 暫停／結算 → 下一關
 //   ?show=… 或 ?free 會改載入 preview.js（美術／動作預覽）
-import { briefCard, warmTitles } from './chapter-card.mjs?v=1';
+import { briefCard } from './chapter-card.mjs?v=2';
+import { titleScreen, titleType } from './title-screen.mjs?v=1';
 import * as THREE from 'three';
 import { FLIGHT, flightRush } from './flight.mjs';
 import { frameTitle, createFieldTitle } from './title-visual.mjs?v=3';
@@ -73,15 +74,15 @@ async function game() {
   const cockScene = new THREE.Scene();
   const cockCam = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 20);
 
-  const bar = document.querySelector('#bar i'), status = $('status');
+  const loading = titleScreen();
   const basin = taipei ? await import('./taipei/basin.mjs') : null;
   const valley = kl ? await import('./kl/valley.mjs') : null;
   const [A, heightSource] = await Promise.all([
-    loadAssets(renderer, p => { bar.style.width = (p * 90).toFixed(0) + '%'; }, true, !sideStory, !sideStory || kl || (ikaruga && !selectable)),
+    loadAssets(renderer, p => { loading.step(p * .72); }, true, !sideStory, !sideStory || kl || (ikaruga && !selectable)),
     basin ? basin.loadBasin() : valley ? valley.loadValley().catch(()=>()=>0) : null,
     (!sideStory || unit==='cangyan') ? loadHeroMech() : null,
   ]);
-  status.textContent = '建立城市';
+  await loading.step(.74, '建立戰區');
   initMechMaterials(A);
   const world = new World(renderer, scene, A, taipei ? {city:false, terrainSegments:180, heightSource, terrainSurface:basin.basinSurface} : valley ? {city:false,terrainSegments:180,heightSource,terrainSurface:valley.valleySurface} : ikaruga || simulation ? {city:false,terrainSegments:simulation?64:180,heightSource:()=>0} : undefined);
   const expedition = sideStory && !simulation;
@@ -103,6 +104,7 @@ async function game() {
     world.buildTokyo = (w, group) => { buildTokyo(w, group); buildFuji(w, group); };
   }
   const post = new Post(renderer, scene, camera, cockScene, cockCam);
+  await loading.step(.86, '整備座艙');
   await (await import('./cockpit-model.mjs')).loadCockpit();
   const cockpit = new Cockpit(world, camera, cockScene, cockCam, falconPilot, ikaruga);
   // 扶手台擋住的畫面，城市那層直接跳過不畫（?nomask 可關掉比對）
@@ -122,7 +124,7 @@ async function game() {
   if (q.has('mute')) audio.setVolume(0);   // 測試用：?mute 全程靜音
   const input = new Input(canvas, { scopeDrag: ikaruga });
   const hud = new HUD($('hud'), camera);
-  bar.style.width = '100%';
+  await loading.step(.95, '啟動機體');
 
   // ---------------------------------------------------------------- 自機
   const SPAWN = new THREE.Vector3(0, 0, -70);
@@ -417,8 +419,8 @@ async function game() {
     codaButton.textContent = store.get('harborCoda', 0) ? '重玩第 11 章　港口未停火' : '第 11 章　港口未停火';
     const relay = RELAY_OUTCOMES[store.get('harborRelay', 0)], sequel = $('titleLastLine');
     sequel.href = lastLineURL(relay);
-    sequel.textContent = relay === 'intact' ? '接續《失落防線》・中繼台完好 →'
-      : relay === 'damaged' ? '接續《失落防線》・中繼台受損 →' : '續作：失落防線 →';
+    sequel.textContent = relay === 'intact' ? '接續《失落防線》・中繼台完好'
+      : relay === 'damaged' ? '接續《失落防線》・中繼台受損' : '續作：失落防線';
   }
 
   // ---------------------------------------------------------------- 流程
@@ -447,7 +449,7 @@ async function game() {
     if (!step) { delete touchUI.dataset.lesson; return; }
     const l = LESSONS[step];
     $('lessonCount').textContent = `機甲操作教學 ${l.number} / 4`;
-    $('lessonTitle').textContent = l.title;
+    titleType(l.title); $('lessonTitle').textContent = l.title;
     $('lessonKeys').textContent = input.touch.on ? l.touch : l.desktop;
     $('lessonGoal').textContent = l.goal;
     touchUI.dataset.lesson = step;
@@ -463,7 +465,7 @@ async function game() {
     if (e.code !== 'Enter' || state !== 'play' || !combat.enc?.training) return;
     e.preventDefault(); skipTraining();
   });
-  status.textContent = '選擇關卡';
+  titleType(STAGES.map(s => s.name), '重玩第1章港口未停火'); loading.ready('選擇關卡');
   renderStages();
   $('stages').style.display = 'grid';
   $('stages').addEventListener('click', (ev) => { const b = ev.target.closest('.stg'); if (b && !b.disabled) { launch(+b.dataset.s); audio.ui('stage'); } });
@@ -497,7 +499,6 @@ async function game() {
   }
   // 出擊前的簡報卡（stages.js 的 brief）：點一下或按任意鍵出擊；重來（同一關）不再顯示
   let landingHeroReady;
-  if (!expedition) warmTitles(STAGES.map(s => s.name));
   function brief(n, start) {
     // 等到需要蒼焰當僚機的關卡，才在簡報期間載入模型。
     const needsAlly = (ikaruga && STAGES[n-1].frontline === 'landing') ||
@@ -541,6 +542,7 @@ async function game() {
         camera.clearViewOffset(); camera.fov=cockpit.baseFov; camera.updateProjectionMatrix();
       }
       el.style.display = 'none'; start();
+      if (combat.banner?.text.startsWith('STAGE ')) combat.banner = null;   // 出擊畫面剛看過關名
     };
     addEventListener('keydown', done); el.addEventListener(deployEvent, done);
   }
@@ -1155,8 +1157,7 @@ async function game() {
     tl.style.background = '#000';
     for (const el of kids) el.style.display = 'none';
     const msg = document.createElement('div');
-    msg.innerHTML = '<div class="logo" style="font-size:clamp(28px,5vw,56px)">M-07<small>SYSTEM STANDBY</small></div><div class="zh">蒼焰　待命</div>'
-      + '<div style="margin-top:40px;font-size:16px;letter-spacing:.12em;color:#8aa3ab">按任意鍵或點一下，啟動機體</div>';
+    briefCard(msg, { no: 0, name: '蒼焰', en: 'M-07　STANDBY', kicker: '待命', prompt: '按任意鍵啟動機體' });
     tl.appendChild(msg);
     const go = () => {
       removeEventListener('keydown', go); removeEventListener('pointerdown', go);

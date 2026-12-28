@@ -1,5 +1,5 @@
 // 市場東口的便利商店。櫃門、飲料和出口燈箱共用一張小圖集，僅在街角附近繪製。
-import { signFont, signKind, onSignType } from '../sign-type.mjs?v=1';
+import { signFont, signKind, onSignType } from '../sign-type.mjs?v=2';
 import * as THREE from 'three';
 
 function displayAtlas() {
