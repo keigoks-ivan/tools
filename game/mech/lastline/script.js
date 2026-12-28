@@ -7,6 +7,7 @@ export { drydockBreakoutConfig } from './drydock-breakout.mjs';
 import { POWER } from './ignite-yard.mjs';
 import { X0, START as DASH_START, LEGS as DASH_LEGS } from './dash-plan.mjs';
 import { START as BARRAGE_START, LEGS as BARRAGE_LEGS } from './barrage-plan.mjs';
+import { LEGS as BOARDING_LEGS } from './boarding-plan.mjs';
 const OP = '白鷺', ME = '零號', CIV = '車隊長・米拉', YUI = '乘客・結衣', HQ = '聯邦指揮部', EN = '獵犬港區分隊', DOG = '黑犬';
 const HAYA = '隼（錄音）';
 const V = (x, z, y = 0) => new THREE.Vector3(x, y, z);
@@ -137,7 +138,7 @@ export const MECH_CONFIGS = {
 export const MECH6 = MECH_CONFIGS[4];
 
 CHAPTERS[4].name='砲火';CHAPTERS[4].en='BARRAGE';
-CHAPTERS.push({n:6,name:'拔掉砲陣',en:'SILENCE THE BATTERY',mech:true},{n:7,name:'破曉閘門',en:'GATE AT DAWN',mech:true});
+CHAPTERS.push({n:6,name:'跳船',en:'BOARDING',mech:true},{n:7,name:'破曉閘門',en:'GATE AT DAWN',mech:true});
 
 // 第五章「砲火」：流程在 barrage.mjs
 MECH_CONFIGS[5]={...common,chapter:5,name:CHAPTERS[4].name,en:CHAPTERS[4].en,label:'CHAPTER 5　砲火',mission:new URL('./barrage.mjs',import.meta.url).href,dash:true,quick:true,next:6,
@@ -145,19 +146,12 @@ MECH_CONFIGS[5]={...common,chapter:5,name:CHAPTERS[4].name,en:CHAPTERS[4].en,lab
   waves:BARRAGE_LEGS.map((L,i)=>({title:L.title,sub:'',obj:'',go:[X0,0,999],cp:[[X0-40,612],[X0-36,206],[X0-36,-178],[X0+26,-470],[X0+26,-470]][i].concat(i>2?Math.PI/2:Math.PI),music:1,list:[],repair:i?.35:0,talk:[],boss:null,
     lines:[[[DOG,'他們的砲不長眼。站到門前去。',true]],[],[[ME,'那三門砲，我要了。',true]],[],[[DOG,'旗艦來了。先打砲塔。',true]]][i]})),
   down:[[DOG,'起來。別停在原地。']],clear:['艦隊剩一半',''],end:[[DOG,'砲台沒了。'],[ME,'那就上船打。']],fin:['第 6 章','跳船']};
-MECH_CONFIGS[6]={...common,chapter:6,name:CHAPTERS[5].name,en:CHAPTERS[5].en,label:'CHAPTER 6　拔掉砲陣',next:7,bombardment:true,goal:['截斷敵方砲擊指令','從岸線切入內陸的變電場'],
-  start:{x:580,z:-360,yaw:-Math.PI/2,lines:[[CIV,'二號車懸吊受損，我們得從供電場穿過去。'],[OP,'紅圈是即將落下的砲火。破壞琥珀標記的追蹤塔就能停止這一帶的砲擊。']]},restart:{x:580,z:-360,yaw:-Math.PI/2},
-  previousRoute:[[600,-360],[360,-360],[360,-120],[600,-120]],
-  route:[[600,-360],[348,-360],[126,-360],[126,-520]],waves:[
-    wave('岸線追蹤塔',[600,-360],[['heavy',650,-335],['grunt',540,-375],['heli',600,-480,65]],[[OP,'追蹤塔就在岸線西側。先摧毀它，再到東面控制站。',true]],{
-      targets:[[501,-318,'岸線追蹤塔']],operation:{kind:'console',radius:16,points:[node(620,-350,'斷開岸線回路',4)]}}),
-    wave('變電場過載',[348,-360],[['heavy',407,-325],['grunt',276,-340],['grunt',385,-410],['heli',280,-457,67]],[['楠','看清兩邊閃光的追蹤塔。打掉就能讓這裡的砲擊停止，再沿開關站切斷供電。']],{
-      cp:[370,-360,-Math.PI/2],targets:[[278,-402,'西塔'],[415,-315,'東塔']],operation:{kind:'console',radius:16,points:[node(318,-342,'開啟供電旁路',4),node(378,-335,'解除主砲控制鎖',5)]}}),
-    wave('穿過匯流排',[126,-360],[['heavy',98,-410],['heli',205,-440,60],['grunt',85,-312]],[[CIV,'工程隊從匯流排下方穿越。盡快清掉追蹤塔，讓他們趕在下波砲擊前撤走。',true]],{
-      cp:[148,-360,-Math.PI/2],targets:[[195,-395,'匯流排追蹤塔']],operation:{kind:'defend',radius:48,points:[node(126,-360,'掩護地面維修隊',26)]}}),
-    wave('總控站斷電',[126,-520],[['ace',98,-470],['grunt',179,-483],['heli',217,-560,65],['heavy',212,-510]],[['楠','遠端指令還有兩座備援站，全部拔掉，我就能把砲陣鎖死。']],{
-      cp:[126,-499,Math.PI],targets:[[79,-482,'主控站'],[225,-541,'備援站']],operation:{kind:'console',radius:16,points:[node(145,-500,'封鎖砲陣遠端指令',5)]}})],
-  end:[['楠','所有砲令停止。救援隊已經看見你們了。'],[HQ,'港區分隊，執行最後指令。守住閘門。'],[ME,'那就到閘門前見。']],fin:['砲陣停了','下一章　破曉閘門']};
+// 第六章「跳船」：流程在 boarding.mjs
+MECH_CONFIGS[6]={...common,chapter:6,name:CHAPTERS[5].name,en:CHAPTERS[5].en,label:'CHAPTER 6　跳船',mission:new URL('./boarding.mjs',import.meta.url).href,dash:true,quick:true,next:7,
+  start:{x:X0,z:102,yaw:Math.PI,lines:[[DOG,'看準了，按空白跳上去踩爛。']]},restart:{x:X0,z:102,yaw:Math.PI},goal:null,
+  waves:BOARDING_LEGS.map((L,i)=>({title:L.title,sub:'',obj:'',go:[X0,0,999],cp:[[X0,102,Math.PI],[X0+96,-461,Math.PI],[X0+115,-868,Math.PI],[X0+20,-1598,Math.PI],[X0+20,-1662,0]][i],music:1,list:[],repair:i?.35:0,talk:[],boss:null,
+    lines:[[],[],[],[],[['艦長','這艘船陪你一起沉。',true]]][i]})),
+  down:[[DOG,'起來。還有船。']],clear:['鐵幕沉了',''],end:[[ME,'……那是什麼？']],fin:['第 7 章','巨獸']};
 MECH_CONFIGS[7]={...common,chapter:7,name:CHAPTERS[6].name,en:CHAPTERS[6].en,label:'CHAPTER 7　破曉閘門',final:true,
   goal:['帶車隊衝上北堤','突破防護場，打開城外閘門'],
   start:{x:106,z:-520,yaw:Math.PI/2,lines:[[CIV,'城外救援隊就在另一側。結衣還記得你說兩輛車一起走。零號，這次換我們替你留位置。'],[OP,'沿北堤一直往東。先在救援站接上兩份授權，沿途別讓車隊掉隊。']]},restart:{x:106,z:-520,yaw:Math.PI/2},
@@ -175,7 +169,7 @@ MECH_CONFIGS[7]={...common,chapter:7,name:CHAPTERS[6].name,en:CHAPTERS[6].en,lab
   end:[],fin:['破曉之後，仍有名字','IRON DUSK · LAST LINE　全篇完']};
 
 // 支援隊從同一條通道進場。保留每一波的支援名額，讓先前的海關警報與廣播成果能削減援軍。
-const columns={6:[[1,0],[1],[2,0],[1]],7:[[0,1],[1],[2,1]]};
+const columns={7:[[0,1],[1],[2,1]]};
 for(const [chapter,indices] of Object.entries(columns)) MECH_CONFIGS[chapter].waves.forEach((w,i)=>{
   w.reinforce=indices[i].map(j=>['grunt',w.list[j][1],w.list[j][2]]);
 });

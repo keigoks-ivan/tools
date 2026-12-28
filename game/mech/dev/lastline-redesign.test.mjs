@@ -16,7 +16,7 @@ const world = () => Object.assign(Object.create(World.prototype), {
 
 test('機甲路線彼此銜接，車道通暢，每章港區新增靜態場景合併成一個網格', () => {
   for (const [k,c] of Object.entries(MECH_CONFIGS).filter(([, c]) => c.route)) {
-    if (k>6) assert.deepEqual(MECH_CONFIGS[k-1].route.at(-1),c.route[0]);
+    if (MECH_CONFIGS[k-1]?.route) assert.deepEqual(MECH_CONFIGS[k-1].route.at(-1),c.route[0]);
     const w = world(), scene = new THREE.Scene();
     const art = buildHarborSector(scene,w,c);
     assert.ok(art.geometry.attributes.position.count/3 < 10000);
@@ -57,7 +57,7 @@ test('雙塔必須分別命中，重試保留破壞與碰撞狀態，最後一�
   assert.deepEqual(saved,[0,1]);
 });
 
-test('後兩章舊存檔依安全路口接回新路線，保留耐久與分支', t => {
+test('第七章舊存檔依安全路口接回新路線，保留耐久與分支', t => {
   const store = new Map();
   const globals = {
     document:{body:{append:noop},createElement:()=>({addEventListener:noop})},
@@ -68,7 +68,7 @@ test('後兩章舊存檔依安全路口接回新路線，保留耐久與分支',
     globalThis[key]=value;
     t.after(()=>{if(prev)Object.defineProperty(globalThis,key,prev);else delete globalThis[key];});
   }
-  for (const chapter of [6,7]) {
+  for (const chapter of [7]) {
     const config=MECH_CONFIGS[chapter], wave=chapter-5;
     store.set('lastline.choice','"rescue"');
     store.set('lastline.checkpoint',JSON.stringify({chapter,wave,

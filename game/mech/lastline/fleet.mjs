@@ -1,31 +1,23 @@
 // 敵方艦隊：驅逐艦、巡洋艦、航空母艦、戰艦。船頭朝 −z，水線在 y＝0；前後兩半分開，炸斷時各自下沉。
-//   DECKS 是站得住的平面（甲板、艦橋頂…），第六章在船上打的時候也用同一份。
 import * as THREE from 'three';
 import { kit, C } from './dash-set.mjs';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), smooth = THREE.MathUtils.smoothstep, clamp = THREE.MathUtils.clamp;
 const GREY = [.23, .26, .28], DARK = [.12, .14, .155], DECK = [.105, .115, .12], LOW = [.2, .045, .03], WOOD = [.2, .155, .11], LINE = [.62, .62, .56];
 // 半寬：t＝0 船頭、1 船尾；flare＝甲板比水線外張多少
-const beam = (t, W, fine) => W / 2 * Math.min(smooth(t, -.02, fine) ** .8, 1 - .32 * smooth(t, .82, 1.02) ** 1.6);
+export const beam = (t, W, fine) => W / 2 * Math.min(smooth(t, -.02, fine) ** .8, 1 - .32 * smooth(t, .82, 1.02) ** 1.6);
 export const SHIPS = {
   destroyer: { L: 156, W: 18, deck: 9, sheer: 5, fine: .34, guns: [[0, 9.4, -50, 1], [0, 9, 52, 1]], hits: 4, name: '驅逐艦' },
   cruiser: { L: 214, W: 25, deck: 11, sheer: 6, fine: .36, guns: [[0, 11.4, -74, 1.35], [0, 15.4, -52, 1.35], [0, 11, 74, 1.35]], hits: 8, name: '巡洋艦' },
   carrier: { L: 330, W: 42, deck: 24, sheer: 0, fine: .3, guns: [], hits: 8, name: '航空母艦' },
   battleship: { L: 336, W: 48, deck: 15, sheer: 7, fine: .4, guns: [[0, 16, -104, 2.5], [0, 23.5, -66, 2.5], [0, 15, 100, 2.5]], hits: 12, name: '鐵幕' },
 };
-// 站得住的平面：[x0, x1, z0, z1, 高]
-export const DECKS = {
-  destroyer: [[-8, 8, -44, 74, 9], [-7, 7, -30, 2, 17], [-5, 5, -26, -8, 24]],
-  cruiser: [[-11.5, 11.5, -62, 102, 11], [-9, 9, -44, 20, 20], [-7, 7, -40, -12, 30]],
-  carrier: [[-32, 34, -160, 160, 24]],
-  battleship: [[-22, 22, -98, 160, 15], [-18, 18, -76, 62, 23], [-11, 11, -46, -8, 44]],
-};
 export const deckAt = (S, z) => S.deck + S.sheer * smooth(.42 - (z / S.L + .5), 0, .42) ** 1.5;
 
 function hull(fore, aft, S) {
   const n = 40, sec = []; for (let i = 0; i <= n; i++) { const t = i / n, z = (t - .5) * S.L, w = Math.max(.12, beam(t, S.W, S.fine)), flare = .6 + .34 * smooth(t, 0, .4), top = deckAt(S, z), lean = (1 - smooth(t, 0, .1)) * S.L * .035; sec.push([[0, -7, z + lean * 1.6], [w * flare * .66, -6.6, z + lean * 1.5], [w * flare * .96, -1.2, z + lean], [w * flare, 1.4, z + lean * .8], [w * (flare + (1 - flare) * .55), top * .62, z + lean * .3], [w, top, z], [w, top + 1.1, z]]); }
   const tint = [LOW, LOW, DARK, GREY, GREY, GREY];
-  const strip = (k, i, j, s) => { const A = sec[i], B = sec[i + 1], q = [A[j], B[j], B[j + 1], A[j + 1]].map(([x, y, z]) => [x * s, y, z]), f = s > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2], g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(f.flatMap((v) => q[v]), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(f.flatMap((v) => [[0, 0], [1, 0], [1, 1], [0, 1]][v]), 2)); g.computeVertexNormals(); k.put(g, tint[j]); };
+  const strip = (k, i, j, s) => { const A = sec[i], B = sec[i + 1], q = [A[j], B[j], B[j + 1], A[j + 1]].map(([x, y, z]) => [x * s, y, z]), f = s > 0 ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3], g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(f.flatMap((v) => q[v]), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(f.flatMap((v) => [[0, 0], [1, 0], [1, 1], [0, 1]][v]), 2)); g.computeVertexNormals(); k.put(g, tint[j]); };
   for (let i = 0; i < n; i++) { const k = i < n / 2 ? fore : aft; for (let j = 0; j < 6; j++) for (const s of [-1, 1]) strip(k, i, j, s);
     const A = sec[i][5], B = sec[i + 1][5], g = new THREE.BufferGeometry(), q = [[-A[0], A[1], A[2]], [A[0], A[1], A[2]], [B[0], B[1], B[2]], [-B[0], B[1], B[2]]], f = [0, 3, 2, 0, 2, 1]; g.setAttribute('position', new THREE.Float32BufferAttribute(f.flatMap((v) => q[v]), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(f.flatMap((v) => [q[v][0] * .1, q[v][2] * .1]), 2)); g.computeVertexNormals(); k.put(g, S === SHIPS.battleship ? WOOD : DECK); }
   // 斷面：炸開之後看得到裡面的隔艙
@@ -54,7 +46,6 @@ const MAKE = {
     for (const [k, z] of [[f, -81], [a, 81]]) { k.box(-1, 22.8, z, 66, 2.4, 158, GREY); k.box(-1, 24.03, z, 65.4, .06, 157.6, DECK); for (const s of [-1, 1]) { k.box(-1 + s * 33.1, 21.6, z, .5, 1, 156, C.steel); for (let q = -72; q < 76; q += 12) { k.bar([-1 + s * 32, 21.6, z + q], [s * 19, 12, z + q], .8, GREY); k.box(-1 + s * 33.3, 24.1, z + q, .12, .2, .6, C.lampWarm); } } for (let q = -70; q < 74; q += 14) k.box(-10, 24.08, z + q, .7, .05, 8, LINE); for (const x of [-26, 6]) k.box(x, 24.08, z, .4, .05, 150, LINE); }
     for (const x of [-16, 12]) f.box(x, 24.09, -104, 1, .05, 104, [.4, .3, .06]); for (const z of [-46, 62]) (z < 0 ? f : a).box(25, 24.1, z, 15, .1, 20, C.steel);
     tower(a, 26, 16, { y: 24, list: [[11, 10, 34, 0, 1], [9, 6, 24, 0, 2], [7, 4, 14, -2, 2]] }); mast(a, 26, 44, 18, 22, 1.2); a.tube(26, 47, 6, 3.4, 3.4, 3, C.pale, 'y', 18);
-    for (let i = 0; i < 6; i++) { const z = 60 + i * 15, x = -24 + (i % 2) * 7; a.box(x, 26, z, 2, 1.8, 13, DARK); a.box(x, 25.9, z + 1, 11, .4, 5, DARK); a.box(x, 27.6, z + 5, .3, 3, 2.6, DARK); a.box(x, 26.9, z - 3.6, 1.2, .8, 3, C.lampCyan.map((v) => v * .06)); }
   },
   battleship(f, a, S) {
     f.box(0, 19.4, -66, 27, 8, 30, GREY); f.box(0, 23.5, -66, 28, .4, 31, DARK); tower(f, 0, -28, { y: 15, list: [[34, 9, 54, 0, 1], [27, 9, 38, 0, 1], [22, 11, 26, -1, 1], [16, 9, 18, -2, 2], [12, 7, 14, -2, 2], [9, 5, 10, -2, 2]] }); mast(f, 0, 65, -26, 26, 1.7); f.tube(0, 62, -38, 1, 1, 26, C.steel, 'x', 10); f.box(0, 60, -29, 24, 1.4, 6, DARK);
@@ -64,6 +55,13 @@ const MAKE = {
 };
 // 砲塔：n 管；朝 −z；原點在座圈
 export function turretGeo(n = 2, big = false) { const h = kit(), b = kit(); h.tube(0, .4, 0, 4.4, 4.7, 1.2, DARK, 'y', 20); h.box(0, 2.9, .8, 8.2, 3.8, 9, GREY); h.box(0, 2.7, -4.6, 7.4, 3.2, 3.4, GREY, .3); h.box(0, 4.95, 1, 8.4, .3, 9.2, DARK); for (const s of [-1, 1]) { h.box(s * 4.3, 3.6, 2, .7, 1.4, 3, DARK); h.box(s * 2.6, 5.5, 2.6, 1, 1, 1.4, C.steel); } h.box(0, 3.4, -5.7, big ? 6.6 : 5, .3, .5, C.lampRed.map((v) => v * .5)); const w = n === 3 ? 2.3 : 2.8; for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * w; b.tube(x, 0, -6, .62, .8, 9, C.steel, 'z', 14); b.tube(x, 0, -13, .44, .6, 8, C.steel, 'z', 14); b.tube(x, 0, -17.2, .56, .56, 1, DARK, 'z', 14); } return [h.build(), b.build()]; }
+
+// 停在航空母艦上的飛機：機頭朝 −z，輪子著地在 y＝0
+export function jetGeo() {
+  const k = kit(), a = [.3, .34, .36], w = (pts, y, h, t) => { const s = new THREE.Shape(); pts.forEach(([x, z], i) => (i ? s.lineTo(x, z) : s.moveTo(x, z))); k.put(new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false }).rotateX(Math.PI / 2).translate(0, y, 0), t); };
+  k.tube(0, 2.5, -5.4, .85, .12, 4.4, a, 'z', 12); k.tube(0, 2.5, 1, .95, .85, 8.6, a, 'z', 12); k.box(0, 2.3, 2, 3.4, 1.3, 7.4, a); for (const s of [-1, 1]) { k.box(s * 1.45, 2.2, -1.9, .9, 1.3, 1.4, DARK); k.tube(s * .85, 2.35, 6.6, .62, .74, 2, DARK, 'z', 12); k.tube(s * .85, 2.35, 7.5, .46, .46, .3, [2.6, 1, .3], 'z', 10); w([[s * 1.4, -1.6], [s * 6.6, 3.2], [s * 6.6, 4.6], [s * 1.4, 4.8]], 2.6, .22, a); w([[s * 1.2, 5.2], [s * 3.9, 7.4], [s * 3.9, 8.4], [s * 1.2, 7.6]], 2.5, .18, a); k.box(s * 1.8, 4.2, 6, .16, 3, 2.4, a, -.5, 0, s * -.24); k.tube(s * 6.6, 2.55, 3.6, .1, .1, 3, C.pale, 'z', 6); k.box(s * 1.6, .9, 3, .2, 1.8, .3, C.steel); k.tube(s * 1.6, .45, 3, .45, .45, .3, [.03, .03, .03], 'x', 10); k.tube(s * 3.6, 2, 3, .2, .2, 3, C.pale, 'z', 8); k.box(s * 5.2, 2.64, 3.4, 1, .05, .8, C.red); }
+  k.tube(0, 3.25, -2.3, .5, .3, 2.6, [.03, .07, .1], 'z', 10); k.box(0, .9, -4, .2, 1.8, .3, C.steel); k.tube(0, .45, -4, .45, .45, .3, [.03, .03, .03], 'x', 10); return k.build();
+}
 
 const cache = new Map();
 export function shipGeo(kind) { if (!cache.has(kind)) { const f = kit(), a = kit(), S = SHIPS[kind]; hull(f, a, S); if (kind !== 'carrier') rails(f, a, S); MAKE[kind](f, a, S); cache.set(kind, [f.build(), a.build()]); } return cache.get(kind); }

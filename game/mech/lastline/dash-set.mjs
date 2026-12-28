@@ -55,10 +55,10 @@ export class Spray {
     this.n = n; this.i = 0; this.floor = SEA - DECK + .3; this.a = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); this.b = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3); this.a.usage = this.b.usage = THREE.DynamicDrawUsage; g.setAttribute('at', this.a); g.setAttribute('look', this.b); g.instanceCount = n;
     this.v = new Float32Array(n * 6);
     this.mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { tint: { value: new THREE.Color(.62, .7, .76) } },
-      vertexShader: 'attribute vec4 at; attribute vec3 look; varying vec2 vU; varying vec2 vL; void main(){ vU = uv; vL = look.yz; float c = cos(look.x), s = sin(look.x); vec2 q = mat2(c, s, -s, c) * position.xy * at.w; vec4 e = modelViewMatrix * vec4(at.xyz, 1.); e.xy += q; gl_Position = projectionMatrix * e; }',
-      fragmentShader: `varying vec2 vU; varying vec2 vL; uniform vec3 tint;
+      vertexShader: 'attribute vec4 at; attribute vec3 look; varying vec2 vU; varying vec2 vL; varying float vUp; void main(){ vU = uv; vL = look.yz; float c = cos(look.x), s = sin(look.x); vec2 q = mat2(c, s, -s, c) * position.xy * at.w; vUp = q.y / max(at.w, .001) * 2.; vec4 e = modelViewMatrix * vec4(at.xyz, 1.); e.xy += q; gl_Position = projectionMatrix * e; }',
+      fragmentShader: `varying vec2 vU; varying vec2 vL; varying float vUp; uniform vec3 tint;
         float h(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); } float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
-        void main(){ vec2 d = vU * 2. - 1.; float r = length(d), k = n(d * 2.6 + vL.y * 31.) * .6 + n(d * 6.5 - vL.y * 17.) * .4; float a = smoothstep(1., .15, r + (k - .5) * .75) * vL.x; if (a < .004) discard; gl_FragColor = vec4(tint * (.7 + .5 * k), a); }` });
+        void main(){ vec2 d = vU * 2. - 1.; float r = length(d), k = n(d * 2.6 + vL.y * 31.) * .6 + n(d * 6.5 - vL.y * 17.) * .4; float a = smoothstep(1., .2, r + (k - .5) * 1.15) * vL.x; if (a < .004) discard; float lit = smoothstep(-.75, .85, vUp + (k - .5) * 1.7); gl_FragColor = vec4(tint * mix(vec3(.4, .46, .54), vec3(1.16, 1.1, 1.02), lit), a); }` });
     this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.userData.noAO = true; this.mesh.name = '水花'; parent.add(this.mesh);
   }
   emit(x, y, z, vx, vy, vz, size, life, grow = 2.2) { const i = this.i = (this.i + 1) % this.n, v = this.v; this.a.setXYZW(i, x, y, z, size); this.b.setXYZ(i, Math.random() * 6.3, 0, Math.random()); v.set([vx, vy, vz, 0, life, size * grow], i * 6); }

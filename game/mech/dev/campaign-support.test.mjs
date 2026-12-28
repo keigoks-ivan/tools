@@ -23,11 +23,7 @@ test('護送支援只讀作業成果與有效的廣播收據，已存組合優�
   assert.deepEqual(escortSupport(earned), earned);
 });
 
-test('第 6、7 章沿原場地運用工程隊、雙授權、醫療成果及港外廣播', () => {
-  assert.deepEqual(timings(plan(6, { engineer: true, crew: true }), 1), [2, 5]);
-  assert.deepEqual(timings(plan(6, { engineer: true, crew: true }), 2), [20]);
-  assert.deepEqual(timings(plan(6, {}), 1), [4, 5]);
-  assert.deepEqual(timings(plan(6, {}), 2), [26]);
+test('第 7 章沿原場地運用雙授權、醫療成果及港外廣播', () => {
   const ordinary = plan(7, { broadcast: true });
   assert.deepEqual(timings(ordinary, 0), [4, 4]);
   assert.deepEqual(timings(ordinary, 1), [30]);

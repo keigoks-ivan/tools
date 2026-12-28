@@ -363,6 +363,7 @@ export async function startMech(X) {
     Object.defineProperty(C, 'def', { value: DEF });
     world.blocked = BLOCK;   // Combat 開場會把路障清掉（setRoute），這裡再封一次
     C.spawnGroup = spawnGroup;
+    C.rush = () => !!mission?.rush;
     C.canAdvance = () => mission ? mission.waveComplete : !C.dead && (!hunt || hunt.over);
     C.missionRetry = restart;
     const say = C.say.bind(C);
@@ -602,7 +603,7 @@ export async function startMech(X) {
     if (C.cannon.phase) inp = Object.assign({}, inp, { lookX: inp.lookX * 0.45, lookY: inp.lookY * 0.45, mx: inp.mx * 0.35, my: inp.my * 0.35, boost: false });
 
     // ---- 自機
-    if (hunt?.film?.kind !== 'intro' && !mission?.film) { if (hunt?.film) player.flying = false; player.update(dt, inp); }
+    if (hunt?.film?.kind !== 'intro' && !mission?.film) { if (hunt?.film) player.flying = false; if (mission?.steer) inp = mission.steer(inp); if (mission?.hop) mission.fly(dt, inp); else player.update(dt, inp); }
     if (inHangar(player.pos) && player.pos.y > HANGAR.h - 19 && player.pos.y < HANGAR.h - 6) { player.pos.y = HANGAR.h - 19; player.vel.y = Math.min(0, player.vel.y); }   // 機庫屋頂
     if (!hunt?.film || hunt.film.kind !== 'intro') hero.animate(dt, player.animState(C.aimPoint, C.shield.active, !!C.cannon.phase));
     if (hero.footfall) {
