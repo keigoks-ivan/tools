@@ -11,7 +11,6 @@ import { kobeStreetDetails, kobeBlockStreets } from '../kobe-street.mjs';
 import { buildAutumnTrees } from '../kobe-autumn.js';
 import { KOBE_RELIEF, kobeCityHeight } from '../kobe-relief.mjs';
 import { kobeHarborScenery, harborWindow } from '../kobe-harbor.mjs';
-import { ENCOUNTERS } from './script.js';
 import { createConvoy } from './convoy.js';
 import { portJourney } from './port-journey.mjs';
 import { nightYard } from './night-yard.mjs';
@@ -1058,28 +1057,8 @@ export function buildMap(scene, mats, solid, PL, A, world) {
   prop('tool_cart', 20, 86); prop('steel_frame_shelves_01', 60, 98, 0, 0, { scale: .14 }); prop('propane_tank', 57, 58);
   item('fuse', 'old_military_crate', 19, 40); item('panel1', null, 18, 62); item('panel2', null, 62, 62);
   prop('utility_box_02', 18, 61, 0, 0, { noBreak: true }); prop('utility_box_02', 62, 61, 0, 0, { noBreak: true });
-  target('tow1', 58, 90); target('tow2', 23, 91);
-  target('override',64,82);
-  const operationKinds={D2:['power','lock'],D2C:['relay'],KEY2:['terminal','terminal'],F3:['crane','crane'],G3:['fuse','fuse','pump']};
-  for(const E of ENCOUNTERS)if(E.operation?.kind==='console')
-    M.operationProps[E.id]=E.operation.points.map((point,i)=>operationProp(point,operationKinds[E.id]?.[i]||'terminal'));
-  // 駕駛員通過時由琥珀轉綠，掃描器收至地坪，不會擋住之後離棚的蒼焰。
-  M.operationProps.G4=ENCOUNTERS.find(e=>e.id==='G4').operation.points.map(([x,z],i)=>{
-    const axis=i===1;
-    const body=visual(()=>{
-      for(const side of [-1,1]){
-        const X=x+(axis?side*2.5:0),Z=z+(axis?0:side*2.5);
-        detail(X,0,Z,.42,.21,.42,slate);
-        detail(X,.21,Z,.18,1.15,.18,oxide);
-        detail(X,1.36,Z,.25,.5,.25,[1.7,.74,.12]);
-      }
-    });
-    const strip=visual(()=>{for(const d of [-.22,.22])detail(x+(axis?0:d),.04,z+(axis?d:0),axis?4.8:.09,.02,axis?.09:4.8,[1.7,.74,.12]);});
-    let installed=false;
-    return {p:V(x,z),pin:V(x,z,1.2),body,lamp:strip,get installed(){return installed;},
-      install(){installed=true;body.hide();strip.tint([.12,1.35,.58]);},
-      reset(){installed=false;body.show();strip.resetTint();}};
-  });
+  // 試玩版用的配電箱
+  M.operationProps.G3=[operationProp(Object.assign([18,62],{label:'西側供電'}),'fuse')];
   for (const z of [57, 70, 84, 98]) {
     beam([11, 22, z], [69, 22, z], .17); beam([11, 23.5, z], [69, 23.5, z], .14);
     for (let x = 11; x < 68; x += 6) beam([x, 22, z], [x + 6, 23.5, z], .075);

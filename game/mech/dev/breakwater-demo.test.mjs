@@ -5,7 +5,7 @@ import { createFootOperation } from '../lastline/foot-ops.js';
 import { fieldKit } from '../demo/field-kit.mjs';
 import { MechCompanion } from '../mech-companion.mjs';
 import { CHAPTERS, SAVE_KEY, ENCOUNTERS, HATCH_ROUTE, makeSortie, applyRoute, sections, readSortieCheckpoint } from '../demo/script.mjs';
-import { ENCOUNTERS as harbor, HATCH_ROUTE as gantry } from '../lastline/script.js';
+import { HATCH_ROUTE as gantry } from '../lastline/script.js';
 
 test('the demo fits the existing physical switch, gantry and affordable wave budget', () => {
   assert.equal(CHAPTERS.length, 2);
@@ -13,7 +13,7 @@ test('the demo fits the existing physical switch, gantry and affordable wave bud
   assert.ok(!['mech','zero','lastline'].includes(SAVE_KEY));
   assert.equal(ENCOUNTERS[0].pickups[0].id, 'fuse');
   const point = ENCOUNTERS[1].operation.points[0];
-  assert.deepEqual([...point], [...harbor.find(e=>e.id==='G3').operation.points[0]]);
+  assert.deepEqual([...point], [18, 62]);
   assert.deepEqual(HATCH_ROUTE.slice(-gantry.length), gantry);
   for (const route of ['sky','pier']) {
     const config = makeSortie(); applyRoute(config,route);

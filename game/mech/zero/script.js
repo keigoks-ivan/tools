@@ -1,6 +1,6 @@
 // 前五章沿用原檢查點識別碼。敵人獨立巡邏，任務由玩家行動推進。
 import * as THREE from 'three';
-import { garrison } from './muster.mjs?v=8';
+import { garrison } from './muster.mjs?v=9';
 import { RIOT, F2 } from './blackout.mjs';
 import { PARK } from './highway-plan.mjs';
 import { toWorld, LEVER, CLAMPS } from './hauler-plan.mjs';

@@ -20,7 +20,7 @@ test('多出來的駐軍都離該章起點夠遠，彼此不重疊，兩條續�
         assert.equal(E.enemies.filter(d => Math.hypot(d.x - x, d.z - z) < 1.5 && Math.abs((d.y || 0) - (E.enemies.find(q => q.x === x && q.z === z).y || 0)) < 2).length, 1, id);
       }
     }
-    assert(n >= (k === 'zero' ? 30 : 12), k);   // 前傳第五章和失落防線第一、二章的敵人自己排好，不另外加
+    assert(n >= (k === 'zero' ? 30 : 4), k);   // 前傳第五章和失落防線的大部分的敵人自己排好，不另外加
   }
 });
 

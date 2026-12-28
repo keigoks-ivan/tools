@@ -552,6 +552,21 @@ export async function startMech(X) {
       await new Promise((r) => setTimeout(r, 0));
     }
   }
+  // 任務關：這一章會出現的敵機和爆炸也先畫一次，第一台出現、第一次爆炸才不會卡住
+  if (mission && !M6.demo) {
+    const yaw = player.yaw, fx0 = Math.sin(yaw), fz0 = Math.cos(yaw), P0 = player.pos, eye = P0.clone().setY(P0.y + 14), cast = [], kinds = [...new Set(M6.waves.flatMap((w) => [...w.list, ...w.reinforce || []].map((a) => a[0])))];
+    kinds.forEach((kind, i) => { const side = (i - (kinds.length - 1) / 2) * 7, x = P0.x + fx0 * 26 + fz0 * side, z = P0.z + fz0 * 26 - fx0 * side; try { const e = C.spawn(kind, i, kinds.length, { x, z, y: P0.y + 8, tx: P0.x, tz: P0.z }); e.pos.set(x, P0.y + 2, z); if (e.m?.root) { e.m.root.position.copy(e.pos); e.m.root.visible = true; } cast.push(e); } catch (x) { console.warn('[mech6] 預先編譯略過', kind, x); } });
+    const at = new THREE.Vector3(P0.x + fx0 * 30, P0.y + 6, P0.z + fz0 * 30); fx.explosion(at, .8); fx.impact(at.clone(), new THREE.Vector3(0, 1, 0), 'metal'); fx.dust?.(at.clone(), 1);
+    const views = [[eye, at]], home = P0.clone();   // 出發點往前看，加上每個戰場往四面看
+    for (const W of M6.waves) if (W.go) { const o = new THREE.Vector3(W.go[0], world.height(W.go[0], W.go[1]) + 14, W.go[1]); for (const [a, b] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) views.push([o, o.clone().add(new THREE.Vector3(a * 60, -3, b * 60))]); }
+    for (const [i, [from, to]] of [views[0], ...views].entries()) {
+      if (i > 1) { player.pos.copy(from).setY(from.y - 14); const f = to.clone().sub(from).normalize(); cast.forEach((e, k) => { const p = from.clone().addScaledVector(f, 30).add(new THREE.Vector3(-f.z, 0, f.x).multiplyScalar((k - (cast.length - 1) / 2) * 7)); e.pos.copy(p); e.m?.root?.position?.copy(p); }); }
+      C.vehicles.render(); camera.position.copy(from); camera.up.set(0, 1, 0); camera.lookAt(to); camera.updateMatrixWorld(true); baseLayers(); fx.update(1 / 60); world.followShadow(player.pos); post.render(0); await new Promise((r) => setTimeout(r, 0));
+    }
+    player.pos.copy(home);
+    for (const e of cast) { if (e.vehicle) e.remove = true; e.m?.root?.removeFromParent(); e.gone = true; }
+    newCombat();
+  }
   $('fade').style.transition = 'opacity 1.2s'; $('fade').style.opacity = 0;
   const fwd = new THREE.Vector3(), foot = new THREE.Vector3(), tmp = new THREE.Vector3();
   const [fadeAt, cardAt, exitAt, exitLimit] = M6.demo ? [10.5, 12, 14.2, 17] : M6.breakout ? [4.5, 6.3, 9, 11] : [12, 14.2, 19, 26];

@@ -6,6 +6,7 @@ export function footCue(sequel, chapter, done, scenic) {
   if (sequel) {
     if (chapter === 1 && done.has('N4')) return 'lAlarm';
     if (chapter === 2 && done.has('K2')) return 'lFreeze';
+    if (chapter === 3 && done.has('F2')) return 'lBoot';
     if (scenic) return 'lHill';
     if (chapter === 1) return 'lNight';
     return chapter === 2 ? 'lCold' : 'lDocks';

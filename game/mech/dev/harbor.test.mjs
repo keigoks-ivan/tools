@@ -72,8 +72,7 @@ test('修船棚南門可通過蒼焰，突圍路線、作業點、敵人與檢�
   for (const W of config.waves) {
     assert(Math.hypot(W.cp[0] - W.go[0], W.cp[1] - W.go[1]) < W.go[2], `${W.title} 檢查點應能重新進戰`);
     clear(W.cp[0], W.cp[1], 4, .4, 3.35, W.title + ' 檢查點');
-    for (const point of W.operation.points) clear(point[0], point[1], 4, (point.altitude ?? 0) + .4, (point.altitude ?? 0) + 3.35, point.label);
-    for (const [kind, x, z, y = 0] of W.list) {
+    for (const [kind, x, z, y = 0] of [...W.list, ...W.reinforce || []]) {
       assert(x < SHORE - 4, `${W.title} ${kind} 應在岸線內`);
       clear(x, z, 4, y + .4, y + 3.35, `${W.title} ${kind}`);
     }

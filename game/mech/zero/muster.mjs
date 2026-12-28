@@ -1,5 +1,5 @@
 // 後備隊：交火中敵人變少時，一小隊接一小隊從街口補上。每段總數固定，打完就沒有。
-import EXTRA from './muster-posts.mjs?v=8';
+import EXTRA from './muster-posts.mjs?v=9';
 
 // 每段多出來的駐守位置（座標已在實際地圖上驗過），接在原本名單後面，舊存檔的編號不變。
 export function garrison(campaign, encounters) {

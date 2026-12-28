@@ -88,7 +88,7 @@ test('船塢突圍獨立保存地面作業、空中戰區與車隊交接', t => 
   resumed.tick(.1); resumed.tick(.1);
   assert(resumed.waveComplete);
   resumed.onEnd(false);
-  assert.match(resumed.panel.innerHTML, /船塢突圍中斷/);
+  assert.match(resumed.panel.innerHTML, /撞牆/);
   assert.equal(resumed.restart(), 1);
   assert(resumed.waveComplete);
   assert.equal(make(4, true, breakout).startWave, 1);

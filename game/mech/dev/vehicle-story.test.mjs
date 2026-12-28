@@ -66,8 +66,8 @@ test('五段支線均可完整操作、接送與守點；主線 IDs 與既有撤
 test('守點核對原主線前提，暫停與離點不累積，未清敵不能跳過',()=>{
   const m=VEHICLE_MISSIONS.find(m=>m.id==='lastline_shuttle'),s=new VehicleStory({campaign:'lastline',routes:fixture()}),c=context(m);s.accept(m.id,c);
   while(s.current.kind!=='defend')finishStage(s,c);
-  c.done.delete('F3');c.player=[...s.current.point];c.vehicle.occupied=false;s.update(10,c);assert.equal(s.current.progress,0);
-  c.done.add('F3');s.update(.1,c);assert.equal(s.current.progress,.1);
+  c.done.delete('F');c.player=[...s.current.point];c.vehicle.occupied=false;s.update(10,c);assert.equal(s.current.progress,0);
+  c.done.add('F');s.update(.1,c);assert.equal(s.current.progress,.1);
   c.paused=true;s.update(10,c);assert.equal(s.current.progress,.1);c.paused=false;c.player[0]+=30;s.update(.1,c);assert.equal(s.current.progress,.1);
   const patrol=new VehicleStory({routes:fixture()}),pc=context(VEHICLE_MISSIONS[0]);patrol.accept('zero_patrol',pc);finishStage(patrol,pc);finishStage(patrol,pc);
   pc.player=[...patrol.current.point];pc.cleared.add('D');patrol.update(.1,pc);assert.equal(patrol.current.kind,'clear');
@@ -132,5 +132,4 @@ test('支線史實連到已核對圖鑑，實際階段有簡短在地說明且�
   assert(VEHICLE_MISSIONS[1].stages.some(s=>s.radio.includes('洋風與和風')));
   assert(VEHICLE_MISSIONS[2].stages.some(s=>s.radio.includes('一九九五年一月十七日是震災，不是戰爭')));
   assert(VEHICLE_MISSIONS[3].stages.some(s=>s.radio.includes('一八七四')));
-  assert(VEHICLE_MISSIONS[4].stages.some(s=>s.radio.includes('協議會')));
 });

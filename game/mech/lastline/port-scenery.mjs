@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Builder } from '../zero/kit.js';
 
 import { TOW_X, START_Z, BERTH_Z } from './port-side.mjs';
+import { yardParts, createYard } from './ignite-yard.mjs';
 
 const iron=[.18,.25,.29], dark=[.055,.075,.09], zinc=[.63,.69,.67], amber=[1,.43,.055];
 const white=[3,4.1,4.4], cyan=[.22,3.1,5], red=[6,.10,.03], green=[.21,5.2,2.18];
@@ -402,6 +403,7 @@ export function drydockArt(scene,solid,mats){
       strip(60,z+.3,.68,.12,cyan);
     }
   },[31,64,160]);
+  part('ignition-yard',(box,strip,bar)=>yardParts({box,strip,bar,collider}));
   const cradle=part('moving-cradle',(box,strip,bar)=>{
     box(0,.23,103,12,.28,6.25,iron);
     box(-7.07,.23,103,2.24,.28,5.84,amber);
@@ -473,7 +475,7 @@ export function drydockArt(scene,solid,mats){
     box(16,.71,z0,4.5,.28,.1,iron);
     for(let i=-3;i<=3;i++)box(16+.59*i,.74,z0,.28,.22,.13,amber);
   }));
-  return {...kit,move(x,z,y,k,released,progress=0){
+  return {...kit,yard:createYard(kit.root),move(x,z,y,k,released,progress=0){
     cradle.position.set(x,0,z-BERTH_Z);
     brake.position.y=released?5.04:5.52-.48*progress;
     plate.x0=x-6;plate.x1=x+6;plate.z0=z-3.125;plate.z1=z+3.125;

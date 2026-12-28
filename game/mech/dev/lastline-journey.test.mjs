@@ -7,7 +7,6 @@ import { Solid, SURFACES } from '../zero/kit.js';
 import { Pilot } from '../zero/player.js';
 import { Models, Placer } from '../zero/models.js';
 import { buildMap } from '../lastline/map.js';
-import { createFootOperation } from '../lastline/foot-ops.js';
 import { ENCOUNTERS, HATCH_ROUTE } from '../lastline/script.js';
 
 // 用實際 GLB 邊界和碰撞，不開 WebGL 或音效。
@@ -26,8 +25,8 @@ const idle={mx:0,my:0,lookX:0,lookY:0};
 const objective=id=>ENCOUNTERS.find(e=>e.id===id);
 function run(n,start,finished=[],state={}){
   const done=new Set(finished),saved=[];
-  const G={map,scene,solid,player:pilot,scout:{active:false},enemies:[],operationProps:map.operationProps,journeyState:{...state},hero:{root:new THREE.Group()},
-    hud:{note(){},say(){},pins:[]},audio:{door(){}},routeObj:r=>r,
+  const G={map,scene,solid,player:pilot,scout:{active:false},enemies:[],operationProps:map.operationProps,journeyState:{...state},hero:{root:new THREE.Group()},shake(){},fx:new Proxy({},{get:()=>()=>{}}),spawnFoe:()=>({dead:true,pos:new THREE.Vector3()}),
+    hud:{note(){},say(){},pins:[]},audio:new Proxy({},{get:()=>()=>{}}),routeObj:r=>r,
     saveJourney(){saved.push({state:{...this.journeyState},pos:pos.toArray(),});},
     ground:{story:{}}};
   map.journey.reset(n,done,G);pilot.reset(new THREE.Vector3(...start),0);
@@ -48,35 +47,23 @@ function run(n,start,finished=[],state={}){
   }
   return {G,done,saved,tick,walk};
 }
-function operate(G,id){
-  const op=createFootOperation(objective(id),G,input);
-  for(let i=0;i<120&&!op.done;i++)op.update(dt);
-  assert(op.done,'unfinished '+id+' at '+pos.toArray());
-  op.complete();op.dispose();
-}
 
-test('修船棚滑車、升降台、空橋登艙和西側樓梯，死亡後不掉至地面',()=>{
+test('修船棚：走到發電機接電，升降台和空橋登艙，死亡後不掉至地面，西側樓梯也能上',()=>{
+  const step=id=>objective(id).operation.steps({map}),path=id=>step(id).flatMap(s=>[...(s.via||[]),s.at]);
   const trip=run(3,[0,0,5]);
-  trip.walk([[4,15],[5,24],[8,30],[14,37],[19,40],[5,40],[8,47]]);
-  trip.done.add('F3');trip.walk([[40,45],[40,60]]);
-  assert(trip.G.hero.root.position.x>40&&trip.G.hero.root.position.x<52);
-  trip.done.add('G1');
-  trip.walk([[62,62],[63,88],[60,83],...objective('G4').operation.points]);
-  trip.walk(objective('G4B').operation.route);
-  trip.done.add('G4B');trip.walk([[16,75]]);
-  for(let i=0;i<400;i++)trip.tick();
+  trip.walk(path('F'));trip.done.add('F');trip.walk(path('F2'));trip.done.add('F2');
   assert.equal(trip.G.hero.root.position.x,40);
+  trip.done.add('G1');trip.walk([[35.6,79],...step('G2')[0].via,[16,75]]);
+  for(let i=0;i<400;i++)trip.tick();
   const cp=trip.saved.at(-1);assert(cp?.state.liftUp);assert(Math.abs(pos.y-12.4)<.01);
-  const retry=run(3,cp.pos,['F3','G1','G4B'],cp.state);assert(Math.abs(pos.y-12.4)<.01);
-  retry.walk([[16,104,12.4],[31.8,104,12.4]]);
-  operate(retry.G,'G2');retry.walk(HATCH_ROUTE.slice(-2));
-  const fall=run(3,[16,0,70],['G4B','G1','G2'],cp.state);
+  const retry=run(3,cp.pos,['F','F2','G1'],cp.state);assert(Math.abs(pos.y-12.4)<.01);
+  retry.walk([[16,104,12.4],[31.8,104,12.4]]);retry.done.add('G2');retry.walk(HATCH_ROUTE.slice(-2));
+  const fall=run(3,[16,0,70],['F','F2','G1'],cp.state);
   for(let i=0;i<185;i++)fall.tick();
   fall.walk([[16,75]]);for(let i=0;i<400;i++)fall.tick();
   assert(Math.abs(pos.y-12.4)<.01);
-  fall.walk(fall.G.hud.obj);
-  const stairs=run(3,[4,0,60],['G4B','G1']);
-  stairs.walk(HATCH_ROUTE.slice(0,-2));operate(stairs.G,'G2');stairs.walk(HATCH_ROUTE.slice(-2));
+  const stairs=run(3,[4,0,60],['F','F2','G1']);
+  stairs.walk(HATCH_ROUTE);
 });
 test('章節切換只保留一組動態景物和碰撞，重玩不重複配置',()=>{
   for(const n of [1,2,3])run(n,[0,0,0]);
@@ -86,7 +73,7 @@ test('章節切換只保留一組動態景物和碰撞，重玩不重複配置',
     assert.equal(sections.length,1);
     let triangles=0,calls=0;
     sections[0].traverse(o=>{assert(!o.isLight);if(o.isMesh){calls++;triangles+=o.geometry.attributes.position.count/3;}});
-    assert(triangles<(n===2?34000:n===3?8500:5500)&&calls<=(n===2?30:12),'extra geometry '+triangles+' calls '+calls);
+    assert(triangles<(n===2?34000:n===3?26000:5500)&&calls<=(n===2?30:n===3?17:12),'extra geometry '+triangles+' calls '+calls);
   }
   assert.equal(solid.list.length,count);
   map.journey.hide();

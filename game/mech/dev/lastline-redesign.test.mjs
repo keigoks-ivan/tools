@@ -5,23 +5,13 @@ import { World } from '../env.js';
 import { Solid, SURFACES } from '../zero/kit.js';
 import { buildMap } from '../lastline/map.js';
 import { Operation } from '../lastline/operations.mjs';
-import { MECH_CONFIGS, ENCOUNTERS } from '../lastline/script.js';
+import { MECH_CONFIGS } from '../lastline/script.js';
 import { buildHarborSector, transmissionTowers } from '../lastline/harbor-sector.mjs';
 import { createMission } from '../lastline/mission.js';
 
 const noop = () => {};
 const world = () => Object.assign(Object.create(World.prototype), {
   boxes: [], grid: new Map(), cellSize: 80, height: () => 0,
-});
-
-test('修船棚依序徒步穿過感應門', () => {
-  const get = id => ENCOUNTERS.find(e => e.id === id);
-  const op = new Operation(get('G4').operation);
-  const [a, b, c] = op.def.points;
-  for (const args of [{player:b}, {player:a,onFoot:false}, {player:a,altitude:7}]) op.step(.1,args);
-  assert.equal(op.index, 0);
-  for (const player of [a,b,c]) op.step(1/60, {player});
-  assert.equal(op.done, true);
 });
 
 test('廣播須起飛、抵達正確高度並通過三站，完成站數可還原', () => {

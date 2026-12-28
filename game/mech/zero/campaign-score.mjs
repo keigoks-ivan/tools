@@ -48,6 +48,7 @@ const line = {
   lOrders: cue('冷藏站的假命令', 121, 'drive', 'Cm Gm Ab G Cm Bb Fm G7 Ab Eb Fm G', [67,70,68,67,63,62], [72,74,75,71,72,67]),
   lAuth: cue('隼的第二份簽章', 110, 'hymn', 'Dm Bb F C Gm Dm Bb A7 Bb F Gm A', falcon, [77,76,74,69,70,73]),
   lDocks: cue('吊架之下', 116, 'tide', 'Fm Db Ab Eb Fm Bbm Db C7 Ab Eb Bbm C', [65,68,72,70,68,67], [77,75,73,72,70,67]),
+  lBoot: cue('等它醒來', 136, 'drive', 'Dm Bb C Dm F Gm A7 Bb C Dm Gm A', [62,69,74,77,76,72], [82,81,79,77,74,73]),
   lBreak: cue('船塢啟航', 141, 'drive', 'Eb Bb Cm Ab Fm Cm Absus Bb7 Gm Ab Fm Bb', [70,75,77,79,77,75], [79,82,80,77,75,74]),
   lConvoy: cue('最後一班撤離車', 122, 'tide', 'Ab Db Fm Eb Ab Bbm Db Eb7 Fm Ab Bbm Eb', [68,72,75,77,75,72], [80,79,77,75,72,70]),
   lRescue: cue('橋頭仍有人', 106, 'hymn', 'F Bb Dm C F Gm Bb C7 Dm Am Bb C', [69,70,72,77,76,72], [77,79,81,77,74,72]),

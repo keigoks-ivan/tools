@@ -1313,7 +1313,7 @@ const assertSilent = (ok, text) => { if (!ok) throw Error(text); };
 
 const FIELD_BASE = {
   zero: {B:2,B2:3,C:6,C2:0,C3:0,D0:5,D:7,D1:3,D2:6,D3:5,H1:7,H3:5,H2:4,I0:3,I1:5,KEY:0,I2:5,J1:9,J3:2,J4:2,J2:5,E0:3,E:8,F:6,F2:3,G1:8,G3:5,G4:3,G2:6},
-  lastline: {B:2,B2:3,B3:2,B4:1,B5:2,C:4,C2:0,C4:0,C3:0,C5:2,C6:2,C7:0,K1:8,K2:0,K3:0,K4:6,K5:8,F:4,F2:2,F3:2,G1:4,G3:2,G3B:2,G4:3,G4B:1,G2:4}
+  lastline: {B:2,B2:3,B3:2,B4:1,B5:2,C:4,C2:0,C4:0,C3:0,C5:2,C6:2,C7:0,K1:8,K2:0,K3:0,K4:6,K5:8,F:8,F2:0,G1:0,G2:0}
 };
 async function fieldAudit() {
   const audits=[];
@@ -1851,7 +1851,7 @@ async function scenicMusicCheck() {
 
 async function groundVehicles() {
   const checks=[],stats=[];
-  for(const [campaign,id,ch,after] of [['zero','zero_patrol',2,'D1'],['zero','zero_kitano',3,'I2'],['lastline','lastline_manifest',1,'B5'],['lastline','lastline_channel',2,'K4'],['lastline','lastline_shuttle',3,'F3']]) {
+  for(const [campaign,id,ch,after] of [['zero','zero_patrol',2,'D1'],['zero','zero_kitano',3,'I2'],['lastline','lastline_manifest',1,'B5'],['lastline','lastline_channel',2,'K4'],['lastline','lastline_shuttle',3,'F']]) {
     await load('/game/mech/'+campaign+'/index.html',`?mute&god&ch=${ch}&all&fps=0`);result=checks;
     const G=win.__G,T=win.__T,O=G.ground;renderer=win.__renderer;post={render:()=>win.__step(1)};
     T.Clock.prototype.getDelta=()=>.05;const render=renderer.render.bind(renderer);renderer.render=()=>{};

@@ -30,7 +30,7 @@ test('所有港區 E 拿取與控制站即使沒有掃描資產也有對應實�
       const p=h.p.clone();solid.pushOut(p,.35,0,1.7,.45);assert(p.distanceTo(h.p)<.01,E.id+' 站點不可通行');
     }
   }
-  assert.equal(stations,5);
+  assert.equal(stations,0);assert.deepEqual(map.operationProps.G3.map(h=>[h.p.x,h.p.z]),[[18,62]],'試玩版的配電箱');
   const {trucks,triangles}=map.openingConvoy;
   assert.equal(map.meshes.length,15);assert.equal(map.totalMeshes,20);assert(map.baseTriangles<150000);assert(map.kitano.triangles<52000);
   assert(trucks.length*triangles<4000);assert(trucks.reduce((n,truck)=>n+truck.children.length,0)<=12);

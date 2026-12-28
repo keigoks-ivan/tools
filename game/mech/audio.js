@@ -10,8 +10,8 @@
 // 原創樂譜即時排程；錄音尚未就緒時，同一份樂譜以合成樂器演奏。
 
 import { loadOrchestra, playOrchestra } from './orchestra.mjs';
-import { Bank, REAL, MIX } from './audio-bank.mjs?v=3';
-import { StemPlayer, cueOf } from './music-stems.mjs?v=5';
+import { Bank, REAL, MIX } from './audio-bank.mjs?v=4';
+import { StemPlayer, cueOf } from './music-stems.mjs?v=6';
 import { CHAPTER_SCORES } from './chapter-scores.mjs?v=2';
 
 const SOS = 343;          // 音速（公尺／秒）

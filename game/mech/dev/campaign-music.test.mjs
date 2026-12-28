@@ -33,6 +33,7 @@ test('key, power and alarm change the foot score after load as well as on pickup
   assert.equal(at(true, 1, ['N4']), 'lAlarm');
   assert.equal(at(true, 2, ['K1']), 'lCold');
   assert.equal(at(true, 2, ['K1', 'K2']), 'lFreeze');
+  assert.equal(at(true, 3, ['F', 'F2']), 'lBoot');
   assert.notEqual(at(false, 1, [], true), at(true, 1, [], true));
 });
 

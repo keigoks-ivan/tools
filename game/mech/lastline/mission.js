@@ -83,6 +83,18 @@ export function createMission({ scene, world, player, fx, config, combat, zhud, 
     && saved.wave >= 0 && saved.wave < config.waves.length && (breakout || convoy.restore(saved.convoy))) {
     startWave = saved.wave; kills = Number.isFinite(saved.kills) ? Math.max(0, saved.kills) : 0; time = Number.isFinite(saved.time) ? Math.max(0, saved.time) : 0; checkpoint = { ...saved, kills, time };
   }
+  // 突圍關：鐵捲門關著，蒼焰走到門前就撞破
+  const door = breakout ? G?.map?.journey?.ignite?.gate : null; let ram = 0;
+  if (door) { door.set(startWave === 0); if (startWave) door.hide(); }
+  function ramDoor(dt) {
+    if (!door) return; door.update(dt); const C = combat(), p = player.pos;
+    if (ram > 0) { ram -= dt; C.cockpit?.kick('step', ram * dt * 9, 0); }
+    if (door.state !== 'shut' || p.z > 58.5 || Math.abs(p.x - 40) > 13) return;
+    const at = P.set(Math.max(33, Math.min(47, p.x)), p.y + 9, 52.7).clone(); door.smash(at, 1); ram = 1; C.slowmo = Math.max(C.slowmo, .5);
+    C.audio.explosion(at, 1.6); C.audio.impact(at, 'armor'); C.audio.slam?.(at); C.cockpit?.kick('hit', .8, 0);
+    for (let i = 0; i < 9; i++) { Q.set(31 + i * 2.25, 2 + (i * 7.3) % 17, 52.5); fx.impact(Q.clone(), new THREE.Vector3(0, .2, -1).normalize(), 'metal'); if (i % 3 === 0) fx.dust(Q.setY(.5).clone(), 2.6); }
+    fx.explosion(at, 1.1);
+  }
   const terrain = (x, z) => world.height(x, z), trail = i => convoy.pose(i * 16);
   if (truck) truck.update(convoy.pos, 0, terrain, trail);
   const panel = document.createElement('section'); panel.className = 'campaign-panel'; panel.hidden = true; document.body.append(panel);
@@ -124,9 +136,9 @@ export function createMission({ scene, world, player, fx, config, combat, zhud, 
   }
   function failPanel() {
     stopped = true; choosing = false; pending = null; panel.hidden = false; input.reset(); input.unlock();
-    const title = breakout ? '船塢突圍中斷' : '撤離中斷';
+    const title = breakout ? '撞牆' : '撤離中斷';
     const heading = convoy?.hp <= 0 ? '車隊失去行動能力' : '蒼焰失去戰力';
-    const retry = breakout ? '從目前的作戰區域再來。已完成的現場作業會保留。' : '從上一個安全路口再來。車隊耐久、波次、選擇與已接通的控制站一起恢復。';
+    const retry = breakout ? '從這一場重來。' : '從上一個安全路口再來。車隊耐久、波次、選擇與已接通的控制站一起恢復。';
     panel.innerHTML = `<div class="campaign-card"><small>${title}</small><h2>${heading}</h2><p>${retry}</p><button class="btn" data-retry>從檢查點繼續</button><a class="btn" href="${page.href}">回標題</a></div>`;
   }
   function fireAtConvoy(dt, C) {
@@ -196,7 +208,7 @@ export function createMission({ scene, world, player, fx, config, combat, zhud, 
     convoy, truck, panel, evacGate, get operation(){return operation;},get waveComplete(){return !requiresTowers()&&(!operation||operation.done);},get blocked() { return choosing || stopped || finished; }, get startWave() { return startWave; },
     get hasCheckpoint() { return checkpoint !== null; },
     ready(k, W) {
-      if (breakout) return !this.blocked && Math.hypot(player.pos.x - W.go[0], player.pos.z - W.go[1]) < W.go[2];
+      if (breakout) return !this.blocked && !(W.ram && door?.state === 'shut') && Math.hypot(player.pos.x - W.go[0], player.pos.z - W.go[1]) < W.go[2];
       if (config.chapter === 4 && k > config.choiceAt && !convoy.choice) { if (!choosing) showChoice(); return false; }
       return !this.blocked && convoy.ready(k, [player.pos.x, player.pos.z], W.go[2]);
     },
@@ -226,6 +238,7 @@ export function createMission({ scene, world, player, fx, config, combat, zhud, 
       return checkpoint?.wave ?? 0;
     },
     tick(dt) {
+      ramDoor(dt);
       if (this.blocked) return;
       const C = combat(); if (C.dead || C.phase === 'done') return;
       time += dt;
