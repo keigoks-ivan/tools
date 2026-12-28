@@ -52,7 +52,7 @@ export function skin(scene, stone = false, gain = { value: 1 }) {   // stoneÔºùÊ
 export class Spray {
   constructor(parent, n = 420) {
     const g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1); g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv);
-    this.n = n; this.i = 0; this.a = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); this.b = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3); this.a.usage = this.b.usage = THREE.DynamicDrawUsage; g.setAttribute('at', this.a); g.setAttribute('look', this.b); g.instanceCount = n;
+    this.n = n; this.i = 0; this.floor = SEA - DECK + .3; this.a = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); this.b = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3); this.a.usage = this.b.usage = THREE.DynamicDrawUsage; g.setAttribute('at', this.a); g.setAttribute('look', this.b); g.instanceCount = n;
     this.v = new Float32Array(n * 6);
     this.mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { tint: { value: new THREE.Color(.62, .7, .76) } },
       vertexShader: 'attribute vec4 at; attribute vec3 look; varying vec2 vU; varying vec2 vL; void main(){ vU = uv; vL = look.yz; float c = cos(look.x), s = sin(look.x); vec2 q = mat2(c, s, -s, c) * position.xy * at.w; vec4 e = modelViewMatrix * vec4(at.xyz, 1.); e.xy += q; gl_Position = projectionMatrix * e; }',
@@ -64,7 +64,7 @@ export class Spray {
   emit(x, y, z, vx, vy, vz, size, life, grow = 2.2) { const i = this.i = (this.i + 1) % this.n, v = this.v; this.a.setXYZW(i, x, y, z, size); this.b.setXYZ(i, Math.random() * 6.3, 0, Math.random()); v.set([vx, vy, vz, 0, life, size * grow], i * 6); }
   update(dt, wind) {
     const { a, b, v } = this; for (let i = 0; i < this.n; i++) { const o = i * 6; if (!v[o + 4]) continue; const t = v[o + 3] += dt, k = t / v[o + 4]; if (k >= 1) { v[o + 4] = 0; a.setW(i, 0); b.setY(i, 0); continue; }
-      v[o + 1] -= 16 * dt; v[o + 2] += (wind - v[o + 2]) * Math.min(1, dt * 1.6); a.setXYZW(i, a.getX(i) + v[o] * dt, Math.max(SEA - DECK + .3, a.getY(i) + v[o + 1] * dt), a.getZ(i) + v[o + 2] * dt, a.getW(i) + (v[o + 5] - a.getW(i)) * Math.min(1, dt * 1.7)); b.setY(i, .62 * Math.min(1, k * 9) * (1 - k) ** 1.3); }
+      v[o + 1] -= 16 * dt; v[o + 2] += (wind - v[o + 2]) * Math.min(1, dt * 1.6); a.setXYZW(i, a.getX(i) + v[o] * dt, Math.max(this.floor, a.getY(i) + v[o + 1] * dt), a.getZ(i) + v[o + 2] * dt, a.getW(i) + (v[o + 5] - a.getW(i)) * Math.min(1, dt * 1.7)); b.setY(i, .62 * Math.min(1, k * 9) * (1 - k) ** 1.3); }
     a.needsUpdate = b.needsUpdate = true;
   }
   clear() { this.v.fill(0); this.a.array.fill(0); this.b.array.fill(0); this.a.needsUpdate = this.b.needsUpdate = true; }

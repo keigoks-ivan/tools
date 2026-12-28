@@ -6,6 +6,7 @@ export { escortSupport, applyEscortSupport } from './campaign-support.mjs';
 export { drydockBreakoutConfig } from './drydock-breakout.mjs';
 import { POWER } from './ignite-yard.mjs';
 import { X0, START as DASH_START, LEGS as DASH_LEGS } from './dash-plan.mjs';
+import { START as BARRAGE_START, LEGS as BARRAGE_LEGS } from './barrage-plan.mjs';
 const OP = '白鷺', ME = '零號', CIV = '車隊長・米拉', YUI = '乘客・結衣', HQ = '聯邦指揮部', EN = '獵犬港區分隊', DOG = '黑犬';
 const HAYA = '隼（錄音）';
 const V = (x, z, y = 0) => new THREE.Vector3(x, y, z);
@@ -135,23 +136,15 @@ export const MECH_CONFIGS = {
 };
 export const MECH6 = MECH_CONFIGS[4];
 
-CHAPTERS[4].name='封鎖線上的廣播';CHAPTERS[4].en='THE FORBIDDEN SIGNAL';
+CHAPTERS[4].name='砲火';CHAPTERS[4].en='BARRAGE';
 CHAPTERS.push({n:6,name:'拔掉砲陣',en:'SILENCE THE BATTERY',mech:true},{n:7,name:'破曉閘門',en:'GATE AT DAWN',mech:true});
 
-MECH_CONFIGS[5]={...common,chapter:5,route:[[600,120],[600,-120],[600,-360]],restart:{x:580,z:120,yaw:Math.PI},name:CHAPTERS[4].name,en:CHAPTERS[4].en,label:'CHAPTER 5　封鎖線上的廣播',next:6,
-  goal:['把清除命令傳到城外','接通港區中繼，保護廣播鏈路'],
-  start:{x:580,z:120,yaw:Math.PI,lines:[[HQ,'零號，解除武裝。我們會重新審查這份醫療名單。'],[ME,'你們把名字從系統刪掉，不代表人不存在。'],[OP,'到兩座現場控制站，把原始簽章和名單一起送到城外。']]},
-  end:[[OP,'原始命令已經傳出，但出口的電源還在砲陣手裡。'],['楠','我找到了旁路。到變電場切斷砲陣，外面的救援隊才能開門。']],fin:['證據到了，人還沒有','下一章　拔掉砲陣']};
-MECH_CONFIGS[5].waves=[
-  wave('沿岸偵察',[600,120],[['grunt',510,180],['heavy',650,200],['heli',580,280,65]],[[OP,'岸邊有三座訊號塔。架好備援頻道後，借蒼焰的高度把廣播接出去。']],{
-    intercept:{at:.45,list:[['heli',565,-112,54],['heli',660,-142,74]],call:'吊車後面有兩架攔截機。讓我們先靠進轉運棚！'}}),
-  wave('兩份封存紀錄',[600,-120],[['grunt',548,-150],['heavy',662,-200],['heli',590,-260,70],['grunt',650,-40]],[[OP,'把證據交給岸邊控制站。'],[HQ,'切斷中繼。這份命令不准外流。',true]],{
-    cp:[600,-101,Math.PI],operation:{kind:'console',radius:16,points:[node(620,-132,'上傳清除命令原始檔',6),node(577,-142,'建立城外備援頻道',4)]}}),
-  wave('空中接力',[600,-360],[['heavy',642,-410],['grunt',500,-440],['heli',580,-470,65],['heli',412,-330,54]],[[HQ,'把這段廣播切掉。不得留下副本。'],[ME,'名單在我這裡。接上三條頻道，你們就聽得到了。',true]],{
-    cp:[600,-340,Math.PI],repair:.25,sub:'起飛，依序穿越三處轉播空域',
-    operation:{kind:'defend',radius:25,points:[node(600,-360,'轉播名單',24)],
-      flyby:[[594,-292,36],[466,-354,65],[579,-430,38]]}}),
-];
+// 第五章「砲火」：流程在 barrage.mjs
+MECH_CONFIGS[5]={...common,chapter:5,name:CHAPTERS[4].name,en:CHAPTERS[4].en,label:'CHAPTER 5　砲火',mission:new URL('./barrage.mjs',import.meta.url).href,dash:true,quick:true,next:6,
+  start:{...BARRAGE_START,lines:[[DOG,'艦隊在轟海岸。車隊過不來。']]},restart:{...BARRAGE_START},goal:null,
+  waves:BARRAGE_LEGS.map((L,i)=>({title:L.title,sub:'',obj:'',go:[X0,0,999],cp:[[X0-40,612],[X0-36,206],[X0-36,-178],[X0+26,-470],[X0+26,-470]][i].concat(i>2?Math.PI/2:Math.PI),music:1,list:[],repair:i?.35:0,talk:[],boss:null,
+    lines:[[[DOG,'他們的砲不長眼。站到門前去。',true]],[],[[ME,'那三門砲，我要了。',true]],[],[[DOG,'旗艦來了。先打砲塔。',true]]][i]})),
+  down:[[DOG,'起來。別停在原地。']],clear:['艦隊剩一半',''],end:[[DOG,'砲台沒了。'],[ME,'那就上船打。']],fin:['第 6 章','跳船']};
 MECH_CONFIGS[6]={...common,chapter:6,name:CHAPTERS[5].name,en:CHAPTERS[5].en,label:'CHAPTER 6　拔掉砲陣',next:7,bombardment:true,goal:['截斷敵方砲擊指令','從岸線切入內陸的變電場'],
   start:{x:580,z:-360,yaw:-Math.PI/2,lines:[[CIV,'二號車懸吊受損，我們得從供電場穿過去。'],[OP,'紅圈是即將落下的砲火。破壞琥珀標記的追蹤塔就能停止這一帶的砲擊。']]},restart:{x:580,z:-360,yaw:-Math.PI/2},
   previousRoute:[[600,-360],[360,-360],[360,-120],[600,-120]],
@@ -182,7 +175,7 @@ MECH_CONFIGS[7]={...common,chapter:7,name:CHAPTERS[6].name,en:CHAPTERS[6].en,lab
   end:[],fin:['破曉之後，仍有名字','IRON DUSK · LAST LINE　全篇完']};
 
 // 支援隊從同一條通道進場。保留每一波的支援名額，讓先前的海關警報與廣播成果能削減援軍。
-const columns={5:[[0,1],[0],[1,0]],6:[[1,0],[1],[2,0],[1]],7:[[0,1],[1],[2,1]]};
+const columns={6:[[1,0],[1],[2,0],[1]],7:[[0,1],[1],[2,1]]};
 for(const [chapter,indices] of Object.entries(columns)) MECH_CONFIGS[chapter].waves.forEach((w,i)=>{
   w.reinforce=indices[i].map(j=>['grunt',w.list[j][1],w.list[j][2]]);
 });

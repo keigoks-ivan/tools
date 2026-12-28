@@ -81,7 +81,7 @@ test('all three campaigns have finite authored reinforcements and leave infiltra
   assert.deepEqual(ENCOUNTERS.filter(e=>e.after).map(e=>[e.id,e.enemies.length]), [['D1',5],['D2',3],['D3',3],['I2',7]]);
   assert(LAST.flatMap(e => e.response?.enemies || []).length <= 19);
   assert.equal(MECH6.waves.flatMap(w => w.reinforce || []).length, 2);
-  assert.equal(Object.values(MECH_CONFIGS).filter(c => !c.dash).flatMap(c => c.waves).flatMap(w => w.reinforce).length, 16);
+  assert.equal(Object.values(MECH_CONFIGS).filter(c => !c.dash).flatMap(c => c.waves).flatMap(w => w.reinforce).length, 11);
   for (const E of [...ENCOUNTERS, ...LAST]) {
     if (E.operation?.bypass) assert(!E.response);
     for (const d of E.response?.enemies || []) { assert(Number.isFinite(d.x)); assert(Number.isFinite(d.z)); assert(E.response.delay >= 5); }

@@ -14,24 +14,9 @@ const world = () => Object.assign(Object.create(World.prototype), {
   boxes: [], grid: new Map(), cellSize: 80, height: () => 0,
 });
 
-test('廣播須起飛、抵達正確高度並通過三站，完成站數可還原', () => {
-  const def = MECH_CONFIGS[5].waves.at(-1).operation;
-  const op = new Operation(def);
-  const [a,b,c] = op.def.points;
-  op.step(.1, {player:a, flying:false});
-  op.step(.1, {player:a, flying:true, altitude:-a.altitude});
-  assert.equal(op.index, 0);
-  for (let i=0; i<320; i++) op.step(.1, {player:a, flying:true});
-  assert.equal(op.index, 1);
-  const retry = new Operation(def);
-  assert.ok(retry.restore(op.snapshot()));
-  for (const player of [b,c]) retry.step(1/60, {player, flying:true});
-  assert.ok(retry.done);
-});
-
 test('機甲路線彼此銜接，車道通暢，每章港區新增靜態場景合併成一個網格', () => {
   for (const [k,c] of Object.entries(MECH_CONFIGS).filter(([, c]) => c.route)) {
-    if (k>5) assert.deepEqual(MECH_CONFIGS[k-1].route.at(-1),c.route[0]);
+    if (k>6) assert.deepEqual(MECH_CONFIGS[k-1].route.at(-1),c.route[0]);
     const w = world(), scene = new THREE.Scene();
     const art = buildHarborSector(scene,w,c);
     assert.ok(art.geometry.attributes.position.count/3 < 10000);

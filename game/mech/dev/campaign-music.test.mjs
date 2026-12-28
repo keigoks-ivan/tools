@@ -45,7 +45,7 @@ test('boss music starts at contact, the highway chase and the drydock have separ
   assert.equal(mechCue(true, drydockBreakoutConfig(convoy, {}), 1, true), 'lBreak');
   assert.equal(mechCue(true, convoy, 0, true), 'lRush'); assert.equal(mechCue(true, convoy, 2, true), 'lBreak');
   assert.equal(mechCue(true, convoy, 3, false), 'lRush'); assert.equal(mechCue(true, convoy, 3, true), 'lWhale');
-  assert.equal(mechCue(true, MECH_CONFIGS[5], 2, true), 'lAir');
+  assert.equal(mechCue(true, MECH_CONFIGS[5], 0, true), 'lBarrage'); assert.equal(mechCue(true, MECH_CONFIGS[5], 3, true), 'lBarrage'); assert.equal(mechCue(true, MECH_CONFIGS[5], 4, true), 'lWhale');
   const final = MECH_CONFIGS[7], last = final.waves.length - 1;
   assert.equal(mechCue(true, final, last, false), 'lGate');
   assert.equal(mechCue(true, final, last, true), 'lCaptain');

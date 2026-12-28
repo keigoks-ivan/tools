@@ -597,6 +597,8 @@ export async function startMech(X) {
       cineView(!!hunt.film || C.killcam.active);
     }
     if (mission && 'film' in mission) { if (mission.film) { if (tap) mission.skip(); inp = Object.assign({}, inp, IDLE); } cineView(mission.film); }   // 任務自己的電影鏡頭
+    // 坐上砲台之類的：操作與鏡頭交給任務
+    if (mission?.seat && !mission.film && !ending) { if (!tpView) { tpView = true; applyView(); } inp = mission.pilot(inp); }
     if (C.cannon.phase) inp = Object.assign({}, inp, { lookX: inp.lookX * 0.45, lookY: inp.lookY * 0.45, mx: inp.mx * 0.35, my: inp.my * 0.35, boost: false });
 
     // ---- 自機
@@ -631,6 +633,7 @@ export async function startMech(X) {
     if (C.killcam?.active) C.killcam.place(camera, rdt);
     else if (hunt?.film) hunt.frame(rdt);
     else if (mission?.film) mission.frame(rdt);
+    else if (mission?.seat && !ending) mission.eye(rdt, camera);
     else if (tpView) { chaseCam(rdt); mission?.lens?.(camera); }
     C.aimSkip = tpView ? chaseSkip : 0;
 

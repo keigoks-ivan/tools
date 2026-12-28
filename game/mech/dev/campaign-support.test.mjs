@@ -23,27 +23,6 @@ test('護送支援只讀作業成果與有效的廣播收據，已存組合優�
   assert.deepEqual(escortSupport(earned), earned);
 });
 
-test('第 5 章分別使用已驗證原始檔及港務中繼，現場備援仍有完整廣播流程', () => {
-  const ordinary = plan(5, {});
-  assert.deepEqual(timings(ordinary, 1), [6, 4]);
-  assert.deepEqual(timings(ordinary, 2), [24]);
-  assert.equal(ordinary.waves[1].operation.points[0].label, '上傳海關現場紀錄');
-  assert.match(ordinary.start.lines[2][1], /海關現場紀錄/);
-  assert.match(ordinary.end[0][1], /海關現場紀錄/);
-  assert.doesNotMatch(ordinary.end[0][1], /名單|原始簽章/);
-  assert.deepEqual(timings(plan(5, { evidence: true }), 1), [4, 4]);
-  assert.deepEqual(timings(plan(5, { relay: true }), 1), [6, 2]);
-  const both = plan(5, { evidence: true, manifest: true, relay: true });
-  assert.deepEqual(timings(both, 1), [4, 2]);
-  assert.deepEqual(timings(both, 2), [24]);
-  assert.match(both.end[0][1], /原始簽章和轉運名單/);
-  assert.equal(both.waves[1].operation.kind, ordinary.waves[1].operation.kind);
-  assert.deepEqual(both.waves[1].operation.points.map(point => [...point]), ordinary.waves[1].operation.points.map(point => [...point]));
-  assert.notEqual(ordinary.start, MECH_CONFIGS[5].start);
-  assert.notEqual(ordinary.start.lines[1], MECH_CONFIGS[5].start.lines[1]);
-  assert.equal(MECH_CONFIGS[5].waves[1].operation.points[0].seconds, 6);
-});
-
 test('第 6、7 章沿原場地運用工程隊、雙授權、醫療成果及港外廣播', () => {
   assert.deepEqual(timings(plan(6, { engineer: true, crew: true }), 1), [2, 5]);
   assert.deepEqual(timings(plan(6, { engineer: true, crew: true }), 2), [20]);
