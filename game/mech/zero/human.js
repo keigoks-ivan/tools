@@ -1282,7 +1282,7 @@ export class Soldier {
       q: this.B.RightHand.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(this.weapon.quaternion) } : null;
     const from = [...new Set(Object.values(this.B))].filter((b) => b?.isBone).map((b) => [b, b.quaternion.clone()]);
     this.death = { from, hips: this.B.Hips.position.clone(), action, clip: deathClip, grip, weights: Object.fromEntries(Object.entries(this.act).map(([n, a]) => [n, a.getEffectiveWeight()])), t: 0,
-      duration: hitPart === 'head' ? 0.22 : hitPart === 'legs' ? 0.48 : 0.36, dir: dir.clone(), k, part: hitPart, world };
+      duration: hitPart === 'blast' ? .05 : hitPart === 'melee' ? .1 : hitPart === 'head' ? 0.22 : hitPart === 'legs' ? 0.48 : 0.36, dir: dir.clone(), k, part: hitPart, world };
   }
 }
 
@@ -1360,6 +1360,7 @@ class Ragdoll {
       const near = Math.exp(-p.distanceTo(hp) * 2.2);
       const v = _d.copy(s.vel).multiplyScalar(0.9).addScaledVector(push, (0.6 + 3.4 * near) * k);
       if (RAG[i].includes('Leg') || RAG[i].includes('Foot') || RAG[i].includes('Toe')) v.addScaledVector(push, -0.35 * k);
+      if (hitPart === 'blast') v.y += 2.6 + 1.6 * near;   // 被炸的整個人離地再摔下來
       const dt = 1 / 60;
       this.o[i * 3] = p.x - v.x * dt; this.o[i * 3 + 1] = p.y - v.y * dt; this.o[i * 3 + 2] = p.z - v.z * dt;
     }
@@ -1380,6 +1381,11 @@ class Ragdoll {
     for (const [a, b] of this.seg) this.dir0[a + b] = this._dir(a, b, new THREE.Vector3());
     this.acc = 0;
     this.fwd0 = new THREE.Vector3(Math.sin(s.bodyYaw), 0, Math.cos(s.bodyYaw));
+  }
+  // 已經倒下的又被炸到：再推一下
+  push(at, k, r) {
+    this.sleep = false; this.t = Math.min(this.t, 1); this.still = 0;
+    for (let i = 0; i < RAG.length; i++) { const j = i * 3, x = this.p[j] - at.x, y = this.p[j + 1] - at.y, z = this.p[j + 2] - at.z, d = Math.hypot(x, y, z) || 1, f = Math.max(0, 1 - d / r) * k / 60 / d; this.o[j] -= x * f; this.o[j + 1] -= y * f + f * d * .5; this.o[j + 2] -= z * f; }
   }
   _pt(nm, v) { const i = I[nm] * 3; return v.set(this.p[i], this.p[i + 1], this.p[i + 2]); }
   _dir(a, b, v) { return this._pt(b, v).sub(this._pt(a, _e)).normalize(); }

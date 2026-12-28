@@ -150,6 +150,7 @@ export class CloseCombat {
   begin(e) {
     const C = this.C, pl = C.player;
     this.exec = { e, phase: 'wind', t: 0, air: pl.flying, struck: false };
+    C.killcam?.exec(e, this.isBoss(e) || e.kind === 'ace' || e.kind === 'heavy');
     C.lockTarget = e; C.stopShield(); C.shield.cooldown = Math.min(C.shield.cooldown, CQ.guard.refund);
     if (C.cannon.phase === 'charge') C.cannon.phase = null;
     e.stagT = Math.max(e.stagT, 2.4);

@@ -151,7 +151,8 @@ export class Trooper {
     this.alert(from, 1);
     if (this.hp <= 0) {
       this.dead = true;
-      this.s.die(dir, clamp(dmg / 120, 0.7, 1.6), part === 'head' ? 'head' : part === 'limb' && this.legHit ? 'legs' : 'chest', this.G.solid);
+      this.G.onDown?.(this, part);
+      this.s.die(dir, part === 'blast' ? 2.3 : part === 'melee' ? 1.9 : clamp(dmg / 120, 0.7, 1.6), part === 'head' || part === 'blast' || part === 'melee' ? part : part === 'limb' && this.legHit ? 'legs' : 'chest', this.G.solid);
       if (this.laser) this.laser.visible = false;
       if (this.shield) { if (this.G.shieldYard) this.G.shieldYard.drop(this.shield, this.s.aimYaw); else this.shield.dispose(); this.shield = this.s.shield = null; }
       this.G.audio.bodyFall(this.pos);

@@ -59,6 +59,8 @@ const [{ loadAssets, World }, { Post }, { Mech, loadHeroMech, initMechMaterials 
   import('./fxl.js'), import('./hud.js'), import('./player.js'), import('./ai.js'), import('../input.js'), import(demo ? '../demo/script.mjs' : campaign ? '../lastline/script.js' : './script.js'), import('./models.js'),
 ]);
 const { Destruct } = await import('./destruct.js');
+const { Collapse } = await import('./collapse.mjs?v=1');
+const { Brawl } = await import('./brawl.mjs?v=1');
 let Audio;
 try { ({ ZeroAudio: Audio } = await import('./sfx.js')); } catch (e) { console.warn('[zero] sfx 載入失敗，改用靜音', e); }
 
@@ -290,8 +292,8 @@ const G = {
     for (const e of G.enemies) if (!e.dead && e.pos.distanceTo(p) < r) {
       const n = _v.subVectors(e.pos, p).normalize().clone();
       if (e.shield) e.shieldHit(120, n, p);   // 爆炸繞過盾牌傷到人，盾也會壞一截
-      e.damage(dmg * 2, n, 'body', p);
-    }
+      e.damage(dmg * 2, n.setY(Math.max(n.y, .3)), 'blast', p);
+    } else if (e.dead) e.s?.rag?.push(p, dmg / 26, r + 1);
     shake(0.4 * (1 - Math.min(1, d / 20)));
   },
 };
@@ -314,7 +316,10 @@ const rescuedCrew=[];
 window.__flow = { get chapter() { return chapter; }, get done() { return [...done]; }, get active() { return active.map((a) => a.E.id); }, get operations() { return active.filter(a=>a.operation).map(a=>({id:a.E.id,operation:a.operation})); }, get mech() { return !!mechWalk; } };
 // 可破壞的道具：地圖建好時登記的全部接上
 const D = (G.destruct = new Destruct(G));
+D.collapse = new Collapse({ G, mats: map.b.mats, shake: (k) => shake(k), onCrush: () => { G.stats.kills++; audio.hitmark('kill'); hud.marker('kill'); hud.note('砸倒  CRUSHED', '#ffb347'); } });
 const yard = (G.shieldYard = new ShieldYard(scene, solid)), guard = (G.guard = new Guard({ player, vm, vScene, hud, audio, fx, yard })), guardBtn = $('tGuard');
+const brawl = (G.brawl = new Brawl({ G, player, vm, audio, fx, hud, shake: (k) => shake(k), noise: (p, r, k) => hearNoise(G, p, r, k) }));
+G.onDown = (e, part) => brawl.down(e, part);
 for (const r of placer.reg) D.register(r.name, r.h, r.box);
 for (const w of placer.bagWalls) D.bagWall(w.box, w.bags);
 for (const s of map.b.breakables) D.surface(s);
@@ -454,7 +459,7 @@ function clearEnemies() {
   for (const e of G.enemies) e.dispose();
   for (const g of G.grenades) scene.remove(g.m);
   for (const L of G.loot) scene.remove(L.m); G.loot.length = 0;
-  yard.clear(); guard.clear();
+  yard.clear(); guard.clear(); brawl.reset();
   G.enemies.length = 0; G.bolts.length = 0; fx.bolts.length = 0; G.grenades.length = 0;
 }
 function spawn(def) {
@@ -1478,7 +1483,7 @@ function frame(now = performance.now()) {
   speed.frame(now, renderer.info);
   spare.tick(now);
   grounded.tick(.016, camera.position);
-  const dt = Math.min(0.05, clock.getDelta());
+  const rdt = Math.min(0.05, clock.getDelta()), dt = rdt * (stage === 'mech' ? 1 : brawl.scale(rdt));   // 擊倒的停頓、最後一人的慢動作
   if (state === 'paused') { input.endFrame(); return; }
   if(watch&&state==='play'){
     const combat=stage==='mech'?M6?.combat?.phase==='fight':hud.inCombat;
@@ -1573,7 +1578,8 @@ function frame(now = performance.now()) {
     const interact = !!hud.prompt && (K.has('KeyE') || K.has('Tlock') || input.pressed('KeyE') || input.pressed('Tlock'));
     // 快點可能在同一幀內按下又放開。
     const trigger = K.has('M0') || K.has('Tfire') || input.pressed('M0') || input.pressed('Tfire');
-    const shot = vm.update(dt, { interact, fire: !player.vault && trigger, ads: !player.vault && ctl.ads, reload: c.reload || input.pressed('Tshield'), swap: input.pressed('KeyQ') || input.pressed('Tcannon'), swapTo: input.pressed('Digit1') ? 'rifle' : input.pressed('Digit2') ? 'pistol' : input.pressed('Digit3') ? 'smg' : null, hold: run }, player, { x: c.lookX, y: c.lookY });
+    const striking = brawl.update(dt, input.pressed('M0') || input.pressed('Tfire'), !player.vault && vm.nadeT < 0 && vm.swapT < 0 && !vm.scoped);
+    const shot = vm.update(dt, { interact, fire: !player.vault && trigger && !striking, ads: !player.vault && ctl.ads, reload: c.reload || input.pressed('Tshield'), swap: input.pressed('KeyQ') || input.pressed('Tcannon'), swapTo: input.pressed('Digit1') ? 'rifle' : input.pressed('Digit2') ? 'pistol' : input.pressed('Digit3') ? 'smg' : null, hold: run }, player, { x: c.lookX, y: c.lookY });
     if (shot) playerShoot(shot);
     if (vm.nadeGo) playerNade();
   } else if (player.dead || inCab) { vm.holder.visible = false; vm.arms.root.visible = false; }

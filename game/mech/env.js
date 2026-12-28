@@ -29,6 +29,7 @@ import { buildHillside } from './hillside-art.mjs';
 import { buildLandingSite } from './landing-art.mjs?v=9';
 import { SHORE_GLSL } from './landing-layout.mjs?v=6';
 import { AVENUE, avenuePlan, avenueHeight, buildDepotBlock, dressAvenue } from './avenue.mjs';
+import { Fracture, FRACTURE } from './fracture.mjs?v=1';
 import { wallTint, roomLight, GLASS_TINT, GLASS_TILT, GLASS_SHINE, fireTime, fireSeat, woundSeat, FIRE_HEAD, fireSoot, FIRE_ROOM, FIRE_GLOW } from './facade-look.mjs?v=2';
 import { Turf } from './turf.mjs?v=4';
 import { SkyRoom, fogSun, shareFogSun } from './skies.mjs?v=3';
@@ -860,6 +861,7 @@ function addWalls(B, x0, x1, z0, z1, y0, y1, col, uo, vo, tops = null, F = FACAD
     u += len / fw;
   });
 }
+const clampLand = (v) => Math.min(3, Math.max(1.2, v / 14));
 function addBox(B, x0, x1, y0, y1, z0, z1, col, uvScale = 8) {
   // 簡單方塊（屋頂設備、女兒牆）；世界座標 UV
   const s = 1 / uvScale;
@@ -2308,8 +2310,8 @@ export class World {
   _registerBlds(records) {
     for (const R of records) {
       const pa = R.fB.geo.attributes.position, ba = R.fB.geo.attributes.burn, qa = R.rB.geo.attributes.position;
-      const seg = [[pa, R.f0, R.f1 - R.f0], [qa, R.r0, R.r1 - R.r0], [R.sB.geo?.attributes.position, R.s0, R.s1 - R.s0]].filter((s) => s[2] > 0)
-        .map(([a, s, n]) => ({ a, s, o: a.array.slice(s * 3, (s + n) * 3) }));
+      const seg = [[pa, R.f0, R.f1 - R.f0, R.fB.geo, R.fB === R.rB], [qa, R.r0, R.r1 - R.r0, R.rB.geo, true], [R.sB.geo?.attributes.position, R.s0, R.s1 - R.s0, R.sB.geo]].filter((s) => s[2] > 0)
+        .map(([a, s, n, geo, roof]) => ({ a, s, geo, roof, o: a.array.slice(s * 3, (s + n) * 3) }));
       let top = R.H + (R.lift || 0);
       for (const g of seg) for (let i = 1; i < g.o.length; i += 3) top = Math.max(top, g.o[i]);
       const w = R.x1 - R.x0, d = R.z1 - R.z0;
@@ -2471,6 +2473,7 @@ export class World {
     this.mSlots[k] = b; b.slot = k;
     this._mound(b, 0);
     const size = Math.min(3, Math.max(0.6, b.top / 55));
+    const F = b.alley ? null : this._snap(b);
     const P = this._pv.set(b.cx, b.gy + Math.min(b.top * 0.35, 40), b.cz);
     if (!b.alley && H.fx && H.fx.collapse) H.fx.collapse(b, 0, 0, 0, this.nFall);
     if (H.audio && H.audio.collapse) H.audio.collapse(P, size, b.dur);
@@ -2483,9 +2486,82 @@ export class World {
     }
   }
 
+  // 斷裂倒塌（fracture.mjs）：挑方向、切成塊，原本那段頂點藏到地下。切不了的樓回傳 null，照舊往下沉
+  _snap(b) {
+    const F = (this.fracture ||= new Fracture(this)).begin(b, this._fallDir(b));
+    if (!F) return null;
+    for (const g of b.seg) {
+      const A = g.a.array, o3 = g.s * 3, n = g.o.length;
+      for (let i = 0; i < n; i += 3) { A[o3 + i] = b.cx; A[o3 + i + 1] = b.gy - 40; A[o3 + i + 2] = b.cz; }
+      g.a.addUpdateRange(o3, n); g.a.needsUpdate = true;
+    }
+    b.dur = F.topple ? 2.2 + 1.5 / Math.sqrt(F.k) + F.L / 90 : 1.6 + b.top / 40;
+    return F;
+  }
+  // 往哪邊倒：有敵人就往敵人倒，其次是中彈那一面、街道寬的那一邊；盡量不往玩家身上倒
+  _fallDir(b) {
+    const w = b.wn[0], vp = this.viewP, L = b.top * .7;
+    let best = null, bs = -1e9;
+    for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const half = x ? b.w / 2 : b.d / 2, wide = (x ? b.d : b.w) / 2;
+      let s = w ? (w.nx * x + w.nz * z) * 1.2 : 0, open = L;
+      for (let r = 6; r < L; r += 8) if (this.nearBoxes(b.cx + x * (half + r), b.cz + z * (half + r), 3, this._tmpD || (this._tmpD = [])).some((q) => q !== b.box && q.top > b.gy + 6)) { open = r; break; }
+      s += open / L * 1.5 + (this.hooks?.prey?.(b, x, z, half, wide, L) || 0);
+      if (vp) { const a = (vp.x - b.cx) * x + (vp.z - b.cz) * z, c = Math.abs((vp.x - b.cx) * z - (vp.z - b.cz) * x); if (a > 0 && a < half + L + 8 && c < wide + 8) s -= 2.5; }
+      if (s > bs) { bs = s; best = { x, z }; }
+    }
+    return best;
+  }
+  // 斷裂過程的特效：裂縫噴灰、上半截掃過的粉塵、落地的塵浪、壓到的敵人
+  _snapFx() {
+    const H = this.hooks || {}, p = new THREE.Vector3(), n = new THREE.Vector3();
+    const near = (x, z, r) => this.viewP ? Math.max(0, 1 - Math.hypot(this.viewP.x - x, this.viewP.z - z) / r) : 0;
+    const wave = (x, z, w, d, top, y) => { const o = { x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, w, d, top, gy: y, u: 1 }; H.fx?.collapse?.(o, 2, 1, 0, this.nFall); };
+    return {
+      lean: (F, dt) => {
+        const b = F.b; F.acc = (F.acc || 0) + dt * 26;
+        const s = near(b.cx, b.cz, 260 + b.top); if (s > 0 && H.cockpit) H.cockpit.vib = Math.max(H.cockpit.vib || 0, s * .45);
+        while (F.acc > 1) {
+          F.acc--;
+          const side = Math.random() * 2 - 1, x = F.pivot.x + F.dir.z * side * F.wide / 2 - F.dir.x * Math.random() * F.depth, z = F.pivot.z + F.dir.x * side * F.wide / 2 - F.dir.z * Math.random() * F.depth;
+          p.set(x, F.pivot.y, z); n.set(F.dir.x + (Math.random() - .5), .2, F.dir.z + (Math.random() - .5)).normalize();
+          H.fx?.crumble?.(p, n, 3); if (Math.random() < .5) this._chunk(p, n, 1, 1 + Math.random() * 1.4);
+        }
+      },
+      crack: (F, c) => { p.copy(c.root.position); n.set(c.v.x, 0, c.v.z).normalize(); H.fx?.crumble?.(p, n, 3); this._chunk(p, n, 3, 1.8); },
+      bump: (F, T) => {
+        p.copy(T.p); n.set(-F.dir.x, .3, -F.dir.z).normalize();
+        H.fx?.crumble?.(p, n, 3); this._chunk(p, n, 6, 2.2);
+        H.audio?.explosion?.(p, 2);
+        const s = near(p.x, p.z, 320); if (s > 0) H.cockpit?.kick('land', s);
+        // 骨牌：撞上的那棟也受重傷，撐不住就跟著倒
+        const q = T.bld, deep = (F.b.domino || 0) + 1;
+        if (q && deep <= FRACTURE.chain) { q.domino = deep; q.wn.unshift({ x: p.x, y: p.y, z: p.z, nx: -F.dir.x, nz: -F.dir.z, s: null }); if (q.wn.length > 3) q.wn.pop(); this._dmg(q, Math.max(9, q.hpMax * .7), p.clone(), n.clone(), true); }
+      },
+      land: (F, c, y, v) => {
+        const P = c.root.position, wide = Math.max(8, c.half[0] * 1.6), deep = Math.max(8, c.half[2] * 1.6), b = F.b;
+        if (c.base) return;
+        wave(P.x, P.z, wide, deep, 40 + v * 2, y);
+        p.set(P.x, y + 1, P.z); this._chunk(p, null, 7, 2.4); H.audio?.explosion?.(p, clampLand(v)); H.audio?.debris?.(p);
+        const s = near(P.x, P.z, 300); if (s > 0) H.cockpit?.kick('land', s * 1.2);
+        if (F.topple && !F.crushed) { F.crushed = true; H.crush?.(this.fracture.strip(F), b); }
+      },
+      rest: (F, c, y) => { if (Math.random() < .5) this.smk.push({ x: c.root.position.x, y: y + 2, z: c.root.position.z, nx: 0, nz: 0, lv: 3, r: .9, acc: 0, accF: 0, t: 0, dur: 9 + Math.random() * 5, b: F.b, fire: false }); },
+    };
+  }
+
   _fallStep(b, dt) {
     const H = this.hooks || {};
     b.t += dt;
+    if (b.frac) {
+      // 碎塊由 fracture.mjs 推進；這裡只管屋頂碰撞、瓦礫丘與什麼時候算倒完
+      const u = b.u = Math.min(1, b.t / b.dur), F = b.frac, cut = F.topple ? b.top - F.hF : 0;
+      b.box.top = Math.max(b.rh[0], b.top0 - (F.topple ? cut * Math.min(1, F.th * 1.6) + F.hF * Math.max(0, (u - .72) / .28) : b.top * u * u));
+      this._mound(b, u);
+      if (!F.topple && H.fx?.collapse) H.fx.collapse(b, 1, u, dt, this.nFall);
+      if (b.t >= b.dur) this._down(b);
+      return;
+    }
     if(b.alley){
       settleAlley(b,b.t);
       b.u=Math.min(1,b.t/b.dur);this._mound(b,b.u);
@@ -2541,7 +2617,7 @@ export class World {
   _down(b) {
     const H = this.hooks || {};
     b.st = 2; this.nFall = Math.max(0, this.nFall - 1);
-    for (const g of b.seg) {
+    if (!b.frac) for (const g of b.seg) {
       const A = g.a.array, o3 = g.s * 3, n = g.o.length;
       for (let i = 0; i < n; i += 3) { A[o3 + i] = b.cx; A[o3 + i + 1] = b.gy - 40; A[o3 + i + 2] = b.cz; }
       g.a.addUpdateRange(o3, n); g.a.needsUpdate = true;
@@ -2683,6 +2759,7 @@ export class World {
       }
       if (b.st === 2) { b.anim = false; L.splice(k, 1); }
     }
+    if (this.fracture) this.fracture.update(dt, this.snapFx ||= this._snapFx());
     // 快倒的樓：偶爾呻吟、抖一下、掉點東西
     const H = this.hooks || {};
     for (const b of this.bLow) {
@@ -2706,6 +2783,7 @@ export class World {
 
   // 每次開局：全部建築復原（位置、碰撞、血量、燈、瓦礫、煙）
   resetBuildings() {
+    this.fracture?.reset();
     if (!this.blds) return;
     for (const b of this.blds) {
       if (!b.dirty) continue;
@@ -2718,7 +2796,7 @@ export class World {
         this.beacon.setMatrixAt(b.lamp, this._m4.makeTranslation(p.x, p.y, p.z)); this.beacon.instanceMatrix.needsUpdate = true;
       }
       b.box.top = b.top0; b.tr[0].top = b.tr[1].top = -1e4;
-      b.hp = b.hpMax; b.st = 0; b.t = 0; b.u = 0; b.shk = 0; b.bl = 0; b.wn.length = 0; b.anim = false; b.slot = -1; b.dirty = false;
+      b.hp = b.hpMax; b.st = 0; b.t = 0; b.u = 0; b.shk = 0; b.bl = 0; b.wn.length = 0; b.anim = false; b.slot = -1; b.dirty = false; b.frac = null; b.domino = 0;
     }
     this.bAnim.length = 0; this.bLow.length = 0; this.nFall = 0;
     this.smk.length = 0; this.smkSel.length = 0;

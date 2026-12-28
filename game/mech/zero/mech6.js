@@ -357,7 +357,7 @@ export async function startMech(X) {
     mission = createMission({ scene, world, camera, player, fx, readSave: X.readSave, writeSave: X.writeSave, config: M6, combat: () => C, zhud, input, G, fail: onEnd, resumeSave: X.resumeSave, saveChapter: X.saveChapter });
     if (mission.startWave || (M6.breakout && mission.hasCheckpoint)) { wave = mission.startWave; cp = cpOf(M6.waves[wave]); place(cp); }
   }
-  world.hook({ fx, audio: au, cockpit, player, note: (t, c) => C && C.note(t, c) });   // 城市大樓打得爛
+  world.hook({ fx, audio: au, cockpit, player, note: (t, c) => C && C.note(t, c), prey: (...a) => C?.prey(...a) || 0, crush: (...a) => C?.crush(...a) });   // 城市大樓打得爛
   function fight(from) { C.start(); C.group = from; started = true; }
   // 大破：從這一波重來（基地裡擺在機庫大門外；市區擺在最後一個走到的目標點）
   function restart() {

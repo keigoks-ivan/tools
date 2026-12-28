@@ -1,7 +1,9 @@
 // 戰鬥：敵機 AI、玩家武器（光束步槍、多重鎖定飛彈、防護罩、覺醒）、子彈與飛彈、傷害與失衡、擊毀碎片、波次
 import { shortLine, GAP, HOLD } from './terse.mjs?v=1';
 import * as THREE from 'three';
-import { CQ, CloseCombat, equipSaber, cleavePose, blade } from './close-quarters.mjs?v=2';
+import { toughness } from './toughness.mjs?v=1';
+import { stepDeath } from './death-show.mjs?v=1';
+import { CQ, CloseCombat, equipSaber, cleavePose, blade } from './close-quarters.mjs?v=3';
 import { planEntry, stepEntry } from './enemy-entry.mjs?v=1';
 import { Heat } from './heat.mjs?v=1';
 import { PartDamage, PARTS } from './mech-parts.mjs?v=1';
@@ -146,6 +148,7 @@ export class Combat {
     Object.assign(this, o);   // scene, world, camera, player, hero, fx, audio, cockpit, post
     // stageDef＝不在 STAGES 裡的關（前傳第 6 章）：遭遇戰、評價都照它
     if (o.stageDef) Object.defineProperty(this, 'def', { value: o.stageDef, configurable: true, writable: true });
+    this.sturdy = !o.stageDef;
     this.sub = null; this.subQ = [];   // 無線電對白（正在播的一句、排隊的）
     this.boss = null;                  // 畫面上方顯示血條的頭目
     this.companion = null;
@@ -280,7 +283,7 @@ export class Combat {
     const e = new Enemy(kind, this.nextId++);
     e.groundAt = (x, z) => w.support(x, z, 0.45 * e.scale, e.pos.y);
     const T = this.tier;
-    e.ap = e.apMax = Math.round(e.K.ap * T.ap);
+    e.tough = toughness(this, kind); e.ap = e.apMax = Math.round(e.K.ap * T.ap * e.tough);
     e.fireCd *= T.fire; e.altCd *= T.fire;
     this.wreck?.attach(e);
     let x = at ? at.x : 0, z = at ? at.z : 0, fx = 0, fz = 0, found = !!at;
@@ -371,7 +374,8 @@ export class Combat {
         this.audio.ui('clear');
         // 過關對白講完才出結算
         this.lines(this.def.end);
-        this.events.push({ t: Math.max(1.2, this.talkLeft + 0.6), fn: () => this.onEnd(true) });
+        const done = () => { if (this.killcam?.active) this.events.push({ t: .25, fn: done }); else this.onEnd(true); };   // 頭目爆炸的鏡頭拍完才結算
+        this.events.push({ t: Math.max(1.2, this.talkLeft + 0.6), fn: done });
       }
     }
 
@@ -881,7 +885,7 @@ export class Combat {
     }
     if (shift) this.shiftHarborBoss(e);
     else if (act?.shift) this.duel.shift(e);
-    else if (e.ap <= 0) this.kill(e, frontline);
+    else if (e.ap <= 0) { e.killAt = pos; e.killDir = dir; this.kill(e, frontline); }
   }
   shiftHarborBoss(e) {
     const air = e.harborAir;
@@ -892,8 +896,33 @@ export class Combat {
     this.audio.alert('lock');
     this.fx.impact(e.chest(V3()), UP, 'armor');
   }
+  // 大樓往哪邊倒：那一側壓得到幾台敵機（env.js 挑方向用）
+  prey(b, x, z, half, wide, L) {
+    let s = 0;
+    for (const e of this.enemies) {
+      if (e.dead || e.gone || !e.pos || e.frontFriendly || e.airborne) continue;
+      const a = (e.pos.x - b.cx) * x + (e.pos.z - b.cz) * z, c = Math.abs((e.pos.x - b.cx) * z - (e.pos.z - b.cz) * x);
+      if (a > half - 4 && a < half + L && c < wide + 6) s += e === this.boss ? 3 : 2;
+    }
+    return s;
+  }
+  // 倒下來的樓壓在帶子上：小兵直接壓垮，重裝和頭目重傷失衡
+  crush(R, b) {
+    const dx = R.bx - R.ax, dz = R.bz - R.az, n = dx * dx + dz * dz || 1; let kills = 0, hits = 0;
+    for (const e of [...this.enemies]) {
+      if (e.dead || e.gone || !e.pos || e.frontFriendly || e.dropping || e.training) continue;
+      const t = clamp(((e.pos.x - R.ax) * dx + (e.pos.z - R.az) * dz) / n, 0, 1), d = Math.hypot(e.pos.x - R.ax - dx * t, e.pos.z - R.az - dz * t);
+      if (d > R.r + 2 || e.pos.y > b.gy + b.top * .6) continue;
+      const big = e === this.boss || !!e.bossName, at = e.vehicle ? V3(e.pos.x, e.pos.y + 3, e.pos.z) : e.chest(V3());
+      hits++; this.damageEnemy(e, big ? e.apMax * .16 : e.kind === 'grunt' || e.vehicle ? e.ap + 1 : e.apMax * .7, 0, at, V3(0, -1, 0), true);
+      if (e.dead) kills++; else if (!e.vehicle) this.cq?.stagger(e);
+    }
+    if (!hits) return;
+    this.callout = { text: '大樓壓垮', sub: kills > 1 ? `${kills} 台` : '', color: 'am', t: 1.3, T: 1.3 };
+    this.slowmo = Math.max(this.slowmo, .35); this.stats.score += 200 * hits; this.heat?.add?.('exec');
+  }
   kill(e, byAlly = false) {
-    e.dead = true; e.dying = e.cleave ? 1.05 : e.kind === 'grunt' ? 0.45 : 0.9; e.ap = 0;
+    e.dead = true; e.dying = .9; e.ap = 0;   // 演出在 death-show.mjs，下一幀開始
     if (!e.vehicle && e.m) {
       e.m.swing = 0;
       // 陣地戰的行進和朝向由戰線控制，交還給死亡動畫時沿用最後一幀。
@@ -918,6 +947,7 @@ export class Combat {
     S.lastKill = S.time;
     S.score += e.K.score * S.chain;
     this.killMark = 1;
+    if (e === this.boss || e.bossName) this.killcam?.boss(e);
     this.heat?.kill(e);
     this.hitstop = Math.max(this.hitstop, e.vehicle ? 0.05 : 0.14);
     if (e.vehicle) this.vehicles.killed(e);
@@ -1031,17 +1061,9 @@ export class Combat {
         continue;
       }
       if (e.dead) {
-        e.dying -= dt;
-        if (Math.random() < dt * 14) {
-          const p = e.chest(V3()).add(_a.set(rand(-4, 4), rand(-6, 5), rand(-4, 4)));
-          this.fx.impact(p, _n.set(rand(-1, 1), rand(0, 1), rand(-1, 1)).normalize(), 'armor');
-          if (Math.random() < 0.3) { this.fx.explosion(p, 1); this.audio.explosion(p, 1); }
-        }
-        e.vel.x = damp(e.vel.x, 0, 3, dt); e.vel.z = damp(e.vel.z, 0, 3, dt);
-        this.moveEnemy(e, dt, true);
-        m.animate(dt, { vel: e.vel, grounded: e.grounded, boost: 0, torsoYaw: e.face, pitch: 0, thrust: 0, aim: null, lean: .2, collapse: e.cleave ? 0 : 1 - e.dying / (e.kind === 'grunt' ? .45 : .9), stagger: e.cleave ? 2 : 0, groundAt: e.groundAt });
+        const done = stepDeath(this, e, dt);
         if (e.cleave) cleavePose(e, dt);
-        if (e.dying <= 0) this.boom(e);
+        if (done) this.boom(e);
         continue;
       }
       e.lastHit += dt; e.losT -= dt; e.qbCd -= dt; e.qbT -= dt; e.boostT -= dt; e.jumpCd -= dt;

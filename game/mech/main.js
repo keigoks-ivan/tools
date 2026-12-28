@@ -14,6 +14,7 @@ import { HistoryReader } from './kobe-history.mjs';
 import { createHistoryPlaques } from './kobe-history-plaques.mjs';
 import { CODA_START, CODA_STOPS, CODA_BYPASS, CODA_CHASE, CODA_ARCHIVE, CODA_SCENES, codaApproach, codaStationPoint, codaStations } from './harbor-coda.js?v=6';
 import { HarborAirBattle } from './harbor-air.mjs?v=5';
+import { KillCam } from './killcam.mjs?v=1';
 import { HarborCinematic } from './harbor-cinematic.mjs?v=1';
 import { LESSONS } from './tutorial.mjs?v=2';
 import { ViewWheel } from './view-wheel.mjs?v=1';
@@ -177,7 +178,7 @@ async function game() {
     for (const gl of hero.glows) gl.visible = false;
   }
 
-  let scopeView = false;
+  let scopeView = false, fireHeld = false;
   const scopeZoom = 6;
   function applyView(adjustPitch = true) {
     if (scopeView) {
@@ -267,14 +268,19 @@ async function game() {
     for (const k of ['damage','speed','flash','danger']) post.u[k].value = 0;
   }
   // 可破壞建築：特效／音效／座艙震動／HUD 提示
-  world.hook({ fx, audio, cockpit, player, note: (t, c) => combat && combat.note(t, c) });
+  world.hook({ fx, audio, cockpit, player, note: (t, c) => combat && combat.note(t, c), prey: (...a) => combat?.prey(...a) || 0, crush: (...a) => combat?.crush(...a) });
   function newCombat(n = stageNo, cp = null, keepBuildings = false) {
     leaveGround();
-    if (combat) combat.dispose();
+    if (combat) { combat.killcam?.end(); combat.dispose(); }
     if (!keepBuildings) world.resetBuildings();   // 尾聲接續同一個戰場，保留決戰破壞
     fx.clear();
     stageNo = n;
     combat = new Combat({ scene, world, camera, player, hero, fx, audio, cockpit, post, onEnd: finish, stage: n, stageDef: sideStory ? STAGES[n-1] : undefined, campaignLength:STAGES.length, cp });
+    combat.killcam = new KillCam(combat, {
+      allow: (boss) => state === 'play' && !openingShot && !scopeView && (boss || !sideStory),
+      start: () => { cockpitView(false); cockpit.root.visible = false; seeOff(); },
+      end: () => { applyView(false); camera.fov = cockpit.baseFov; camera.updateProjectionMatrix(); },
+    });
     window.__combat = combat;
     // Load the infantry kit under the briefing only for Kobe's two ground chapters.
     if (!sideStory && !cp && combat.def.ground && !groundKit) {
@@ -637,7 +643,7 @@ async function game() {
   function finish(win) {
     state = 'result';
     input.unlock();
-    touchUI.style.display = 'none';
+    touchUI.style.display = 'none'; combat.killcam?.end();
     audio.setDanger(false); audio.setLockAlert(0);
     const S = combat.stats, n = combat.stage, D = STAGES[n - 1], last = n === STAGES.length;
     const acc = S.shots ? Math.min(1, S.hits / S.shots) : 0;
@@ -1019,6 +1025,12 @@ async function game() {
     }
     if (wheelView) { wheelView = false; inp.view = true; }
     if (inp.view && live) { tpView = !tpView; store.set('view', tpView ? 1 : 0); applyView(); }
+    // 電影鏡頭：操作先停住（按住的開火不算，重新按一下才跳過）
+    if (combat.killcam?.active) {
+      combat.killcam.update(rdt, inp.fire && !fireHeld || input.pressed('Enter'));
+      if (combat.killcam.active && !combat.cq.exec) Object.assign(inp, idle, { fire: false, lockHold: false, lockRelease: false, qb: false, boost: false, jump: false, flight: false, descend: false, shield: false, cannon: false, hardLock: false, od: false, reload: false, view: false });
+    } else combat.killcam?.update(rdt);
+    fireHeld = !!inp.fire || !!combat.killcam?.active && fireHeld;
     const canMove = live && (state !== 'boot' || boot > 0.85) && !combat.dead;
     if (!canMove) inp = Object.assign({}, inp, idle, { fire: false, lockHold: false, lockRelease:false, qb: false, boost: false, jump: false, hover: false, flight:false,descend:false,flightBlocked:true, shield: false, cannon: false, hardLock: false, od: false, reload: false, lookX: state === 'result' ? 0 : inp.lookX, lookY: state === 'result' ? 0 : inp.lookY });
 
@@ -1071,15 +1083,16 @@ async function game() {
       shield: C.shield, cannon: C.cannon, od: C.od, lockAlert: C.lockAlert, danger: player.ap / player.apMax < 0.3 ? 1 : 0,
       radar, px: player.pos.x, pz: player.pos.z, route: C.enc && C.enc.ahead, wp: C.enc && C.enc.wp, streets: C.enc?.front?.chart,
     });
-    if (openingShot === 'district') district.frameDistrict(camera,C.def,boot/.66,world);
+    if (C.killcam?.active) C.killcam.place(camera, rdt);
+    else if (openingShot === 'district') district.frameDistrict(camera,C.def,boot/.66,world);
     else if (openingShot === 'fuji') world.frameFuji(camera, player, Math.min(1,boot/.86));
     else if (openingShot === 'landing') {
       const bow = world.landingSite.ship.position.x;
       camera.position.set(bow - 155 + 31 * boot, 64 - 12 * boot, -143 + 24 * boot);
       camera.lookAt(bow + 39, 7, 14);
     } else if (tpView && !scopeView) chaseCam(rdt);
-    if (C.enc?.front?.cameraRoll) camera.rotateZ(C.enc.front.cameraRoll);
-    C.aimSkip = tpView && !scopeView ? chaseSkip : 0;
+    if (C.enc?.front?.cameraRoll && !C.killcam?.active) camera.rotateZ(C.enc.front.cameraRoll);
+    C.aimSkip = tpView && !scopeView ? chaseSkip : 0; const cine = !!C.killcam?.active;
 
     // ---- 戰鬥、特效、世界
     const airCombat = inCoda && coda.air?.fighting;
@@ -1124,14 +1137,14 @@ async function game() {
     // 瞄準鏡頭：鎖定時另拍一張小的放大畫面，貼在側邊面板
     // 第十一章低畫質保留主 HUD 鎖定，省去莢艙的第二次場景渲染。後視鏡頭看不到莢艙，也不必重畫。
     // 最低畫質也不拍：同一個世界不必畫兩次
-    cockpit.targetView(renderer, scene, openingShot || lite.on || (sideStory || coda) && (quality === 0 || tpView) ? null : C.lockTarget);
-    if (openingShot || scopeView) seeOff();
+    cockpit.targetView(renderer, scene, openingShot || cine || lite.on || (sideStory || coda) && (quality === 0 || tpView) ? null : C.lockTarget);
+    if (openingShot || scopeView || cine) seeOff();
     else seeThrough(C);
     if (expedition && C.enc.B) C.enc.B.root.visible=!openingShot && !(scopeView || C.followingShot);
     lite.update(camera.position);
     post.render(t);
 
-    if (openingShot) hud.clear();
+    if (openingShot || cine) hud.clear();
     else hud.draw(rdt, { boot: state === 'boot' ? boot : 1, combat: C, player, stages: STAGES.length, groundY, tp: tpView && !scopeView, scoped: scopeView,
       label: coda ? `STAGE ${STAGES.length + 1}` : undefined, ceasefire: !!coda && !airCombat });
     input.endFrame();

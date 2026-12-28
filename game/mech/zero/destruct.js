@@ -113,11 +113,14 @@ export class Destruct {
       this.G.audio.hit && this.G.audio.hit(p, 'glass'); return;
     }
     this.wall(p, dir.clone().negate(), o.surface.bounds.mat, dmg);
-    if ((dmg < 90 && o.hp > 0) || this.breaches >= 16) return;
+    if (this.blasting && !this.big) return;
+    if ((dmg < 90 && o.hp > 0) || this.breaches >= (this.big ? 30 : 16)) return;
     o.hp = 130; this.breaches++;
     const bounds = o.surface.bounds, axis = bounds.x1 - bounds.x0 > bounds.z1 - bounds.z0 ? 'x' : 'z';
     const normal = axis === 'x' ? 'z' : 'x', mid = (bounds[normal + '0'] + bounds[normal + '1']) / 2;
-    const lo = p[axis] - 0.54, hi = p[axis] + 0.54, bottom = Math.max(0.12, p.y - 0.5), top = p.y + 0.5;
+    // 子彈打穿一格；爆炸（this.big）轟開一大片，留下牆腳
+    const big = this.big, half = big ? big.half : .54, lo = p[axis] - half, hi = p[axis] + half, bottom = big ? big.base : Math.max(0.12, p.y - 0.5), top = big ? big.base + big.tall : p.y + 0.5;
+    let n0 = 1e9, n1 = -1e9, y9 = -1e9, y8 = 1e9, a9 = -1e9, a8 = 1e9;
     const materials = new Set();
     // 同時切穿外牆與內側粉刷，碰撞也切成剩下的四段。
     for (const s of this.surfaces) {
@@ -131,12 +134,16 @@ export class Destruct {
         const put = (a0, a1, v0, v1) => { if (a1 - a0 > 0.015 && v1 - v0 > 0.015) pieces.push({ ...q, [axis + '0']: a0, [axis + '1']: a1, y0: v0, y1: v1 }); };
         put(q[axis + '0'], a, q.y0, q.y1); put(z, q[axis + '1'], q.y0, q.y1);
         put(a, z, q.y0, y0); put(a, z, y1, q.y1);
+        n0 = Math.min(n0, q[normal + '0']); n1 = Math.max(n1, q[normal + '1']); y8 = Math.min(y8, y0); y9 = Math.max(y9, y1); a8 = Math.min(a8, a); a9 = Math.max(a9, z);
+        // 大洞有鋼筋：看得穿、打得穿，人過不去
+        if (big && s.box) this.G.solid.add({ [axis + '0']: a, [axis + '1']: z, [normal + '0']: q[normal + '0'], [normal + '1']: q[normal + '1'], y0, y1, noRay: true, noFloor: true, mat: 'metal' });
       }
       s.surface.hide(); s.changed = true; s.parts = pieces;
       for (const box of s.boxes) box.dead = true;
       s.boxes = s.box ? pieces.map((q) => this.G.solid.add({ ...q, obj: s })) : [];
       materials.add(s.surface.mat);
     }
+    if (a9 > a8) this.collapse?.edge({ axis, lo: a8, hi: a9, bottom: y8, top: y9, mid: (n0 + n1) / 2, thick: n1 - n0 - .01, mat: o.surface.mat });
     for (const mat of materials) {
       const list = this.surfaces.filter((s) => s.changed && s.surface.mat === mat);
       const g = surfaceGeometry(list.flatMap((s) => s.parts), list[0].surface.tile);
@@ -219,9 +226,10 @@ export class Destruct {
 
   // 爆炸：傷害範圍內的敵人、玩家、其他道具（油桶會連鎖，稍微延遲比較好看）
   explode(p, s = 1) {
-    const G = this.G, r = 4.5 * s;
+    const G = this.G, r = 4.5 * s; this.blasting = true;
     G.fx.explode(p, s); G.audio.explosion(p, 0.7 * s);
     G.splash(p, r, 110 * s);
+    this.breach(p, s); this.collapse?.blast(p, s);
     for (const o of this.objs) {
       if (!o.alive) continue;
       const c = o.kind === 'bagwall' || o.name === 'furniture' ? o.box && _v.set((o.box.x0 + o.box.x1) / 2, o.name === 'furniture' ? (o.box.y0 + o.box.y1) / 2 : 0.4, (o.box.z0 + o.box.z1) / 2) : o.pos;
@@ -230,8 +238,29 @@ export class Destruct {
       const dir = _v.subVectors(c, p).normalize().clone();
       if (o.kind === 'boom') this.queue.push({ t: rr(0.12, 0.3), o, dmg, dir }); else this.hit(o, dmg, c.clone(), dir);
     }
+    this.blasting = false;
     // 牆面也噴出大塊碎石
     for (let i = 0; i < 14 * s; i++) this.debris.spawn(p, new THREE.Vector3(rr(-1, 1), rr(0.3, 1.5), rr(-1, 1)).multiplyScalar(rr(3, 9)), Math.random() < 0.5 ? 'concrete' : 'dark', rr(0.3, 0.8), rr(8, 14));
+  }
+
+  // 爆炸最近的那面牆轟開大洞（一次最多一面；離牆 1.7 m 內才算）
+  breach(p, s) {
+    if (!this.collapse) return null;
+    let best = null, bd = 1.7 * s; const at = new THREE.Vector3();
+    for (const o of this.surfaces) {
+      if (o.surface.kind !== 'wall') continue;
+      for (const q of o.parts) {
+        if (p.y < q.y0 - .3 || p.y > q.y1 + .3 || q.y1 - q.y0 < 1.2) continue;
+        const x = Math.min(q.x1, Math.max(q.x0, p.x)), z = Math.min(q.z1, Math.max(q.z0, p.z)), d = Math.hypot(x - p.x, z - p.z); if (d >= bd) continue;
+        bd = d; best = { o, q }; at.set(x, p.y, z);
+      }
+    }
+    if (!best) return null;
+    const { o, q } = best, k = Math.min(1.3, s), base = q.y0 + rr(.32, .5);
+    this.big = { half: 1.15 * k, base, tall: Math.min(2.15 * k, q.y1 - base - .25) };
+    const dir = new THREE.Vector3().subVectors(at, p).setY(0); if (dir.lengthSq() < 1e-4) dir.set(1, 0, 0);
+    if (this.big.tall > .7) this._surfaceHit(o, 400, at, dir.normalize()); this.big = null;
+    return at;
   }
 
   // 牆被打：碎屑＋灰；大威力打出一片崩落
@@ -268,7 +297,7 @@ export class Destruct {
       if (b.o && b.o.alive && b.t > 7) this.breakObj(b.o);
       if (!b.o || !b.o.alive) { if (b.t > (b.smoke || 0) + (b.o ? 7 : 0)) this.burning.splice(i, 1); }
     }
-    this.debris.update(dt, G.solid);
+    this.debris.update(dt, G.solid); this.collapse?.update(dt);
   }
-  clear() { this.debris.clear(); this.burning.length = 0; this.queue.length = 0; }
+  clear() { this.debris.clear(); this.collapse?.clear(); this.burning.length = 0; this.queue.length = 0; }
 }

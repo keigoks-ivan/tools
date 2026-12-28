@@ -234,6 +234,7 @@ export class Guard {
     this.vm.guardK = k; r.visible = k > .01 && !this.vm.scoped && !this.player.dead;
     r.position.set(-.275 - .035 * a + Math.sin(b) * .007 * m, -.285 - (1 - k) * .8 - Math.abs(Math.cos(b)) * .008 * m - .012 * this.kick, -.62 + .045 * this.kick);
     r.rotation.set(-.05 - .10 * this.kick, Math.PI + .10, .025 + Math.sin(b) * .01 * m + .05 * this.kick, 'YXZ'); r.scale.setScalar(.7);
+    if (this.vm.strikeT >= 0) { const h = Math.sin(Math.min(1, this.vm.strikeT / .3) * Math.PI); r.position.z -= .24 * h; r.position.x += .10 * h; r.rotation.x -= .12 * h; }   // 重擊：盾往前頂
     // 左手握把的位置給手臂用（鏡頭座標）
     this.vm.guardAt = r.localToWorld((this.vm.guardAt ||= new THREE.Vector3()).fromArray(GRIP));
   }

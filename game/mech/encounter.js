@@ -1,6 +1,7 @@
 // 遭遇戰（第 1、2 關）：沿著固定的街道路線推進，每到一個路口就有伏兵從轉角、樓頂、天上殺出來；
 //   清完一區補一點 AP，再往下一區走。支路用路障封死（有碰撞），下一個目標點有光柱、HUD 距離、雷達路線
 //   路線頂點都在路口（120 m 格線）或空地中央，走在街道中心線上
+import { bossAP } from './toughness.mjs?v=1';
 import { BATTLEFIELDS, BAY, isTown, routeDistance } from './battlefields.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -645,7 +646,7 @@ export class Encounter {
       if (q.escort) { e.label=q.escort; this.escort=e; }
       if (q.boss) {   // 頭目：血量加倍、上方顯示名字與血條；可以設定剩幾成撤退
         const bd = this.cur.boss;
-        e.ap = e.apMax = Math.round(e.apMax * (bd.ap || 2)); e.bossName = bd.name; if(this.cur.strike)e.label=bd.name; e.fleeAt = bd.flee || 0;
+        bossAP(C, e, bd.ap || 2); e.bossName = bd.name; if(this.cur.strike)e.label=bd.name; e.fleeAt = bd.flee || 0;
         e.onFlee = () => C.lines(bd.fled, true);
         if (bd.escort) e.shieldEscort=this.escort;
         this.bossE = C.boss = e;
@@ -698,7 +699,7 @@ export class Encounter {
     e.grounded=!post.air;e.airborne=!!post.air;e.dropping=false;e.thrust=post.air?.6:0;
     e.label=def.name;e.fireCd=4.5+(e.id%3)*.8;e.boostT=0;
     if(station.boss){
-      e.bossName=def.name;e.ap=e.apMax=Math.round(e.apMax*(def.ap||1));
+      e.bossName=def.name;bossAP(C,e,def.ap||1);
       this.bossE=C.boss=e;
     }
     this.mine.push(e);

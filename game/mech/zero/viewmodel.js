@@ -72,7 +72,9 @@ export class ViewModel {
   }
   get W() { return WEAPONS[this.cur]; }
   get model() { return this.g[this.cur]; }
-  get busy() { return this.reloadT >= 0 || this.swapT >= 0 || this.nadeT >= 0; }
+  get busy() { return this.reloadT >= 0 || this.swapT >= 0 || this.nadeT >= 0 || this.strikeT >= 0; }
+  // 槍托重擊：打斷換彈，槍橫過來往前砸（動作在 _pose）
+  strike() { this.strikeT = 0; this.reloadT = -1; }
   get reflexReady() { return this.cur === 'smg' && this.ads >= REFLEX_ADS && !this.busy && this.sprintK < .35; }
   setHandlingProfile(profile='classic') {
     if(!Object.hasOwn(HANDLING_PROFILES,profile))throw new TypeError('Unknown weapon handling profile');
@@ -118,6 +120,7 @@ export class ViewModel {
     }
     const W = this.W;
     // ---- 丟手榴彈
+    if (this.strikeT >= 0) { const s0 = this.strikeT; this.strikeT += dt; if (s0 < .13 && this.strikeT >= .13) this._hit(.02, .05, .55, -.8, .5, .6); if (this.strikeT > .42) this.strikeT = -1; }
     this.nadeGo = false;
     if (this.nadeT >= 0) { const t0 = this.nadeT; this.nadeT += dt; if (t0 < 0.2 && this.nadeT >= 0.2) this.nadeGo = true; if (this.nadeT >= 0.62) this.nadeT = -1; }
     // ---- 換彈
@@ -294,6 +297,11 @@ export class ViewModel {
     }
     // 丟手榴彈：右手把槍收到身側，左手去丟
     if (this.nadeT >= 0) { const u = this.nadeT < .14 ? ease(this.nadeT / .14) : 1 - ease((this.nadeT - .30) / .32 < 0 ? 0 : Math.min(1, (this.nadeT - .30) / .32)); pos.y -= 0.11 * u; pos.x += 0.09 * u; pos.z += .05 * u; rot.x -= 0.22 * u; rot.z -= 0.30 * u; rot.y -= .22 * u; }
+    // 槍托重擊：先往右後收，再橫著往前砸
+    if (this.strikeT >= 0) {
+      const t = this.strikeT, w = t < .07 ? ease(t / .07) : t < .13 ? 1 - ease((t - .07) / .06) : 0, h = t < .07 ? 0 : t < .13 ? ease((t - .07) / .06) : 1 - ease(clamp((t - .19) / .22, 0, 1));
+pos.x += .05 * w; pos.y += .01 * w; pos.z += .07 * w; rot.y -= .3 * w; rot.z -= .15 * w; pos.lerp(_v.set(0, -.14, -.56), h); rot.y += 1.42 * h; rot.z += .24 * h;
+    }
     // 翻越：槍收到右側，左手撐上去
     const over = this.vaultK || 0;
     if (over > 0) { pos.x += .06 * over; pos.y -= .02 * over; rot.z -= .38 * over; rot.x -= .20 * over; }

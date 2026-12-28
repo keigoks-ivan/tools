@@ -329,8 +329,9 @@ const STK_VS = /* glsl */`
   attribute vec4 iH; attribute vec4 iT; attribute vec4 iC;
   uniform vec2 uRes;
   ${FOG_GLSL}
-  varying vec4 vUV; varying float vWW; varying vec4 vCol; varying vec4 vK;
+  varying vec4 vUV; varying float vWW; varying vec4 vCol; varying vec4 vK; varying vec2 vS;
   void main() {
+    vS = vec2(fract(sin(iH.w * 913.7) * 43758.5), iH.y * .9 + iH.x * .35);   // 碎片的外形與翻滾角度
     vec4 h = viewMatrix * vec4(iH.xyz, 1.0);
     vec4 t = viewMatrix * vec4(iT.xyz, 1.0);
     const float NZ = -1.02;
@@ -376,7 +377,7 @@ const STK_VS = /* glsl */`
   }`;
 
 const STK_FS = /* glsl */`
-  varying vec4 vUV; varying float vWW; varying vec4 vCol; varying vec4 vK;
+  varying vec4 vUV; varying float vWW; varying vec4 vCol; varying vec4 vK; varying vec2 vS;
   void main() {
     float iw = 1.0 / vWW;
     float u = vUV.x * iw, v = vUV.y * iw, cT = vUV.z * iw, cH = vUV.w * iw;
@@ -393,8 +394,15 @@ const STK_FS = /* glsl */`
       float prof = exp(-d * 3.8) * (1.0 - d) + smoothstep(0.22, 0.0, d) * 1.2;
       col = vCol.rgb * prof;
     } else if (k < 2.5) {     // 碎片（不透明）
-      float a = smoothstep(1.0, 0.6, d) * vCol.a;
-      gl_FragColor = vec4(mix(vCol.rgb, vK.rgb, f) * a, a);
+      // 有稜角的石塊：三到五個邊、長短不一、邊翻邊轉，一面受光一面背光
+      vec2 q = vec2(u < 0.0 ? -dx : dx, v); float s = vS.x, w = vS.y * (1.0 + s * 2.0) + s * 40.0, c = cos(w), z = sin(w);
+      q = mat2(c, -z, z, c) * q; q.y *= 1.15 + s * .9;
+      float n = 3.0 + floor(s * 2.99), an = atan(q.y, q.x) + s * 9.0, wd = 6.2832 / n, r = length(q);
+      float e = r * cos(mod(an + sin(an * 2.0 + s * 20.0) * .22, wd) - wd * .5);
+      float aa = max(fwidth(e), .02), a = (1.0 - smoothstep(.56 - aa, .56 + aa, e)) * vCol.a;
+      if (a < .01) discard;
+      float face = .34 + .5 * step(0.0, q.y + q.x * .5) + .22 * step(.1, q.x - q.y);
+      gl_FragColor = vec4(mix(vCol.rgb * face * .72, vK.rgb, f) * a, a);
       return;
     } else if (k > 3.5) {     // 衝擊前緣和較慢的回波。中心透明，破碎的弧段隨外擴變薄。
       if (d < 0.44) discard;
