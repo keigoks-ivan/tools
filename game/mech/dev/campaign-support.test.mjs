@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { applyEscortSupport, escortSupport } from '../lastline/campaign-support.mjs';
-import { customsConvoyConfig } from '../lastline/convoy-plan.mjs';
 import { ENCOUNTERS, MECH_CONFIGS } from '../lastline/script.js';
 
 const plan = (chapter, ledger) => applyEscortSupport(MECH_CONFIGS[chapter], escortSupport(ledger));
@@ -22,28 +21,6 @@ test('護送支援只讀作業成果與有效的廣播收據，已存組合優�
   assert.deepEqual(escortSupport(), {});
   const earned = Object.fromEntries(ENCOUNTERS.filter(e => e.operation?.reward).map(e => [e.operation.reward, true]));
   assert.deepEqual(escortSupport(earned), earned);
-});
-
-test('第 4 章切斷一組增援，維修備品作用於後續波次並保留海關路線與維修支援', () => {
-  const base = MECH_CONFIGS[4];
-  const earned = escortSupport({ alarm: true, crane: true, cooling: true, boot: true, vehicleSupport: ['ground-crew', 'shuttle-tools'] });
-  for (const clue of [null, 'shift-log', 'fax-copy']) {
-    const customs = customsConvoyConfig(base, clue), configured = applyEscortSupport(customs, earned);
-    assert.equal(configured.route, customs.route);
-    assert.equal(configured.choiceAt, customs.choiceAt);
-    assert.equal(configured.support, earned);
-    assert.equal(configured.waves[0], customs.waves[0]);
-    assert.equal(configured.waves[1].list, customs.waves[1].list);
-    assert.deepEqual(configured.waves[1].reinforce, base.waves[1].reinforce.slice(0, -1));
-    assert.equal(configured.waves[2].operation, customs.waves[2].operation);
-    assert.equal(configured.waves[3].repair, .30);
-    assert(configured.waves[1].lines.some(([, text]) => text.includes('海關警報')));
-  }
-  assert.equal(base.waves[1].reinforce.length, 2);
-  assert.equal(base.waves[3].repair, .18);
-  assert.equal(plan(4, { crane: true, cooling: true }).waves[1].repair, .18);
-  assert.equal(plan(5, earned).waves[2].repair, .33);
-  assert.equal(plan(6, { vehicleSupport: ['ground-crew'] }).waves[2].repair, .22);
 });
 
 test('第 5 章分別使用已驗證原始檔及港務中繼，現場備援仍有完整廣播流程', () => {

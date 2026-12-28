@@ -1132,7 +1132,7 @@ export class Combat {
         && (this.enc?.cur?.flight || Math.abs(e.pos.x) < BAY.shore + 8 && e.pos.x * e.vel.x <= 0 || overBay(w, e.pos))) {
         if (!e.airborne) { airSlots--; e.airNavT = 0; e.vel.y = Math.max(12, e.vel.y); }
         e.airborne = true; e.grounded = false;
-      } else if(e.airborne&&(e.los&&!highPlayer||e.airContact<=0))e.airborne=false;
+      } else if(!this.skyFight&&e.airborne&&(e.los&&!highPlayer||e.airContact<=0))e.airborne=false;   // skyFight：整場都在天上打
       if(e.airborne) {
         e.airNavT-=dt;
         if (relay) e.airHeight = relay.height;

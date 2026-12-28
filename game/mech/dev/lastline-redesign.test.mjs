@@ -29,9 +29,9 @@ test('廣播須起飛、抵達正確高度並通過三站，完成站數可還�
   assert.ok(retry.done);
 });
 
-test('四段機甲路線彼此銜接，車道通暢，每章港區新增靜態場景合併成一個網格', () => {
-  for (const [k,c] of Object.entries(MECH_CONFIGS)) {
-    if (k>4) assert.deepEqual(MECH_CONFIGS[k-1].route.at(-1),c.route[0]);
+test('機甲路線彼此銜接，車道通暢，每章港區新增靜態場景合併成一個網格', () => {
+  for (const [k,c] of Object.entries(MECH_CONFIGS).filter(([, c]) => c.route)) {
+    if (k>5) assert.deepEqual(MECH_CONFIGS[k-1].route.at(-1),c.route[0]);
     const w = world(), scene = new THREE.Scene();
     const art = buildHarborSector(scene,w,c);
     assert.ok(art.geometry.attributes.position.count/3 < 10000);

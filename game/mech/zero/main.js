@@ -1140,7 +1140,7 @@ function startFinale() {
   } else if (campaign) {
     store.set('ch', Math.max(S.FIRST_MECH, progress()));
     const operations = readSave('operations');
-    writeSave('checkpoint', { chapter: S.FIRST_MECH, breakout: true, customsClue: S.customsClueForEscort(operations), support: S.escortSupport(operations) });
+    writeSave('checkpoint', { chapter: S.FIRST_MECH, breakout: true, support: S.escortSupport(operations) });
   }
   else {
     finale.pilot=bootPanel.ignition();
@@ -1215,13 +1215,11 @@ async function startMech(replayBreakout = false) {
       const first = chapter === S.FIRST_MECH;
       const breakout = first && (boarding || replayBreakout || saved?.breakout === true);
       const entry = { chapter, support };
-      if (first) entry.customsClue = S.customsClueForEscort(operations, saved);
       if (breakout) {
         entry.breakout = true;
         config = S.drydockBreakoutConfig(config, entry);
       } else {
-        if (first) config = S.customsConvoyConfig(config, entry.customsClue);
-        config = S.applyEscortSupport(config, support);
+        if (!config.dash) config = S.applyEscortSupport(config, support); else config = { ...config, support };
       }
       if (!saved) writeSave('checkpoint', entry);
     }

@@ -46,6 +46,6 @@ test('七章順序、步兵任務、14 組機甲波次與現場目標完整串�
  for(const c of CHAPTERS.slice(0,3))if(c.end?.after)assert(ENCOUNTERS.some(e=>e.id===c.end.after&&e.ch===c.n));
  const kinds=new Set();for(const e of ENCOUNTERS){if(e.operation)e.operation.kind&&kinds.add(e.operation.kind);if(e.after)assert(ENCOUNTERS.findIndex(x=>x.id===e.after)<ENCOUNTERS.indexOf(e));}
  assert.deepEqual([...kinds].sort(),[]);
- for(const n of [4,5,6,7]){const c=MECH_CONFIGS[n];assert.equal(c.waves.length,c.route.length);assert.equal(c.goal.length,2);assert.equal(c.next,n===7?undefined:n+1);assert.equal(!!c.final,n===7);}
+ assert(MECH_CONFIGS[4].dash&&MECH_CONFIGS[4].next===5);for(const n of [5,6,7]){const c=MECH_CONFIGS[n];assert.equal(c.waves.length,c.route.length);assert.equal(c.goal.length,2);assert.equal(c.next,n===7?undefined:n+1);assert.equal(!!c.final,n===7);}
  assert.equal(Object.values(MECH_CONFIGS).reduce((n,c)=>n+c.waves.length,0),14);
 });

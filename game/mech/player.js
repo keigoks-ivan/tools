@@ -237,8 +237,10 @@ export class Player {
 
   // 給動作系統的狀態
   animState(aim, guard = false, cannonActive = false) {
+    // carry：腳下的世界正以這個速度往後退（跟車隊同速飛），姿勢要照真正的速度擺
+    const vel = this.carry ? new THREE.Vector3(this.vel.x, this.vel.y, this.vel.z - this.carry) : this.vel;
     return {
-      vel: this.vel, grounded: this.grounded, clearance: this.clearance, guard, boost: this.grounded ? Math.max(this.boosting, this.qbT > 0 || this.act && this.dashT > 0 ? 1 : 0) : 0,
+      vel, grounded: this.grounded, clearance: this.clearance, guard, boost: this.grounded ? Math.max(this.boosting, this.carry ? 1 : 0, this.qbT > 0 || this.act && this.dashT > 0 ? 1 : 0) : 0,
       torsoYaw: this.yaw, pitch: this.pitch, thrust: this.thrust, aim: cannonActive || this.weaponReadyT > 0 ? aim : null, lean: this.act?.lean ?? (this.dashT > 0 ? 0.25 : 0), coil: this.act?.coil || 0, rush: this.act && this.dashT > 0 ? 1 : 0, flight: this.flying?1:0, groundAt: this.groundAt,
     };
   }

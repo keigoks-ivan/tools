@@ -37,15 +37,14 @@ test('key, power and alarm change the foot score after load as well as on pickup
   assert.notEqual(at(false, 1, [], true), at(true, 1, [], true));
 });
 
-test('boss music starts at contact, the two convoy decisions and the drydock have separate music', () => {
+test('boss music starts at contact, the highway chase and the drydock have separate music', () => {
   assert.equal(mechCue(false, MECH6, 0, true), 'zHound');
   assert.equal(mechCue(false, MECH6, 3, false), 'zPursuit');
   assert.equal(mechCue(false, MECH6, 3, true), 'zDuel');
   const convoy = MECH_CONFIGS[4];
   assert.equal(mechCue(true, drydockBreakoutConfig(convoy, {}), 1, true), 'lBreak');
-  assert.equal(mechCue(true, convoy, 2, false), 'lConvoy');
-  assert.equal(mechCue(true, convoy, 2, false, 'rescue'), 'lRescue');
-  assert.equal(mechCue(true, convoy, 2, false, 'artillery'), 'lBatteryRun');
+  assert.equal(mechCue(true, convoy, 0, true), 'lRush'); assert.equal(mechCue(true, convoy, 2, true), 'lBreak');
+  assert.equal(mechCue(true, convoy, 3, false), 'lRush'); assert.equal(mechCue(true, convoy, 3, true), 'lWhale');
   assert.equal(mechCue(true, MECH_CONFIGS[5], 2, true), 'lAir');
   const final = MECH_CONFIGS[7], last = final.waves.length - 1;
   assert.equal(mechCue(true, final, last, false), 'lGate');

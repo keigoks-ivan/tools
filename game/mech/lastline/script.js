@@ -2,11 +2,11 @@
 import * as THREE from 'three';
 import { garrison } from '../zero/muster.mjs?v=9';
 import { MECH6 as PREQUEL_CONTROLS } from '../zero/script.js';
-export { customsClueForEscort, customsConvoyConfig } from './convoy-plan.mjs';
 export { escortSupport, applyEscortSupport } from './campaign-support.mjs';
 export { drydockBreakoutConfig } from './drydock-breakout.mjs';
 import { POWER } from './ignite-yard.mjs';
-const OP = '白鷺', ME = '零號', CIV = '車隊長・米拉', YUI = '乘客・結衣', HQ = '聯邦指揮部', EN = '獵犬港區分隊';
+import { X0, START as DASH_START, LEGS as DASH_LEGS } from './dash-plan.mjs';
+const OP = '白鷺', ME = '零號', CIV = '車隊長・米拉', YUI = '乘客・結衣', HQ = '聯邦指揮部', EN = '獵犬港區分隊', DOG = '黑犬';
 const HAYA = '隼（錄音）';
 const V = (x, z, y = 0) => new THREE.Vector3(x, y, z);
 export const SAVE_KEY = 'lastline';
@@ -25,7 +25,7 @@ export const CHAPTERS = [
   { n: 1, name: '無聲入港', en: 'QUIET HARBOR', start: 'start', yaw: 0, music: 1, end: { after: 'N5', at: p => Math.hypot(p.x + 105, p.z + 100) < 4 } },
   { n: 2, name: '冷凍庫', en: 'DEEP FREEZE', start: 'ch2', yaw: Math.PI / 2, music: 3, end: { after: 'K5', at: p => Math.hypot(p.x, p.z - 5) < 4.6 } },
   { n: 3, name: '撞牆', en: 'BREAK THE WALL', start: 'ch3', yaw: 0, music: 5 },
-  { n: 4, name: '最後一班撤離車', en: 'LAST CONVOY', mech: true },
+  { n: 4, name: '全速', en: 'FULL THROTTLE', mech: true },
   { n: 5, name: '失落防線', en: 'LAST LINE', mech: true },
 ];
 export const MECH_WALK = { ch: 0 };
@@ -126,29 +126,18 @@ const wave = (title, go, list, lines, more = {}) => ({ title, sub: '守住車隊
 const mission = new URL('./mission.js', import.meta.url).href;
 const common = { mission, sector: 2, keys, touch, flee: { path: [], lines: [] }, down: [[OP, '回到上一個安全路口。車隊狀態也會恢復，重新組織防線。']], clear: ['路口安全', '車隊繼續前進'], bossDown: [[OP, '敵方指揮機失去戰力！', true]] };
 export const MECH_CONFIGS = {
-  4: { ...common, chapter: 4, name: CHAPTERS[3].name, en: CHAPTERS[3].en, label: 'CHAPTER 4　最後一班撤離車',
-    start: { x: 170, z: -120, yaw: Math.PI / 2, lines: [[CIV, '你真的來了。兩輛車都還能跑。'], [OP, '先清路口。敵軍沒清完，車隊會停車等待。離開超過一百公尺，車隊也會等你。']] },
-    restart: { x: 170, z: -120, yaw: Math.PI / 2 }, goal: ['保護撤離車隊', '沿貨運碼頭接應路前進'],
-    route: [[192, -120], [360, -120], [360, 120], [600, 120]], choiceAt: 1,
-    waves: [
-      wave('碼頭接應', [192, -120], [['grunt', 270, -120], ['grunt', 320, -80], ['heli', 290, -180, 55]], [[OP, '兩台機體，一架直升機。按住右鍵掃過目標，再鬆開發射飛彈。', true]]),
-      wave('貨櫃場伏擊', [360, -120], [['heavy', 410, -100], ['grunt', 440, -150], ['tank', 480, -120]], [[EN, '車隊已確認。對醫療車開火。', true], [CIV, '前面轉角有重裝機！']]),
-      wave('筒倉岸線', [360, 120], [['grunt', 400, 170], ['heli', 440, 220, 70], ['grunt', 300, 240]], [[OP, '沿筒倉岸線往北走，別讓敵人穿過車隊。', true]]),
-      wave('防波堤入口', [600, 120], [['heavy', 650, 180], ['grunt', 650, 60], ['heli', 590, 260, 60]], [[CIV, '出口就在前面，但撤離閘門還沒開。'], [OP, '守住最後這個路口。閘門的電源在防波堤另一側。']]),
-    ], end: [[CIV, '兩輛車都到了。結衣說，她聽得出哪個腳步聲是你。'], [OP, '港區分隊正往防波堤集結。我們得在這裡擋住他們。']], fin: ['還差最後一道防線', '下一章　封鎖線上的廣播'] },
+  // 第四章「全速」：流程在 dash.mjs，這裡只放段落與台詞
+  4: { ...common, chapter: 4, name: CHAPTERS[3].name, en: CHAPTERS[3].en, label: 'CHAPTER 4　全速', mission: new URL('./dash.mjs', import.meta.url).href, port: mission, dash: true, quick: true, next: 5,
+    start: { x: X0, z: DASH_START.z, yaw: DASH_START.yaw, lines: [[DOG, '踩到底。誰都別停。']] }, restart: { ...DASH_START }, goal: null,
+    waves: DASH_LEGS.map((L, i) => ({ title: L.title, sub: '', obj: '', go: [X0, 0, 999], cp: [X0, DASH_START.z, DASH_START.yaw], music: 1, list: [], repair: i ? .3 : 0, talk: [], boss: null,
+      lines: [[[EN, '追上去，一輛都不准放過。', true]], [[DOG, '前面有橋，看路。', true]], [[DOG, '進隧道。沒地方躲了。', true]], [[DOG, '……那是什麼東西。', true]]][i] })),
+    down: [[DOG, '起來。車還在跑。']], clear: ['甩掉了', ''], end: [[DOG, '五輛都在。']], fin: ['第 5 章', '砲火'] },
 };
 export const MECH6 = MECH_CONFIGS[4];
 
 CHAPTERS[4].name='封鎖線上的廣播';CHAPTERS[4].en='THE FORBIDDEN SIGNAL';
 CHAPTERS.push({n:6,name:'拔掉砲陣',en:'SILENCE THE BATTERY',mech:true},{n:7,name:'破曉閘門',en:'GATE AT DAWN',mech:true});
 
-MECH_CONFIGS[4].next=5;
-// 行進攔截依車隊路程觸發，獨立於駐站增援。
-MECH_CONFIGS[4].waves[0].intercept={at:.48, list:[['grunt',330,-158],['heli',368,-70,54]], call:'貨櫃頂上有攔截機！別讓它切斷車隊。'};
-MECH_CONFIGS[4].waves[1].intercept={at:.42, list:[['grunt',387,72],['heavy',341,114]], call:'筒倉出現重裝機，先讓二號車躲進車道。'};
-MECH_CONFIGS[4].waves[2].intercept={at:.58, list:[['heli',580,202,62],['grunt',610,144]], call:'出口被攔了！攔截機從海面繞過來。'};
-MECH_CONFIGS[4].waves[0].operation={kind:'console',radius:16,points:[node(200,-145,'重啟救援車供電',4)]};
-MECH_CONFIGS[4].waves[2].operation={kind:'defend',radius:45,points:[node(360,120,'掩護傷員轉車',22)]};
 MECH_CONFIGS[5]={...common,chapter:5,route:[[600,120],[600,-120],[600,-360]],restart:{x:580,z:120,yaw:Math.PI},name:CHAPTERS[4].name,en:CHAPTERS[4].en,label:'CHAPTER 5　封鎖線上的廣播',next:6,
   goal:['把清除命令傳到城外','接通港區中繼，保護廣播鏈路'],
   start:{x:580,z:120,yaw:Math.PI,lines:[[HQ,'零號，解除武裝。我們會重新審查這份醫療名單。'],[ME,'你們把名字從系統刪掉，不代表人不存在。'],[OP,'到兩座現場控制站，把原始簽章和名單一起送到城外。']]},
@@ -193,7 +182,7 @@ MECH_CONFIGS[7]={...common,chapter:7,name:CHAPTERS[6].name,en:CHAPTERS[6].en,lab
   end:[],fin:['破曉之後，仍有名字','IRON DUSK · LAST LINE　全篇完']};
 
 // 支援隊從同一條通道進場。保留每一波的支援名額，讓先前的海關警報與廣播成果能削減援軍。
-const columns={4:[[0],[1,0],[0],[1,0]],5:[[0,1],[0],[1,0]],6:[[1,0],[1],[2,0],[1]],7:[[0,1],[1],[2,1]]};
+const columns={5:[[0,1],[0],[1,0]],6:[[1,0],[1],[2,0],[1]],7:[[0,1],[1],[2,1]]};
 for(const [chapter,indices] of Object.entries(columns)) MECH_CONFIGS[chapter].waves.forEach((w,i)=>{
   w.reinforce=indices[i].map(j=>['grunt',w.list[j][1],w.list[j][2]]);
 });

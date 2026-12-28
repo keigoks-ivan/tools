@@ -2,7 +2,7 @@
 export function drydockBreakoutConfig(base, checkpoint = {}) {
   return {
     chapter: 4, breakout: true, name: '撞牆', en: 'BREAK THE WALL', label: '撞牆',
-    mission: base.mission, keys: base.keys, touch: base.touch, flee: base.flee, bossDown: base.bossDown,
+    mission: base.port, keys: base.keys, touch: base.touch, flee: base.flee, bossDown: base.bossDown,
     support: checkpoint.support, customsClue: checkpoint.customsClue ?? null,
     start: { x: 40, z: 89, yaw: Math.PI, lines: [] },
     restart: { x: 40, z: 89, yaw: Math.PI },

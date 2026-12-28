@@ -1373,6 +1373,7 @@ export class Vehicles {
       }
       if (best) M.target = best; else { M.target = null; M.aim = e.chest(V3()); }
     }
+    if (e.onKilled) { e.onKilled(); return; }   // 任務自己的目標：怎麼壞由任務決定
     const how = e.killHow || 'shot';
     const c = e.chest(V3());
     const near = clamp(1 - c.distanceTo(C.player.pos) / 200, 0, 1);

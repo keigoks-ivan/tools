@@ -388,7 +388,7 @@ export async function startMech(X) {
   newCombat();
   if (M6.mission) {
     const { createMission } = await import(M6.mission);
-    mission = createMission({ scene, world, camera, player, fx, readSave: X.readSave, writeSave: X.writeSave, config: M6, combat: () => C, zhud, input, G, fail: onEnd, resumeSave: X.resumeSave, saveChapter: X.saveChapter });
+    mission = createMission({ scene, world, camera, player, hero, audio: au, cockpit, fx, readSave: X.readSave, writeSave: X.writeSave, config: M6, combat: () => C, zhud, input, G, fail: onEnd, resumeSave: X.resumeSave, saveChapter: X.saveChapter });
     if (mission.startWave || (M6.breakout && mission.hasCheckpoint)) { wave = mission.startWave; cp = cpOf(M6.waves[wave]); place(cp); }
   }
   world.hook({ fx, audio: au, cockpit, player, note: (t, c) => C && C.note(t, c), prey: (...a) => C?.prey(...a) || 0, crush: (...a) => C?.crush(...a) });   // 城市大樓打得爛
@@ -491,7 +491,7 @@ export async function startMech(X) {
     return { root, mat, gem, a: 0, t: 0 };
   })();
   function beaconFx(dt) {
-    const B = beacon, on = gate && !ending && !hunt ? 1 : 0;
+    const B = beacon, on = gate && !ending && !hunt && !mission?.quiet ? 1 : 0;
     B.t += dt;
     B.a += (on - B.a) * (1 - Math.exp(-dt * 3));
     if (gate) B.root.position.set(gate.x, world.height(gate.x, gate.z), gate.z);
@@ -501,7 +501,7 @@ export async function startMech(X) {
   }
   const _g = new THREE.Vector3(), DEG = Math.PI / 180;
   function drawGoal() {
-    if (!gate || boot < 0.8 || ending || C.dead) return;
+    if (!gate || boot < 0.8 || ending || C.dead || mission?.quiet) return;
     const h = mhud, X = h.x, s = h.s, W = h.w, H = h.h, g = gate;
     const dist = Math.hypot(player.pos.x - g.x, player.pos.z - g.z), dm = `${Math.round(dist)}m`;
     const fade = Math.min(1, g.t / 0.6);
@@ -554,22 +554,24 @@ export async function startMech(X) {
   }
   // 任務關：這一章會出現的敵機和爆炸也先畫一次，第一台出現、第一次爆炸才不會卡住
   if (mission && !M6.demo) {
-    const yaw = player.yaw, fx0 = Math.sin(yaw), fz0 = Math.cos(yaw), P0 = player.pos, eye = P0.clone().setY(P0.y + 14), cast = [], kinds = [...new Set(M6.waves.flatMap((w) => [...w.list, ...w.reinforce || []].map((a) => a[0])))];
+    const yaw = player.yaw, fx0 = Math.sin(yaw), fz0 = Math.cos(yaw), P0 = player.pos, eye = P0.clone().setY(P0.y + 14), cast = [], kinds = mission.kinds || [...new Set(M6.waves.flatMap((w) => [...w.list, ...w.reinforce || []].map((a) => a[0])))];
     kinds.forEach((kind, i) => { const side = (i - (kinds.length - 1) / 2) * 7, x = P0.x + fx0 * 26 + fz0 * side, z = P0.z + fz0 * 26 - fx0 * side; try { const e = C.spawn(kind, i, kinds.length, { x, z, y: P0.y + 8, tx: P0.x, tz: P0.z }); e.pos.set(x, P0.y + 2, z); if (e.m?.root) { e.m.root.position.copy(e.pos); e.m.root.visible = true; } cast.push(e); } catch (x) { console.warn('[mech6] 預先編譯略過', kind, x); } });
     const at = new THREE.Vector3(P0.x + fx0 * 30, P0.y + 6, P0.z + fz0 * 30); fx.explosion(at, .8); fx.impact(at.clone(), new THREE.Vector3(0, 1, 0), 'metal'); fx.dust?.(at.clone(), 1);
     const views = [[eye, at]], home = P0.clone();   // 出發點往前看，加上每個戰場往四面看
-    for (const W of M6.waves) if (W.go) { const o = new THREE.Vector3(W.go[0], world.height(W.go[0], W.go[1]) + 14, W.go[1]); for (const [a, b] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) views.push([o, o.clone().add(new THREE.Vector3(a * 60, -3, b * 60))]); }
-    for (const [i, [from, to]] of [views[0], ...views].entries()) {
+    if (mission.warm) views.push(...mission.warm); else for (const W of M6.waves) if (W.go) { const o = new THREE.Vector3(W.go[0], world.height(W.go[0], W.go[1]) + 14, W.go[1]); for (const [a, b] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) views.push([o, o.clone().add(new THREE.Vector3(a * 60, -3, b * 60))]); }
+    for (const [i, [from, to, set]] of [views[0], ...views].entries()) {
+      set?.();
       if (i > 1) { player.pos.copy(from).setY(from.y - 14); const f = to.clone().sub(from).normalize(); cast.forEach((e, k) => { const p = from.clone().addScaledVector(f, 30).add(new THREE.Vector3(-f.z, 0, f.x).multiplyScalar((k - (cast.length - 1) / 2) * 7)); e.pos.copy(p); e.m?.root?.position?.copy(p); }); }
       C.vehicles.render(); camera.position.copy(from); camera.up.set(0, 1, 0); camera.lookAt(to); camera.updateMatrixWorld(true); baseLayers(); fx.update(1 / 60); world.followShadow(player.pos); post.render(0); await new Promise((r) => setTimeout(r, 0));
     }
     player.pos.copy(home);
     for (const e of cast) { if (e.vehicle) e.remove = true; e.m?.root?.removeFromParent(); e.gone = true; }
     newCombat();
+    mission.warmed?.();
   }
   $('fade').style.transition = 'opacity 1.2s'; $('fade').style.opacity = 0;
   const fwd = new THREE.Vector3(), foot = new THREE.Vector3(), tmp = new THREE.Vector3();
-  const [fadeAt, cardAt, exitAt, exitLimit] = M6.demo ? [10.5, 12, 14.2, 17] : M6.breakout ? [4.5, 6.3, 9, 11] : [12, 14.2, 19, 26];
+  const [fadeAt, cardAt, exitAt, exitLimit] = M6.demo ? [10.5, 12, 14.2, 17] : M6.breakout ? [4.5, 6.3, 9, 11] : M6.quick ? [6.5, 8.3, 11, 13] : [12, 14.2, 19, 26];
 
   function tick(rdt) {
     if (mission && ending?.go) return;
@@ -594,10 +596,11 @@ export async function startMech(X) {
       if (gate && hunt.enemy) { gate.x = hunt.enemy.pos.x; gate.z = hunt.enemy.pos.z; if (hunt.running && C.phase === 'fight' && !C.dead) C.spawnGroup(); }
       cineView(!!hunt.film || C.killcam.active);
     }
+    if (mission && 'film' in mission) { if (mission.film) { if (tap) mission.skip(); inp = Object.assign({}, inp, IDLE); } cineView(mission.film); }   // 任務自己的電影鏡頭
     if (C.cannon.phase) inp = Object.assign({}, inp, { lookX: inp.lookX * 0.45, lookY: inp.lookY * 0.45, mx: inp.mx * 0.35, my: inp.my * 0.35, boost: false });
 
     // ---- 自機
-    if (hunt?.film?.kind !== 'intro') { if (hunt?.film) player.flying = false; player.update(dt, inp); }
+    if (hunt?.film?.kind !== 'intro' && !mission?.film) { if (hunt?.film) player.flying = false; player.update(dt, inp); }
     if (inHangar(player.pos) && player.pos.y > HANGAR.h - 19 && player.pos.y < HANGAR.h - 6) { player.pos.y = HANGAR.h - 19; player.vel.y = Math.min(0, player.vel.y); }   // 機庫屋頂
     if (!hunt?.film || hunt.film.kind !== 'intro') hero.animate(dt, player.animState(C.aimPoint, C.shield.active, !!C.cannon.phase));
     if (hero.footfall) {
@@ -618,22 +621,23 @@ export async function startMech(X) {
     cockpit.update(dt, hero, {
       yaw: player.yaw, pitch: player.pitch, boot,
       move: { x: inp.mx, y: inp.my }, turn: { x: inp.lookX * 25, y: inp.lookY * 25 },
-      boost: player.boosting, hover: player.hovering, speed: player.speed, alt: agl, vs: player.vel.y,
+      boost: player.boosting, hover: player.hovering, speed: player.speed + (player.carry || 0), alt: agl, vs: player.vel.y,
       ap: player.ap, apMax: player.apMax, en: player.en / 100, parts: C.parts,
       rifle: C.rifle, msl: { ready: C.msl.cd >= 1 ? 6 : 0, max: 6, cd: C.msl.cd, locks: C.msl.locks.length },
       shield: C.shield, cannon: C.cannon, od: C.od, lockAlert: C.lockAlert, danger: player.ap / player.apMax < 0.3 ? 1 : 0,
       radar: C.radar(), px: player.pos.x, pz: player.pos.z,
-      route: gate ? [player.pos.x, player.pos.z, gate.x, gate.z] : null, wp: gate ? { x: gate.x, z: gate.z } : null,
+      route: gate && !mission?.quiet ? [player.pos.x, player.pos.z, gate.x, gate.z] : null, wp: gate && !mission?.quiet ? { x: gate.x, z: gate.z } : null,
     });
     if (C.killcam?.active) C.killcam.place(camera, rdt);
     else if (hunt?.film) hunt.frame(rdt);
-    else if (tpView) chaseCam(rdt);
+    else if (mission?.film) mission.frame(rdt);
+    else if (tpView) { chaseCam(rdt); mission?.lens?.(camera); }
     C.aimSkip = tpView ? chaseSkip : 0;
 
     // ---- 流程：走出機庫大門（或開場 30 秒）才開打
     if (!started && hunt) { if (!hunt.film) { fight(0); C.phaseT = .05; } }
     else if (!started && (M6.demo || M6.breakout || player.pos.x > HANGAR.x1 + 2 || T > 30)) fight(mission?.startWave || 0);
-    if (!started && !hunt && T > 5 && T - rdt <= 5) C.say(M6.goal[0], M6.goal[1], 5, 'cy');
+    if (!started && !hunt && M6.goal && T > 5 && T - rdt <= 5) C.say(M6.goal[0], M6.goal[1], 5, 'cy');
     // 基地的黑犬打到剩四成：撤退（僚機留下來掩護）
     if (boss && boss.flee && !boss.fleeing && !boss.dead && !boss.dropping && boss.ap <= boss.apMax * boss.flee) {
       fled = true; flee(boss, M6.flee.path);
@@ -688,7 +692,7 @@ export async function startMech(X) {
 
     // ---- 畫面後製
     odV += ((C.od.active ? 1 : 0) - odV) * (1 - Math.exp(-rdt * 4));
-    speedV += (clamp((player.speed - 20) / 40, 0, 1) * (player.boosting || player.qbT > 0 || player.dashT > 0 ? 1 : 0.3) - speedV) * (1 - Math.exp(-rdt * 6));
+    speedV += (Math.max(player.carry ? .22 : 0, clamp((player.speed - 20) / 40, 0, 1)) * (player.boosting || player.qbT > 0 || player.dashT > 0 ? 1 : 0.3) - speedV) * (1 - Math.exp(-rdt * 6));
     dangerV += ((danger ? 0.6 : 0) - dangerV) * (1 - Math.exp(-rdt * 3));
     flashV = Math.max(0, flashV - rdt * 3);
     if (C.hitstop > 0 && C.killMark > 0.9) flashV = Math.max(flashV, 0.06);
