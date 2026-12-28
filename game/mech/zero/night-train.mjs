@@ -207,7 +207,7 @@ function signs(root,stations){
   });
   draw();
   stations.forEach(([,x,z,h,angle],i)=>{
-    const l=Math.cos(angle)*2,r=-Math.sin(angle)*2;
+    const v=i*64,l=Math.cos(angle)*2,r=-Math.sin(angle)*2;
     for(const [a,b] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]){
       points.push(x+l*(2*a-1),y+h+(b-.5)*.5,z+r*(2*a-1));uv.push(a,1-(v+62-b*60)/1024);
     }
