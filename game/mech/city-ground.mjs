@@ -80,8 +80,8 @@ export const CITY_GROUND_MAIN = /* glsl */`
         lot=gAtlas(p/(type<2.5?3.2:4.6),vec2(0,0))*(type<2.5?vec3(1.3,1.2,1.08):vec3(1.3,.98,.80))*(.86+.3*blot);
         rough=.84;
       } else if(type<3.5) {                            // 草地與步道
-        vec3 turf=texture2D(map,p/6.0).rgb*mix(vec3(1.0,1.35,.62),vec3(1.7,1.45,.7),gn(p*.09));
-        vec3 soil=texture2D(rubD,p/5.0).rgb*vec3(.56,.44,.32);
+        vec3 turf=grass*mix(vec3(.92,1.0,.86),vec3(1.22,1.10,.92),gn(p*.09));
+        vec3 soil=floorC*1.1;
         float path=max(gline(abs(l.x-10.5+sin(l.y*.33+h*6.0)*1.6),.95),gline(abs(l.y-10.5),.8)*step(.5,h));
         lot=mix(turf,soil,smoothstep(.55,.75,gn(p*.31+h*4.0)+.15*grit));
         lot=mix(lot,gAtlas(p/2.4,vec2(0,0))*.92,path);
@@ -91,7 +91,7 @@ export const CITY_GROUND_MAIN = /* glsl */`
         lot=dirt*mix(vec3(1.05,.86,.60),vec3(1.3,1.18,.98),smoothstep(.38,.66,gn(p*.11)));
         float rut=gline(abs(abs(l.x-10.0+sin(l.y*.21+h*5.0)*2.2)-1.05),.28);
         lot*=1.0-rut*.3;
-        lot=mix(lot,texture2D(map,p/5.0).rgb*vec3(.8,.9,.5),smoothstep(.62,.78,gn(p*.19+11.0))*.85);
+        lot=mix(lot,grass,smoothstep(.62,.78,gn(p*.19+11.0))*.85);
         rough=.96;
       } else {                                         // 貨車場
         lot=gAtlas(p/11.0,vec2(1,0))*vec3(1.08,1.06,1.02)*(.8+.4*blot);
@@ -199,9 +199,9 @@ export const CITY_GROUND_MAIN = /* glsl */`
       float dust=smoothstep(11.8,13.9,abs(across))*(1.0-inter)*(.4+.6*gn(p*1.9));
       road=mix(road,vec3(.17,.145,.11),dust*.55*(1.0-wet));
       base=mix(base,road,isRoad);
-      float rr=mix(.83-.2*oil-.25*mh,.28,damp);
-      rr=mix(rr,.07,wet);
-      gRough=mix(1.0,rr,isRoad); gWet=wet*isRoad; gFlat=max(gWet,mh*isRoad);
+      float rr=mix(.85-.2*oil-.25*mh,.46,damp);
+      rr=mix(rr,.15,wet);
+      gRough=mix(1.0,rr,isRoad); gWet=wet*isRoad; gFlat=max(max(gWet,mh*isRoad),(.35+.4*damp)*isRoad);
     }
   }
 `;

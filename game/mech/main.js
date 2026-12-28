@@ -340,7 +340,7 @@ async function game() {
       world.sun.shadow.needsUpdate = true;
     }
     renderer.shadowMap.type = qv > 0 ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
-    fx.setQuality(qv);
+    fx.setQuality(qv); world.turf?.setLevel(level);
     document.querySelectorAll('[data-q]').forEach((b) => { b.style.background = b.dataset.q === String(Math.max(-1, level)) ? 'rgba(127,243,255,0.25)' : ''; });
   }
   setQuality(quality);

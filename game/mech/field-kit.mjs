@@ -141,26 +141,20 @@ export function pylons({ pipe, panel, light, w }, towers, arm = 13) {
 }
 
 // 路邊的芒草與碎石：順著路線分段成簇，只畫鏡頭裡的段。band：離中線的範圍；tint：草色
-let grassTex, grassGeo;
-function grassKit() {
-  if (!grassTex) {
-    const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); let k = 7; const q = () => (k = (k * 16807) % 2147483647) / 2147483647;
-    for (let i = 0; i < 150; i++) {
-      const u = 128 + (q() - .5) * 90, lean = (q() - .5) * 150, h = 90 + q() * 135, l = 130 + q() * 110; x.strokeStyle = `rgb(${l},${l * .97},${l * .8})`; x.lineWidth = 1.5 + q() * 2.6; x.lineCap = 'round';
-      x.beginPath(); x.moveTo(u, 256); x.quadraticCurveTo(u + lean * .2, 256 - h * .7, u + lean, 256 - h); x.stroke();
-      if (i % 6 === 0) { x.lineWidth = 1; for (let j = 0; j < 26; j++) { const t = j / 26, X = u + lean * (.8 + t * .3), Y = 256 - h * (.86 + t * .24); x.strokeStyle = 'rgb(236,226,205)'; x.beginPath(); x.moveTo(X, Y); x.lineTo(X + (q() - .5) * 17, Y - 5 - q() * 9); x.stroke(); } }
-    }
-    grassTex = new THREE.CanvasTexture(c); grassTex.colorSpace = THREE.SRGBColorSpace; grassTex.anisotropy = 4;
+const WHITE = new THREE.Color(1, 1, 1);
+let grassGeo;
+function grassKit(tex) {
+  if (!grassGeo) {   // 三片交叉，各用草叢圖集的一格：枯芒草、青芒草、枯芒草
     const p = [], n = [], uv = [], ix = [];
-    for (let i = 0; i < 3; i++) { const a = i * Math.PI / 3, X = Math.cos(a), Z = Math.sin(a), b = i * 4; p.push(-X, 0, -Z, X, 0, Z, X, 1.7, Z, -X, 1.7, -Z); uv.push(0, 0, 1, 0, 1, 1, 0, 1); for (let j = 0; j < 4; j++) n.push(0, 1, 0); ix.push(b, b + 1, b + 2, b, b + 2, b + 3); }
+    for (let i = 0; i < 3; i++) { const a = i * Math.PI / 3, X = Math.cos(a), Z = Math.sin(a), b = i * 4, u = i === 1 ? .25 : 0; p.push(-X, 0, -Z, X, 0, Z, X, 1.9, Z, -X, 1.9, -Z); uv.push(u, 0, u + .25, 0, u + .25, .5, u, .5); for (let j = 0; j < 4; j++) n.push(0, 1, 0); ix.push(b, b + 1, b + 2, b, b + 2, b + 3); }
     grassGeo = new THREE.BufferGeometry(); grassGeo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); grassGeo.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); grassGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); grassGeo.setIndex(ix);
   }
-  const mat = new THREE.MeshStandardMaterial({ map: grassTex, alphaTest: .34, side: THREE.DoubleSide, roughness: 1, metalness: 0 }), d = new THREE.Object3D(), col = new THREE.Color(), noise = (x, z) => Math.sin(x * .061 + z * .023) + Math.sin(z * .053 - x * .031 + 1.7) + Math.sin(x * .19 + z * .17) * .5;
+  const mat = new THREE.MeshStandardMaterial({ map: tex || null, alphaTest: tex ? .3 : 0, side: THREE.DoubleSide, roughness: 1, metalness: 0 }), d = new THREE.Object3D(), col = new THREE.Color(), dye = (hex, k) => { col.setHex(hex); return col.multiplyScalar(1 / Math.max(col.r, col.g, col.b)).lerp(WHITE, .55).multiplyScalar(k); }, noise = (x, z) => Math.sin(x * .061 + z * .023) + Math.sin(z * .053 - x * .031 + 1.7) + Math.sin(x * .19 + z * .17) * .5;
   mat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;'); }; mat.customProgramCacheKey = () => 'field-verge';
-  return { mat, d, col, noise };
+  return { mat, d, col, dye, noise };
 }
 export function verge(world, group, path, { band = [12, 74], per = 340, chunk = 52, tint = [0x857f58, 0xa39367, 0x66694a, 0x978a6a], stones = null, seed = 1, skip = null } = {}) {
-  const { mat, d, col, noise } = grassKit();
+  const { mat, d, col, dye, noise } = grassKit(world.A?.tuftD);
   let s = seed * 7919 + 13; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
   const clear = (x, z, m) => !world.nearBoxes(x, z, m, []).some((b) => x > b.x0 - m && x < b.x1 + m && z > b.z0 - m && z < b.z1 + m);
   for (let i = 0; i < path.length; i += chunk) {
@@ -174,7 +168,7 @@ export function verge(world, group, path, { band = [12, 74], per = 340, chunk = 
     }
     if (!spots.length) continue;
     const m = new THREE.InstancedMesh(grassGeo, mat, spots.length);
-    spots.forEach(([x, y, z], j) => { const q = .75 + rnd() * .9; d.position.set(x, y - .08, z); d.rotation.set(0, rnd() * 6.3, 0); d.scale.set(q * 1.5, q * (.9 + rnd() * .7), q * 1.5); d.updateMatrix(); m.setMatrixAt(j, d.matrix); col.setHex(tint[Math.floor(rnd() * tint.length)]).multiplyScalar(.75 + rnd() * .4); m.setColorAt(j, col); });
+    spots.forEach(([x, y, z], j) => { const q = .75 + rnd() * .9; d.position.set(x, y - .08, z); d.rotation.set(0, rnd() * 6.3, 0); d.scale.set(q * 1.5, q * (.9 + rnd() * .7), q * 1.5); d.updateMatrix(); m.setMatrixAt(j, d.matrix); m.setColorAt(j, dye(tint[Math.floor(rnd() * tint.length)], .8 + rnd() * .45)); });
     m.receiveShadow = true; m.userData.noAO = true; m.computeBoundingSphere(); m.userData.fieldGeometry = false; m.userData.fieldMaterial = i === 0; group.add(m);
   }
   if (stones) {
@@ -190,11 +184,11 @@ export function verge(world, group, path, { band = [12, 74], per = 340, chunk = 
 // 指定位置的草叢（稻田、田埂）：spots＝[x, z, 高度倍率]，每 160 公尺一塊
 export function tufts(world, group, spots, tint) {
   if (!spots.length || typeof document === 'undefined') return;
-  const { mat, d, col } = grassKit(), cells = new Map(); let first = true;
+  const { mat, d, dye } = grassKit(world.A?.tuftD), cells = new Map(); let first = true;
   for (const p of spots) { const k = Math.floor(p[0] / 160); (cells.get(k) ?? cells.set(k, []).get(k)).push(p); }
   for (const list of cells.values()) {
     const m = new THREE.InstancedMesh(grassGeo, mat, list.length);
-    list.forEach(([x, z, q], j) => { const h = Math.abs(Math.sin(x * 12.99 + z * 78.23) * 43758.5) % 1; d.position.set(x, world.height(x, z) - .1, z); d.rotation.set(0, h * 6.3, 0); d.scale.set(1.25 + h * .5, q * (.8 + h * .4), 1.25 + h * .5); d.updateMatrix(); m.setMatrixAt(j, d.matrix); m.setColorAt(j, col.setHex(tint[Math.floor(h * 97) % tint.length]).multiplyScalar(.85 + h * .35)); });
+    list.forEach(([x, z, q], j) => { const h = Math.abs(Math.sin(x * 12.99 + z * 78.23) * 43758.5) % 1; d.position.set(x, world.height(x, z) - .1, z); d.rotation.set(0, h * 6.3, 0); d.scale.set(1.25 + h * .5, q * (.8 + h * .4), 1.25 + h * .5); d.updateMatrix(); m.setMatrixAt(j, d.matrix); m.setColorAt(j, dye(tint[Math.floor(h * 97) % tint.length], .9 + h * .4)); });
     m.receiveShadow = true; m.userData.noAO = true; m.userData.fieldMaterial = first; first = false; m.computeBoundingSphere(); group.add(m);
   }
 }

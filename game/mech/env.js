@@ -29,7 +29,9 @@ import { buildHillside } from './hillside-art.mjs';
 import { buildLandingSite } from './landing-art.mjs?v=9';
 import { SHORE_GLSL } from './landing-layout.mjs?v=6';
 import { AVENUE, avenuePlan, avenueHeight, buildDepotBlock, dressAvenue } from './avenue.mjs';
-import { SkyRoom, fogSun, shareFogSun } from './skies.mjs?v=1';
+import { wallTint, roomLight, GLASS_TINT, GLASS_TILT, GLASS_SHINE } from './facade-look.mjs?v=1';
+import { Turf } from './turf.mjs?v=1';
+import { SkyRoom, fogSun, shareFogSun } from './skies.mjs?v=2';
 import { SKYLINE, skylinePlan, skylineHeight, dressSkyline } from './skyline.mjs';
 import { BAYSIDE, AIRSIDE_GROUND, baysidePlan, baysideHeight, dressBayside } from './bayside.mjs';
 import { NAVAL, navalPlan, dressNaval } from './naval-base.mjs';
@@ -70,7 +72,7 @@ const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a
 const loadSky = (name) => new THREE.TextureLoader().loadAsync(ASSET + `sky-${name}.webp`).then((t) => { t.wrapS = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; });
 export async function loadAssets(renderer, onProgress = () => {}, compact = true, kobe = true) {
   const tl = new THREE.TextureLoader();
-  let done = 0; const total = 13 + FACADES.length * 3 + 4;
+  let done = 0; const total = 14 + FACADES.length * 3 + 4;
   const step = (x) => { done++; onProgress(done / total); return x; };
   const T = (name, srgb = false, rep = 1) => (compact ? tl.loadAsync(COMPACT + name.replace(/\.jpg$/, '.webp')).catch(() => tl.loadAsync(ASSET + name)) : tl.loadAsync(ASSET + name)).then((t) => {
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;
@@ -80,9 +82,11 @@ export async function loadAssets(renderer, onProgress = () => {}, compact = true
   });
   const hdrP = new RGBELoader().setDataType(THREE.FloatType).loadAsync(ASSET + 'env.hdr').then(step);
   const skyP = loadSky('dusk').then(step);
-  const [hdr, sky, grassD, grassN, grassA, asphD, asphN, asphA, rubD, rubN, rockD, rockN, rockA, relief] = await Promise.all([
+  // 草地、林床與草叢：dev/ground-src 烘的 5 公尺見方貼圖
+  const G = (name, srgb = true) => tl.loadAsync(ASSET + `ground-${name}.webp`).then((t) => { if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 3); t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); return step(t); });
+  const [hdr, sky, grassD, grassN, floorD, tuftD, asphD, asphN, asphA, rubD, rubN, rockD, rockN, rockA, relief] = await Promise.all([
     hdrP, skyP,
-    T('grass_diff.jpg', true), T('grass_nor.jpg'), T('grass_arm.jpg'),
+    G('meadow-c'), G('meadow-n', false), G('floor-c'), G('tufts').then((t) => { t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.repeat.set(1, 1); return t; }),
     T('asphalt_diff.jpg', true), T('asphalt_nor.jpg'), T('asphalt_arm.jpg'),
     T('rubble_diff.jpg', true), T('rubble_nor.jpg'),
     T('rock_diff.jpg', true), T('rock_nor.jpg'), T('rock_arm.jpg'),
@@ -96,7 +100,7 @@ export async function loadAssets(renderer, onProgress = () => {}, compact = true
   const fac = kobe ? FACADES.map((f,i) => (baked[i] || japaneseFacade(i)).map(step)) : [];
   for (const f of fac.slice(2, 5)) if (f[0]) f[0].userData.keepImage = true;   // 住宅街進場時還要從這三張取色（hillside-architecture.mjs）
   const [wearM, wearN, frameM, frameN] = await Promise.all([T('wear_mask.jpg'), T('wear_nor.jpg'), T('frame_mask.jpg'), T('frame_nor.jpg')]);
-  return { hdr, sky, grassD, grassN, grassA, asphD, asphN, asphA, rubD, rubN, rockD, rockN, rockA, fac, wearM, wearN, frameM, frameN, relief, ridge };
+  return { hdr, sky, grassD, grassN, floorD, tuftD, asphD, asphN, asphA, rubD, rubN, rockD, rockN, rockA, fac, wearM, wearN, frameM, frameN, relief, ridge };
 }
 
 // 立面：tile＝一張貼圖代表幾公尺；rows/cols＝窗格數（算亮燈用）
@@ -435,7 +439,7 @@ export function terrainTiles(mesh, seg, cut = 3) {
 // 地面材質：草地／岩壁／柏油路／人行道／空地，道路標線全部在 shader 裡算
 function terrainMaterial(A) {
   const mat = new THREE.MeshStandardMaterial({
-    map: A.grassD, normalMap: A.grassN, roughnessMap: A.grassA,
+    map: A.grassD, normalMap: A.grassN, roughnessMap: A.floorD,   // 粗糙度這一格借來放林床顏色，貼圖數量不變
     normalScale: new THREE.Vector2(1.1, 1.1), roughness: 1, metalness: 0,
   });
   mat.userData.battlefield = { value: 0 };
@@ -529,13 +533,16 @@ function terrainMaterial(A) {
         vec2 cityP=vTW.xz;
         vec4 G = battlefield < 0.5 ? ground(cityP) : vec4(0.0);
         G *= max(annexTown, 1.0 - smoothstep(1400.0, 2100.0, length(vTW.xz)));
-        vec3 grass = texture2D(map, vMapUv).rgb;
-        vec3 grass2 = texture2D(map, vMapUv * 0.21 + 0.37).rgb;
-        grass = mix(grass, grass2, 0.4);
+        // 兩個角度、兩種大小交錯，看不出重複；floorC＝泥土、落葉、碎石
+        vec2 gp=vTW.xz, gq=mat2(.80,.60,-.60,.80)*gp;
+        float turfMix=smoothstep(.36,.64,tn(gp/3.7)*.5+tn(gp/11.3)*.5);
+        vec3 grass = mix(texture2D(map, gp/5.0).rgb, texture2D(map, gq/7.3+.37).rgb, turfMix) * 1.32;
+        vec3 floorC = mix(texture2D(roughnessMap, gq/5.0).rgb, texture2D(roughnessMap, gp/8.1+.21).rgb, smoothstep(.40,.60,tn(gp/5.3+9.0))) * 1.22;
+        grass = mix(vec3(dot(grass,vec3(.3,.6,.1))),grass,.80);
         float macro = tfbm(vTW.xz / 260.0);
         float dry = tfbm(vTW.xz / 90.0 + 7.0);
         grass *= mix(0.72, 1.18, macro);
-        grass = mix(grass, grass * vec3(1.18, 1.05, 0.72), smoothstep(0.45, 0.75, dry) * 0.6);
+        grass = mix(grass, grass * vec3(1.42, 1.16, 0.92), smoothstep(0.42, 0.72, dry) * 0.7);
         vec3 terrainN = normalize(vTN);
         float slope = 1.0 - terrainN.y;
         float mountain = smoothstep(battlefield > 0.5 ? 650.0 : 1350.0, battlefield > 0.5 ? 1250.0 : 1950.0, length(vTW.xz));
@@ -597,16 +604,16 @@ function terrainMaterial(A) {
         rock *= 1.0 - smoothstep(.48,.70,dry) * smoothstep(.12,.42,slope) * .15;
         float rk = smoothstep(mix(.20,.38,kobe), mix(.48,.68,kobe), slope + (macro - 0.5) * 0.14 + treeline * 0.14);
         if (battlefield > 3.5 && battlefield < 4.5) grass = mix(grass, texture2D(rubD, vTW.xz / 14.0).rgb * vec3(0.85,0.63,0.40), 0.85);
-        if (battlefield > 1.5 && battlefield < 2.5) grass *= mix(vec3(0.65,0.83,0.64),mix(vec3(.90,.84,.66),vec3(1.18,.94,.60),smoothstep(.36,.62,dry)),hillside);
+        if (battlefield > 1.5 && battlefield < 2.5) grass *= mix(vec3(.84,.92,.84),mix(vec3(.94,.98,.90),vec3(1.22,1.06,.86),smoothstep(.36,.62,dry)),hillside);
         if (battlefield > 0.5 && battlefield < 5.5) {
-          vec3 soil=texture2D(rubD,vTW.xz/9.0).rgb;
-          float bare=smoothstep(0.42,0.68,dry+tn(vTW.xz/18.0)*0.12);
-          if (battlefield > 1.5 && battlefield < 2.5) grass=mix(grass,soil*vec3(0.46,0.41,0.29),bare*0.65*(1.0-hillside*mountain));
+          vec3 soil=battlefield>3.5?texture2D(rubD,vTW.xz/9.0).rgb:floorC;
+          float bare=smoothstep(0.42,0.68,dry+tn(vTW.xz/18.0)*0.12+(tn(gp/2.1)-.5)*.16);
+          if (battlefield > 1.5 && battlefield < 2.5) grass=mix(grass,soil*vec3(.92,.90,.84),bare*0.85*(1.0-hillside*mountain));
           else if (battlefield > 3.5 && battlefield < 4.5) {
             grass=mix(soil*vec3(0.70,0.49,0.29),rock*vec3(1.35,0.97,0.63),bare);
             rock*=vec3(1.38,1.05,0.73);
             rk=max(rk,smoothstep(0.04,0.24,slope)*0.7);
-          } else grass=mix(grass,soil*vec3(0.67,0.60,0.44),bare*0.48);
+          } else grass=mix(grass,soil,bare*0.8);
         }
         if(fortress) {
           // 冬季山口：沒有青草，坡面是碎石與枯褐的地衣，稍陡就露出岩壁（三面投影，不拉絲）
@@ -619,12 +626,12 @@ function terrainMaterial(A) {
           vec2 maskUV=(vTW.xz-maskRect.xy)/maskRect.zw;
           fieldGround=texture2D(fieldMask,maskUV).rgb*step(0.0,min(maskUV.x,maskUV.y))*step(max(maskUV.x,maskUV.y),1.0);
           float path=fieldGround.r*(.75+.25*tn(vTW.xz/3.0));
-          vec3 dirt=texture2D(rubD,vTW.xz/7.0).rgb*vec3(.43,.40,.32);
+          vec3 dirt=mix(floorC*vec3(.94,.92,.90),texture2D(rubD,vTW.xz/3.1).rgb*vec3(.36,.33,.28),.30+.30*tn(gp/1.9));
           base=mix(base,dirt,max(path,fieldGround.g*.8));
           float mountainDetail=(.72+.28*tn(vTW.xz/110.0))*mix(.75,1.1,tn(vec2(vTW.y*.025,vTW.x*.007+vTW.z*.008)));
           base*=mix(1.0,mountainDetail,mountain);
           float heath = smoothstep(.33,.67,dry + .38*(macro-.5));
-          vec3 meadow = mix(vec3(.58,.77,.64), vec3(1.21,1.03,.82), heath);
+          vec3 meadow = mix(vec3(.80,.93,.84), vec3(1.20,1.06,.88), heath);
           base *= mix(meadow,vec3(1.),max(mountain,max(path,fieldGround.g)));
         }
         // 山口的積雪：平緩處積得厚，岩壁露出來；行車的路面被輾開。風吹的紋路與露土讓雪面不是一片白
@@ -640,7 +647,7 @@ function terrainMaterial(A) {
         float paved=battlefield > 2.5 && battlefield < 3.5?max(fieldGround.r,fieldGround.g):0.0;
         if(surfaceReady>.5 && max(max(G.x,G.y),paved)>.001) asph=mix(asph,scanned(vTW.xz/1.8,vec2(.5,0.0))*.72,.8);
         asph=mix(asph,vec3(dot(asph,vec3(.2126,.7152,.0722)))*vec3(.94,.98,1.02),.7*kobe);
-        asph=mix(asph,vec3(.075,.079,.082),kobe*.66);
+        asph=mix(asph,vec3(.083,.080,.075),kobe*.66);
         asph *= mix(mix(.85,.93,kobe),mix(1.12,1.05,kobe),tfbm(vTW.xz/23.0));
         vec3 rub = texture2D(rubD, vTW.xz / 6.0).rgb;
         vec3 walkC = asph * 1.55 + 0.03;
@@ -710,7 +717,7 @@ function terrainMaterial(A) {
         }`)
       .replace('#include <roughnessmap_fragment>', `
         float roughnessFactor = roughness;
-        float rG = texture2D(roughnessMap, vRoughnessMapUv).g;
+        float rG = .93;
         float rA = texture2D(asphA, vTW.xz / 7.0).g;
         roughnessFactor = mix(0.72 + rA * 0.28, mix(rG, 0.82 + strata * 0.12, rk), isGrass);
         roughnessFactor = mix(roughnessFactor, 0.46 + roadWear * 0.18, G.x * min(wheel, 1.0) * 0.7);
@@ -723,7 +730,7 @@ function terrainMaterial(A) {
         if(airRough>=0.0) roughnessFactor=airRough;
       `)
       .replace('vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;', `
-        vec3 nG = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;
+        vec3 nG = mix(texture2D( normalMap, gp/5.0 ).xyz, texture2D( normalMap, gq/7.3+.37 ).xyz, turfMix) * 2.0 - 1.0;
         vec3 nA = texture2D( asphN, vTW.xz / 7.0 ).xyz * 2.0 - 1.0;
         vec3 nR = texture2D( rockN, vTW.xz / 38.0 ).xyz * 2.0 - 1.0;
         vec3 mapN = mix( mix(nG, nR, rk), nA * vec3(mix(.8,.12,kobe),mix(.8,.12,kobe),1.0), 1.0 - isGrass );
@@ -1033,13 +1040,13 @@ function buildingMaterial(A, fi) {
     emissive: new THREE.Color(1.0, 0.62, 0.3), emissiveIntensity: 1,
   });
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { surfaceAtlas: A.surfaceAtlas, surfaceReady: A.surfaceReady });
+    Object.assign(sh.uniforms, { surfaceAtlas: A.surfaceAtlas, surfaceReady: A.surfaceReady, roomLight });
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float burn; varying float vBurn; varying vec3 vBW;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvBurn = burn; vBW = (modelMatrix * vec4(transformed,1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying float vBurn; varying vec3 vBW; uniform sampler2D surfaceAtlas; uniform float surfaceReady;
+        varying float vBurn; varying vec3 vBW; uniform sampler2D surfaceAtlas; uniform float surfaceReady, roomLight;
         float bh(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
         float bn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
           return mix(mix(bh(i),bh(i+vec2(1,0)),f.x), mix(bh(i+vec2(0,1)),bh(i+vec2(1,1)),f.x), f.y); }
@@ -1059,8 +1066,9 @@ function buildingMaterial(A, fi) {
         vec2 paneUV = fract(vMapUv * vec2(${F.cols.toFixed(1)}, ${F.rows.toFixed(1)}));
         float blind = ${A.fac[fi][0].userData.baked ? '0.0' : '1.0'} * step(0.58, bh(paneCell + 4.3)) * (1.0 - smoothstep(0.28, 0.75, paneUV.y));
         float room = 0.75 + 0.25 * bh(paneCell + 1.7);
+        ${GLASS_TINT}
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * room + vec3(0.035, 0.032, 0.024) * blind, winMask * (1.0 - bfac));
-        roughnessFactor = mix(roughnessFactor, 0.2 + 0.18 * bh(paneCell), winMask * (1.0 - bfac));
+        roughnessFactor = mix(roughnessFactor, 0.07 + 0.13 * bh(paneCell), winMask * (1.0 - bfac));
         roughnessFactor = mix(roughnessFactor, 0.95, bfac);
         {
           // 近看的牆面：立面貼圖一公尺只有幾十個像素，走近時疊上公尺尺度的水泥掃描、水痕與修補色差；遠了自動淡掉
@@ -1076,15 +1084,17 @@ function buildingMaterial(A, fi) {
         }`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
         metalnessFactor = winMask * (1.0 - bfac) * 0.06;`)
+      .replace('#include <normal_fragment_maps>', GLASS_TILT)
+      .replace('#include <lights_physical_fragment>', GLASS_SHINE)
       .replace('#include <emissivemap_fragment>', `
         vec2 cell = floor(vMapUv * vec2(${F.cols.toFixed(1)}, ${F.rows.toFixed(1)}));
         float hsh = bh(cell * 1.37);
         float lit = step(hsh, ${F.lit.toFixed(3)}) * (1.0 - vBurn);
         float fire = step(0.93, hsh) * vBurn * (0.7 + 0.3 * bn(vec2(cell.x * 3.0, cell.y * 3.0)));
         vec3 wc = mix(vec3(1.0, 0.62, 0.3), vec3(0.95, 0.85, 0.7), step(0.7, bh(cell + 3.1)));
-        totalEmissiveRadiance = (wc * lit * 0.25 + vec3(3.0, 0.9, 0.2) * fire) * winMask * (0.4 + 0.6 * bh(cell + 9.7));`);
+        totalEmissiveRadiance = (wc * lit * 0.25 * roomLight * (.35 + .9 * paneUV.y) + vec3(3.0, 0.9, 0.2) * fire) * winMask * (0.4 + 0.6 * bh(cell + 9.7));`);
   };
-  m.customProgramCacheKey = () => 'facade-' + fi + '-v6' + (A.fac[fi][0].userData.baked ? 'b' : '');
+  m.customProgramCacheKey = () => 'facade-' + fi + '-v7' + (A.fac[fi][0].userData.baked ? 'b' : '');
   patchGroundAO(m);
   return m;
 }
@@ -1344,6 +1354,7 @@ export class World {
     this.skyDome=makeSkyDome(A.sky, this.lightDir, fog, sunFog, this.skyGain, this.sunDir);
     scene.add(this.skyDome);this.cityLightDir=this.lightDir.clone();
     this.skies = new SkyRoom(this, { base: { name: 'dusk', tex: A.sky, fog: fog.clone(), sunFog: sunFog.clone() }, load: loadSky, horizon: (tex) => horizonColors(tex, this.sunDir, this.skyGain) });
+    this.turf = A.tuftD ? new Turf(this, A.tuftD) : null;
     this.refreshEnvironment();
     scene.environmentIntensity = 0.7;
 
@@ -1545,6 +1556,7 @@ export class World {
     this.sun.color.setRGB(1,profile==='landing'?.94:F.mode?.91:.95,profile==='landing'?.87:F.mode?.79:.86);
     this.hemi.intensity=profile==='kl'?.86:profile==='hillside'?.74:profile==='landing'?.61:F.mode?.32:.46;
     this.skies.enter(weather);
+    this.turf?.enter(F.mode?null:profile,null,null,{x:S?S.half:CITY.half,y:S?S.side:CITY.half});
     this.districtLight?.illuminate(this);
     const sc=this.sun.shadow.camera,extent=F.mode?190:180;
     sc.near=600;sc.far=1800;
@@ -1763,6 +1775,7 @@ export class World {
     if(!this.fieldGroundTexture) {this.fieldGroundTexture=new THREE.CanvasTexture(mask);this.fieldGroundTexture.generateMipmaps=false;this.fieldGroundTexture.minFilter=THREE.LinearFilter;}
     else {this.fieldGroundTexture.image=mask;this.fieldGroundTexture.needsUpdate=true;}
     this.terrainMesh.material.userData.fieldMask.value=this.fieldGroundTexture;
+    this.turf?.enter(profile,mask.getContext('2d').getImageData(0,0,mask.width,mask.height),E,null,this.fieldPath);
     if (this.fieldRoute?.sortie) this.mountainSite=buildMountainSortie(this,group,layout,{bucket:()=>new GeoBucket(),box:addBox,put,lampGeometry,carGeometry});
   }
 
@@ -2059,7 +2072,8 @@ export class World {
         const style = heritage ? 2 : street || rawStyle === 2 ? 3 + Math.abs(Math.floor(x0*.13+z0*.17))%2 : rawStyle;
         const F = FACADES[style];
         const tint = 0.8 + r() * 0.3;
-        const col = [tint, tint * (0.97 + r() * 0.05), tint * (0.93 + r() * 0.07), ruin ? 0.75 + r() * 0.25 : (r() < 0.15 ? 0.35 : 0)];
+        const shade = [r(), r()];   // 保留抽籤次數，街廓配置才不會變
+        const col = [...wallTint(x0, z0, style, (tint + shade[0] * .02 + shade[1] * .02) / .97), ruin ? 0.75 + r() * 0.25 : (r() < 0.15 ? 0.35 : 0)];
         const uo = Math.floor(r() * F.cols) / F.cols, vo = Math.floor(r() * 8) / 8;
         if (plan?.clear(x0, x1, z0, z1)) continue;
         const reserve = plan ? null : this.sceneryReserve;
@@ -2191,7 +2205,7 @@ export class World {
     for(const bl of blocks)for(const lot of bl.lots) {
       const {x0,x1,z0,z1,ground,tint,pitched}=lot,far=Math.hypot((x0+x1)/2,(z0+z1)/2);
       const tall=bl.hillside?0:landmarkHeight(lot,far),H=tall?ground+tall:lot.H,style=tall?(tall>105?0:1):lot.style;
-      addWalls(buckets[style],x0,x1,z0,z1,ground-2,H,[tint,tint*.98,tint*.93,0],0,-ground/FACADES[style].h,null,FACADES[style]);
+      addWalls(buckets[style],x0,x1,z0,z1,ground-2,H,[...wallTint(x0,z0,style,tint),0],0,-ground/FACADES[style].h,null,FACADES[style]);
       const col=pitched?[.24,.27,.28,0,3]:[.48,.5,.49,0,1],w=x1-x0,d=z1-z0;
       if(pitched) {
         const mid=(x0+x1)/2,top=H+Math.min(3.2,w*.16);
@@ -3032,6 +3046,7 @@ export class World {
     treeWind.value = (treeWind.value + dt) % 6283;
     this.districtLight?.update(this);
     if(this.baySite)this.baySite.time.value+=dt;
+    this.turf?.update(this.viewP);
     const d = this.dummy;
     for (let k = this.falling.length - 1; k >= 0; k--) {
       const o = this.falling[k];
