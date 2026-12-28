@@ -7,13 +7,13 @@ const OP = '白鷺（指揮所）', ME = '零號', EN = '獵犬軍團通訊', DO
 // 對白第三格寫 NOW＝戰鬥喊話：馬上插播，不排在前面的劇情對白後面（見 hud.say）
 const NOW = true;
 
-// 開場：一個鏡頭一個大詞、一行短句（劇照由遊戲場景自行拍攝）
-const shot = (art, big, small) => ({ art: new URL(`./prologue/${art}.webp`, import.meta.url).href, big, small });
+// 開場：四個鏡頭，主角自己講的話。直排，一個字串一行（劇照由遊戲場景自行拍攝）
+const shot = (art, say) => ({ art: new URL(`./prologue/${art}.webp`, import.meta.url).href, say });
 export const INTRO = [
-  shot('1-city', '第三夜', '神戶防線崩潰'),
-  shot('2-hound', '獵犬軍團', '踏平了半座城'),
-  shot('3-search', '挨家挨戶', '步兵正在搜捕倖存者'),
-  shot('4-azure', '最後一台', '天亮以前，比獵犬先找到「蒼焰」'),
+  shot('1-city', ['第三天', '防線沒了']),
+  shot('2-hound', ['這種東西', '滿街都是']),
+  shot('3-search', ['他們一間', '一間敲門']),
+  shot('4-azure', ['剩這一台', '我會修', '沒開過']),
 ];
 
 export const CHAPTERS = [

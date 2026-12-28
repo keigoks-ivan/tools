@@ -5,8 +5,8 @@ import * as THREE from 'three';
 import { frameTitle, createHangarTitleLighting } from '../title-visual.mjs?v=3';
 import { carMaterials } from './props.js';
 import { Reinforcements } from '../reinforcements.mjs';
-import { preloadShots, prologue, warmTitles } from '../chapter-card.mjs?v=3';
-import { titleScreen, titleType } from '../title-screen.mjs?v=2';
+import { han, preloadShots, prologue, warmTitles } from '../chapter-card.mjs?v=4';
+import { titleScreen, titleType } from '../title-screen.mjs?v=3';
 import { Reserve, Calm } from './muster.mjs?v=1';
 import { Patrols, arrivalPoint, updateInfantry, actorLimit } from './patrol.js';
 import { Contacts, Scout } from './recon.js';
@@ -467,7 +467,7 @@ function spawn(def) {
   const e = def.type === 'drone' ? new Drone(G, def) : new Trooper(G, def);
   G.enemies.push(e); return e;
 }
-warmTitles([...S.CHAPTERS.map(c => c.name), ...S.INTRO?.map(s => s.big) || []]);
+warmTitles([...S.CHAPTERS.map(c => c.name), ...S.INTRO?.flatMap(s => s.say) || []]);
 const patrols = new Patrols(G, [...encounters, ...(S.OUTPOSTS || [])], spawn);
 G.contacts = new Contacts(); G.scout = new Scout(G); G.scout.rig(vScene); G.onScoutLost = bodyCamera; G.onScoutShot = scoutShoot; G.shake = shake;
 G.onScoutBlast = (kill, hit) => {
@@ -1316,7 +1316,7 @@ function updateMechWalk(dt) {
 let state = 'title';
 function renderChapters() {
   const nx = q.has('all') ? S.CHAPTERS.length : progress();
-  $('chapters').innerHTML = demo ? '<button class="chp next" data-c="2"><span>直接駕駛蒼焰</span></button><button class="chp" data-c="1"><span>從步兵序章開始</span></button>' : S.CHAPTERS.map((C) => `<button class="chp${C.n > nx ? ' lock' : ''}${C.n === nx ? ' next' : ''}" data-c="${C.n}"${C.n > nx ? ' disabled' : ''}><b>CHAPTER ${C.n}</b><span>${C.name}</span></button>`).join('');
+  $('chapters').innerHTML = demo ? '<button class="chp next" data-c="2"><span>直接駕駛蒼焰</span></button><button class="chp" data-c="1"><span>從步兵序章開始</span></button>' : S.CHAPTERS.map((C) => `<button class="chp${C.n > nx ? ' lock' : ''}${C.n === nx ? ' next' : ''}" data-c="${C.n}"${C.n > nx ? ' disabled' : ''}><b>${han(C.n)}</b><span>${C.name}</span></button>`).join('');
   if (replayRoute) {
     const button=$('chapters').querySelector('button');
     button.querySelector('span').textContent=replayRoute==='pier'?'出擊・碼頭救援':'出擊・空中攔截';
@@ -1324,7 +1324,7 @@ function renderChapters() {
   if ($('campaignResume')) {
     const saved = readSave('checkpoint');
     $('campaignResume').hidden = !saved || !S.CHAPTERS[saved.chapter - 1];
-    $('campaignResume').textContent = saved?.breakout === true ? '從突圍檢查點繼續' : '繼續上次檢查點';
+    $('campaignResume').textContent = saved?.breakout === true ? '從突圍檢查點繼續' : '繼續';
     $('campaignResume').onclick = () => { const cp = readSave('checkpoint'); if (cp && S.CHAPTERS[cp.chapter - 1]) { resumeSave = true; launch(cp.chapter); } };
   }
   if ($('replayBreakout')) {
@@ -1338,8 +1338,8 @@ if (campaign && $('storyHandoff')) {
     ? '接續本篇・中繼台完好。選第一章，直接接應醫療車隊。繼續檢查點則沿用原本的進度。'
     : '接續本篇・中繼台受損。選第一章，先在港區接通備用電台。繼續檢查點則沿用原本的進度。';
 }
-renderChapters(); titleType(S.CHAPTERS.map((c) => c.name), '繼續上次檢查點機甲序章修船棚突圍陣亡載入中斷');
-loading.ready(demo ? '修船棚已就緒' : '選擇章節');
+renderChapters(); titleType(S.CHAPTERS.map((c) => c.name), '繼續機甲序章修船棚突圍陣亡載入中斷');
+loading.ready();
 if (!demo) preloadShots(S.INTRO);
 $('chapters').style.display = 'flex';
 $('chapters').addEventListener('click', (ev) => {

@@ -1,0 +1,13 @@
+/* 外傳選機頁：和標題畫面同一套，直排毛筆片名，三台機甲直接點。 */
+:root{--type-title:"Yuji Boku","Hiragino Mincho ProN","Yu Mincho","BIZ UDPMincho","PMingLiU",serif}
+*{box-sizing:border-box}html{background:#07090b;color:#fbf9f4;font:17px/1.6 var(--type-body)}
+body{margin:0;min-height:100svh;background:linear-gradient(90deg,#050708d0,#05070890 45%,#05070838),var(--art) center/cover fixed}
+a{color:inherit;text-decoration:none}
+main{display:flex;gap:clamp(20px,5vw,96px);min-height:100svh;padding:9vh clamp(22px,5vw,96px) 32px}
+h1{flex:none;writing-mode:vertical-rl;margin:0;font:400 min(calc(74vh / var(--n)),19vw,190px)/1.05 var(--type-title);white-space:nowrap;-webkit-text-stroke:.012em currentColor;text-shadow:0 0 .16em #000a}
+.side{display:flex;flex-direction:column;align-items:flex-start;gap:clamp(14px,3vh,34px);min-width:0;text-shadow:0 0 8px #000a}
+.choices{display:flex;flex-direction:column;align-items:flex-start}
+.choices a{font:400 clamp(38px,8.4vh,78px)/1.32 var(--type-title);padding-right:.3em}
+.choices a:is(:hover,:focus-visible){color:#0c0b0a;background:#fbf9f4;box-shadow:-.2em 0 #fbf9f4;text-shadow:none;outline:0}
+ol{list-style:none;display:grid;grid-template-columns:auto auto;gap:0 1.6em;margin:0;padding:0;font:400 clamp(18px,2.8vh,25px)/1.6 var(--type-title);color:#d8d2c8}
+p{margin:0}nav{margin-top:auto;font-size:15px}nav a:hover{text-decoration:underline;text-underline-offset:.3em}

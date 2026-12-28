@@ -4,7 +4,8 @@
 //   下：AP／EN、武器存量；另有飛彈鎖定圈、受擊方向、遭遇戰目標點、橫幅、警報
 import * as THREE from 'three';
 import { BODY as SANS, DISPLAY, MONO, drawCaption, layoutText } from './typography.mjs';
-import { signFamily } from './sign-type.mjs?v=3';
+import { han } from './chapter-card.mjs?v=4';
+import { signFamily } from './sign-type.mjs?v=4';
 import { PARTS } from './mech-parts.mjs?v=1';
 import { DUEL } from './boss-phases.mjs?v=1';
 
@@ -434,9 +435,8 @@ export class HUD {
       const y = H * .36, span = this.framed ? W * .58 : W - 32, m = /^STAGE (\d+)\s*(.+)$/.exec(B.text), name = m ? m[2] : B.text, zh = /[^\x00-\x7f]/.test(name);
       const shade = X.createLinearGradient(W / 2 - 360 * s, 0, W / 2 + 360 * s, 0); shade.addColorStop(0, HALO(0)); shade.addColorStop(.5, HALO(.66 * a)); shade.addColorStop(1, HALO(0));
       X.fillStyle = shade; X.fillRect(W / 2 - 360 * s, y - 38 * s, 720 * s, 92 * s);
-      if (m) this.text('STAGE ' + m[1].padStart(2, '0'), W / 2, y - 40 * s, 17, 'am', a, 'center', 700, DISPLAY);
-      this.text(name, W / 2, y, this.framed ? 38 : 48, 'ink2', a, 'center', zh ? 900 : 700, zh ? signFamily('title', name) : DISPLAY, span);
-      const line = 150 * s * clamp(age / .35, 0, 1); X.fillStyle = rgba(B.color, .95 * a); X.fillRect(W / 2 - line, y + 31 * s, line * 2, 2.5 * s);
+      if (m) this.text(`第${han(+m[1])}關`, W / 2, y - 42 * s, 19, 'ink2', a, 'center', 700, signFamily('brush', `第${han(+m[1])}關`));
+      this.text(name, W / 2, y, this.framed ? 38 : 48, 'ink2', a, 'center', zh ? 900 : 700, zh ? signFamily('brush', name) : DISPLAY, span);
       if (B.sub) this.text(B.sub, W / 2, y + Math.max(48 * s, 44), 16, 'ink2', a, 'center', 600, SANS, span);
     }
     X.globalAlpha = 1;
@@ -737,7 +737,7 @@ export class HUD {
     const top=Math.min(this.C?.enc?.front ? H*.37 : H*.30,H*.46-height);
     X.fillStyle=HALO(.89*a); X.fillRect(center-width/2,top,width,height);
     X.fillStyle=rgba(ink,a); X.fillRect(center-width/2,top,3,height);
-    this.text(B.text,center,top+offset/2+6,22,ink,a,'center',900,signFamily('title',B.text),width-20);
+    this.text(B.text,center,top+offset/2+6,22,ink,a,'center',900,signFamily('brush',B.text),width-20);
     if(B.sub)sub.lines.forEach((line,i)=>this.text(line,center,top+offset+10+size/2+i*(size+4),15,'ink2',a,'center',600,SANS,span));
   }
 

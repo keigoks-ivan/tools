@@ -1,8 +1,8 @@
 // 鋼鐵黃昏 IRON DUSK：主程式
 //   流程：標題（機體展示鏡頭＋選關）→ 開機（擋板升起）→ 戰鬥（一關）→ 暫停／結算 → 下一關
 //   ?show=… 或 ?free 會改載入 preview.js（美術／動作預覽）
-import { briefCard } from './chapter-card.mjs?v=3';
-import { titleScreen, titleType } from './title-screen.mjs?v=2';
+import { briefCard, han } from './chapter-card.mjs?v=4';
+import { titleScreen, titleType } from './title-screen.mjs?v=3';
 import * as THREE from 'three';
 import { FLIGHT, flightRush } from './flight.mjs';
 import { frameTitle, createFieldTitle } from './title-visual.mjs?v=3';
@@ -412,7 +412,7 @@ async function game() {
     $('stages').innerHTML = STAGES.map((D, i) => {
       const n = i + 1, lock = !simulation && n > unlocked, best = store.get('best' + n, 0);
       return `<button class="stg${lock ? ' lock' : ''}${n === nx ? ' next' : ''}" data-s="${n}"${lock ? ' disabled' : ''}>`
-        + `<b>STAGE ${String(n).padStart(2,'0')}</b><span>${D.name}</span>${D.enc ? `<em>${D.fieldLabel || D.route?.advance?.at(-1) || '遭遇戰'}</em>` : ''}${best ? `<i>${RANKS[best]}</i>` : ''}</button>`;
+        + `<b>${han(n)}</b><span>${D.name}</span>${best ? `<i>${RANKS[best]}</i>` : ''}</button>`;
     }).join('');
     const codaButton = $('replayCoda');
     codaButton.hidden = sideStory || store.get('cleared', 0) < STAGES.length;
@@ -465,7 +465,7 @@ async function game() {
     if (e.code !== 'Enter' || state !== 'play' || !combat.enc?.training) return;
     e.preventDefault(); skipTraining();
   });
-  titleType(STAGES.map(s => s.name), '重玩第1章港口未停火'); loading.ready('選擇關卡');
+  titleType(STAGES.map(s => s.name), '重玩第1章港口未停火'); loading.ready();
   renderStages();
   $('stages').style.display = 'grid';
   $('stages').addEventListener('click', (ev) => { const b = ev.target.closest('.stg'); if (b && !b.disabled) { launch(+b.dataset.s); audio.ui('stage'); } });
@@ -525,7 +525,7 @@ async function game() {
       hud.clear();
       audio.setIntensity(.16);
       missionMusic();
-    } else briefCard(el, { no: n, name: D.name, en: D.en, kicker: `STAGE ${String(n).padStart(2,'0')}${D.fieldLabel ? '　' + D.fieldLabel : ''}`, line: D.tip, prompt: '點一下或按任意鍵出擊' });
+    } else briefCard(el, { no: n, name: D.name, en: D.en, kicker: `第${han(n)}關`, line: D.tip, prompt: '點一下或按任意鍵出擊' });
     el.style.display = 'flex';
     el.scrollTop = 0;
     const t0 = performance.now();

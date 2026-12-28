@@ -52,7 +52,7 @@ const line = {
   lBatteryRun: cue('砲火下的岔路', 143, 'drive', 'Gm Eb Bb F Gm Cm Eb D7 Cm Gm Eb D', [67,70,74,72,69,67], [79,77,75,74,70,69]),
   lRadio: cue('讓港外聽見', 112, 'tide', 'Eb Cm Ab Bb Eb Ab Fm Bb7 Cm Ab Eb Bb', [70,67,68,70,75,74], [75,79,77,75,74,70]),
   lAir: cue('封鎖線上的廣播', 132, 'tutti', 'Ab Eb Fm Db Ab Bbm Db Eb7 Fm Db Ab Eb', [75,80,79,77,75,72], [77,80,82,84,80,79]),
-  lBattery: cue('沉默砲陣', 138, 'drive', 'Fm Eb Db C Fm Ab Bbm C7 Db Ab Bbm C', [72,72,68,65,67,70], [77,80,79,77,73,72]),
+  lBattery: cue('拔掉砲陣', 138, 'drive', 'Fm Eb Db C Fm Ab Bbm C7 Db Ab Bbm C', [72,72,68,65,67,70], [77,80,79,77,73,72]),
   lGate: cue('閘門未開', 118, 'tide', 'Cm Eb Ab Bb Cm Gm Fm G7 Ab Cm Fm G', [67,72,70,68,67,65], [75,74,72,70,68,71]),
   lCaptain: cue('港外第一道光', 144, 'tutti', 'Eb Ab Cm Bb Eb Fm Ab Bb7 Cm Db Ab Bb', [75,79,82,84,82,79], [79,80,82,87,86,82]),
   lHill: cue('山坡望見的船燈', 84, 'hymn', 'Ab Fm Db Eb Ab Cm Bbm Eb Db Ab Fm Eb', [68,70,72,75,73,72], [80,77,75,73,72,70]),

@@ -1,6 +1,6 @@
 // 介面（2D canvas）：準心、命中標記、彈量、生命／護盾、受擊方向、目標標記、無線電字幕、狙擊鏡、互動提示
 import * as THREE from 'three';
-import { chapterCard, hideCard, titleShowing } from '../chapter-card.mjs?v=3';
+import { chapterCard, hideCard, titleShowing } from '../chapter-card.mjs?v=4';
 import { BODY, DISPLAY, drawCaption, layoutText } from '../typography.mjs';
 
 const clamp = THREE.MathUtils.clamp;

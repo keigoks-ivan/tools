@@ -12,13 +12,13 @@ export const SAVE_KEY = 'lastline';
 export const LAYOUT = 'harbor-v1';
 export const FOOT_EXTENT = 600;
 export const FIRST_MECH = 4;
-// 開場：一個鏡頭一個大詞、一行短句（劇照由遊戲場景自行拍攝）
-const shot = (art, big, small) => ({ art: new URL(`./prologue/${art}.webp`, import.meta.url).href, big, small });
+// 開場：四個鏡頭，主角自己講的話。直排，一個字串一行（劇照由遊戲場景自行拍攝）
+const shot = (art, say) => ({ art: new URL(`./prologue/${art}.webp`, import.meta.url).href, say });
 export const INTRO = [
-  shot('1-port', '停火當日', '獵犬還封著海關和貨運站'),
-  shot('2-convoy', '六十四人', '還在等放行，紀錄卻寫著零人'),
-  shot('3-azure', '徒步入港', '蒼焰留在修船棚，零號單獨進去'),
-  shot('4-dawn', '明天破曉', '放行只到這一刻。這道命令是誰下的？'),
+  shot('1-port', ['停火了', '港口還是不通']),
+  shot('2-convoy', ['六十四個人', '等在車上']),
+  shot('3-azure', ['機體不准動', '我自己走進去']),
+  shot('4-dawn', ['天亮以前', '帶他們出來']),
 ];
 export const CHAPTERS = [
   { n: 1, name: '海關裡的名字', en: 'CUSTOMS MANIFEST', start: 'start', yaw: 0, music: 1, end: { after: 'C3', at: p => Math.hypot(p.x + 105, p.z + 100) < 4 } },
@@ -209,7 +209,7 @@ insertAfter('G4',encounter('G4B',3,'送楠到升降台下的控制室',[26,66],[
   operation:escortOp([[26,66],[16,66],[16,71]],'crew'),lines:[['楠','我不進駕駛艙。有人得在地面替車隊開門。跟我到升降台，我把吊橋放下來。']],done:[[OP,'地面隊會替你接通中繼。蒼焰不再是一個人在打。']]}));
 
 CHAPTERS[4].name='封鎖線上的廣播';CHAPTERS[4].en='THE FORBIDDEN SIGNAL';
-CHAPTERS.push({n:6,name:'沉默砲陣',en:'SILENCE THE BATTERY',mech:true},{n:7,name:'破曉閘門',en:'GATE AT DAWN',mech:true});
+CHAPTERS.push({n:6,name:'拔掉砲陣',en:'SILENCE THE BATTERY',mech:true},{n:7,name:'破曉閘門',en:'GATE AT DAWN',mech:true});
 
 MECH_CONFIGS[4].next=5;
 // 行進攔截依車隊路程觸發，獨立於駐站增援。
@@ -221,7 +221,7 @@ MECH_CONFIGS[4].waves[2].operation={kind:'defend',radius:45,points:[node(360,120
 MECH_CONFIGS[5]={...common,chapter:5,route:[[600,120],[600,-120],[600,-360]],restart:{x:580,z:120,yaw:Math.PI},name:CHAPTERS[4].name,en:CHAPTERS[4].en,label:'CHAPTER 5　封鎖線上的廣播',next:6,
   goal:['把清除命令傳到城外','接通港區中繼，保護廣播鏈路'],
   start:{x:580,z:120,yaw:Math.PI,lines:[[HQ,'零號，解除武裝。我們會重新審查這份醫療名單。'],[ME,'你們把名字從系統刪掉，不代表人不存在。'],[OP,'到兩座現場控制站，把原始簽章和名單一起送到城外。']]},
-  end:[[OP,'原始命令已經傳出，但出口的電源還在砲陣手裡。'],['楠','我找到了旁路。到變電場切斷砲陣，外面的救援隊才能開門。']],fin:['證據到了，人還沒有','下一章　沉默砲陣']};
+  end:[[OP,'原始命令已經傳出，但出口的電源還在砲陣手裡。'],['楠','我找到了旁路。到變電場切斷砲陣，外面的救援隊才能開門。']],fin:['證據到了，人還沒有','下一章　拔掉砲陣']};
 MECH_CONFIGS[5].waves=[
   wave('沿岸偵察',[600,120],[['grunt',510,180],['heavy',650,200],['heli',580,280,65]],[[OP,'岸邊有三座訊號塔。架好備援頻道後，借蒼焰的高度把廣播接出去。']],{
     intercept:{at:.45,list:[['heli',565,-112,54],['heli',660,-142,74]],call:'吊車後面有兩架攔截機。讓我們先靠進轉運棚！'}}),
@@ -232,7 +232,7 @@ MECH_CONFIGS[5].waves=[
     operation:{kind:'defend',radius:25,points:[node(600,-360,'轉播名單',24)],
       flyby:[[594,-292,36],[466,-354,65],[579,-430,38]]}}),
 ];
-MECH_CONFIGS[6]={...common,chapter:6,name:CHAPTERS[5].name,en:CHAPTERS[5].en,label:'CHAPTER 6　沉默砲陣',next:7,bombardment:true,goal:['截斷敵方砲擊指令','從岸線切入內陸的變電場'],
+MECH_CONFIGS[6]={...common,chapter:6,name:CHAPTERS[5].name,en:CHAPTERS[5].en,label:'CHAPTER 6　拔掉砲陣',next:7,bombardment:true,goal:['截斷敵方砲擊指令','從岸線切入內陸的變電場'],
   start:{x:580,z:-360,yaw:-Math.PI/2,lines:[[CIV,'二號車懸吊受損，我們得從供電場穿過去。'],[OP,'紅圈是即將落下的砲火。破壞琥珀標記的追蹤塔就能停止這一帶的砲擊。']]},restart:{x:580,z:-360,yaw:-Math.PI/2},
   previousRoute:[[600,-360],[360,-360],[360,-120],[600,-120]],
   route:[[600,-360],[348,-360],[126,-360],[126,-520]],waves:[
@@ -244,7 +244,7 @@ MECH_CONFIGS[6]={...common,chapter:6,name:CHAPTERS[5].name,en:CHAPTERS[5].en,lab
       cp:[148,-360,-Math.PI/2],targets:[[195,-395,'匯流排追蹤塔']],operation:{kind:'defend',radius:48,points:[node(126,-360,'掩護地面維修隊',26)]}}),
     wave('總控站斷電',[126,-520],[['ace',98,-470],['grunt',179,-483],['heli',217,-560,65],['heavy',212,-510]],[['楠','遠端指令還有兩座備援站，全部拔掉，我就能把砲陣鎖死。']],{
       cp:[126,-499,Math.PI],targets:[[79,-482,'主控站'],[225,-541,'備援站']],operation:{kind:'console',radius:16,points:[node(145,-500,'封鎖砲陣遠端指令',5)]}})],
-  end:[['楠','所有砲令停止。救援隊已經看見你們了。'],[HQ,'港區分隊，執行最後指令。守住閘門。'],[ME,'那就到閘門前見。']],fin:['砲陣沉默了','下一章　破曉閘門']};
+  end:[['楠','所有砲令停止。救援隊已經看見你們了。'],[HQ,'港區分隊，執行最後指令。守住閘門。'],[ME,'那就到閘門前見。']],fin:['砲陣停了','下一章　破曉閘門']};
 MECH_CONFIGS[7]={...common,chapter:7,name:CHAPTERS[6].name,en:CHAPTERS[6].en,label:'CHAPTER 7　破曉閘門',final:true,
   goal:['帶車隊衝上北堤','突破防護場，打開城外閘門'],
   start:{x:106,z:-520,yaw:Math.PI/2,lines:[[CIV,'城外救援隊就在另一側。結衣還記得你說兩輛車一起走。零號，這次換我們替你留位置。'],[OP,'沿北堤一直往東。先在救援站接上兩份授權，沿途別讓車隊掉隊。']]},restart:{x:106,z:-520,yaw:Math.PI/2},
@@ -352,8 +352,8 @@ export function lastLineOpeningLines(relay) {
   return relay === 'damaged' ? damagedLines : relay === 'intact' ? intactLines : LINES.start;
 }
 
-const intactIntro = [...INTRO.slice(0, 3), shot('4-dawn', '明天破曉', '中繼台還在，車隊已就位。破曉前找到出口')];
-const damagedIntro = [...INTRO.slice(0, 3), shot('4-dawn', '明天破曉', '車隊收不到訊號。先接通港內的備用電台')];
+const intactIntro = [...INTRO.slice(0, 3), shot('4-dawn', ['中繼台還通', '天亮以前', '帶他們出來'])];
+const damagedIntro = [...INTRO.slice(0, 3), shot('4-dawn', ['中繼台壞了', '車隊聽不到我'])];
 
 export function lastLineIntro(relay) {
   return relay === 'damaged' ? damagedIntro : relay === 'intact' ? intactIntro : INTRO;
