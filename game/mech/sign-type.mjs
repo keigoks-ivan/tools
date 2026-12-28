@@ -3,12 +3,12 @@
 // 只下載實際寫到的字（登記過的字一起要一次）；載入前先用內建日文字型，載入後各張招牌重畫。
 const FACES = {
   gothic: 'Noto Sans JP:wght@800', ud: 'BIZ UDPGothic:wght@700', road: 'M PLUS Rounded 1c:wght@800', round: 'Zen Maru Gothic:wght@900',
-  heavy: 'Dela Gothic One', pop: 'Potta One', brush: 'Yuji Boku', mincho: 'Shippori Mincho B1:wght@800', title: 'Noto Serif TC:wght@900', prose: 'Noto Serif TC:wght@600',
+  heavy: 'Dela Gothic One', pop: 'Potta One', brush: 'Yuji Boku', mincho: 'Shippori Mincho B1:wght@800', title: 'Noto Serif TC:wght@900',
 };
 const SANS = '"Noto Sans JP","Hiragino Kaku Gothic ProN","BIZ UDPGothic","Yu Gothic","Meiryo",sans-serif', SERIF = '"Hiragino Mincho ProN","Yu Mincho","BIZ UDPMincho",serif';
 const BATCHES = 6, MORE = { title: 14 }, stacks = {}, wanted = {}, asked = {}, count = {}, redraws = new Set();
 for (const k of Object.keys(FACES)) {
-  stacks[k] = Array.from({ length: MORE[k] || BATCHES }, (_, i) => `"sign-${k}-${i}"`).join(',') + ',' + (k === 'title' || k === 'prose' ? '"Noto Serif TC","Songti TC","PMingLiU",serif' : k === 'mincho' || k === 'brush' ? SERIF : SANS);
+  stacks[k] = Array.from({ length: MORE[k] || BATCHES }, (_, i) => `"sign-${k}-${i}"`).join(',') + ',' + (k === 'title' ? '"Noto Serif TC","Songti TC","PMingLiU",serif' : k === 'mincho' || k === 'brush' ? SERIF : SANS);
   wanted[k] = new Set(); asked[k] = new Set(); count[k] = 0;
 }
 // 店名或業種 → 字體。排在前面的先算

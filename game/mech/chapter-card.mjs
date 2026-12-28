@@ -1,6 +1,6 @@
 // 章節開場畫面：電影字幕式的大標題，左側排版、上下黑邊，三部遊戲共用。
-//   chapterCard＝進關時疊在畫面上，幾秒後自己退場，不擋操作；briefCard＝出擊前的整頁；prologue＝開場旁白，一次一句。
-import { signFamily } from './sign-type.mjs?v=2';
+//   chapterCard＝進關時疊在畫面上，幾秒後自己退場，不擋操作；briefCard＝出擊前的整頁；prologue＝開場的幾個鏡頭。
+import { signFamily } from './sign-type.mjs?v=3';
 const CSS = `
 .cc{position:fixed;inset:0;z-index:6;pointer-events:none;color:#f4efe6;overflow:hidden;--t:4s;--hot:#ff9a3d}
 .cc *{box-sizing:border-box}
@@ -38,18 +38,32 @@ body:has(.cc-bar) .groundShortcuts{opacity:0;pointer-events:none}.cc-yield,#hud2
 .cc-line span{display:inline-block}
 .cc .launchPrompt{position:absolute;left:clamp(26px,7.4vw,150px);bottom:3.3vh;font:600 clamp(15px,1.35vw,21px)/1.4 var(--type-body,sans-serif);letter-spacing:.14em;color:#f1d3ae;animation:ccPulse 1.9s infinite ease-in-out}
 @keyframes ccPulse{50%{opacity:.45}}
-#intro.cc{z-index:7;background:radial-gradient(ellipse at 74% 78%,#2c150b 0,#120b0a 32%,#040506 70%);pointer-events:auto;cursor:pointer;text-align:left}
-#intro.cc::after{content:"";position:absolute;inset:-12%;background:radial-gradient(ellipse at 78% 86%,rgba(255,122,44,.17),transparent 42%);animation:ccGlow 5s infinite alternate ease-in-out}
-@keyframes ccGlow{to{opacity:.4;transform:translateX(-3%)}}
-#intro.cc #introText{position:absolute;inset:0;max-width:none}
-#intro.cc p{position:absolute;left:clamp(26px,9vw,180px);right:9vw;top:50%;margin:0;max-width:none;width:auto;transform:translateY(-50%);font-weight:600;font-size:clamp(25px,min(3.5vw,6.6vh),62px);line-height:1.72;letter-spacing:.05em;color:#f1ebdf;opacity:0;transition:opacity .75s,filter .75s;filter:blur(7px);text-shadow:0 2px 24px #000}
-#intro.cc p.on{opacity:1;filter:none}#intro.cc p b{display:block;font-weight:inherit}#intro.cc p span{display:inline-block}
-#intro.cc .cc-dots{position:absolute;z-index:1;left:clamp(26px,9vw,180px);bottom:9vh;display:flex;gap:10px}
-#intro.cc .cc-dots i{width:clamp(26px,3.4vw,62px);height:3px;background:#ffffff26}#intro.cc .cc-dots i.on{background:#ff9a3d}
-#intro.cc .skip{position:absolute;z-index:1;right:9vw;bottom:7.6vh;margin:0;font-size:clamp(14px,1.2vw,18px);letter-spacing:.1em;color:#a79c8d;opacity:1}
+#intro.cc{z-index:7;background:#040506;pointer-events:auto;cursor:pointer;text-align:left}
+#intro.cc .cc-shot{position:absolute;inset:0;opacity:0;transition:opacity .5s}
+#intro.cc .cc-shot.on{opacity:1}
+#intro.cc .cc-shot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:68% 50%;transform:scale(1.03)}
+#intro.cc .cc-shot.on img,#intro.cc .cc-shot.off img{animation:ccPush 5s both cubic-bezier(.2,.5,.4,1)}
+#intro.cc .cc-shot:nth-child(even) img{--dx:-1.4%}
+#intro.cc .cc-shot::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#030407b8,#03040770 32%,transparent 64%),linear-gradient(0deg,#030407cc,transparent 42%)}
+#intro.cc .cc-shot.on::before{content:"";position:absolute;inset:0;z-index:1;background:#ffd9a8;animation:ccFlash .55s both ease-out}
+#intro.cc .cc-say{position:absolute;z-index:2;left:clamp(26px,7.4vw,150px);right:5vw;bottom:clamp(74px,17vh,190px)}
+#intro.cc .cc-say h2{font-size:clamp(62px,min(12.4vw,25vh),232px);line-height:1.04;letter-spacing:.04em;margin:0 0 .1em -.05em;color:#fbf6ec;text-shadow:0 .03em .35em #000c}
+#intro.cc .cc-say p{display:flex;align-items:center;gap:.8em;margin:0;font:600 clamp(19px,min(2.3vw,4.4vh),42px)/1.45 var(--type-body,sans-serif);letter-spacing:.08em;color:#f3e6d2;text-shadow:0 1px 10px #000}
+#intro.cc .cc-say p::before{content:"";flex:none;width:clamp(28px,4.4vw,84px);height:4px;background:var(--hot);transform-origin:0 50%}
+#intro.cc .on h2 span{animation:ccSlam .5s calc(.08s + var(--i)*.07s) both cubic-bezier(.12,.9,.2,1)}
+#intro.cc .on p{animation:ccIn .6s .5s both cubic-bezier(.2,.7,.2,1)}#intro.cc .on p::before{animation:ccRule .7s .5s both cubic-bezier(.2,.7,.1,1)}
+#intro.cc .cc-edge{position:absolute;z-index:3;left:0;right:0;height:8vh;background:#000}#intro.cc .cc-edge.t{top:0}#intro.cc .cc-edge.b{bottom:0}
+#intro.cc .cc-dots{position:absolute;z-index:4;left:clamp(26px,7.4vw,150px);bottom:3.8vh;display:flex;gap:10px}
+#intro.cc .cc-dots i{width:clamp(28px,4vw,76px);height:3px;background:linear-gradient(var(--hot),var(--hot)) 0 0/0 100% no-repeat #ffffff30}
+#intro.cc .cc-dots i.on{background-size:100% 100%;transition:background-size var(--hold,3s) linear}
+#intro.cc .skip{position:absolute;z-index:4;right:clamp(20px,5vw,100px);bottom:0;height:8vh;display:flex;align-items:center;margin:0;font:500 clamp(13px,1.1vw,18px)/1 var(--type-body,sans-serif);letter-spacing:.12em;color:#c8bca9}
+@keyframes ccPush{from{transform:scale(1.03)}to{transform:scale(1.13) translateX(var(--dx,1.2%))}}
+@keyframes ccFlash{from{opacity:.75}to{opacity:0}}
+@keyframes ccSlam{from{opacity:0;transform:scale(1.55);filter:blur(14px)}}
 @media (max-width:700px){.cc h2,.cc h2.long{white-space:normal;font-size:clamp(36px,11.5vw,64px)}.cc-en{letter-spacing:.2em}}
+@media (max-width:700px){#intro.cc .cc-say h2{font-size:clamp(54px,19vw,120px)}#intro.cc .cc-say{bottom:20vh}#intro.cc .cc-say p{align-items:flex-start}#intro.cc .cc-say p::before{margin-top:.68em}}
 @media (max-height:480px){.cc-bar{height:7vh}.cc-line{margin-top:.7em}}
-@media (prefers-reduced-motion:reduce){.cc-live *{animation-duration:.01s;animation-delay:0s}.cc-live .cc-body,.cc-live .cc-shade,.cc-live .cc-bar{animation-duration:var(--t)}}
+@media (prefers-reduced-motion:reduce){#intro.cc *,#intro.cc *::before{animation:none!important}.cc-live *{animation-duration:.01s;animation-delay:0s}.cc-live .cc-body,.cc-live .cc-shade,.cc-live .cc-bar{animation-duration:var(--t)}}
 `;
 let styled = false;
 function style() { if (styled) return; styled = true; const s = document.createElement('style'); s.textContent = CSS; document.head.appendChild(s); }
@@ -63,7 +77,7 @@ export const titleHTML = ({ no, name, en, kicker }) => (no ? `<div class="cc-gho
   + `<h2${[...name].length > 5 ? ' class="long"' : ''}>${[...name].map((c, i) => `<span style="--i:${i}">${c === ' ' || c === '\u3000' ? '&ensp;' : esc(c)}</span>`).join('')}</h2>`
   + (en ? `<div class="cc-en">${esc(en)}</div>` : '');
 // 先把各章標題用到的字要好，進關時就是正確字體
-export const warmTitles = (names, prose = []) => { if (typeof document === 'undefined') return; signFamily('title', names.join('')); if (prose.length) signFamily('prose', prose.join('')); };
+export const warmTitles = (names) => { if (typeof document !== 'undefined') signFamily('title', names.join('')); };
 
 let live = null, timer = 0;
 export function hideCard() { clearTimeout(timer); live?.remove(); live = null; }
@@ -89,15 +103,25 @@ export function briefCard(el, { no, name, en, line, prompt, kicker }) {
   el.innerHTML = `<div class="cc-shade"></div><i class="cc-bar t"></i><i class="cc-bar b"></i><div class="cc-body" style="animation:none">${titleHTML({ no, name, en, kicker })}${line ? `<p class="cc-line">${clauses(esc(line))}</p>` : ''}</div><div class="launchPrompt">${esc(prompt)}</div>`;
   el.querySelector('h2').style.fontFamily = signFamily('title', name);
 }
-// 旁白：一次一句，按任何鍵直接開始
-export function prologue(el, lines, then) {
+// 開場：一個鏡頭配一個大詞、一行短句，自動切換；按任意鍵直接開始。cut＝每次換鏡頭時叫一聲（配音效）
+export const preloadShots = (shots) => { if (typeof Image === 'undefined') return; for (const s of shots) { const i = new Image(); i.src = s.art; } };
+export function prologue(el, shots, then, cut = () => {}) {
   style(); el.className = 'cc'; el.style.display = 'block';
-  const box = el.querySelector('#introText'), all = lines.join('');
-  box.innerHTML = lines.map((t) => `<p>${esc(t).replace(/[^。]+。?/g, (s) => `<b>${clauses(s)}</b>`)}</p>`).join('') ; box.style.fontFamily = signFamily('prose', all);
-  el.querySelector('.cc-dots')?.remove(); const dots = document.createElement('div'); dots.className = 'cc-dots'; dots.innerHTML = lines.map(() => '<i></i>').join(''); el.appendChild(dots);
-  const ps = [...box.querySelectorAll('p')]; let i = -1, tm = 0, over = false; const t0 = performance.now();
-  const finish = () => { if (over) return; over = true; clearTimeout(tm); el.style.display = 'none'; removeEventListener('keydown', skip); el.removeEventListener('pointerdown', skip); then(); };
-  const next = () => { ps[i]?.classList.remove('on'); if (++i >= ps.length) return finish(); ps[i].classList.add('on'); dots.children[i].classList.add('on'); tm = setTimeout(next, 2100 + ps[i].textContent.length * 55); };
+  const HOLD = 3100, box = el.querySelector('#introText'), type = signFamily('title', shots.map((s) => s.big).join(''));
+  el.style.setProperty('--hold', HOLD + 'ms');
+  box.innerHTML = shots.map((s) => `<div class="cc-shot"><img src="${esc(s.art)}" alt=""><div class="cc-say"><h2>${[...s.big].map((c, i) => `<span style="--i:${i}">${esc(c)}</span>`).join('')}</h2><p>${esc(s.small)}</p></div></div>`).join('');
+  for (const h of box.querySelectorAll('h2')) h.style.fontFamily = type;
+  el.querySelector('.cc-dots')?.remove(); for (const x of el.querySelectorAll('.cc-edge')) x.remove();
+  el.insertAdjacentHTML('beforeend', `<i class="cc-edge t"></i><i class="cc-edge b"></i><div class="cc-dots">${shots.map(() => '<i></i>').join('')}</div>`);
+  const cards = [...box.children], dots = el.querySelector('.cc-dots').children, t0 = performance.now(); let i = -1, tm = 0, over = false;
+  const finish = () => { if (over) return; over = true; clearTimeout(tm); el.style.display = 'none'; box.textContent = ''; removeEventListener('keydown', skip); el.removeEventListener('pointerdown', skip); then(); };
+  const next = () => {
+    cards[i]?.classList.replace('on', 'off'); if (++i >= cards.length) return finish();
+    cards[i].classList.add('on'); dots[i].classList.add('on'); cut(i); tm = setTimeout(next, HOLD + (i === cards.length - 1 ? 500 : 0));
+  };
   const skip = () => { if (performance.now() - t0 > 350) finish(); };
-  addEventListener('keydown', skip); el.addEventListener('pointerdown', skip); tm = setTimeout(next, 250);
+  addEventListener('keydown', skip); el.addEventListener('pointerdown', skip);
+  // 第一張圖備妥才開始，最多等 1.2 秒
+  const first = box.querySelector('img'); let started = false; const start = () => { if (!started && !over) { started = true; next(); } };
+  first?.decode?.().then(start, start); tm = setTimeout(start, 1200);
 }

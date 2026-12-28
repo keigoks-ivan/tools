@@ -7,11 +7,13 @@ const OP = '白鷺（指揮所）', ME = '零號', EN = '獵犬軍團通訊', DO
 // 對白第三格寫 NOW＝戰鬥喊話：馬上插播，不排在前面的劇情對白後面（見 hud.say）
 const NOW = true;
 
+// 開場：一個鏡頭一個大詞、一行短句（劇照由遊戲場景自行拍攝）
+const shot = (art, big, small) => ({ art: new URL(`./prologue/${art}.webp`, import.meta.url).href, big, small });
 export const INTRO = [
-  '神戶防線崩潰的第三個夜晚。',
-  '獵犬軍團的機動裝甲踏平了半座城，步兵正挨家挨戶搜捕倖存者。',
-  '聯邦只剩最後一台機體——M-07「蒼焰」，藏在第七機庫。',
-  '天亮以前，獵犬就會找到它。你是修理工，還沒真正開過機體。',
+  shot('1-city', '第三夜', '神戶防線崩潰'),
+  shot('2-hound', '獵犬軍團', '踏平了半座城'),
+  shot('3-search', '挨家挨戶', '步兵正在搜捕倖存者'),
+  shot('4-azure', '最後一台', '天亮以前，比獵犬先找到「蒼焰」'),
 ];
 
 export const CHAPTERS = [

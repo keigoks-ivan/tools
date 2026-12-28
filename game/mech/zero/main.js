@@ -5,8 +5,8 @@ import * as THREE from 'three';
 import { frameTitle, createHangarTitleLighting } from '../title-visual.mjs?v=3';
 import { carMaterials } from './props.js';
 import { Reinforcements } from '../reinforcements.mjs';
-import { prologue, warmTitles } from '../chapter-card.mjs?v=2';
-import { titleScreen, titleType } from '../title-screen.mjs?v=1';
+import { preloadShots, prologue, warmTitles } from '../chapter-card.mjs?v=3';
+import { titleScreen, titleType } from '../title-screen.mjs?v=2';
 import { Reserve, Calm } from './muster.mjs?v=1';
 import { Patrols, arrivalPoint, updateInfantry, actorLimit } from './patrol.js';
 import { Contacts, Scout } from './recon.js';
@@ -467,7 +467,7 @@ function spawn(def) {
   const e = def.type === 'drone' ? new Drone(G, def) : new Trooper(G, def);
   G.enemies.push(e); return e;
 }
-warmTitles(S.CHAPTERS.map(c => c.name), campaign ? S.lastLineIntro(null) : S.INTRO);
+warmTitles([...S.CHAPTERS.map(c => c.name), ...S.INTRO?.map(s => s.big) || []]);
 const patrols = new Patrols(G, [...encounters, ...(S.OUTPOSTS || [])], spawn);
 G.contacts = new Contacts(); G.scout = new Scout(G); G.scout.rig(vScene); G.onScoutLost = bodyCamera; G.onScoutShot = scoutShoot; G.shake = shake;
 G.onScoutBlast = (kill, hit) => {
@@ -1340,6 +1340,7 @@ if (campaign && $('storyHandoff')) {
 }
 renderChapters(); titleType(S.CHAPTERS.map((c) => c.name), '繼續上次檢查點機甲序章修船棚突圍陣亡載入中斷');
 loading.ready(demo ? '修船棚已就緒' : '選擇章節');
+if (!demo) preloadShots(S.INTRO);
 $('chapters').style.display = 'flex';
 $('chapters').addEventListener('click', (ev) => {
   const b=ev.target.closest('.chp');
@@ -1380,7 +1381,7 @@ function launch(n, replayBreakout = false) {
   if (!demo && n === 1 && !resumeSave && !q.has('x') && !q.has('ch')) intro(() => begin(n)); else begin(n, replayBreakout);
 }
 function intro(then) {
-  prologue($('intro'), campaign ? S.lastLineIntro(openingRelay) : S.INTRO, then);
+  prologue($('intro'), campaign ? S.lastLineIntro(openingRelay) : S.INTRO, then, () => audio.ui('stage'));
 }
 function begin(n, replayBreakout = false) {
   watch?.start(resumeSave,performance.now());

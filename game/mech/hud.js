@@ -4,7 +4,7 @@
 //   下：AP／EN、武器存量；另有飛彈鎖定圈、受擊方向、遭遇戰目標點、橫幅、警報
 import * as THREE from 'three';
 import { BODY as SANS, DISPLAY, MONO, drawCaption, layoutText } from './typography.mjs';
-import { signFamily } from './sign-type.mjs?v=2';
+import { signFamily } from './sign-type.mjs?v=3';
 import { PARTS } from './mech-parts.mjs?v=1';
 import { DUEL } from './boss-phases.mjs?v=1';
 

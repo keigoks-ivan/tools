@@ -12,11 +12,13 @@ export const SAVE_KEY = 'lastline';
 export const LAYOUT = 'harbor-v1';
 export const FOOT_EXTENT = 600;
 export const FIRST_MECH = 4;
+// 開場：一個鏡頭一個大詞、一行短句（劇照由遊戲場景自行拍攝）
+const shot = (art, big, small) => ({ art: new URL(`./prologue/${art}.webp`, import.meta.url).href, big, small });
 export const INTRO = [
-  '神戶市區停火當日。獵犬的港區分隊沒有繳械，還封著海關和貨運站。',
-  '港務醫療線的米拉把兩輛醫療車開到貨運鐵道旁。六十四人還在等放行，聯邦的紀錄卻寫著零人。',
-  '蒼焰留在修船棚。指揮部下令回收機體，零號只能從鐵道口徒步入港。',
-  '米拉說，放行期限是明天破曉。得先弄清楚：這個期限是誰下的。',
+  shot('1-port', '停火當日', '獵犬還封著海關和貨運站'),
+  shot('2-convoy', '六十四人', '還在等放行，紀錄卻寫著零人'),
+  shot('3-azure', '徒步入港', '蒼焰留在修船棚，零號單獨進去'),
+  shot('4-dawn', '明天破曉', '放行只到這一刻。這道命令是誰下的？'),
 ];
 export const CHAPTERS = [
   { n: 1, name: '海關裡的名字', en: 'CUSTOMS MANIFEST', start: 'start', yaw: 0, music: 1, end: { after: 'C3', at: p => Math.hypot(p.x + 105, p.z + 100) < 4 } },
@@ -350,8 +352,8 @@ export function lastLineOpeningLines(relay) {
   return relay === 'damaged' ? damagedLines : relay === 'intact' ? intactLines : LINES.start;
 }
 
-const intactIntro = [...INTRO.slice(0, 3), '你保住的中繼台還在運作。米拉已回報停車點；天亮前，他們得找到能走的出口。'];
-const damagedIntro = [...INTRO.slice(0, 3), '受損中繼台的旁路傳出了求救，車隊卻收不到回話。零號得先接通港內的備用電台。'];
+const intactIntro = [...INTRO.slice(0, 3), shot('4-dawn', '明天破曉', '中繼台還在，車隊已就位。破曉前找到出口')];
+const damagedIntro = [...INTRO.slice(0, 3), shot('4-dawn', '明天破曉', '車隊收不到訊號。先接通港內的備用電台')];
 
 export function lastLineIntro(relay) {
   return relay === 'damaged' ? damagedIntro : relay === 'intact' ? intactIntro : INTRO;

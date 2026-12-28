@@ -1,5 +1,5 @@
 // 讀取與標題畫面：讀取時主視覺隨進度亮起來，讀完融進即時畫面。版面在 title-visual.css。
-import { signFamily } from './sign-type.mjs?v=2';
+import { signFamily } from './sign-type.mjs?v=3';
 // 大標題字體：把會用到的字登記進去，並給樣式表用
 export function titleType(...texts) {
   const stack = signFamily('title', texts.flat().join(''));

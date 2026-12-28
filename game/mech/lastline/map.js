@@ -4,7 +4,7 @@ import * as ridgeModule from '../ridge.js';
 import * as THREE from 'three';
 import { Builder } from '../zero/kit.js';
 import { car, carMaterials } from '../zero/props.js';
-import { signFont, onSignType } from '../sign-type.mjs?v=2';
+import { signFont, onSignType } from '../sign-type.mjs?v=3';
 import { PORT_LABELS, civicMaterial, shopMaterial, harborWater, streetGlassMaterial } from '../urban.js';
 import { japaneseBuilder } from '../japan.js';
 import { kobeStreetDetails, kobeBlockStreets } from '../kobe-street.mjs';
