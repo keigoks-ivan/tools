@@ -2,7 +2,7 @@
 //   流程：標題（機體展示鏡頭＋選關）→ 開機（擋板升起）→ 戰鬥（一關）→ 暫停／結算 → 下一關
 //   ?show=… 或 ?free 會改載入 preview.js（美術／動作預覽）
 import { briefCard, han } from './chapter-card.mjs?v=4';
-import { titleScreen, titleType } from './title-screen.mjs?v=3';
+import { titleScreen, titleType } from './title-screen.mjs?v=4';
 import * as THREE from 'three';
 import { FLIGHT, flightRush } from './flight.mjs';
 import { frameTitle, createFieldTitle } from './title-visual.mjs?v=3';
@@ -181,7 +181,7 @@ async function game() {
     for (const gl of hero.glows) gl.visible = false;
   }
 
-  let scopeView = false, fireHeld = false;
+  let scopeView = false, fireHeld = false, gunView = false;
   const scopeZoom = 6;
   function applyView(adjustPitch = true) {
     if (scopeView) {
@@ -280,7 +280,7 @@ async function game() {
     stageNo = n;
     combat = new Combat({ scene, world, camera, player, hero, fx, audio, cockpit, post, onEnd: finish, stage: n, stageDef: sideStory ? STAGES[n-1] : undefined, campaignLength:STAGES.length, cp });
     combat.killcam = new KillCam(combat, {
-      allow: (boss) => state === 'play' && !openingShot && !scopeView && (boss || !sideStory),
+      allow: (boss) => state === 'play' && !openingShot && !scopeView && !gunView && (boss || !sideStory),
       start: () => { cockpitView(false); cockpit.root.visible = false; seeOff(); },
       end: () => { applyView(false); camera.fov = cockpit.baseFov; camera.updateProjectionMatrix(); },
     });
@@ -569,6 +569,7 @@ async function game() {
     $('title').classList.remove('hide');
   }
   function missionMusic(scenic=false) {
+    if(combat.enc?.gunner?.score) return audio.music(combat.enc.gunner.score);   // 巨砲戰有自己的曲子
     const part=combat.enc?.front?.scorePart;
     if(part!==undefined)audio.music(combat.enc.front.phase==='done'?'landingHome':'landing',{part});
     else {
@@ -1039,6 +1040,9 @@ async function game() {
 
     // ---- 自機
     if (combat.enc?.front?.pilot) inp = combat.enc.front.pilot(dt, inp);
+    const seat = combat.enc?.gunner?.on ? combat.enc.gunner : null;   // 坐在巨砲上：操作與鏡頭都交給它
+    if (seat) inp = seat.pilot(dt, inp);
+    if (!!seat !== gunView) { gunView = !!seat; if (seat) { cockpitView(false); cockpit.root.visible = false; seeOff(); } else { applyView(false); camera.fov = cockpit.baseFov; camera.updateProjectionMatrix(); } }
     const aiming = !!(ikaruga && canMove && !openingShot && combat.phase !== 'done' && (inp.lockHold || inp.lockRelease || (scopeView && combat.followingShot && !inp.fire && !inp.view)));
     if (aiming !== scopeView) { scopeView = aiming; applyView(false); }
     if (aiming) inp = { ...inp, lookX: inp.lookX / scopeZoom, lookY: inp.lookY / scopeZoom };
@@ -1090,7 +1094,8 @@ async function game() {
       const bow = world.landingSite.ship.position.x;
       camera.position.set(bow - 155 + 31 * boot, 64 - 12 * boot, -143 + 24 * boot);
       camera.lookAt(bow + 39, 7, 14);
-    } else if (tpView && !scopeView) chaseCam(rdt);
+    } else if (gunView) combat.enc.gunner.camera(camera);
+    else if (tpView && !scopeView) chaseCam(rdt);
     if (C.enc?.front?.cameraRoll && !C.killcam?.active) camera.rotateZ(C.enc.front.cameraRoll);
     C.aimSkip = tpView && !scopeView ? chaseSkip : 0; const cine = !!C.killcam?.active;
 
@@ -1120,7 +1125,7 @@ async function game() {
       scenic = scenicMusic.update(rdt,player.pos,world.battlefield === 'city' ? world.kitano?.bounds : null,scenicThreat || C.lockAlert > .1 || C.damageFx > .04);
       missionMusic(scenic);
     }
-    audio.setIntensity(state !== 'play' && !airCombat ? 0.15 : scenic ? .22 : clamp(0.2 + near * 0.08 + C.lockAlert * 0.25 + C.damageFx * 0.3 + (danger ? 0.2 : 0) + odV * 0.35 + (C.heat?.level || 0) * .05, 0, 1));
+    audio.setIntensity(state !== 'play' && !airCombat ? 0.15 : gunView ? 1 : scenic ? .22 : clamp(0.2 + near * 0.08 + C.lockAlert * 0.25 + C.damageFx * 0.3 + (danger ? 0.2 : 0) + odV * 0.35 + (C.heat?.level || 0) * .05, 0, 1));
 
     // ---- 畫面後製
     odV += ((C.od.active ? 1 : 0) - odV) * (1 - Math.exp(-rdt * 4));

@@ -744,7 +744,7 @@ export class HUD {
   // 遭遇戰：前進距離、目標點（菱形／畫面外箭頭）、伏兵警示（紅色 !）
   objective(EN, y, W, H, scoped) {
     const X = this.x, s = this.s;
-    const front = EN.front?.objective;
+    const lead = EN.front || (EN.gunner?.on ? EN.gunner : null), front = lead?.objective;
     if (front) {
       this.text(front.title, W / 2, y, 19, 'cy', 1, 'center', 700, SANS, W - 32);
       const hintSize = this.fontSize(14);
@@ -752,9 +752,9 @@ export class HUD {
       this._f = X.font;
       const hint = layoutText(X, this.layouts, 'frontHint', front.hint, Math.min(820, W - 32));
       hint.lines.forEach((line, i) => this.text(line, W / 2, y + this.fontSize(19) + 4 + i * (hintSize + 4), 14, 'ink2', .96, 'center', 700, SANS));
-      this.gauges(EN.front.gauges, W / 2, y + this.fontSize(19) + 12 + hint.lines.length * (hintSize + 4), scoped);
-      this.streetChart(EN.front.chart, W, H, scoped);
-      for (const { name, position, col = 'cy', on = false } of scoped ? [] : EN.front.waypoints) {
+      this.gauges(lead.gauges, W / 2, y + this.fontSize(19) + 12 + hint.lines.length * (hintSize + 4), scoped);
+      this.streetChart(lead.chart, W, H, scoped);
+      for (const { name, position, col = 'cy', on = false } of scoped ? [] : lead.waypoints) {
         const p = this.proj(position, {});
         if (!this.inWindow(p, 30) || p.y > H - 35) this.edgeMark(p, col, name, W, H);
         else {

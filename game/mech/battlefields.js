@@ -15,6 +15,7 @@ export const BATTLEFIELDS = {
   taipei: { mode:1, label:'台北盆地', relief:140, trees:0, rocks:0 },
   // axis＝長條的前進軸；trees 只算走廊兩旁真的種下去的樹，遠坡的林相由地面貼圖表現
   valley: { mode: 1, label: '山谷砲兵陣地', relief: 260, trees: 420, rocks: 150, axis: 'z',
+    clear: [[-56,-566,40],[188,-1352,36]],
     bounds: { x0: -120, x1: 240, z0: -1770, z1: 1770 }, grid: { x: [-520, 640], z: [-2100, 2100] }, roads: { i0: 0, i1: 1, j0: -14, j1: 14 } },
   // clear＝建物、營地、神社周圍不種樹的空地 [x, z, 半徑]
   forest: { mode: 2, label: '山麓林地', relief: 210, trees: 2100, rocks: 60, axis: 'z',

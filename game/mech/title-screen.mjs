@@ -7,7 +7,10 @@ export function titleType(...texts) {
 }
 export function titleScreen() {
   const el = document.getElementById('title'), $ = (s) => el.querySelector(s), status = $('#status'), art = $('.title-art');
-  titleType($('.zh').textContent); let now = 0, label = '讀取中';
+  // 暫停、結算的標題也用同一套字，換標題時補登記新的字
+  const res = document.getElementById('resTitle'), rest = [...document.querySelectorAll('#pause h2,#result h2')].map((h) => h.textContent);
+  if (res) new MutationObserver(() => titleType(res.textContent)).observe(res, { childList: true, characterData: true, subtree: true });
+  titleType($('.zh').textContent, rest, '第關章失敗完成陣亡暫停0123456789'); let now = 0, label = '讀取中';
   const step = (p, text) => {
     now = Math.max(now, Math.min(1, p)); el.style.setProperty('--p', now.toFixed(3));
     if (text) label = text; status.textContent = `${label}　${Math.round(now * 100)}%`;

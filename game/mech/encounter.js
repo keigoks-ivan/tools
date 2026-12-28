@@ -10,6 +10,7 @@ import { instancedCarMaterial } from './car-material.js';
 import { buildOperation } from './kobe-sorties.mjs';
 import { MechTutorial } from './tutorial.mjs?v=2';
 import { HillsideFront } from './hillside-front.mjs';
+import { GunSeat } from './siege-gun.mjs';
 import { LandingFront } from './landing-front.mjs?v=12';
 
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -48,7 +49,7 @@ export function parse(R, n) {
   const secs = R.secs.map((c, i) => {
     const a = P[c.at - 1], b = P[c.at], d = P[c.at + 1];
     const turn = !!d && Math.abs((b.x - a.x) * (d.z - b.z) - (b.z - a.z) * (d.x - b.x)) > 1;
-    return { i, at: c.at, s: b.s, turn, tip: c.tip, posts:c.posts?.map(preparePost), strike:c.strike, releaseFerry:c.releaseFerry, last: i === N - 1, trig: i === N - 1 ? R.fin : 58, pre: L(c.pre), waves: [c.amb, c.amb2, c.amb3].filter(Boolean).map(L),
+    return { i, at: c.at, s: b.s, turn, tip: c.tip, posts:c.posts?.map(preparePost), strike:c.strike, gun:c.gun, releaseFerry:c.releaseFerry, last: i === N - 1, trig: i === N - 1 ? R.fin : 58, pre: L(c.pre), waves: [c.amb, c.amb2, c.amb3].filter(Boolean).map(L),
       advance: R.advance?.[i], flight: c.flight, altitude: c.altitude, through: c.through, go: c.go, lines: c.lines, talkClear: c.clear, hold: c.hold, gap: c.gap, waveGap: c.waveGap ?? R.waveGap,
       boss: c.boss ? { ...c.boss, post: c.boss.post && preparePost(c.boss.post), halfWave: L(c.boss.halfWave), lowWave: L(c.boss.lowWave) } : null,
       beats: (c.beats || []).map(b => ({ ...b, spawn: L(b.spawn) })), targets: c.targets };
@@ -417,6 +418,8 @@ export class Encounter {
     this.training = null;
     this.front = C.def?.front ? C.def.front(C, this) : C.def?.battlefield === 'simulation' ? C.world.exerciseSite.create(C,this) : C.def?.frontline === 'landing' ? new LandingFront(C, this) : C.def?.frontline ? new HillsideFront(C, this) : null;
     C.stats.healed = C.stats.healed || 0;
+    const gun = this.E.secs.findIndex(c => c.gun);   // 搶巨砲的區域
+    if (gun >= 0 && !this.front && C.world?.mountainSite?.guns) this.gunner = new GunSeat(this, this.sec > gun);
   }
   get cur() { return this.E.secs[this.sec]; }
   get fork() {
@@ -538,6 +541,7 @@ export class Encounter {
     }
     this.updQueue(dt);
     C.world?.mountainSite?.update(this,dt);
+    if (c.gun && this.gunner) return this.gunner.update(dt) ? this.clear(c) : false;
     const live = this.alive() + this.queue.length;
     if (live > this.peak) this.peak = live;
     if (this.state === 'move') {
@@ -1120,8 +1124,10 @@ export class Encounter {
       const remaining=Math.ceil(Math.max(0,Math.min(call.after,state.callAt??Infinity)-this.fightT));
       this.deviceHint=signal.label+'・截斷'+call.unit+(this.state==='fight'?' '+remaining+'s':'');
     }
-    const target=this.training?.marker || this.front?.marker || (ranged && ranged.chest(this.strikeMarker));
-    this.wp = target || (move && wp && !this.front ? { x: wp.x, y: w.height(wp.x, wp.z) + 38, z: wp.z } : null);
+    const seat = c?.gun && this.gunner && !this.gunner.done ? this.gunner : null;
+    if (seat) this.deviceHint = seat.hint;
+    const target=this.training?.marker || this.front?.marker || (seat && !seat.on && seat.marker) || (ranged && ranged.chest(this.strikeMarker));
+    this.wp = seat?.on ? null : target || (move && wp && !this.front ? { x: wp.x, y: w.height(wp.x, wp.z) + 38, z: wp.z } : null);
     this.dist = target ? C.player.pos.distanceTo(target) : c ? Math.max(0, c.s - this.prog) : 0;
     const A = this.ahead; A.length = 0;
     if (target) A.push(C.player.pos.x, C.player.pos.z, target.x, target.z);

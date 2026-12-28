@@ -4,6 +4,8 @@ import { beside, fieldRiver, fieldRoad, guardRails, pylons, trace, verge } from 
 import { fieldRockGeometry } from './fieldart.js';
 import { BATTLEFIELDS, inClearing } from './battlefields.js';
 import { riverAt, VALLEY } from './landforms.mjs';
+import { BATTERY, RIVAL } from './siege-plan.mjs';
+import { buildSiegeGun } from './siege-gun.mjs';
 
 // Anchors belong to the encounter. A new run can reuse the same field or start inside it.
 export function buildMountainSortie(world, group, _layout, kit) {
@@ -21,7 +23,10 @@ export function buildMountainSortie(world, group, _layout, kit) {
     }
   }
   let flow;
-  if(route.sortie==='weirs') flow=gorge(art,route);
+  // 巨砲：砲台是地景的一部分，砲本身會動、會被打爛，重玩時換新的
+  const guns=[],yawTo=(a,b)=>Math.atan2(b.x-a.x,b.z-a.z);
+  const arm=()=>{for(const [i,q] of [BATTERY,RIVAL].entries())if(!guns[i]||guns[i].dead){guns[i]?.dispose();guns[i]=buildSiegeGun(world,group,{...q,yaw:i?yawTo(RIVAL,BATTERY):.35,hue:i?0x56483c:0x4c5346});}};
+  if(route.sortie==='weirs'){ flow=gorge(art,route); battery(art,BATTERY,27); battery(art,RIVAL,24); arm(); }
   if(route.sortie==='gallery') { stronghold(art,route); gallery(art,doors); }
   if(route.sortie==='ropeway') { woodland(art,route); cableway(art); }
   if(route.sortie==='refinery') refinery(art);
@@ -76,6 +81,7 @@ export function buildMountainSortie(world, group, _layout, kit) {
     }
   }
   return {
+    guns,arm,
     update(e,dt) {
       art.clock.value+=dt;
       if(flow)flow.value+=dt;
@@ -878,7 +884,7 @@ function gorge(art,route) {
   }
   // 高壓線：沿西側岩壁一路往北
   const line=[];
-  for(let z=1700;z>=-1700;z-=262)if(VALLEY.dams.every(([,d])=>Math.abs(z-d)>70))line.push([VALLEY.mid-104,z,46]);
+  for(let z=1700;z>=-1700;z-=262)if(VALLEY.dams.every(([,d])=>Math.abs(z-d)>70))line.push([VALLEY.mid-(Math.abs(z-BATTERY.z)<200?186:104),z,46]);
   pylons(art,line,14);
   const y=(x,z)=>w.height(x,z);
   // 引水渠：混凝土槽架在排柱上，從第一堰的東端一路接到第二堰
@@ -889,7 +895,7 @@ function gorge(art,route) {
     panel(x,h+2.5,z-10,6.4,.06,20,[.06,.15,.16,0,11]);
   }
   // 自走砲陣地：沙包半圓、砲座、彈藥箱、偽裝網架
-  for(const [x,z,a] of [[-58,-560,.5],[-66,-640,.2],[66,-588,-.35],[62,-668,-.1],[174,560,-.5],[188,470,-.2]])gunPit(art,x,z,a);
+  for(const [x,z,a] of [[-62,-668,.2],[66,-588,-.35],[62,-668,-.1],[174,560,-.5],[188,470,-.2]])gunPit(art,x,z,a);
   // 採石場：碎石機、輸送帶與料堆
   const base=[VALLEY.mid+66,-828];
   solid(base[0],0,base[1],15,11,13,steel);panel(base[0],11,base[1],19,3,17,zinc);panel(base[0],14,base[1],11,5,10,orange);
@@ -903,6 +909,36 @@ function gorge(art,route) {
   return flow;
 }
 let pebble;
+// 巨砲的砲台：八角形混凝土塔，扶壁、射口、檢修梯、彈藥吊機，頂面是砲位
+function battery({w,panel,pipe,light},{x,z,deck},R) {
+  const c0=[.46,.45,.41,0,1],c1=[.36,.355,.33,0,1],base=Math.min(...[-1,0,1].flatMap(u=>[-1,0,1].map(v=>w.height(x+u*R,z+v*R))))-2;
+  const at=(a,r)=>[x+Math.sin(a)*r,z+Math.cos(a)*r];
+  pipe([x,base,z],[x,deck-3.4,z],R+4.5,c0,R,8);pipe([x,deck-3.4,z],[x,deck-2.4,z],R,c1,R+2.6,8);pipe([x,deck-2.4,z],[x,deck,z],R+2.6,c0,R+2.6,8);
+  pipe([x,deck-.05,z],[x,deck,z],R+2.6,[.40,.395,.37,0,1],.01,8);
+  for(const y of [base+(deck-base)*.36,base+(deck-base)*.68]){const r=R+4.5-4.5*(y-base)/(deck-base-3.4);pipe([x,y,z],[x,y+.7,z],r+.35,c1,r+.35,8);}
+  for(let i=0;i<8;i++){
+    const a=(i+.5)*Math.PI/4,n=i*Math.PI/4+Math.PI/8;
+    // 扶壁沿稜線往上收
+    const e0=at(i*Math.PI/4+Math.PI/2,R+7),e1=at(i*Math.PI/4+Math.PI/2,R+.8);pipe([e0[0],base,e0[1]],[e1[0],deck-3.4,e1[1]],2.5,c1,1.5,4);
+    // 射口：凹陷的黑洞、上緣遮簷、裡面的燈
+    for(const k of [.42,.74]){const y=base+(deck-base)*k,r=(R+4.5-4.5*k)*Math.cos(Math.PI/8),[u,v]=at(n+Math.PI/8*0,r+.25);
+      if(y>w.height(u,v)+3){const s=Math.abs(Math.sin(n))>.7,W=s?1.4:7,D=s?7:1.4;panel(u,y,v,W,2.2,D,dark);panel(u,y+2.2,v,W+(s?1.8:1),.5,D+(s?1:1.8),c1);light(...at(n,r+.98).flatMap((q,j)=>j?[y+.8,q]:[q]),s?.3:4,.35,s?4:.3,[1.9,1.05,.42]);}}
+    // 胸牆：兩段一缺，砲口那側放低
+    for(const d of [-.24,.24]){const [u,v]=at(n+d,R+.6);pipe([...[u,deck,v]],[u,deck+2.1,v],2.6,i%2?c0:c1,2.3,6);}
+    const [lx,lz]=at(a+.4,R-1.5);pipe([lx,deck,lz],[lx,deck+7,lz],.22,steel,.16,8);panel(lx,deck+7,lz,1.6,.5,1.6,zinc);light(lx,deck+6.75,lz,1.1,.24,1.1,[2.4,2.05,1.5]);
+  }
+  // 山側的檢修梯與鋼棧橋
+  for(let y=base+3;y<deck-1;y+=1.1)panel(x-R*.92-3.4+3.4*(y-base)/(deck-base),y,z+4,.5,.16,2.6,zinc);
+  for(const k of [2.6,5.4])pipe([x-R*.92-3.6,base,z+k],[x-R*.92-.2,deck+1,z+k],.18,steel,.18,6);
+  // 彈藥吊機（自己要坐的那座不放，會擋鏡頭）與彈堆
+  if(z<-1000){
+  const [cx,cz]=at(Math.PI*.86,R-4);pipe([cx,deck,cz],[cx,deck+17,cz],.9,orange,.7,10);pipe([cx,deck+16,cz],[cx+11,deck+20,cz+3],.6,orange,.35,8);pipe([cx,deck+16,cz],[cx-4,deck+17,cz-2],.6,steel,.5,8);panel(cx-4.5,deck+15.6,cz-2,3,3,3,dark);
+  pipe([cx+11,deck+20,cz+3],[cx+11,deck+9,cz+3],.09,dark,.09,4);pipe([cx+11,deck+7.4,cz+1.1],[cx+11,deck+7.4,cz+4.6],.75,steel,.75,14);pipe([cx+11,deck+7.4,cz+4.6],[cx+11,deck+7.4,cz+6.2],.75,orange,.12,14);
+  }
+  for(let j=0;j<3;j++)for(let i=0;i<5-j;i++){const [u,v]=at(-Math.PI*.72,R-6),X=u+(i-(4-j)/2)*1.8;pipe([X,deck+.8+j*1.5,v-1.8],[X,deck+.8+j*1.5,v+1.7],.78,steel,.78,14);pipe([X,deck+.8+j*1.5,v+1.7],[X,deck+.8+j*1.5,v+3.3],.78,orange,.12,14);}
+  for(const [a,h] of [[1.9,2.2],[2.15,3.4],[-1.6,2.6]]){const [u,v]=at(a,R-5);panel(u,deck,v,4.2,h,3,[.19,.21,.14,0,2]);panel(u,deck+h,v,4.4,.2,3.2,steel);}
+  w.addCollider({x0:x-R*.94,x1:x+R*.94,z0:z-R*.94,z1:z+R*.94,top:deck});
+}
 function gunPit({w,panel,pipe,solid,light},x,z,a) {
   const y=w.height(x,z),c=Math.cos(a),s=Math.sin(a),at=(u,v)=>[x+u*c+v*s,z-u*s+v*c],sand=[.44,.39,.28,0,1],olive=[.15,.15,.095,0,2],wood=[.33,.27,.17,0,1];
   for(let j=0;j<4;j++)for(let i=0;i<20;i++){
