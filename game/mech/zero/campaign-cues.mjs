@@ -18,6 +18,7 @@ export function footCue(sequel, chapter, done, scenic, relay) {
 
 export function mechCue(sequel, config, wave, engaged, choice) {
   if (!sequel) {
+    if (config.hunt) return !engaged ? 'zPursuit' : wave === config.waves.length - 1 ? 'zDuel' : 'zHound';
     if (engaged && config.waves[wave]?.boss) return config.waves[wave].boss.flee ? 'zHound' : 'zDuel';
     return wave >= 4 ? 'zPursuit' : 'zSortie';
   }

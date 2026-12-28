@@ -8,6 +8,7 @@ import { buildMap } from '../map.js';
 import { Pilot } from '../player.js';
 import { Solid, SURFACES } from '../kit.js';
 import { CHAPTERS, ENCOUNTERS, MECH6 } from '../script.js';
+import { START } from '../eye-plan.mjs';
 import { createFootOperation } from '../zero-ops.mjs';
 import { sweepVehiclePose } from '../ground-vehicle.mjs';
 
@@ -169,16 +170,10 @@ test('the garage shutter moves with its collider and closes on checkpoint reset'
   assert(!panel.visible&&!blocks());
 });
 
-test('蒼焰折返市場和封鎖線時，重試落點在目標區內，周圍留出機甲空間',()=>{
+test('蒼焰砸下來的地方和重試落點，周圍都留出機甲空間',()=>{
   const buildings=solid.list.filter(b=>!b.dead&&!b.noRay&&b.y0<1.5&&b.y1>=3.35);
-  for (const [wave,area] of [[1,'C'],[2,'D2']]) {
-    const {go,cp}=MECH6.waves[wave];
-    const [x,z]=cp;
-    assert(Math.hypot(x-go[0],z-go[1])<go[2]);
-    const [ax,az]=E(area).guide;
-    assert(Math.hypot(x-ax,z-az)<go[2]);
-    for(const b of buildings)assert(Math.hypot(Math.max(0,b.x0-x,x-b.x1),Math.max(0,b.z0-z,z-b.z1))>4.6);
-  }
+  for (const {x,z} of [MECH6.start,MECH6.restart,{x:START[0],z:START[1]}])
+    for(const b of buildings)assert(Math.hypot(Math.max(0,b.x0-x,x-b.x1),Math.max(0,b.z0-z,z-b.z1))>4.6,`${x},${z}`);
 });
 
 

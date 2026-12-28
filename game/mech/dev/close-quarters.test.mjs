@@ -66,3 +66,20 @@ test('機甲爆掉後，碎片在原地垮下，不會飛走', () => {
     for (const d of C.debris) { assert.ok(d.vel.y <= 3.01 && !d.burn); assert.ok(Math.hypot(d.vel.x, d.vel.z) < 16); }
   }
 });
+for (const solid of [true, false]) test(`光劍衝刺中間隔著矮房：${solid ? '撞不壞的就翻過去' : '撞得壞的直接撞穿'}，一定砍得到`, () => {
+  const { C, world, player } = fixture(), box = { x0: -8, x1: 8, z0: 6, z1: 18, top: 6, bld: solid ? undefined : { st: 0 } };
+  world.nearBoxes = () => box.gone ? [] : [box]; world.hitBuilding = () => { box.bld.st = 1; box.gone = true; };
+  player.dashV = V(); C.eye = V(0, 14, 0); C.stopShield = noop; C.shield = { cooldown: 0 }; C.hero.swing = 0; C.hero.root.updateMatrixWorld(true);
+  const e = { kind: 'ace', scale: 1, pos: V(0, 0, 30), vel: V(), stagT: 3, ap: 1e5, apMax: 1e5, los: true, bossName: 'x', m: { bones: {}, impact: noop }, chest: (o) => o.set(0, 10, 30) };
+  C.enemies = [e]; let hits = 0; C.damageEnemy = () => hits++;
+  C.cq.begin(e);
+  for (let t = 0; t < 2.5 && !hits && C.cq.exec; t += 1 / 60) {
+    C.cq.step(1 / 60);
+    if (player.dashT > 0) {
+      const y = Math.max(0, player.pos.y + player.dashV.y / 60), z = player.pos.z + player.dashV.z / 60;
+      const inside = !box.gone && y < box.top && z + 3 > box.z0 && z - 3 < box.z1;
+      player.pos.y = y; if (!inside) player.pos.z = z; player.dashT -= 1 / 60;
+    }
+  }
+  assert.equal(hits, 1); assert.equal(!!box.gone, !solid);
+});

@@ -7,7 +7,7 @@ import { BODY as SANS, DISPLAY, MONO, drawCaption, layoutText } from './typograp
 import { han } from './chapter-card.mjs?v=4';
 import { signFamily } from './sign-type.mjs?v=4';
 import { PARTS } from './mech-parts.mjs?v=1';
-import { DUEL } from './boss-phases.mjs?v=1';
+import { DUEL } from './boss-phases.mjs?v=2';
 
 const clamp = THREE.MathUtils.clamp;
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));

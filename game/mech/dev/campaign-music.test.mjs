@@ -37,9 +37,9 @@ test('key, power, manifest and relay change the foot score after load as well as
 });
 
 test('boss music starts at contact, the two convoy decisions and the drydock have separate music', () => {
-  assert.equal(mechCue(false, MECH6, 3, true), 'zHound');
-  assert.equal(mechCue(false, MECH6, 7, false), 'zPursuit');
-  assert.equal(mechCue(false, MECH6, 7, true), 'zDuel');
+  assert.equal(mechCue(false, MECH6, 0, true), 'zHound');
+  assert.equal(mechCue(false, MECH6, 3, false), 'zPursuit');
+  assert.equal(mechCue(false, MECH6, 3, true), 'zDuel');
   const convoy = MECH_CONFIGS[4];
   assert.equal(mechCue(true, drydockBreakoutConfig(convoy, {}), 1, true), 'lBreak');
   assert.equal(mechCue(true, convoy, 2, false), 'lConvoy');

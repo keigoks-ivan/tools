@@ -558,19 +558,18 @@ async function tactics() {
 async function prequelMechCampaign() {
   await load('/game/mech/zero/index.html','?mute&ch=6&all&fps=0');await wait(()=>win.__m6);
   const M=win.__m6,T=win.__T,W=win.__world,S=win.__S;renderer=win.__renderer;
-  const render=renderer.render.bind(renderer);renderer.render=()=>{};M.combat.hurt=()=>{};M.fight(0);
+  const render=renderer.render.bind(renderer);renderer.render=()=>{};M.combat.hurt=()=>{};
   let i=0,peak=0;
   while(!M.ending&&i++<6000) {
-    const C=M.combat,w=S.MECH6.waves[Math.min(C.group,S.MECH6.waves.length-1)],p=M.gate?.W.go||w.go||[82,66];
-    M.player.pos.set(p[0],W.height(p[0],p[1]),p[1]);M.player.vel.set(0,0,0);
-    for(const e of C.enemies)if(!e.dead)C.damageEnemy(e,100000,1000,e.pos.clone(),new T.Vector3(0,1,0),true);
+    const C=M.combat,H=M.hunt,q=H.enemy?.pos,p=q&&H.running?[q.x,q.z]:[M.player.pos.x,M.player.pos.z];if(H.film)H.skip();
+    if(H.running){M.player.pos.set(p[0]+30,W.height(p[0]+30,p[1]),p[1]);M.player.vel.set(0,0,0);}
+    for(const e of C.enemies)if(!e.dead&&!H.film)C.damageEnemy(e,100000,1000,e.pos.clone(),new T.Vector3(0,1,0),true);
     M.tick(.05);peak=Math.max(peak,C.alive.length);
     assertSilent(peak<=9&&C.enemies.every(e=>e.pos.toArray().every(Number.isFinite)),'前傳機甲座標與在場上限');
     if(i%120===0)await new Promise(r=>setTimeout(r,0));
   }
   renderer.render=render;
-  assert(M.combat.group===8&&!!M.ending,'前傳機甲八波增援與黑犬撤退、追擊、決戰完整通關');
-  assert(M.fled&&M.flyers.length===0,'黑犬實際撤退，追擊戰結束後退場');
+  assert(M.combat.group===4&&!!M.ending,'前傳機甲三場打、三段追、最後了結獨眼完整通關');
   assert(errors.length===0,'前傳機甲增援沒有執行錯誤');
   report.textContent=JSON.stringify({checks:result,peak,steps:i,errors},null,2);state.textContent='前傳機甲全流程通過';
 }

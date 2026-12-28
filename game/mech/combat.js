@@ -3,11 +3,11 @@ import { shortLine, GAP, HOLD } from './terse.mjs?v=1';
 import * as THREE from 'three';
 import { toughness } from './toughness.mjs?v=1';
 import { stepDeath } from './death-show.mjs?v=1';
-import { CQ, CloseCombat, equipSaber, cleavePose, blade } from './close-quarters.mjs?v=3';
+import { CQ, CloseCombat, equipSaber, cleavePose, blade } from './close-quarters.mjs?v=4';
 import { planEntry, stepEntry } from './enemy-entry.mjs?v=1';
 import { Heat } from './heat.mjs?v=1';
 import { PartDamage, PARTS } from './mech-parts.mjs?v=1';
-import { BossPhases, DUEL } from './boss-phases.mjs?v=1';
+import { BossPhases, DUEL } from './boss-phases.mjs?v=2';
 import { Mech } from './mechs.js';
 import { Vehicles, VKIND } from './vehicles.js';
 import { parse, encGroups, setRoute, Encounter } from './encounter.js';
@@ -108,9 +108,10 @@ function segDist(a, b, c) {
 
 // ---------------------------------------------------------------- 敵機
 class Enemy {
-  constructor(kind, id) {
+  // scheme＝換塗裝（前傳的獨眼：王牌的打法、第一章的樣子）
+  constructor(kind, id, scheme) {
     this.kind = kind; this.K = KIND[kind]; this.id = id;
-    this.m = new Mech(this.K.style, this.K.scheme);
+    this.m = new Mech(this.K.style, scheme || this.K.scheme);
     if (W.lunge[kind]) equipSaber(this.m, ENEMY_SABER);
     this.pos = this.m.root.position;
     this.vel = V3();
@@ -280,7 +281,7 @@ export class Combat {
   spawn(kind, i, n, at = null) {
     if (VKIND[kind]) { const v = this.vehicles.spawn(kind, i, n, at); this.enemies.push(v); return v; }
     const p = this.player.pos, w = this.world;
-    const e = new Enemy(kind, this.nextId++);
+    const e = new Enemy(kind, this.nextId++, at?.scheme);
     e.groundAt = (x, z) => w.support(x, z, 0.45 * e.scale, e.pos.y);
     const T = this.tier;
     e.tough = toughness(this, kind); e.ap = e.apMax = Math.round(e.K.ap * T.ap * e.tough);
@@ -1111,6 +1112,7 @@ export class Combat {
         continue;
       }
 
+      if (e.script?.(dt)) continue;   // 任務接手牠這一幀的動作（前傳追獨眼）
       if (e.slam) { this.duel.step(e, dt); continue; }   // 頭目跳躍重擊
       const grounding = !!e.components?.booster?.disabled;   // 推進器壞了：飛不起來
       if(e.los)e.airContact=3;else e.airContact=Math.max(0,e.airContact-dt);

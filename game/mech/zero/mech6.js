@@ -2,7 +2,7 @@
 //   前傳的街區蓋在本篇城市的正中央。前傳的建築（kit Solid 的盒子）挑「立在地上、比 3.35 m 高」的登記成本篇的碰撞盒：
 //   機體撞得到、站得上屋頂、子彈打得到；車、木箱、沙包、鐵絲網這些矮的直接踩過去（可破壞的會被踩爛）
 //   基地裡只派機體、直升機、戰機：本篇的戰車只會沿城市道路開，而道路剛好穿過前傳的建築
-//   後半在市區：黑犬打到剩四成就飛過東牆逃走，基地清完出現目標點，一路追進城裡（戰車在這裡才出場，基地周圍的路口封掉不走）
+//   前傳第 6 章是回頭追獨眼（eye-hunt.mjs）：從基地一路追進城裡，戰車在城裡才出場，基地周圍的路口封掉不走
 //   本篇的模組一行都沒改：Combat 的 def／tier／spawnGroup／say／damageEnemy 在這裡換掉；目標點（HUD、光柱、雷達）也畫在這裡
 //   波次、對白都在 script.js 的 MECH6；main.js 的 frame() 在這章把每一幀交給這裡的 tick()
 import * as THREE from 'three';
@@ -15,6 +15,7 @@ import { Cockpit } from '../cockpit.js';
 import { SEE, lerpAngle } from '../mechs.js';
 import { waveArrivalTime } from '../reinforcements.mjs';
 import { ViewWheel } from '../view-wheel.mjs?v=1';
+import { KillCam } from '../killcam.mjs?v=1';
 
 const clamp = THREE.MathUtils.clamp;
 const HANGAR = { x0: 10.5, x1: 69.5, z0: 52.5, z1: 111.5, h: 28 };
@@ -87,9 +88,20 @@ export async function startMech(X) {
   sc.left = -150; sc.right = 150; sc.top = 150; sc.bottom = -150; sc.near = 600; sc.far = 1800; sc.updateProjectionMatrix();
   world.sun.shadow.bias = -0.000035; world.sun.shadow.normalBias = 0.035;
   for (const o of world.cityInst || []) o.visible = true;   // 前傳藏起來的城市樹、路燈、車：飛過外圍高樓看得到
+  // 第七機庫的東門：蒼焰已經出來了，鐵捲門放下
+  function hangarDoor() {
+    const x = 70.15, z0 = 60, z1 = 76, H = 18, N = 24, slat = new THREE.InstancedMesh(new THREE.BoxGeometry(.34, H / N * .94, z1 - z0), new THREE.MeshStandardMaterial({ color: 0x5b6066, metalness: .62, roughness: .56 }), N), m = new THREE.Matrix4(), c = new THREE.Color();
+    for (let i = 0; i < N; i++) { slat.setMatrixAt(i, m.makeRotationZ(i ? .13 : 0).setPosition(x, (i + .5) * H / N, (z0 + z1) / 2)); slat.setColorAt(i, i ? c.setScalar(.82 + .3 * ((i * 7919 % 13) / 13)) : c.setRGB(1.9, 1.25, .2)); }
+    slat.castShadow = slat.receiveShadow = true; slat.name = 'hangar-shutter'; scene.add(slat);
+    world.addCollider({ x0: x - .6, x1: x + .6, z0, z1, top: H });
+    world.addCollider({ x0: 10, x1: 70, z0: 52, z1: 112, top: 28.4, bottom: 27 });   // 天窗也站得住
+  }
   if (!world.zeroBoxes) {
     world.zeroBoxes = true;
     for (const b of solid.list) if (!b.dead && !b.noRay && b.y0 < 1.5 && b.y1 >= 3.35) world.addCollider({ x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1, top: b.y1 });
+    // 屋頂和樓板：飛過去要站得住，不能穿過去掉進屋裡
+    if (M6.hunt) for (const b of solid.list) if (!b.dead && !b.noRay && b.y0 >= 1.5 && b.y1 >= 3.35 && (b.x1 - b.x0) * (b.z1 - b.z0) >= 20) world.addCollider({ x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1, top: b.y1, bottom: b.y0 });
+    if (M6.hunt) hangarDoor();
   }
   // 省效能：人在基地外面時，基地裡面的東西不畫（前傳約 200 個網格，從市區回頭看會多出一百多個 draw call）
   //   外圍高樓 28～34 m：鏡頭在牆外、低於 26 m 時，牆裡面、不超過 30.5 m 高的東西一定被牆擋住；
@@ -181,6 +193,9 @@ export async function startMech(X) {
     hero.swing = 0; hero.shieldField.update(0, false, 0);
   }
   place(M6.start);
+  // 前傳：回頭追獨眼（eye-hunt.mjs）
+  const hunt = M6.hunt ? (await import('./eye-hunt.mjs')).createHunt({ scene, world, camera, player, hero, fx, fxl, audio: au, cockpit, waves: M6.waves, touch: !!input.touch?.on, combat: () => C,
+    say: (who, text) => zhud.say(who === 'dog' ? '黑犬' : '零號', text, 2.8, true) }) : null;
 
   // ---------------------------------------------------------------- 視角：預設機體後方（看得到蒼焰的背），滾輪拉近到底換駕駛艙
   let tpView = true, chaseD = 9;
@@ -224,7 +239,7 @@ export async function startMech(X) {
     const gy = world.height(camera.position.x, camera.position.z) + 2;
     if (camera.position.y < gy) camera.position.y = gy;
     // 機庫裡：鏡頭不穿出屋頂
-    if (inHangar(camera.position)) camera.position.y = Math.min(camera.position.y, HANGAR.h - 1.5);
+    if (inHangar(camera.position) && player.pos.y < HANGAR.h - 1) camera.position.y = Math.min(camera.position.y, HANGAR.h - 1.5);
     chaseSkip = Math.max(0, chaseN.set(0, 0, -1).applyQuaternion(camera.quaternion).dot(chaseOff.subVectors(chasePivot, camera.position)));
   }
   const seeP = new THREE.Vector3(), seeQ = new THREE.Vector3();
@@ -266,7 +281,7 @@ export async function startMech(X) {
   // ---------------------------------------------------------------- 戰鬥：本篇的 Combat，波次換成 MECH6.waves
   const DEF = { name: M6.name, en: M6.en, tip: '', groups: M6.waves.map((w) => [...w.list, ...w.reinforce || []].map((a) => a[0])) };
   let boss = null, bossTold = false, started = false, wave = 0;
-  // 市區：gate＝目前的目標點（上一波打完、這一波還沒開打）；cp＝大破時從哪裡重來；fled＝基地那台黑犬已經逃了
+  // 市區：gate＝目前的目標點（上一波打完、這一波還沒開打）；cp＝大破時從哪裡重來；fled＝會撤退的王牌已經逃了
   let gate = null, cp = M6.restart, fled = false;
   const told = new Set(), flyers = [];
   const reached = (W) => Math.hypot(player.pos.x - W.go[0], player.pos.z - W.go[1]) < W.go[2];
@@ -276,9 +291,10 @@ export async function startMech(X) {
     const W = M6.waves[this.group]; if (!W) return;   // 已經沒有下一波（Combat 下一幀就判過關）
     const k = this.group;
     // 市區的波次：先出現目標點，走到了才開打（Combat 每一幀都會叫這裡，沒到就先不動）
-    if (W.go && !(mission ? mission.ready(k, W) : reached(W))) { if (!M6.demo || !mission?.blocked) arm(k); return; }
+    if (hunt ? !hunt.ready(k) : W.go && !(mission ? mission.ready(k, W) : reached(W))) { if (!M6.demo || !mission?.blocked) arm(k); return; }
     this.group++;
     wave = k; gate = null;
+    if (hunt) clearFar();
     if (W.go) cp = cpOf(W);
     sortie?.save(wave, false, fled);
     mission?.onWave(k);
@@ -303,6 +319,15 @@ export async function startMech(X) {
         if (kind === 'ace' && W.boss) { boss = e; e.ap = e.apMax = Math.round(e.apMax * W.boss.ap); e.flee = W.boss.flee || 0; e.duel = true; e.label = W.boss.name || 'BLACK DOG'; }
       } });
     });
+  }
+  // 追到下一段：太遠的殘兵撤掉，不會一路拖著
+  function clearFar() {
+    for (const e of C.enemies.slice()) {
+      if (e === hunt.enemy || e.dead || Math.hypot(e.pos.x - player.pos.x, e.pos.z - player.pos.z) < 260) continue;
+      if (e.vehicle) e.remove = true; else e.m.root.removeFromParent();
+      e.gone = true; au.enemyBoost(e.id, e.pos, 0);
+    }
+    C.enemies = C.enemies.filter((e) => !e.gone);
   }
   // 目標點出現：上一波清完的大字＋對白（大破重來時不再重播）
   function arm(k) {
@@ -338,7 +363,7 @@ export async function startMech(X) {
     Object.defineProperty(C, 'def', { value: DEF });
     world.blocked = BLOCK;   // Combat 開場會把路障清掉（setRoute），這裡再封一次
     C.spawnGroup = spawnGroup;
-    C.canAdvance = () => mission ? mission.waveComplete : !C.dead;
+    C.canAdvance = () => mission ? mission.waveComplete : !C.dead && (!hunt || hunt.over);
     C.missionRetry = restart;
     const say = C.say.bind(C);
     C.say = (text, sub, t, color) => (text === 'STAGE CLEAR' || text === 'ALL CLEAR' ? say(M6.clear[0], M6.clear[1], 4, 'am') : say(text, sub, t, color));
@@ -346,10 +371,19 @@ export async function startMech(X) {
     const dmg0 = C.damageEnemy.bind(C);
     C.damageEnemy = (e, dmg, stag, pos, dir, crit = false, support = false) => {
       if (e.fleeing) return;
+      if (hunt && e === hunt.enemy) {
+        dmg = hunt.limit(dmg, crit); if (dmg <= 0) return;
+        dmg0(e, dmg, stag, pos, dir, crit, support); return;
+      }
       if (e.flee) dmg = Math.min(dmg, Math.max(0, (e.ap - 1) / (e.stagT > 0 && !crit ? 1.4 : 1)));
       dmg0(e, dmg, stag, pos, dir, crit, support);
     };
     boss = null; bossTold = false; gate = null;
+    if (hunt) {
+      hunt.reset();
+      hunt.onward = () => { C.events = C.events.filter((ev) => !ev.spawn); C.spawnGroup(); };
+      C.killcam = new KillCam(C, { allow: () => !ending && !hunt.film, start() {}, end() {} });
+    }
   }
   newCombat();
   if (M6.mission) {
@@ -367,7 +401,14 @@ export async function startMech(X) {
     for (const [w, t] of M6.down) zhud.say(w, t, 3.4, true);
     scoreWave(wave, false);
   }
-  let ending = null;
+  let ending = null, cine = false, fireHeld = false;
+  // 電影鏡頭：切到機體外面、收起儀表；拍完換回原本的視角
+  function cineView(on) {
+    if (on === cine) return;
+    cine = on; cv.style.opacity = on ? 0 : 1; if (keys.style) keys.style.visibility = on ? 'hidden' : '';
+    if (on) { cockpitView(false); cockpit.root.visible = false; seeOff(); }
+    else { applyView(); camera.fov = cockpit.baseFov || 70; camera.updateProjectionMatrix(); }
+  }
   function onEnd(ok) {
     if (mission) mission.onEnd(ok);
     if (!ok) { audio.music('fail'); if (!mission) setTimeout(restart, 3400); return; }   // 大破畫面由本篇 HUD 顯示（AP ZERO）
@@ -450,7 +491,7 @@ export async function startMech(X) {
     return { root, mat, gem, a: 0, t: 0 };
   })();
   function beaconFx(dt) {
-    const B = beacon, on = gate && !ending ? 1 : 0;
+    const B = beacon, on = gate && !ending && !hunt ? 1 : 0;
     B.t += dt;
     B.a += (on - B.a) * (1 - Math.exp(-dt * 3));
     if (gate) B.root.position.set(gate.x, world.height(gate.x, gate.z), gate.z);
@@ -499,9 +540,18 @@ export async function startMech(X) {
     place(cp); fight(wave); boot = 0.7;
   } else {
     if (sortie) X.writeSave('checkpoint', { chapter: 6 });
+    if (hunt) hunt.intro();
     for (const [w, t] of M6.start.lines) zhud.say(w, t, 3.6);
   }
   scoreWave(wave, false);
+  // 黑畫面底下先把會用到的角度各畫一次：材質先編好，開場切鏡頭才不會頓
+  if (hunt) {
+    hero.root.visible = true; if (hunt.enemy) hunt.enemy.m.root.updateMatrixWorld(true);
+    for (const [x, y, z, a, b, c] of hunt.views) {
+      camera.position.set(x, y, z); camera.up.set(0, 1, 0); camera.lookAt(a, b, c); camera.updateMatrixWorld(true); baseLayers(); world.followShadow(player.pos); post.render(0);
+      await new Promise((r) => setTimeout(r, 0));
+    }
+  }
   $('fade').style.transition = 'opacity 1.2s'; $('fade').style.opacity = 0;
   const fwd = new THREE.Vector3(), foot = new THREE.Vector3(), tmp = new THREE.Vector3();
   const [fadeAt, cardAt, exitAt, exitLimit] = M6.demo ? [10.5, 12, 14.2, 17] : M6.breakout ? [4.5, 6.3, 9, 11] : [12, 14.2, 19, 26];
@@ -519,12 +569,22 @@ export async function startMech(X) {
     if (wheelView) { wheelView = false; inp.view = true; }
     if (inp.view && !ending) { tpView = !tpView; applyView(); }
     if (!(boot > 0.85 && !C.dead && !ending && !mission?.blocked)) inp = Object.assign({}, inp, IDLE);
+    // 電影鏡頭：按住的開火不算，重新按一下才跳過
+    const tap = !!inp.fire && !fireHeld || input.pressed('Enter'); fireHeld = !!inp.fire;
+    if (hunt) {
+      if (hunt.film && tap && hunt.film.t > .6) hunt.skip();
+      C.killcam.update(rdt, tap);
+      if (hunt.film || C.killcam.active && !C.cq.exec) inp = Object.assign({}, inp, IDLE);
+      hunt.pose(dt);
+      if (gate && hunt.enemy) { gate.x = hunt.enemy.pos.x; gate.z = hunt.enemy.pos.z; if (hunt.running && C.phase === 'fight' && !C.dead) C.spawnGroup(); }
+      cineView(!!hunt.film || C.killcam.active);
+    }
     if (C.cannon.phase) inp = Object.assign({}, inp, { lookX: inp.lookX * 0.45, lookY: inp.lookY * 0.45, mx: inp.mx * 0.35, my: inp.my * 0.35, boost: false });
 
     // ---- 自機
-    player.update(dt, inp);
-    if (inHangar(player.pos) && player.pos.y > HANGAR.h - 19) { player.pos.y = HANGAR.h - 19; player.vel.y = Math.min(0, player.vel.y); }   // 機庫屋頂
-    hero.animate(dt, player.animState(C.aimPoint, C.shield.active, !!C.cannon.phase));
+    if (hunt?.film?.kind !== 'intro') { if (hunt?.film) player.flying = false; player.update(dt, inp); }
+    if (inHangar(player.pos) && player.pos.y > HANGAR.h - 19 && player.pos.y < HANGAR.h - 6) { player.pos.y = HANGAR.h - 19; player.vel.y = Math.min(0, player.vel.y); }   // 機庫屋頂
+    if (!hunt?.film || hunt.film.kind !== 'intro') hero.animate(dt, player.animState(C.aimPoint, C.shield.active, !!C.cannon.phase));
     if (hero.footfall) {
       const s = clamp(player.speed / 16, 0.35, 1.3);
       au.footstep(s); cockpit.kick('step', s, hero.footfall);
@@ -550,12 +610,15 @@ export async function startMech(X) {
       radar: C.radar(), px: player.pos.x, pz: player.pos.z,
       route: gate ? [player.pos.x, player.pos.z, gate.x, gate.z] : null, wp: gate ? { x: gate.x, z: gate.z } : null,
     });
-    if (tpView) chaseCam(rdt);
+    if (C.killcam?.active) C.killcam.place(camera, rdt);
+    else if (hunt?.film) hunt.frame(rdt);
+    else if (tpView) chaseCam(rdt);
     C.aimSkip = tpView ? chaseSkip : 0;
 
     // ---- 流程：走出機庫大門（或開場 30 秒）才開打
-    if (!started && (M6.demo || M6.breakout || player.pos.x > HANGAR.x1 + 2 || T > 30)) fight(mission?.startWave || 0);
-    if (!started && T > 5 && T - rdt <= 5) C.say(M6.goal[0], M6.goal[1], 5, 'cy');
+    if (!started && hunt) { if (!hunt.film) { fight(0); C.phaseT = .05; } }
+    else if (!started && (M6.demo || M6.breakout || player.pos.x > HANGAR.x1 + 2 || T > 30)) fight(mission?.startWave || 0);
+    if (!started && !hunt && T > 5 && T - rdt <= 5) C.say(M6.goal[0], M6.goal[1], 5, 'cy');
     // 基地的黑犬打到剩四成：撤退（僚機留下來掩護）
     if (boss && boss.flee && !boss.fleeing && !boss.dead && !boss.dropping && boss.ap <= boss.apMax * boss.flee) {
       fled = true; flee(boss, M6.flee.path);
@@ -587,6 +650,14 @@ export async function startMech(X) {
     if (!ending && !C.dead && M6.chapter === 4 && scoredChoice !== mission?.convoy?.choice) scoreWave(wave, false);
     if (ending) mission?.cinematic(rdt);
     if (!mission?.blocked || ending) C.update(dt, ending ? null : inp, rdt);
+    if (hunt) {
+      hunt.tick(dt, rdt);
+      if (hunt.enemy?.dead && !bossTold) {
+        bossTold = true; C.events = C.events.filter((ev) => !ev.spawn);
+        for (const e of C.enemies.slice()) if (!e.dead && !e.vehicle && e !== hunt.enemy) { const a = Math.atan2(e.pos.x - player.pos.x, e.pos.z - player.pos.z); flee(e, [[e.pos.x + Math.sin(a) * 600, e.pos.z + Math.cos(a) * 600, 70]]); }
+      }
+      if (hunt.over && !ending) C.enemies.length = 0;
+    }
     updFlyers(dt); tankGuard();
     beaconFx(rdt);
     fx.update(dt); fxl.update(dt, true); D.update(dt);
@@ -608,16 +679,16 @@ export async function startMech(X) {
     if (C.hitstop > 0 && C.killMark > 0.9) flashV = Math.max(flashV, 0.06);
     post.u.boot.value = boot;
     post.u.damage.value = Math.min(1, C.damageFx * 0.8);
-    post.u.overdrive.value = odV;
-    post.u.speed.value = speedV;
-    post.u.danger.value = dangerV;
+    post.u.overdrive.value = cine ? 0 : odV;
+    post.u.speed.value = cine ? 0 : speedV;
+    post.u.danger.value = cine ? 0 : dangerV;
     post.u.flash.value = flashV;
     baseLayers();
-    if (!tpView) cockpit.targetView(renderer, scene, cockpit.economy ? null : C.lockTarget);
-    seeThrough();
+    if (!tpView && !cine) cockpit.targetView(renderer, scene, cockpit.economy ? null : C.lockTarget);
+    if (!cine) seeThrough();
     post.render(T);
     mhud.draw(rdt, { boot, combat: C, player, stages: 1, groundY: world.height(player.pos.x, player.pos.z), tp: tpView, label: M6.label });
-    drawGoal();
+    if (!cine) drawGoal();
     mission?.draw(mhud);
     zhud.draw(rdt, G);
 
@@ -642,6 +713,6 @@ export async function startMech(X) {
 
   applyView();
   window.__m6 = { fake: null, get combat() { return C; }, player, hero, get wave() { return wave; }, get ending() { return ending; }, fight, tick,
-    get gate() { return gate; }, get boss() { return boss; }, get fled() { return fled; }, get cp() { return cp; }, mission, restart, flyers };
+    hunt, get cine() { return cine; }, get gate() { return gate; }, get boss() { return boss; }, get fled() { return fled; }, get cp() { return cp; }, mission, restart, flyers };
   return { tick, cockpit, get combat() { return C; }, get holdsInput() { return !!mission?.blocked; }, setPaused: (on) => { if (mission) mission.panel.style.visibility = on ? 'hidden' : ''; }, setQuality: (q) => fx.setQuality(q) };
 }

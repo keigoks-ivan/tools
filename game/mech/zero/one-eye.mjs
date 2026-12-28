@@ -24,8 +24,9 @@ export function zoneOf(p, done) {
   return p.y > 6.6 ? 'roof' : p.y > 2.4 ? 'home' : 'shop';
 }
 
-function searchlight(scene) {
-  const lamp = new THREE.SpotLight(0xffffff, 0, 30, .16, .55, 2); lamp.castShadow = false; lamp.name = '獨眼・探照燈'; scene.add(lamp, lamp.target);
+// lit＝false：只畫光束，不真的照亮東西（機體尺度的戰場不加燈）
+export function searchlight(scene, lit = true) {
+  const lamp = lit ? new THREE.SpotLight(0xffffff, 0, 30, .16, .55, 2) : null; if (lamp) { lamp.castShadow = false; lamp.name = '獨眼・探照燈'; scene.add(lamp, lamp.target); }
   const geo = new THREE.CylinderGeometry(1, .06, 1, 28, 6, true).rotateX(Math.PI / 2).translate(0, 0, .5);
   const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
     uniforms: { color: { value: white.clone() }, power: { value: 0 } },
@@ -44,10 +45,11 @@ function searchlight(scene) {
       mat.uniforms.color.value.copy(white).lerp(red, heat); mat.uniforms.power.value = power * (.42 + .5 * heat);
       cone.position.copy(eye); cone.lookAt(at); cone.scale.set(Math.tan(angle) * len, Math.tan(angle) * len, len);
       flare.position.copy(eye); flare.quaternion.copy(camera.quaternion); flare.scale.setScalar(2.1 + heat);
+      if (!lamp) return;
       lamp.position.copy(eye); lamp.target.position.copy(at); lamp.target.updateMatrixWorld(); lamp.angle = angle * 1.25;
       lamp.color.copy(mat.uniforms.color.value); lamp.distance = len + 3; lamp.intensity = power * (20 + 30 * heat) * Math.max(16, len * len);
     },
-    off() { cone.visible = flare.visible = false; lamp.intensity = 0; },
+    off() { cone.visible = flare.visible = false; if (lamp) lamp.intensity = 0; },
     lamp,
   };
 }

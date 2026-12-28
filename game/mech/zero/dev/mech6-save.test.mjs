@@ -12,7 +12,7 @@ function fixture(checkpoint) {
   return { data, load };
 }
 
-test('蒼焰八波交戰與趕路各還原至上一次落點，勝利才結束續玩', () => {
+test('蒼焰每一場交戰與追逐各還原至上一次落點，勝利才結束續玩', () => {
   const { data, load } = fixture({ chapter: 6 });
   const game = load();
   assert.equal(game.resume, null);
@@ -57,7 +57,7 @@ test('失落防線與試玩版自行處理檢查點和結局', () => {
 });
 
 test('舊版第六章救援作業存檔直接回到所在戰區，接戰後只存戰鬥進度',()=>{
-  for(const wave of [1,2,4,5,6]){
+  for(const wave of [1,2,3]){
     const {data,load}=fixture({chapter:6,wave,gate:true,job:{wave,level:2},sortieAid:{crew:1}});
     const game=load(),[x,z,yaw]=MECH6.waves[wave].cp;
     assert.deepEqual(game.resume.cp,{x,z,yaw});

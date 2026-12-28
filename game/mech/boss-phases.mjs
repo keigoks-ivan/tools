@@ -27,7 +27,7 @@ export class BossPhases {
   phase(e) { return e.act || 0; }
   name(e) { return NAMES[e.act || 0]; }
   // 會撤退的頭目：把階段平均放在撤退線以上
-  cut(e, i) { const floor = e.fleeAt || e.flee || 0; return floor + (1 - floor) * DUEL.cuts[i]; }
+  cut(e, i) { if (e.cuts) return e.cuts[i]; const floor = e.fleeAt || e.flee || 0; return floor + (1 - floor) * DUEL.cuts[i]; }
 
   // 傷害結算前：回傳實際傷害與失衡，shift＝這一下剛好打進下一階段
   limit(e, dmg, stag) {

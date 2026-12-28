@@ -149,7 +149,7 @@ export class CloseCombat {
 
   begin(e) {
     const C = this.C, pl = C.player;
-    this.exec = { e, phase: 'wind', t: 0, air: pl.flying, struck: false };
+    this.exec = { e, phase: 'wind', t: 0, air: pl.flying, struck: false, best: 1e9, stall: 0, over: 0 };
     C.killcam?.exec(e, this.isBoss(e) || e.kind === 'ace' || e.kind === 'heavy');
     C.lockTarget = e; C.stopShield(); C.shield.cooldown = Math.min(C.shield.cooldown, CQ.guard.refund);
     if (C.cannon.phase === 'charge') C.cannon.phase = null;
@@ -188,9 +188,13 @@ export class CloseCombat {
     const reach = (hero.firstPerson ? K.reach + 2.5 : K.reach) * (.5 + .5 * e.scale), dx = e.pos.x - pl.pos.x, dz = e.pos.z - pl.pos.z, d = Math.hypot(dx, dz), dy = e.pos.y - pl.pos.y;
     if (X.phase === 'rush') {
       const left = Math.max(0, d - reach), v = Math.min(K.speed, left / Math.max(dt, .008));
-      const lift = Math.abs(dy) > 3 && !this.noFly;
+      // 被擋住了：矮房子直接撞穿，撞不穿的從上面翻過去
+      if (d < X.best - .5) { X.best = d; X.stall = 0; } else if (left > 1.2) X.stall += dt;
+      if (X.stall > .06 && !X.over) { X.stall = 0; if (!this.breach(dx / Math.max(d, .1), dz / Math.max(d, .1)) && !this.noFly) { X.over = .34; X.t = Math.min(X.t, .3); } }
+      const over = X.over > 0; if (over) { X.over -= dt; if (X.over <= 0) X.over = -1; }
+      const lift = over || Math.abs(dy) > 3 && !this.noFly;
       if (lift) { pl.flying = true; pl.grounded = false; pl.airT = Math.max(pl.airT, 1); }
-      pl.dashV.set(dx / Math.max(d, .1) * v, lift ? clamp(dy / Math.max(.08, left / K.speed), -110, 110) : 0, dz / Math.max(d, .1) * v);
+      pl.dashV.set(dx / Math.max(d, .1) * v, over ? 74 : lift ? clamp(dy / Math.max(.08, left / K.speed), -110, 110) : 0, dz / Math.max(d, .1) * v);
       pl.dashT = .07;
       hero.swing = .84 - .12 * Math.min(1, X.t / .3);
       if (left < 1.2 && Math.abs(dy) < 9) {
@@ -204,6 +208,18 @@ export class CloseCombat {
     hero.swing = X.t < K.strike ? .7 - .15 * X.t / K.strike : Math.max(.02, .55 * (1 - (X.t - K.strike) / K.recover));
     if (!X.struck && X.t >= K.strike) this.strike(e, dx / Math.max(d, .1), dz / Math.max(d, .1));
     if (X.t >= K.strike + K.recover) this.finish();
+  }
+
+  // 前面這一步有沒有撞得穿的矮建築
+  breach(dx, dz) {
+    const C = this.C, w = C.world, p = C.player.pos; let hit = false; if (!w?.nearBoxes || !w.hitBuilding) return false;
+    for (const b of w.nearBoxes(p.x + dx * 6, p.z + dz * 6, 5, [])) {
+      if (!b.bld || b.bld.st !== 0 || b.top > p.y + 15 || b.top < p.y + 1) continue;
+      const at = V3(clamp(p.x, b.x0, b.x1), Math.min(b.top - .5, p.y + 4), clamp(p.z, b.z0, b.z1));
+      const ox = at.x - p.x, oz = at.z - p.z; if (Math.hypot(ox, oz) > 8 || ox * dx + oz * dz < -1) continue;
+      w.hitBuilding(at, 999, V3(-dx, 0, -dz)); C.audio.explosion?.(at, .9); C.fx.dust?.(at, 3.4); this.jolt(.7, 1); hit = true;
+    }
+    return hit;
   }
 
   strike(e, dx, dz) {

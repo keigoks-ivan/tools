@@ -18,7 +18,7 @@ test('opening guards leave room to observe before larger resident groups', () =>
   }
 });
 test('opening mech arrivals build from one unit to pairs and trios before support', () => {
-  const wave = MECH6.waves[0];
+  const wave = { list: Array(6).fill(['grunt']), reinforce: [['grunt']] };
   const times = [...wave.list, ...wave.reinforce].map((_, i) => waveArrivalTime(wave, i, true));
   assert.equal(times.filter(t => t <= 10).length, 1);
   assert.equal(times.filter(t => t <= 20).length, 3);
@@ -84,13 +84,13 @@ test('all three campaigns have finite authored reinforcements and leave infiltra
   assert.equal(ENCOUNTERS.flatMap(e => e.stealth?.reinforce || []).length, 3);
   assert.deepEqual(ENCOUNTERS.filter(e=>e.after).map(e=>[e.id,e.enemies.length]), [['D1',5],['D2',3],['D3',3],['I2',7]]);
   assert.equal(LAST.flatMap(e => e.response?.enemies || []).length, 19);
-  assert.equal(MECH6.waves.flatMap(w => w.reinforce || []).length, 8);
+  assert.equal(MECH6.waves.flatMap(w => w.reinforce || []).length, 2);
   assert.equal(Object.values(MECH_CONFIGS).flatMap(c => c.waves).flatMap(w => w.reinforce).length, 22);
   for (const E of [...ENCOUNTERS, ...LAST]) {
     if (E.operation?.bypass) assert(!E.response);
     for (const d of E.response?.enemies || []) { assert(Number.isFinite(d.x)); assert(Number.isFinite(d.z)); assert(E.response.delay >= 5); }
   }
-  for (const W of [ ...MECH6.waves, ...Object.values(MECH_CONFIGS).flatMap(c => c.waves) ]) {
+  for (const W of [ ...MECH6.waves.filter(w => w.reinforce), ...Object.values(MECH_CONFIGS).flatMap(c => c.waves) ]) {
     assert(W.reinforce.length <= 2);
     assert(W.reinforce.every(d => d[0] === 'grunt' && Number.isFinite(d[1]) && Number.isFinite(d[2])));
     assert(W.reinforce.every(d => W.list.some(p => p[1] === d[1] && p[2] === d[2])));
