@@ -1,5 +1,6 @@
 // 續作港口撤離線：前三章有自己的地圖、觸發區與敵人，僅共用操作介面。
 import * as THREE from 'three';
+import { garrison } from '../zero/muster.mjs?v=1';
 import { MECH6 as PREQUEL_CONTROLS } from '../zero/script.js';
 export { customsClueForEscort, customsConvoyConfig } from './convoy-plan.mjs';
 export { escortSupport, applyEscortSupport } from './campaign-support.mjs';
@@ -330,6 +331,7 @@ const branchEncounters = (contact, entry, clue, customsClue, support) => ENCOUNT
   };
   return e;
 });
+garrison('lastline', ENCOUNTERS);
 const intactOpening = branchEncounters(intactContact, RELAY_CUSTOMS.intact,
   '交班紀錄上寫著重印的時間。我拿這個時間去找原始簽章。', 'shift-log',
   '交班紀錄也有東岸卸貨車道的開放時間。我把那班空檔留給醫療車隊。');

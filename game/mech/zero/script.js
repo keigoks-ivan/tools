@@ -1,5 +1,6 @@
 // 前五章沿用原檢查點識別碼。敵人獨立巡邏，任務由玩家行動推進。
 import * as THREE from 'three';
+import { garrison } from './muster.mjs?v=1';
 
 const V = (x, z, y = 0) => new THREE.Vector3(x, y, z);
 const OP = '白鷺（指揮所）', ME = '零號', EN = '獵犬軍團通訊', DOG = '黑犬（獵犬軍團）', HAYA = '隼（錄音）', NOISE = '通訊';
@@ -600,3 +601,4 @@ export const OUTPOSTS = [
     { type: 'trooper', x: 88, z: 75, yaw: Math.PI },
   ] },
 ];
+garrison('zero', ENCOUNTERS);

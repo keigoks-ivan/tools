@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
 import { FieldOps } from '../zero/field.js';
+import { DRONE } from '../zero/drone.mjs';
 import { ENCOUNTERS as ZERO, OUTPOSTS as ZPOSTS } from '../zero/script.js';
 import { ENCOUNTERS as LAST, OUTPOSTS as LPOSTS } from '../lastline/script.js';
 const input = key => ({ pressed: k => k === key });
@@ -23,7 +24,7 @@ test('supplies require a cleared post, a present living operator, visible access
   G.solid.sees=()=>false;F.update(input('KeyE'));assert.equal(f.refills,0);G.solid.sees=()=>true;
   G.hud.prompt='主線互動';F.update(input('KeyE'));assert.equal(G.hud.prompt,'主線互動');G.hud.prompt=null;
   F.update(input(null));assert.equal(f.refills,0);G.hud.prompt=null;F.update(input('KeyE'));
-  assert.equal(G.player.hp,75);assert.equal(G.nadeN,3);assert.equal(f.refills,1);assert.equal(f.saves,1);assert.equal(G.scout.ammo,30);
+  assert.equal(G.player.hp,75);assert.equal(G.nadeN,3);assert.equal(f.refills,1);assert.equal(f.saves,1);assert.deepEqual([G.scout.hp,G.scout.missiles,G.scout.battery],[DRONE.hp,DRONE.missile.max,DRONE.battery]);
 });
 test('claims are one-time, capped, saved and backwards compatible',()=>{
   const f=fixture(),{F,G,rs}=f;rs.forEach(r=>r.dead=true);G.player.hp=90;G.nadeN=4;F.selected='FREE_TEST';F.update(input('Tlock'));

@@ -2,7 +2,9 @@
 import * as THREE from 'three';
 import { loseContact } from './guard-duty.mjs';
 import { startRide } from './patrol-transport.mjs';
-export const MAX_ACTORS = 24;
+export const MAX_ACTORS = 32;
+// 低、中畫質同時在場的人數少一點，把速度留給較弱的電腦。
+export const actorLimit = G => [18, 26][G.fx?.quality] ?? MAX_ACTORS;
 const fields = ['hp', 'state', 'aware', 'pi', 'wait', 'ammo', 'nades', 'id', 'role', 'side', 'notSeen', 'searchT', 'lostTime', 'tookRide'];
 const point = a => Array.isArray(a) && a.length === 3 && a.every(Number.isFinite);
 export class Patrols {
@@ -12,7 +14,8 @@ export class Patrols {
     this.ride=null;
     if(this.G.patrols===this)this.G.nextExchange=0;
   }
-  reset(done, saved = []) {
+  // from＝選關時的章節：前面章節的守軍當作已經解決，不會站在新起點旁邊。
+  reset(done, saved = [], from = 0) {
     this.clearRide();
     this.records = []; this.clock = 0;
     const states = new Map((Array.isArray(saved) ? saved : []).map(s => [s.key, s]));
@@ -23,7 +26,7 @@ export class Patrols {
         const key = E.id + ':' + i, old = states.get(key);
         const pos = new THREE.Vector3(def.x, def.y || (def.type === 'drone' ? 4 : 0), def.z);
         if (def.type !== 'drone') pos.y = this.G.solid.floorAt(pos.x, pos.z, pos.y + .5);
-        const data = { state: def.patrol || def.type === 'drone' ? 'patrol' : 'idle', pi: 0, wait: 1 + i * .3, yaw: def.yaw || 0, dead: done.has(E.id) && !E.operation?.bypass && !E.operation?.breakthrough };
+        const data = { state: def.patrol || def.type === 'drone' ? 'patrol' : 'idle', pi: 0, wait: 1 + i * .3, yaw: def.yaw || 0, dead: E.ch < from || done.has(E.id) && !E.operation?.bypass && !E.operation?.breakthrough };
         if (old && point(old.p) && Math.max(Math.abs(old.p[0]), Math.abs(old.p[2])) < (this.G.footExtent || 320) + 32 && old.p[1] < 40 &&
           (old.p[1]>=0 || old.p[1]>=-6.01 && this.G.solid.lowerLevels?.some(l=>old.p[0]>=l.x0&&old.p[0]<=l.x1&&old.p[2]>=l.z0&&old.p[2]<=l.z1&&old.p[1]>=l.y-.01))) {
           pos.fromArray(old.p); data.dead = !!old.dead;
@@ -112,9 +115,9 @@ export class Patrols {
       } else this.distant(r, elapsed);
     }
     const near = this.records.filter(r => !r.dead && !r.actor && (r.pos.distanceTo(this.G.player.pos) < warmRange || r.pos.distanceTo(center) < 95 && visible(r))).sort((a, b) => Math.min(a.pos.distanceToSquared(this.G.player.pos), a.pos.distanceToSquared(center)) - Math.min(b.pos.distanceToSquared(this.G.player.pos), b.pos.distanceToSquared(center)));
-    let slots = warm ? MAX_ACTORS : 4;
+    let slots = warm ? MAX_ACTORS : 4; const limit = actorLimit(this.G);
     for (const r of near) {
-      if (slots <= 0 || this.G.enemies.filter(e => !e.dead).length >= MAX_ACTORS) break;
+      if (slots <= 0 || this.G.enemies.filter(e => !e.dead).length >= limit) break;
       this.create(r); slots--;
     }
     if(this.ride){

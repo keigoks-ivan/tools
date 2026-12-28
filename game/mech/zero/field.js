@@ -1,4 +1,5 @@
 // 支線只讀常駐駐軍，不改主線順序，也不靠附近模型是否載入判定清場。
+import { DRONE } from './drone.mjs?v=1';
 export class FieldOps {
   constructor(G, outposts) { this.G = G; this.outposts = outposts; this.claimed = new Set(); this.selected = null; }
   reset(saved) { this.claimed = new Set((Array.isArray(saved?.claimed) ? saved.claimed : []).filter(id => this.outposts.some(o => o.id === id))); this.selected = null; }
@@ -17,7 +18,7 @@ export class FieldOps {
       G.hud.prompt = `按 E 領取 ${o.name}補給`;
       if (!input.pressed('KeyE') && !input.pressed('Tlock')) return;
       this.claimed.add(o.id); G.player.hp = Math.min(100, G.player.hp + 35); G.nadeN = Math.min(5, G.nadeN + 2); G.vm.refill();
-      if (!G.scout.destroyed) { G.scout.hp = 45; G.scout.ammo = 30; G.scout.battery = 45; }
+      if (!G.scout.destroyed) { G.scout.hp = DRONE.hp; G.scout.missiles = DRONE.missile.max; G.scout.battery = DRONE.battery; }
       G.hud.prompt = null; G.hud.note('哨站補給：生命＋35、手榴彈＋2、彈匣補滿', '#b7efad');
       if (this.selected === o.id) this.selected = null;
       G.onFieldClaim?.(); return;

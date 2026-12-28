@@ -1015,6 +1015,8 @@ export function buildMap(scene, mats, solid, PL, A, world) {
   for (const x of [-90, -75, -55]) { prop('plastic_crate_02', x, -117); prop('steel_frame_shelves_01', x, -88, 0, 0, { scale: .14 }); }
   for (const [x, z, c] of [[-95, -50, [.55, .38, .3]], [-60, -52, paint], [-20, -74, [.63, .58, .4]], [30, -85, paint]]) container(x, z, c);
   for (const [x, z] of [[-78, -64], [-42, -59], [-8, -63], [22, -58], [0, 24], [29, 35]]) prop('concrete_road_barrier_02', x, z, 0, Math.PI / 2);
+  // 第 3 章起點前方的掩體，留出中間往起重架的路。
+  for (const [x, z] of [[-3.5, 10.4], [-1.9, 10.4], [-7, 14.5], [-5.4, 14.5]]) prop('concrete_road_barrier_02', x, z, 0, 0);
   target('jam1', -71, -71); target('jam2', -38, -71); target('jam3', -4, -71);
   shed(10, 36, -51, -23, 5.2, 'z', 1.4);
   prop('metal_office_desk', 25, -31); item('rec_a', 'cardboard_box_01', 20, -31, .8);

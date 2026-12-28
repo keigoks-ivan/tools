@@ -212,7 +212,7 @@ export class Trooper {
     }
     // ---- 察覺：看得到就累積（越近越快；蹲著、在暗處慢一點）
     if (this.state !== 'combat') {
-      if (this.sees) this.aware += dt * (1.3 / Math.max(1, dist / 7)) * (P.crouchK > 0.5 ? 0.55 : 1) * (P.sprint ? 1.5 : 1);
+      if (this.sees && !(G.calm?.on && dist > 13)) this.aware += dt * (1.3 / Math.max(1, dist / 7)) * (P.crouchK > 0.5 ? 0.55 : 1) * (P.sprint ? 1.5 : 1);
       else this.aware = Math.max(0, this.aware - dt * 0.06);
       if (this.aware >= 1) this.alert(P.pos, 1);
     }
@@ -726,7 +726,7 @@ export class Drone {
     const scout = spotScout(this, dt), attack = scout || P, targetSeen = !!scout || this.sees, targetEye = scout ? scout.pos : eye;
     this.reportT -= dt;
     if (this.state === 'combat' && this.sees && !scout && this.reportT <= 0) { this.reportT = 1.2; shareContact(G.enemies, this, 36, (e, p) => { if (!e.sees) e.alert(p, 0.8, true); }); }
-    if (this.state !== 'combat' && this.sees) { this.aware += dt * 1.2; if (this.aware >= 1) { this.state = 'combat'; G.audio.radio('enemy', this.pos); } }
+    if (this.state !== 'combat' && this.sees && !G.calm?.on) { this.aware += dt * 1.2; if (this.aware >= 1) { this.state = 'combat'; G.audio.radio('enemy', this.pos); } }
     loseContact(this, dt, targetSeen, true);
     // 移動：巡邏繞圈；戰鬥時在玩家前上方 8～14 m 的圈上側飛
     this.goalT -= dt;

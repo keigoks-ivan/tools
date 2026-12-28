@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import { frameTitle, createHangarTitleLighting } from '../title-visual.mjs?v=3';
 import { carMaterials } from './props.js';
 import { Reinforcements } from '../reinforcements.mjs';
-import { Patrols, arrivalPoint, updateInfantry, MAX_ACTORS } from './patrol.js';
+import { Reserve, Calm } from './muster.mjs?v=1';
+import { Patrols, arrivalPoint, updateInfantry, actorLimit } from './patrol.js';
 import { Contacts, Scout } from './recon.js';
 import { FieldOps } from './field.js';
 import { FieldMap, MapCamera } from './field-map.mjs';
@@ -485,13 +486,13 @@ const fieldMap = G.fieldMap = new FieldMap(G, S.FIELD_BOUNDS, () => { fieldMap.c
 }) });
 G.ground = new VehicleOps({G,campaign:campaign?'lastline':'zero',materials:carMaterials(),surfaces:SURF,map,input,camera,pause,resume,
   canOpen:()=>!demo&&state==='play'&&stage==='play'&&!finale&&!player.dead,
-  fallback:()=>map.marks[S.CHAPTERS[chapter-1].start],spawn:d=>G.enemies.filter(e=>!e.dead).length<MAX_ACTORS?spawn(d):null,shoot:vehicleShoot,
+  fallback:()=>map.marks[S.CHAPTERS[chapter-1].start],spawn:d=>G.enemies.filter(e=>!e.dead).length<actorLimit(G)?spawn(d):null,shoot:vehicleShoot,
   changed:saveJourney
 });
 addEventListener('keydown',e=>{if(!e.repeat&&!G.ground.menu.hidden&&['KeyK','Escape'].includes(e.code)){e.preventDefault();e.stopPropagation();G.ground.closeMenu();}});
 function showFieldMap() { if (stage !== 'play' || finale || player.dead) return; pause(); input.unlock(); fieldMap.open(); }
 $('fieldOpen').onclick = showFieldMap;
-function arrive(def) { if (G.enemies.filter(e => !e.dead).length >= MAX_ACTORS) return null; const at = arrivalPoint(G, def); return at ? spawn(at) : null; }
+function arrive(def) { if (G.enemies.filter(e => !e.dead).length >= actorLimit(G)) return null; const at = arrivalPoint(G, def); return at ? spawn(at) : null; }
 function reinforce(a, defs, delay = 0) {
   const source = a.list.find(e => !e.dead && e.sees && e.lastSeen) || a.list.find(e => e.state === 'combat' && e.lastSeen);
   const at = source?.lastSeen || new THREE.Vector3(a.E.guide[0], 0, a.E.guide[1]);
@@ -502,14 +503,14 @@ function markDone(id, old = false) { done.add(id); doneT[id] = old ? -1e9 : G.t;
 const optionalCombat = E => E.operation?.bypass || E.operation?.breakthrough;
 function startEncounter(E) {
   if(E.operation?.kind==='escort'){for(const o of rescuedCrew)o.dispose();rescuedCrew.length=0;}
-  const reinforcements = new Reinforcements();
+  const reinforcements = new Reinforcements([10, 13, 16][fx.quality] ?? 13);
   const list = patrols.group(E);
   if (E.after) reinforcements.add(E.enemies.map(d => ({ ...d, alert: true, lastSeen: new THREE.Vector3(E.guide[0], 0, E.guide[1]) })), G.t);
   // hold＝守住幾秒（期間一波波增援）；stealth＝別被發現（被發現就叫增援）；targets＝要炸掉的東西；pickups＝要撿的東西（全部都要做完、敵人全倒才算清完）
   const tg = E.targets ? E.targets.map((id) => map.targets[id] && map.targets[id].obj).filter(Boolean) : null;
   // 已經撿過的東西（死掉重來時）算數，不用再撿一次（模型也已經收起來了）
   const got = new Set((E.pickups || []).map((P, i) => (pickedItems.has(P.id) ? i : -1)).filter((i) => i >= 0));
-  const a = { E, list, reinforcements, operation:E.operation&&footOps?footOps.createFootOperation(E,G,input):null, picked: false, t0: G.t, n: list.length, holdT: 0, wave: 0, pressure:0, spotted: false, tg, got, beats: new Set() };
+  const a = { E, list, reinforcements, operation:E.operation&&footOps?footOps.createFootOperation(E,G,input):null, picked: false, t0: G.t, n: list.length, holdT: 0, wave: 0, pressure:0, spotted: false, reserve: new Reserve(E), tg, got, beats: new Set() };
   active.push(a);
   if (E.response) reinforce(a, E.response.enemies, E.response.delay);
   for (const [who, text, now] of E.lines) hud.say(who, text, 3.6, now);
@@ -532,6 +533,7 @@ function encDone(a) {
 const mm = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 const pickedItems = new Set();   // 這一章撿過的東西（map.items 的 id）
 function updateMissions(dt) {
+  G.calm?.update(G);
   hud.pins.length = 0;
   for(let i=rescuedCrew.length-1;i>=0;i--){const o=rescuedCrew[i],p=o.task.pos;if(Math.hypot(player.pos.x-p[0],player.pos.z-p[1])>30){o.dispose();rescuedCrew.splice(i,1);}else o.update(dt);}
   for (const a of active) {
@@ -585,8 +587,10 @@ function updateMissions(dt) {
       const due=Math.min(E.pressure.list.length,Math.floor(a.operation.task.time/E.pressure.gap));
       if(a.pressure<due){reinforce(a,[E.pressure.list[a.pressure++]]);hud.note(E.pressure.note || '裝卸門增援・守住配電箱','#ff6a55');}
     }
+    const squad = !player.dead && (!a.operation || !a.operation.done) && a.reserve.tick(G.t, a.list, a.reinforcements.pending.length, player.pos);
+    if (squad) reinforce(a, squad, 1);
     const arrived = a.reinforcements.tick(G.t, G.enemies.filter(e => !e.dead && (e.state === 'combat' || e.pos.distanceTo(player.pos) < 35)).length, arrive);
-    if (arrived) { a.list.push(arrived); hud.note('增援到場・注意側翼', '#ff6a55'); }
+    if (arrived) { a.list.push(arrived); if (G.t - (G.arriveNote ?? -99) > 9) { G.arriveNote = G.t; hud.note('增援到場', '#ff6a55'); } }
   }
   const bodies = G.enemies.filter(e => e.dead);
   for (const e of bodies) e.retireAt ??= G.t;
@@ -707,7 +711,8 @@ function startChapter(n, announce = true) {
   vm.refill();
   G.field.reset(); $('fieldOpen').hidden = false;
   G.playerEye.copy(player.eye);
-  patrols.reset(done); patrols.update(0, true);
+  patrols.reset(done, [], n); patrols.update(0, true);
+  G.calm = new Calm(player.pos, G.t);
   checkpoint = footCheckpoint();
   G.chapterTag = `CHAPTER ${String(n).padStart(2,'0')}　${C.name}`;
   const first = objective();
