@@ -5,7 +5,7 @@ export function createInput($,actions){
   const stop=e=>{if(e.cancelable)e.preventDefault()};
   for(const el of document.querySelectorAll('#field,#stick,[data-do]')){el.addEventListener('touchstart',stop,{passive:false});el.addEventListener('touchend',stop,{passive:false})}
   addEventListener('keydown',e=>{
-    if(e.ctrlKey||e.altKey||e.metaKey||e.repeat)return;
+    if(document.querySelector('dialog[open]')||e.ctrlKey||e.altKey||e.metaKey||e.repeat)return;
     if(e.code==='Escape'||e.code==='KeyP')return actions.pause();
     if(e.code==='KeyM')return actions.mute();
     if(!actions.playing()){if(e.code==='Enter'||e.code==='Space'||e.code==='KeyJ')actions.confirm(e);return}
@@ -25,15 +25,16 @@ export function createInput($,actions){
     if(!actions.playing())return;
     f.setPointerCapture(e.pointerId);
     if(e.pointerType==='mouse'){if(e.button===0){tap.add('attack');held.add('mouse')}if(e.button===2)tap.add('heavy');if(e.button===1){e.preventDefault();tap.add('lock')}}
-    drag={id:e.pointerId,x:e.clientX,y:e.clientY};
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,mouse:e.pointerType==='mouse',active:false};
   };
-  f.onpointermove=e=>{if(drag?.id!==e.pointerId)return;actions.rotate((e.clientX-drag.x)*.0062,(e.clientY-drag.y)*.004);drag.x=e.clientX;drag.y=e.clientY};
+  f.onpointermove=e=>{if(drag?.id!==e.pointerId)return;if(!drag.active&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<(drag.mouse?3:6))return;drag.active=true;actions.rotate((e.clientX-drag.x)*.0062,(e.clientY-drag.y)*.004);drag.x=e.clientX;drag.y=e.clientY};
   f.onlostpointercapture=e=>{held.delete('mouse');if(drag?.id===e.pointerId)drag=null};
   const pad=$('stick');
   pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);stick=e.pointerId;pad.onpointermove(e)};
   pad.onpointermove=e=>{
     if(stick!==e.pointerId)return;const b=pad.getBoundingClientRect(),r=b.width*.36,x=e.clientX-b.x-b.width/2,y=e.clientY-b.y-b.height/2,k=Math.max(r,Math.hypot(x,y));
-    sx=x/k;sy=y/k;$('knob').style.transform=`translate(${sx*r}px,${sy*r}px)`;
+    const length=Math.hypot(x,y)/k,gain=length>.14?(length-.14)/(.86*length):0;
+    sx=x/k*gain;sy=y/k*gain;$('knob').style.transform=`translate(${sx*r}px,${sy*r}px)`;
   };
   pad.onlostpointercapture=()=>{stick=null;sx=sy=0;$('knob').style.transform=''};
   return {reset,read(yaw,dt){
@@ -41,6 +42,7 @@ export function createInput($,actions){
     actions.rotate((d('ArrowRight')-d('ArrowLeft'))*dt*2.6,(d('ArrowDown')-d('ArrowUp'))*dt);
     const x=sx+d('KeyD')-d('KeyA'),y=sy+d('KeyS')-d('KeyW'),c=Math.cos(yaw),s=Math.sin(yaw);
     const out={x:x*c+y*s,z:-x*s+y*c,hold:keys.has('KeyJ')||held.has('attack')||held.has('mouse')};
+    out.walk=keys.has('KeyC');
     out.guard=keys.has('KeyE')||held.has('guard')||tap.has('guard');
     out.presses=presses.filter(n=>n!=='guard'&&n!=='lock');out.lockNow=tap.has('lock');tap.clear();return out;
   }};

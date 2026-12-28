@@ -4,6 +4,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { War, TANG, YAN, turn } from './war.js';
+import { arena, equip, finishArena, modes } from './pass.js';
 import { begin } from './mission.js';
 import { battles, byId } from './battles.js';
 import { cast } from './cast.js';
@@ -40,6 +41,7 @@ const small=matchMedia('(pointer:coarse)').matches||query.has('mobile'),quality=
 const store={get(k){try{return localStorage.getItem('tang-war.'+k)}catch{return null}},set(k,v){try{localStorage.setItem('tang-war.'+k,v)}catch{}}};
 const audio=createSound({kit,score,small,storage:{getItem:k=>store.get('sound.'+k),setItem:(k,v)=>store.set('sound.'+k,v)}});
 
+$('loadtext').textContent='啟動 3D 畫面……';
 const renderer=new T.WebGLRenderer({canvas:$('field'),antialias:false,powerPreference:'high-performance'});
 renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.98;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;
 let ratio=min(devicePixelRatio||1,small?1.25:1.5);
@@ -80,22 +82,22 @@ const crowd=x=>typeof x==='function'?/\.(folk|convoy)\(/.test(String(x)):!!x&&ty
 const calls=(x,seen=new Set())=>{if(typeof x==='function'||typeof x==='string'){for(const m of String(x).matchAll(/[a-z]+\d?/g)){const b=cast[m[0]]?.like||m[0];if(sculpted[b])seen.add(b)}}else if(x&&typeof x==='object')for(const k in x)calls(x[k],seen);return seen};
 // Faces in the panels are cut from the same drawings the bodies were made from.
 const drawn='po su yancap nan yao zanmo guo li bi pugu wang xun bai cheng nanj lei cuig malin luo cui tian anshou lirg sun shi hong chuan qi yue yehu menwu gai linghu cai zhang yang mazh antq zhou xud chaoyi longx kid dreamer kang baba digger doc helan wangda quanx riyueb gaohui hunj'.split(' ');
-async function faces(){await Promise.all(drawn.map(async id=>{const i=new Image();i.src='art/faces/'+id+'.webp';await i.decode();portraits[id]=i.src}))}
+function faces(){for(const id of drawn)portraits[id]='art/faces/'+id+'.webp'}
 function clearField(){for(const a of actors.values())a.dispose();actors.clear();hero?.dispose();hero=null}
 const person=id=>{if(women[id]){const w=women[id];w.enter(stage);return w}return createGeneral(stage,rig,id,horseMat)};
 
 let saved=null;
 let free=false;// 自由模式: any battle, any fighter, nothing written in the story's record
-function keep(){const s=war.script;if(s.index<1||!s.battle)return saved=null;
-  saved={id:battle.id,hero:war.hero.id,hard:war.hard,from:s.index,taken:[...s.taken],stats:{...war.stats},power:war.hero.power,real:war.real};if(!free){save.mid=saved;keepSave()}}
+function keep(){const s=war.script;if(s.arena||s.index<1||!s.battle)return saved=null;
+  saved={id:battle.id,school:war.schoolIndex,hero:war.hero.id,hard:war.hard,from:s.index,taken:[...s.taken],stats:{...war.stats},power:war.hero.power,real:war.real};if(!free){save.mid=saved;keepSave()}}
 let loadingWar=0,sky={to:'',k:0,want:0};
 // The words a battle uses for the hour, and whose sky that is.
 const hours={night:'night',dawn:'dawn',smoke:'smoke',curfew:'curfew'};
-async function newWar(id,heroId,again){
+async function newWar(id,heroId,again,challenge){
   const ticket=++loadingWar;clearField();battle=byId[id];saved=again||null;
   await Promise.all([prepare([heroId,...calls(battle)]),troops.ready(battle.side,crowd(battle.parts))]);if(ticket!==loadingWar)return false;
   const b=battle,random=Math.random;
-  const E=edge(weapon(save.arms[heroId],cast[heroId].weaponName).level),B=free?saves.freeBoost(b):saves.boost(save,b);
+  const E=edge(weapon(save.arms[heroId],cast[heroId].weaponName).level),B=free||challenge?saves.freeBoost(b):saves.boost(save,b);
   const w=new War({hero:heroId,hard:again?again.hard:save.hard,crowd:small?120:210,field:b.field,boost:{...B,power:B.power*E.power,edge:E.level},random});
   if(again){Object.assign(w.stats,again.stats);w.hero.power=again.power;w.real=again.real;w.hero.gauge=100}
   // The place first: its walls decide where men may stand.
@@ -104,12 +106,16 @@ async function newWar(id,heroId,again){
     scene=place.scene;view.scene=scene;scene.environment??=shine;if(place.reserve)scene.environmentIntensity=place.theme.stars?.25:.5;scene.add(stage)}
   sky={to:'',k:0,want:0};place.mood?.('night',0);(place.ward||place.siege)?.doors(0,true);
   w.solids=place.probe.solids;w.walls=place.probe.walls;war=w;
-  begin(w,b,{from:again?.from||0,taken:again?.taken,mates:b.heroes});
+  if(id==='tongguan'){
+    w.schoolIndex=again?.school??save.schools[heroId];equip(w,w.schoolIndex);
+  }
+  if(challenge)arena(w,b,challenge);
+  else begin(w,b,{from:again?.from||0,taken:again?.taken,mates:b.heroes});
   place.probe.bases.forEach((c,i)=>Object.defineProperty(c,'flag',{configurable:true,get:()=>war.bases[i]?.flag??1,set(){}}));
   hero=person(heroId);hero.play(arts[heroId].idle,{loop:true});hero.edge?.(E.level,cast[heroId].tint??0xffffff);
   audio.lines(books[b.id]);{const L=books[b.id];if(L)for(const p of b.parts)for(const s of scenes[p.scene]?.shots||[]){for(const u of [s.art&&`art/${s.art}.webp`,s.line&&faceOf(s.line[0],s.line[2])])if(u){const i=new Image();i.src=u}}}
-  props.reset();w.rear=troops.stand(place.reserve?reserves(b):[]);if(w.rear.length)w.reach.n=b.field.n-14;hud.start(w,cast[heroId]);
-  Object.assign(eye,{yaw:0,pitch:.23,free:0,shake:0,close:null,was:false,x:w.hero.x,z:w.hero.z,near:undefined});
+  props.reset();w.rear=troops.stand(!challenge&&place.reserve?reserves(b):[]);if(w.rear.length)w.reach.n=b.field.n-14;hud.start(w,cast[heroId]);
+  Object.assign(eye,{yaw:0,pitch:.23,free:0,shake:0,kick:0,snap:undefined,close:null,was:false,x:w.hero.x,z:w.hero.z,near:undefined});
   camera.far=place.reserve?600:420;camera.updateProjectionMatrix();
   return true;
 }
@@ -133,11 +139,11 @@ function showHero(dt,real){
     const s=war.time-(h.rideSwing??-9);
     if(s<.34)hero.play(A.kit==='spear'?'qiangSweep':'slash1',{key:'ride'+h.rideSwing,rate:1.7,fade:.05});else hero.play('idle',{loop:true,fade:.14});
   }else switch(h.state){
-    case 'idle':action='idle';hero.play(A.idle,{loop:true,fade:.16});break;
-    case 'run':action='run';hero.play(A.run,{loop:true,fade:.11});break;
+    case 'idle':action='idle';if(hero.travel)hero.travel(0,A.idle);else hero.play(A.idle,{loop:true,fade:.16});break;
+    case 'run':action='run';if(hero.travel)hero.travel(h.speed,A.run);else hero.play(A.run,{loop:true,rate:max(.72,min(1.25,h.speed/A.speed)),fade:.095});break;
     case 'move':{
       const m=h.move,clip=m.clip==='land'?'heavyfin':m.clip,rate=(m.clip==='land'?1.4:(lands[clip]||.2)/m.hits[0])*h.quick;
-      hero.play(clip,{key,rate,fade:.05,from:m.clip==='land'?.26:0});
+      hero.play(clip,{key,rate,fade:min(m.heavy?.1:.068,m.hits[0]*.6/h.quick),from:m.clip==='land'?.26:0});
       if(m.loopSpin&&h.t<m.hits.at(-1))yaw+=h.t*19;
       break;
     }
@@ -148,7 +154,7 @@ function showHero(dt,real){
       else hero.play(w+'Guard',{loop:true,fade:.07});
       break;
     }
-    case 'dodge':hero.play('roll',{key:'dodge'+h.slot+Math.round(war.time-h.t),rate:2.5,from:.1,fade:.04});break;
+    case 'dodge':hero.play('roll',{key:'dodge'+h.roll,rate:2.5,from:.1,fade:.04});break;
     case 'jump':hero.play('jump',{key:'jump',rate:1.1,fade:.06});break;
     case 'plunge':hero.play(h.big&&A.kit!=='spear'?'heavyfin':A.air,{key:'plunge',rate:1,fade:.05});break;
     case 'hurt':hero.play('hurt',{key:'hurt'+h.hp,rate:1.3,fade:.04});break;
@@ -189,8 +195,8 @@ function showOfficers(dt){
     if(o.held)a.play('death',{key:'held',rate:3,fade:.08});
     else if(o.mounted&&(o.state==='run'||o.state==='flee')){action='run';a.play('idle',{loop:true,fade:.15})}
     else switch(o.state){
-      case 'idle':action='idle';a.play(S.idle,{loop:true,fade:.18});break;
-      case 'run':action='run';a.play(S.run,{loop:true,fade:.14});break;
+      case 'idle':action='idle';a.travel(0,S.idle);break;
+      case 'run':action='run';a.travel(o.gait||5,S.run);break;
       case 'tell':a.play(o.move.clip,{key:'tell'+o.move.clip+o.lastTell,rate:(lands[o.move.clip]||.3)*.45/o.move.tell,fade:.12});break;
       case 'attack':{const L=lands[o.move.clip]||.3;a.play(o.move.clip,{key:'atk'+o.id+Math.round((war.time-o.t)*10),rate:L*.6/o.move.hit+.12,from:L*.40,fade:.03});break}
       case 'hit':a.play('hurt',{key:'hit'+Math.round((war.time-o.t)*20),rate:1.6,fade:.04});break;
@@ -202,7 +208,9 @@ function showOfficers(dt){
     if(o.risen&&o.alive&&dt&&random()<.6)fx.aura(o.x,.1,o.z,[1,.22,.1]);
     const hot=o.state==='attack'&&o.t<o.move.dur*.75;
     a.hands.forEach((_,i)=>{a.blade(i,vb,vt);const t=fx.trail(o.id+'-'+i);t.material.uniforms.color.value.set(!o.side?0xffc070:o.state==='attack'&&o.move.hard?0xff4a30:0xb9c8e6);t.material.uniforms.power.value=.8;t.push(vb,vt,dt||.0001,hot);
-      if(o.state==='tell'&&o.move.hard&&o.side&&o.target===war.hero){const k=random();fx.flash(vb.x+(vt.x-vb.x)*k,vb.y+(vt.y-vb.y)*k,vb.z+(vt.z-vb.z)*k,.5,[1,.12,.06],.14)}
+      if((o.state==='tell'||o.onPhase&&o.state==='attack'&&!o.struck)&&o.move.hard&&o.side&&o.target===war.hero){
+        const k=random(),strike=o.onPhase&&o.state==='attack'&&o.move.hit-o.t<.24;
+        fx.flash(vb.x+(vt.x-vb.x)*k,vb.y+(vt.y-vb.y)*k,vb.z+(vt.z-vb.z)*k,strike?1.18:.5,[1,.12,.06],.14)}
       if(o.state==='broken'&&random()<.3)fx.flash(o.x+random()-.5,2.1+random()*.3,o.z+random()-.5,.22,[1,.9,.4],.25)});
   }
 }
@@ -214,7 +222,7 @@ const faceOf=(who,mood)=>mood&&book()?.faces.includes(who)?`art/faces/mood/${who
 // One line under the picture; returns how long it takes to say.
 function caption(who,text,mood=0,wait=0){
   const box=$('drsay');clearTimeout(caption.later);box.className='';if(!who)return 0;
-  const on=()=>{$('drname').textContent=cast[who].name;$('drtext').textContent=text;$('drface').style.backgroundImage=`url(${faceOf(who,mood)})`;box.className='on'+($('drart').classList.contains('on')?' bare':'');if(c)audio.speak(c,{under:.4})};
+  const on=()=>{$('drname').textContent=cast[who].name;$('drtext').textContent=text;$('drface').style.backgroundImage=`url(${faceOf(who,mood)})`;box.className='on'+(battle.id==='tongguan'||$('drart').classList.contains('on')?' bare':'');if(c)audio.speak(c,{under:.4})};
   const c=lineOf(who,text)?.clip;if(wait)caption.later=setTimeout(on,wait*1000);else on();return c?c[1]:.9+bare(text).length*.2;
 }
 // Events that came after the call for a scene wait until it is over.
@@ -277,6 +285,9 @@ function hear(events){
   for(const e of events)switch(e.type){
     case 'swing':whoosh(e);break;
     case 'hit':{
+      if(e.heavy&&!e.at){
+        eye.kick=.2;fx.dust(e.x,e.z,min(10,e.n+3),{speed:4,life:.36,size:.34,grow:1.25});
+      }
       const n=e.n;audio.play(e.at?'arrow':e.heavy?'chop':'cut',{gain:min(1,.62+n*.05)});if(!e.at)audio.play('thump',{gain:min(1,.5+n*.06),rate:e.heavy?.8:1});else if(n>2)audio.play('arrow',{gain:.8,delay:.04,rate:.9});
       if(n>3)audio.play('cut',{gain:.6,delay:.03,rate:.92});if(n>6&&!e.at)audio.play('thump',{gain:.8,delay:.05,rate:.9});if(e.heavy&&n>2)audio.play('boom',{gain:min(.95,.35+n*.05)});
       if(e.kills>4)audio.play('taiko',{gain:min(1,.5+e.kills*.05),delay:.02});if(e.kills>11){audio.play('slam',{gain:.6});audio.play('bo',{gain:.5,delay:.03})}
@@ -299,7 +310,12 @@ function hear(events){
     case 'lance':for(let i=0;i<e.len;i+=.9){const x=e.x+sin(e.yaw)*i,z=e.z+cos(e.yaw)*i;fx.flash(x,1.2,z,1.5-.5*i/e.len,[1,.75,.35],.2);if(i%2<.9)fx.dust(x,z,2,{speed:4,size:.6,grow:2})}audio.play('whoom',{gain:.9,rate:1.3});break;
     case 'sink':fx.dust(e.x,e.z,9,{r:1.6,speed:2,up:4,size:1,grow:3.2,life:1.2,alpha:.5,color:[.36,.27,.18]});break;
     case 'dodge':audio.play('swing',{gain:.6,rate:.74});fx.dust(e.x,e.z,4,{life:.6});break;
-    case 'slip':audio.play('rise',{gain:.5,rate:1.6});audio.play('jade',{gain:.6,rate:1.2});fx.burst(e.x,e.z,[.4,.75,1]);hud.art('閃過！');break;
+    case 'breach':
+      hud.art('破陣');fx.dust(e.x,e.z,14,{life:.6,speed:6});audio.play('clash',{gain:.8});break;
+    case 'counter':
+      hud.art('回身一擊');audio.play('parry',{gain:.78,rate:.85});eye.kick=.24;
+      fx.sparks(e.x,1.2,e.z,26,{speed:9,color:[1,.83,.4]});break;
+    case 'slip':eye.kick=.14;audio.play('rise',{gain:.5,rate:1.6});audio.play('jade',{gain:.6,rate:1.2});fx.burst(e.x,e.z,[.4,.75,1]);hud.art('完美閃避');break;
     case 'jump':audio.play('step',{gain:.5});audio.play('swing',{gain:.35,rate:.9});shout('',.25,2);break;
     case 'land':audio.play('step',{gain:.6,rate:.8});fx.dust(e.x,e.z,5,{life:.5});break;
     case 'mount':audio.play('neigh',{gain:.8});fx.dust(e.x,e.z,12,{speed:4});break;
@@ -337,6 +353,10 @@ function hear(events){
     case 'generalLow':if(e.o.chief){hud.banner('主將危險！','快去救'+e.o.name+'，他倒下這一仗就輸了','foe',2.6);audio.play('horn',{gain:.9,rate:.9});audio.play('taiko',{gain:.9})}else hud.feed(e.o.name+'快撐不住了','foe');break;
     case 'allyRout':hud.banner(e.o.name+'敗走','我軍氣勢大跌','foe',2.4);audio.play('horn',{gain:.8,rate:.75});break;
     case 'relief':hud.banner('援軍到了！','一起衝','big',2.6);audio.play('horn',{gain:.8,rate:1.12});audio.play('cheer',{gain:1});audio.play('taiko',{gain:1});audio.play('taiko',{gain:1,delay:.2});audio.play('charge',{gain:1,delay:.1});shake(.6);break;
+    case 'turning':
+      desperate=!e.duel;follow();audio.play('gong',{gain:.8});audio.play('taiko',{gain:.9,delay:.12});
+      fx.quake(e.x,e.z,5,{foe:true});fx.dust(e.x,e.z,16,{speed:6,life:.6});shake(.38);
+      hud.banner(e.duel?'對刀':'斷後',e.duel?'燕軍退開，留神慢刀':'兩翼來騎，守住中路','foe',1.55);break;
     case 'rise':hud.banner(e.o.name+' 發狠了','只剩一半血，他要拚命','foe',2.6);desperate=true;follow();audio.play('v_man_big',{gain:1,rate:.8});audio.play('slam',{gain:.9});audio.play('bo',{gain:.8});audio.play('taiko',{gain:1});audio.play('boom',{gain:.9,rate:.8});fx.quake(e.x,e.z,7,{foe:true});fx.pillar(e.x,e.z,{r:2.4,tall:10,life:.9,color:[1,.2,.1]});shake(.9);break;
     case 'raider':hud.banner(e.o.name,'帶兵殺過來了','foe',1.8);hud.feed(e.o.name+' 殺進來了');audio.play('horn',{gain:.8,rate:.9});audio.play('taiko',{gain:.9});break;
     case 'officerDown':if(e.o.minor){hud.art('打倒'+e.o.name+'！');hud.feed('大招加滿一些，敵兵嚇跑了');audio.play('gong',{gain:.8,rate:1.2});audio.play('cheer',{gain:.9,delay:.2});fx.burst(e.x,e.z);fx.quake(e.x,e.z,5);shake(.6);break}else{
@@ -350,7 +370,7 @@ function hear(events){
     case 'officer':hud.banner(e.o.name,e.o.title,e.o.side?'foe':'',2.8);audio.play('taiko',{gain:1});audio.play('taiko',{gain:1,delay:.16});audio.play('bo',{gain:.8,delay:.32});audio.play('horn',{gain:.8,delay:.1});break;
     case 'say':hud.say(e,cast);break;
     case 'save':keep();break;
-    case 'goal':if(e.phase!=='won'){keep();peak=0;desperate=false;audio.play('drum',{gain:.7});audio.play('pluck',{gain:.7,delay:.12});follow()}hud.feed('目標：'+e.text);break;
+    case 'goal':if(e.phase!=='won'){keep();peak=0;desperate=false;audio.play('drum',{gain:.7});audio.play('pluck',{gain:.7,delay:.12});follow()}if(battle.id!=='tongguan')hud.feed('目標：'+e.text);break;
     case 'part':fx.heal(war.hero.x,war.hero.z);hud.feed('喘口氣，體力恢復了');break;
     case 'volley':props.volley(e);if(e.mate)audio.play('bow',{gain:.4*pan(e.x,e.z)});break;
     case 'blink':fx.pillar(e.x0,e.z0,{r:.6,tall:3,life:.3,color:[.7,.5,1]});fx.burst(e.x,e.z,[.75,.6,1]);for(let i=0;i<9;i++){const k=i/8;fx.flash(e.x0+(e.x-e.x0)*k,1.2,e.z0+(e.z-e.z0)*k,1.1,[.7,.55,1],.22)}audio.play('whoom',{gain:.8,rate:1.3});break;
@@ -395,8 +415,8 @@ function showMarker(){
   if(!m||mode!=='play'||war.over){el.style.display='none';return}
   const d=hypot(m.x-h.x,m.z-h.z);mv.set(m.x,m.tall?m.tall+1:m.r>3?7:m.kind?4.2:3.1,m.z).project(camera);
   let x=mv.x,y=mv.y;const behind=mv.z>1;if(behind){x=-x;y=-.85}
-  const a=.90,b=y>0?.46:.62;if(behind||Math.abs(x)>a||Math.abs(y)>b){const k=max(Math.abs(x)/a,Math.abs(y)/b);if(k>1){x/=k;y/=k}}
-  el.style.display=d<3&&!m.r?'none':'block';el.style.transform=`translate(${(x+1)/2*innerWidth}px,${(1-y)/2*innerHeight}px) translate(-50%,-100%)`;
+  const a=war.script.arena?.74:.90,b=y>0?.46:.62;if(behind||Math.abs(x)>a||Math.abs(y)>b){const k=max(Math.abs(x)/a,Math.abs(y)/b);if(k>1){x/=k;y/=k}}
+  el.style.display=(d<3&&!m.r||m.onPhase&&!behind&&d<9&&Math.abs(mv.x)<.85)?'none':'block';el.style.transform=`translate(${(x+1)/2*innerWidth}px,${(1-y)/2*innerHeight}px) translate(-50%,-100%)`;
   el.lastChild.textContent=Math.round(d)+' 步';
 }
 
@@ -410,20 +430,21 @@ function film(dt,real){
   const foe=war.officers.filter(o=>o.alive&&!o.gone&&o.side&&o.engaged).sort((a,b)=>hypot(a.x-h.x,a.z-h.z)-hypot(b.x-h.x,b.z-h.z))[0];
   const lock=h.lock;
   if(foe&&!lock&&!eye.told&&mode==='play'&&hypot(foe.x-h.x,foe.z-h.z)<16){eye.told=true;hud.hint(small?'按「鎖」鎖定他，鏡頭會一直對著他':'按 Q 鎖定他，鏡頭會一直對著他')}
-  if(lock){const t=turn(atan2(lock.x-h.x,lock.z-h.z)+PI+.24-eye.yaw);eye.yaw+=t*min(1,real*7);eye.snap=undefined}
+  if(lock){const t=turn(atan2(lock.x-h.x,lock.z-h.z)+PI+.24-eye.yaw);if(hypot(lock.x-h.x,lock.z-h.z)>.85)eye.yaw+=Math.sign(t)*min(Math.abs(t)*(1-Math.exp(-real*8)),real*4.6);eye.snap=undefined}
   else if(eye.snap!==undefined){const t=turn(eye.snap-eye.yaw);eye.yaw+=t*min(1,real*13);if(Math.abs(t)<.03||eye.free>0)eye.snap=undefined}
   else if(eye.free<=0){
-    if(foe&&hypot(foe.x-h.x,foe.z-h.z)<14&&hypot(foe.x-h.x,foe.z-h.z)>1.2){const t=turn(atan2(foe.x-h.x,foe.z-h.z)+PI-eye.yaw);eye.yaw+=t*min(1,real*1.9)}
-    else if(speed>2&&(h.state==='run')){const t=turn(h.yaw+PI-eye.yaw);if(Math.abs(t)<2.5)eye.yaw+=t*min(1,real*(h.mounted?1.7:.75))}
+    if(foe&&h.state!=='dodge'&&h.state!=='run'&&hypot(foe.x-h.x,foe.z-h.z)<14&&hypot(foe.x-h.x,foe.z-h.z)>1.2){const t=turn(atan2(foe.x-h.x,foe.z-h.z)+PI-eye.yaw);if(Math.abs(t)<1.8)eye.yaw+=t*(1-Math.exp(-real*1.55))}
+    else if(speed>2&&(h.state==='run')){const t=turn(h.yaw+PI-eye.yaw);if(Math.abs(t)<1.32)eye.yaw+=t*min(1,real*(h.mounted?1.7:.75))}
   }
   if(h.duo&&!lock)eye.yaw+=real*.45;
   if(!eye.paired&&mode==='play'&&h.gauge>=100&&war.partner()){eye.paired=true;hud.hint(small?'大招滿了！站在自己人旁邊按「大招」，兩人一起放':'大招滿了！站在自己人旁邊按 L，兩人一起放')}
   const special=h.state==='special',near=foe&&hypot(foe.x-h.x,foe.z-h.z)<9;
-  const want=special?(h.duo?10.8:9.6):h.mounted?8.2:near?5.9:6.3,wide=innerWidth<innerHeight?1.18:1;
+  const want=special?(h.duo?10.8:9.6):h.mounted?8.2:near?6.5:6.7,wide=innerWidth<innerHeight?1.18:1;
   eye.radius+=((want*wide)-eye.radius)*min(1,real*3.2);
   const fov=(innerWidth<innerHeight?64:50)+(special?7:0)+(h.mounted&&speed>8?8:0);eye.fov+=(fov-eye.fov)*min(1,real*4);
   const k=1-Math.exp(-real*13);eye.x+=(h.x-eye.x)*k;eye.z+=(h.z-eye.z)*k;eye.y+=((1.62+h.y*.55+(h.mounted?.7:0))-eye.y)*min(1,real*9);
-  let r=eye.radius,pitch=max(eye.pitch,lock?.27:0)+(special?.10:0),yaw=eye.yaw,cx=eye.x,cz=eye.z;
+  eye.kick=max(0,(eye.kick||0)-real*1.65);
+  let r=eye.radius-eye.kick,pitch=max(eye.pitch,lock?.30:near?.255:0)+(special?.10:0),yaw=eye.yaw,cx=eye.x,cz=eye.z;
   if(eye.close){eye.close.t-=real;const c=eye.close;cx=(h.x+c.x)/2;cz=(h.z+c.z)/2;r=4.3;pitch=.10;yaw=eye.yaw+.75;if(c.t<=0)eye.close=null}
   // Slide in front of a tent rather than look through it.
   for(const o of war.solids)if(o.r>1){const px=o.x-cx,pz=o.z-cz,f=px*sin(yaw)+pz*cos(yaw),s=Math.abs(px*cos(yaw)-pz*sin(yaw));if(f>0&&f<r*cos(pitch)+o.r&&s<o.r+.95)r=min(r,max(2.6,(f-Math.sqrt(max(0,(o.r+.95)**2-s*s)))/cos(pitch)))}
@@ -439,7 +460,7 @@ function film(dt,real){
   camera.position.y=max(camera.position.y,height(camera.position.x,camera.position.z)+.5);
   // Look a little past him, so what he is walking into fills the screen.
   look.set(cx-sin(yaw)*1.4,eye.y+.18,cz-cos(yaw)*1.4);camera.lookAt(look);
-  eye.shake=max(0,eye.shake-real*2.3);const s=eye.shake**2*.42,t=performance.now();
+  eye.shake=max(0,eye.shake-real*2.3);const s=eye.shake**2*.28,t=performance.now();
   camera.position.x+=sin(t*.071)*s;camera.position.y+=sin(t*.093+1)*s;camera.rotation.z+=sin(t*.083+2)*s*.055;
   const L=$('lock');L.classList.toggle('on',!!lock&&!eye.close);
   if(lock){camera.updateMatrixWorld();lockAt.set(lock.x,(lock.y||0)+1.15,lock.z).project(camera);const k=min(1.5,max(.45,7/hypot(camera.position.x-lock.x,camera.position.z-lock.z)));
@@ -451,8 +472,12 @@ function film(dt,real){
 // ---- ambient ----------------------------------------------------------
 let ambientT=0;
 function ambient(real){
-  ambientT+=real;if(sky.k!==sky.want&&place.mood){sky.k+=Math.sign(sky.want-sky.k)*min(Math.abs(sky.want-sky.k),real/5);place.mood(sky.to||'night',sky.k)}
+  ambientT+=real;place.gorge?.battle(war,real);if(sky.k!==sky.want&&place.mood){sky.k+=Math.sign(sky.want-sky.k)*min(Math.abs(sky.want-sky.k),real/5);place.mood(sky.to||'night',sky.k)}
   const f=war.hero,n=small?.4:1,air=place.theme.air,wind=war.wind;
+  if(battle.id==='tongguan'&&sky.to==='smoke'&&mode==='play'){
+    if(random()<real*10*n)fx.ember(f.x-9+random()*18,.4+random()*4,f.z-10+random()*20);
+    for(const a of war.fires)if(random()<real*1.8*n&&hypot(f.x-a.x,f.z-a.z)<35)fx.smoke(a.x,2.3,a.z);
+  }
   if(air==='leaf'&&random()<real*14*n)fx.leaf(f.x-18+random()*30,4+random()*6,f.z-16+random()*28);
   if((air==='leaf'||air==='ember')&&random()<real*(air==='ember'?16:9)*n)fx.ember(f.x-14+random()*28,.5+random()*3,f.z-14+random()*28);
   if(random()<real*(air==='dust'||air==='sand'?7:1.5)*n)fx.dust(f.x-16+random()*32,f.z-18+random()*30,1,{life:3,size:1,grow:5,alpha:.13});
@@ -471,37 +496,72 @@ function storyPage(){const p=pages[page];$('picture').style.backgroundImage=`url
   $('storywhere').textContent=p.where||'';$('storyhead').textContent=p.head;$('storytext').textContent=p.text;audio.hush();clearTimeout(storyPage.later);for(const c of [p.voice&&books[p.voice[0]]?.pages[p.voice[1]]])if(c){const say=n=>{if(mode==='story'&&!audio.speak(c,{under:.45})&&n)storyPage.later=setTimeout(()=>say(n-1),250)};storyPage.later=setTimeout(()=>say(20),350)};$('next').textContent=page===pages.length-1?after.word:'下一步'}
 function tell(list,word,run){audio.lines(books[list[0].voice?.[0]]);pages=list;page=0;after={word,run};storyPage();setMode('story');const n=new Set(list.map(p=>p.art));for(const a of n){const i=new Image();i.src='art/'+a+'.webp'}}
 const busy=async(text,run)=>{$('loadtext').textContent=text;$('loading').classList.remove('gone');setMode('loading');await new Promise(r=>setTimeout(r,40));try{await run()}finally{$('loading').classList.add('gone')}};
-async function enter(id,heroId,again){
-  await busy('走到'+byId[id].title+'……',async()=>{await newWar(id,heroId,again);const h=war.hero;camera.position.set(h.x,3,h.z+8);camera.lookAt(h.x,1,h.z);camera.updateMatrixWorld();troops.warm(h.x,h.z-3);if(!window.__blind)composer.render(0)});start(!!again);
+async function enter(id,heroId,again,challenge){
+  await busy('走到'+byId[id].title+'……',async()=>{await newWar(id,heroId,again,challenge);const h=war.hero;camera.position.set(h.x,3,h.z+8);camera.lookAt(h.x,1,h.z);camera.updateMatrixWorld();troops.warm(h.x,h.z-3);if(!window.__blind)composer.render(0)});start(!!again);
 }
 function start(again){setMode('play');koMark=Math.floor(war.stats.ko/100);input.reset();audio.reset();music='';peak=0;desperate=false;links=0;full=2;shouted=0;follow();audio.play('horn',{gain:.7});audio.play('charge',{gain:.5,delay:.5});over=0;
-  if(!again&&(free||!battle.parts[0].scene))hud.banner(battle.title,battle.sub+'　'+battle.year+' 年'+battle.date,'big',3);camera.position.set(war.hero.x,3,war.hero.z+8)}
+  if(!war.script.arena&&!again&&(free||!battle.parts[0].scene))hud.banner(battle.title,battle.sub+'　'+battle.year+' 年'+battle.date,'big',3);camera.position.set(war.hero.x,3,war.hero.z+8)}
 function title(){setMode('title');music='';tune('title');const any=Object.keys(save.won).length||save.mid;$('go').textContent=any?'繼續':'開始';$('fresh').style.display=any?'':'none';$('sure').classList.remove('on')}
 function map(id){setMode('atlas');tune('map');
-  atlas.show({save,free,keep:keepSave,tick:()=>{audio.unlock();audio.ui()},title,fight(id,how){
+  atlas.show({save,free,arena:(id,kind)=>enter('tongguan',id,null,kind),keep:keepSave,tick:()=>{audio.unlock();audio.ui()},title,fight(id,how){
     audio.play('seal');const b=byId[id];if(free)return enter(id,save.freeHero);
-    if(how==='story')return tell(b.pages.map(paged(b,'pages',b.act+'　'+b.title)),'回地圖',()=>map(id));
+    if(how==='story'){
+      const pages=b.pages.map(paged(b,'pages',b.act+'　'+b.title));
+      if(id==='tongguan'&&save.won[id])pages.push(...b.after.map(paged(b,'after','潼關　戰後')));
+      return tell(pages,'回地圖',()=>map(id));
+    }
     if(how==='fight'&&save.mid?.id===id)return enter(id,save.mid.hero,save.mid);
     save.mid=null;keepSave();const go=()=>{save.seen[id]=1;keepSave();enter(id,save.hero)};
     if(save.seen[id]&&save.won[id]||how==='fresh')go();else tell(b.pages.map(paged(b,'pages',b.act+'　'+b.title)),'開戰',go);
   }},id)}
 let first=false;
 function result(){
-  const s=war.stats,won=war.over==='won',m=Math.floor(war.real/60),sec=Math.floor(war.real%60),mark=saves.grade(war,won);
-  if(won&&free)first=false;else if(won){const old=save.won[battle.id];first=!old;save.won[battle.id]={ko:max(old?.ko||0,s.ko),time:old?min(old.time,Math.round(war.real)):Math.round(war.real),mark:max(old?.mark||0,mark)};save.mid=saved=null;keepSave()}
-  const id=war.hero.id,name=cast[id].weaponName,was=weapon(save.arms[id],name),got=earned(won,mark,war.hard);save.arms[id]=(save.arms[id]||0)+got;keepSave();const now=weapon(save.arms[id],name),up=now.level>was.level;
+  const s=war.stats,won=war.over==='won',m=Math.floor(war.real/60),sec=Math.floor(war.real%60),mark=war.script.arena?0:saves.grade(war,won);
+  const kind=war.script.arena,run=kind?finishArena(save,war):null;
+  if(run||won&&free)first=false;else if(won){const old=save.won[battle.id];first=!old;save.won[battle.id]={ko:max(old?.ko||0,s.ko),time:old?min(old.time,Math.round(war.real)):Math.round(war.real),mark:max(old?.mark||0,mark)};save.mid=saved=null;keepSave()}
+  const record=!run&&battle.id==='tongguan'?saves.settleTrials(save,war,won):null;
+  $('medals').textContent=record&&won?record.marks.map(t=>(t.done?t.had?'◆ ':'新 ◆ ':'◇ ')+t.name).join('　')+(record.bonus?'　兵器 +'+record.bonus:''):'';
+  const id=war.hero.id,name=cast[id].weaponName,was=weapon(save.arms[id],name),got=run?run.bonus:earned(won,mark,war.hard)+(record?.bonus||0);save.arms[id]=(save.arms[id]||0)+got;keepSave();const now=weapon(save.arms[id],name),up=now.level>was.level;
   $('forge').className=up?'up':'';$('forge').innerHTML=up?`<em>新武器！</em><b class="brush">${now.name}</b><span>${now.say}</span>`:`<b>${now.name}</b><i><u style="width:${Math.round(now.part*100)}%"></u></i><span>${now.next?`兵器 +${got}，再 ${now.left} 點換成${now.next}`:'最好的兵器'}</span>`;
   $('resulthead').textContent=won?battle.won:war.script.lost?'沒守住':'你倒下了';
   $('resulttext').textContent=won?(mark===3?'幾乎沒受傷，太厲害了！':mark===2?'打得好！少受點傷，就有三顆星。':'贏了！看到紅光就閃，會更輕鬆。'):war.script.lost||'被圍住就按住「擋」。敵將舉刀發紅光時，按閃避，或剛好擋住，他會露出破綻。';
   $('score').innerHTML=[[s.ko,'擊破'],[s.best,'最高連擊'],[m+':'+String(sec).padStart(2,'0'),'時間'],[won?'★'.repeat(mark)+'☆'.repeat(3-mark):'—','評價']].map(([a,b])=>`<div><b>${a}</b>${b}</div>`).join('');
   $('fact').textContent=won?battle.fact:'';$('again').textContent=won?(free?'再打一次':first?'下一步':'看故事'):saved?'從這裡再打':'再打一次';
+  if(run){
+    $('score').lastElementChild.innerHTML='<b>'+s.officers+'</b>擊敗敵將';
+    $('resulthead').textContent=modes[kind].name+' · '+war.script.cleared+' 關';
+    $('resulttext').textContent=(run.best?'刷新紀錄！':'')+(war.script.lost||(won?'全數突破':war.over==='retired'?'收兵回營':'力戰至此'));
+    $('medals').textContent=cast[id].name+' · '+war.hero.school.name+'　最佳 '+run.record.waves+' 關　'+run.record.time+' 秒';
+    $('fact').textContent='';$('again').textContent='再試一次';
+  }else if(won&&battle.id==='tongguan'){
+    $('resulttext').textContent='達成 '+record.marks.filter(t=>t.done).length+' 項戰功，累計受傷 '+(s.damage/war.hero.max).toFixed(2)+' 條血。'+(mark===3?'三星！':'三星需兩項戰功且受傷低於 1.6 條血。');
+  }
   setMode('result');audio.play('open');for(let i=0;i<(won?mark:0);i++)audio.play('press',{delay:.5+i*.3,rate:1+i*.122});if(up)audio.play('sharpen',{delay:1.5});else if(won)audio.play('seal',{delay:1.5});if(!won)tune('defeat');
 }
 function pause(){if(mode==='play'&&!war.over){audio.hush();setMode('paused');audio.setPaused(true);audio.play('open');const A=arts[war.hero.id];
+  const s=war.stats;
+  $('tracking').textContent=battle.id==='tongguan'?`潼關戰功　救回 ${s.rescued||0}/18　連擊 ${s.best}/500　精擋或閃過崔乾祐 ${s.ripostes||0}/2　大招 ${s.musou} 次（目標 0）`:'';
+  if(war.script.arena)$('tracking').textContent=modes[war.script.arena].name+' · 已過 '+war.script.cleared+' 關';
+  if(war.hero.school)$('tracking').textContent+='　'+war.hero.school.name+' · '+war.hero.school.desc;
   $('moves').innerHTML=A.charge.map((c,i)=>`<tr><td>${'砍'.repeat(i)}${i?'→':''}重</td><td>${c.name}</td><td>${c.say||(A.far?['射穿一排人，落地炸開','把人射上天','連射三箭，最後炸開','轉圈射，把人捲進來','地裂，往前一條線','射滿全場，到處炸開']:['劈開身邊的人','把人挑上天','往前衝，一路砍','轉圈，把人吸過來','地裂，往前一條線','最大的一圈'])[i]}</td></tr>`).join('')+`<tr><td>大招</td><td>${A.special.name}</td><td>${A.special.say}。金條滿一格就能用</td></tr><tr><td>${small?'按住':'按住 E'}</td><td>擋</td><td>前面打來的都擋住。剛好擋到，把人彈開</td></tr>`;
   $('credits').innerHTML='音樂：'+[...new Map(Object.values(score).map(t=>[t.work,t])).values()].map(t=>`<a href="${t.page}" target="_blank" rel="noopener">${t.work}</a>（${t.by}，${t.licence}，有剪輯）`).join('、')+'。音效：CC0 錄音。配音：電腦合成（Qwen3-TTS，Apache-2.0）。字型：Yuji Boku（OFL）。';
   $('mute').textContent=audio.state().muted?'開聲音':'關聲音';$('volmusic').value=audio.state().music*100;$('volsfx').value=audio.state().sfx*100}
   else if(mode==='paused'){setMode('play');audio.setPaused(false);audio.play('back');input.reset()}}
+function supply(){
+  const panel=$('supply'),s=war.script,h=war.hero;
+  input.reset();setMode('supply');audio.setPaused(true);
+  panel.innerHTML=`<h2 id="supplyTitle">第 ${s.cleared} 波已過 · 擇一整備</h2>
+    <p>體力 ${Math.ceil(h.hp)} / ${h.max}　氣 ${floor(h.gauge)} / 100　強化僅限本局</p>
+    <section>${s.options.map(([name,desc],i)=>`<button data-boon="${i}"><b>${name}</b>${desc}</button>`).join('')}</section>
+    <button data-finish>收兵結算</button>`;
+  panel.oncancel=e=>e.preventDefault();
+  panel.onclick=e=>{
+    const b=e.target.closest('button');if(!b)return;panel.close();audio.setPaused(false);input.reset();
+    if(b.dataset.finish!==undefined){war.over='retired';result();return}
+    s.choose(Number(b.dataset.boon));setMode('play');audio.play('seal');
+  };
+  panel.showModal();
+}
 function wire(){
   atlas=createAtlas($('atlas'),portraits);
   $('go').onclick=()=>{free=false;audio.unlock();audio.play('seal');map(save.mid?.id)};
@@ -511,15 +571,15 @@ function wire(){
   $('drama').onclick=()=>drama.next();$('drskip').onclick=e=>{e.stopPropagation();audio.play('back');drama.skip()};
   $('next').onclick=on;$('skip').onclick=()=>{audio.hush();audio.play('back');after.run()};$('picture').onclick=on;
   $('resume').onclick=$('pausebtn').onclick=pause;const leave=()=>{audio.setPaused(false);audio.play('back');map(battle.id)};$('quit').onclick=leave;$('back').onclick=()=>{audio.play('back');if(war.over==='won'&&first)return $('again').click();map(battle.id)};
-  $('restart').onclick=()=>{audio.setPaused(false);audio.play('seal');if(!free)save.mid=null;enter(battle.id,war.hero.id)};
+  $('restart').onclick=()=>{audio.setPaused(false);audio.play('seal');if(!free&&!war.script.arena)save.mid=null;enter(battle.id,war.hero.id,null,war.script.arena)};
   $('volmusic').oninput=e=>audio.setVolume({music:e.target.value/100});$('volsfx').oninput=e=>audio.setVolume({sfx:e.target.value/100});$('volsfx').onchange=()=>audio.ui();
   $('mute').onclick=()=>{audio.toggleMuted();audio.ui();$('mute').textContent=audio.state().muted?'開聲音':'關聲音'};
-  $('again').onclick=()=>{audio.play('seal');if(war.over!=='won')return enter(battle.id,war.hero.id,saved);if(free)return enter(battle.id,war.hero.id);const i=battles.indexOf(battle),n=battles[i+1];
+  $('again').onclick=()=>{audio.play('seal');if(war.script.arena)return enter(battle.id,war.hero.id,null,war.script.arena);if(war.over!=='won')return enter(battle.id,war.hero.id,saved);if(free)return enter(battle.id,war.hero.id);const i=battles.indexOf(battle),n=battles[i+1];
     tell(battle.after.map(paged(battle,'after',battle.title+'　打完以後')),'回地圖',()=>map(first&&n?n.id:battle.id))};
   // A light knock as the mouse comes onto a button.
   document.addEventListener('pointerover',e=>{const b=e.pointerType==='mouse'&&mode!=='play'&&e.target.closest?.('button');if(b&&!b.disabled&&!b.contains(e.relatedTarget))audio.play('tick')});
   document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='play')pause()});
-  input=createInput($,{playing:()=>mode==='play',pause,mute:()=>audio.toggleMuted(),rotate(x,y){if(!x&&!y)return;eye.yaw-=x;eye.pitch=min(.75,max(.04,eye.pitch+y));eye.free=1.6},
+  input=createInput($,{playing:()=>mode==='play',pause,mute:()=>audio.toggleMuted(),rotate(x,y){if(!x&&!y)return;eye.yaw-=x;eye.pitch=min(.75,max(.04,eye.pitch+y));eye.free=2.4},
     confirm(e){if(mode==='atlas'){e.preventDefault();return atlas.confirm()}const b={title:$('go'),story:$('next'),result:$('again'),scene:$('drama')}[mode];if(b){e.preventDefault();b.click()}}});
 }
 
@@ -541,10 +601,10 @@ export function frame(real,command){
   breeze.value+=real;
   if(mode==='play'){
     const i=command||input.read(eye.yaw,real);
-    if(i.guard)i.hold=false;
     const before=war.time;war.view=eye.yaw;war.step(real,i);const dt=war.time-before;
     hear(war.drain());pulse();showHero(dt,real);showOfficers(dt);hud.update(war,real);
     fx.update(dt+(war.freeze>0?real*.15:0));troops.tick(dt);war.host?.tick(dt);
+    if(war.script.options&&!war.over)return supply();
     if(war.over){over+=real;if(over>(war.over==='won'?4.2:2.6))result()}else over=0;
     document.body.classList.toggle('cine',!!eye.close);document.body.classList.toggle('rage',war.hero.rage>0);
     if(war.hero.rage>0){const h=war.hero;for(let i=0;i<3;i++)fx.aura(h.x,h.y+.1,h.z,[1,.72,.22]);if(random()<.5)fx.ember(h.x+random()-.5,h.y+1,h.z+random()-.5)}
@@ -573,16 +633,17 @@ function loop(now){
 }
 async function boot(){
   // The cover is a picture: show it at once, and muster the army behind it.
-  hud=createHud(portraits);await faces();
+  faces();hud=createHud(portraits);
+  $('loadtext').textContent='載入動作與材質……';
   const [r,skin]=await Promise.all([loadRig(),surfaces()]);rig=r;horseMat=skin.material;
-  $('loadtext').textContent='發盔甲……';await new Promise(r=>setTimeout(r,30));
+  $('loadtext').textContent='準備戰場……';await new Promise(r=>setTimeout(r,30));
   shoot();fx=createEffects(stage,{height,quality});flames=createFlames(stage,{size:small?48:110});drama=createDrama({stage,rig,horseMat,camera,audio,fx,say:caption,rocks:()=>place.gorge,open:(v,now)=>(place.ward||place.siege)?.doors(v,now),mood(to,fast){hear([{type:'sky',to,fast}])}});
   hud.voice=q=>{const c=lineOf(q.who,q.text)?.clip;if(!c)return 0;audio.speak(c,{under:.5,gain:q.who==='chuan'?1.4:1.15});return c[1]+.5};hud.face=q=>faceOf(q.who,lineOf(q.who,q.text)?.mood);props=createProps(stage,fx);
   troops=createTroops(stage,rig,horseMat,{size:small?170:300,quality});
-  $('loadtext').textContent='四個人到齊……';const four=['yue','chuan','hong','luo'];await prepare(four);for(const id of four)if(!isReady(id))women[id]=await loadHeroine(id,horseMat);
+  $('loadtext').textContent='載入四位主角……';const four=['yue','chuan','hong','luo'];await prepare(four);for(const id of four)if(!isReady(id))women[id]=await loadHeroine(id,horseMat);
   resize();wire();title();
   $('loading').classList.add('gone');requestAnimationFrame(loop);
   const look=(p,l,f=50)=>{camera.position.set(...p);camera.lookAt(...l);camera.fov=f;camera.updateProjectionMatrix();camera.updateMatrixWorld();troops.update(war,camera);place.update({x:l[0],z:l[2]},camera,.016);composer.render(.016)};// for test pictures
   Object.assign(window,{game:{look,drama,act:id=>act(id,[]),get war(){return war},get place(){return place},get scene(){return scene},get hero(){return hero},get save(){return save},frame,start,newWar,enter,map,tell,result,audio,eye,renderer,camera,get mode(){return mode},troops,women,portraits,battles,get free(){return free},set free(v){free=v}}});
 }
-boot().catch(e=>{console.error(e);$('loadtext').textContent='打不開：'+e.message});
+export const ready=boot();

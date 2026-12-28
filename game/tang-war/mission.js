@@ -89,7 +89,7 @@ export function begin(w,battle,{from=0,taken=[],mates=[]}={}){
 
   function enter(i,resumed=false){
     s.index=i;s.clock=0;s.raid=w.r(9,15);s.foes=[];s.bar=null;s.mark=null;s.tip=null;s.alarm=null;s.lost=null;w.hush=false;w.flock=null;
-    const p=parts[i];s.phase=p.id;
+    const p=parts[i];s.phase=p.id;s.tideOverride=null;
     // The light of the day: the last sky asked for still hangs there.
     const sky=parts.slice(0,i+1).findLast(q=>q.sky)?.sky||'';if(sky!==s.sky){s.sky=sky;w.emit('sky',{to:sky,fast:resumed||!i})}
     s.part=p;s.ko0=w.stats.ko;s.left=p.kills||1;
@@ -108,7 +108,7 @@ export function begin(w,battle,{from=0,taken=[],mates=[]}={}){
   // Keep the field full. Men come from their own rear, out of the haze.
   function tide(dt){
     s.tide=(s.tide??0)-dt;if(s.tide>0)return;s.tide=s.part.rush?.7:1.1;
-    const p=s.part,t={...battle.tide,...p.tide},[a,b]=w.ally,F=w.field,n=w.lanes.length;
+    const p=s.part,t={...battle.tide,...p.tide,...s.tideOverride},[a,b]=w.ally,F=w.field,n=w.lanes.length;
     if(t.off)return;
     if((p.kills||p.camps||p.hold)&&!t.quiet&&s.clock>(s.raid??12)&&!w.officers.some(o=>o.minor&&o.alive)){s.raid=s.clock+w.r(24,32);m.captain()}
     const wantA=w.crowd*((t.tang??.34)+w.morale*.0014),wantB=w.crowd*(t.yan??.46)*(w.hard?1.1:1);

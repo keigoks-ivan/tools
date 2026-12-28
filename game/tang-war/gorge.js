@@ -66,7 +66,8 @@ function wall(scene,mat,{side=1,x=18.2,from=-330,to=190,step=1.25,rows=46,seed=3
     const u=from+i*step,H=tall(u,seed);
     for(let j=0;j<W;j++){
       const v=min(1,j/rows),o=j>rows?j-rows:0,q=face(u,v,seed),X=(q.x+o*back*.5)*scale,Y=(q.y+o*1.6*noise(u*.2,o))*scale-1.4;
-      p.push(x+side*X,Y,u);
+      // The far bank must extend below the river at y=-7, including wave troughs.
+      p.push(x+side*X,side<0&&j===0?-10:Y,u);
       // Deep in a gully and close to the ground little light gets in.
       const deep=1-smooth(.18,.62,ridge(u*.047,seed+1)),cleft=smooth(.82,1,ridge(u*.083,seed+12)),a=min(1,.48+.5*smooth(0,.10,v)+.25*v)*(1-.40*deep*(1-.5*v))*(1-.55*cleft)*(.84+.16*noise(u*.6,v*14+seed))*(1-.25*q.ledge);
       col.push(a,a*.985,a*.96);
@@ -253,8 +254,24 @@ export function createGorge(scene,{low=false}={}){
   // After the trap is sprung the road itself burns.
   const fires=smokes(scene,[[13.6,.6,-12,9,24,1,.9],[-14.4,.4,12,9,26,1,.9],[14.6,.4,-58,10,28,1,.9],[-13.8,.4,-76,10,28,1,.9],[2,0,-44,16,40,1.2,.9],[-6,0,-66,18,44,1.2,.9]]);
   for(const m of fires){m.visible=false;m.material.uniforms.dark.value.set(.035,.026,.022);m.material.uniforms.pale.value.set(.20,.135,.095)}let burn=0,want=0,time=0;
+  // One warm light follows the nearest fire. Keep the shader light count constant.
+  const glow=low?null:new T.PointLight(0xff6927,0,10,1.6);
+  if(glow)scene.add(glow);
+  const border=new T.Mesh(new T.PlaneGeometry(34,.24).rotateX(-PI/2),new T.MeshBasicMaterial({color:0xffb847,transparent:true,opacity:.82,depthWrite:false}));
+  border.position.set(0,.08,44);border.visible=false;scene.add(border);
   return {
     loose,shapes,
+    battle(w,dt){
+      border.visible=w.script.arena==='endless';
+      if(!glow)return;
+      let nearest=null,d=15;
+      for(const f of w.fires){
+        const r=Math.hypot(f.x-w.hero.x,f.z-w.hero.z);if(r<d){d=r;nearest=f}
+      }
+      if(nearest)glow.position.set(nearest.x,1.5,nearest.z);
+      const power=nearest?(36+5*sin(time*11)+3*sin(time*19))*min(1,(15-d)/5):0;
+      glow.intensity+=(power-glow.intensity)*min(1,dt*9);
+    },
     // Keep the lens out of the rock.
     sees:(a,b)=>b.x<18&&b.x>-27,
     burning(v){want=v?1:0},

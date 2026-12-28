@@ -58,7 +58,7 @@ export function createDrama({stage,rig,horseMat,camera,audio,fx,say,mood,rocks,o
     blackTo=shot.out||shot.hold?1:0;d.fires=[];shot.enter?.(d);
     const c=typeof shot.cam==='function'?shot.cam(d):shot.cam;lens=c?(Array.isArray(c)?{a:c[0],b:c[1]||c[0]}:c):lens;
     if(shot.fade)black=1;
-    const art=$('drart');if(shot.art){art.style.backgroundImage=`url(art/${shot.art}.webp), url(art/four.webp)`;art.className='';void art.offsetWidth;art.className='on '+(shot.pan||'')}else art.className='';
+    const art=$('drart');if(shot.art){if(!shot.continueArt||shots[i-1]?.art!==shot.art||!art.classList.contains('on')){art.style.backgroundImage=`url(art/${shot.art}.webp), url(art/four.webp)`;art.className='';void art.offsetWidth;art.className='on '+(shot.pan||'')}}else art.className='';
     $('drtitle').className=shot.title?'on':'';if(shot.title){$('drbig').textContent=shot.title[0];$('drsmall').textContent=shot.title[1]}
     const L=shot.line;speaker=L?.[0]||'';const said=L?say(...L,shot.wait||0):(say(''),0);talkT=said;len=max(shot.time||0,L?said+(shot.wait||0)+(shot.rest??.45):0,1);
     shot.sound?.(d);
@@ -86,7 +86,8 @@ export function createDrama({stage,rig,horseMat,camera,audio,fx,say,mood,rocks,o
         if(o.turn!==undefined){o.yaw+=bend(o.yaw,o.turn)*min(1,dt*(o.go?12:6))}
         const b=o.body;for(const [B,k] of o.wrung)B.quaternion.copy(k);o.wrung.length=0;
         if(o.clip&&!o.go)b.play(o.clip.clip,{loop:o.clip.loop,rate:o.clip.hold!==undefined&&t>0&&o.clip.seen>o.clip.hold?0.0001:o.clip.rate,from:o.clip.from,fade:o.clip.fade,key:o.clip.key}),o.clip.seen=(o.clip.seen||0)+dt;
-        else if(action==='run')b.play(o.mounted?'idle':moves(o.who),{loop:true,fade:.15,rate:o.mounted?1:o.go.speed/5.2});
+        else if(action==='run'&&!o.mounted)b.travel(o.go.speed,moves(o.who),!!o.armed);
+        else if(action==='run')b.play('idle',{loop:true,fade:.15});
         else{action='idle';b.play(still(o.who),{loop:true,fade:.25})}
         o.beat=clock+o.who.length;b.show(!o.hide);b.wield(!!o.armed||!!o.clip);b.update(o.clip||o.go||o.armed&&!o.posed||o.mounted?Object.assign(Object.create(o),{pose:''}):o,dt,{action,yaw:o.yaw,height:o.y,mounted:o.mounted,reset:o.fresh});o.fresh=false;
         // He who speaks moves his head with the words; he who listens looks at him.

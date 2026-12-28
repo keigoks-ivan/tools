@@ -56,6 +56,9 @@ export function createCape({chest,hips,half,top,back,length,color,trim=0xc89236}
           for(let i=cols;i<count;i++){const a=i*3,t=Math.min(1,Math.max(0,(core.y-now[a+1])/Math.max(.2,core.y-seat.y))),cx=core.x+(seat.x-core.x)*t,cz=core.z+(seat.z-core.z)*t,x=now[a]-cx,z=now[a+2]-cz;
             const f=x*front.x+z*front.z,s=x*side.x+z*side.z,low=now[a+1]<seat.y?1.2:1,rf=.185*scale*low,rs=.25*scale*low,d=(f/rf)**2+(s/rs)**2;
             if(d<1&&d>1e-6){const k2=1/Math.sqrt(d),nf=f>0?-Math.abs(f*k2)*.2:f*k2,ns=s*k2,df=nf-f,ds=ns-s;now[a]+=front.x*df+side.x*ds;now[a+2]+=front.z*df+side.z*ds}
+            // Keep the cloth draped below its own shoulder during acceleration.
+            const ceiling=p0[i%cols*3+1]-.48*L*(i/cols|0);
+            if(now[a+1]>ceiling)was[a+1]=now[a+1]=ceiling;
             if(now[a+1]<ground+.03){now[a+1]=ground+.03;was[a]+=(now[a]-was[a])*.5;was[a+2]+=(now[a+2]-was[a+2])*.5}}
         }
       }

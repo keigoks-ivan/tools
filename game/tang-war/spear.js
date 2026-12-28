@@ -60,8 +60,8 @@ function poseAt(keys,t){
 }
 
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),Qy=a=>new T.Quaternion().setFromAxisAngle(V(0,1,0),a);
-export function spearClips(rig){
-  const rest=rig.make();rest.updateMatrixWorld(true);
+export function poseWriter(rig,rest=rig.make()){
+  rest.updateMatrixWorld(true);
   const P={},Q={},up={};
   for(const n of joints){const b=rig.bone(rest,n);P[n]=b.getWorldPosition(V());Q[n]=b.getWorldQuaternion(new T.Quaternion());up[n]=b.parent.name.replace('J_Bip_','')}
   const rootQ=rig.bone(rest,'C_Hips').parent.getWorldQuaternion(new T.Quaternion()),rootM=rig.bone(rest,'C_Hips').parent.matrixWorld.clone().invert();
@@ -100,7 +100,7 @@ export function spearClips(rig){
       const was=P[n('UpperArm')].clone().sub(P[n('Shoulder')]).applyQuaternion(chest).normalize(),go=G.clone().sub(X[n('Shoulder')]).normalize(),give=new T.Quaternion().setFromUnitVectors(was,go);
       const far=T.MathUtils.smoothstep(G.distanceTo(a),.30,.56);W[n('Shoulder')]=new T.Quaternion().slerp(give,.10+.24*far).multiply(chest);
       a=X[n('Shoulder')].clone().add(P[n('UpperArm')].clone().sub(P[n('Shoulder')]).applyQuaternion(W[n('Shoulder')]));X[n('UpperArm')]=a;
-      const pole=(S==='R'?V(-.75,-.62,-.55):V(.62,-1,-.10)).applyQuaternion(root.clone().multiply(Qy((o.yaw+o.twist)*.5*D)));
+      const pole=(o.poles?V(s*.38,-.34,-.9):S==='R'?V(-.75,-.62,-.55):V(.62,-1,-.10)).applyQuaternion(root.clone().multiply(Qy((o.yaw+o.twist)*.5*D)));
       // Fist, then wrist: the fingers close across the shaft, thumb toward the point.
       const fingers0=V(s,0,0),thumb0=V(0,0,1),free=o.hold<1&&S==='L';let wrist=G.clone(),q;
       for(let k_=0;k_<4;k_++){
@@ -124,9 +124,18 @@ export function spearClips(rig){
       const pitch=new T.Quaternion().setFromAxisAngle(V(1,0,0),F[4]*D),foot=root.clone().multiply(toe).multiply(pitch);
       // Heel lifts about the ball of the foot, which stays where it was put.
       const ball=V(F[0],P[n('ToeBase')].y+F[3]+o.up,F[1]).applyQuaternion(root).add(V(0,0,.0)),ankle=ball.clone().add(P[n('Foot')].clone().sub(P[n('ToeBase')]).applyQuaternion(foot)).add(V(0,0,.11).applyQuaternion(root.clone().multiply(toe)));
+      if(o.ankles){
+        // BVH gives the ankle position, not the pivot at the ball of the foot.
+        const sole=P[n('ToeBase')].clone().sub(P[n('Foot')]).applyQuaternion(foot);
+        const y=Math.max(P[n('Foot')].y+F[3],P[n('ToeBase')].y-sole.y);
+        ankle.set(F[0],y,F[1]);
+      }
       const knee=V(s*.16,0,1).applyQuaternion(root.clone().multiply(Qy((F[2]*.75+o.yaw*.10)*D))),[e,c]=bend(hip,ankle,leg,knee);
       const ax=root.clone().multiply(Qy(F[2]*D));const dn=V(0,-1,0),fw=V(0,0,1);
-      const leg_=(u0,dv)=>{const pf=knee.clone();return face(u0,fw,dv,pf)};
+      // A folded shin can point straight back. Use the knee hinge as the
+      // secondary axis then, so projecting forward cannot flip the calf.
+      const hinge=o.ankles?knee.clone().cross(c.clone().sub(hip)).normalize():null;
+      const leg_=(u0,dv)=>hinge?face(u0,V(1,0,0),dv,hinge):face(u0,fw,dv,knee);
       W[n('UpperLeg')]=leg_(P[n('LowerLeg')].clone().sub(P[n('UpperLeg')]).normalize(),e.clone().sub(hip).normalize());
       W[n('LowerLeg')]=leg_(P[n('Foot')].clone().sub(P[n('LowerLeg')]).normalize(),c.clone().sub(e).normalize());
       W[n('Foot')]=foot;W[n('ToeBase')]=ax;X[n('Foot')]=c;
@@ -134,7 +143,7 @@ export function spearClips(rig){
     return {W,X};
   }
   function write(name,duration,at,legs){
-    const count=Math.ceil(duration*60),times=[],val={pos:[]};for(const n of joints)val[n]=[];
+    const count=Math.ceil(duration*(at.fps||60)),times=[],val={pos:[]};for(const n of joints)val[n]=[];
     const clip=legs&&rig.clips.get(legs),sampler={};
     if(clip)for(const t of clip.tracks)sampler[t.name]=t.createInterpolant();
     const legBones=['L_UpperLeg','L_LowerLeg','L_Foot','L_ToeBase','R_UpperLeg','R_LowerLeg','R_Foot','R_ToeBase'],J=n=>'J_Bip_'+n;
@@ -152,7 +161,10 @@ export function spearClips(rig){
     }
     return new T.AnimationClip(name,duration,[new T.VectorKeyframeTrack(J('C_Hips')+'.position',times,val.pos),...joints.map(n=>new T.QuaternionKeyframeTrack(J(n)+'.quaternion',times,val[n]))]);
   }
-  const out=[];
+  return write;
+}
+export function spearClips(rig){
+  const write=poseWriter(rig),out=[];
   for(const [name,[duration,keys]] of Object.entries(moves))out.push(write(name,duration,t=>poseAt(keys,t)));
   // Standing: he breathes, and the point hunts a little.
   out.push(write('qiangIdle',2.8,t=>{const a=t/2.8*Math.PI*2,s=Math.sin(a);return {...stance,hold:1,p:[.008*Math.sin(a),-.13+.010*s,-.02],lean:6+1.2*s,h:[-.24,1.00+.012*s,-.14+.006*s],el:7+1.1*Math.sin(a+.8),az:3+1.4*Math.sin(a+2)}}));

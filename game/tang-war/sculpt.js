@@ -2,6 +2,8 @@ import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { joints, frame, arm } from './wardrobe.js';
 import { armourMaterial, forge } from './forge.js';
+import { drape, tailor } from './drape.js';
+import { regalia } from './regalia.js';
 import { createCape } from './cape.js';
 import { makeWeapon } from './blades.js';
 
@@ -13,7 +15,7 @@ const ready=new Map(),loader=new GLTFLoader();
 export const isReady=id=>ready.has(id);
 export async function prepare(ids){
   await Promise.all([...new Set(ids)].filter(id=>sculpted[id]&&!ready.has(id)).map(async id=>{
-    const gltf=await loader.loadAsync(new URL(`men/${id}.glb?v=7`,import.meta.url).href);
+    const gltf=await loader.loadAsync(new URL(`men/${id}.glb?v=8`,import.meta.url).href);
     const all=[];gltf.scene.traverse(o=>{if(o.isMesh)all.push(o)});const mesh=all[0];
     for(const m of ['map','normalMap','roughnessMap'])if(mesh.material[m])mesh.material[m].anisotropy=4;
     ready.set(id,{geometry:mesh.geometry,lighter:all.slice(1).map(o=>o.geometry),skin:mesh.material,joints:mesh.userData.joints});
@@ -69,7 +71,7 @@ function weapon(rig,kind,hand,opt){
 }
 
 // The four heroines carry their weapons a size up, as a hero should.
-export const BIG={yue:1.5,chuan:1.3,hong:1.45,luo:1.2};
+export const BIG={yue:1.19,chuan:1.08,hong:1.12,luo:1.05};
 export function body(rig,id,look,team){
   const {cape,set,inverses,grip,geometry,sole}=fit(rig,id),src=ready.get(id).skin;
   const model=rig.make();
@@ -85,15 +87,23 @@ export function body(rig,id,look,team){
       float dk=1.-smoothstep(.03,.16,dot(diffuseColor.rgb,vec3(.33)));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.34,.33,.32)+diffuseColor.rgb*1.6,dk*smoothstep(${look.grey.toFixed(2)},${(look.grey+.05).toFixed(2)},tall)*.85);`)}};
   material.customProgramCacheKey=()=>'tang-sculpt'+(look.grey||'');
   const mesh=new T.SkinnedMesh(geometry,material);mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false;model.add(mesh);
-  mesh.bind(new T.Skeleton(joints.map(n=>rig.bone(model,n)),inverses),new T.Matrix4());
+  const kit=regalia(id),bones=joints.map(n=>rig.bone(model,n)),bind=inverses.slice();
+  const cloth=kit?drape(bones,bind):null;
+  if(kit){tailor(geometry);tailor(kit,true)}
+  mesh.bind(new T.Skeleton(bones,bind),new T.Matrix4());
   const steel=armourMaterial(team);steel.hurt=material.hurt;const blades=[];
+  if(kit){
+    const layer=new T.SkinnedMesh(kit,steel);
+    layer.castShadow=layer.receiveShadow=true;layer.frustumCulled=false;
+    model.add(layer);layer.bind(mesh.skeleton,new T.Matrix4());
+  }
   for(const [S,w] of [[look.weapon==='bow'?'L':'R',look.weapon],['L',look.off]])if(w){
-    const x=makeWeapon(w,S,rig.inverses[joints.indexOf(S+'_Hand')],{trim:look.trim,tassel:look.tassel??look.crest,big:BIG[id]||1,sig:id});x.position.copy(grip[S]);rig.bone(model,S+'_Hand').add(x);blades.push(x);
+    const x=makeWeapon(w,S,rig.inverses[joints.indexOf(S+'_Hand')],{trim:look.trim,tassel:look.tassel??look.crest,big:BIG[id]||1,sig:id,hips:rig.bone(model,"C_Hips")});x.position.copy(grip[S]);rig.bone(model,S+'_Hand').add(x);blades.push(x);
   }
   model.scale.setScalar(sculpted[id].tall);
   const settle=limbs(rig,model,{grip,sole,both:twoHands.has(look.weapon)&&!look.off,long:look.weapon==='shuo'?.66:.36});
   const cloak=look.cape?createCape({chest:rig.bone(model,'C_UpperChest'),hips:rig.bone(model,'C_Hips'),half:cape.half,top:cape.top,back:cape.back,length:cape.top-.36,color:look.cape,trim:look.trim}):null;
-  return {model,mesh,material,blades,grip,settle,cloak,bindChest:cape.bind,edge(l,c){for(const b of blades)b.edge(l,c)},dispose(){cloak?.dispose();material.dispose();steel.dispose();for(const b of blades)b.dispose()}};
+  return {model,mesh,material,blades,grip,settle,cloak,cloth,bindChest:cape.bind,edge(l,c){for(const b of blades)b.edge(l,c)},dispose(){cloak?.dispose();material.dispose();steel.dispose();for(const b of blades)b.dispose()}};
 }
 
 // After the clip has had its say: the second hand closes on the shaft, and the boots meet the ground.

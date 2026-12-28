@@ -33,7 +33,7 @@ export function createHud(portraits){
   }
   const api={
     start(w,info){
-      field=w.field;fit();
+      field=w.field;fit();document.body.dataset.battle=w.script.battle.id;
       text($('myname'),info.name);$('myface').style.backgroundImage=`url(${portraits[w.hero.id]})`;queue=[];sayT=0;calls=[];bannerT=0;hintT=0;$('hint').classList.remove('on');$('say').classList.remove('on');$('banner').className='';$('feed').innerHTML='';lag=1;
     },
     say(e,cast){queue.push({...e,name:cast[e.who].name});if(queue.length>2)queue.shift()},
@@ -42,12 +42,16 @@ export function createHud(portraits){
       const b=$('banner');if(bannerT>0&&!/big|art/.test(kind)&&/big/.test(b.className)){calls.push([big,small,kind,time]);return}
       b.className='';void b.offsetWidth;$('bannerbig').textContent=big;$('bannersmall').textContent=small;b.className='on '+kind;bannerT=time;
     },
-    feed(t,kind=''){const d=document.createElement('div');d.textContent=t;d.className=kind;$('feed').prepend(d);setTimeout(()=>d.classList.add('gone'),3600);setTimeout(()=>d.remove(),4200);while($('feed').children.length>4)$('feed').lastChild.remove()},
+    feed(t,kind=''){if($('feed').firstElementChild?.textContent===t)return;const d=document.createElement('div');d.textContent=t;d.className=kind;$('feed').prepend(d);setTimeout(()=>d.classList.add('gone'),3600);setTimeout(()=>d.remove(),4200);while($('feed').children.length>4)$('feed').lastChild.remove()},
     hint(t){const h=$('hint');h.textContent=t;h.classList.add('on');hintT=5.5},
     art(name){const a=$('art');a.textContent=name;a.classList.remove('on');void a.offsetWidth;a.classList.add('on')},
     hurt(k=1){const f=$('red');f.style.setProperty('--k',k);f.classList.remove('on');void f.offsetWidth;f.classList.add('on')},
     update(w,dt){
       clock+=dt;const h=w.hero,s=w.script;
+      $('hud').classList.toggle('settled',w.real>10);
+      $('hud').classList.toggle('arena',!!s.arena);
+      $('top').classList.toggle('quiet',s.clock>4);
+      $('top').classList.toggle('showdown',s.phase==='cui');
       width($('hp'),h.hp/h.max);lag=Math.max(h.hp/h.max,lag-dt*.28);width($('hplag'),lag);$('me').classList.toggle('low',h.hp<h.max*.3);
       width($('g1'),h.gauge/50);width($('g2'),(h.gauge-50)/50);$('me').classList.toggle('ready',h.gauge>=50);const pair=h.gauge>=100&&h.state!=='special'&&!!w.partner();$('me').classList.toggle('pair',pair);
       for(const b of document.querySelectorAll('[data-do="special"]')){b.classList.toggle('ready',h.gauge>=50);const t=pair?'合體':'大招';if(b.textContent!==t)b.textContent=t}
@@ -57,10 +61,12 @@ export function createHud(portraits){
       text($('goal'),s.goal);text($('detail'),fr?'':s.detail||'');const bar=s.bar?.();$('goalbar').style.visibility=bar==null?'hidden':'visible';if(bar!=null)width($('goalfill'),bar);
       width($('red-morale'),w.morale/100);
       if(w.power){const a=w.power(0),g=w.guard(0),f=x=>x.toFixed(2),cls=a>1.04?'up':a<.96?'down':'';text($('might'),`我軍 攻 ×${f(a)}　防 ×${f(g)}`);$('might').className=cls}
-      const foe=w.officers.filter(o=>o.alive&&!o.gone&&o.side&&(o.engaged||Math.hypot(o.x-h.x,o.z-h.z)<13)).sort((a,b)=>Math.hypot(a.x-h.x,a.z-h.z)-Math.hypot(b.x-h.x,b.z-h.z))[0];
+      const foe=h.lock||w.officers.filter(o=>o.alive&&!o.gone&&!o.fled&&!o.cage&&o.side&&(o.engaged||Math.hypot(o.x-h.x,o.z-h.z)<13)).sort((a,b)=>Math.hypot(a.x-h.x,a.z-h.z)-Math.hypot(b.x-h.x,b.z-h.z))[0];
       const cap=foe?null:w.units.find(u=>u.captain&&u.alive&&Math.hypot(u.x-h.x,u.z-h.z)<15);
       $('foe').classList.toggle('on',!!(foe||cap));
-      if(foe){text($('foename'),foe.name);text($('foetitle'),foe.title);width($('foehp'),foe.hp/foe.max);width($('foepoise'),foe.state==='broken'?1-foe.t/2.6:foe.poise/100);$('foe').classList.toggle('broken',foe.state==='broken');$('foeface').style.backgroundImage=`url(${portraits[foe.who]})`;$('foeface').style.display=''}
+      if(foe){text($('foename'),foe.name);text($('foetitle'),foe.counterUntil>w.time?'反擊 · 下一刀雙倍':foe.onPhase?'逼退 · '+foe.title:foe.title);
+        const end=foe.onPhase?foe.retreat:0;
+        width($('foehp'),(foe.hp/foe.max-end)/(1-end));width($('foepoise'),foe.state==='broken'?1-foe.t/2.6:foe.poise/100);$('foe').classList.toggle('broken',foe.state==='broken');$('foeface').style.backgroundImage=`url(${portraits[foe.who]})`;$('foeface').style.display=''}
       else if(cap){text($('foename'),'守寨校尉');text($('foetitle'),cap.base.name);width($('foehp'),cap.hp/cap.max);width($('foepoise'),0);$('foe').classList.remove('broken');$('foeface').style.display='none'}
       sayT-=dt;if(sayT<=0){
         if(queue.length){const q=queue.shift();q.hold=max_(q.hold,api.voice?.(q)||0);$('sayface').style.backgroundImage=`url(${api.face?.(q)||portraits[q.who]})`;text($('sayname'),q.name);text($('saytext'),q.text);$('say').className='on '+(q.side?'foe':'');sayT=q.hold}
