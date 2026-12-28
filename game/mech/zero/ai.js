@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { Soldier, wrap, lerpAngle, damp } from './human.js';
 import { loseContact, watchGesture } from './guard-duty.mjs';
 import { makeEnemyRifle } from './guns.js';
+import { DroneModel } from './drone-model.mjs?v=1';
 import { Shield, SHIELD } from './shield.mjs';
 import { steer, squadFlank, searchPoint, coveringFire, shareContact, flankAvailable, segmentBox, routeDirection, allyInLane, blastRisk, hazardShot, mayHunt } from '../tactics.js';
 
@@ -676,42 +677,11 @@ const HITCAPS = [
 ];
 
 // ---------------------------------------------------------------- 無人機
-let DRONE = null;
-function droneParts() {
-  if (DRONE) return DRONE;
-  const body = new THREE.MeshStandardMaterial({ color: 0x3e4533, roughness: 0.55, metalness: 0.4 });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.5, metalness: 0.6 });
-  const eye = new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 0.4, 0.25) });
-  const g = {
-    hull: new THREE.SphereGeometry(0.28, 20, 14).scale(1, 0.55, 1.25),
-    ring: new THREE.TorusGeometry(0.22, 0.035, 8, 24).rotateX(Math.PI / 2),
-    arm: new THREE.BoxGeometry(0.9, 0.04, 0.08),
-    rotor: new THREE.CylinderGeometry(0.2, 0.2, 0.01, 18),
-    eye: new THREE.SphereGeometry(0.06, 12, 8),
-    gun: new THREE.CylinderGeometry(0.025, 0.025, 0.35, 8).rotateX(Math.PI / 2),
-    fin: new THREE.BoxGeometry(0.02, 0.14, 0.2),
-  };
-  const rotorM = new THREE.MeshStandardMaterial({ color: 0x222222, transparent: true, opacity: 0.35, roughness: 0.4, depthWrite: false });
-  return (DRONE = { body, dark, eye, rotorM, g });
-}
-
 export class Drone {
   constructor(G, def) {
     this.G = G; this.def = def; this.type = 'drone';
-    const D = droneParts();
-    const root = (this.root = new THREE.Group());
-    const hull = new THREE.Mesh(D.g.hull, D.body); root.add(hull);
-    const eye = new THREE.Mesh(D.g.eye, D.eye); eye.position.set(0, -0.04, 0.32); root.add(eye);
-    const gun = new THREE.Mesh(D.g.gun, D.dark); gun.position.set(0, -0.14, 0.2); root.add(gun);
-    const fin = new THREE.Mesh(D.g.fin, D.dark); fin.position.set(0, 0.1, -0.3); root.add(fin);
-    this.rotors = [];
-    for (const a of [0.785, 2.356, 3.927, 5.498]) {
-      const arm = new THREE.Mesh(D.g.arm, D.dark); arm.rotation.y = a; arm.position.y = 0.02; root.add(arm);
-      const x = Math.cos(a) * 0.42, z = -Math.sin(a) * 0.42;
-      const ring = new THREE.Mesh(D.g.ring, D.body); ring.position.set(x, 0.03, z); root.add(ring);
-      const r = new THREE.Mesh(D.g.rotor, D.rotorM); r.position.set(x, 0.03, z); root.add(r); this.rotors.push(r);
-    }
-    root.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    this.model = new DroneModel('foe', 1.2);
+    const root = (this.root = this.model.root);
     G.scene.add(root);
     this.pos = root.position; this.pos.set(def.x, def.y || 4, def.z);
     this.vel = new THREE.Vector3();
@@ -735,7 +705,7 @@ export class Drone {
   update(dt) {
     const G = this.G, P = G.player;
     this.t += dt;
-    for (const r of this.rotors) r.rotation.y += dt * (this.dead ? 8 : 60);
+    this.model.turn(dt * (this.dead ? 8 : 64));
     if (this.dead) {
       // 冒煙墜落，撞地爆炸
       if (this.gone) return;
@@ -800,5 +770,5 @@ export class Drone {
       }
     } else this.burst = 0;
   }
-  dispose() { this.G.scene.remove(this.root); this.G.audio.droneStop(this.id); }
+  dispose() { this.model.dispose(); this.G.audio.droneStop(this.id); }
 }

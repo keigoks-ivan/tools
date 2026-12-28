@@ -286,7 +286,7 @@ const G = {
   },
   // 範圍傷害（無人機墜毀）
   splash(p, r, dmg) {
-    const d = player.pos.distanceTo(p), sd = G.scout?.active ? G.scout.pos.distanceTo(p) : r;
+    const d = player.pos.distanceTo(p), sd = G.scout?.flying ? G.scout.pos.distanceTo(p) : r;
     if (sd < r) G.scout.damage(dmg * (1 - sd / r));
     if (d < r) { const k = dmg * (1 - d / r); hurtPlayer(guard.stops(k, _v.subVectors(player.pos, p), true) ? k * .35 : k, p); }
     for (const e of G.enemies) if (!e.dead && e.pos.distanceTo(p) < r) {
@@ -467,7 +467,12 @@ function spawn(def) {
   G.enemies.push(e); return e;
 }
 const patrols = new Patrols(G, [...encounters, ...(S.OUTPOSTS || [])], spawn);
-G.contacts = new Contacts(); G.scout = new Scout(G); G.onScoutLost = bodyCamera;
+G.contacts = new Contacts(); G.scout = new Scout(G); G.scout.rig(vScene); G.onScoutLost = bodyCamera; G.onScoutShot = scoutShoot; G.shake = shake;
+G.onScoutBlast = (kill, hit) => {
+  if (!hit) return;
+  G.lastHit = G.t; G.stats.hits += hit; G.stats.kills += kill; audio.hitmark(kill ? 'kill' : 'hit'); hud.marker(kill ? 'kill' : 'hit');
+  if (kill > 1) hud.note(`擊倒 ${kill} 個  MULTI KILL`, '#ffb347');
+};
 G.patrols = patrols; G.footExtent = S.FOOT_EXTENT || 140; G.arrivalExtent = campaign ? 320 : 140;
 G.field = new FieldOps(G, S.OUTPOSTS || []);
 G.onFieldClaim = saveJourney;
@@ -937,9 +942,10 @@ function scoutShoot(shot) {
   let maxT = wh ? wh.t : shot.range, target = null, part = null;
   for (const e of G.enemies) { const h = e.hitTest(from, d, maxT); if (h) { maxT = h.t; target = e; part = h.part; } }
   const end = from.clone().addScaledVector(d, maxT);
-  fx.beam(from, end, 'drone'); fx.muzzle(from, d, [.5, 2.2, 3.8]); audio.enemyShot(from, 'drone'); G.stats.shots++;
+  const muzzle = shot.muzzle || from;
+  fx.beam(muzzle, end, 'drone'); if (shot.escort) fx.muzzle(from, d, [4, 2.4, .9]); audio.enemyShot(muzzle, 'drone'); G.stats.shots++;
   // 先傳播有誤差的聽覺情報，避免它覆蓋中彈者取得的無人機位置。
-  hearNoise(G, G.scout.pos, 45, .8);
+  if (!shot.escort) hearNoise(G, G.scout.pos, 45, .8);
   if (target) {
     const dmg = part === 'head' ? shot.head : part === 'limb' ? shot.limb : shot.dmg;
     const armored = part === 'shield' || target.T?.armor && part !== 'head', killed = target.damage(dmg, d.clone(), part, G.scout.pos);
@@ -1028,7 +1034,7 @@ function bodyCamera() {
 let dmgFlash = 0, shakeK = 0;
 function shake(k) { shakeK = Math.min(1.5, shakeK + k); }
 function hurtPlayer(dmg, from) {
-  if (dmg > 0 && G.scout?.active && !finale && !M6) { G.scout.attacked(); bodyCamera(); }
+  if (dmg > 0 && G.scout?.active && !finale && !M6) { dmg *= .5; G.scout.bodyT = 1.4; if (player.shield - dmg <= 0) { G.scout.attacked(); bodyCamera(); shake(.5); } }   // 操控中主角蹲低掩蔽：傷害減半，護盾破了才切回
   if (q.has('god') || player.dead || finale || M6) return;
   if(G.ground.occupied){G.ground.damage(dmg);G.stats.taken+=dmg;dmgFlash=Math.min(1,dmgFlash+dmg/50);audio.hurt(clamp(dmg/25,.2,1),0);return;}
   const hpDmg = player.damage(dmg);
@@ -1527,7 +1533,8 @@ function frame(now = performance.now()) {
   if (stage === 'play' && !finale && input.pressed('KeyM')) { showFieldMap(); input.endFrame(); return; }
   if (c.pause && (!finale||finale.pilot)) { pause(); input.endFrame(); return; }
   if (!inCab && !G.scout.active && (input.pressed('KeyC') || input.pressed('Tod'))) crouchToggle = !crouchToggle;
-  if (stage === 'play' && !finale && !player.vault && !inCab && !G.ground.occupied && (input.pressed('KeyN') || input.pressed('Tscout'))) G.scout.toggle();
+  if (stage === 'play' && !finale && !player.vault && !inCab && !G.ground.occupied && (input.pressed('KeyN') || input.pressed('Tscout'))) { const flown = G.scout.active; G.scout.toggle(); if (flown) bodyCamera(); }
+  if (G.scout.escort && (inCab || G.ground.occupied)) G.scout.return();
   const run = K.has('ShiftLeft') || K.has('ShiftRight') || K.has('Tboost');
   if (run && c.my > 0.3) crouchToggle = false;
   const lookK = vm.scoped ? WEAPONS.rifle.fov / FOV * 1.1 : 1 - vm.ads * 0.3;
@@ -1590,9 +1597,11 @@ function frame(now = performance.now()) {
   const inShade = !!solid.ray(G.playerEye, world.lightDir, 80);
   G.ground.cameraOverride();
   if (G.scout.active) {
-    G.scout.camera(camera); vm.holder.visible = false; vm.arms.root.visible = false; vm.scoped = false; vm.ads = 0;
+    G.scout.camera(camera, dt); vm.holder.visible = false; vm.arms.root.visible = false; vm.scoped = false; vm.ads = 0;
     if (K.has('M0') || K.has('Tfire')) { const shot = G.scout.fire(camera); if (shot) scoutShoot(shot); }
+    G.scout.aim(dt, camera, ctl.ads);
   }
+  G.scout.guns?.update(dt, G.scout); post.u.sensor.value = G.scout.active ? 1 : 0;
   if (vm.scoped) { const d = camera.getWorldDirection(new THREE.Vector3()); const h = shotRay(G.playerEye, d, 400); G.scopeRange = h ? h.t : 0; }   // 測距跟子彈用同一條射線
   // 敵人、光彈、手榴彈、遭遇戰（敵人會讀玩家準心方向、是不是正在用瞄準鏡）
   camera.getWorldDirection(G.aimDir); G.ads = vm.ads;

@@ -190,19 +190,19 @@ export class HumanKit {
     const map = new THREE.CanvasTexture(cv);
     map.colorSpace = THREE.SRGBColorSpace; map.flipY = this.baseMap.flipY; map.anisotropy = 4;
     map.wrapS = map.wrapT = THREE.RepeatWrapping;
-    const body = new THREE.MeshStandardMaterial({ map, normalMap: this.normalMap, roughnessMap: this.orm, metalnessMap: this.orm, roughness: 1, metalness: 1, envMapIntensity: 1.42, normalScale: this.body.material.normalScale.clone().multiplyScalar(.95) });
+    const body = new THREE.MeshStandardMaterial({ map, emissiveMap: map, normalMap: this.normalMap, roughnessMap: this.orm, metalnessMap: this.orm, roughness: 1, metalness: 1, envMapIntensity: 1.42, normalScale: this.body.material.normalScale.clone().multiplyScalar(.95) });
     body.onBeforeCompile = fabricSurface;
     const visor = new THREE.MeshStandardMaterial({ color: 0x223241, roughness: .19, metalness: .68, envMapIntensity: 1.65 });
     visor.onBeforeCompile = visorSurface;
     const eye = new THREE.MeshBasicMaterial({ color: new THREE.Color(...P.eye), vertexColors: true, fog: true });
     return (this.mats[look] = { body, visor, eye });
   }
-  // 中彈閃光用：同一套塗裝的亮版（貼圖共用、只多一個自發光色，不多編譯 shader）；armor＝重裝兵裝甲擋下，偏冷白
+  // 中彈閃光用：同一套塗裝的亮版（貼圖共用、只多一個自發光色）；armor＝重裝兵裝甲擋下，偏冷白
   flashMat(look, armor = false) {
     const k = look + (armor ? ':armor' : ':hit'), F = (this.flashMats ||= {});
     if (F[k]) return F[k];
     const m = this.material(look).body.clone();
-    m.onBeforeCompile = fabricSurface;
+    m.onBeforeCompile = fabricSurface; m.emissiveMap = null;
     m.emissive = armor ? new THREE.Color(0.5, 0.68, 1) : new THREE.Color(1, 0.4, 0.16); m.emissiveIntensity = armor ? 0.38 : 0.3;
     return (F[k] = m);
   }

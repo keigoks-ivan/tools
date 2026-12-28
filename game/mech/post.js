@@ -24,10 +24,11 @@ const MonitorShader = {
     framed: { value: false },
     speed: { value: 0 },       // 衝刺徑向模糊
     flash: { value: 0 },       // 爆炸白閃
+    sensor: { value: 0 },      // 無人機的機載影像：夜視＋冷灰底，熱的東西保留顏色
   },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
   fragmentShader: `
-    uniform sampler2D tDiffuse, tBloom; uniform float time, vignette, aberration, grain, damage, boot, overdrive, danger, speed, flash, bloomK;
+    uniform sampler2D tDiffuse, tBloom; uniform float time, vignette, aberration, grain, damage, boot, overdrive, danger, speed, flash, sensor, bloomK;
     uniform bool framed;
     uniform vec2 res; varying vec2 vUv;
     #include <tonemapping_pars_fragment>
@@ -70,6 +71,15 @@ const MonitorShader = {
       col = mix(vec3(dot(col,vec3(.299,.587,.114))),col,1.085);
       // 覺醒：紅色調只壓在畫面邊緣，中間留清楚好瞄準
       col = mix(col, vec3(l * 1.25, l * 0.35, l * 0.4) + col * 0.35, overdrive * (.05 + .55 * smoothstep(.07, .42, r2)));
+      // 機載影像：暗部提亮、底色壓成冷灰，橘色的熱源和火光照原色
+      if (sensor > .001) {
+        float lum = dot(col, vec3(.299, .587, .114)), hot = smoothstep(.10, .34, col.r - col.b);
+        vec3 night = pow(max(col, 0.0), vec3(mix(.60, 1.0, smoothstep(.10, .55, lum))));
+        float nl = dot(night, vec3(.299, .587, .114));
+        night = mix(mix(vec3(nl) * vec3(.80, 1.0, 1.05), night, .42), night, hot);
+        night += (h(uv * res * .5 + fract(time * 9.1) * 57.0) - .5) * .05 * (1.0 - smoothstep(.0, .4, nl));
+        col = mix(col, night, sensor);
+      }
       // 暗角
       col *= 1.0 - smoothstep(0.18, 0.95, r2 * 1.6) * vignette;
       // 危險：紅邊

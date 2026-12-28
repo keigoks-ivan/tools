@@ -308,21 +308,9 @@ export class HUD {
       else if(G.enemies?.some(e=>e.searchT>0&&!e.dead&&e.state!=='combat'&&G.contacts.items.has(e.id)))x.fillText('巡邏隊正在搜索',0,r+17);
       else if([...G.contacts.items.values()].some(o=>!o.fresh))x.fillText('黃點・最後目擊',0,r+17);
     }
-    x.textAlign=narrow?'center':'left';x.fillText(G.scout.destroyed ? `無人機整備 ${Math.ceil(G.scout.cooldown)} 秒` : `${G.touch?.on?'':'[N] '}偵察無人機 ${Math.ceil(G.scout.battery/45*100)}%`,narrow?0:-r,narrow?12:r+(this.inCombat?20:38));x.restore();
+    x.textAlign=narrow?'center':'left';x.fillText(G.scout.destroyed ? `無人機整備 ${Math.ceil(G.scout.cooldown)} 秒` : `${G.touch?.on?'':'[N] '}無人機${G.scout.escort?'　掩護中':''} ${Math.ceil(G.scout.battery/(G.scout.max?.battery||45)*100)}%`,narrow?0:-r,narrow?12:r+(this.inCombat?20:38));x.restore();
   }
-  _scout(W, H, G) {
-    const x=this.x,S=G.scout,cx=W/2,cy=H/2;
-    x.save();x.shadowColor='rgba(0,0,0,.9)';x.shadowBlur=4;x.strokeStyle=S.hurtT>0?RD:'rgba(127,243,255,.8)';x.lineWidth=1.5;
-    for(const [sx,sy] of [[-1,-1],[1,-1],[-1,1],[1,1]]){x.beginPath();x.moveTo(cx+sx*42,cy+sy*25);x.lineTo(cx+sx*42,cy+sy*38);x.lineTo(cx+sx*28,cy+sy*38);x.stroke();}
-    x.textAlign='center';x.font=`600 19px ${BODY}`;x.fillStyle=CY;x.fillText('偵察戰鬥無人機',cx,38);
-    x.font=`500 15px ${BODY}`;x.fillStyle='#edf6f8';x.fillText(`電量 ${Math.ceil(S.battery/45*100)}% · 航程 ${S.pos.distanceTo(G.player.pos).toFixed(0)} / 85 m`,cx,60);
-    x.fillText(`耐久 ${Math.ceil(S.hp)} / 45 · 彈藥 ${Math.floor(S.ammo)} / 30`,cx,80);
-    x.fillStyle=S.spotted>0?RD:AM;
-    if(S.spotted>0||S.exposed>0)x.fillText(S.spotted>0?'敵人已發現・正在反擊':'開火已暴露位置',cx,102);
-    if (this.hit > 0) this._confirm(cx, cy);
-    x.fillStyle='#edf6f8';x.fillText('左鍵開火 · WASD 飛行 · 空白鍵上升 · C 下降 · N 返回',cx,H-52);x.fillStyle=AM;x.fillText('主角留在原地，遭到攻擊會立即切回',cx,H-30);
-    x.textAlign='left';x.fillStyle='#edf6f8';x.fillText(`主角生命 ${Math.ceil(G.player.hp)} · 護盾 ${Math.ceil(G.player.shield)}`,34,40);x.restore();
-  }
+  _scout(W, H, G) { G.scout.draw(this, W, H); }
 
   _bar(x0, y0, w, h, k, col, bg) {
     const x = this.x;

@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { cleanupTargets } from '../zero/cleanup.mjs';
 import { Patrols } from '../zero/patrol.js';
 import { HUD } from '../zero/hud.js';
-import { Contacts } from '../zero/recon.js';
+import { Contacts, Scout } from '../zero/recon.js';
 import { Reinforcements } from '../reinforcements.mjs';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -112,10 +112,10 @@ function hudFixture(mode = 'foot') {
   const G = {
     playing: true, player: { ...player(), yaw: 0, hp: 100, shield: 60, moveK: 0, sprintK: 0, grounded: true, dead: false },
     vm: { scoped: mode === 'scope', cur: 'rifle', W: { fov: 8, mag: 5, spread: 0, adsSpread: 0, reload: 2, name: 'Test' }, ads: 0, kick: V(), ammo: { rifle: 5 }, reloadT: -1, breath: 1, holding: false },
-    scout: { active: mode === 'scout', pos: V(0, 3, 0), yaw: 0, battery: 45, ammo: 30, hp: 45, cooldown: 0 },
     ground: { occupied: mode === 'vehicle', draw() {} },
     contacts: new Contacts(), enemies: [], loot: [], nadeN: 3,
   };
+  G.scout = new Scout(G); G.scout.active = mode === 'scout'; G.scout.pos.set(0, 3, 0);
   const foes = cleanupTargets([encounter([enemy(7, 12, 6, 20), enemy(8, -8, -3, 22)])], G.player);
   G.cleanupTargets = foes;
   const hud = Object.assign(Object.create(HUD.prototype), { x, cam: camera, c: { width: 800, height: 700 }, d: 1, hit: 0, notes: [], dmg: [], pins: [], foes, subQ: [], sub: null, banner: null, obj: null });

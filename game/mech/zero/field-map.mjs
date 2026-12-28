@@ -272,7 +272,7 @@ export class FieldMap {
       x.fillStyle = x.strokeStyle = c.fresh ? RED : GOLD; glyph(x, c.type, r * .58); x.restore(); if (other) text(c.p.y > fl ? '▲ 樓上' : '▼ 樓下', a, b - 22, c.fresh ? RED : GOLD, 13, 'center');
       this.hits.push({ x: a, y: b, name: FOE[c.type] || '敵人', sub: c.fresh ? '看得到' : '最後看到的位置', p: c.p, col: c.fresh ? RED : GOLD });
     }
-    if (G.scout.active) pin(G.scout.pos, CY, 'drone', '我的無人機');
+    if (G.scout.flying) pin(G.scout.pos, CY, 'drone', '我的無人機');
     x.save(); x.translate(...me); x.strokeStyle = CY; x.lineWidth = 1.5; x.globalAlpha = .75; x.beginPath(); x.arc(0, 0, 22, 0, 7); x.stroke(); x.globalAlpha = 1; x.rotate(Math.PI - G.player.yaw); x.fillStyle = CY; x.strokeStyle = '#04131a'; x.lineWidth = 2.5; x.beginPath(); x.moveTo(0, -17); x.lineTo(12, 12); x.lineTo(0, 6); x.lineTo(-12, 12); x.closePath(); x.fill(); x.stroke(); x.restore();
     // 地名最後放，跟路標或彼此疊到就不寫
     const seen = new Set((near && ops?.choices || []).map(c => CHOICE[c.id][1])), size = S > 5 ? 19 : 15;
