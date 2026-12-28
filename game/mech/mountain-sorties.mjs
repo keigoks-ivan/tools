@@ -41,7 +41,7 @@ export function buildMountainSortie(world, group, _layout, kit) {
       if(line.next===2 || !hub?.st)continue;
       if(!line.next && !line.delay) {
         line.delay=.46;
-        if(left?.st===0 || right?.st===0)e.C.note('主泵停轉・連鎖引爆','am');
+        if(!e.cur?.run && (left?.st===0 || right?.st===0))e.C.note('主泵停轉・連鎖引爆','am');
       }
       if((line.delay-=dt)>0)continue;
       const b=line.next++?right:left;

@@ -380,6 +380,7 @@ export class Combat {
       }
     }
 
+    if (this.phase === 'done' && this.enc?.blaze?.done) this.enc.blaze.linger(dt);
     if (this.enc) this.enc.fx(dt);
     const canFight = !this.dead && this.phase !== 'done' && inp;
     const lesson = this.enc?.training?.step || (this.phase !== 'fight' && this.enc?.wantsTutorial ? 'move' : null);
@@ -871,7 +872,7 @@ export class Combat {
     }
     if (!support) {
       this.stats.hits++;
-      this.stats.score += Math.round(dmg / 10);
+      this.stats.score += Math.round(Math.min(dmg, Math.max(0, e.ap) + 400) / 10);   // 只算真的打掉的血，劇情一擊不灌分
       if (!this.od.active) this.od.gauge = Math.min(1, this.od.gauge + dmg / 9000 * (this.heat?.odGain || 1) * (this.enc?.front?.odGain ?? 1));
       this.hitMark = 1;
       if (!this.quiet) this.audio.hitmarker();

@@ -569,7 +569,7 @@ async function game() {
     $('title').classList.remove('hide');
   }
   function missionMusic(scenic=false) {
-    const own=combat.enc?.gunner?.score || combat.enc?.hound?.score;   // 重頭戲有自己的曲子
+    const own=combat.enc?.gunner?.score || combat.enc?.hound?.score || combat.enc?.blaze?.score;   // 重頭戲有自己的曲子
     if(own) return audio.music(own);
     const part=combat.enc?.front?.scorePart;
     if(part!==undefined)audio.music(combat.enc.front.phase==='done'?'landingHome':'landing',{part});
@@ -1144,7 +1144,7 @@ async function game() {
     // 瞄準鏡頭：鎖定時另拍一張小的放大畫面，貼在側邊面板
     // 第十一章低畫質保留主 HUD 鎖定，省去莢艙的第二次場景渲染。後視鏡頭看不到莢艙，也不必重畫。
     // 最低畫質也不拍：同一個世界不必畫兩次
-    cockpit.targetView(renderer, scene, openingShot || cine || lite.on || (sideStory || coda) && (quality === 0 || tpView) ? null : C.lockTarget);
+    cockpit.targetView(renderer, scene, openingShot || cine || lite.on || (sideStory || coda) && (quality === 0 || tpView) ? null : C.enc?.blaze?.mirror || C.lockTarget);
     if (openingShot || scopeView || cine) seeOff();
     else seeThrough(C);
     if (expedition && C.enc.B) C.enc.B.root.visible=!openingShot && !(scopeView || C.followingShot);

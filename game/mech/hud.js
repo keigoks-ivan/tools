@@ -748,7 +748,7 @@ export class HUD {
   // 遭遇戰：前進距離、目標點（菱形／畫面外箭頭）、伏兵警示（紅色 !）
   objective(EN, y, W, H, scoped) {
     const X = this.x, s = this.s;
-    const lead = EN.front || (EN.gunner?.on ? EN.gunner : null), front = lead?.objective;
+    const lead = EN.front || (EN.gunner?.on ? EN.gunner : EN.blaze?.live ? EN.blaze : null), front = lead?.objective;
     if (front) {
       this.text(front.title, W / 2, y, 19, 'cy', 1, 'center', 700, SANS, W - 32);
       const hintSize = this.fontSize(14);

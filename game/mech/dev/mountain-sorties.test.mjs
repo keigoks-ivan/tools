@@ -38,10 +38,10 @@ function fixture(n,sec=0) {
   return {w,C,e,R,E,site:w.mountainSite,p:C.player,group,triangles};
 }
 
-test('山區四線各有十二段（第 4 關中段換成搶巨砲十段、第 5 關斷手後只剩光劍九段），沿途穿過實體設施後可以抵達終點',()=>{
+test('山區四線各有十二段（第 4 關中段換成搶巨砲十段、第 5 關斷手後只剩光劍九段、第 6 關打完往回飛九段），沿途穿過實體設施後可以抵達終點',()=>{
   for(const n of [4,5,6,9]) {
     const {w,E,e,site,R,triangles,group}=fixture(n);
-    assert.equal(E.secs.length,({4:10,5:9})[n]??12);
+    assert.equal(E.secs.length,({4:10,5:9,6:9})[n]??12);
     assert(E.len>=3300 && E.len<3700, n+' / '+E.len);
     assert(triangles<{4:42000,5:26000,6:98000,9:48000}[n], n+' / '+triangles);
     assert(group.children.length<=40, n+' / '+group.children.length);

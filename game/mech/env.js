@@ -22,7 +22,7 @@ import { kitanoScenery, kitanoSignMaterial, kitanoSignUV } from './kobe-kitano.j
 import { kitanoGardenMaterial } from './kobe-garden.mjs';
 import { kitanoHeritageMaterial } from './kobe-heritage.mjs';
 import { Solid } from './zero/kit.js';
-import { buildMountainSortie } from './mountain-sorties.mjs?v=5';
+import { buildMountainSortie } from './mountain-sorties.mjs?v=6';
 import { BAY, inBay, BATTLEFIELDS, fieldHeight, fieldLayout, routeDistance, fieldGridCoordinate, fieldGridIndex, inClearing, inRiver, RIVER, RIVER_BED } from './battlefields.js';
 import { buildAlleyBuildings, chipAlleyFace, resetAlleyFaces, settleAlley } from './hillside-street.mjs';
 import { buildHillside } from './hillside-art.mjs';
