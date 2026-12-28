@@ -4,7 +4,8 @@ import * as ridgeModule from '../ridge.js';
 import * as THREE from 'three';
 import { Builder } from '../zero/kit.js';
 import { car, carMaterials } from '../zero/props.js';
-import { JAPANESE_FONT, PORT_LABELS, civicMaterial, shopMaterial, harborWater, streetGlassMaterial } from '../urban.js';
+import { signFont, onSignType } from '../sign-type.mjs?v=1';
+import { PORT_LABELS, civicMaterial, shopMaterial, harborWater, streetGlassMaterial } from '../urban.js';
 import { japaneseBuilder } from '../japan.js';
 import { kobeStreetDetails, kobeBlockStreets } from '../kobe-street.mjs';
 import { buildAutumnTrees } from '../kobe-autumn.js';
@@ -1394,12 +1395,12 @@ export function buildMap(scene, mats, solid, PL, A, world) {
     cx.strokeStyle = '#97aeb0'; cx.lineWidth = 6; cx.strokeRect(8, 8, 496, 240);
     const draw = () => {
       cx.fillStyle = '#233a40'; cx.fillRect(0, 0, 512, 256); cx.strokeStyle = '#97aeb0'; cx.lineWidth = 6; cx.strokeRect(8, 8, 496, 240);
-      cx.textAlign = 'center'; cx.fillStyle = '#dfdfc8'; cx.font = 'bold 48px ' + JAPANESE_FONT; cx.fillText(PORT_LABELS[0], 256, 90);
-      cx.font = '32px ' + JAPANESE_FONT; cx.fillText(PORT_LABELS[1], 256, 155);
-      cx.font = '24px ' + JAPANESE_FONT; cx.fillText(PORT_LABELS[2], 256, 212);
+      cx.textAlign = 'center'; cx.fillStyle = '#dfdfc8'; cx.font = signFont('ud', 48, PORT_LABELS[0]); cx.fillText(PORT_LABELS[0], 256, 90);
+      cx.font = signFont('ud', 32, PORT_LABELS[1]); cx.fillText(PORT_LABELS[1], 256, 155);
+      cx.font = signFont('ud', 24, PORT_LABELS[2]); cx.fillText(PORT_LABELS[2], 256, 212);
     }; draw();
     const texture = new THREE.CanvasTexture(cv); texture.colorSpace = THREE.SRGBColorSpace; texture.name = 'port-signs';
-    document.fonts?.load('bold 48px "Noto Sans JP"', PORT_LABELS.join('')).then(() => { draw(); texture.needsUpdate = true; }).catch(() => {});
+    onSignType(() => { draw(); texture.needsUpdate = true; });
     const mat = new THREE.MeshStandardMaterial({ map: texture, roughness: .8 });
     const g = new THREE.PlaneGeometry(10, 5);
     for (const [x, y, z, ry] of [[-180, 7.56, -207.665, Math.PI], [190, 7, -142, 0], [602, 9, -520, -Math.PI/2]]) {

@@ -1,20 +1,22 @@
 // 街上的大型招牌：大樓側面的直式袖看板、屋頂廣告。店名與品牌都是虛構或通用業種。
 //   畫在店招圖集的下半張（urban.js 的 shopMaterial），和建築寫進同一個桶，樓塌時一起倒。
+import { signFont, signKind } from './sign-type.mjs?v=1';
 export const SLEEVES = 16, BOARDS = 8;
 // 畫布像素 → 店招圖集的 UV。上半張是原本的店招，這裡的 v 落在 0 以下
 const cellUV = (x, y, w, h, p = 1.5) => { const u0 = (x + p) / 2048, u1 = (x + w - p) / 2048, v0 = 1 - (y + h - p) / 1024, v1 = 1 - (y + p) / 1024; return [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]; };
 export const sleeveUV = (i) => cellUV(i * 128, 1024, 128, 640);
 export const boardUV = (i) => cellUV(i % 4 * 512, 1664 + (i >> 2) * 192, 512, 192);
 
-export function paintTownSigns(c, font) {
-  const text = (s, x, y, px, col, max, w = 'bold') => { c.font = `${w} ${px}px ${font}`; c.fillStyle = col; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(s, x, y, max); };
-  const column = (s, x, y0, y1, px, col) => { const a = [...s], step = Math.min(px * 1.12, (y1 - y0) / a.length), top = (y0 + y1) / 2 - step * (a.length - 1) / 2; a.forEach((ch, i) => { if (ch === 'ー') { c.save(); c.translate(x, top + i * step); c.rotate(Math.PI / 2); text(ch, 0, 0, px, col); c.restore(); } else text(ch, x, top + i * step, px, col); }); };
+export function paintTownSigns(c) {
+  let whole = null;   // 拆行、直排時整塊招牌用同一種字
+  const text = (s, x, y, px, col, max) => { c.font = signFont(signKind(whole || s), px, s); c.fillStyle = col; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(s, x, y, max); };
+  const column = (s, x, y0, y1, px, col) => { whole = s; const a = [...s], step = Math.min(px * 1.12, (y1 - y0) / a.length), top = (y0 + y1) / 2 - step * (a.length - 1) / 2; a.forEach((ch, i) => { if (ch === 'ー') { c.save(); c.translate(x, top + i * step); c.rotate(Math.PI / 2); text(ch, 0, 0, px, col); c.restore(); } else text(ch, x, top + i * step, px, col); }); whole = null; };
   const cell = (x, y, w, h, bg, draw) => { c.save(); c.translate(x, y); c.beginPath(); c.rect(0, 0, w, h); c.clip(); c.fillStyle = bg; c.fillRect(0, 0, w, h); draw(w, h); c.restore(); };
   const dot = (x, y, r, col) => { c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); };
   // 各樓層一格的雜居大樓招牌
   const tenants = (rows) => (w, h) => {
     const n = rows.length, s = h / n;
-    rows.forEach(([floor, name, bg, ink], i) => { c.fillStyle = bg; c.fillRect(3, i * s + 3, w - 6, s - 6); text(floor, w / 2, i * s + 19, 21, ink); const parts = name.split('/'); parts.forEach((p, k) => text(p, w / 2, i * s + s * .58 + (k - (parts.length - 1) / 2) * 34, p.length > 3 ? 29 : 35, ink, w - 16)); });
+    rows.forEach(([floor, name, bg, ink], i) => { c.fillStyle = bg; c.fillRect(3, i * s + 3, w - 6, s - 6); text(floor, w / 2, i * s + 16, 18, ink); const parts = name.split('/'); whole = name; parts.forEach((p, k) => text(p, w / 2, i * s + s * .62 + (k - (parts.length - 1) / 2) * 31, p.length > 3 ? 27 : parts.length > 1 ? 29 : 35, ink, w - 16)); whole = null; });
   };
   const S = [
     ['#d9dad4', tenants([['6F', '法律/事務所', '#f0f0ea', '#24324a'], ['5F', '英会話/教室', '#1f6fb0', '#fff'], ['4F', '歯科', '#f4f6f2', '#1c8a78'], ['3F', '美容室', '#2b2326', '#ead9c4'], ['2F', '喫茶', '#7a4a2a', '#f6e9cf'], ['1F', '薬局', '#1f8a4c', '#fff']])],
@@ -30,9 +32,9 @@ export function paintTownSigns(c, font) {
     ['#0f7fa6', (w, h) => { column('クリーニング', w / 2, 26, h - 110, 82, '#fff'); c.fillStyle = '#fff'; c.fillRect(0, h - 92, w, 92); text('即日', w / 2, h - 46, 48, '#0f7fa6'); }],
     ['#f2f3ee', (w, h) => { c.fillStyle = '#1f7d3b'; c.fillRect(0, 0, 14, h); c.fillRect(w - 14, 0, 14, h); column('不動産', w / 2, 40, 400, 100, '#1f7d3b'); text('賃貸', w / 2, 462, 48, '#c2272d'); text('売買', w / 2, 520, 48, '#c2272d'); text('1F', w / 2, h - 46, 42, '#1f7d3b'); }],
     ['#7c1f2b', (w, h) => { column('焼肉', w / 2, 40, 280, 112, '#ffe7ad'); c.fillStyle = '#ffe7ad'; c.fillRect(18, 300, w - 36, 5); column('炭火亭', w / 2, 320, h - 20, 86, '#fff'); }],
-    ['#23305c', (w, h) => { column('ホテル', w / 2, 40, 380, 104, '#f2efe0'); text('HOTEL', w / 2, 430, 36, '#d9b65c'); column('港町', w / 2, 460, h - 14, 72, '#f2efe0'); }],
+    ['#23305c', (w, h) => { column('ホテル', w / 2, 40, 380, 104, '#f2efe0'); text('HOTEL', w / 2, 430, 34, '#d9b65c', w - 18); column('港町', w / 2, 460, h - 14, 72, '#f2efe0'); }],
     ['#e9ebe4', (w, h) => { c.fillStyle = '#d8232a'; c.fillRect(0, 0, w, 150); text('本', w / 2, 80, 112, '#fff'); column('文具書籍', w / 2, 166, h - 16, 96, '#22314d'); }],
-    ['#d3431c', (w, h) => { column('カラオケ', w / 2, 34, 446, 96, '#fff'); c.fillStyle = '#ffd530'; c.fillRect(0, 462, w, 86); text('30分', w / 2, 505, 48, '#a11a12'); text('4F', w / 2, h - 46, 50, '#fff'); }],
+    ['#d3431c', (w, h) => { column('カラオケ', w / 2, 34, 446, 96, '#fff'); c.fillStyle = '#ffd530'; c.fillRect(0, 462, w, 86); text('30分', w / 2, 505, 46, '#a11a12', w - 16); text('4F', w / 2, h - 46, 50, '#fff'); }],
   ];
   S.forEach(([bg, draw], i) => cell(i * 128, 1024, 128, 640, bg, draw));
   const L = [

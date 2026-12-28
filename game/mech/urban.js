@@ -1,6 +1,7 @@
 // 共用日文招牌圖集；介面與劇情仍由各遊戲使用繁體中文。
 import * as THREE from 'three';
 import { paintTownSigns } from './town-signs.mjs';
+import { signFont, signKind, onSignType } from './sign-type.mjs?v=1';
 export const SHOP_LABELS = ['パン屋', '喫茶店', '青果店', '理容室', '食堂', '薬局', 'さくら旅館', '自転車店'];
 
 export const SHOP_SUBTITLES = ['焼きたてパン', '自家焙煎珈琲', '新鮮な野菜', 'カット・シェービング', '', '', '素泊まり歓迎', '修理承ります'];
@@ -158,7 +159,7 @@ export function shopMaterial() {
   const colors = [['#f3e2b6', '#9a4a1c'], ['#4a2d20', '#f3e2bd'], ['#f6f4e6', '#1c7a3c'], ['#f4f5f1', '#21466f'], ['#a8271d', '#fff1d2'], ['#f5f6f1', '#1b7f4d'], ['#3c2a3e', '#f0dfc2'], ['#1e5c94', '#f7f7ef']];
   const signs = SHOP_LABELS.map((label, i) => [label, ...colors[i]]);
   const draw = () => {
-    ctx.setTransform?.(1, 0, 0, 1, 0, 0); if (ctx.setTransform) paintTownSigns(ctx, JAPANESE_FONT); ctx.setTransform?.(2, 0, 0, 2, 0, 0);
+    ctx.setTransform?.(1, 0, 0, 1, 0, 0); if (ctx.setTransform) paintTownSigns(ctx); ctx.setTransform?.(2, 0, 0, 2, 0, 0);
     for (let i = 0; i < signs.length; i++) {
       const x = i % 4 * 256, y = Math.floor(i / 4) * 256, [label, bg, ink] = signs[i];
       ctx.fillStyle = bg; ctx.fillRect(x, y, 256, 256);
@@ -177,12 +178,12 @@ export function shopMaterial() {
       if(vertical){ctx.strokeStyle=ink;ctx.lineWidth=1.2;ctx.strokeRect(x+89,y+11,78,234);}
       if(i===5){ctx.fillStyle='#627c67';ctx.fillRect(x+125,y+16,6,16);ctx.fillRect(x+120,y+21,16,6);}
       ctx.fillStyle = ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      const font = JAPANESE_FONT;
+      const kind = signKind(label);
       if (i === 4 || i === 5) {
-        ctx.font = 'bold 76px ' + font; [...label].forEach((s, j) => ctx.fillText(s, x + 128, y + 76 + j * 108));
+        ctx.font = signFont(kind, 76, label); [...label].forEach((s, j) => ctx.fillText(s, x + 128, y + 76 + j * 108));
       } else {
-        ctx.font = (i===1||i===6?'bold 32px ':'bold 33px ') + font;ctx.fillText(label,x+128,y+118,214);
-        ctx.font = '13px ' + font;ctx.fillText(SHOP_SUBTITLES[i],x+128,y+144,214);
+        ctx.font = signFont(kind, i===6?38:33, label);ctx.fillText(label,x+128,y+118,214);
+        ctx.font = signFont('round', 13, SHOP_SUBTITLES[i]);ctx.fillText(SHOP_SUBTITLES[i],x+128,y+144,214);
       }
     }
     // 直排食堂／薬局另有橫排門楣；借用前兩格未採樣的上緣，不增加圖集尺寸。
@@ -190,15 +191,13 @@ export function shopMaterial() {
       const x=(id-4)*256,[bg,ink]=colors[id];
       ctx.fillStyle=bg;ctx.fillRect(x+1,14,254,55);
       ctx.strokeStyle=ink;ctx.lineWidth=1.2;ctx.strokeRect(x+10,18,236,47);
-      ctx.fillStyle=ink;ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 36px '+JAPANESE_FONT;
+      ctx.fillStyle=ink;ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=signFont(signKind(SHOP_LABELS[id]),36,SHOP_LABELS[id]);
       ctx.fillText(SHOP_LABELS[id],x+128,41,214);
     }
   }; draw();
   const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; map.name = 'shop-signs';
   map.repeat.set(1, .5); map.offset.set(0, .5);   // 店招的 UV（0～1）落在上半張，負的 v 落在下半張
-  if (document.fonts) Promise.all([
-    document.fonts.load('bold 45px "Noto Sans JP"', SHOP_LABELS.join('') + SHOP_SUBTITLES.join('')),
-  ]).then(() => { draw(); map.needsUpdate = true; }).catch(() => {});
+  onSignType(() => { draw(); map.needsUpdate = true; });
   material.map = shopMap = map; return material;
 }
 export function civicMaterial() {
@@ -234,7 +233,7 @@ export function civicMaterial() {
         ctx.restore();return;
       }
       ctx.fillStyle = i === 6 ? '#233342' : '#eee9df'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.font = 'bold ' + (i === 0 ? 51 : i === 2 ? 35 : i === 6 ? 92 : 42) + 'px ' + JAPANESE_FONT;
+      ctx.font = signFont(signKind(label), i === 0 ? 51 : i === 2 ? 35 : i === 6 ? 92 : 42, label);
       ctx.fillText(label, 128, i === 0 ? 72 : i === 2 ? 128 : i === 6 ? 130 : 99);
       if (i !== 0 && i !== 3 && i !== 6) {
         const dy=i===2?18:0;
@@ -244,7 +243,7 @@ export function civicMaterial() {
     });
   }; draw();
   const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; map.name = 'civic-signs';
-  document.fonts?.load('bold 42px "Noto Sans JP"', CIVIC_LABELS.join('')).then(() => { draw(); map.needsUpdate = true; }).catch(() => {});
+  onSignType(() => { draw(); map.needsUpdate = true; });
   material.map = map; return material;
 }
 export function shopUV(i, horizontal = false) {

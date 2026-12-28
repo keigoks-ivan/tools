@@ -1,3 +1,4 @@
+import { signFont, onSignType } from './sign-type.mjs?v=1';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -16,13 +17,14 @@ function stationSign(world) {
   if (!signs.has(world)) {
     const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 96;
     const ctx = canvas.getContext('2d');
+    const draw = () => {
     ctx.fillStyle = '#213f49'; ctx.fillRect(0,0,512,96);
     ctx.strokeStyle = '#b0c9c8'; ctx.lineWidth = 4; ctx.strokeRect(6,6,500,84);
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#e5eee8'; ctx.font = '700 45px sans-serif';
-    ctx.fillText('神戸貨物駅',256,48);
+    ctx.fillStyle = '#e5eee8'; ctx.font = signFont('ud', 45, '神戸貨物駅');
+    ctx.fillText('神戸貨物駅',256,48); }; draw();
     const map = new THREE.CanvasTexture(canvas);
-    map.colorSpace = THREE.SRGBColorSpace;
+    map.colorSpace = THREE.SRGBColorSpace; onSignType(() => { draw(); map.needsUpdate = true; });
     signs.set(world, new THREE.MeshStandardMaterial({ map, roughness:.76 }));
   }
   return signs.get(world);

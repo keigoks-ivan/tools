@@ -1,6 +1,7 @@
 // 鋼鐵黃昏 IRON DUSK：主程式
 //   流程：標題（機體展示鏡頭＋選關）→ 開機（擋板升起）→ 戰鬥（一關）→ 暫停／結算 → 下一關
 //   ?show=… 或 ?free 會改載入 preview.js（美術／動作預覽）
+import { briefCard, warmTitles } from './chapter-card.mjs?v=1';
 import * as THREE from 'three';
 import { FLIGHT, flightRush } from './flight.mjs';
 import { frameTitle, createFieldTitle } from './title-visual.mjs?v=3';
@@ -496,6 +497,7 @@ async function game() {
   }
   // 出擊前的簡報卡（stages.js 的 brief）：點一下或按任意鍵出擊；重來（同一關）不再顯示
   let landingHeroReady;
+  if (!expedition) warmTitles(STAGES.map(s => s.name));
   function brief(n, start) {
     // 等到需要蒼焰當僚機的關卡，才在簡報期間載入模型。
     const needsAlly = (ikaruga && STAGES[n-1].frontline === 'landing') ||
@@ -510,7 +512,6 @@ async function game() {
     if (!el) {
       el = document.createElement('div'); el.id = 'brief';
       if (expedition) el.className = 'city-brief';
-      else el.style.cssText = 'position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:safe center;overflow-y:auto;background:rgba(3,7,10,0.92);color:#dcecf0;font-family:var(--type-body);text-align:center;padding:24px;cursor:pointer';
       document.body.appendChild(el);
     }
     if (expedition) {
@@ -523,10 +524,7 @@ async function game() {
       hud.clear();
       audio.setIntensity(.16);
       missionMusic();
-    } else el.innerHTML = `<div style="font-size:16px;letter-spacing:.16em;color:#7ff3ff">BRIEFING　STAGE ${n}</div>`
-      + `<div style="font-size:clamp(30px,5vw,52px);font-weight:700;margin:10px 0 2px">${D.name}</div><div style="font-size:18px;letter-spacing:.14em;color:#ffb850;margin-bottom:28px">${D.en}</div>`
-      + `<p style="max-width:640px;margin:6px 0;font:600 clamp(20px,2.3vw,27px)/1.5 var(--type-body)">${D.tip}</p>`
-      + '<div style="margin-top:34px;font-size:16px;letter-spacing:.12em;color:#8aa3ab">點一下或按任意鍵出擊</div>';
+    } else briefCard(el, { no: n, name: D.name, en: D.en, kicker: `STAGE ${String(n).padStart(2,'0')}${D.fieldLabel ? '　' + D.fieldLabel : ''}`, line: D.tip, prompt: '點一下或按任意鍵出擊' });
     el.style.display = 'flex';
     el.scrollTop = 0;
     const t0 = performance.now();

@@ -1,5 +1,6 @@
 // 介面（2D canvas）：準心、命中標記、彈量、生命／護盾、受擊方向、目標標記、無線電字幕、狙擊鏡、互動提示
 import * as THREE from 'three';
+import { chapterCard, hideCard, titleShowing } from '../chapter-card.mjs?v=1';
 import { BODY, DISPLAY, drawCaption, layoutText } from '../typography.mjs';
 
 const clamp = THREE.MathUtils.clamp;
@@ -13,7 +14,6 @@ export class HUD {
     this.sub = null;        // 字幕 {who, text, t, T}
     this.subQ = [];
     this.layouts = {};
-    this.banner = null;     // 章節標題
     this.prompt = null;
     this.obj = null;        // 目標 {p: Vector3, text}
     this.foes = [];         // 尋敵提示 {p: 搜索區域／殘敵即時位置, h: 標記高度, search, exact}
@@ -32,7 +32,9 @@ export class HUD {
     let i = 0; while (i < this.subQ.length && this.subQ[i].now) i++;
     this.subQ.splice(i, 0, it);
   }
-  title(big, small, t = 4) { this.banner = { big, small, t, T: t }; }
+  // 章節大標題由 chapter-card 畫；clear＝重新進關，整個介面先讓開。
+  title(big, small, t = 4, clear = false) { chapterCard(big, small, t, clear); }
+  clearTitle() { hideCard(); }
   note(text, color = CY) { this.notes.push({ text, t: 2, color }); if (this.notes.length > 4) this.notes.shift(); }
   hurt(angle, yaw, shield = false) {
     // InfantryHUD 沿用相對角度與 1.2 秒的弧線提示。
@@ -51,7 +53,7 @@ export class HUD {
     const x = this.x, d = this.d, W = this.c.width / d, H = this.c.height / d;
     x.setTransform(d, 0, 0, d, 0, 0);
     x.clearRect(0, 0, W, H);
-    if (!G || !G.playing) { this._subs(dt, W, H); this._banner(dt, W, H); return; }
+    if (!G || !G.playing) { this._subs(dt, W, H);  return; }
     const vm = G.vm, P = G.player, cx = W / 2, cy = H / 2;
     this.clearAim = 0;
     this.inCombat = P.hurtT < 2 || G.t - G.lastHit < 2 || G.t - G.lastShot < 2;
@@ -59,12 +61,12 @@ export class HUD {
       if ((this.dmg[i].t -= dt) <= 0) this.dmg.splice(i, 1);
     }
     if(G.railInput&&this.rail&&!P.dead){
-      this._rail(W,H);this._subs(dt,W,H);this._banner(dt,W,H);
+      this._rail(W,H);this._subs(dt,W,H);
       this.hit=Math.max(0,this.hit-dt);
       return;
     }
-    if(G.ground?.occupied){this._orders(W,H,G);G.ground.draw(this,W,H);if(this.obj)this._objective(W,H,G);this._radar(W,H,G);this._subs(dt,W,H);this._banner(dt,W,H);this.hit=Math.max(0,this.hit-dt);return;}
-    if (G.scout?.active) { this._scout(W, H, G); this.hit = Math.max(0, this.hit - dt); this._radar(W, H, G); this._subs(dt, W, H); this._banner(dt, W, H); return; }
+    if(G.ground?.occupied){this._orders(W,H,G);G.ground.draw(this,W,H);if(this.obj)this._objective(W,H,G);this._radar(W,H,G);this._subs(dt,W,H);this.hit=Math.max(0,this.hit-dt);return;}
+    if (G.scout?.active) { this._scout(W, H, G); this.hit = Math.max(0, this.hit - dt); this._radar(W, H, G); this._subs(dt, W, H);  return; }
     const reflex = vm.reflexReady && !P.dead && P.sprintK < .35;
     if (reflex || this.inCombat) this.clearAim = Math.min(W,H) * .09;
     // ---- 狙擊鏡
@@ -143,7 +145,7 @@ export class HUD {
     this._radar(W, H, G);
     G.ground?.draw(this,W,H);
     this._subs(dt, W, H);
-    this._banner(dt, W, H);
+    
   }
 
   _rail(W,H) {
@@ -421,6 +423,7 @@ export class HUD {
 
   _subs(dt, W, H) {
     const x = this.x;
+    if (titleShowing()) return;
     if (!this.sub && this.subQ.length) this.sub = this.subQ.shift();
     const s = this.sub; if (!s) return;
     s.t -= dt; if (s.t <= 0) { this.sub = null; return; }
@@ -429,17 +432,5 @@ export class HUD {
     const color = /^(獵犬|黑犬)/.test(s.who) ? RD : AM;
     drawCaption(x, this.layouts, W, H - (W < 700 ? 143 : 102) - (this.lift || 0), s.who, s.text, color);
     x.globalAlpha = 1;
-  }
-
-  _banner(dt, W, H) {
-    const b = this.banner; if (!b) return;
-    b.t -= dt; if (b.t <= 0) { this.banner = null; return; }
-    const a = clamp(Math.min(b.t, b.T - b.t) * 2, 0, 1), x = this.x;
-    x.globalAlpha = a; x.textAlign = 'center';
-    x.font = `700 38px ${BODY}`; x.fillStyle = '#eef6f8'; x.shadowColor = 'rgba(127,243,255,0.5)'; x.shadowBlur = 18;
-    x.fillText(b.big, W / 2, H * 0.3, W - 28);
-    x.shadowBlur = 0;
-    x.font = `500 19px ${BODY}`; x.fillStyle = AM; x.fillText(b.small, W / 2, H * 0.3 + 32, W - 28);
-    x.globalAlpha = 1; x.textAlign = 'left';
   }
 }

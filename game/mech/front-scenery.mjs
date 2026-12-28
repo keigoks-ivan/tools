@@ -1,4 +1,4 @@
-import { JAPANESE_FONT } from './urban.js';
+import { signFont, signKind, onSignType } from './sign-type.mjs?v=1';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -87,18 +87,21 @@ export function signAtlas(root,signs) {
   if(typeof document==='undefined')return null;
   const c=document.createElement('canvas');c.width=512;c.height=64*signs.length;
   const ctx=c.getContext('2d'),parts=[];
-  signs.forEach(([label,x,y,z,rotation,width],i)=>{
+  const draw=()=>signs.forEach(([label],i)=>{
     const v=i*64;
     ctx.fillStyle='#263f46';ctx.fillRect(0,v,512,64);
     ctx.strokeStyle='#bfcbc5';ctx.lineWidth=2;ctx.strokeRect(5,v+5,502,54);
-    ctx.font='bold 35px '+JAPANESE_FONT;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#f0f1e4';
-    ctx.fillText(label,256,v+32);
+    ctx.font=signFont(signKind(label),35,label);ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#f0f1e4';
+    ctx.fillText(label,256,v+32,490);
+  });
+  draw();
+  signs.forEach(([,x,y,z,rotation,width],i)=>{
     const g=new THREE.PlaneGeometry(width,width/8).rotateY(rotation).translate(x,y,z);
     const uv=g.attributes.uv;
     for(let j=0;j<uv.count;j++)uv.setY(j,1-(i+1-uv.getY(j))/signs.length);
     parts.push(g);
   });
-  const map=new THREE.CanvasTexture(c);map.colorSpace=THREE.SRGBColorSpace;
+  const map=new THREE.CanvasTexture(c);map.colorSpace=THREE.SRGBColorSpace;onSignType(()=>{draw();map.needsUpdate=true;});
   const mat=new THREE.MeshStandardMaterial({map,roughness:.73});
   const mesh=new THREE.Mesh(mergeGeometries(parts),mat);
   parts.forEach(p=>p.dispose());mesh.userData.fieldGeometry=true;root.add(mesh);

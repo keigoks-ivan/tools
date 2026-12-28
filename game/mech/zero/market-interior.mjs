@@ -1,4 +1,5 @@
 // 市場東口的便利商店。櫃門、飲料和出口燈箱共用一張小圖集，僅在街角附近繪製。
+import { signFont, signKind, onSignType } from '../sign-type.mjs?v=1';
 import * as THREE from 'three';
 
 function displayAtlas() {
@@ -34,14 +35,17 @@ function displayAtlas() {
   }
   paint(0,0,512,385,gradient(0,0,245,362,['#bbe9ff65','#d9ffff04','#acd9ff24','#38596b10']));
   const label=(s,y,fg,bg)=>{
-    paint(0,y,512,60,bg);c.font='bold 41px "Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif';
+    paint(0,y,512,60,bg);c.font=signFont(signKind(s),41,s);
     c.textAlign='center';c.fillStyle=fg;c.fillText(s,256,y+45,498);
   };
-  label('港町ストア',387,'#1c4344','#efeee5');
-  label('非常口　↑',449,'#f4fff8','#007252');
-  paint(0,449,106,60,'#efeee5');c.fillStyle='#1c4344';c.fillText('レジ',53,494,91);
+  const signs=()=>{
+    label('港町ストア',387,'#1c4344','#efeee5');
+    label('非常口　↑',449,'#f4fff8','#007252');
+    paint(0,449,106,60,'#efeee5');c.fillStyle='#1c4344';c.font=signFont('round',41,'レジ');c.fillText('レジ',53,494,91);
+  };
+  signs();
   const tex=new THREE.CanvasTexture(cv);
-  tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=4;
+  tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=4;onSignType(()=>{signs();tex.needsUpdate=true;});
   return tex;
 }
 

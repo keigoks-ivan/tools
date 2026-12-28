@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { frameTitle, createHangarTitleLighting } from '../title-visual.mjs?v=3';
 import { carMaterials } from './props.js';
 import { Reinforcements } from '../reinforcements.mjs';
+import { prologue, warmTitles } from '../chapter-card.mjs?v=1';
 import { Reserve, Calm } from './muster.mjs?v=1';
 import { Patrols, arrivalPoint, updateInfantry, actorLimit } from './patrol.js';
 import { Contacts, Scout } from './recon.js';
@@ -452,7 +453,7 @@ function clearEnemies() {
   G.lastShot = G.lastHit = -99;
   hud.dmg.length = 0; hud.hit = 0; dmgFlash = shakeK = 0;
   hud.subQ.length = hud.notes.length = hud.pins.length = 0;
-  hud.sub = hud.prompt = hud.banner = null; G.objSub = '';
+  hud.sub = hud.prompt = null; hud.clearTitle(); G.objSub = '';
   post.u.damage.value = post.u.danger.value = 0;
   fx.clear();
   for(const a of active)a.operation?.dispose();
@@ -467,6 +468,7 @@ function spawn(def) {
   const e = def.type === 'drone' ? new Drone(G, def) : new Trooper(G, def);
   G.enemies.push(e); return e;
 }
+warmTitles(S.CHAPTERS.map(c => c.name), campaign ? S.lastLineIntro(null) : S.INTRO);
 const patrols = new Patrols(G, [...encounters, ...(S.OUTPOSTS || [])], spawn);
 G.contacts = new Contacts(); G.scout = new Scout(G); G.scout.rig(vScene); G.onScoutLost = bodyCamera; G.onScoutShot = scoutShoot; G.shake = shake;
 G.onScoutBlast = (kill, hit) => {
@@ -718,7 +720,7 @@ function startChapter(n, announce = true) {
   const first = objective();
   G.objText = first ? first.obj : '';
   hud.obj = first ? guideObj(first) : null;
-  hud.title(`第 ${n} 章　${C.name}`, demo ? (input.touch.on ? '左側移動・右側瞄準・點射擊與互動' : 'WASD 移動・滑鼠瞄準・左鍵射擊・E 互動') : C.en, demo ? 6 : 4);
+  hud.title(`第 ${n} 章　${C.name}`, demo ? (input.touch.on ? '左側移動・右側瞄準・點射擊與互動' : 'WASD 移動・滑鼠瞄準・左鍵射擊・E 互動') : C.en, demo ? 6 : 4.4, !demo);
   const L = announce && (n === 1 && campaign && !demo ? S.lastLineOpeningLines(openingRelay) : S.LINES[n === 1 ? 'start' : 'ch' + n]);
   if (L) { setTimeout(() => audio.radio('in'), 1500); for (const [w, t] of L) hud.say(w, t, 3.8); }
   scenicMusic.reset();
@@ -800,7 +802,7 @@ function updateFoes() {
 function nextChapter(n) {
   G.nadeN = Math.max(G.nadeN, NADE_START);   // 每章開頭至少補到 3 顆
   const C = S.CHAPTERS[n - 1];
-  hud.title(`第 ${n} 章　${C.name}`, C.en, 4);
+  hud.title(`第 ${n} 章　${C.name}`, C.en, 3.8);
   chapter = n;
   map.setRelayOpening?.(null);
   G.ground.chapter=n;
@@ -1380,18 +1382,7 @@ function launch(n, replayBreakout = false) {
   if (!demo && n === 1 && !resumeSave && !q.has('x') && !q.has('ch')) intro(() => begin(n)); else begin(n, replayBreakout);
 }
 function intro(then) {
-  const el = $('intro'), box = $('introText');
-  el.style.display = 'flex';
-  const lines = campaign ? S.lastLineIntro(openingRelay) : S.INTRO;
-  // 先在標點後換行，保留機體代號及短語。整句超過螢幕寬度才在句內平衡分行。
-  box.innerHTML = lines.map(t => `<p>${t.replace(/.+?(?:[，。；：]|——|$)/g, '<span>$&</span>')}</p>`).join('');
-  const ps = [...box.querySelectorAll('p')];
-  let i = 0, tm = null, over = false;
-  const next = () => { if (over) return; if (i < ps.length) { ps[i++].classList.add('on'); tm = setTimeout(next, 2600); } else tm = setTimeout(finish, 1800); };
-  const finish = () => { if (over) return; over = true; clearTimeout(tm); el.style.display = 'none'; removeEventListener('keydown', skip); el.removeEventListener('pointerdown', skip); then(); };
-  const skip = () => { if (i < ps.length) { ps.forEach((p) => p.classList.add('on')); i = ps.length; clearTimeout(tm); tm = setTimeout(finish, 900); } else finish(); };
-  addEventListener('keydown', skip); el.addEventListener('pointerdown', skip);
-  tm = setTimeout(next, 500);
+  prologue($('intro'), campaign ? S.lastLineIntro(openingRelay) : S.INTRO, then);
 }
 function begin(n, replayBreakout = false) {
   watch?.start(resumeSave,performance.now());

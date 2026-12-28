@@ -1,4 +1,5 @@
 // 西站到東站的保線車在同一座城市的地底行駛。只在車站附近繪製車體、隧道和燈。
+import { signFont, onSignType } from '../sign-type.mjs?v=1';
 import * as THREE from 'three';
 import { Soldier } from './human.js';
 import { dressEvacuee } from './evacuee.mjs';
@@ -198,11 +199,14 @@ function signs(root,stations){
   canvas.width=512;canvas.height=1024;
   const c=canvas.getContext('2d'),points=[],uv=[];
   c.textBaseline='middle';
-  stations.forEach(([text,x,z,h,angle,color],i)=>{
+  const draw=()=>stations.forEach(([text,,,,,color],i)=>{
     const v=i*64;
     c.fillStyle='#101e28';c.fillRect(0,v,512,64);
     c.fillStyle=color||'#49d7c6';c.fillRect(4,v+4,7,56);
-    c.font='bold 36px "Hiragino Sans","Yu Gothic",sans-serif';c.fillStyle='#f6fcff';c.fillText(text,26,v+33,475);
+    c.font=signFont('ud',36,text);c.fillStyle='#f6fcff';c.fillText(text,26,v+33,475);
+  });
+  draw();
+  stations.forEach(([,x,z,h,angle],i)=>{
     const l=Math.cos(angle)*2,r=-Math.sin(angle)*2;
     for(const [a,b] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]){
       points.push(x+l*(2*a-1),y+h+(b-.5)*.5,z+r*(2*a-1));uv.push(a,1-(v+62-b*60)/1024);
@@ -211,7 +215,7 @@ function signs(root,stations){
   const g=new THREE.BufferGeometry();
   g.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
   g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
-  const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;
+  const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;onSignType(()=>{draw();tex.needsUpdate=true;});
   const text=new THREE.Mesh(g,new THREE.MeshBasicMaterial({map:tex}));
   root.add(text);
 }

@@ -142,7 +142,7 @@ export async function startMech(X) {
     help.innerHTML = '<summary style="cursor:pointer;color:#7ff3ff">機甲操作說明</summary>' +
       '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(315px,100%),1fr));gap:6px 26px;text-align:left;padding:12px 18px;max-height:32vh;overflow:auto;background:#06131ce8">' + rows.join('') + '</div>';
     $('pause').insertBefore(help, $('resume').parentElement);
-    keys.style.cssText = 'position:fixed;right:2vw;top:4vh;z-index:6;pointer-events:none;font:500 clamp(15px,1.3vw,18px)/1.5 var(--type-body);color:#e4f3f6;background:rgba(5,15,22,.8);padding:8px 14px;border-right:2px solid #7ff3ff;transition:opacity .6s';
+    keys.className = 'cc-yield'; keys.style.cssText = 'position:fixed;right:2vw;top:4vh;z-index:6;pointer-events:none;font:500 clamp(15px,1.3vw,18px)/1.5 var(--type-body);color:#e4f3f6;background:rgba(5,15,22,.8);padding:8px 14px;border-right:2px solid #7ff3ff;transition:opacity .6s';
     document.body.appendChild(keys);
     const compact = matchMedia('(max-width:960px), (max-height:570px)');
     function page(i) {
@@ -493,7 +493,7 @@ export async function startMech(X) {
   // ---------------------------------------------------------------- 開場
   let T = 0, boot = M6.demo ? 1 : 0, odV = 0, speedV = 0, flashV = 0, dangerV = 0;
   zhud.sub = null; zhud.subQ.length = 0;   // 上一章（駕駛艙）還沒播完的字幕不帶過來
-  if (!M6.demo) zhud.title(M6.breakout ? M6.label : `第 ${M6.chapter || 6} 章　${M6.name}`, M6.en, 4.5);
+  if (!M6.demo) zhud.title(M6.breakout ? M6.label : `第 ${M6.chapter || 6} 章　${M6.name}`, M6.en, 4.5, true);
   if (sortie?.resume) {
     ({ wave, cp, fled } = sortie.resume);
     place(cp); fight(wave); boot = 0.7;

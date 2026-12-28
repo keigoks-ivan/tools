@@ -3,7 +3,7 @@
 // https://kobe-ijinkan.net/uroko/ https://www.kobe-kitano.net/about/
 // 道路は local +Z が上り。地形データを変更せず、静的な斜面と床だけを追加する。
 import * as THREE from 'three';
-import { JAPANESE_FONT } from './urban.js';
+import { signFont, signKind, onSignType } from './sign-type.mjs?v=1';
 import { gardenPlanting } from './kobe-autumn.js';
 
 export const KITANO_LABELS = ['北野異人館街','風見鶏の館','萌黄の館','うろこの家','北野坂','北野天満神社','山本通','北野町広場'];
@@ -33,10 +33,10 @@ export function kitanoSignMaterial() {
     const draw=()=>{KITANO_LABELS.forEach((text,i)=>{
       const x=i%2*256,y=Math.floor(i/2)*64;ctx.fillStyle=i===5?'#e4dfce':'#344139';ctx.fillRect(x,y,256,64);
       ctx.strokeStyle=i===5?'#594734':'#c7c5ad';ctx.lineWidth=2;ctx.strokeRect(x+5,y+5,246,54);
-      ctx.fillStyle=i===5?'#47372b':'#ece8cf';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 27px '+JAPANESE_FONT;ctx.fillText(text,x+128,y+32,232);
+      ctx.fillStyle=i===5?'#47372b':'#ece8cf';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=signFont(signKind(text),27,text);ctx.fillText(text,x+128,y+32,232);
     });};draw();
     const map=new THREE.CanvasTexture(c);map.name='kitano-fixed-signs';map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;m.map=map;
-    document.fonts?.load('bold 27px "Noto Sans JP"',KITANO_LABELS.join('')).then(()=>{draw();map.needsUpdate=true;}).catch(()=>{});
+    onSignType(()=>{draw();map.needsUpdate=true;});
   }
   signMaterial=m;return m;
 }

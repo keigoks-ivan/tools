@@ -2,7 +2,7 @@
 //   一張 2048² 畫布圖集，全部自己畫（地名用拼音對照）；街上的標誌是實例化網格，可被機體踩倒。
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { JAPANESE_FONT } from './urban.js';
+import { signFont, signKind, onSignType } from './sign-type.mjs?v=1';
 
 const SIZE = 2048, GREEN = '#0b6b4a', BLUE = '#12479b', WHITE = '#f3f4ee', RED = '#c0272d', YELLOW = '#f0b71c', INK = '#17191b';
 // 圖格：[x, y, 寬, 高]（畫布像素）。board＝高速 4:1、guide＝路口 4:3、name＝路口名牌 4:1、rule＝規制 1:1
@@ -23,8 +23,7 @@ export const GUIDES = [
 const uvCell = ([x, y, w, h], inset = 1.5) => [(x + inset) / SIZE, 1 - (y + h - inset) / SIZE, (w - inset * 2) / SIZE, (h - inset * 2) / SIZE];
 
 function paint(c) {
-  const font = (px, weight = 'bold') => { c.font = `${weight} ${px}px ${JAPANESE_FONT}`; };
-  const text = (s, x, y, px, color = WHITE, max, align = 'center') => { font(px); c.fillStyle = color; c.textAlign = align; c.textBaseline = 'middle'; c.fillText(s, x, y, max); };
+  const text = (s, x, y, px, color = WHITE, max, align = 'center') => { c.font = signFont(signKind(s) === 'road' || /^(出口|速度|落とせ)/.test(s) ? 'road' : 'ud', px, s); c.fillStyle = color; c.textAlign = align; c.textBaseline = 'middle'; c.fillText(s, x, y, max); };
   const round = (x, y, w, h, r) => { c.beginPath(); c.roundRect(x, y, w, h, r); };
   const plate = (w, h, bg, edge = WHITE, line = 6, gap = 7) => { c.fillStyle = bg; c.fillRect(0, 0, w, h); c.strokeStyle = edge; c.lineWidth = line; round(gap + line / 2, gap + line / 2, w - 2 * gap - line, h - 2 * gap - line, 20); c.stroke(); };
   const arrow = (x, y, len, a, t = 20, color = WHITE) => {
@@ -78,7 +77,7 @@ function paint(c) {
   // ---- 規制標誌：四十公里、駐車禁止、車輛進入禁止、止まれ、單行、指定方向、橫越行人、信號燈警戒
   const ring = (i, draw) => at(SIGN_CELLS.rule[i], () => { c.translate(128, 128); draw(); });
   const disc = (r, col) => { c.fillStyle = col; c.beginPath(); c.arc(0, 0, r, 0, 7); c.fill(); };
-  ring(0, () => { disc(122, WHITE); disc(116, RED); disc(88, WHITE); text('40', 0, 8, 118, BLUE); });
+  ring(0, () => { disc(122, WHITE); disc(116, RED); disc(88, WHITE); text('40', 0, 6, 112, BLUE, 132); });
   ring(1, () => { disc(122, WHITE); disc(116, RED); disc(92, BLUE); c.save(); c.rotate(Math.PI / 4); c.fillStyle = RED; c.fillRect(-96, -13, 192, 26); c.restore(); });
   ring(2, () => { disc(122, WHITE); disc(116, RED); c.fillStyle = WHITE; c.fillRect(-82, -20, 164, 40); });
   ring(3, () => { c.lineJoin = 'round'; for (const [k, col] of [[1, WHITE], [.93, RED]]) { c.fillStyle = c.strokeStyle = col; c.lineWidth = 26 * k; c.beginPath(); c.moveTo(-104 * k, -84 * k); c.lineTo(104 * k, -84 * k); c.lineTo(0, 100 * k); c.closePath(); c.fill(); c.stroke(); } text('止まれ', 0, -46, 48); text('STOP', 0, 8, 38); });
@@ -95,7 +94,7 @@ export function roadSignMaterial() {
   const m = new THREE.MeshStandardMaterial({ roughness: .46, metalness: .12, vertexColors: true, alphaTest: .5 });
   if (typeof document !== 'undefined' && document.createElementNS) {
     const c = document.createElement('canvas'); c.width = c.height = SIZE; const ctx = c.getContext('2d');
-    if (ctx?.roundRect) { paint(ctx); m.map = new THREE.CanvasTexture(c); m.map.colorSpace = THREE.SRGBColorSpace; m.map.anisotropy = 8; m.map.name = 'road-signs'; }
+    if (ctx?.roundRect) { paint(ctx); m.map = new THREE.CanvasTexture(c); m.map.colorSpace = THREE.SRGBColorSpace; m.map.anisotropy = 8; m.map.name = 'road-signs'; onSignType(() => { ctx.setTransform(1, 0, 0, 1, 0, 0); paint(ctx); m.map.needsUpdate = true; }); }
   }
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float panel; varying float vPanel;\n#ifdef USE_INSTANCING\nattribute vec4 signCell;\n#endif')
