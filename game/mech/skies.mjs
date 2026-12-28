@@ -1,7 +1,7 @@
 // 每一關的天氣與時段：天空圖（dev/sky-src/bake.py 烘的立體雲）、日照角度與顏色、補光、霧，一起換
 //   沒列在 STAGE_SKY 的場地（第 2、5、7 關、前傳、續作）維持黃昏。同時只留一張額外的天空圖，換關就釋放
 import * as THREE from 'three';
-import { roomLight } from './facade-look.mjs?v=1';
+import { roomLight } from './facade-look.mjs?v=2';
 
 export const STAGE_SKY = { avenue: 'day', hillside: 'day', bayside: 'day', valley: 'cold', fortress: 'cold', depot: 'ember', skyline: 'ember' };
 // el＝太陽仰角（跟烘焙用的一樣）、sun＝日光顏色與強度、hemi＝天光／地面反光／強度、env＝環境反射、fog＝霧的濃度倍率、disc＝日輪顏色

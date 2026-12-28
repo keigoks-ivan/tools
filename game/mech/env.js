@@ -29,9 +29,9 @@ import { buildHillside } from './hillside-art.mjs';
 import { buildLandingSite } from './landing-art.mjs?v=9';
 import { SHORE_GLSL } from './landing-layout.mjs?v=6';
 import { AVENUE, avenuePlan, avenueHeight, buildDepotBlock, dressAvenue } from './avenue.mjs';
-import { wallTint, roomLight, GLASS_TINT, GLASS_TILT, GLASS_SHINE } from './facade-look.mjs?v=1';
+import { wallTint, roomLight, GLASS_TINT, GLASS_TILT, GLASS_SHINE, fireTime, fireSeat, woundSeat, FIRE_HEAD, fireSoot, FIRE_ROOM, FIRE_GLOW } from './facade-look.mjs?v=2';
 import { Turf } from './turf.mjs?v=1';
-import { SkyRoom, fogSun, shareFogSun } from './skies.mjs?v=2';
+import { SkyRoom, fogSun, shareFogSun } from './skies.mjs?v=3';
 import { SKYLINE, skylinePlan, skylineHeight, dressSkyline } from './skyline.mjs';
 import { BAYSIDE, AIRSIDE_GROUND, baysidePlan, baysideHeight, dressBayside } from './bayside.mjs';
 import { NAVAL, navalPlan, dressNaval } from './naval-base.mjs';
@@ -781,11 +781,12 @@ function terrainMaterial(A) {
 
 // ---------------------------------------------------------------- 建築幾何
 class GeoBucket {
-  constructor() { this.p = []; this.n = []; this.uv = []; this.c = []; this.i = []; this.b = []; this.s = []; }
+  constructor() { this.p = []; this.n = []; this.uv = []; this.c = []; this.i = []; this.b = []; this.s = []; this.f = []; this.fire = false; }
   quad(a, b, c, d, n, uvs, col) {
     const base = this.p.length / 3;
     for (const v of [a, b, c, d]) this.p.push(v[0], v[1], v[2]);
-    for (let k = 0; k < 4; k++) { this.n.push(n[0], n[1], n[2]); this.c.push(col[0], col[1], col[2]); this.b.push(col[3] || 0); this.s.push(col[4] || 0); }
+    for (let k = 0; k < 4; k++) { this.n.push(n[0], n[1], n[2]); this.c.push(col[0], col[1], col[2]); this.b.push(col[3] || 0); this.s.push(col[4] || 0); this.f.push(col[5] || 0, col[6] || 0, col[7] || 0); }
+    if (col.length > 5) this.fire = true;
     for (const t of uvs) this.uv.push(t[0], t[1]);
     this.i.push(base, base + 1, base + 2, base, base + 2, base + 3);
   }
@@ -798,6 +799,7 @@ class GeoBucket {
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
     g.setAttribute('burn', new THREE.Float32BufferAttribute(this.b, 1));
     g.setAttribute('surface', new THREE.Float32BufferAttribute(this.s, 1));
+    if (this.fire) g.setAttribute('seat', new THREE.Float32BufferAttribute(this.f, 3));   // 起火點（facade-look.mjs）
     g.setIndex(this.i);
     return g;
   }
@@ -1040,17 +1042,18 @@ function buildingMaterial(A, fi) {
     emissive: new THREE.Color(1.0, 0.62, 0.3), emissiveIntensity: 1,
   });
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { surfaceAtlas: A.surfaceAtlas, surfaceReady: A.surfaceReady, roomLight });
+    Object.assign(sh.uniforms, { surfaceAtlas: A.surfaceAtlas, surfaceReady: A.surfaceReady, roomLight, fireTime });
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float burn; varying float vBurn; varying vec3 vBW;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvBurn = burn; vBW = (modelMatrix * vec4(transformed,1.0)).xyz;');
+      .replace('#include <common>', '#include <common>\nattribute float burn; attribute vec3 seat; varying float vBurn; varying vec3 vBW; flat varying vec3 vSeat;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvBurn = burn; vSeat = seat; vBW = (modelMatrix * vec4(transformed,1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
         varying float vBurn; varying vec3 vBW; uniform sampler2D surfaceAtlas; uniform float surfaceReady, roomLight;
         float bh(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
         float bn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
           return mix(mix(bh(i),bh(i+vec2(1,0)),f.x), mix(bh(i+vec2(0,1)),bh(i+vec2(1,1)),f.x), f.y); }
-        float bf(vec2 p){ float s=0.0,a=0.5; for(int i=0;i<4;i++){ s+=a*bn(p); p*=2.07; a*=0.5; } return s; }`)
+        float bf(vec2 p){ float s=0.0,a=0.5; for(int i=0;i<4;i++){ s+=a*bn(p); p*=2.07; a*=0.5; } return s; }
+        ${FIRE_HEAD}`)
       .replace('#include <map_fragment>', `#include <map_fragment>
         float hz = vBW.x + vBW.z;
         // 雨痕：沿牆往下的深色條紋
@@ -1058,6 +1061,7 @@ function buildingMaterial(A, fi) {
         float grime = smoothstep(0.25, 0.7, streak) * ${fi === 2 ? '0.18' : '0.10'};
         grime += (1.0 - smoothstep(0.0, 2.5, vBW.y)) * 0.12;               // 地面噴濺
         float soot = vBurn * smoothstep(0.35, 0.65, bf(vec2(hz, vBW.y) / 11.0) + vBurn * 0.25);
+        ${fireSoot(F)}
         diffuseColor.rgb *= (1.0 - grime) * mix(1.0, 0.12, soot);
         float bfac = soot;`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
@@ -1069,6 +1073,7 @@ function buildingMaterial(A, fi) {
         ${GLASS_TINT}
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * room + vec3(0.035, 0.032, 0.024) * blind, winMask * (1.0 - bfac));
         roughnessFactor = mix(roughnessFactor, 0.07 + 0.13 * bh(paneCell), winMask * (1.0 - bfac));
+        ${FIRE_ROOM}
         roughnessFactor = mix(roughnessFactor, 0.95, bfac);
         {
           // 近看的牆面：立面貼圖一公尺只有幾十個像素，走近時疊上公尺尺度的水泥掃描、水痕與修補色差；遠了自動淡掉
@@ -1090,11 +1095,11 @@ function buildingMaterial(A, fi) {
         vec2 cell = floor(vMapUv * vec2(${F.cols.toFixed(1)}, ${F.rows.toFixed(1)}));
         float hsh = bh(cell * 1.37);
         float lit = step(hsh, ${F.lit.toFixed(3)}) * (1.0 - vBurn);
-        float fire = step(0.93, hsh) * vBurn * (0.7 + 0.3 * bn(vec2(cell.x * 3.0, cell.y * 3.0)));
         vec3 wc = mix(vec3(1.0, 0.62, 0.3), vec3(0.95, 0.85, 0.7), step(0.7, bh(cell + 3.1)));
-        totalEmissiveRadiance = (wc * lit * 0.25 * roomLight * (.35 + .9 * paneUV.y) + vec3(3.0, 0.9, 0.2) * fire) * winMask * (0.4 + 0.6 * bh(cell + 9.7));`);
+        totalEmissiveRadiance = wc * lit * (1.0 - bHere) * 0.25 * roomLight * (.35 + .9 * paneUV.y) * winMask * (0.4 + 0.6 * bh(cell + 9.7));
+        ${FIRE_GLOW}`);
   };
-  m.customProgramCacheKey = () => 'facade-' + fi + '-v7' + (A.fac[fi][0].userData.baked ? 'b' : '');
+  m.customProgramCacheKey = () => 'facade-' + fi + '-v8' + (A.fac[fi][0].userData.baked ? 'b' : '');
   patchGroundAO(m);
   return m;
 }
@@ -2085,6 +2090,12 @@ export class World {
           const nLamp = this.lampSites.length;
           const exposed = [c1 >= lz1 || c1 - z1 >= 1.5, c0 <= lz0 || z0 - c0 >= 1.5,
             a1 >= lx1 || a1 - x1 >= 1.5, a0 <= lx0 || x0 - a0 >= 1.5];
+          // 戰損樓：一半還在燒，一半已經燒完；煙和火舌從起火的窗口冒出來
+          const seat = fireSeat({ x0, x1, z0, z1 }, H, F, uo, 0, [exposed[0], exposed[2], exposed[1], exposed[3]]); col.push(0); if (!col[3]) seat.seat[2] = 0; col.push(...seat.seat);
+          rec.look = { F, uo };
+          if (seat.seat[2]) {
+            rec.vent = { x: seat.x, y: seat.y + .6, z: seat.z, nx: seat.nx, nz: seat.nz, wide: F.w / F.cols, floor: F.h / F.rows, lv: 2, r: 1, acc: 0, accF: 0, t: 0, dur: 1e9 };   // 燒整關（_updSmoke 挑最近的幾棟冒煙）
+          }
           recessedFacade({
             wall: (...args) => bk.f[style].quad(...args),
             detail: (a,b,c,d,tint) => {
@@ -2129,6 +2140,7 @@ export class World {
         } else {
           // 殘骸：牆頂參差、內部焦黑、樓板外露
           const Hr = Math.max(10, H * (0.35 + r() * 0.4));
+          col.push(0, ...fireSeat({ x0, x1, z0, z1 }, Hr * .8, F, uo, vo, undefined, .65).seat);
           const tops = [0, 1, 2, 3].map(() => { const n = 4 + ((r() * 5) | 0); return Array.from({ length: n }, () => Hr * (0.45 + r() * 0.55)); });
           addWalls(bk.f[style], x0, x1, z0, z1, 0, Hr, col, uo, 0, tops, F);
           const inH = Hr * 0.45;
@@ -2300,7 +2312,8 @@ export class World {
       const hM = Math.min(8, Math.max(4, 3 + 0.05 * R.H));
       const b = {
         x0: R.x0, x1: R.x1, z0: R.z0, z1: R.z1, cx, cz, w, d, H: R.H, top, gy, hM,
-        box: R.box, top0: R.box.top, seg, burn: { a: ba, s: R.f0, o: ba.array.slice(R.f0, R.f1) }, lamp: R.lamp,
+        box: R.box, top0: R.box.top, seg, burn: { a: ba, s: R.f0, o: ba.array.slice(R.f0, R.f1), look: R.look, seat: R.look && R.fB.geo.attributes.seat, lift: R.lift || 0 }, lamp: R.lamp,
+        vent: R.vent && { ...R.vent, y: R.vent.y + (R.lift || 0) },
         rh: [gy + 1.4, gy + 2.8, gy + Math.min(4.2, hM * 0.85)],
         hp: hpMax, hpMax, st: 0, t: 0, u: 0, shk: 0, bl: 0, wn: [], dirty: false, anim: false, groanT: 0, slot: -1,
       };
@@ -2404,6 +2417,13 @@ export class World {
     const B = b.burn, A = B.a.array, O = B.o;
     for (let i = 0; i < O.length; i++) A[B.s + i] = Math.max(O[i], bl);
     B.a.addUpdateRange(B.s, O.length); B.a.needsUpdate = true;
+    // 起火點：開場沒在燒的樓，第一次被打到起火時移到中彈的地方；復原時放回去
+    const Q = B.seat; if (!Q) return;
+    if (!B.home) { const i = B.s * 3; B.home = [Q.array[i], Q.array[i + 1], Q.array[i + 2]]; }
+    const to = bl ? B.home[2] || B.lit || !b.wn[0] ? null : woundSeat(b, b.wn[0], B.look.F, B.look.uo, 0, b.wn[0].y - B.lift) : B.lit && B.home;
+    if (!to) return;
+    B.lit = !!bl; for (let i = 0; i < O.length; i++) Q.setXYZ(B.s + i, to[0], to[1], to[2]);
+    Q.addUpdateRange(B.s * 3, O.length * 3); Q.needsUpdate = true;
   }
 
   // 頂點擺位：繞底部中心、水平軸 (ax,0,az) 傾斜 th，再往下 dy、水平抖動 (jx,jz)
@@ -2627,7 +2647,6 @@ export class World {
   }
   _updSmoke(dt) {
     const L = this.smk, fx = this.hooks && this.hooks.fx;
-    if (!L.length) return;
     for (let k = L.length - 1; k >= 0; k--) { const s = L[k]; s.t += dt; if (s.t > s.dur) L.splice(k, 1); }
     // 每 0.4 秒挑最近的 4 個來冒煙（遠的省掉）
     this.smkT -= dt;
@@ -2636,6 +2655,9 @@ export class World {
       const vp = this.viewP || { x: 0, z: 0 };
       for (const s of L) s.dd = (s.x - vp.x) ** 2 + (s.z - vp.z) ** 2;
       this.smkSel = L.filter((s) => s.dd < 900 * 900).sort((a, b) => a.dd - b.dd).slice(0, 4);
+      // 開場就在燒的樓：最近三棟，塌了就停
+      const V = []; for (const b of this.blds || []) if (b.vent && b.st === 0) { b.vent.dd = (b.vent.x - vp.x) ** 2 + (b.vent.z - vp.z) ** 2; if (b.vent.dd < 600 * 600) V.push(b.vent); }
+      this.smkSel.push(...V.sort((a, b) => a.dd - b.dd).slice(0, 3));
     }
     if (fx && fx.bldSmoke) for (const s of this.smkSel) if (s.t <= s.dur) fx.bldSmoke(s, dt);
   }
@@ -3043,7 +3065,7 @@ export class World {
   }
 
   update(dt) {
-    treeWind.value = (treeWind.value + dt) % 6283;
+    treeWind.value = (treeWind.value + dt) % 6283; fireTime.value = (fireTime.value + dt) % 600;
     this.districtLight?.update(this);
     if(this.baySite)this.baySite.time.value+=dt;
     this.turf?.update(this.viewP);

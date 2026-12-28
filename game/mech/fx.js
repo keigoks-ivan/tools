@@ -1072,18 +1072,23 @@ export class FX {
     while (s.acc >= 1) {
       s.acc -= 1;
       const br = rr(0.85, 1.1), c = fire ? 0.06 : 0.2;
-      const j = this._smoke(x + rr(-0.8, 0.8), s.y + rr(-0.5, 0.8), z + rr(-0.8, 0.8), s.nx * rr(1, 3) + rr(-0.5, 0.5), rr(2, 4), s.nz * rr(1, 3) + rr(-0.5, 0.5),
+      const sd = rr(-1, 1) * (s.wide || 0);   // 樓內火災：從旁邊幾格窗一起冒，不是一支火把
+      const j = this._smoke(x + rr(-0.8, 0.8) - s.nz * sd, s.y + rr(-0.5, 0.8), z + rr(-0.8, 0.8) + s.nx * sd, s.nx * rr(1, 3) + rr(-0.5, 0.5), rr(2, 4), s.nz * rr(1, 3) + rr(-0.5, 0.5),
         rr(6, 9), rr(2, 3), fire ? rr(10, 16) : rr(7, 11), fire ? 0.75 : 0.5, c * br, c * 0.95 * br, c * 0.9 * br);
       if (j >= 0) {
         V.rise[j] = rr(4, 6); V.drag[j] = 0.35; V.sk[j] = 0.18; V.grow[j] = 0.35; V.erode[j] = 0.55; V.fout[j] = 0.5; V.flags[j] |= F_TURB; V.turb[j] = 0.5;
-        if (fire) { V.glow[j] = rr(1.5, 2.3); V.glowK[j] = 1; V.lit[j] = 1.2; }
+        if (s.wide) { V.glow[j] = rr(.10, .35); V.glowK[j] = 2; V.lit[j] = .8; }   // 濃黑煙，只有貼著窗口那一點被火照到
+        else if (fire) { V.glow[j] = rr(1.5, 2.3); V.glowK[j] = 1; V.lit[j] = 1.2; }
       }
     }
     if (fire) {
       s.accF += 8 * qn * busy * fade * dt;
       while (s.accF >= 1) {
         s.accF -= 1;
-        this._flame(x + rr(-1, 1), s.y + rr(-0.8, 0.5), z + rr(-1, 1), s.nx * rr(0.5, 2), rr(1.5, 3), s.nz * rr(0.5, 2), rr(1.5, 2.6), rr(0.75, 0.9), rr(0.5, 0.9));
+        if (s.wide) {
+          const w = Math.round(rr(-1.49, 1.49)) * s.wide * .8 + rr(-.45, .45), up = Math.random() < .3 ? s.floor : 0;   // 火舌舔出窗口，貼著牆往上
+          this._flame(s.x + s.nx * .35 - s.nz * w, s.y + up + rr(-.7, 0), s.z + s.nz * .35 + s.nx * w, s.nx * rr(.3, .9), rr(1.6, 2.8), s.nz * rr(.3, .9), rr(.7, 1.35), rr(.6, .85), rr(.35, .65));
+        } else this._flame(x + rr(-1, 1), s.y + rr(-0.8, 0.5), z + rr(-1, 1), s.nx * rr(0.5, 2), rr(1.5, 3), s.nz * rr(0.5, 2), rr(1.5, 2.6), rr(0.75, 0.9), rr(0.5, 0.9));
         if (Math.random() < 0.25) {
           const i = this._spark(x, s.y + 1, z, rr(-1, 1) + s.nx, rr(3, 6), rr(-1, 1) + s.nz, rr(2, 4), rr(0.04, 0.07), rr(0.75, 0.95), 0.15);
           if (i >= 0) { const S = this.S; S.flags[i] = S_HOT | S_EMBER | S_FLICK; S.grav[i] = -0.4; S.drag[i] = 0.8; S.st[i] = 0.1; }
