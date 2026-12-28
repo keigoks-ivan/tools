@@ -686,7 +686,7 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
     },
     // 平台（走道／格柵）
     deck(x0, x1, z0, z1, y, mat = 'metal') { b.block(mat, x0, x1, y - 0.15, y, z0, z1); },
-    // 柱子
+    // 柱子（東門正中央那根不放，拖車要從那裡出去）
     column(x, z, h, s = 0.4, mat = 'concrete') { b.block(mat, x - s, x + s, 0, h, z - s, z + s); },
     // 圍牆＋鐵絲網
     fence(axis, fixed, a0, a1, h = 3.2) {
@@ -1283,8 +1283,8 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
     b.deco('metal', HX0, HX1, HH - 1.2, HH, z + 8.8, z + 9.3);
   }
   for (let x = HX0 + 6; x < HX1; x += 12) b.deco('metal', x - 0.25, x + 0.25, HH - 1.6, HH, HZ0, HZ1);
-  // 柱子
-  for (const x of [HX0 + 0.6, HX1 - 0.6]) for (let z = HZ0 + 6; z < HZ1; z += 12) b.block('metal', x - 0.35, x + 0.35, 0, HH, z - 0.35, z + 0.35);
+  // 柱子（東門正中央那根不放，拖車要從那裡出去）
+  for (const x of [HX0 + 0.6, HX1 - 0.6]) for (let z = HZ0 + 6; z < HZ1; z += 12) if (x < HX1 - 1 || z !== HZ0 + 18) b.block('metal', x - 0.35, x + 0.35, 0, HH, z - 0.35, z + 0.35);
   // 周邊走道（y 7）＋樓梯
   const CW = 7;
   P.deck(HX0, HX0 + 3, HZ0, HZ1, CW); serviceRail(b,'z', HX0 + 3, HZ0 + 4, 83.65, CW); serviceRail(b,'z', HX0 + 3, 86.35, 95, CW);
@@ -1312,11 +1312,11 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
   for (const y of [3.5, GY - 0.2, GY + 5.8]) { b.deco('metal', MX - 10.2, MX + 10.2, y - 0.2, y, MZ - 6.5, MZ - 6.1); }
   // 地面：警示線、吊車軌、油料桶、工具車、零件箱
   P.stripe(MX - 11, MX + 11, MZ - 12, MZ - 11.6); P.stripe(MX - 11, MX - 10.6, MZ - 12, HZ1); P.stripe(MX + 10.6, MX + 11, MZ - 12, HZ1);
-  for (const [x, z] of [[19.7, 64], [21, 64.3], [20.3, 65.5], [60, 66], [61.2, 66.4]]) { b.obox('olive', x, 0.45, z, 0.3, 0.45, 0.3, 0); }
-  P.crate(24, 72, 1.4); P.crate(25.5, 72.3, 1.1, 0.3); P.crate(24.6, 72.2, 1.0, 0.2, 1.4); P.crate(55, 74, 1.4, 0.2); P.crate(56.5, 75.6, 1.2, 0.8);
+  for (const [x, z] of [[19.7, 64], [21, 64.3], [20.3, 65.5], [60, 56], [61.2, 56.4]]) { b.obox('olive', x, 0.45, z, 0.3, 0.45, 0.3, 0); }
+  P.crate(24, 72, 1.4); P.crate(25.5, 72.3, 1.1, 0.3); P.crate(24.6, 72.2, 1.0, 0.2, 1.4); P.crate(55, 77.6, 1.4, 0.2); P.crate(56.5, 79.2, 1.2, 0.8);
   P.container(20, 84, Math.PI / 2, 0, 'olive'); P.container(60, 86, Math.PI / 2, 0, 'rust');
-  P.sandbags(40, 70, 6, 0); P.sandbags(30, 80, 4, 0.4); P.sandbags(50, 80, 4, -0.4);
-  P.rack(35.5, 63, Math.PI / 2); P.rack(45, 63, Math.PI / 2); P.rack(58, 96, 0);
+  P.sandbags(27.5, 66, 4.5, 0); P.sandbags(30, 80, 4, 0.4); P.sandbags(50, 80, 4, -0.4);
+  P.rack(18, 90, Math.PI / 2); P.rack(43, 79, Math.PI / 2); P.rack(58, 96, 0);
   P.cart(28, 93, 0.3); P.cart(52, 92, -0.4); P.cart(18, 76, 1.2);
   for (const [x, z] of [[16, 98], [16.7, 98.4], [16.2, 99.2], [64, 100], [63.4, 100.8]]) P.barrel(x, z, 'rust');
   // 天車：兩組大樑橫跨機庫
@@ -1375,23 +1375,16 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
   // 第 5 章多出來的段落（script.js 的 G1 目標、G3 配電箱、G4 升降台）；亂數用完還原，後面的樣子不變
   {
     const s0 = seed;
-    // G1：獵犬軍團的拖吊機（東門內側）：絞盤＋兩台發電機（任務目標），兩條鋼纜拖在地上接到蒼焰腳邊
-    target('tow1', 'portable_generator', 64.2, 65.3, 0.3);
-    target('tow2', 'portable_generator', 64.6, 71.7, -0.25);
-    if (PL) { PL.add('metal_jerrycan_green', 63.5, 0, 64.7, 0.5); PL.add('metal_jerrycan_green', 63.9, 0, 72.4, 2.1); }
-    b.block('metal', 65.7, 67.1, 0, 0.12, 67.5, 69.5, { solid: false });
-    b.block('paint', 65.8, 67.0, 0.12, 1.25, 67.55, 67.7, { solid: false }); b.block('paint', 65.8, 67.0, 0.12, 1.25, 69.3, 69.45, { solid: false });
-    b.mesh('olive', new THREE.CylinderGeometry(0.42, 0.42, 1.56, 16).rotateX(Math.PI / 2), 66.4, 0.72, 68.5, 0, { shade: 0.85 });
-    b.mesh('metal', new THREE.CylinderGeometry(0.47, 0.47, 1.2, 16).rotateX(Math.PI / 2), 66.4, 0.72, 68.5, 0, { shade: 0.75 });   // 捲在上面的鋼纜
-    b.block('olive', 66.95, 67.55, 0.12, 0.85, 68.1, 68.9, { solid: false });   // 馬達箱
-    solid.add({ x0: 65.7, x1: 67.6, y0: 0, y1: 1.25, z0: 67.5, z1: 69.5, mat: 'metal' });
-    const cable = (x0, y0, z0, x1, y1, z1) => {
-      const dx = x1 - x0, dz = z1 - z0, dh = Math.hypot(dx, dz), L = Math.hypot(dh, y1 - y0);
-      b.mesh('metal', PR.pipeGeo(L, 0.035).rotateX(Math.PI / 2).rotateX(-Math.atan2(y1 - y0, dh)), (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, Math.atan2(dx, dz), { shade: 0.8 });
-    };
-    // 右腳踝 (42.5, 103.6)、左腳踝 (37.4, 101.8)；左邊那條繞過地上的發電機 (48, 88)
-    cable(65.95, 0.3, 68.9, 42.6, 0.05, 101.2); cable(42.6, 0.05, 101.2, 42.55, 0.9, 103.1);
-    cable(65.95, 0.3, 68.1, 50, 0.05, 89.5); cable(50, 0.05, 89.5, 37.6, 0.05, 99.5); cable(37.6, 0.05, 99.5, 37.45, 0.9, 101.4);
+    // 獵犬軍團的拖吊機（東門內側，讓開車道）：絞盤＋兩台發電機
+    target('tow1', 'portable_generator', 64.2, 56.3, 0.3);
+    target('tow2', 'portable_generator', 66.2, 83.2, -0.25);
+    if (PL) { PL.add('metal_jerrycan_green', 63.5, 0, 57.2, 0.5); PL.add('metal_jerrycan_green', 64.6, 0, 84, 2.1); }
+    b.block('metal', 65.7, 67.1, 0, 0.12, 78.5, 80.5, { solid: false });
+    b.block('paint', 65.8, 67.0, 0.12, 1.25, 78.55, 78.7, { solid: false }); b.block('paint', 65.8, 67.0, 0.12, 1.25, 80.3, 80.45, { solid: false });
+    b.mesh('olive', new THREE.CylinderGeometry(0.42, 0.42, 1.56, 16).rotateX(Math.PI / 2), 66.4, 0.72, 79.5, 0, { shade: 0.85 });
+    b.mesh('metal', new THREE.CylinderGeometry(0.47, 0.47, 1.2, 16).rotateX(Math.PI / 2), 66.4, 0.72, 79.5, 0, { shade: 0.75 });   // 捲在上面的鋼纜
+    b.block('olive', 66.95, 67.55, 0.12, 0.85, 79.1, 79.9, { solid: false });   // 馬達箱
+    solid.add({ x0: 65.7, x1: 67.6, y0: 0, y1: 1.25, z0: 78.5, z1: 80.5, mat: 'metal' });
     // G3：維修架的兩個配電箱在西側走道（y 7）上，靠牆；走道內側加三片防彈鋼板當掩護（對面走道有狙擊手）
     // 操作面朝走道；空槽、保險絲與紅／綠狀態各有實體，安裝後保留箱體。
     for (const [i, z] of [76, 100.5].entries()) {

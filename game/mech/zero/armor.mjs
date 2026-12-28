@@ -166,15 +166,15 @@ export class Tank extends Heavy {
 
 // 直升機：在街道上空來回，機砲追著人打，每隔幾秒一排火箭；血量見底就拖著煙墜到指定地點
 export class Heli extends Heavy {
-  constructor(G, fleet, key, { crash, onCrash, wreck = false }) {
-    super(G, fleet, key, HELI.hp); this.type = 'heli'; this.tall = 2.2; this.crash = crash; this.onCrash = onCrash; this.state = 'combat'; this.pos.set(96, 34, -41); this.rotA = 0; this.tailA = 0; this.mode = 'enter'; this.clock = 0; this.cool = 5; this.side = 1; this.goal = V(26, 25, -41); this.goalT = 3; this.look = 0; this.shots = []; this.salvo = 0; this.salvoT = 0; this.aim.copy(this.pos); this.yaw = -Math.PI / 2;
+  constructor(G, fleet, key, { crash, onCrash, wreck = false, spawn = [96, 34, -41], route = null, hp = HELI.hp, soft = 1 }) {
+    super(G, fleet, key, hp); this.route = route; this.soft = soft; this.type = 'heli'; this.tall = 2.2; this.crash = crash; this.onCrash = onCrash; this.state = 'combat'; this.pos.set(...spawn); this.rotA = 0; this.tailA = 0; this.mode = 'enter'; this.clock = 0; this.cool = 5; this.side = 1; this.goal = V(26, 25, -41); this.goalT = 3; this.look = 0; this.shots = []; this.salvo = 0; this.salvoT = 0; this.aim.copy(this.pos); this.yaw = -Math.PI / 2;
     this.box = G.solid.add({ x0: crash.x - 1.3, x1: crash.x + 1.3, y0: 0, y1: 2.6, z0: crash.z - 3, z1: crash.z + 4.2, mat: 'metal', noRay: true, dead: true });
     if (wreck) { this.dead = true; this.mode = 'wreck'; this.burnT = 60; this.settle(); }
   }
   settle() { this.pos.copy(this.crash); this.yaw = .12; this.pitch = .1; this.roll = .3; this.box.dead = false; this.aim.copy(this.pos); }
   hitTest(o, d, maxT) { if (this.dead) return null; const t = rayBox(o, d, this.pos, this.yaw, [-1.5, 1.5, -1.5, 1.9, -8.4, 5.4], maxT); return t >= 0 && t < maxT ? { t, part: 'body' } : null; }
   damage(dmg, dir, part = 'body', from = this.G.player.pos) {
-    if (this.dead) return false; const k = part === 'blast' ? 1 : from === this.G.scout?.pos ? HELI.gun : HELI.rifle;
+    if (this.dead) return false; const k = part === 'blast' ? 1 : from === this.G.scout?.pos ? HELI.gun : HELI.rifle * this.soft;
     this.vel.addScaledVector(dir, Math.min(2.5, dmg * .01)); if (!this.wound(dmg * k, from)) return false;
     const G = this.G; this.dead = true; this.hp = 0; this.mode = 'fall'; this.clock = 0; this.line.visible = false; this.from = this.pos.clone(); this.fromYaw = this.yaw; G.fx.explode(this.pos.clone(), 1.4); G.audio.explosion(this.pos, 1); G.shake(.6); return true;
   }
@@ -194,7 +194,7 @@ export class Heli extends Heavy {
     const P = G.player, eye = G.playerEye, S = G.solid, scout = G.scout?.flying ? G.scout.pos : null, focus = scout && G.scout.active ? scout : P.pos;
     this.look -= dt; if (this.look <= 0) { this.look = .2; this.sees = !P.dead && S.sees(this.pos, eye); this.scoutSeen = !!scout && S.sees(this.pos, scout); if (this.sees) this.lastSeen.copy(P.pos); }
     // 沿著街道上空換位置：比屋頂高，永遠跟目標隔一段距離
-    this.goalT -= dt; if (this.goalT <= 0 || this.pos.distanceTo(this.goal) < 3 && this.goalT < 2.5) { this.goalT = rr(3.6, 5.4); this.side *= -1; const x = clamp(focus.x + this.side * rr(17, 27), -34, 40); this.goal.set(Math.abs(x - focus.x) < 14 ? clamp(focus.x - this.side * 22, -34, 40) : x, Math.max(24.5, Math.min(29, focus.y + rr(4, 9))), -41 + rr(-4, 4)); this.mode = 'fight'; }
+    this.goalT -= dt; if (this.goalT <= 0 || this.pos.distanceTo(this.goal) < 3 && this.goalT < 2.5) { this.goalT = rr(3.6, 5.4); this.side *= -1; const x = clamp(focus.x + this.side * rr(17, 27), -34, 40); if (this.route) this.route(this.goal, focus, this); else this.goal.set(Math.abs(x - focus.x) < 14 ? clamp(focus.x - this.side * 22, -34, 40) : x, Math.max(24.5, Math.min(29, focus.y + rr(4, 9))), -41 + rr(-4, 4)); this.mode = 'fight'; }
     const to = _a.subVectors(this.goal, this.pos), L = to.length(), top = this.mode === 'enter' ? 30 : 13; to.multiplyScalar(Math.min(top, L * 1.5) / (L || 1)); this.vel.lerp(to, 1 - Math.exp(-dt * 1.7)); this.pos.addScaledVector(this.vel, dt); this.pos.y += Math.sin(this.t * 1.5) * .004;
     const want = Math.atan2(focus.x - this.pos.x, focus.z - this.pos.z), dy = wrap(want - this.yaw); this.yaw = wrap(this.yaw + clamp(dy, -1.5 * dt, 1.5 * dt));
     const sn = Math.sin(this.yaw), cs = Math.cos(this.yaw), ahead = this.vel.x * sn + this.vel.z * cs, side = this.vel.x * cs - this.vel.z * sn, k = 1 - Math.exp(-dt * 3), down = clamp(Math.atan2(this.pos.y - focus.y, Math.hypot(focus.x - this.pos.x, focus.z - this.pos.z)), 0, .45);

@@ -55,7 +55,8 @@ class Debris {
     if (this.list.length >= this.max) this.list.shift();
     this.list.push({ p: p.clone(), v: v.clone(), r: new THREE.Euler(rr(0, 6), rr(0, 6), rr(0, 6)), w: new THREE.Vector3(rr(-9, 9), rr(-9, 9), rr(-9, 9)), mat, s, t: 0, life, rest: false });
   }
-  update(dt, solid) {
+  // eye＝鏡頭位置：快貼到臉上的碎片縮小，不會一大塊蓋住畫面
+  update(dt, solid, eye) {
     const cnt = {};
     for (const k in this.im) cnt[k] = 0;
     for (let i = this.list.length - 1; i >= 0; i--) {
@@ -74,7 +75,7 @@ class Debris {
       }
       const k = d.mat, im = this.im[k]; if (!im) continue;
       const fade = d.t > d.life - 1 ? (d.life - d.t) : 1;
-      _q.setFromEuler(d.r); _s.setScalar(d.s * fade);
+      _q.setFromEuler(d.r); _s.setScalar(d.s * fade * (eye ? THREE.MathUtils.clamp((d.p.distanceTo(eye) - .5) / 2.2, 0, 1) : 1));
       im.setMatrixAt(cnt[k]++, _m.compose(d.p, _q, _s));
     }
     for (const k in this.im) { this.im[k].count = cnt[k]; this.im[k].instanceMatrix.needsUpdate = true; }
@@ -240,7 +241,7 @@ export class Destruct {
     }
     this.blasting = false;
     // 牆面也噴出大塊碎石
-    for (let i = 0; i < 14 * s; i++) this.debris.spawn(p, new THREE.Vector3(rr(-1, 1), rr(0.3, 1.5), rr(-1, 1)).multiplyScalar(rr(3, 9)), Math.random() < 0.5 ? 'concrete' : 'dark', rr(0.3, 0.8), rr(8, 14));
+    for (let i = 0; i < 14 * s; i++) this.debris.spawn(p, new THREE.Vector3(rr(-1, 1), rr(0.3, 1.5), rr(-1, 1)).multiplyScalar(rr(3, 9)), Math.random() < 0.5 ? (G.haul?.active ? 'metal' : 'concrete') : 'dark', rr(0.3, 0.8), rr(8, 14));
   }
 
   // 爆炸最近的那面牆轟開大洞（一次最多一面；離牆 1.7 m 內才算）
@@ -305,7 +306,7 @@ export class Destruct {
       if (b.o && b.o.alive && b.t > 7) this.breakObj(b.o);
       if (!b.o || !b.o.alive) { if (b.t > (b.smoke || 0) + (b.o ? 7 : 0)) this.burning.splice(i, 1); }
     }
-    this.debris.update(dt, G.solid); this.collapse?.update(dt);
+    this.debris.update(dt, G.solid, G.camera?.position); this.collapse?.update(dt);
   }
   clear() { this.debris.clear(); this.collapse?.clear(); this.burning.length = 0; this.queue.length = 0; }
 }

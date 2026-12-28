@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { buildServiceLevels } from './service-levels.mjs';
 import { createHighway } from './highway.mjs';
 import { createOneEye } from './one-eye.mjs';
-import { createRescueLine } from './rescue-line.mjs';
+import { createHauler } from './hauler.mjs';
 import { createRescue } from './workshop-rescue.mjs';
 import { buildNightTrain } from './night-train.mjs';
 import { buildWorkshop } from './workshop.mjs';
@@ -373,7 +373,7 @@ export function buildZeroJourney(scene,M,b,P,solid,mats) {
   const watch=createWatch(hunt.light),blackoutWard=createBlackout(root,mats,solid,M.lights,hunt.light.lamp);
   const road=bridge(root,mats,solid);
   const lift=elevator(root,mats,solid);
-  const rescueLine=createRescueLine(root,mats,solid);
+  const hauler=createHauler(root,mats,solid);
   const marketRoof=assembly(root,mats,solid,'崩塌雨篷',g=>{
     g.deco('painted',-4,4,0,.27,-2.3,0,{tint:[.34,.42,.48]});
     for(let i=0;i<13;i++)g.deco('metal',-4,4,-.06,.05,-2.25+i*.17,-2.2+i*.17);
@@ -381,15 +381,13 @@ export function buildZeroJourney(scene,M,b,P,solid,mats) {
   });
   const canopy=solid.add({x0:-84,x1:-76,y0:0,y1:.84,z0:-32.2,z1:-30,mat:'metal',dead:true});
   const blackout=M.lights.filter(L=>L.p.x < -75 && L.p.z< -58).map(L=>[L,L.i]);
-  const hangar=M.lights.filter(L=>L.p.y>15 && L.p.z>50).map(L=>[L,L.i]);
-  let chapter=0, elapsed=0, marketT=0, raised=0, ride=false;
-  let landing=false, away=false;
+  let chapter=0, elapsed=0, marketT=0;
+  let landing=false;
   const doors=[garage,station,market,north,gate,northMotor];
   // 只在操作面附近畫鉸接的把手，遠處仍是合併網格。
   const levers=[
     ['garage',-74.57,1.01,-62.67,Math.PI,true],
-    ['gate',19.17,1.1,7.8,-Math.PI/2],['east',50,-5.3,96.5,Math.PI,true],
-    ['west',19,-5.3,92.9,Math.PI],['lift',16.5,7.93,85.8,Math.PI],
+    ['gate',19.17,1.1,7.8,-Math.PI/2],
   ].map(([id,x,y,z,angle,wheel])=>{
     const mount=new THREE.Group();mount.position.set(x,y,z);mount.rotation.y=angle;root.add(mount);
     const arm=assembly(mount,mats,solid,'操作桿-'+id,g=>{
@@ -422,31 +420,27 @@ export function buildZeroJourney(scene,M,b,P,solid,mats) {
   let owner;
   function silence(G) {
     blockade.hide(G);link.hide();watch.hide();blackoutWard.hide();
-    highway.hide(G);rescueLine.hide();train.hide(G);
+    highway.hide(G);hauler.hide(G);train.hide(G);
     hunt.hide();
-    if(ride&&G)G.player.frozen=false;
-    ride=false;
   }
   function enter(n,done,G) {
     silence(G);owner=G;chapter=n;elapsed=0;root.visible=true;
     for(const l of levers)l.k=G.journeyState.controls?.[l.id]?1:0;
-    rescueLine.reset(n,G,done);
     household.reset(G,n,done);train.reset(G,n,done);hunt.reset(G,n,done);
     if(n===4)G.mechDone=true;
-    northMotor.set(+!!G.journeyState.east);
-    lights(G.journeyState.west||done.has('G3'));
+    northMotor.set(0);
+    lights(true);
     alarmLamp.visible=false;
     if(n===2)link.reset(G);
     if(done.has('C2'))M.items.radio.h.install();
     garage.set(+(done.has('B2')||!!G.journeyState.rescuedHousehold)); station.set(+done.has('C2'));
     market.set(1);north.set(+(n>2));blockade.reset(G,n,done);watch.reset(G,n,done);blackoutWard.reset(G,n,done);gate.set(+done.has('E'));
     road.set(+(n>4));highway.reset(G,n,done);
-    raised=+done.has('G4');lift.set(raised);
+    lift.set(0);
     marketT=done.has('C')?3:0;collapse(marketT);
     for(const [L,i]of blackout)L.i=n===1?i:i*.65;
-    for(const [L,i]of hangar)L.i=n!==5||done.has('G3')?i:i*.26;
-    if(n===5&&(done.has('G4')||G.journeyState.coupler||done.has('G3')&&G.journeyState.engineer))M.items.panel2.h.install();
-    landing=false;away=false;
+    landing=false;
+    hauler.reset(G,n,done);
   }
   function collapse(t) {
     const k=ease(clamp(t-1.15));
@@ -464,19 +458,14 @@ export function buildZeroJourney(scene,M,b,P,solid,mats) {
     switch(event) {
       case 'ambulance':s.ambulance=true;G.fx.flash?.(V(-17,-3.1,40.86),0xefffff,80,8,.36);
         G.hud.say('救護隊','回收到最後一輛車了。上高架時，我會打開警示燈。',3,true);break;
-      case 'east':s.east=true;northMotor.drive(1);G.shake(.21);break;
-      case 'west':s.west=true;lights(true);G.audio.mechBoot(V(19,-4,93));break;
       case 'garage': garage.drive(1);break;
       case 'railSupply':case 'railBoard':case 'railExit':train.act(event,G);break;
       case 'radio': station.drive(1);M.items.radio.h.install();break;
       case 'drone':blockade.take(G);break;
       case 'riotShield':blackoutWard.take(G);break;
-      case 'engineer':case 'barracks':case 'pawl':case 'vent':case 'feed':case 'coupler':
-        rescueLine.act(event,G);break;
+      case 'unhook':case 'claw1':case 'claw2':case 'claw3':hauler.act(event);break;
       case 'escape':highway.board();break;
       case 'gate':gate.drive(1);break;
-      case 'lift':
-        ride=true;G.player.frozen=true;G.player.vel.set(0,0,0);break;
       case 'reveal':G.audio.mechBoot(M.marks.mech);break;
     }
   }
@@ -487,7 +476,6 @@ export function buildZeroJourney(scene,M,b,P,solid,mats) {
     elapsed+=dt;
     for(const door of doors)door.tick(dt);
     for(const l of levers){
-      if(l.id==='lift')l.mount.position.y=lift.deck.position.y+.93;
       l.mount.visible=l.mount.position.distanceToSquared(p.pos)<18*18;
       if(l.mount.visible)l.arm.rotation[l.wheel?'z':'x']=l.wheel?-5.45*l.k:.48+2.18*l.k;
     }
@@ -516,29 +504,11 @@ export function buildZeroJourney(scene,M,b,P,solid,mats) {
       highway.update(dt,G,done,input);
     } else if(n===5) {
       lift.nearby(p.pos);
-      rescueLine.update(dt,G,done);
-      if(done.has('G3')&&!away) {
-        away=true;if(s.engineer||s.coupler||done.has('G4'))M.items.panel2.h.install();
-        for(const [L,i]of hangar)L.i=i;
-        G.audio.mechBoot(M.marks.mech);
-      }
-      if(ride) {
-        if(p.dead){ride=false;p.frozen=false;return;}
-        raised=clamp(raised+dt/3.65); lift.set(raised);
-        p.pos.y=lift.deck.position.y;
-        const dx=M.marks.mech.x-p.pos.x,dz=M.marks.mech.z-p.pos.z;
-        const yaw=Math.atan2(dx,dz)-p.yaw, blend=1-Math.exp(-2.8*dt);
-        p.yaw+=Math.atan2(Math.sin(yaw),Math.cos(yaw))*blend;
-        p.pitch+=(Math.atan2(topY+2.2-p.pos.y-p.eyeH,Math.hypot(dx,dz))-p.pitch)*blend;
-        if(raised===1) {
-          p.frozen=ride=false;
-          G.audio.door(lift.deck.position);G.shake(.12);
-        }
-      }
+      hauler.update(dt,G,done);
     }
   }
   return {
-    update,act,operate,train,hunt,blockade,ward:blackoutWard,watch,road:highway,assist:household.update,reset:enter,get docked(){return raised===1;},
-    hide(){household.hide();lower.hide();workshop.hide();silence(owner);root.visible=false;chapter=0;for(const [L,i]of [...blackout,...hangar])L.i=i;},
+    update,act,operate,train,hunt,blockade,ward:blackoutWard,watch,road:highway,hauler,assist(...a){household.update(...a);hauler.mark();},reset:enter,
+    hide(){household.hide();lower.hide();workshop.hide();silence(owner);root.visible=false;chapter=0;for(const [L,i]of blackout)L.i=i;},
   };
 }

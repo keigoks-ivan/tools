@@ -16,27 +16,9 @@ export function advanceIgnition(s,dt) {
   } else if(s.power<1) {
     s.power=clamp(s.power+dt*.84);
     if(s.power===1)return 'power';
-  } else {
+  } else if(!s.hold) {
     s.ready+=dt;
     if(s.ready>.88)return 'launch';
-  }
-}
-export function ignitionView(s,F,camera,controls) {
-  const a=smooth(clamp(s.seat*1.42)),b=smooth(clamp((s.seat-.53)/.47));
-  const pivot=F.to,from=F.from;
-  if(s.seat<1) {
-    camera.position.copy(from).lerp(pivot,a);
-    camera.position.z+=b*.81;
-    camera.position.y+=.22*Math.sin(a*Math.PI);
-    const angle=Math.atan2(Math.sin(F.yaw),Math.cos(F.yaw));
-    camera.rotation.set(F.pitch*(1-a)-.11*a,Math.PI+angle*(1-a),.044*Math.sin(b*Math.PI));
-  }else{
-    s.yaw=Math.max(-1,Math.min(1,s.yaw-controls.lookX));
-    s.pitch=Math.max(-.49,Math.min(.68,s.pitch-controls.lookY));
-    camera.position.copy(pivot);
-    camera.position.z+=.8;
-    camera.position.y+=s.power*.5;
-    camera.rotation.set(s.pitch-.16,s.yaw,.002*Math.sin(s.power*47));
   }
 }
 export function drawIgnition(hud,s,touch) {
@@ -44,6 +26,7 @@ export function drawIgnition(hud,s,touch) {
   const seated=s.seat===1,authorized=s.key===1,live=s.power===1;
   const w=Math.min(W*.85,600,H*1.1,touch?Math.max(218,W-392):W),unit=Math.max(.71,Math.min(1.32,w/452));
   const k=seated?1:smooth(clamp((s.seat-.76)/.21));
+  const see=s.see||0;   // 開機完成後面板淡掉，讓人看清楚外面
   const cyan='#9cfcfa',warm='#ffc675',white='#edf8fc';
   const label=(text,px,py,sz,col=white,font=BODY,max=w)=>{
     x.font='700 '+sz*unit+'px '+font;x.fillStyle=col;x.textAlign='center';x.fillText(text,px,py,max);
@@ -51,14 +34,14 @@ export function drawIgnition(hud,s,touch) {
   x.save();x.setTransform(hud.d,0,0,hud.d,0,0);x.clearRect(0,0,W,H);
   x.textBaseline='middle';
   if(k>0) {
-    x.fillStyle='rgba(1,7,13,'+(seated?Math.max(.07,.86-s.key*.28-s.power*.51):k)+')';
+    x.fillStyle='rgba(1,7,13,'+(seated?Math.max(.07,.86-s.key*.28-s.power*.51)*(1-see*.8):k)+')';
     x.fillRect(0,0,W,H);
   }
   x.translate(W/2,0);
   if(seated) {
     const glow=x.createRadialGradient(0,H*.45,0,0,H*.45,Math.hypot(W,H)*.52);
     glow.addColorStop(0,'rgba(0,20,30,0)');glow.addColorStop(1,'rgba(0,4,9,.94)');
-    x.fillStyle=glow;x.fillRect(-W*.5,0,W,H);
+    x.globalAlpha=1-see*.6;x.fillStyle=glow;x.fillRect(-W*.5,0,W,H);x.globalAlpha=1;
     const u=unit,cy=H*.413,r=Math.min(86*u,H*.148);
     for(const side of [-1,1]) {
       x.save();x.scale(side,1);
@@ -66,8 +49,8 @@ export function drawIgnition(hud,s,touch) {
       x.lineTo(W*.43,H*.74);x.lineTo(W*.455,H*.33);x.lineTo(W*.32,0);x.closePath();
       x.fillStyle='#08121c';x.fill();x.strokeStyle='#384652';x.lineWidth=3;x.stroke();x.restore();
     }
+    x.globalAlpha=1-see;
     label('M-07    /    蒼 焰',0,H*.107,20,white,MONO);
-    label(authorized?'隼　／　備援授權已保留':'隼　／　啟動金鑰',0,H*.18,16,authorized?cyan:warm);
     x.save();x.translate(0,cy);
     for(let i=0;i<56;i++){
       const on=i/56<(authorized?s.power:s.key);
@@ -89,7 +72,7 @@ export function drawIgnition(hud,s,touch) {
       label(name,px,H*.622,17,charge===1?cyan:'#a1afbe');
     }
   }
-  const text=!seated?'進入駕駛座':!authorized?'驗證啟動金鑰':live?'系統就緒　／　解除固定':'蒼焰啟動中';
+  const text=!seated?'進入駕駛座':!authorized?'插入金鑰':live?'蒼焰，啟動':'啟動中';
   const y=H*(seated?.804:.69);
   x.fillStyle='rgba(3,15,23,.88)';x.fillRect(-w/2,y-23*unit,w,46*unit);
   label(text,0,y,21,live?cyan:white,BODY,w-16);

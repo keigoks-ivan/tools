@@ -1,8 +1,9 @@
 // 前五章沿用原檢查點識別碼。敵人獨立巡邏，任務由玩家行動推進。
 import * as THREE from 'three';
-import { garrison } from './muster.mjs?v=5';
+import { garrison } from './muster.mjs?v=6';
 import { RIOT, F2 } from './blackout.mjs';
 import { PARK } from './highway-plan.mjs';
+import { toWorld, LEVER, CLAMPS } from './hauler-plan.mjs';
 
 const V = (x, z, y = 0) => new THREE.Vector3(x, y, z);
 const OP = '白鷺（指揮所）', ME = '零號', EN = '獵犬軍團通訊', DOG = '黑犬（獵犬軍團）', NOISE = '通訊';
@@ -34,7 +35,8 @@ const use = (label, at, event, via = [], extra) => go(label, at, via, { use: .6,
 const op = (success, steps, choice) => ({ bypass: true, success, choice, steps: typeof steps === 'function' ? steps : () => steps });
 const phase = (id, ch, obj, guide, enemies, operation, extra) =>
   ({ id, ch, obj, guide, enemies, operation, trigger: () => true, lines: [], done: [], ...extra });
-const viaWest = [[14,68],[14.1,54.28,7],[11.3,54.6,7],[11.4,70,7]];
+// 拖車上的位置（往左、往車頭、離甲板多高）換成地圖座標
+const ride = (x, z, y = 0) => { const p = toWorld(x, y, z); return [p[0], p[2], p[1]]; }, LEVER_AT = [LEVER[0], LEVER[2]], CLAMP_AT = CLAMPS.map(p => [p[0], p[2]]);
 
 // 從車尾的鋼箱裡繞出來，沿街走到北門
 const fromVan = [[-43,-38.4],[-43,-42],[-24,-41.4],[-20.4,-43.9],[-12,-43.9],[-10,-42.4],[-10,-38]];
@@ -244,108 +246,42 @@ export const ENCOUNTERS = [
     ]),
     { mark:V(28,23),next:'進機庫' }),
 
-  // 05  保險絲與電箱沿用實體道具。開機作業由載人升降台及懸空天橋接替。
-  phase('F', 5, '潛入機庫地面設施', [32,39], [
+  // 05  搶回蒼焰：衝進機庫，追上拖車，一節一節往前打（hauler.mjs）
+  phase('F', 5, '衝進機庫', [32,39], [
       { type: 'trooper', x: 23, z: 33, yaw: Math.PI },
       { type: 'shield', x: 40, z: 33.5, yaw: Math.PI },
-      { type: 'officer', x: 39, z: 44, yaw: -Math.PI / 2 * -1 },
+      { type: 'officer', x: 39, z: 44, yaw: Math.PI / 2 },
       { type: 'heavy', x: 32, z: 49, yaw: Math.PI },
       { type: 'trooper', x: 24, z: 48, yaw: Math.PI / 2 },
     ],
-    op('維修區隔門已開',[
-      go('從入口大廳進入中央走廊，或先接應維修員',[32,39],[[28,28.5],[28,33],[32,34]],{checkpoint:true,r:1.2,
-        spur:{id:'engineer',at:[24.6,33.36],label:'放出受困的維修員，請他協助復電',after:'維修員前往控制台，從中央走廊進入營房'}}),
-      use('在營房解除控制室的緊急封鎖',[25.1,40],'barracks',[[32,40],[29.35,40]],{checkpoint:true,
-        say:[ME,'控制室解鎖了。隼說過，舊式熔絲還放在東邊那張工作桌上。']}),
-      go('沿原來的排線進入東側控制室',[36.6,43],[[29.4,40],[32,40],[32,43],[34.5,43]],{r:1}),
-    ]),
+    op('進機庫了',[ go('衝進機庫',[32,54.4],[[28,28.5],[28,33],[32,34],[32,43]],{checkpoint:true,r:1.8}) ]),
     {route:[[28,19],[28,29],[28,33],[32,34]]}),
-  phase('F2', 5, '取回備用保險絲', [37.9,43.8], [
-      { type: 'trooper', x: 32, z: 55.5, yaw: Math.PI, patrol: [[32, 50.5], [32, 37.5]] },
-      { type: 'officer', x: 31.2, z: 57.2, yaw: Math.PI, patrol: [[32, 44], [36, 43], [40.5, 41.5], [40.5, 49.5], [40.5, 41.5], [36, 43], [32, 44], [32, 50.5]] },
-      { type: 'trooper', x: 32.8, z: 56.8, yaw: Math.PI, patrol: [[32, 47], [28.2, 47], [28.2, 45], [22.5, 45], [28.2, 45], [28.2, 47], [32, 47], [32, 40], [26.5, 40], [32, 40], [32, 50.5]] },
-    ],
-    op('維修箱已開啟',[]),{
-      route:[[32,43],[35,43],[36.9,43.2]],pickups:[{id:'fuse',text:'按 E　取出保險絲',lines:[[ME,'這種型號……是我去年換的。']]}],itemName:'備用零件',
-      stealth:{reinforce:[{type:'trooper',x:32,z:54,yaw:Math.PI}],lines:[[EN,'控制室有動靜！']]},
-    }),
-  phase('G1', 5, '切斷兩座拖吊發電機', [32,56], [
-      { type: 'trooper', x: 26, z: 70, yaw: Math.PI },
-      { type: 'shield', x: 40, z: 72, yaw: Math.PI },
-      { type: 'trooper', x: 54, z: 76, yaw: Math.PI },
-      { type: 'officer', x: 40, z: 84, yaw: Math.PI },
-      { type: 'trooper', x: 22, z: 86, yaw: Math.PI },
-      { type: 'sniper', x: 11.5, z: 96, y: 7, yaw: Math.PI * 0.75, post: true },
+  phase('F2', 5, '追上拖車', [36,68], [
+      { type: 'trooper', x: 26, z: 72, yaw: Math.PI },
+      { type: 'shield', x: 33, z: 74.5, yaw: Math.PI },
+      { type: 'trooper', x: 31, z: 63.5, yaw: Math.PI },
+      { type: 'officer', x: 44, z: 78, yaw: Math.PI },
+      { type: 'trooper', x: 52, z: 58, yaw: -Math.PI / 2 },
       { type: 'drone', x: 30, z: 80, y: 9 },
     ],
-    op('拖吊機停止', [
-      go('穿過氣密門，找到蒼焰',[32,56],[[35,43],[32,43],[32,50]],{r:2.8,event:'reveal',checkpoint:true}),
-      go('從南廊移動到東側牽引站',[57.5,62.4],[[44,56.5],[57.5,56.5]],{r:1.2,
-        say:[ME,'拖車還在往外拉。趁絞盤停下來，把煞車爪扣回去。']}),
-      use('鎖住絞盤，切斷兩座拖吊發電機',[58.3,70.5],'pawl',[[57.5,68.4]],{r:1.25}),
-    ]),{
-      alarm:true,targets:['tow1','tow2'],tgName:'拖吊機供電',
-      lines:[[EN,'牽引索固定完畢。準備拖離。'],[ME,'我認得那個聲音。絞盤在東門！']],
-      done:[[OP,'蒼焰停住了。地板下還有兩套牽引裝置。先把蒼焰解開。']],
-    }),
-  phase('G3', 5, '重啟地下檢修層的電力', [30,58], [
-      {type:'trooper',x:31,z:85,y:-6,yaw:Math.PI/2,patrol:[[31,85],[31,74]]},
-      {type:'officer',x:46,z:73,y:-6,yaw:0,patrol:[[46,73],[53,73]]},
-      {type:'trooper',x:57,z:94,y:-6,yaw:-Math.PI/2,patrol:[[57,94],[57,80]]},
-      {type:'trooper',x:23,z:91,y:-6,yaw:Math.PI/2,patrol:[[23,91],[29,91]]},
-      { type: 'sniper', x: 68.5, z: 99, y: 7, yaw: -Math.PI / 2, post: true },
-      { type: 'officer', x: 27, z: 110.5, y: 12.4, yaw: -Math.PI * 0.75, post: true },
-      { type: 'trooper', x: 25, z: 110.4, y: 7, yaw: -Math.PI / 2, post: true },
-      { type: 'trooper', x: 21, z: 110.6, y: 12.4, yaw: -Math.PI * 0.8, post: true },
-      { type: 'drone', x: 34, z: 86, y: 10 },
-      { type: 'trooper', x: 32, z: 110.4, y: 7, yaw: Math.PI, post: true },
-    ],
-    op('機庫供電恢復',G=>[
-      go('下到第七機庫的檢修層',[30,71,-6],[[57.5,66],[57.5,56.5],[32,56],[30,57.7],[30,59],[30,69,-6]],{checkpoint:true,r:1.12,say:[ME,'絞盤停了，煞車還咬著。得先把左右兩邊的牽引軸分開。']}),
-      use('鬆開東側牽引軸',[50,95.4,-6],'east',[[30,74,-6],[39,74,-6],[50,74,-6],[50,90,-6]],{use:1.06,checkpoint:true,say:[OP,'東邊的纜線鬆了。零號，回程走亮起來的北門！']}),
-      // 舊版第三個檢查點已經切到西側母線，沿用當時的步驟順序。
-      ...(G.journeyState.west&&!G.journeyState.vent?[]:G.journeyState.engineer?[
-        go('維修員已打開洩壓閥，從北門切至西側',[32,92,-6],[[50,92,-6],[36.65,92,-6]],{event:'vent',checkpoint:true,r:1.25,
-          say:['維修員','壓力降下來了，去西邊。我先把胸口的鎖打開。']}),
-      ]:[
-        use('轉開東牆冷卻閥，讓舊管路洩壓',[60.8,88,-6],'vent',[[57.5,95,-6],[60.8,95,-6]],{checkpoint:true,r:1.23}),
-        go('循蒸氣管回到北門，穿過隔牆',[32,92,-6],[[60.8,92,-6],[50,92,-6],[36.65,92,-6]],{r:1.33}),
-      ]),
-      use('切換西側母線',[19,91.95,-6],'west',[],{checkpoint:true,use:.8}),
-      go('沿西牆檢修道，接近變壓器',[15.2,81.5,-6],[[15.2,91.9,-6]],{r:1.14}),
-      use('使西側斷路器復歸，接通升降台動力',[15.2,72,-6],'feed',[],{checkpoint:true}),
-      go('從西側樓梯回到機庫',[17.6,57.7],[[17.6,72,-6],[17.6,70,-6],[17.6,69,-6],[17.6,59]],{r:1.05}),
-      go('上西側維修架，裝回保險絲',[11.3,76,7],[[15.68,57.5],[15.68,68],...viaWest],{r:1.6}),
-    ]),{
-      route:viaWest,pickups:[{id:'panel1',text:'按 E　接通主電源',lines:[[ME,'主開關接上了。']]}],itemName:'主開關',
-    }),
-  phase('G4', 5, '搭乘維修升降台', [16.5,85,7], [
-      { type: 'trooper', x: 73, z: 66, yaw: -Math.PI / 2, alert: true },
-      { type: 'shield', x: 73, z: 71, yaw: -Math.PI / 2, alert: true },
-      { type: 'drone', x: 72, z: 68, y: 9, alert: true },
-    ],
-    op('抵達胸甲高度',G=>[
-      ...(G.journeyState.engineer?[]:[
-        use('沿貓道前往二號配電箱，解除胸甲聯鎖',[11.55,100.45,7],'coupler',[[11.5,85,7],[11.5,96,7]],{r:1.26,checkpoint:true}),
-      ]),
-      use('啟動升降台',[16.5,85,7],'lift',[[11.5,85,7],[13.7,85,7]],{r:.9,use:.35}),
-      go('升降台上行，留在平台上',[16.5,85,12.4],[],{auto:G=>G.map.journey.docked}),
-    ]), {after:'G3', lines:[[DOG,'關閉啟動通道。那個修理工不能離開這裡。']]}),
-  phase('G2', 5, '穿過懸空廊橋，登上蒼焰', [40,96,12.4], [
-      { type: 'heavy', x: 80, z: 64, yaw: -Math.PI / 2, alert: true },
-      { type: 'heavy', x: 82, z: 72, yaw: -Math.PI / 2, alert: true },
-      { type: 'officer', x: 86, z: 68, yaw: -Math.PI / 2, alert: true },
-      { type: 'trooper', x: 78, z: 60, yaw: -Math.PI / 2, alert: true },
-      { type: 'shield', x: 78, z: 76, yaw: -Math.PI / 2, alert: true },
-      { type: 'trooper', x: 90, z: 70, yaw: -Math.PI / 2, alert: true },
-    ],
-    op('艙門已解鎖', () => [go('沿著燈帶穿過維修橋',[40,96,12.4],[[18.6,85,12.4],[40,85,12.4],[40,94,12.4]],{r:1.6,fallback:HATCH_ROUTE})]),{
-      after:'G4', done:[[OP,'零號，插上金鑰。換你把它帶出去了。']],
-    }),
+    op('上車了',[ go('跳上拖車',[36,68],[[32,57]],{auto:G=>G.map.journey.hauler.aboard}) ]),
+    {alarm:true,noReserve:true}),
+  phase('G1', 5, '清出車尾', ride(0,-21), [],
+    op('車尾清空',[ go('打光他們',ride(0,-21),[],{auto:G=>G.map.journey.hauler.clear('rear')}) ]),{noReserve:true}),
+  phase('G3', 5, '甩掉後面', ride(...LEVER_AT), [],
+    op('打下來了',[
+      use('拉桿脫鉤',ride(...LEVER_AT),'unhook',[ride(-1.25,-21.8),ride(-1.25,-17.8),ride(0,-15.4),ride(0,-12.3)],{r:1.5,use:.35,checkpoint:true}),
+      go('打下直升機',ride(...LEVER_AT),[],{auto:G=>G.map.journey.hauler.clear('heli')}),
+    ]),{noReserve:true}),
+  phase('G4', 5, '鬆開蒼焰', ride(...CLAMP_AT[0]), [],
+    op('蒼焰鬆開了',[
+      use('鬆開第一道鎖',ride(...CLAMP_AT[0]),'claw1',[ride(2.4,-10.75),ride(-5.0,-10.75)],{r:1.4,use:.5,checkpoint:true}),
+      use('鬆開第二道鎖',ride(...CLAMP_AT[1]),'claw2',[],{r:1.4,use:.5,checkpoint:true}),
+      use('鬆開第三道鎖',ride(...CLAMP_AT[2]),'claw3',[ride(-5.2,10.2),ride(-1,12)],{r:1.4,use:.5}),
+    ]),{noReserve:true}),
+  phase('G2', 5, '爬上去', ride(5.2,-3.6,9.9), [],
+    op('進去吧',[ go('爬上去',ride(5.2,-3.6,9.9),[ride(0,12),ride(4.9,10.2),ride(5.2,7.6),ride(5.2,2,5)],{r:1.6}) ]),{noReserve:true}),
 ];
-
-// 最後一段：從機庫地面爬到胸口平台（兩段樓梯＋走道），終點是駕駛艙前面
-export const HATCH_ROUTE = [[14, 68], [14.1, 54.28, 7], [11.3, 54.6, 7], [11.4, 94.6, 7], [14.1, 97, 7.2], [14.1, 107.5, 12.4], [14.2, 110.4, 12.4], [20, 110.5, 12.4], [31.5, 110.5, 12.4], [31.5, 98.3, 12.4], [38, 98.3, 12.4]];
 
 // ---------------- 第 6 章：開蒼焰（mech6.js）
 // 前半在基地裡打四波；第四波的黑犬打到剩四成就飛過東牆逃進市區，後半在市區追他（再四波，最後一波跟他單挑）
@@ -362,7 +298,7 @@ export const HATCH_ROUTE = [[14, 68], [14.1, 54.28, 7], [11.3, 54.6, 7], [11.4, 
 //   x 360～480、z -240～-120 和 z -360～-240 是兩座公園
 export const MECH6 = {
   name: '蒼焰', en: 'IGNITION', label: 'CHAPTER 6　蒼焰',
-  start: { x: 36, z: 68, yaw: Math.PI / 2, lines: [[OP, '……蒼焰，系統全綠。零號，聽得到嗎？'], [ME, '聽得到。……它真的在動。'], [OP, '東邊大門外面，獵犬軍團正在集結。'], [OP, '你不用再躲了。出去，把他們趕出基地。']] },
+  start: { x: 82, z: 66, yaw: Math.PI / 2, lines: [[DOG, '零號，那是我的機體。'], [ME, '現在是我的了。']] },
   restart: { x: 82, z: 66, yaw: Math.PI / 2 },
   goal: ['走出機庫', '東邊大門　LEAVE THE HANGAR'],
   waves: [
@@ -434,9 +370,9 @@ export const LINES = {
   ch2: [[ME,'前面那台車裡有無人機。借我用。']],
   ch3: [[ME,'蒼焰的鑰匙在醫院裡。進去拿。']],
   ch4: [[ME,'去機庫要過橋。橋上有車。']],
-  ch5: [[OP, '大門後面就是第七機庫。'], [OP, '他們已經打進去了……快，零號。'], [OP, '金鑰收好。那是隼交給你的。']],
+  ch5: [[ME,'他們要把蒼焰運走！']],
   mech: [[OP, '……停下。別動。', NOW], [OP, '圍牆外面，那是獵犬機。它的感測器掃過來了。', NOW], [OP, '……它往北走了。繼續前進。', NOW]],
-  hatch: [[OP, '駕駛艙開了。金鑰插右手邊，轉到底——進去吧，零號。']],
+  hatch: [],
 };
 
 // 可自由攻略的補給哨站；駐軍先存在，不列入主線的清除條件。
@@ -461,11 +397,11 @@ export const OUTPOSTS = [
     { type: 'officer', x: 62, z: 22, yaw: Math.PI },
     { type: 'trooper', x: 55, z: 23, yaw: Math.PI },
   ] },
-  { id: 'FREE_Z3', name: '機庫外側哨站', supply: [82, 63], enemies: [
-    { type: 'trooper', x: 76, z: 67, yaw: -Math.PI / 2 },
-    { type: 'trooper', x: 80, z: 71, yaw: Math.PI, patrol: [[80, 71], [86, 71]] },
-    { type: 'officer', x: 87, z: 64, yaw: -Math.PI / 2 },
-    { type: 'trooper', x: 88, z: 75, yaw: Math.PI },
+  { id: 'FREE_Z3', name: '機庫外側哨站', supply: [82, 49], enemies: [
+    { type: 'trooper', x: 76, z: 53, yaw: -Math.PI / 2 },
+    { type: 'trooper', x: 80, z: 55, yaw: Math.PI, patrol: [[80, 55], [86, 55]] },
+    { type: 'officer', x: 87, z: 50, yaw: -Math.PI / 2 },
+    { type: 'trooper', x: 88, z: 56, yaw: Math.PI },
   ] },
 ];
 garrison('zero', ENCOUNTERS);

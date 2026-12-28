@@ -7,7 +7,7 @@ import { carMaterials } from './props.js';
 import { Reinforcements } from '../reinforcements.mjs';
 import { han, preloadShots, prologue, warmTitles } from '../chapter-card.mjs?v=4';
 import { titleScreen, titleType } from '../title-screen.mjs?v=3';
-import { Reserve, Calm } from './muster.mjs?v=5';
+import { Reserve, Calm } from './muster.mjs?v=6';
 import { Patrols, arrivalPoint, updateInfantry, actorLimit } from './patrol.js';
 import { droneLocked } from './blockade.mjs';
 import { Contacts, Scout } from './recon.js';
@@ -396,7 +396,7 @@ function copyJourney(value) {
   return value && typeof value === 'object' && !Array.isArray(value) ? JSON.parse(JSON.stringify(value)) : {};
 }
 function footCheckpoint() {
-  return { p: player.pos.clone(), yaw: player.yaw, ch: chapter, nades: G.nadeN, done: [...done],
+  return { p: (journey?.hauler?.keep || player.pos).clone(), yaw: player.yaw, ch: chapter, nades: G.nadeN, done: [...done],
     patrols: patrols.snapshot(), field: G.field.snapshot(), vehicles: G.ground.snapshot(), journey: copyJourney(G.journeyState) };
 }
 function saveJourney() {
@@ -470,6 +470,7 @@ function spawn(def) {
   const e = def.type === 'drone' ? new Drone(G, def) : new Trooper(G, def);
   G.enemies.push(e); return e;
 }
+G.spawnFoe = spawn;   // 跳上拖車的敵人由關卡自己放
 warmTitles([...S.CHAPTERS.map(c => c.name), ...S.INTRO?.flatMap(s => s.say) || []]);
 const patrols = new Patrols(G, [...encounters, ...(S.OUTPOSTS || [])], spawn);
 G.contacts = new Contacts(); G.scout = new Scout(G); G.scout.rig(vScene); G.onScoutLost = bodyCamera; G.onScoutShot = scoutShoot; G.shake = shake;
@@ -494,7 +495,7 @@ G.ground = new VehicleOps({G,campaign:campaign?'lastline':'zero',materials:carMa
   changed:saveJourney
 });
 addEventListener('keydown',e=>{if(!e.repeat&&!G.ground.menu.hidden&&['KeyK','Escape'].includes(e.code)){e.preventDefault();e.stopPropagation();G.ground.closeMenu();}});
-function showFieldMap() { if (stage !== 'play' || finale || player.dead) return; pause(); input.unlock(); fieldMap.open(); }
+function showFieldMap() { if (journey?.hauler?.active || stage !== 'play' || finale || player.dead) return; pause(); input.unlock(); fieldMap.open(); }
 $('fieldOpen').onclick = showFieldMap;
 function arrive(def) { if (G.enemies.filter(e => !e.dead).length >= actorLimit(G)) return null; const at = arrivalPoint(G, def); return at ? spawn(at) : null; }
 function reinforce(a, defs, delay = 0) {
@@ -687,10 +688,10 @@ function updatePickup() {
   if (input.pressed('KeyE') || input.pressed('Tlock')) { a.picked = true; hud.prompt = null; audio.radio('in'); }
 }
 function toCockpit() {
-  const h = map.marks.hatch, p = player.pos;
+  const ride = journey?.hauler, h = ride?.hatch || map.marks.hatch, p = player.pos;
   const onDeck = p.y > h.y - .5 && Math.hypot(p.x - h.x, p.z - h.z) < 12;
-  G.objText = onDeck ? '沿胸前平台，進入蒼焰' : '爬上維修架，進入駕駛艙';
-  hud.obj = routeObj(onDeck ? [[h.x, h.z, h.y]] : S.HATCH_ROUTE);
+  G.objText = onDeck ? '沿胸前平台，進入蒼焰' : ride?.hatch ? '爬進蒼焰' : '爬上維修架，進入駕駛艙';
+  hud.obj = routeObj(onDeck ? [[h.x, h.z, h.y]] : ride?.hatch ? ride.route() : S.HATCH_ROUTE);
   hud.obj.deck = onDeck;
 }
 
@@ -1119,10 +1120,10 @@ function hatchWorld() {
 function updateHatch(dt) {
   if (G.scout.active) { hud.prompt = null; return; }
   if (!done.has('G2')) { hud.prompt = null; return; }
-  const hp = hatchWorld();
-  const onDeck = player.pos.y > map.marks.hatch.y - 0.5;
+  const ride = journey?.hauler?.hatch, deck = ride || map.marks.hatch, hp = ride || hatchWorld();
+  const onDeck = player.pos.y > deck.y - 0.5;
   if (!onDeck && hud.obj?.deck) toCockpit();
-  const near = onDeck && Math.hypot(player.pos.x - hp.x, player.pos.z - map.marks.hatch.z) < 3.5;
+  const near = onDeck && Math.hypot(player.pos.x - hp.x, player.pos.z - deck.z) < (ride ? 2.2 : 3.5);
   // 走上胸前平台時艙門打開
   const want = onDeck ? 1 : 0;
   if (want && hatchOpen === 0) { audio.door(hp); for (const [w, t] of S.LINES.hatch) hud.say(w, t, 3); }
@@ -1160,7 +1161,7 @@ function updateFinale(dt,controls) {
     if(step==='power')audio.mechBoot(F.to);
     vm.holder.visible=vm.arms.root.visible=false;
     hero.root.visible=s.seat<1;
-    bootPanel.ignitionView(s,F,camera,controls);
+    journey.hauler.view(s,F,camera,controls,dt);
     if(step==='launch'&&!F.go) {
       F.go=true;
       store.set('ch',S.CHAPTERS.length);
@@ -1492,7 +1493,7 @@ function frame(now = performance.now()) {
   speed.frame(now, renderer.info);
   spare.tick(now);
   grounded.tick(.016, camera.position);
-  const rdt = Math.min(0.05, clock.getDelta()), dt = rdt * (stage === 'mech' ? 1 : brawl.scale(rdt) * (!campaign && journey?.road?.timeScale || 1));   // 擊倒的停頓、最後一人的慢動作
+  const rdt = Math.min(0.05, clock.getDelta()), dt = rdt * (stage === 'mech' ? 1 : brawl.scale(rdt) * (!campaign && journey?.road?.timeScale || 1) * (journey?.hauler?.timeScale ?? 1));   // 擊倒的停頓、最後一人的慢動作
   if (state === 'paused') { input.endFrame(); return; }
   if(watch&&state==='play'){
     const combat=stage==='mech'?M6?.combat?.phase==='fight':hud.inCombat;
@@ -1528,13 +1529,14 @@ function frame(now = performance.now()) {
   if (stage === 'mech') { lightest.update(camera.position); if (M6) M6.tick(dt); input.endFrame(); return; }   // 第 6 章（載入中先停在黑畫面）
   const c = input.state(dt), K = input.keys;
   const road=!campaign&&journey?.road,onRoad=!!(road&&(road.active||road.booting)&&stage!=='mech'),inCab=onRoad||!!(!campaign&&chapter===1&&stage==='play'&&G.journeyState.train&&!G.journeyState.train.docked);
+  const onTruck=!!journey?.hauler?.active;   // 拖車上：地圖、叫車、日誌都用不到
   if(input.touch.on&&touchUI.classList.contains('rail')!==inCab){
     touchUI.classList.toggle('rail',inCab);
   }
   touchUI.classList.toggle('escape',onRoad);
-  if(!inCab&&!demo&&stage==='play'&&!finale&&!player.dead&&input.pressed('KeyK')){G.ground.openMenu();input.endFrame();return;}
-  if(!inCab&&!demo&&stage==='play'&&!finale&&!player.dead&&input.pressed('KeyJ')){G.ground.reader.open(G.ground.historyId());input.endFrame();return;}
-  if (stage === 'play' && !finale && !onRoad && input.pressed('KeyM')) { showFieldMap(); input.endFrame(); return; }
+  if(!inCab&&!onTruck&&!demo&&stage==='play'&&!finale&&!player.dead&&input.pressed('KeyK')){G.ground.openMenu();input.endFrame();return;}
+  if(!inCab&&!onTruck&&!demo&&stage==='play'&&!finale&&!player.dead&&input.pressed('KeyJ')){G.ground.reader.open(G.ground.historyId());input.endFrame();return;}
+  if (stage === 'play' && !finale && !onRoad && !onTruck && input.pressed('KeyM')) { showFieldMap(); input.endFrame(); return; }
   if (c.pause && (!finale||finale.pilot)) { pause(); input.endFrame(); return; }
   if (!inCab && !G.scout.active && (input.pressed('KeyC') || input.pressed('Tod'))) crouchToggle = !crouchToggle;
   G.scout.locked = droneLocked(campaign, chapter, G.journeyState, done); { const spare = !campaign && chapter === 2; G.scout.repair = spare ? 5 : 0; G.scout.tough = spare ? .55 : 1; }   // 第二章整條街都在打它：耐打一點，車上有備品修得快
@@ -1584,7 +1586,7 @@ function frame(now = performance.now()) {
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
   // 武器
-  if (stage === 'play' && !finale && !player.dead && !G.scout.active && !G.ground.occupied && !inCab) {
+  if (stage === 'play' && !finale && !player.dead && !G.scout.active && !G.ground.occupied && !inCab && !journey?.hauler?.filming) {
     if (!player.vault && (input.pressed('KeyG') || input.pressed('Tnade'))) { if (G.nadeN <= 0) hud.note('沒有手榴彈了', '#8aa3ab'); else if (vm.throwNade()) audio.throw(); }
     if (input.pressed('Digit4') || input.pressed('Tguard')) { if (guard.shield) guard.toggle(); else hud.note('還沒有防彈盾　打倒拿盾的敵人就能撿', '#8aa3ab'); }
     guard.update(dt);
@@ -1608,7 +1610,8 @@ function frame(now = performance.now()) {
     if (K.has('M0') || K.has('Tfire')) { const shot = G.scout.fire(camera); if (shot) scoutShoot(shot); }
     G.scout.aim(dt, camera, ctl.ads);
   }
-  G.scout.guns?.update(dt, G.scout); post.u.sensor.value = G.scout.active ? 1 : 0;
+  const film = !finale && !!journey?.hauler?.film(camera, dt); if (film) { vm.holder.visible = vm.arms.root.visible = vm.scoped = false; vm.ads = 0; }   // 拖車上的短鏡頭
+  G.scout.guns?.update(dt, G.scout); post.u.sensor.value = G.scout.active && !film ? 1 : 0;
   if (vm.scoped) { const d = camera.getWorldDirection(new THREE.Vector3()); const h = shotRay(G.playerEye, d, 400); G.scopeRange = h ? h.t : 0; }   // 測距跟子彈用同一條射線
   // 敵人、光彈、手榴彈、遭遇戰（敵人會讀玩家準心方向、是不是正在用瞄準鏡）
   camera.getWorldDirection(G.aimDir); G.ads = vm.ads;
@@ -1621,7 +1624,7 @@ function frame(now = performance.now()) {
     if(!G.ground.occupied){updateEncounters();updateHatch(dt);updateMissions(dt);updatePickup();updateLoot();G.field.update(input);updateShields();journey?.assist?.(dt,G,input,done);}
     else hud.prompt=null;
     if (!demo&&!finale) G.ground.update(dt,chapter,done);
-    if(inCab)G.ground.shortcuts.hidden=true;
+    if(inCab||onTruck)G.ground.shortcuts.hidden=true;
     if (input.touch.on && hud.prompt) hud.prompt = hud.prompt.replace('按住 E','按住互動').replace('按 E','點互動');
   }   // updateHatch 每幀先清提示，任務的「按 E」要排在它後面
   updateFoes();
@@ -1643,6 +1646,7 @@ function frame(now = performance.now()) {
   audio.setIntensity(scenic ? .22 : (threat || active.some(a => a.E.fight)) ? 1 : 0.3);
   if (stage !== 'mech') {
     weather?.tick(dt,chapter,camera.position,quality);
+    journey?.hauler?.light(scene,world);
     if (storeInterior) storeInterior.visible = Math.abs(camera.position.x+46)<32 && Math.abs(camera.position.z+42)<24;
   }
   world.followShadow(camera.position);
@@ -1650,12 +1654,14 @@ function frame(now = performance.now()) {
   fx.update(dt, true);
   vm.light(camera, world.lightDir, null, inShade, dt);
   if (lightVolume) handLight();
+  if (journey?.hauler?.shade) { const k = journey.hauler.shade; vScene.environmentIntensity *= 1 - .72 * k; vm.hemi.intensity *= 1 - .6 * k; }
   lightest.update(camera.position);
   post.u.speed.value = onRoad ? road.blur() : 0;
   if (onRoad) road.mirror(renderer, scene);
   post.render(clock.elapsedTime);
   G.contacts.update(dt, G, camera);
   if(finale?.pilot)bootPanel.drawIgnition(hud,finale.pilot,input.touch.on);
+  else if(film)hud.blank();
   else hud.draw(dt, G);
   input.endFrame();
 }
@@ -1663,7 +1669,7 @@ if (lowGPU) shrinkScene(512, scene, vScene);
 // 著色器先在讀取畫面背景編好。燈的數量要跟實際遊玩一樣（標題的兩盞聚光燈關掉），不然進關卡又要整批重編，畫面會頓一兩秒
 const warmCast = [];
 async function warmShaders() {
-  titleLighting.set(false); journey?.train?.prepare(G, true); journey?.blockade?.prepare(G); journey?.ward?.prepare(G); G.vScene = vScene; journey?.road?.prepare(G); if (journey?.road?.set) journey.road.set.root.visible = true;
+  titleLighting.set(false); journey?.train?.prepare(G, true); journey?.blockade?.prepare(G); journey?.ward?.prepare(G); G.vScene = vScene; journey?.road?.prepare(G); if (journey?.road?.set) journey.road.set.root.visible = true; journey?.hauler?.warm(G, true);
   // 每種敵人各擺一個進場景一起編，編完收起來（留著參照，著色器才不會被回收）
   const before = new Set(scene.children);
   warmCast.push(...['trooper', 'officer', 'heavy', 'sniper', 'shield'].map((type) => new Trooper(G, { type, x: 0, z: 0 })), new Drone(G, { x: 0, z: 0 }));
@@ -1671,7 +1677,7 @@ async function warmShaders() {
   const riot = new Shield(1); riot.glass.material = guard.clearM; vScene.add(riot.root); warmCast.push(riot);
   const back = renderer.getRenderTarget(); renderer.setRenderTarget(post.composer.renderTarget1);
   const jobs = [renderer.compileAsync(scene, camera), renderer.compileAsync(vScene, vCam)];
-  if (journey?.road?.set) journey.road.set.root.visible = false;
+  if (journey?.road?.set) journey.road.set.root.visible = false; journey?.hauler?.warm(G, false);
   renderer.setRenderTarget(back); scene.remove(...cast); vScene.remove(riot.root);
   await Promise.race([Promise.all(jobs), new Promise((r) => setTimeout(r, 15000))]);
 }

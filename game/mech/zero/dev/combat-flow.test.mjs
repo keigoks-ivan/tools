@@ -13,7 +13,7 @@ function setup(id,story={}){
 }
 
 test('legacy work and result checkpoints resume the original event once and preserve the selected route',()=>{
-  for(const [id,event] of [['C3','railSupply'],['G3','east'],['G4','lift']]){
+  for(const [id,event] of [['C3','railSupply'],['G3','unhook'],['G4','claw3']]){
     const {e,G,input,events}=setup(id),steps=e.operation.steps(G);
     const i=steps.findIndex(step=>step.event===event);
     assert(i>=0);

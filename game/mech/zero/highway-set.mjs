@@ -13,7 +13,7 @@ const _o = {}, _e = new THREE.Euler(0, 0, 0, 'YXZ'), _q = new THREE.Quaternion()
 const none = new THREE.Matrix4().makeScale(0, 0, 0);
 
 // 沿著彎道把直的橋面掰彎：每段帶一個曲率
-function curved(src, key, extra) {
+export function curved(src, key, extra) {
   const m = src.clone(), old = src.onBeforeCompile, k0 = src.customProgramCacheKey?.call(src) || '';
   m.userData = { ...src.userData }; m.side = src.side;
   m.onBeforeCompile = (sh, r) => {
@@ -25,10 +25,11 @@ function curved(src, key, extra) {
   m.customProgramCacheKey = () => 'highway-' + key + k0; return m;
 }
 // 瀝青路面：車道線、輪胎壓出來的亮帶、補丁、裂縫、伸縮縫，都用沿路公尺數算，不會重複
-function asphalt() {
+// edge：兩側白實線離中線多遠（四線 6.95、六線 10.425）
+export function asphalt(edge = 6.95) {
   const tl = new THREE.TextureLoader(), T = (n, srgb) => { const t = tl.load(new URL('../assets/' + n, import.meta.url).href); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
   const src = new THREE.MeshStandardMaterial({ map: T('asphalt_diff.jpg', true), normalMap: T('asphalt_nor.jpg'), roughnessMap: T('asphalt_arm.jpg'), roughness: 1, color: 0x8d9296 });
-  return curved(src, 'asphalt-v1', (sh) => {
+  return curved(src, 'asphalt-v2-' + edge, (sh) => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vRoad;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoad = vec2(-position.x, position.z + spanBend.y);');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       varying vec2 vRoad; float roadLine;
@@ -44,12 +45,12 @@ function asphalt() {
         vec2 cell = floor(vec2((p.x + 6.95) / 3.475, p.y / 11.)); float patchy = step(.86, rH(cell + 5.));   // 補過的一塊
         diffuseColor.rgb *= 1. - .3 * patchy;
         float crack = smoothstep(.035, .0, abs(rN(p * vec2(.8, .55)) - .5)) * step(.52, rN(p * .13 + 11.)); diffuseColor.rgb *= 1. - .55 * crack;
-        float dash = step(fract(p.y / 20.), .4), l = max(band(abs(p.x), 3.475, .075), band(p.x, 0., .075)) * dash;
-        l = max(l, band(abs(p.x), 6.95, .1)); roadLine = l * smoothstep(.16, .42, wear + .12);
+        float dash = step(fract(p.y / 20.), .4), l = max(band(abs(p.x), 3.475, .075), ${edge > 7 ? 'max(band(abs(p.x), 6.95, .075), band(p.x, 0., .075))' : 'band(p.x, 0., .075)'}) * dash;
+        l = max(l, band(abs(p.x), ${edge.toFixed(3)}, .1)); roadLine = l * smoothstep(.16, .42, wear + .12);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.70, .70, .66) * (.8 + .3 * wear), roadLine * .9);
         float joint = abs(fract(p.y / 24. + .5) - .5) * 24., teeth = step(.5, fract(p.x * 5.));
         float jm = smoothstep(.2, .16, joint); diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.025), vec3(.2, .2, .2), teeth), jm);
-        float grit = smoothstep(6.6, 7.7, abs(p.x)) * (.5 + .5 * rN(p * vec2(3., .7))); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.17, .15, .125), grit * .6); }`)
+        float grit = smoothstep(${(edge - .35).toFixed(2)}, ${(edge + .75).toFixed(2)}, abs(p.x)) * (.5 + .5 * rN(p * vec2(3., .7))); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.17, .15, .125), grit * .6); }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(clamp(roughnessFactor * .92, .5, 1.), .55, roadLine);');
   });
 }

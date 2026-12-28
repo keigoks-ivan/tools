@@ -20,7 +20,7 @@ test('多出來的駐軍都離該章起點夠遠，彼此不重疊，兩條續�
         assert.equal(E.enemies.filter(d => Math.hypot(d.x - x, d.z - z) < 1.5 && Math.abs((d.y || 0) - (E.enemies.find(q => q.x === x && q.z === z).y || 0)) < 2).length, 1, id);
       }
     }
-    assert(n >= 45, k);
+    assert(n >= (k === 'zero' ? 30 : 45), k);   // 前傳第五章的敵人都在拖車上，由 hauler-plan 擺
   }
   for (const relay of ['intact', 'damaged']) assert.equal(lastLineEncounters(relay).find(e => e.id === 'D').enemies.length, LAST.find(e => e.id === 'D').enemies.length);
 });

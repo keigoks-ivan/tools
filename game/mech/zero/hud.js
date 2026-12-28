@@ -24,6 +24,7 @@ export class HUD {
   resize() { const d = Math.min(devicePixelRatio, 2); this.c.width = innerWidth * d; this.c.height = innerHeight * d; this.d = d; this.touchLayout = globalThis.matchMedia?.('(pointer: coarse)').matches && innerWidth >= 650 && innerWidth > innerHeight; }
   // now＝戰鬥喊話（發現敵人、狙擊手、重裝兵）：插隊馬上播，不排在一長串劇情對白後面；
   //   被打斷的劇情句還沒看完七成就放回隊伍最前面，喊話播完從頭再播一次
+  blank() { const x = this.x; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, this.c.width, this.c.height); }
   hush() { this.sub = null; this.subQ.length = 0; }
   say(who, text, t = 3.5, now = false) {
     const it = { who, text, t, T: t, now };
@@ -199,7 +200,7 @@ export class HUD {
       y-=3;x.font=detailFont;x.fillStyle='#afe9ed';
       for(const t of sub.lines){x.fillText(t,left,y);y+=line-3;}
     }
-    if(G.field&&!this.inCombat&&!G.ground?.occupied&&!G.ground?.story?.current&&!small){
+    if(G.field&&!G.haul?.active&&!this.inCombat&&!G.ground?.occupied&&!G.ground?.story?.current&&!small){
       x.shadowColor='black';x.shadowBlur=4;x.font=`500 15px ${BODY}`;x.fillStyle='#d9d8f9';
       x.fillText(G.touch?.on?'戰術地圖 · 自由攻略哨站':'[M] 戰術地圖 · 自由攻略哨站',inset,y0+h+19);
     }

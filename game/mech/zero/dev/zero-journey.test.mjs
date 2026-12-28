@@ -124,13 +124,32 @@ test('上橋搶車、開到貨場，走到第七機庫',()=>{
   walk([[28,23]],'gate');
   assert(CHAPTERS[3].end.at(player.pos));
 });
-test('lift carries the pilot and remains docked on reload',()=>{
-  const done=play(['F','F2','G1','G3','G4','G2'],5,[28,14]);
-  assert(map.journey.docked&&!player.frozen);
-  map.journey.reset(5,done,G);
-  assert.equal(solid.floorAt(16.5,85,13),12.4);
-  walk([[40,98.3,12.4]],'hatch');
-  assert(player.pos.distanceTo(map.marks.hatch)<3);
+test('第七機庫：追上拖車、脫鉤、解三道鎖、爬上駕駛艙，每一段都走得到、死了也接得回來',()=>{
+  globalThis.document={...paper,createElementNS:()=>({addEventListener:noop,removeEventListener:noop,style:{}})};
+  try {
+    const bone=()=>new THREE.Group(),bones=Object.fromEntries(['torso','head','shoulderL','elbowL','handL','shoulderR','elbowR','handR'].map(k=>[k,bone()]));
+    const heroRoot=new THREE.Group();heroRoot.add(bones.torso);bones.torso.add(bones.head);for(const k of 'LR'){const sh=bones['shoulder'+k],el=bones['elbow'+k],ha=bones['hand'+k];sh.position.set(k==='L'?3:-3,12,0);el.position.y=ha.position.y=-3;bones.torso.add(sh);sh.add(el);el.add(ha);}
+    Object.assign(G,{hero:{root:heroRoot,bones,hatchOpen:noop},hound:{root:new THREE.Group(),animate:noop},world:{height:()=>0},diff:{dmg:1},stats:{kills:0},t:10,hurtPlayer:noop,
+      fx:new Proxy({smoke:{list:[],add:noop},glow:{list:[]}},{get:(o,k)=>o[k]||noop}),audio:new Proxy({},{get:()=>noop}),hud:{...G.hud,hush:noop,marker:noop,obj:null}});
+    G.spawnFoe=o=>{const e={...o,pos:new THREE.Vector3(o.x,o.y,o.z),dead:false,damage(){this.dead=true;},dispose:noop,s:{vel:new THREE.Vector3(),clampLength:noop,update:noop}};G.enemies.push(e);return e;};
+    const done=new Set(ENCOUNTERS.filter(e=>e.ch<5).map(e=>e.id).concat('F')),H=map.journey.hauler;
+    G.journeyState={};G.enemies=[];map.journey.reset(5,done,G);player.reset(at([33,60]),0);
+    const step=()=>{G.t+=dt;map.journey.update(dt,G,5,done);player.update(dt,{mx:0,my:0,lookX:0,lookY:0});},wait=(f,s,why)=>{for(let i=0;i<s*60;i++){if(f())return;step();}assert(f(),why);};
+    const foes=()=>{for(const e of G.enemies)if(e.aboard||e.type==='jeep')e.dead=true;H.queue.length=0;};
+    assert.equal(H.mode,'hangar');wait(()=>H.rolling,90,'拖車沒開');
+    tick=()=>{};for(let i=0;i<60*20&&H.mode==='hangar';i++){G.t+=dt;map.journey.update(dt,G,5,done);player.yaw=Math.atan2(H.tail+3-player.pos.x,68-player.pos.z);if(!player.frozen)player.update(dt,{mx:0,my:1,lookX:0,lookY:0,sprint:true});}
+    assert.equal(H.mode,'ride','跑得比拖車快，跳得上去');done.add('F2');wait(()=>!player.frozen,3);
+    const run=id=>{const e=E(id),op=createFootOperation(e,G,input);for(const [i,st] of e.operation.steps(G).entries()){
+      if(st.auto){wait(()=>{foes();step();op.update(dt);return op.task.index>i||op.done;},40,id+st.label);continue;}
+      tick=()=>{foes();map.journey.update(dt,G,5,done);};walk([...(st.via||[]),st.at],id+' '+st.label);wait(()=>{step();op.update(dt);return op.task.index>i||op.done;},4,id+st.label);
+    }done.add(id);};
+    run('G1');const e=E('G3'),op=createFootOperation(e,G,input),lever=e.operation.steps(G)[0];tick=()=>{foes();map.journey.update(dt,G,5,done);};walk([...[[1.95,-27.6],[1.95,-25],[-2.3,-23.4]].map(([x,z])=>[620+z,1520-x,26.75]),...lever.via,lever.at],'拉桿');wait(()=>{op.update(dt);return op.task.index===1;},4,'脫鉤');
+    assert(G.journeyState.cut);wait(()=>H.heli,30,'直升機沒來');H.heli.dead=true;wait(()=>G.journeyState.shot&&!H.swat,12,'直升機沒打下來');done.add('G3');step();assert.equal(H.stage,2);
+    run('G4');assert.equal(G.journeyState.claws,3);run('G2');
+    assert(player.pos.distanceTo(H.hatch)<6&&Math.abs(player.pos.y-H.hatch.y)<.2);
+    for(const [ids,stage] of [[['F2'],0],[['F2','G1'],1],[['F2','G1','G3'],2],[['F2','G1','G3','G4'],3]]){const d=new Set([...done].filter(k=>!['F2','G1','G3','G4','G2'].includes(k)).concat(ids));G.enemies=[];G.journeyState={};map.journey.reset(5,d,G);assert.equal(H.stage,stage);assert(!player.frozen||stage>=0);}
+    map.journey.reset(1,new Set(),G);assert.equal(H.mode,'off');assert(!H.set.root.visible);assert.equal(G.haul,null);
+  } finally {delete globalThis.document;map.journey.hauler.hide(G);G.hound=G.hero=undefined;G.enemies=[];}
 });
 
 test('the garage shutter moves with its collider and closes on checkpoint reset',()=>{
@@ -149,18 +168,6 @@ test('the garage shutter moves with its collider and closes on checkpoint reset'
   map.journey.reset(1,new Set(['B','B2']),G);
   assert(!panel.visible&&!blocks());
 });
-test('if the pilot falls after the lift, the old stairs still reach the hatch',()=>{
-  const done=new Set(ENCOUNTERS.filter(e=>e.id!=='G2').map(e=>e.id));
-  G.journeyState={};
-  map.journey.reset(5,done,G);
-  player.reset(at([15,81]),0);
-  const op=createFootOperation(E('G2'),G,input);
-  op.update(dt);
-  assert(G.hud.obj.recovery);
-  tick=()=>map.journey.update(dt,G,5,done);
-  walk(G.hud.obj.route,'recovery');
-  op.update(dt);assert(op.done);
-});
 
 test('蒼焰折返市場和封鎖線時，重試落點在目標區內，周圍留出機甲空間',()=>{
   const buildings=solid.list.filter(b=>!b.dead&&!b.noRay&&b.y0<1.5&&b.y1>=3.35);
@@ -174,24 +181,6 @@ test('蒼焰折返市場和封鎖線時，重試落點在目標區內，周圍�
   }
 });
 
-test('the east winch checkpoint resumes underground and leads through the opened door',()=>{
-  const done=new Set(ENCOUNTERS.filter(e=>e.ch<5).map(e=>e.id).concat(['F','F2','G1']));
-  G.journeyState={east:true,trail:{id:'G3',next:2}};
-  map.journey.reset(5,done,G);
-  player.reset(at([50,95.4,-6]),0);
-  const op=createFootOperation(E('G3'),G,input);
-  assert.equal(op.task.index,2);
-  tick=()=>map.journey.update(dt,G,5,done);
-  for (const step of E('G3').operation.steps(G).slice(2)) {
-    walk([...(step.via||[]),step.at],step.label);
-    const i=op.task.index;
-    for(let t=0;t<120&&i===op.task.index;t++){tick();op.update(dt);}
-    assert.equal(op.task.index,i+1);
-  }
-  assert(G.journeyState.west&&op.done);
-  op.complete();
-  assert(!G.journeyState.trail);
-});
 
 test('breaking an illuminated shop sign removes just its own two triangles',()=>{
   const board=scene.getObjectByName('zero-wayfinding');

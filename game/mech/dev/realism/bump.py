@@ -22,6 +22,8 @@ for f in files:
         count += 1; return f'{m[1]}{m[2]}?v={top.get(t, 0) + 1}'
     text[f] = REF.sub(sub, text[f])
 IMP = re.compile(r'(?:from\s*|import\s*\(?\s*)["\']((?:\.{1,2}/)[^"\'?]+\.m?js)(\?v=\d+)?["\']')
+PICK = re.compile(r'import\(([^()]*\?[^()]*)\)'); SPEC = re.compile(r'["\']((?:\.{1,2}/)[^"\'?]+\.m?js)(\?v=\d+)?["\']')   # import(條件 ? 'a.js' : 'b.js')
+specs = lambda s: IMP.findall(s) + [x for m in PICK.findall(s) for x in SPEC.findall(m)]
 for page in [f for f in files if f.endswith('.html') and 'importmap' in text[f]]:
     seen, todo, bare = set(), [], set()
     todo = [target(page, p) for p in re.findall(r'<script type="module" src="([^"?]+)', text[page])]
@@ -30,7 +32,7 @@ for page in [f for f in files if f.endswith('.html') and 'importmap' in text[f]]
         f = todo.pop()
         if f in seen or f not in text: continue
         seen.add(f)
-        for p, v in IMP.findall(text[f]):
+        for p, v in specs(text[f]):
             t = target(f, p); todo.append(t)
             if not v and t in changed and t not in keys: bare.add(t)
     if bare:
