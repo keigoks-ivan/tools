@@ -199,7 +199,7 @@ export class Trooper {
       // 換班交談與歇腳時注意力收窄。一旦看見動靜，日常行為中止並恢復平常視野。
       const cone = this.state === 'combat' ? -1 : this.duty?.kind==='talk' ? .55 :
         this.duty?.kind==='rest'||this.duty?.kind==='listen' ? .34 : .05;
-      const range = this.state === 'combat' ? 110 : 60;
+      const range = G.dark ? G.dark.sight(this, to.dot(fwd), this.state === 'combat' ? 110 : 60) : this.state === 'combat' ? 110 : 60;
       this.sees = L < range && to.dot(fwd) > cone && G.solid.sees(head, eye) && (G.ground?.occupied || G.ground?.hitTest?.(head, to, L) == null) && !P.dead;
       if (this.sees) { this.lastSeen.copy(P.pos); this.contactAt = G.t; this.seeT += 0.2; } else this.seeT = 0;
     }
@@ -527,6 +527,7 @@ export class Trooper {
     const P = target;
     let spread = T.acc * (1 + (P.moveK ?? Math.min(1, P.vel.length() / 7)) * 0.6) * (P.crouchK > 0.5 ? 0.85 : 1) * G.diff.acc;
     if (this.type !== 'sniper') spread *= clamp(dist / 12, 0.6, 1.6);
+    if (G.dark && target === G.player) spread *= G.dark.dazzle(this);
     // 預判：稍微領先玩家移動
     const lead = dist / T.speed * 0.85;
     const t = tgt.clone().addScaledVector(P.vel, lead);

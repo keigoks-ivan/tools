@@ -136,14 +136,14 @@ export class Destruct {
         put(a, z, q.y0, y0); put(a, z, y1, q.y1);
         n0 = Math.min(n0, q[normal + '0']); n1 = Math.max(n1, q[normal + '1']); y8 = Math.min(y8, y0); y9 = Math.max(y9, y1); a8 = Math.min(a8, a); a9 = Math.max(a9, z);
         // 大洞有鋼筋：看得穿、打得穿，人過不去
-        if (big && s.box) this.G.solid.add({ [axis + '0']: a, [axis + '1']: z, [normal + '0']: q[normal + '0'], [normal + '1']: q[normal + '1'], y0, y1, noRay: true, noFloor: true, mat: 'metal' });
+        if (big && !big.clear && s.box) this.G.solid.add({ [axis + '0']: a, [axis + '1']: z, [normal + '0']: q[normal + '0'], [normal + '1']: q[normal + '1'], y0, y1, noRay: true, noFloor: true, mat: 'metal' });
       }
       s.surface.hide(); s.changed = true; s.parts = pieces;
       for (const box of s.boxes) box.dead = true;
       s.boxes = s.box ? pieces.map((q) => this.G.solid.add({ ...q, obj: s })) : [];
       materials.add(s.surface.mat);
     }
-    if (a9 > a8) this.collapse?.edge({ axis, lo: a8, hi: a9, bottom: y8, top: y9, mid: (n0 + n1) / 2, thick: n1 - n0 - .01, mat: o.surface.mat });
+    if (a9 > a8) this.collapse?.edge({ clear: big?.clear, axis, lo: a8, hi: a9, bottom: y8, top: y9, mid: (n0 + n1) / 2, thick: n1 - n0 - .01, mat: o.surface.mat });
     for (const mat of materials) {
       const list = this.surfaces.filter((s) => s.changed && s.surface.mat === mat);
       const g = surfaceGeometry(list.flatMap((s) => s.parts), list[0].surface.tile);
@@ -264,10 +264,10 @@ export class Destruct {
   }
 
   // 巨大的拳頭：照指定大小拆掉一整片牆。at 在牆面上、dir＝打進去的方向
-  smash(at, dir, half, tall, base) {
+  smash(at, dir, half, tall, base, clear = false) {   // clear＝整片打通，人走得過去
     const o = this.surfaces.filter((s) => s.surface.kind === 'wall').find((s) => s.parts.some((q) => at.x > q.x0 - .4 && at.x < q.x1 + .4 && at.z > q.z0 - half && at.z < q.z1 + half && q.y1 > base && q.y0 < base + tall));
     if (!o) return false;
-    const n = this.breaches; this.breaches = 0; this.big = { half, base, tall };
+    const n = this.breaches; this.breaches = 0; this.big = { half, base, tall, clear };
     this._surfaceHit(o, 400, at, dir); this.big = null; this.breaches = n; return true;
   }
 

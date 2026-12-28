@@ -12,11 +12,13 @@ import { createFootOperation } from '../zero-ops.mjs';
 import { sweepVehiclePose } from '../ground-vehicle.mjs';
 
 // Read the shipped geometry without a WebGL renderer or the GLB texture payloads.
+let paper;
 async function fixture() {
   const previous=globalThis.document,gradient={addColorStop(){}};
-  const ctx=new Proxy({measureText:s=>({width:String(s).length*12}),createLinearGradient:()=>gradient,createRadialGradient:()=>gradient},
+  const ctx=new Proxy({createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),getImageData:(x,y,w,h)=>({data:new Uint8ClampedArray(w*h*4)}),measureText:s=>({width:String(s).length*12}),createLinearGradient:()=>gradient,createRadialGradient:()=>gradient},
     {get:(o,k)=>k in o?o[k]:()=>{},set:(o,k,v)=>(o[k]=v,true)});
   globalThis.document={createElement:()=>({width:512,height:512,getContext:()=>ctx}),fonts:{load:()=>Promise.resolve()}};
+  paper=globalThis.document;
   try {
     const scene=new THREE.Scene(),solid=new Solid(),mats=Object.fromEntries(SURFACES.map(k=>[k,new THREE.MeshStandardMaterial({vertexColors:true})]));
     const models=new Models(),loader=new GLTFLoader();
@@ -41,7 +43,7 @@ const player=new Pilot(solid),dt=1/60;
 const input={keys:new Set(['KeyE'])};
 const G={map,solid,scene,player,playerEye:new THREE.Vector3(),journeyState:{},contacts:{reset:noop},saveJourney:noop,
   nextId:1,patrols:{spawn:()=>{const e={pos:new THREE.Vector3(),lastSeen:new THREE.Vector3(),home:new THREE.Vector3(),dispose:noop,id:G.nextId++};G.enemies.push(e);return e;}},hud:{pins:[],title:noop,say:noop,note:noop},audio:{radio:noop,door:noop,explosion:noop,mechBoot:noop},
-  routeObj:route=>({route}),ground:{ensureTransport:noop},shake:noop,fx:{explode:noop}};
+  routeObj:route=>({route}),ground:{ensureTransport:noop},shake:noop,fx:{explode:noop,flash:noop,puff:noop,flare:noop,smoke:{add:noop},sparks:{add:noop},add:{add:noop}},destruct:{explode:noop,smash:(p,d,half)=>{for(const b of solid.list)if(b.x0<p.x+.3&&b.x1>p.x-.6&&b.x1-b.x0<1&&b.z0<p.z+half&&b.z1>p.z-half)b.dead=true;},surfaces:[],debris:{spawn:noop}},camera:new THREE.PerspectiveCamera(),shieldYard:{items:[]},guard:{carry(s){this.shield=s;this.up=true;}},scout:{}};
 const at=([x,z,y=0])=>new THREE.Vector3(x,y,z);
 const E=id=>ENCOUNTERS.find(e=>e.id===id);
 
@@ -72,7 +74,7 @@ function play(ids,chapter,start,opts={}) {
     const op=e.operation&&createFootOperation(e,G,input);
     for(const [index,step]of steps.entries()) {
       if(!step.auto)walk([...(step.via||[]),step.at],id);
-      const frames=id==='C3'&&step.auto?20/dt:260;
+      const frames=step.auto?{C3:20,I2:34}[id]/dt||260:260;
       for(let i=0;i<frames&&index===op.task.index;i++){
         map.journey.update(dt,G,chapter,done);
         op.update(dt);
@@ -110,9 +112,11 @@ test('搶到無人機後，沿街走到被撞開的北門再進商店街',()=>{
   walk([[-10,-27]],'mall');
   assert(CHAPTERS[1].end.at(player.pos));
 });
-test('transfer to Kitano, hospital upper ward and pursuit return to street level',()=>{
+test('停電醫院：拿盾牌、上二樓、穿過病房、拿鑰匙，等牆打穿再走出去',()=>{
+  globalThis.document=paper;
   play(['H1','H3','H2','I0','I1','KEY','I2'],3,[-10,-30]);
-  assert(G.journeyState.returned&&G.journeyState.clinic);
+  delete globalThis.document;
+  assert(G.journeyState.dark&&G.journeyState.wallOpen);
   assert(CHAPTERS[2].end.at(player.pos));
 });
 test('bridge, ramp and service yard lead to hangar gate',()=>{
@@ -144,24 +148,6 @@ test('the garage shutter moves with its collider and closes on checkpoint reset'
   assert(panel.visible&&blocks());
   map.journey.reset(1,new Set(['B','B2']),G);
   assert(!panel.visible&&!blocks());
-});
-test('reloading after verifying the Kitano ledger keeps the shuttle and does not repeat the visit',()=>{
-  const done=new Set(ENCOUNTERS.filter(e=>e.ch<3).map(e=>e.id));
-  G.journeyState={kitano:true,returned:false,clinic:true};
-  map.journey.reset(3,done,G);
-  const [x,y,z]=map.kitano.routes.kazamidori.at(-1);
-  player.reset(new THREE.Vector3(x,y,z),0);
-  const op=createFootOperation(E('H1'),G,input);
-  const van=scene.getObjectByName('zero-救護車');
-  const station=scene.getObjectByName('zero-北野接應站');
-  tick=()=>map.journey.update(dt,G,3,done);tick();
-  assert(van.visible&&station.visible&&station.position.distanceTo(player.pos)<2);
-  const steps=E('H1').operation.steps(G);
-  assert.equal(steps[0].event,'return');
-  walk([...steps[0].via,steps[0].at],'shuttle');
-  for(let i=0;i<50;i++)op.update(dt);
-  assert(G.journeyState.returned&&!station.visible);
-  assert.equal(E('H1').operation.steps(G).length,1);
 });
 test('a remote bridge release leaves the yard gate to be operated by hand',()=>{
   G.journeyState={};

@@ -1,9 +1,10 @@
 // 前五章沿用原檢查點識別碼。敵人獨立巡邏，任務由玩家行動推進。
 import * as THREE from 'three';
-import { garrison } from './muster.mjs?v=3';
+import { garrison } from './muster.mjs?v=4';
+import { RIOT, F2 } from './blackout.mjs';
 
 const V = (x, z, y = 0) => new THREE.Vector3(x, y, z);
-const OP = '白鷺（指揮所）', ME = '零號', EN = '獵犬軍團通訊', DOG = '黑犬（獵犬軍團）', HAYA = '隼（錄音）', NOISE = '通訊';
+const OP = '白鷺（指揮所）', ME = '零號', EN = '獵犬軍團通訊', DOG = '黑犬（獵犬軍團）', NOISE = '通訊';
 // 對白第三格寫 NOW＝戰鬥喊話：馬上插播，不排在前面的劇情對白後面（見 hud.say）
 const NOW = true;
 
@@ -19,7 +20,7 @@ export const INTRO = [
 export const CHAPTERS = [
   { n: 1, name: '陷落', en: 'FALLEN CITY', start: 'start', yaw: Math.PI / 2, music: 1, end: { after: 'C3', at: (p) => p.x > -58 && p.z > -48 && p.z < -36 } },
   { n: 2, name: '封鎖線', en: 'THE CHECKPOINT', start: 'ch2', yaw: Math.PI / 2 * -1 + Math.PI, music: 3, end: { after: 'D3', at: (p) => p.z > -30 && p.x > -14 && p.x < -6 } },
-  { n: 3, name: '北區', en: 'NORTH DISTRICT', start: 'ch3', yaw: 0, music: 2, end: { after: 'I2', at: (p) => p.x > -35.8 && p.z > 20 && p.z < 40 } },
+  { n: 3, name: '北區', en: 'NORTH DISTRICT', start: 'ch3', yaw: 0, music: 2, end: { after: 'I2', at: (p) => p.x > -33.2 && p.z > 20 && p.z < 40 } },
   { n: 4, name: '高架道路', en: 'THE OVERPASS', start: 'ch4', yaw: 0.4, music: 4, end: { after: 'E', at: (p) => p.z > 20.5 && p.x > 24 && p.x < 32 } },
   { n: 5, name: '第七機庫', en: 'HANGAR 7', start: 'ch5', yaw: 0, music: 5 },
   { n: 6, name: '蒼焰', en: 'IGNITION', mech: true },   // 開蒼焰（見 MECH6、mech6.js）
@@ -32,10 +33,8 @@ const use = (label, at, event, via = [], extra) => go(label, at, via, { use: .6,
 const op = (success, steps, choice) => ({ bypass: true, success, choice, steps: typeof steps === 'function' ? steps : () => steps });
 const phase = (id, ch, obj, guide, enemies, operation, extra) =>
   ({ id, ch, obj, guide, enemies, operation, trigger: () => true, lines: [], done: [], ...extra });
-const toGuide = ([x,y,z]) => [x,z,y];
 const viaWest = [[14,68],[14.1,54.28,7],[11.3,54.6,7],[11.4,70,7]];
 const rampExit = [[-4.4,41.3,6],[-2.9,42.7,6],[-1.95,41.2,6],[1,38.6,5.4]];
-const uphill = map => map.kitano.routes.walk.map(toGuide);
 
 // 從車尾的鋼箱裡繞出來，沿街走到北門
 const fromVan = [[-43,-38.4],[-43,-42],[-24,-41.4],[-20.4,-43.9],[-12,-43.9],[-10,-42.4],[-10,-38]];
@@ -155,8 +154,8 @@ export const ENCOUNTERS = [
     op('突破封鎖線', [go('穿過商店街', [-10,-31.6], [[-10,-34]], {r:1.4})]),
     { after:'D2', noReserve:true, mark:V(-10,-27), next:'進入北區' }),
 
-  // 03  前往實際北野街區查訪接應站，醫院從挑高大廳沿西側樓梯上至二樓。
-  phase('H1', 3, '追查隼的轉院紀錄', [-10.8,-11], [
+  // 03  停電（blackout.mjs、window-watch.mjs）：打到急診門口 → 拿盾牌，整區停電 → 摸黑上二樓 → 躲獨眼的光 → 穿過病房拿鑰匙 → 守到獨眼打穿牆。
+  phase('H1', 3, '衝到醫院門口', [-41.2,-.5], [
       { type: 'trooper', x: -36, z: -6, yaw: Math.PI / 2 },
       { type: 'trooper', x: -23, z: 5.3, y: 3.6, yaw: Math.PI, post: true },
       { type: 'trooper', x: -31.9, z: 3, yaw: Math.PI / 2, patrol: [[-31.9, 3], [-26, -3], [-35, -2]] },
@@ -164,89 +163,60 @@ export const ENCOUNTERS = [
       { type: 'shield', x: -46, z: 3, yaw: Math.PI / 2 },
       { type: 'drone', x: -28, z: -2, y: 7 },
     ],
-    op('北野聯絡完成・趕往市立醫院', G=>{
-      const K=G.map.kitano,walk=uphill(G.map),route=K.routes.kazamidori.map(toGuide);
-      const s=G.journeyState;
-      const steps=[];
-      if(!s.kitano)steps.push(use('搭乘北野接駁車',[-11,-9.25],'depart',[[-11.3,-21],[-11.3,-16],[-12,-14],[-12,-10.7]]));
-      // 舊版已簽收的檢查點仍可直接搭車。新行程的每一段都以現場事件保存。
-      const legacy=s.clinic&&!s.mountainRun;
-      const moegi=K.routes.moegi.map(toGuide),lane=K.routes.villa_8.map(toGuide).slice(-3);
-      if(!s.returned&&!legacy&&!s.moegi)steps.push(
-        use('進入萌黃館前庭，讓停電的醫療聯絡站復電',moegi.at(-1),'moegi',moegi.slice(0,-1),{say:['救護員','這裡只收到擔架，沒見到隼。風見雞館前的交接桌上有簽收單。']}));
-      if(!s.clinic)steps.push(
-        use('到風見雞館前核對簽收單',route.at(-1),'clinic',[moegi[2],moegi[1],...route.slice(2,-1)],{r:1.85,say:[ME,'白鷺，簽收單是空的。車根本沒上山。']}));
-      if(!s.returned&&!legacy){
-        if(!s.hillPost)steps.push(go('穿過廣場，到山腰確認接應隊去向',walk[5],[route.at(-2),walk[2],...walk.slice(3,5)],{
-          event:'hillPost',say:['救護員',s.hillWarning?'收到你的預警，接應員都上車了。往山頂走，我們在路邊等你。':'山上的接應員還在洋館避難！順著路燈上山，找白色急救棚。']}));
-        if(!s.hillWarning&&!s.hillNurse)steps.push(use('進入坡頂洋館支巷，為接應員接通調度台',lane.at(-1),'hillNurse',[walk[6],...lane.slice(0,-1)],{say:['接應員','終於收到派車訊號了。我把隼的掛號號碼傳回醫院，接下來走主街！']}));
-        steps.push(use('上山搭車，或先到左側巷底傳回備份病歷',walk[8],'return',
-          [...(s.hillWarning?[walk[6]]:[lane[1],lane[0]]),walk[7]],{r:3,spur:{id:'archiveLine',label:'傳送備份病歷，從大廳直接上樓',after:'病歷已傳回醫院，搭車下山',at:K.routes.villa_9.map(toGuide).at(-1)}}));
-      }else if(!s.returned)steps.push(use('在山上臨時站搭車回急診街',walk[5],'return',[route.at(-2),walk[2],...walk.slice(3,5)],{r:3}));
-      steps.push(go('沿著騎樓前往醫院',[-29,-2],[[-15,-1],[-21,-1]]));
-      return steps;
-    })),
-  phase('H3', 3, '避開急診門口的油桶', [-52,3.6], [
+    op('到門口了', [go('衝到醫院門口', [-41.2,-.5], [[-11.3,-21],[-11.3,-16],[-11.6,-13],[-10,-10.6],[-10,-6.5],[-12.5,-1.6],[-21,-1],[-29,-2],[-34,-3.4],[-39.2,-3.45]], {r:2.4})])),
+  phase('H3', 3, '拿起盾牌', RIOT, [
       { type: 'trooper', x: -55.1, z: 4.9, yaw: Math.PI, post: true },
       { type: 'trooper', x: -50.3, z: 4.6, yaw: Math.PI, post: true },
-      { type: 'officer', x: -52, z: 5.2, y: 4.2, yaw: Math.PI, post: true },
       { type: 'drone', x: -47, z: 0, y: 7 },
     ],
-    op('找到急診入口',[go('從雨棚西邊穿過',[-52,4.3],[[-34,-3.4],[-39.2,-3.45],[-41,.36],[-46,.4],[-54.3,-.5],[-54.3,3.8]])])),
-  phase('H2', 3, '上二樓找轉院紀錄', [-55,16.8,4.3], [
-      { type: 'trooper', x: -50.5, z: 16.4, yaw: Math.PI, post: true },
-      { type: 'trooper', x: -56, z: 10, yaw: Math.PI },
-      { type: 'officer', x: -47.5, z: 13.4, yaw: Math.PI },
+    op('整棟停電了', [use('拿起盾牌', RIOT, 'riotShield', [[-43.4,-.4]], {r:1.9,say:[ME,'停電？正好。']})]), {noReserve:true}),
+  phase('H2', 3, '摸黑上二樓', [-58.3,16.4,F2], [
+      { type: 'trooper', x: -51.6, z: 12.4, yaw: Math.PI, patrol: [[-51.6,12.4],[-51.8,8]] },
+      { type: 'trooper', x: -47.4, z: 14.6, yaw: -Math.PI / 2, patrol: [[-47.4,14.6],[-52.4,14.4]] },
+      { type: 'shield', x: -56, z: 12.6, yaw: Math.PI / 2 },
+      { type: 'officer', x: -56.8, z: 7.4, yaw: Math.PI / 2 },
+      { type: 'trooper', x: -41, z: 12.2, yaw: -Math.PI / 2, patrol: [[-41,12.2],[-46.6,10.6]] },
     ],
-    op('抵達二樓病歷室',G=>[
-      ...(G.journeyState.archiveLine?[]:[
-        use('進入一樓東側病歷庫，接通床位終端',[-38.3,11.4],'wardLine',[[-52,8.5],[-52,10.7],[-47,10.7],[-44,10.7],[-40,11.3]],{checkpoint:true,say:[ME,'他們把隼的名字刪了。這個床號卻還在送藥。']}),
-      ]),
-      go(G.journeyState.archiveLine?'備份已送達，走西梯直上二樓':'穿過掛號櫃台，沿西梯上樓',[-55,16.8,4.3],
-        [...(G.journeyState.archiveLine?[[-52,8.5]]:[[-43,10.83],[-47.6,10.8],[-51,10.8]]),[-53,11.8],[-58.2,11.8],[-58.2,16.8,4.3]]),
-    ]),
-    {lines:[[OP,'轉送名單在急診樓上。你從西梯上去，能看到北棟。']]}),
-  phase('I0', 3, '找出沒有轉院的人', [-45.7,9.5,4.3], [
-      { type: 'trooper', x: -41, z: 12.8, yaw: 0 },
+    op('上來了', [go('摸黑上二樓', [-58.3,16.4,F2], [[-48.5,-.6],[-52,2.4],[-52,8.4],[-52.4,13.9],[-54.8,14],[-55.8,12.2],[-58.2,11.8],[-58.3,15.95,F2]], {r:1.3})]), {noReserve:true}),
+  phase('I0', 3, '躲開獨眼的光', [-45.2,16.7,F2], [
+      { type: 'trooper', x: -50.8, z: 11, y: F2, yaw: Math.PI, patrol: [[-50.8,11],[-50.8,14.6]] },
     ],
-    op('北棟・東側病床',[
-      use('重播交班紀錄',[-45.7,9.5,4.3],'record',[[-51,16.6,4.3],[-46.6,16.6,4.3]],{say:[ME,'病人穿著駕駛服。沒有簽收，床位也沒取消。']}),
-    ]), {done:[[OP,'隼一直在北棟。病房的緊急門開了，快下樓。']]}),
-  phase('I1', 3, '從二樓返回北棟病房', [-43,23.5], [
-      { type: 'trooper', x: -44, z: 27, yaw: Math.PI },
-      { type: 'shield', x: -52, z: 30, yaw: Math.PI },
-      { type: 'officer', x: -40, z: 24, yaw: Math.PI },
-      { type: 'trooper', x: -57.5, z: 24, yaw: Math.PI / 2 },
-      {perimeter:true,type:'trooper',x:-8,z:22,yaw:Math.PI},
-      {perimeter:true,type:'officer',x:-10,z:45,yaw:Math.PI},
-      {perimeter:true,type:'trooper',x:-27,z:47,yaw:Math.PI},
-      {perimeter:true,type:'drone',x:-18,z:43,y:12},
+    op('甩掉了', [go('躲開光，衝過窗邊', [-45.2,16.7,F2], [[-58.3,16.6,F2],[-56.6,16.7,F2],[-56.68,14.6,F2],[-56.68,7.3,F2],[-54.2,7.3,F2],[-54.2,14.8,F2],[-50.8,14.8,F2],[-50.8,7.3,F2],[-47.3,7.3,F2],[-45.6,14.6,F2]], {r:1.1})]),
+    {noReserve:true}),
+  phase('I1', 3, '穿過病房', [-43,24.4], [
+      { type: 'shield', x: -41, z: 19.7, y: F2, yaw: -Math.PI / 2 },
+      { type: 'trooper', x: -38.6, z: 23.6, y: F2, yaw: Math.PI, patrol: [[-38.6,23.6],[-39,28.6]] },
+      { type: 'trooper', x: -43.4, z: 29, y: F2, yaw: Math.PI / 2 },
+      { type: 'trooper', x: -51.4, z: 28.9, y: F2, yaw: Math.PI / 2, patrol: [[-51.4,28.9],[-56.8,28.6]] },
+      { type: 'shield', x: -57.3, z: 25.4, y: F2, yaw: 0 },
+      { type: 'officer', x: -53, z: 24.9, y: F2, yaw: 0 },
+      { type: 'trooper', x: -50.6, z: 27, yaw: 0, patrol: [[-50.6,27],[-53,28.8]] },
+      { type: 'officer', x: -55.4, z: 23.4, yaw: Math.PI / 2 },
+      { type: 'trooper', x: -44.2, z: 21.4, yaw: -Math.PI / 2, patrol: [[-44.2,21.4],[-51.6,19.7]] },
+      { type: 'heavy', x: -42, z: 27.4, yaw: Math.PI },
     ],
-    op('最後一張病床',[
-      go('下到北棟，找仍在閃爍的呼叫燈',[-49,28.2],[[-46,14.6,4.3],[-47,16.7,4.3],[-47,21.5,4.3],[-47,29.1]],{checkpoint:true}),
-      use('在護理站接聽病床呼叫',[-50,24],'nurseCall',[[-51.9,27.9],[-52.6,24]],{checkpoint:true,say:['隼（錄音）','別開大燈，窗外都是他們的人。沿著床頭燈，最後一床。']}),
-      go('沿床頭燈前進，或關閉後院警報',[-43,23.5],[[-52.6,24],[-52,28.93],[-42.3,29.1],[-42.3,25.6]],{spur:{id:'silentExit',label:'切斷後院警報，讓外圍部隊留在原地',after:'後院靜默，沿燈光前往最後一床',at:[-56,28.8]}}),
-    ])),
-  phase('KEY', 3, '拿起隼的啟動金鑰', [-38.5,31], [], null, {
-    route: [[-42,23.5],[-41.8,28.5]], pickup:{at:'key',text:'按 E　拿起啟動金鑰'},
-    lines:[[ME,'……人不在。床單還有溫度。']],
-    done:[[HAYA,'零號，上次試飛，只有你敢叫我停機。'],[HAYA,'蒼焰的啟動金鑰交給你。備援授權卡留在港務醫療站。'],[HAYA,'還有人走不了，就先把人送出去。至於我……別回頭。']],
+    op('找到病床了', [
+      go('穿過二樓病房', [-47,29.4], [[-44.9,17.4,F2],[-43.2,19.7,F2],[-38.7,19.7,F2],[-38.7,22,F2],[-39,28.6,F2],[-43.5,29.5,F2],[-47,30.2,F2],[-49.6,29.6,F2],[-56.8,28.6,F2],[-57.4,22.4,F2],[-57.4,20,F2],[-50,20.3,F2],[-47.1,20,F2],[-47,21.6,F2]], {checkpoint:true}),
+      go('穿過一樓病房', [-43,24.4], [[-49.4,29.2],[-52.9,27],[-52.7,24],[-52.4,20.1],[-46,19.8],[-43.2,20.6]]),
+    ]), {noReserve:true}),
+  phase('KEY', 3, '拿走蒼焰的鑰匙', [-38.5,31], [], null, {
+    route: [[-42.2,24.6],[-41.8,28.5]], pickup:{at:'key',text:'按 E　拿走鑰匙'},
+    done:[[ME,'拿到了。蒼焰，等我。']],
   }),
-  phase('I2', 3, '擺脫追兵，撤往醫院後院', [-33,28], [
-      { type: 'trooper', x: -48, z: 12, yaw: 0, alert: true },
-      { type: 'shield', x: -51, z: 9, yaw: 0, alert: true },
-      { type: 'heavy', x: -46, z: 15, yaw: 0, alert: true },
-      { type: 'officer', x: -54, z: 11, yaw: 0, alert: true },
-      { type: 'trooper', x: -57, z: 8, yaw: 0, alert: true },
+  phase('I2', 3, '撐住', [-39,28], [
+      { type: 'trooper', x: -48, z: 14.5, yaw: 0 },
+      { type: 'shield', x: -49.4, z: 13.4, yaw: 0 },
+      { type: 'trooper', x: -46.6, z: 14, yaw: 0 },
+      { type: 'officer', x: -48.6, z: 9.6, yaw: 0 },
+      { type: 'heavy', x: -46.8, z: 9.4, yaw: 0 },
+      { type: 'trooper', x: -51.4, z: 10, yaw: 0 },
+      { type: 'shield', x: -51.8, z: 13.8, yaw: 0 },
     ],
-    op(G=>G.journeyState.ambulance?'救護車已經出發・車隊將掩護你上橋':'從西梯脫離封鎖', [
-      go('封鎖部隊抵達，從東側出口撤離',[-17.1,28.8],[[-38,28],[-33,28],[-25,29]],{event:'lockdown'}),
-      go('從救護車東側下到地下停車場',[-10,39.3,-4.2],[[-16.4,25.26],[-10,25.4],[-10,30.7],[-10,38,-4.2]],{r:1.12,checkpoint:true}),
-      go('選路・沿南車道直走，或靠近北側救護車接應',[-21,39.3,-4.2],[[-14,38.26,-4.2]],{rescue:true}),
-      go('穿過車庫，從西梯上橋',[-27,29.4],[[-26.9,39.3,-4.2],[-27,38,-4.2],[-27,31]],{r:1}),
-    ]),{
-      after:'KEY', mark:V(-22,28), next:'離開北區', lines:[[EN,'封閉急診街，搜索整棟醫院。']],
-    }),
+    op('牆開了', [
+      go('舉盾撐住', [-40,28.4], [], {auto:G=>G.map.journey.ward.wallOpen(),say:[ME,'又幫我開門。']}),
+      go('從破洞衝出去', [-32.6,25], [[-38.6,26],[-37.4,24.9]], {r:1.6}),
+    ]),
+    { after:'KEY', wait:1, mark:V(-22,28), next:'離開北區', lines:[[EN,'他在病房。封死整棟！']] }),
 
   // 04  上橋前救護車已在路上。橋面斷裂會封住一條車道，保留另一側和下橋通路。
   phase('J1', 4, '登上高架，追上救護車隊', [-30.75,41,6], [
@@ -508,7 +478,7 @@ export const MECH6 = {
 export const LINES = {
   start: [[EN,'修蒼焰的人在樓裡。獨眼，拆了。'],[OP,'零號，快跑！往上！']],
   ch2: [[ME,'前面那台車裡有無人機。借我用。']],
-  ch3: [[OP,'山上的臨時站有昨夜的轉院名冊。北野的接駁車停在通廊盡頭。'],[EN,'各隊注意，聯邦試驗機的駕駛員還在北區。上面要活的。']],
+  ch3: [[ME,'蒼焰的鑰匙在醫院裡。進去拿。']],
   ch4: [[OP, '接應隊上了高架。從逃生梯追上去。'], [EN, '找到聯邦指揮所了。突入！'], [OP, '零號，別回頭。把金鑰帶到機庫——'], [NOISE, '（槍聲、雜訊）……訊號中斷……'], [ME, '白鷺？……白鷺！']],
   ch5: [[OP, '大門後面就是第七機庫。'], [OP, '他們已經打進去了……快，零號。'], [OP, '金鑰收好。那是隼交給你的。']],
   mech: [[OP, '……停下。別動。', NOW], [OP, '圍牆外面，那是獵犬機。它的感測器掃過來了。', NOW], [OP, '……它往北走了。繼續前進。', NOW]],

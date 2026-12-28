@@ -11,9 +11,10 @@ import { buildWorkshop } from './workshop.mjs';
 import { Builder } from './kit.js';
 import { createNorthLink } from './north-link.mjs';
 import { createBlockade } from './blockade.mjs';
+import { createBlackout, DARK } from './blackout.mjs';
+import { createWatch } from './window-watch.mjs';
 import { van } from './props.js';
 import { panes } from './furnish.js';
-import { Patrols } from './patrol.js';
 
 const V = (x,y,z) => new THREE.Vector3(x,y,z);
 const clamp = t => Math.max(0,Math.min(t,1));
@@ -184,10 +185,9 @@ function passages(scene,b,P,M) {
     b.deco('lamp',x-.63,x+.63,7.64,7.71,z,z+.17,{tint:[.75,1.08,1.18]});
   }
   for(const x of [-56.15,-52.95,-49.19]) {
-    b.block('paint',x,x+.53,floorY,6.41,8.3,13.9);
+    b.block('paint',x+.02,x+.51,floorY,6.41,8.3,13.9,{tint:[.3,.3,.3]});
     for(let i=0;i<5;i++) {
       b.deco('metal',x-.04,x+.57,4.42+i*.38,4.49+i*.38,8.24,14);
-      for(let j=0;j<9;j++)b.deco('canvas',x-.06,x+.59,4.5+i*.38,4.73+i*.38,8.33+j*.61,8.85+j*.61,{tint:[.43+(j%3)*.18,.63,.58],skip:'ny py nz pz'});
     }
   }
   for(const [x,y,z] of [[-52,7.1,10],[-51,7.05,16],[-45,7.12,22]]) light(x,y,z,0xb9e0ff,42,13);
@@ -275,36 +275,6 @@ function responseVehicle(root,mats,solid) {
 }
 
 // 臨時接應站的簽收夾、文具與照明，僅在北野階段顯示。
-function triageDesk(root,mats,solid) {
-  const desk=assembly(root,mats,solid,'北野接應站',b=>{
-    const box=(key,x0,x1,y0,y1,z0,z1,tint)=>b.deco(key,x0,x1,y0,y1,z0,z1,{tint});
-    for(const z of [-.82,.82]) {
-      for(const x of [-.32,.32])box('metal',x-.025,x+.025,0,.83,z-.025,z+.025);
-      box('metal',-.35,.35,.21,.24,z-.02,z+.02);
-    }
-    box('painted',-.46,.46,.81,.88,-.94,.94,chrome);
-    box('painted',-.36,.02,.88,.91,-.28,.24,lacquer);
-    box('painted',-.339,-.011,.91,.923,-.24,.21,[1.6,1.45,1.2]);
-    box('metal',-.05,-.02,.923,.938,-.16,.12);
-    for(let i=0;i<7;i++)box('painted',-.29+i*.033,-.287+i*.033,.924,.926,-.18,.15,[.26,.3,.37]);
-    box('painted',-.33,-.08,.89,.916,.3,.32,[.07,.11,.41]);
-    box('painted',-.28,.18,.88,1.21,-.84,-.46,[.18,.31,.29]);
-    box('painted',-.29,.19,1.16,1.22,-.85,-.45,lacquer);
-    for(const z of [-.78,-.51])box('metal',-.297,-.28,1.1,1.19,z,z+.034);
-    box('painted',-.19,.11,.88,1.26,.47,.83,[.5,.38,.28]);
-    box('painted',-.195,.12,1.18,1.21,.46,.84,chrome);
-    box('metal',.29,.33,0,2.39,-.79,-.75);
-    box('metal',.29,.33,0,2.39,.75,.79);
-    box('painted',.27,.36,1.95,2.39,-.87,.87,lacquer);
-    box('lamp',.26,.28,1.96,2,-.84,.84,cyan);
-    box('painted',.264,.27,2.034,2.34,-.052,.052,chrome);
-    box('painted',.264,.27,2.137,2.24,-.155,.155,chrome);
-    for(const z of [-.73,.33])box('lamp',.26,.27,2.14,2.19,z,z+.4,green);
-  });
-  desk.visible=false;
-  const body=solid.add({x0:215.78,x1:216.7,z0:27.06,z1:28.94,y0:0,y1:1,mat:'metal',dead:true});
-  return {desk,body};
-}
 
 function bridge(root,mats,solid) {
   const span=assembly(root,mats,solid,'裂橋',b=>{
@@ -395,21 +365,6 @@ function elevator(root,mats,solid) {
   return {set,deck,nearby};
 }
 
-function kitanoWatch(G) {
-  const path=G.map.kitano.routes.walk;
-  const guards=path.slice(1,6).map(([x,y,z],i)=>({
-    x:x-(i===0?20:0),y,z:z+(i%2===0?1:-1),yaw:-Math.PI/2,type:i===3?'officer':'trooper',
-    patrol:[[x-7,z+1],[x+6,z-1]],
-  }));
-  if(G.journeyState.mountainRun)for(const i of [6,7,8]){
-    const [x,y,z]=path[i];
-    guards.push({type:i===7?'officer':'trooper',x,y,z:z+(i===6?2:-2),yaw:-Math.PI/2,patrol:[[x-5,z+1],[x+8,z-1]]});
-  }
-  guards.push({type:'drone',x:path[4][0],y:path[4][1]+7,z:path[4][2]-2});
-  const residents=new Patrols(G,[{id:'H1-hill',enemies:guards}],G.patrols.spawn);
-  residents.reset(new Set(),G.journeyState.hillGuards);
-  return residents;
-}
 
 export function buildZeroJourney(scene,M,b,P,solid,mats) {
   passages(scene,b,P,M);
@@ -430,10 +385,10 @@ export function buildZeroJourney(scene,M,b,P,solid,mats) {
   const diversion=createDiversion(root,mats,solid);
   const pursuit=createPursuit(root,diversion);
   const hunt=createOneEye(root,mats,solid);
+  const watch=createWatch(hunt.light),blackoutWard=createBlackout(root,mats,solid,M.lights,hunt.light.lamp);
   const road=bridge(root,mats,solid);
   const lift=elevator(root,mats,solid);
   const rescue=responseVehicle(root,mats,solid);
-  const clinic=triageDesk(root,mats,solid);
   const convoy=rescue.clone();root.add(convoy);
   const rescueLine=createRescueLine(root,mats,solid,[rescue,convoy]);
   const marketRoof=assembly(root,mats,solid,'崩塌雨篷',g=>{
@@ -445,14 +400,14 @@ export function buildZeroJourney(scene,M,b,P,solid,mats) {
   const blackout=M.lights.filter(L=>L.p.x < -75 && L.p.z< -58).map(L=>[L,L.i]);
   const hangar=M.lights.filter(L=>L.p.y>15 && L.p.z>50).map(L=>[L,L.i]);
   let chapter=0, elapsed=0, marketT=0, fall=0, raised=0, ride=false, trucks=0;
-  let hill, landing=false, away=false;
+  let landing=false, away=false;
   const doors=[garage,station,market,north,gate,northMotor];
   // 只在操作面附近畫鉸接的把手，遠處仍是合併網格。
   const levers=[
     ['garage',-74.57,1.01,-62.67,Math.PI,true],
     
     
-    ['record',-44.63,5.4,9.5,-Math.PI/2],['split',-19.5,7.01,40.76,0,true],
+    ['split',-19.5,7.01,40.76,0,true],
     ['gate',19.17,1.1,7.8,-Math.PI/2],['east',50,-5.3,96.5,Math.PI,true],
     ['west',19,-5.3,92.9,Math.PI],['lift',16.5,7.93,85.8,Math.PI],
   ].map(([id,x,y,z,angle,wheel])=>{
@@ -476,39 +431,21 @@ export function buildZeroJourney(scene,M,b,P,solid,mats) {
     const lever=levers.find(l=>l.id===id);
     if(lever)lever.k=k;
     else if(id==='railSupply'||id==='railExit')train.operate(id,k);
-    else link.operate(id,k);
   }
   const alarmLamp=assembly(root,mats,solid,'救護車應答燈',g=>{
     for(const x of [-.91,.91])g.deco('lamp',x-.14,x+.14,.81,1.03,-.05,.03,{tint:[1.8,2.1,2.5]});
   });
   alarmLamp.position.set(-17,-4.2,40.94);alarmLamp.visible=false;
-  const emergency=assembly(root,mats,solid,'封鎖線',g=>{
-    for(let i=0;i<4;i++){
-      const x=i*1.22;
-      g.deco('concrete',x,x+1.18,0,1.12,-.35,.35);
-      g.deco('hazard',x,x+1.18,.56,.82,-.36,.36);
-      g.deco('lamp',x+.48,x+.67,1.12,1.21,-.09,.09,{tint:[2,.18,.04]});
-    }
-  });
-  emergency.position.set(-21,0,32.4);emergency.visible=false;
-  const barricade=solid.add({x0:-21,x1:-16.12,y0:0,y1:1.13,z0:32.05,z1:32.75,mat:'concrete',dead:true});
   const shutters=M.lights.filter(L=>L.p.y<0&&L.p.z>50&&L.p.x<35).map(L=>[L,L.i]);
   const workshopFire=V(-96.5,1.4,-84.4);
   function lights(on){for(const [L,i]of shutters){L.c=on?0x9ff8eb:0xeda864;L.i=i*(on?1:.65);}}
-  function lockdown(t){
-    emergency.visible=t>0;
-    emergency.position.y=(1-ease(t))*2.4;
-    barricade.dead=t<.95;
-  }
   let owner;
   function silence(G) {
-    blockade.hide(G);link.hide();
+    blockade.hide(G);link.hide();watch.hide();blackoutWard.hide();
     pursuit.stop(G);diversion.hide();rescueLine.hide();train.hide(G);
     hunt.hide();
     if(ride&&G)G.player.frozen=false;
     ride=false;
-    if(hill)for(const r of hill.records)if(r.actor&&G?.enemies.includes(r.actor))hill.release(r);
-    hill=null;
   }
   function enter(n,done,G) {
     silence(G);owner=G;chapter=n;elapsed=0;root.visible=true;
@@ -519,13 +456,11 @@ export function buildZeroJourney(scene,M,b,P,solid,mats) {
     if(n===4)G.mechDone=true;
     northMotor.set(+!!G.journeyState.east);
     lights(G.journeyState.west||done.has('G3'));
-    lockdown(+(n===3&&!!G.journeyState.lockdown));
     alarmLamp.visible=false;
-    if(n===3&&G.journeyState.kitano&&!G.journeyState.clinic)G.journeyState.mountainRun=true;
-    if(n===2||n===3)link.reset(n,G,done);
+    if(n===2)link.reset(G);
     if(done.has('C2'))M.items.radio.h.install();
     garage.set(+(done.has('B2')||!!G.journeyState.rescuedHousehold)); station.set(+done.has('C2'));
-    market.set(1);north.set(+(n>2));blockade.reset(G,n,done);gate.set(+done.has('E'));
+    market.set(1);north.set(+(n>2));blockade.reset(G,n,done);watch.reset(G,n,done);blackoutWard.reset(G,n,done);gate.set(+done.has('E'));
     fall=+done.has('J3');road.set(fall);
     trucks=done.has('J3')?12:0;
     raised=+done.has('G4');lift.set(raised);
@@ -534,16 +469,7 @@ export function buildZeroJourney(scene,M,b,P,solid,mats) {
     for(const [L,i]of hangar)L.i=n!==5||done.has('G3')?i:i*.26;
     if(n===5&&(done.has('G4')||G.journeyState.coupler||done.has('G3')&&G.journeyState.engineer))M.items.panel2.h.install();
     rescue.visible=convoy.visible=false;
-    setClinic(n===3&&G.journeyState.kitano&&!G.journeyState.returned);
-    if(n===3&&G.journeyState.kitano&&!G.journeyState.returned)hill=kitanoWatch(G);
     landing=false;away=false;
-  }
-  function setClinic(active) {
-    clinic.desk.visible=!!active;clinic.body.dead=!active;
-    if(!active)return;
-    const [x,y,z]=M.kitano.routes.kazamidori.at(-1);
-    clinic.desk.position.set(x+1.24,y,z);
-    clinic.body.y0=y;clinic.body.y1=y+1.22;
   }
   function collapse(t) {
     const k=ease(clamp(t-1.15));
@@ -554,35 +480,11 @@ export function buildZeroJourney(scene,M,b,P,solid,mats) {
   function blast(G,p,k) {
     G.fx.explode(p,k);G.audio.explosion(p,k*.62);G.shake(.58*k);
   }
-  function transfer(G,up) {
-    const s=G.journeyState,p=G.player;
-    if(up)s.mountainRun=true;
-    s.kitano=true;s.returned=!up;setClinic(up);
-    p.pos.copy(up?V(131,.15,26):V(-11.3,0,-4));
-    p.yaw=up?Math.PI/2:-Math.PI/2;
-    p.pitch=up ? .07 : 0;
-    p.vel.set(0,0,0);p.grounded=true;
-    G.playerEye.copy(p.eye);G.contacts.reset();
-    if(up)hill=kitanoWatch(G);else {silence(G);delete s.hillGuards;}
-    G.hud.title(up?'北野異人館街':'北區・急診街',up?'轉院接應站　／　上山':'醫療接駁　／　回程',3);
-    G.saveJourney();
-  }
   function act(event,G) {
     const s=G.journeyState;
 
     if(levers.some(l=>l.id===event)){(s.controls??={})[event]=true;operate(event,1);}
     switch(event) {
-      case 'lockdown': {
-        const at=V(-18,1,32.4);
-        s.lockdown=true;
-        // 封路聲只引來原有的外圍守軍，低畫質下尚未載入的巡邏兵也會接到消息。
-        if(!s.silentExit)for(const r of G.patrols.records||[])if(r.def.perimeter&&!r.dead) {
-          if(r.actor)r.actor.alert(at,1,true);
-          else Object.assign(r.data,{state:'combat',aware:1,lastSeen:at.toArray(),lostTime:0,searchT:9});
-        }
-        if(!s.silentExit)blast(G,at,.66);
-        G.hud.say('醫療站','橋下封死了！穿過地下車庫，西側出口還能用。',3,true);break;
-      }
       case 'ambulance':s.ambulance=true;G.fx.flash?.(V(-17,-3.1,40.86),0xefffff,80,8,.36);
         G.hud.say('救護隊','回收到最後一輛車了。上高架時，我會打開警示燈。',3,true);break;
       case 'east':s.east=true;northMotor.drive(1);G.shake(.21);break;
@@ -591,14 +493,7 @@ export function buildZeroJourney(scene,M,b,P,solid,mats) {
       case 'railSupply':case 'railBoard':case 'railExit':train.act(event,G);break;
       case 'radio': station.drive(1);M.items.radio.h.install();break;
       case 'drone':blockade.take(G);break;
-      case 'hillWarning':
-      case 'moegi':case 'hillPost':case 'hillNurse':case 'archiveLine':
-      case 'wardLine':case 'nurseCall':case 'silentExit':
-        if(hill)s.hillGuards=hill.snapshot();
-        link.act(event,G);break;
-      case 'depart':transfer(G,true);break;
-      case 'clinic':s.clinic=true;s.hillGuards=hill?.snapshot();G.saveJourney();break;
-      case 'return':transfer(G,false);break;
+      case 'riotShield':blackoutWard.take(G);break;
       case 'diversion':diversion.release(G,false);break;
       case 'stretcher':case 'beacon':case 'canopy':case 'storeGate':case 'relayOff':case 'span':
       case 'engineer':case 'barracks':case 'pawl':case 'vent':case 'feed':case 'coupler':
@@ -638,20 +533,11 @@ export function buildZeroJourney(scene,M,b,P,solid,mats) {
       hunt.update(dt,G,done);
       if(landing)for(const [L,i]of blackout)L.i=i*(hunt.flicker>0?.3+.3*Math.sin(elapsed*44):.62);
     } else if(n===2) {
-      link.update(dt,G,done);blockade.update(dt,G,n,done);
+      link.update(G);blockade.update(dt,G,n,done);
     } else if(n===3) {
-      link.update(dt,G,done);blockade.update(dt,G,n,done);
-      if(s.lockdown){s.blockTime=clamp((s.blockTime||0)+dt*1.8);lockdown(s.blockTime);}
+      blockade.update(dt,G,n,done);
+      watch.update(dt,G,done);blackoutWard.update(dt,G,done,watch);
       alarmLamp.visible=!!s.ambulance;
-      rescue.visible=!done.has('H1');
-      if(s.kitano&&!s.returned) {
-        const [kx,ky,kz]=M.kitano.routes.walk[s.mountainRun?8:5];
-        const z=kz-1.86;
-        const a=solid.floorAt(kx-2,z,ky+1),b=solid.floorAt(kx+2,z,ky+1);
-        rescue.position.set(kx,(a+b)/2,z);
-        rescue.rotation.set(0,Math.PI/2,Math.atan2(b-a,4),'ZXY');
-        hill?.update(dt);
-      } else {rescue.position.set(-10.1,0,-5.1);rescue.rotation.set(0,0,0);}
     } else if(n===4) {
       rescueLine.update(dt,G,done);
       if(done.has('J3')){
@@ -696,7 +582,7 @@ export function buildZeroJourney(scene,M,b,P,solid,mats) {
     }
   }
   return {
-    update,act,operate,train,hunt,blockade,assist:household.update,reset:enter,get docked(){return raised===1;},
-    hide(){household.hide();lower.hide();workshop.hide();silence(owner);setClinic(false);root.visible=false;chapter=0;for(const [L,i]of [...blackout,...hangar])L.i=i;},
+    update,act,operate,train,hunt,blockade,ward:blackoutWard,watch,assist:household.update,reset:enter,get docked(){return raised===1;},
+    hide(){household.hide();lower.hide();workshop.hide();silence(owner);root.visible=false;chapter=0;for(const [L,i]of [...blackout,...hangar])L.i=i;},
   };
 }

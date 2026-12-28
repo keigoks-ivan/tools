@@ -22,17 +22,13 @@ export function createFootOperation(E, G, input) {
   function advance(step) {
     // 現場設備與救援動畫隨主線推進。
     if(E.id==='A'&&index===0)state.reliefVented=true;
-    if(E.id==='H2'&&index===steps.length-1)state.tracePatient=62;
     switch(step.event){
       case 'dispatch':state.reliefConvoy=true;break;
-      case 'clinic':state.traceSlip='K42';break;
-      case 'record':state.traceTape=true;break;
-      case 'nurseCall':state.traceRescued=11;break;
       case 'stretcher':state.traceLanes=true;break;
       case 'split':state.traceRiders??=state.ambulance?4:2;break;
       case 'storeGate':state.traceLift=true;break;
     }
-    if (step.event==='radio'||step.event==='record') G.audio.radio('in');
+    if (step.event==='radio') G.audio.radio('in');
     else if (step.use) G.audio.door(v(step.at));
     if (step.event) journey.act(step.event, G);
     if (step.say && !(E.id==='A'&&state.householdActive)) G.hud.say(...step.say, 3.2, true);

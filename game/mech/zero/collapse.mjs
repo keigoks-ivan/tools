@@ -81,7 +81,12 @@ export class Collapse {
   edge(o) {
     const w = o.hi - o.lo, h = o.top - o.bottom, big = w > 1.6, root = new THREE.Group(); if (w < .4 || h < .4) return;
     const rim = new THREE.Mesh(teeth(Math.random, w, h, o.thick), o.mat); rim.castShadow = rim.receiveShadow = true; root.add(rim);
-    if (big) {
+    if (big && o.clear) {   // 打通的洞：鋼筋斷在邊上，往外彎
+      const L = [];
+      for (let x = -w / 2 + .2; x < w / 2; x += .3) this.bar(L, V3(x, h + .02, 0), V3(x + rr(-.12, .12), h - rr(.12, .5), rr(-.5, .1)));
+      for (let y = .5; y < h - .3; y += .4) for (const e of [-1, 1]) this.bar(L, V3(e * w / 2, y, 0), V3(e * (w / 2 - rr(.1, .4)), y + rr(-.15, .1), rr(-.5, .1)));
+      root.add(this.rods(L));
+    } else if (big) {
       const L = []; for (let x = -w / 2 + .24; x < w / 2 - .1; x += .33) this.bar(L, V3(x, .02, 0), V3(x + rr(-.06, .06), h - .02, rr(-.03, .03)));
       for (let y = .42; y < h - .2; y += .46) this.bar(L, V3(-w / 2 + .02, y, .02), V3(w / 2 - .02, y + rr(-.07, .07), .02));
       root.add(this.rods(L));

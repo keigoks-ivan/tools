@@ -48,11 +48,12 @@ function searchlight(scene) {
       lamp.color.copy(mat.uniforms.color.value); lamp.distance = len + 3; lamp.intensity = power * (20 + 30 * heat) * Math.max(16, len * len);
     },
     off() { cone.visible = flare.visible = false; lamp.intensity = 0; },
+    lamp,
   };
 }
 
 // 兩段手臂伸到世界座標 at；k＝0 用原本的動作，1 完全伸過去
-function reach(h, side, at, k) {
+export function reach(h, side, at, k) {
   const B = h.bones, sh = B['shoulder' + side], el = B['elbow' + side], hand = B['hand' + side];
   sh.parent.updateWorldMatrix(true, false);
   const t = sh.parent.worldToLocal(_a.copy(at)).sub(sh.position), l1 = el.position.length(), l2 = hand.position.length(), d = clamp(t.length(), Math.abs(l1 - l2) + .1, l1 + l2 - .04);
@@ -251,5 +252,5 @@ export function createOneEye(root, mats, solid) {
     _a.subVectors(look, eye); const L = _a.length(); _a.divideScalar(L || 1); const block = G.solid.ray(eye, _a, L + 6);
     light.draw(eye, look, Math.max(1.5, block ? block.t : L + 1), heat, power, G.camera);
   }
-  return { reset, update, hitTest, shot, hide() { live = false; plate.visible = false; bar.dead = true; quiet(); }, get flicker() { return flick; }, get broken() { return gate; }, get mode() { return mode; }, get zone() { return zone; }, get eye() { return eye; }, get kneel() { return kneel; }, openGate };
+  return { light, reset, update, hitTest, shot, hide() { live = false; plate.visible = false; bar.dead = true; quiet(); }, get flicker() { return flick; }, get broken() { return gate; }, get mode() { return mode; }, get zone() { return zone; }, get eye() { return eye; }, get kneel() { return kneel; }, openGate };
 }

@@ -23,12 +23,13 @@ export class LightVolume {
   // 材質第一次編譯前呼叫。gain＝燈光倍率，floor＝全暗處保留的天光（看得清楚路）
   install({ gain = 1, floor = .1 } = {}) {
     const tex = this.data.map((d) => { const t = new THREE.Data3DTexture(d, ...this.n); t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; return t; });
-    this.knob = { x: gain, y: floor };   // 用普通物件：材質複製 uniforms 時只抄參照，改一處全部跟著變
-    for (const k of ['physical', 'standard']) { const u = THREE.ShaderLib[k].uniforms; u.lightVolume = { value: tex[0] }; u.lightAxis = { value: tex[1] }; u.lightKnob = { value: this.knob }; }
+    this.dark = { x: 0, y: 0, z: 0, w: 0 };   // 停電的範圍（x0, x1, z0, z1），knob.z＝黑到什麼程度
+    this.knob = { x: gain, y: floor, z: 0 };   // 用普通物件：材質複製 uniforms 時只抄參照，改一處全部跟著變
+    for (const k of ['physical', 'standard']) { const u = THREE.ShaderLib[k].uniforms; u.lightVolume = { value: tex[0] }; u.lightAxis = { value: tex[1] }; u.lightKnob = { value: this.knob }; u.lightDark = { value: this.dark }; }
     const v3 = (a) => `vec3(${a.map((x) => x.toFixed(4)).join(',')})`, S = THREE.ShaderChunk;
     S.lights_pars_begin += `
       #ifdef STANDARD
-        uniform highp sampler3D lightVolume, lightAxis; uniform vec2 lightKnob;
+        uniform highp sampler3D lightVolume, lightAxis; uniform vec3 lightKnob; uniform vec4 lightDark;
       #endif`;
     S.lights_fragment_maps = `
       #if defined( STANDARD ) && defined( RE_IndirectDiffuse )
@@ -48,6 +49,9 @@ export class LightVolume {
             irradiance = irradiance * mix( 1.0, mix( lightKnob.y, 1.0, cell.a ), room ) + lamp * mix( 0.25, 0.16 + 0.84 * c * c, r ) * lightKnob.x * room;
             roomSky = mix( 1.0, mix( lightKnob.y * 0.8, 1.0, cell.a * cell.a ), room );
           }
+          vec3 dp = wp + wg * 0.12;
+          float lit = 1.0 - lightKnob.z * step( lightDark.x, dp.x ) * step( dp.x, lightDark.y ) * step( lightDark.z, dp.z ) * step( dp.z, lightDark.w ) * step( dp.y, 7.9 ) * step( -0.5, dp.y );
+          irradiance *= lit; roomSky *= lit;
         }
       #endif
       ` + S.lights_fragment_maps + `
@@ -73,6 +77,8 @@ export class LightVolume {
     const e = (v) => (v/255)**2*24*(this.knob?.x ?? 1);
     const inside = [p.x, p.y, p.z].every((v, i) => v > this.min[i] && v < this.min[i]+this.size[i]);
     if (!inside) { out.lamp.setRGB(0,0,0); out.axis.set(0,1,0); out.sky = 1; return out; }
-    out.lamp.setRGB(e(r), e(g), e(l)); out.axis.set(x/127.5-1, y/127.5-1, z/127.5-1); const floor = this.knob?.y ?? .1; out.sky = floor+(1-floor)*s/255; return out;
+    out.lamp.setRGB(e(r), e(g), e(l)); out.axis.set(x/127.5-1, y/127.5-1, z/127.5-1); const floor = this.knob?.y ?? .1; out.sky = floor+(1-floor)*s/255;
+    const D = this.dark, k = this.knob?.z || 0; if (k && p.x > D.x && p.x < D.y && p.z > D.z && p.z < D.w && p.y < 7.9) { out.lamp.multiplyScalar(1 - k); out.sky *= 1 - k * .93; }
+    return out;
   }
 }

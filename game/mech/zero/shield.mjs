@@ -199,7 +199,7 @@ export class ShieldYard {
 
 // 玩家拿著的盾：舉著擋正面、只能配手槍、走得慢；收起來背在身後。
 export class Guard {
-  constructor({ player, vm, vScene, hud, audio, fx, yard }) { Object.assign(this, { player, vm, vScene, hud, audio, fx, yard }); this.shield = null; this.up = false; this.lift = 0; this.kick = 0; }
+  constructor({ player, vm, vScene, hud, audio, fx, yard }) { Object.assign(this, { player, vm, vScene, hud, audio, fx, yard }); this.shield = null; this.up = false; this.lift = 0; this.kick = 0; this.charge = 1; }
   get k() { return this.shield ? this.shield.k : 0; }
   get slow() { return this.up ? .64 : 1; }
   carry(shield) {
@@ -209,7 +209,9 @@ export class Guard {
     s.glass.material = this.clearM; s.root.traverse(o => { o.castShadow = o.receiveShadow = false; o.frustumCulled = false; });
     this.vScene.add(s.root); this.raise();
   }
-  raise() { if (!this.shield) return; this.up = true; this.audio.swap(); if (this.vm.cur !== 'pistol') this.vm.swap('pistol'); }
+  raise() { if (!this.shield) return; this.up = true; this.audio.swap(); if (this.vm.cur !== 'pistol') this.vm.swap('pistol'); this.burst(); }
+  // 舉起來或往前頂的瞬間放一次強光，正面的敵人會被閃瞎；充電 4 秒
+  burst() { if (!this.up || this.charge < 1) return false; this.charge = 0; this.onBurst?.(this.player.pos, this.player.yaw); return true; }
   lower() { if (this.up) { this.up = false; this.audio.swap(); } }
   toggle() { if (this.up) this.lower(); else this.raise(); }
   clear() { this.shield?.dispose(); this.shield = null; this.up = false; this.lift = 0; this.vm.guardK = 0; }
@@ -225,6 +227,7 @@ export class Guard {
     return true;
   }
   update(dt) {
+    this.charge = Math.min(1, this.charge + dt / 4);
     if (!this.shield) return;
     // 換成別的槍就是把盾收起來；丟手榴彈時盾會放低
     if (this.up && (this.vm.swapTo && this.vm.swapTo !== 'pistol' || this.vm.swapT < 0 && this.vm.cur !== 'pistol')) this.lower();

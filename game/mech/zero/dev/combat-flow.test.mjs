@@ -13,20 +13,19 @@ function setup(id,story={}){
 }
 
 test('legacy work and result checkpoints resume the original event once and preserve the selected route',()=>{
-  for(const [id,event] of [['C3','railSupply'],['I1','nurseCall'],['J3','split'],['G3','east'],['G4','lift']]){
+  for(const [id,event] of [['C3','railSupply'],['J3','split'],['G3','east'],['G4','lift']]){
     const {e,G,input,events}=setup(id),steps=e.operation.steps(G);
     const i=steps.findIndex(step=>step.event===event);
     assert(i>=0);
     const s=G.journeyState;
     s.work={encounter:id,label:steps[i].label,selected:'alternate',data:{round:1}};
-    if(id==='I1')s.work.result={flags:{silentExit:true}};
+    if(id==='J3')s.work.result={flags:{silentExit:true}};
     const op=createFootOperation(e,G,input);
     op.update(.01);
     assert.equal(op.task.index,i+1);
     assert.deepEqual(events,[event]);
     assert(!s.work);
-    if(id==='I1')assert(s.silentExit);
-    if(id==='J3'){op.complete();assert.equal(s.convoyRoute,'alternate');}
+    if(id==='J3'){assert(s.silentExit);op.complete();assert.equal(s.convoyRoute,'alternate');}
   }
 });
 

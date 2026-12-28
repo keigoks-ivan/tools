@@ -31,6 +31,7 @@ export class Brawl {
     return true;
   }
   hit() {
+    if (this.G.guard?.up) this.G.guard.burst();
     const e = this.target, P = this.player; this.target = null; if (!e || e.dead) return;
     const d = _d.subVectors(e.pos, P.pos).setY(0).clone(), L = d.length() || 1; d.divideScalar(L); if (L > BRAWL.range + .7) return;
     // 正面拿盾的：先把盾砸歪、逼他露出空檔；從背後就直接放倒

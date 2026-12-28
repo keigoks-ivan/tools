@@ -1614,7 +1614,7 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
   buildDecals(scene, DEC);
   // 遠方幾柱濃煙（在街區外、底部藏在外圍高樓後面）
   scene.add(PR.smokePlumes([[-60, 10, -240, 80, 280], [170, 10, -150, 110, 330], [230, 10, 110, 70, 240], [40, 10, 250, 120, 340], [-210, 10, 150, 90, 280], [-240, 10, -90, 60, 220]]));
-  M.japanSites = { shrine: [-7.6, 21.8, .65, 0], arcade: [-58, -4, -1, 8, 0], streets: [
+  M.japanSites = { shrine: [-7.6, 21.8, .65, 0], arcade: [-37, -4, -1, 8, 0], streets: [
     [-94.7,-61,Math.PI/2,0,0],[-94.7,-33,Math.PI/2,0,6],[-35.7,-47.7,0,0,2],
     [14.3,-32,Math.PI/2,0,0],[46.7,-24,-Math.PI/2,0,6],[-35.7,20.4,Math.PI/2,0,5],
     [6.3,24,0,0,1],[113.3,-72,-Math.PI/2,0,4],[113.3,-12,-Math.PI/2,0,7],

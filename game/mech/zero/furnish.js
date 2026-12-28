@@ -34,6 +34,18 @@ function chamfer(w, h, d, r) {
   return g;
 }
 
+// 一排病歷夾：一本一本，高低、深淺、顏色都不一樣，偶爾缺幾本。沿 z 排，兩面都看得到
+const SPINES = [[.42, .4, .33], [.33, .36, .32], [.16, .24, .23], [.3, .2, .13], [.46, .43, .38], [.12, .16, .2]];
+export function binders(b, x0, x1, y, z0, z1, seed = 1) {
+  const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647; seed = Math.max(1, Math.floor(seed * 7919)); r();
+  for (let z = z0; z < z1 - .05;) {
+    const w = Math.min(.055 + r() * .075, z1 - z); if (r() < .13) { z += w * (1 + r() * 2); continue; }
+    const h = .21 + r() * .09, c = SPINES[Math.floor(r() * SPINES.length)], k = .75 + r() * .5, d = r() * .03, t = c.map((v) => v * k);
+    b.deco('landmarkPaint', x0 + d, x1 - d, y, y + h, z + .003, z + w - .003, { tint: t, skip: 'ny' });
+    if (r() < .6) b.deco('landmarkPaint', x0 + d - .002, x1 - d + .002, y + h * .55, y + h * .78, z + .012, z + w - .012, { tint: [.62, .6, .54], skip: 'ny py nz pz' });
+    z += w;
+  }
+}
 export function furnisher(b, solid) {
   const PAINT = 'landmarkPaint', METAL = b.B.carMetal ? 'carMetal' : 'metal';
   const one = { shade: 1 };

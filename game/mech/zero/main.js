@@ -7,7 +7,7 @@ import { carMaterials } from './props.js';
 import { Reinforcements } from '../reinforcements.mjs';
 import { han, preloadShots, prologue, warmTitles } from '../chapter-card.mjs?v=4';
 import { titleScreen, titleType } from '../title-screen.mjs?v=3';
-import { Reserve, Calm } from './muster.mjs?v=3';
+import { Reserve, Calm } from './muster.mjs?v=4';
 import { Patrols, arrivalPoint, updateInfantry, actorLimit } from './patrol.js';
 import { droneLocked } from './blockade.mjs';
 import { Contacts, Scout } from './recon.js';
@@ -28,7 +28,7 @@ import { footWeather } from './foot-weather.mjs';
 import { cleanupTargets } from './cleanup.mjs';
 import { LightVolume } from '../light-volume.mjs';
 import { ContactShadows } from './contact.mjs';
-import { Guard, ShieldYard } from './shield.mjs';
+import { Guard, Shield, ShieldYard } from './shield.mjs';
 
 // 本篇的 env.js 用相對路徑 './assets/' 讀天空、HDR、城市貼圖：
 //   前傳有縮小的 webp 版（assets/env/，遠景看不出差別、下載少 12 MB）；沒有的才去本篇資料夾拿
@@ -63,8 +63,8 @@ const [{ loadAssets, World }, { Post }, { Mech, loadHeroMech, initMechMaterials 
   import('./fxl.js'), import('./hud.js'), import('./player.js'), import('./ai.js'), import('../input.js'), import(demo ? '../demo/script.mjs' : campaign ? '../lastline/script.js' : './script.js'), import('./models.js'),
 ]);
 const { Destruct } = await import('./destruct.js');
-const { Collapse } = await import('./collapse.mjs?v=1');
-const { Brawl } = await import('./brawl.mjs?v=1');
+const { Collapse } = await import('./collapse.mjs?v=2');
+const { Brawl } = await import('./brawl.mjs?v=2');
 let Audio;
 try { ({ ZeroAudio: Audio } = await import('./sfx.js')); } catch (e) { console.warn('[zero] sfx 載入失敗，改用靜音', e); }
 
@@ -322,7 +322,8 @@ const D = (G.destruct = new Destruct(G));
 D.collapse = new Collapse({ G, mats: map.b.mats, shake: (k) => shake(k), onCrush: () => { G.stats.kills++; audio.hitmark('kill'); hud.marker('kill'); hud.note('砸倒  CRUSHED', '#ffb347'); } });
 const yard = (G.shieldYard = new ShieldYard(scene, solid)), guard = (G.guard = new Guard({ player, vm, vScene, hud, audio, fx, yard })), guardBtn = $('tGuard');
 const brawl = (G.brawl = new Brawl({ G, player, vm, audio, fx, hud, shake: (k) => shake(k), noise: (p, r, k) => hearNoise(G, p, r, k) }));
-G.onDown = (e, part) => brawl.down(e, part);
+G.onDown = (e, part) => brawl.down(e, part); G.lightVolume = lightVolume;
+guard.onBurst = (p, yaw) => { const at = p.clone().add(new THREE.Vector3(Math.sin(yaw) * .7, 1.3, Math.cos(yaw) * .7)); fx.flash(at, new THREE.Color(.85, .95, 1), 260, 16, .22); audio.flashbang?.(at); journey?.ward?.burst(G, p, yaw); };
 for (const r of placer.reg) D.register(r.name, r.h, r.box);
 for (const w of placer.bagWalls) D.bagWall(w.box, w.bags);
 for (const s of map.b.breakables) D.surface(s);
@@ -1048,6 +1049,7 @@ function shake(k) { shakeK = Math.min(1.5, shakeK + k); }
 function hurtPlayer(dmg, from) {
   if (dmg > 0 && G.scout?.active && !finale && !M6) { dmg *= .5; G.scout.bodyT = 1.4; if (player.shield - dmg <= 0) { G.scout.attacked(); bodyCamera(); shake(.5); } }   // 操控中主角蹲低掩蔽：傷害減半，護盾破了才切回
   if (q.has('god') || player.dead || finale || M6) return;
+  if (G.t < G.graceT) dmg *= .2;   // 剛從檢查點回來：先讓人看清楚
   if(G.ground.occupied){G.ground.damage(dmg);G.stats.taken+=dmg;dmgFlash=Math.min(1,dmgFlash+dmg/50);audio.hurt(clamp(dmg/25,.2,1),0);return;}
   const hpDmg = player.damage(dmg);
   G.stats.taken += dmg;
@@ -1090,7 +1092,7 @@ function respawn() {
   map.syncTargets?.(encounters, done);
   G.ground.restore(cp.vehicles);G.ground.chapter=chapter;G.ground.done=done;
   journey?.reset(chapter, done, G);
-  player.reset(cp.p, cp.yaw); G.ground.resumeSeat(cp.vehicles); vm.refill(); G.nadeN = cp.nades ?? NADE_START;
+  player.reset(cp.p, cp.yaw); G.graceT = G.t + 3; G.ground.resumeSeat(cp.vehicles); vm.refill(); G.nadeN = cp.nades ?? NADE_START;
   G.field.reset(cp.field);
   G.playerEye.copy(player.eye);
   patrols.reset(done, cp.patrols); patrols.update(0, true);
@@ -1657,14 +1659,15 @@ if (lowGPU) shrinkScene(512, scene, vScene);
 // 著色器先在讀取畫面背景編好。燈的數量要跟實際遊玩一樣（標題的兩盞聚光燈關掉），不然進關卡又要整批重編，畫面會頓一兩秒
 const warmCast = [];
 async function warmShaders() {
-  titleLighting.set(false); journey?.train?.prepare(G, true); journey?.blockade?.prepare(G);
+  titleLighting.set(false); journey?.train?.prepare(G, true); journey?.blockade?.prepare(G); journey?.ward?.prepare(G);
   // 每種敵人各擺一個進場景一起編，編完收起來（留著參照，著色器才不會被回收）
   const before = new Set(scene.children);
   warmCast.push(...['trooper', 'officer', 'heavy', 'sniper', 'shield'].map((type) => new Trooper(G, { type, x: 0, z: 0 })), new Drone(G, { x: 0, z: 0 }));
   const cast = scene.children.filter((o) => !before.has(o));
+  const riot = new Shield(1); riot.glass.material = guard.clearM; vScene.add(riot.root); warmCast.push(riot);
   const back = renderer.getRenderTarget(); renderer.setRenderTarget(post.composer.renderTarget1);
   const jobs = [renderer.compileAsync(scene, camera), renderer.compileAsync(vScene, vCam)];
-  renderer.setRenderTarget(back); scene.remove(...cast);
+  renderer.setRenderTarget(back); scene.remove(...cast); vScene.remove(riot.root);
   await Promise.race([Promise.all(jobs), new Promise((r) => setTimeout(r, 15000))]);
 }
 if (!q.has('nowarm')) { const t0 = performance.now(); await loading.step(.96, '準備畫面'); await warmShaders(); console.log('[zero] 著色器', Math.round(performance.now() - t0), 'ms', renderer.info.programs.length); }
