@@ -67,7 +67,7 @@ class Sortie {
       const x=b.x0-1.46,z=b.z0+.52;
       fx.decals.add(V(x,solid.ground(x,z)+.044,z),V(-.035,1,0).normalize(),1.4+Math.sin(x)*.8);
     }
-    this.say(this.route.landing?'斑鳩　跳板一放就出發。白隼跟我從你們頭頂過。':'零號　我從商店街掩護。避難所還有兩名居民。');
+    this.say(this.route.landing?'斑鳩　跳板一放就出發。白隼跟我從你們頭頂過。':'零號　避難所還有兩個人，我掩護！');
     player.onLand=k=>vm.land(k);
     player.onStep=k=>game.audio.enemyStep(player.pos,.04+.06*k);
     player.onShieldBreak=()=>game.audio.alert('low');
@@ -108,14 +108,14 @@ class Sortie {
       '先遣隊　我們去接閘門的電纜。你往堤內的聯絡道走。',
       route.fork?.level?'斑鳩　從樓梯上去，通訊台在二樓。':'白隼　管架塌了。蹲下，沿著管線走到底。',
       '先遣隊　收到！打開聯絡道，去路口引導蒼焰。',
-      '零號　看到你們了。這裡交給我們，快去接應第三裝甲連。',
+      '零號　看到你們了，走！',
     ]:[
       '',
-      '居民　裡面還有一個人！一起走，穿過底下那條路。',
-      '零號　你們看得到敵機嗎？給我座標，或者用防災警笛引開它。',
-      route.signal==='marked'?'零號　收到座標。趁現在，快帶他們過街！':'零號　敵機往山道去了。救援隊，盡快上車！',
+      '居民　裡面還有一個人！',
+      '零號　幫我瞄準它，或拉警笛引開！',
+      route.signal==='marked'?'零號　看到了。快過街！':'零號　它走了。快上車！',
       route.fork?.benefit,
-      '救援隊　兩名居民都上車了。蒼焰，接下來交給你。',
+      '救援隊　都上車了！',
     ];
     this.say(lines[route.step]);
   }

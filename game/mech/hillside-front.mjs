@@ -1,8 +1,6 @@
 import { BattleLine } from './battle-line.mjs?v=10';
 import { HILL_LINES, HILL_EXIT, HILL_ALLEY, HILL_VANGUARD, HILL_RAID, HILL_RELIEF, hx } from './hillside-layout.mjs';
 
-const COMMAND='白鷺（指揮所）';
-const TANKS='第三裝甲連';
 const WAVES=['先遣隊接近','主力下坡','側翼突擊','最後梯隊'];
 
 export class HillsideFront extends BattleLine {
@@ -42,7 +40,7 @@ export class HillsideFront extends BattleLine {
     this.marker=null;
     if(!sec){
       this.deploy(this.route==='ridge'?path:road);
-      if(this.route)this.C.lines([['山麓救援隊',this.route==='ridge'?'居民已上車。醫療組走診所山道，車隊多一格耐久。':'公路打通了。第三輛戰車跟著你們上山。']],true,3);
+      if(this.route)this.C.lines([['山麓救援隊',this.route==='ridge'?'上車了。走吧！':'公路通了。走吧！']],true,3);
     }
     else this.C.say(this.line.name,sec===3?'守住北側水塔，纜車就能送來醫療組':'先靠近任一翼接防，斑鳩掩護另一翼',3,'cy');
   }
@@ -50,7 +48,6 @@ export class HillsideFront extends BattleLine {
     this.leadPost=post.i;
     const opposite=this.posts[1-post.i];
     this.order(this.wing,[opposite.x-10,opposite.z+(opposite.i?6:-6)]);
-    if(this.enc.sec)this.C.lines([['斑鳩','你守'+post.name+'，我和裝甲連去'+opposite.name+'。']],true,2.2);
     if(this.enc.sec===3&&post.i===1)this.site.dispatchMedics?.();
     this.attack();
   }
@@ -64,7 +61,6 @@ export class HillsideFront extends BattleLine {
     if(this.signal==='decoy'&&this.enc.sec===1&&wave===0){
       // The machine drawn away by the siren survived and rejoins the climb.
       this.platoon('grunt',[hx(-119)+23,-5],1,this.line.posts[1],[HILL_ALLEY[2],HILL_ALLEY[1]]);
-      this.C.lines([['斑鳩','剛才被警笛引開的那台回來了！它從商店街往診所走。']],true,3);
     }
     for(const lane of [lead,1-lead]){
       const p=this.posts[lane],depth=[204,184,154,211][wave];
@@ -173,7 +169,7 @@ export class HillsideFront extends BattleLine {
     if(sec===4&&this.leadPost===1&&!this.posts[1].cut){
       const repaired=this.integrity<(this.capacity??3);
       this.integrity=Math.min(this.capacity??3,this.integrity+1);
-      this.C.lines([['醫療組',repaired?'纜車已到站，傷員由我們接手。車隊耐久恢復一格。':'醫療組到站，所有救護車都已通過。']],true,3);
+      this.C.lines([['醫療組',repaired?'纜車到了，傷員交給我們。':'醫療組到了！']],true,3);
     }
     this.resupply(2100);this.site.advance(sec);
     if(sec===HILL_LINES.length){
@@ -182,7 +178,6 @@ export class HillsideFront extends BattleLine {
     }else{
       const [x,z]=this.line.posts[0];
       this.setCheckpoint(sec,x-16,z,Math.PI/2,{integrity:this.integrity,...(this.route?{groundRoute:this.route,groundSignal:this.signal}:{})});
-      this.C.lines([[TANKS,'這一段守住了。讓救護車先走，我們到下一翼接防。']],true,2.3);
       this.startLine(sec);
     }
   }
@@ -198,7 +193,6 @@ export class HillsideFront extends BattleLine {
       if(this.nearby(this.C.player.pos,HILL_EXIT,39))this.site.advance(HILL_LINES.length+2);
       if(this.site.evacuated){
         this.phase=this.enc.state='done';this.marker=null;
-        this.C.lines([[COMMAND,'車隊已過隧道。山腳醫院回報，最後一輛也到了。']],true);
         return true;
       }
     }
