@@ -667,6 +667,7 @@ async function game() {
     const mm = Math.floor(S.time / 60), ss = String(Math.floor(S.time % 60)).padStart(2, '0');
     const rows = [['關卡', `${n}　${D.name}`], ['擊毀', S.kills], ['分數', S.score.toLocaleString()], ['時間', `${mm}:${ss}`], ['命中率', `${Math.round(acc * 100)}%`], ['最大連續擊破', S.maxChain], ['承受傷害', Math.round(S.dmgTaken)]];
     if (D.enc) rows.splice(1, 0, ['區域', `${win ? D.enc.secs.length : combat.enc.sec}/${D.enc.secs.length}`]);
+    rows.push(...(combat.enc?.front?.resultRows || []));
     if (S.cont) rows.push(['續關', `${S.cont} 次（評價最高 A）`]);
     $('resTable').innerHTML = rows.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('');
     $('result').style.display = 'flex';
@@ -1068,7 +1069,7 @@ async function game() {
       ap: player.ap, apMax: player.apMax, en: player.en / 100, parts: C.parts,
       rifle: C.rifle, msl: { ready: C.msl.cd >= 1 ? C.msl.max : 0, max: C.msl.max, marked:C.markFor, cd: C.msl.cd, locks: C.msl.locks.length },
       shield: C.shield, cannon: C.cannon, od: C.od, lockAlert: C.lockAlert, danger: player.ap / player.apMax < 0.3 ? 1 : 0,
-      radar, px: player.pos.x, pz: player.pos.z, route: C.enc && C.enc.ahead, wp: C.enc && C.enc.wp,
+      radar, px: player.pos.x, pz: player.pos.z, route: C.enc && C.enc.ahead, wp: C.enc && C.enc.wp, streets: C.enc?.front?.chart,
     });
     if (openingShot === 'district') district.frameDistrict(camera,C.def,boot/.66,world);
     else if (openingShot === 'fuji') world.frameFuji(camera, player, Math.min(1,boot/.86));

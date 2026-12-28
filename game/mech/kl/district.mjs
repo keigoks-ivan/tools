@@ -1,11 +1,12 @@
-import { sidewalkSurface, streetSurface } from '../scene-surfaces.mjs';
+
 import * as THREE from 'three';
 import {Faces,facadeMaps,tileWidths} from '../city-facades.mjs';
 import {fieldMaterial,signAtlas} from '../front-scenery.mjs';
 import {fieldTreeGeometry} from '../fieldart.js';
 import {carGeometry} from '../env.js';
 import {instancedCarMaterial} from '../car-material.js';
-import {districtLandmark,twinTowers} from './landmarks.mjs';
+import {districtLandmark,twinTowers} from './landmarks.mjs?v=4';
+import {lawnMask,roadLook,trimLook} from '../side-look.mjs?v=3';
 import {valleyFrame} from './valley.mjs';
 import {createConvoy} from './traffic.mjs';
 import {buildPenang,createFerries} from './penang.mjs';
@@ -61,10 +62,11 @@ export function buildKL(world,root){
   const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
   const pick=list=>list[Math.floor(rand()*list.length)];
   const standard=(roughness,metalness,extra={})=>new THREE.MeshStandardMaterial({roughness,metalness,...extra});
-  const facades=facadeMaps(world).map(([map,normalMap,roughnessMap],i)=>new Faces(new THREE.MeshStandardMaterial({
+  const facades=facadeMaps(world).map(([map,normalMap,roughnessMap],i)=>new Faces(world.cityFacade?.([0,1,3,4][i])??new THREE.MeshStandardMaterial({
     vertexColors:true,map:map??null,normalMap:normalMap??null,roughnessMap:roughnessMap??null,
     normalScale:new THREE.Vector2(.22,.22),roughness:i===0?.42:.83,metalness:i===0?.33:.035
-  })));
+  }),true));
+  const A=world.A||{},lawns=[],solids=[];
   if(typeof document!=='undefined' && !world.klStreetTexture){
     const url=new URL('./street-materials.webp',import.meta.url);
     // This district asset is versioned with its module; the shared-asset CDN is pinned independently.
@@ -124,19 +126,19 @@ export function buildKL(world,root){
     }
   }
   const floors={
-    road:new Faces(streetSurface(fieldMaterial(world,0xa6a8a3,.84,.085,'asphalt',true),id==='penang'?'penang':'kl')),
-    pavement:new Faces(sidewalkSurface(fieldMaterial(world,0xd1cdba,.88,.04,'precast',true))),
+    road:new Faces(roadLook(fieldMaterial(world,0xffffff,.84,.05,'asphalt',true),A,{key:id==='penang'?'penang':'kl',lines:[14,id==='penang'?11.8:13.1],shade:.72})),
+    pavement:new Faces(roadLook(fieldMaterial(world,0xffffff,.88,.03,'asphalt',true),A,{lots:.5,key:'kl-lot'})),
     grass:new Faces(turf),
   };
   const batches=new Map(),signs=[],pose=new THREE.Object3D(),col=new THREE.Color();
   const bucket=(key,geo,material,owned=true)=>batches.set(key,{geo,material,owned,matrices:[],colors:[]});
-  bucket('solid',new THREE.BoxGeometry(),standard(.68,.12));
+  bucket('solid',new THREE.BoxGeometry(),trimLook(standard(.72,.08),A));
   bucket('window',new THREE.BoxGeometry(),standard(.21,.42));
   bucket('signal',new THREE.BoxGeometry(),new THREE.MeshBasicMaterial());
   if(id==='bintang')bucket('train',new THREE.BoxGeometry(),standard(.29,.33));
   bucket('paint',new THREE.BoxGeometry(),standard(.84,.025));
-  bucket('pole',new THREE.CylinderGeometry(.82,1,1,9),standard(.64,.19));
-  bucket('arch',archGeometry(),standard(.79,.04));
+  bucket('pole',new THREE.CylinderGeometry(.82,1,1,12),trimLook(standard(.64,.19),A,{steel:true}));
+  bucket('arch',archGeometry(),trimLook(standard(.82,.03),A));
   bucket('dome',new THREE.LatheGeometry([[.75,0],[.97,.16],[1,.33],[.89,.51],[.62,.70],[.23,.86],[.025,1]].map(([x,y])=>new THREE.Vector2(x,y)),20),standard(.48,.42));
   bucket('dial',new THREE.SphereGeometry(1,16,8),standard(.64,.15));
   bucket('star',starPrism(),standard(.29,.54));
@@ -169,7 +171,7 @@ export function buildKL(world,root){
   }
   const box=(x,y,z,w,h,d,tint,...rot)=>put('solid',x,y,z,w,h,d,tint,...rot);
   const pane=(...args)=>put('window',...args);
-  const wall=(x,z,w,d,top,bottom)=>world.addCollider({x0:x-w/2,x1:x+w/2,z0:z-d/2,z1:z+d/2,top,...(bottom===undefined?{}:{bottom})});
+  const wall=(x,z,w,d,top,bottom)=>{if(bottom===undefined&&w*d>4)solids.push([x,z,w,d]);world.addCollider({x0:x-w/2,x1:x+w/2,z0:z-d/2,z1:z+d/2,top,...(bottom===undefined?{}:{bottom})});};
   const sign=(...args)=>signs.push(args);
   function beam(a,b,w,h,tint){
     const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],length=Math.hypot(dx,dy,dz);
@@ -177,6 +179,7 @@ export function buildKL(world,root){
   }
   function ground(k,x,z,w,d,y,tint,scale=6){
     const pts=[[x-w/2,y,z-d/2],[x-w/2,y,z+d/2],[x+w/2,y,z+d/2],[x+w/2,y,z-d/2]];
+    if(k==='grass'&&y<.3)lawns.push([x,z,w,d]);else if(k!=='grass'&&y>.12)solids.push([x,z,w,d]);
     floors[k].quad(pts,pts.map(v=>[v[0]/scale,v[2]/scale]),tint);
   }
   function ribbon(kind,points,width,y,tint,scale){
@@ -193,7 +196,7 @@ export function buildKL(world,root){
   function lake(outline,color,name='tasik',level=.31){
     const s=new THREE.Shape(outline.map(([x,z])=>new THREE.Vector2(x,-z)));
     const g=new THREE.ShapeGeometry(s).rotateX(-Math.PI/2).translate(0,level,0);
-    const m=new THREE.Mesh(g,standard(.16,.48,{color,normalMap:world.A?.asphN??null,normalScale:new THREE.Vector2(.10,.19)}));
+    const m=new THREE.Mesh(g,standard(.14,.30,{color:new THREE.Color(color).multiplyScalar(name==='tasik'?.42:1),normalMap:world.A?.asphN??null,normalScale:new THREE.Vector2(.10,.19)}));
     const uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)/22,uv.getY(i)/11);
     if(name==='tasik'){
       // Wind shear on the reflected skyline and concentric wakes under the jets.
@@ -235,9 +238,13 @@ export function buildKL(world,root){
   const blocks=neighbourhood({put,box,ground,wall,cladding,roof,cityWall,panel,tree,shrub,beam,shade});
   function facade(x,z,w,d,h,style,tint,base=0){
     const x0=x-w/2,x1=x+w/2,z0=z-d/2,z1=z+d/2,T=tileWidths[style];
+    // 起火的樓：由座標決定，不動建築亂數。火在朝街的一面，樓頂冒煙
+    const lot=k=>Math.abs(Math.sin(x*3.71+z*9.13+k*37.7)*9631.77)%1,[cols,rows]=[[16,10],[12,8],[6,6],[6,6]][style];
+    const burning=!base&&h>13&&Math.abs(x)<640&&Math.abs(z)<640&&lot(1)<.12,side=z<80?0:1,live=lot(5)<.6?1:0;let index=-1;
     for(const [a,b] of [[[x0,z1],[x1,z1]],[[x1,z0],[x0,z0]],[[x0,z0],[x0,z1]],[[x1,z1],[x1,z0]]]){
-      const u=Math.hypot(b[0]-a[0],b[1]-a[1])/T;
-      facades[style].quad([[a[0],base,a[1]],[b[0],base,b[1]],[b[0],base+h,b[1]],[a[0],base+h,a[1]]],[[0,0],[u,0],[u,h/T],[0,h/T]],tint);
+      const u=Math.hypot(b[0]-a[0],b[1]-a[1])/T,lit=burning&&++index===side,along=.3+.4*lot(3),level=(Math.floor(h*(.3+.32*lot(4))/T*rows)+.5);
+      if(lit&&live&&world.smokeSites&&world.smokeSites.length<12)world.smokeSites.push(new THREE.Vector3(a[0]+(b[0]-a[0])*along,h*.97,a[1]+(b[1]-a[1])*along));
+      facades[style].quad([[a[0],base,a[1]],[b[0],base,b[1]],[b[0],base+h,b[1]],[a[0],base+h,a[1]]],[[0,0],[u,0],[u,h/T],[0,h/T]],tint,lit?.62:burning?.1:0,lit?[u*along*cols,level,live]:[-99,-99,0]);
     }
   }
   function tower(x,z,w,d,h,style,far=false){
@@ -540,6 +547,10 @@ export function buildKL(world,root){
   }
   occlusion.finish(root,'騎樓與建築基腳陰影',false);
   for(const [name,f] of Object.entries(floors))f.finish(root,name,false);
+  if(typeof document!=='undefined'){
+    const E={x0:-700,z0:-700,w:1400,d:1400};
+    world.turf?.enter('kl',lawnMask(lawns,solids,E),E,null);
+  }
   cityFaces.finish(root,'吉隆坡商業立面');
   streetFaces.finish(root,'吉隆坡街屋立面');
   facades.forEach((f,i)=>f.finish(root,'frontage-'+i));

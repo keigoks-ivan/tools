@@ -1155,7 +1155,7 @@ export class Encounter {
     const proximity = pillar ? Math.hypot(pillar.x-C.player.pos.x,pillar.z-C.player.pos.z) : 75;
     const glass = C.cockpit?.root?.visible;
     const intensity = this.training ? (glass ? .3 : .5) : 0;
-    const quiet = this.training ? 1 : clamp((proximity-45)/90, 0, 1) * (C.lockTarget ? .14 : .26);   // 走近就完全收掉，不壓在準星底下
+    const quiet = this.training ? 1 : this.front?.noRing ? 0 : clamp((proximity-45)/90, 0, 1) * (C.lockTarget ? .14 : .26);   // 走近就完全收掉，不壓在準星底下
     for (const m of B.pillars) m.visible = intensity > 0;
     B.mat.uniforms.a.value = B.a * clamp((proximity-9)/55, .035, 1) * intensity;
     B.ring.material.opacity = 0.8 * B.a * quiet;

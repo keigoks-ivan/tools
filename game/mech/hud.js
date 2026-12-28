@@ -750,13 +750,14 @@ export class HUD {
       const hint = layoutText(X, this.layouts, 'frontHint', front.hint, Math.min(820, W - 32));
       hint.lines.forEach((line, i) => this.text(line, W / 2, y + this.fontSize(19) + 4 + i * (hintSize + 4), 14, 'ink2', .96, 'center', 700, SANS));
       this.gauges(EN.front.gauges, W / 2, y + this.fontSize(19) + 12 + hint.lines.length * (hintSize + 4), scoped);
-      for (const { name, position } of scoped ? [] : EN.front.waypoints) {
+      this.streetChart(EN.front.chart, W, H, scoped);
+      for (const { name, position, col = 'cy', on = false } of scoped ? [] : EN.front.waypoints) {
         const p = this.proj(position, {});
-        if (!this.inWindow(p, 30) || p.y > H - 35) this.edgeMark(p, 'cy', name, W, H);
+        if (!this.inWindow(p, 30) || p.y > H - 35) this.edgeMark(p, col, name, W, H);
         else {
-          const r = 7 * s;
-          X.beginPath();X.moveTo(p.x,p.y-r);X.lineTo(p.x+r,p.y);X.lineTo(p.x,p.y+r);X.lineTo(p.x-r,p.y);X.closePath();this.sk('cy');
-          this.text(name,p.x,p.y+17*s,14,'cy',1,'center',700,SANS);
+          const r = (on ? 11 : 7) * s;
+          X.beginPath();X.moveTo(p.x,p.y-r);X.lineTo(p.x+r,p.y);X.lineTo(p.x,p.y+r);X.lineTo(p.x-r,p.y);X.closePath();this.sk(col);
+          this.text(name,p.x,p.y+(on?22:17)*s,on?20:15,col,1,'center',700,SANS);
         }
       }
     }
@@ -826,11 +827,26 @@ export class HUD {
     this.sk('cy', 0.95, 1.6);
     this.text(`${Math.round(EN.dist)}m`, p.x, p.y + r + 11 * s, 11, 'cy', 0.95, 'center', 700);
   }
+  // 車隊的街道圖：灰線＝街，粗線＝車隊可以走的下一條，方塊＝巴士，菱形＝終點，紅點＝敵機
+  streetChart(m, W, H, scoped) {
+    if (!m || scoped || this.inCab) return;   // 座艙裡畫在雷達上（cockpit.js drawRadar）
+    const X = this.x, s = this.s, R = 3, k = 25 * s, w = k * R * 2, cx = W - w / 2 - 46 * s, cy = H * .36;
+    const at = (x, z) => [cx + x / 160 * k, cy + z / 160 * k], line = (a, b, col, lw, al) => { X.beginPath(); X.moveTo(...at(a[0] * 160, a[1] * 160)); X.lineTo(...at(b[0] * 160, b[1] * 160)); this.sk(col, al, lw * s); };
+    X.save(); X.fillStyle = 'rgba(5,12,16,.5)'; X.fillRect(cx - w / 2 - 14 * s, cy - w / 2 - 14 * s, w + 28 * s, w + 28 * s);
+    for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) for (const n of m.near([i, j])) if (n[0] > i || n[1] > j) line([i, j], n, 'dim', 1.4, .55);
+    for (const o of m.opts || []) line(m.at, o.n, { block: 'rd', air: 'am', chase: 'am', people: 'gr', clear: 'cy' }[o.kind], o === m.choice ? 5 : 2.4, o === m.choice ? .7 + .3 * Math.sin(this.t * 7) : .8);
+    const dot = (x, z, r, col) => { const p = at(clamp(x, -520, 520), clamp(z, -520, 520)); X.beginPath(); X.rect(p[0] - r * s, p[1] - r * s, r * 2 * s, r * 2 * s); X.fillStyle = rgba(col, 1); X.fill(); };
+    for (const e of m.foes) if (!e.dead) dot(e.pos.x, e.pos.z, 2.2, 'rd');
+    for (const b of m.buses) if (b.live) dot(b.x, b.z, 2.6, 'gr');
+    const g = at(m.goal[0] * 160, m.goal[1] * 160), r = 7 * s; X.beginPath(); X.moveTo(g[0], g[1] - r); X.lineTo(g[0] + r, g[1]); X.lineTo(g[0], g[1] + r); X.lineTo(g[0] - r, g[1]); X.closePath(); this.sk('cy', 1, 2 * s);
+    const p = at(clamp(m.me.pos.x, -520, 520), clamp(m.me.pos.z, -520, 520)); X.translate(...p); X.rotate(Math.PI - m.me.yaw); X.beginPath(); X.moveTo(0, -7 * s); X.lineTo(5 * s, 6 * s); X.lineTo(-5 * s, 6 * s); X.closePath(); X.fillStyle = '#fff'; X.fill();
+    X.restore();
+  }
   // 外傳任務的量表（速度增幅、追兵距離、暴露程度、車隊乘客…）：一排並列在任務提示下面
   //   {label 左上的字, sub 右上的數值, v 0～1, col 顏色, alert 閃爍}
   gauges(list, x, y, scoped) {
     if (!list?.length) return;
-    const s = this.s, gap = 18 * s, w = Math.min(190 * s, (this.w * .8 - gap * (list.length - 1)) / list.length), fs = this.fontSize(13);
+    const s = this.s, gap = 18 * s, w = Math.min((list.length > 3 ? 118 : 190) * s, (this.w * .8 - gap * (list.length - 1)) / list.length), fs = this.fontSize(13);
     let left = x - (w * list.length + gap * (list.length - 1)) / 2;
     for (const g of list) {
       const a = g.alert ? .55 + .45 * Math.sin(this.t * 14) : 1;

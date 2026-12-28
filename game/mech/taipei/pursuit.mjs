@@ -2,7 +2,7 @@
 //   一直飛。速度越快火力越強（drive）；慢下來，後面的追兵（獵隊）就會咬上來。
 //   目標沿環狀航道逃走，貼著它的尾流飛會補能量。攔截機擋在前方，放過的會加入後面的獵隊。
 import * as THREE from 'three';
-import {Mission,V,clamp,rand,damp} from '../mission-kit.mjs?v=2';
+import {Mission,V,clamp,rand,damp} from '../mission-kit.mjs?v=3';
 
 export const CHASE={
   slow:58,fast:124,min:.6,max:2.2,          // 速度（公尺／秒）→ 火力倍率

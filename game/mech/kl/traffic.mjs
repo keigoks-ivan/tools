@@ -125,16 +125,34 @@ export function createConvoy(root,route,ferries=null,streetscape=null){
     }
     fleet.instanceMatrix.needsUpdate=lamps.instanceMatrix.needsUpdate=lamps.instanceColor.needsUpdate=true;
   }
+  // 任務自己開車：list＝每輛的 {x,z,dx,dz,turn,live,tilt}；free 時 update 不再移動車隊
+  function place(list,dt=0){
+    clock+=dt;
+    for(let bus=0;bus<fleet.count;bus++){
+      const b=list[bus],level=route.district==='klcc'&&b.x>-20&&b.x<340&&b.z>-20&&b.z<340 ? .33 : .16;
+      pose.position.set(b.x,level,b.z);pose.rotation.set(0,-Math.atan2(b.dz,b.dx),b.tilt||0);pose.updateMatrix();fleet.setMatrixAt(bus,pose.matrix);
+      fleet.setColorAt(bus,color.setHex(b.live===false?0x2a2725:0xffffff));
+      let n=bus*4;
+      for(const side of [-1,1])for(const end of [-1,1]){
+        offset.makeTranslation(end*5.445,1.375,side*.91).premultiply(pose.matrix);lamps.setMatrixAt(n,offset);
+        const on=b.live!==false&&(b.turn===side||b.turn===2)&&(clock+bus*.085)%.72<.36;
+        lamps.setColorAt(n++,on?color.setRGB(4.5,1.35,.04):color.setHex(b.live===false?0x151311:end>0?0x978357:0xb54032));
+      }
+    }
+    pose.rotation.set(0,0,0);
+    fleet.instanceMatrix.needsUpdate=fleet.instanceColor.needsUpdate=lamps.instanceMatrix.needsUpdate=lamps.instanceColor.needsUpdate=true;
+  }
   draw();
-  return {fork,gates,
+  return {fork,gates,free:false,place,
     setCourse(useDetour){
       ({pts,dist,lane,tangent}=useDetour?detour:streets);
       return useDetour?alternate:route;
     },
-    reset(sec){ferries?.reset(sec);clock=0;traveled=target(sec);draw();streetscape?.(clock,sec,false);},
+    reset(sec){ferries?.reset(sec);clock=0;traveled=target(sec);if(!this.free)draw();streetscape?.(clock,sec,false);},
     update(dt,sec,done){
       ferries?.update(dt,sec,done);
       clock+=dt;streetscape?.(clock,sec,done);
+      if(this.free)return;
       const remaining=target(done?route.secs.length:sec)-traveled;
       if(remaining<=.01)return;
       traveled+=Math.min(remaining,dt*Math.min(18,2.5+remaining*.7));draw();

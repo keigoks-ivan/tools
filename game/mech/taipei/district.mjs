@@ -1,4 +1,4 @@
-import { atlasLook, roadLook, trimLook, paveMask } from '../side-look.mjs?v=2';
+import { atlasLook, roadLook, trimLook, paveMask ,riverLook} from '../side-look.mjs?v=3';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {streetside} from './streetside.mjs';
@@ -61,24 +61,10 @@ export async function prepareDistrict(A,heightSource) {
     signs:lit({map:signs()}), glass:atlasLook(lit({map}),A,FACES.arcade,'arcade'),
     road:roadLook(lit({map:A.asphD,normalMap:A.asphN,normalScale:new THREE.Vector2(.5,.5)}),A,{lots:.03}),
     stone:lit({map:A.rockD,normalMap:A.rockN,normalScale:new THREE.Vector2(.22,.22)}),
-    water:lit({color:0x466d68,metalness:.22,roughness:.39,normalMap:A.asphN,normalScale:new THREE.Vector2(.11,.05)}),
+    water:lit({color:0x2c4038,metalness:.02,roughness:.2,envMapIntensity:1.1}),
 
   };
-  sharedMaterials.water.onBeforeCompile=s=>{
-    s.uniforms.riverClock={value:0};sharedMaterials.water.userData.clock=s.uniforms.riverClock;
-    s.fragmentShader='uniform float riverClock;\n'+s.fragmentShader
-      .replace('#include <map_fragment>', `#include <map_fragment>
-        vec2 current=vNormalMapUv*vec2(.58,2.1);
-        vec2 chop=texture2D(normalMap,current+riverClock*vec2(-.41,.13)).rg-.5;
-        vec2 eddy=texture2D(normalMap,vec2(current.y*.59,-current.x)+riverClock*vec2(.16,-.37)+.35*chop).rg-.5;
-        float breakers=smoothstep(.082,.21,chop.y+eddy.x);
-        diffuseColor.rgb=mix(diffuseColor.rgb*vec3(.79,.85,.83),vec3(.15,.28,.28),breakers*.43);
-      `)
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        normal.xy+=vec2(.11,.22)*(chop+eddy)+vec2(.015,.009)*sin(vNormalMapUv.y*7.+riverClock*2.1+sin(vNormalMapUv.x*.81));
-        normal=normalize(normal);
-      `);
-  };
+  sharedMaterials.water.userData.clock={value:0};riverLook(sharedMaterials.water,sharedMaterials.water.userData.clock);
   let xinyiMaterials;
   function commercialMaterials(){
     if(xinyiMaterials)return xinyiMaterials;

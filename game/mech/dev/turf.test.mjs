@@ -31,7 +31,7 @@ test('畫質：最低不畫、低畫質只有一半，沒有設定的場地不�
   const T = new Turf(world(), null), p = { x: 0, y: 2, z: 0 }; T.enter('valley'); T.update(p); const full = live(T).length;
   T.setLevel(0); T.update(p); const half = live(T).length; assert.ok(half < full * .62 && half > full * .38, `${half}/${full}`);
   T.setLevel(-1); T.update(p); assert.equal(T.mesh.visible, false);
-  T.setLevel(1); T.enter('kl'); T.update(p); assert.equal(T.mesh.visible, false);
+  T.setLevel(1); T.enter('nowhere'); T.update(p); assert.equal(T.mesh.visible, false);
   assert.equal(T.mesh.geometry.index.count / 3, 6);
 });
 test('市區只長在草地地塊；十關裡除了第 7 關都有設定', () => {

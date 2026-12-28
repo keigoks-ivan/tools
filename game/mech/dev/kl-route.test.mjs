@@ -5,6 +5,9 @@ import {KL_STAGES} from '../kl/campaign.mjs';
 import {buildKL} from '../kl/district.mjs';
 import {parse} from '../encounter.js';
 import {World} from '../env.js';
+import {ConvoyRun} from '../kl/convoy-run.mjs?v=1';
+import {PLANS} from '../kl/convoy-stages.mjs?v=1';
+import {linkKey,streetMap} from '../kl/convoy-map.mjs?v=1';
 
 function build(route){
   const world=Object.create(World.prototype),root=new Group();
@@ -37,10 +40,10 @@ test('eight routes name each point, keep multiple wave battles and allow strike 
       paths++;
     }
   }
-  assert.equal(paths,11);
+  assert.equal(paths,8);   // 岔路改由任務裡的選路處理
 });
 
-test('all four buses steer around corners without snapping and stay clear of buildings on all eleven paths',()=>{
+test('all four buses steer around corners without snapping and stay clear of buildings on all eight paths',()=>{
   const mat=new Matrix4(),pos=new Vector3();
   for(const {route} of KL_STAGES){
     const {root,world,convoy}=build(route),fleet=root.getObjectByName('末班車隊');
@@ -72,4 +75,15 @@ test('traffic signals and moving monorail rewind with the campaign checkpoint wi
   assert.equal(train.position.x,start);
   assert.deepEqual(signals.instanceColor.array,first);
   root.traverse(node=>assert.ok(!node.isLight));
+});
+
+test('任務可以走的街都沒有柱子或攤位擋住巴士，每段終點仍然開得到',()=>{
+  for(const {route} of KL_STAGES){
+    const {world}=build(route),P=PLANS[route.district],open=streetMap(route.district),shut=new Set();
+    const probe={C:{world}};
+    for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++)for(const m of open.near([i,j]))if(ConvoyRun.prototype.jammed.call(probe,[i,j],m))shut.add(linkKey([i,j],m));
+    const map=streetMap(route.district,shut);
+    let at=P.start;for(const L of P.legs){if(L.type==='drive'){assert.ok((map.reach(L.to).get(at.join())??99)<=8,`${route.district} ${L.name} 封住 ${shut.size}`);at=L.to;}if(L.type==='boss')assert.ok(map.near(at).some(n=>n.join()===L.exit.join()),route.district+' 出口');}
+    assert.ok(shut.size<=22,`${route.district} 封住 ${shut.size}`);
+  }
 });

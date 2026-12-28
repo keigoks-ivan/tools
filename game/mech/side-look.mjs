@@ -84,7 +84,15 @@ export function atlasLook(m, A, tiles, id) {
 }
 
 // 馬路與街廓地面。lots：高度低於這個值的大片鋪面改成一塊一塊的停車場、水泥地、磚地、碎石地
-export function roadLook(m, A, { lots = -9, key = '' } = {}) {
+// 160 公尺街廓的標線：車道虛線、斑馬線、停止線、路緣黃線與輪跡。half＝路中到路緣，yellow＝黃線位置
+const LINES = (half, yellow) => `{
+          vec2 gd=abs(mod(p+80.,160.)-80.); float ac=min(gd.x,gd.y), al=max(gd.x,gd.y), run=smoothstep(${half.toFixed(1)},${(half + .3).toFixed(1)},al), old=clamp(.80-.55*smoothstep(.45,.75,mid)+.25*(bn(p*3.)-.5),.2,.95);
+          float lane=${(half * .47).toFixed(2)}, track=1.-smoothstep(.2,.8,abs(abs(mod(ac,lane)-lane*.5)-1.05)); road*=1.-run*track*.16;
+          float dash=step(22.,al)*rl(abs(ac-lane),.10)*rl(abs(mod(al,10.)-5.),2.1);
+          float zebra=rl(abs(al-17.8),1.8)*rl(abs(mod(ac+.81,1.62)-.81),.42)*step(ac,12.), stopLine=rl(abs(al-21.),.24)*step(ac,12.);
+          road=mix(road,vec3(.62,.61,.54),max(dash,max(zebra,stopLine))*run*old); road=mix(road,vec3(.60,.37,.05),rl(abs(ac-${yellow.toFixed(1)}),.11)*run*old);
+        }`;
+export function roadLook(m, A, { lots = -9, key = '', lines = null, shade = 1 } = {}) {
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, ground(A)); WORLD_V(sh);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
@@ -102,6 +110,7 @@ export function roadLook(m, A, { lots = -9, key = '' } = {}) {
         vec2 pc=floor(p/vec2(17.,29.)), pf=fract(p/vec2(17.,29.))*vec2(17.,29.); float ps=bh(pc);
         vec2 pd=abs(pf-vec2(5.+6.*bh(pc+3.),9.+9.*bh(pc+5.)))-vec2(1.2+2.4*bh(pc+7.),1.4+5.*bh(pc+9.)); float pe=max(pd.x,pd.y)+.10*(bn(p*2.1)-.5);
         float mend=step(.52,ps)*(1.-smoothstep(-px,px,pe)); road=mix(road,vec3(.040,.042,.045)*(.7+.9*bn(p*7.)*near+.2),mend*.72); road*=1.-step(.52,ps)*rl(abs(pe),.05)*.5;
+        road*=${shade.toFixed(2)}; ${lines ? LINES(...lines) : ''}
         road*=1.-.34*smoothstep(.62,.80,bn(p/3.3+40.))*smoothstep(.45,.7,bn(p/1.1));   // 油漬
         float dirt=smoothstep(.52,.75,bf(p/13.+31.)); road=mix(road,vec3(.115,.104,.086)*(.6+.8*mid),dirt*.34); wet*=1.-dirt*.5;
         #if ${lots > -5 ? 1 : 0}
@@ -212,4 +221,23 @@ export function paveMask(buckets, rect, size = 1024) {
     g.beginPath(); q.forEach((v, j) => g[j ? 'lineTo' : 'moveTo'](U(p[v * 3]), V(p[v * 3 + 2]))); g.closePath(); g.fill(); g.stroke();
   }
   return g.getImageData(0, 0, size, size);
+}
+
+// 河水：深色、映天光，波紋由三層雜訊推動。clock＝{value:秒}
+export function riverLook(m, clock) {
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.riverClock = clock; WORLD_V(sh);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vLW, vLN; uniform float riverClock; ${NOISE}`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        vec2 p=vLW.xz; float t=riverClock, px=length(fwidth(p)), slick=smoothstep(.42,.66,bf(p/61.+t*.012));
+        diffuseColor.rgb*=.80+.42*bf(p/37.+7.); roughnessFactor=mix(.23,.10,slick);`)
+      .replace('#include <normal_fragment_maps>', `
+        float n1=bn(p*.17+vec2(t*.12,0.)), n2=bn(p*.36+vec2(0.,-t*.18)), n3=bn(p*1.07+vec2(t*.28,t*.11)), fine=1.-smoothstep(.16,1.1,px);
+        vec2 g=vec2(.020,.040)*cos(p.x*1.1+p.y*1.7+11.*n1+t*.8)+vec2(.026,-.028)*cos(p.x*2.1-p.y*1.3+9.*n2-t*1.1)+vec2(.045,.028)*cos(p.x*4.6+p.y*6.2+13.*n3+t*1.6)*fine;
+        g*=(.25+.75*(1.-smoothstep(.5,2.9,px)))*(1.-.6*slick);
+        normal=normalize(mat3(viewMatrix)*vec3(-g.x,1.,-g.y));`);
+  };
+  m.customProgramCacheKey = () => 'side-river-v1';
+  return m;
 }

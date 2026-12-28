@@ -316,7 +316,7 @@ const DOME_FRAG = `
     occ = max(occ, g * (0.4 + 0.35 * ln));
     emit += g * ln * vec3(0.2, 0.45, 0.6) * 0.3;
     // 覺醒：接縫發紅光；耐久低：接縫紅色脈動
-    emit += vec3(2.2, 0.16, 0.1) * (seam + edge * 0.1) * (od * 0.6 + alert);
+    emit += vec3(2.2, 0.16, 0.1) * (seam + edge * 0.1) * (od * 0.6 * smoothstep(34.0, 62.0, ang) + alert);
     gl_FragColor = vec4(emit, occ);
   }`;
 
@@ -1239,8 +1239,21 @@ export class Cockpit {
       for (let i = 0; i < ui.route.length; i += 2) { const [X, Y] = tr(ui.route[i], ui.route[i + 1]); if (i) x.lineTo(X, Y); else x.moveTo(X, Y); }
       x.stroke(); x.restore();
     }
-    if (ui.wp) {
-      let [X, Y] = tr(ui.wp.x, ui.wp.z);
+    // 車隊任務：下一個路口可以走的街，依內容上色，選中的閃爍；終點用下面的菱形
+    if (ui.streets) {
+      const S = ui.streets, a = tr(S.at[0] * 160, S.at[1] * 160);
+      x.save(); x.beginPath(); x.arc(cx, cy, R - 4, 0, Math.PI * 2); x.clip(); x.lineCap = 'round';
+      for (const o of S.opts || []) {
+        const b = tr(o.n[0] * 160, o.n[1] * 160), on = o === S.choice;
+        x.globalAlpha = on ? .72 + .28 * Math.sin(t * 7) : .85; x.lineWidth = on ? 13 : 7;
+        x.strokeStyle = { block: this.mfd.rd, air: this.mfd.am, chase: this.mfd.am, people: this.mfd.gr, clear: this.mfd.cy }[o.kind];
+        x.beginPath(); x.moveTo(...a); x.lineTo(...b); x.stroke();
+      }
+      x.restore(); x.globalAlpha = 1;
+    }
+    const mark = ui.wp || (ui.streets?.goal && { x: ui.streets.goal[0] * 160, z: ui.streets.goal[1] * 160 });
+    if (mark) {
+      let [X, Y] = tr(mark.x, mark.z);
       const d = Math.hypot(X - cx, Y - cy);
       if (d > R - 14) { X = cx + (X - cx) / d * (R - 14); Y = cy + (Y - cy) / d * (R - 14); }
       const s = 13 + Math.sin(t * 5) * 2;

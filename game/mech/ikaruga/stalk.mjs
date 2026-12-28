@@ -2,7 +2,7 @@
 //   自己挑屋頂開槍。沒被發現時的第一槍（冷槍）威力加倍；開槍後幾秒，反擊砲火會落在你開槍的位置，要先換地方。
 //   五種段落：pick 清除哨兵、pair 同時擊破、column 攔截縱隊、siege 反包圍、duel 對手狙擊手。
 import * as THREE from 'three';
-import {Mission,rand,damp,V,clamp} from '../mission-kit.mjs?v=2';
+import {Mission,rand,damp,V,clamp} from '../mission-kit.mjs?v=3';
 import {PLANS} from './stalk-stages.mjs?v=1';
 
 export const STALK={
@@ -283,20 +283,6 @@ export class Stalk extends Mission {
     if(S.air)this.fly(e,dt,_r,face,{aim:alert?this.chest(V()):null,boost:.5});
     else this.walk(e,dt,_r,face,alert?this.chest(V()):null);
     this.shootBack(e,dt,alert,170);
-  }
-  shootBack(e,dt,ready,dmg,gap=[2.6,4]){
-    const S=e.frontActor,C=this.C;
-    if(!ready||C.dead||e.stagT>0)return;
-    S.fire-=dt;if(S.fire<.7)e.warn=1;
-    if(S.fire<=0){S.fire=rand(...gap)*C.tier.fire;C.shell(e,this.muzzle(e),this.chest(V()),260,dmg);}
-  }
-  walk(e,dt,pos,face,aim){
-    const S=e.frontActor;
-    e.vel.subVectors(pos,e.pos).divideScalar(Math.max(dt,.001));if(e.vel.lengthSq()>900)e.vel.setLength(30);
-    e.pos.copy(pos);e.grounded=true;e.airborne=false;
-    e.face+=Math.atan2(Math.sin(face-e.face),Math.cos(face-e.face))*(1-Math.exp(-4*dt));
-    e.stagT=Math.max(0,e.stagT-dt);e.lastHit+=dt;this.see(e,dt);S.age+=dt;e.thrust=0;
-    e.m.animate(dt,{vel:e.vel,grounded:true,clearance:0,boost:0,torsoYaw:e.face,pitch:0,thrust:0,lookAt:aim,aim,lean:.1,stagger:e.stagT,groundAt:e.groundAt});
   }
   // 太靠近、或在空中飛得太顯眼就會被看見
   watch(dt){

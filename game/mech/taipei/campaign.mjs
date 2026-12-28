@@ -1,6 +1,6 @@
 import {INLAND_STAGES} from './inland.mjs';
 import {riverDepth} from './rivers.mjs';
-import {pursuit} from './pursuit-stages.mjs?v=2';
+import {pursuit} from './pursuit-stages.mjs?v=3';
 
 // Local mission layouts compress the distances between the real landscape references.
 const CHAPTERS = [

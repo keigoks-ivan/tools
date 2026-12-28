@@ -1,4 +1,6 @@
 // Coordinates are scaled streets in each playable district. A change of chapter moves the convoy across town.
+import {convoyRun} from './convoy-run.mjs?v=1';
+import {PLANS} from './convoy-stages.mjs?v=1';
 const driver='莉娜・末班車司機', radio='阿迪・調度員';
 const sector=(tip,amb,amb2,extra={})=>({tip,amb,amb2,...extra});
 const priority=(name,kind,ap=1.4)=>({strike:true,boss:{name,kind,ap,where:'out'}});
@@ -22,7 +24,7 @@ function chapter(district,name,en,fieldLabel,pts,brief,start,end,secs,par,music,
     route:{district,fork,advance:stops[district],pts:pts.map(([x,z])=>[x*160,z*160]),secs:secs.map((s,i)=>({...s,at:[1,2,3,5,6,7,8][i]})),over: tier>=5?3:2, waveDeadline: 20-2*tier, waveGap:4, cp:[2,4,6],arena:95,fin:52,par}};
 }
 
-export const KL_STAGES=[
+const CHAPTERS=[
   chapter('brickfields','最後一班不是空車','THE LAST SERVICE','磚廠區',
     [[-3,-1],[-1,-1],[-1,0],[1,0],[1,1],[0,1],[0,2],[2,2],[2,0]],
     ['末班巴士已在總站登記回廠，司機莉娜卻從磚廠區打來。她車上還有乘客，後面還跟著三輛沒有電台的車。','調度員阿迪認出她的小習慣。轉彎前，她總會在方向盤上敲兩下。這次無線電裡傳回了四組敲聲。'],
@@ -140,3 +142,8 @@ export const KL_STAGES=[
      sector('在音樂噴泉西岸擊破「零班次」，讓四輛巴士進入湖濱廣場','grunt@side heli@rise',null,{boss:{kind:'heavy',name:'零班次',where:'out',ap:2.35,escort:{kind:'heavy',where:'side',name:'湖濱護盾機'},halfWave:'ace@drop*2',lowWave:'brawler@side heli@rise',half:[[radio,'第四輛趕到了！四個司機都在聽，等妳報站。']],low:[[driver,'再一下。妳握著麥克風，我替妳按住開關。']]}})],
     680,5,'stronghold',6)
 ];
+// 八關都是帶車隊突圍：出發點跟著車隊路線，不用原本的岔路
+export const KL_STAGES=CHAPTERS.map(D=>{
+  const plan=PLANS[D.route.district];
+  return {...D,tip:'飛到哪條街，車隊就跟到哪條街',route:{...D.route,fork:undefined},front:convoyRun({...plan,district:D.route.district})};
+});

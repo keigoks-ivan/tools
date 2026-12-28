@@ -61,6 +61,13 @@ export function basinSurface(A){
       // 兩個角度、兩種大小交錯的草地，再加上乾草、踩出來的泥地與遠處的明暗
       vec2 gq=mat2(.8,.6,-.6,.8)*p;
       float mixG=smoothstep(.36,.64,gn(p/3.7)*.5+gn(p/11.3)*.5),macro=gf(p/140.),dry=gf(p/47.+7.);
+      // 樹冠：兩種大小，加上朝光面與背光面的明暗、山溝的深色，遠看才有起伏
+      float reach=length(basinPos-cameraPosition),fineT=1.-smoothstep(500.,1500.,reach);
+      vec2 cq=p/52.+vec2(grove*.3),lean=vec2(.0085,.0062);
+      float c0=texture2D(crowns,cq).g,c1=texture2D(crowns,cq+lean).g,b0=texture2D(crowns,p/173.+.4).g,b1=texture2D(crowns,p/173.+.4+lean).g;
+      float relief=clamp((c0-c1)*3.4*fineT+(b0-b1)*3.2,-.55,.8),gully=gf(vec2(dot(p,vec2(.8,.6)),dot(p,vec2(-.6,.8))*.38)/83.);
+      green*=(1.+relief)*mix(.42,.98,smoothstep(.28,.70,gully))*vec3(1.06,.96,.74);
+      green=mix(green,green*vec3(1.42,1.20,.62),smoothstep(.55,.72,gf(p/61.+19.))*.55);
       vec3 field=mix(texture2D(map,p/5.).rgb,texture2D(map,gq/7.3+.37).rgb,mixG)*1.30;
       field=mix(vec3(dot(field,vec3(.3,.6,.1))),field,.82)*mix(.70,1.20,macro);
       field=mix(field,field*vec3(1.45,1.16,.88),smoothstep(.44,.66,dry)*(.55+.4*pasture));
@@ -82,6 +89,9 @@ export function basinSurface(A){
       float border=max(abs(geoUv.x-.5),abs(geoUv.y-.5));
       float extent=(1.0-smoothstep(.455,.50,border))*smoothstep(540.0,880.0,length(p));
       vec3 landcover=pow(texture2D(imagery,geoUv).rgb,vec3(.75))*1.16;
+      // 空照圖只用在平地；山坡上偏白的雲影與房舍改成樹林
+      float wood=smoothstep(10.,60.,basinPos.y)*(1.-pasture*.35),pale=smoothstep(.17,.30,dot(landcover,vec3(.3,.6,.1)));
+      landcover=mix(landcover,green*1.25+landcover*.10,wood*(.62+.38*pale));
       earth=mix(earth,landcover*(.86+.26*canopy),extent*.95);
       diffuseColor.rgb*=earth;
     `).replace('vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;',`

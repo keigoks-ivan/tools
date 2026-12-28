@@ -1,5 +1,5 @@
 import {LANDING_ROUTE} from '../landing-layout.mjs?v=6';
-import {stalk} from './stalk.mjs?v=1';
+import {stalk} from './stalk.mjs?v=2';
 
 const pilot='斑鳩', deck='三號艇・輪機長', dispatcher='江東救難隊';
 const tokyo={battlefield:'tokyo',pilot};

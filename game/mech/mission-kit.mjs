@@ -16,6 +16,7 @@ export class Mission {
     this.phase='idle';this.t=0;this.clock=0;this.marker=null;
     this.title='';this.hint='';this.gauges=[];this.waypoints=[];
     this.actors=[];
+    this.noRing=true;      // 目標只用 HUD 菱形標，地上不畫光圈
   }
   get cur(){return this.legs[this.leg];}
   get objective(){return this.title?{title:this.title,hint:this.hint}:null;}
@@ -127,6 +128,22 @@ export class Mission {
     this.see(e,dt);S.age+=dt;
     e.thrust=boost;
     e.m.animate(dt,{vel:e.vel,grounded:false,boost,flight:1,torsoYaw:e.face,pitch:0,thrust:boost,lookAt:aim,aim,lean:.15,stagger:e.stagT,groundAt:e.groundAt});
+  }
+  // 對玩家開火；ready＝這一刻可以打
+  shootBack(e,dt,ready,dmg,gap=[2.6,4]){
+    const S=e.frontActor,C=this.C;
+    if(!ready||C.dead||e.stagT>0)return;
+    S.fire-=dt;if(S.fire<.7)e.warn=1;
+    if(S.fire<=0){S.fire=rand(...gap)*C.tier.fire;C.shell(e,this.muzzle(e),this.chest(V()),260,dmg);}
+  }
+  // 在地面走到指定位置
+  walk(e,dt,pos,face,aim){
+    const S=e.frontActor;
+    e.vel.subVectors(pos,e.pos).divideScalar(Math.max(dt,.001));if(e.vel.lengthSq()>900)e.vel.setLength(30);
+    e.pos.copy(pos);e.grounded=true;e.airborne=false;
+    e.face+=Math.atan2(Math.sin(face-e.face),Math.cos(face-e.face))*(1-Math.exp(-4*dt));
+    e.stagT=Math.max(0,e.stagT-dt);e.lastHit+=dt;this.see(e,dt);S.age+=dt;e.thrust=0;
+    e.m.animate(dt,{vel:e.vel,grounded:true,clearance:0,boost:0,torsoYaw:e.face,pitch:0,thrust:0,lookAt:aim,aim,lean:.1,stagger:e.stagT,groundAt:e.groundAt});
   }
   see(e,dt){
     const S=e.frontActor,C=this.C;

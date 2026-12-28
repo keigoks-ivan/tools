@@ -3,7 +3,7 @@ import {carGeometry} from '../env.js';
 import {instancedCarMaterial} from '../car-material.js';
 import {fieldMaterial,signAtlas} from '../front-scenery.mjs';
 import {Faces,facadeMaps,facadeNames,tileWidths} from '../city-facades.mjs';
-import {fanLook,lawnMask,roadLook,roofLook,trimLook} from '../side-look.mjs?v=2';
+import {fanLook,lawnMask,roadLook,roofLook,trimLook} from '../side-look.mjs?v=3';
 import {tokyoLandmarks} from './tokyo-landmarks.mjs?v=1';
 import {streetPlots} from './tokyo-blocks.mjs';
 import {waterfront} from './tokyo-waterfront.mjs';

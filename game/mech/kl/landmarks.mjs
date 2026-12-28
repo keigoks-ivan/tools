@@ -57,6 +57,14 @@ export function districtLandmark(p,id){
       box(x,5.55,22.85,6.1,.39,.80,ivory);
       box(x,2.85,22.98,.16,5.12,.4,0xa9b8a8);
     }
+    // 側牆與背牆：壁柱、百葉窗、雨庇，不留整片空牆
+    for(const side of [-1,1])for(let i=0;i<9;i++){
+      const z=29+i*9.5,x=80+side*56.6;
+      box(x,7,z,.62,14,.95,0x8fc0bf);
+      if(i<8){box(x,8.9,z+4.75,.34,4.4,4.6,0x3f6f74);for(let j=0;j<6;j++)box(x+side*.15,7.2+j*.68,z+4.75,.22,.16,4.4,ivory);box(x+side*.45,11.5,z+4.75,1.2,.22,5.4,ivory);box(x,3.0,z+4.75,.34,3.6,3.4,0x38565a);}
+    }
+    for(let i=0;i<12;i++){const x=29+i*9.3;box(x,7,110.6,.95,14,.62,0x8fc0bf);if(i<11)box(x+4.65,8.9,110.4,4.4,4.2,.34,0x3f6f74);}
+    for(const side of [-1,1]){box(80+side*56.6,13.9,67,.9,.5,87,ivory);box(80+side*56.6,1.0,67,.7,2,86.6,0x4d8286);}
     for(const x of [29,48,66,94,112,131]){
       box(x,10.2,23.55,12.5,5.0,.5,0x568b97);
       for(let j=-2;j<=2;j++)box(x+j*2.18,10.2,23.1,.23,5.0,.5,ivory);
