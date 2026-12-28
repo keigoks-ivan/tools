@@ -1,7 +1,7 @@
 import {creekX} from './inland.mjs';
 
 // All surfaces below are submitted to the district's existing static geometry batches.
-export function buildInland({w,B,quad,tile,uv,paint,piece,skin,course,tree,rand,landmark}){
+export function buildInland({w,B,quad,tile,uv,paint,piece,skin,course,tree,rand,landmark,rock=()=>{}}){
   const h=(x,z)=>w.height(x,z);
   const timber=paint(0x594a39),iron=paint(0x53635b),ash=paint(0x898277),eaves=paint(0x474943),chalk=paint(0xd5c5a8);
   const collide=(x,z,width,depth,top,base)=>w.addCollider({x0:x-width/2,x1:x+width/2,z0:z-depth/2,z1:z+depth/2,top,...(base===undefined?{}:{bottom:base})});
@@ -70,7 +70,7 @@ export function buildInland({w,B,quad,tile,uv,paint,piece,skin,course,tree,rand,
       quad(B.water,pts,pts.map(([x,y,zz])=>[x/13,zz/13]),[.83,1,.94]);
       for(const s of [-1,1]){
         const x=a+s*(22+rand()*5),zz=z+rand()*5;
-        course(B.stone,x,zz,h(x,zz)-.7,1.9+rand()*2,1.6,1.4,ash,7,.76,rand()*3);
+        rock(x,h(x,zz)-.5,zz,1.5+rand(),.8,rand()*3);
         if(z%18===0)tree(a+s*(34+rand()*12),z);
       }
     }
@@ -172,7 +172,7 @@ export function buildInland({w,B,quad,tile,uv,paint,piece,skin,course,tree,rand,
     collide(gx,gz,12.7,4,y+7,y+4.1);landmark('金包里大路城門',gx,y+7,gz);
     for(let i=0;i<270;i++){
       const x=rand()*1240-620,z=rand()*1240-620,r=.8+rand()*3;
-      course(B.stone,x,z,h(x,z)-r*.4,r,r*1.1,r*.61,ash,6,.7+rand()*.5,rand()*6);
+      rand();rock(x,h(x,z)-r*.22,z,r*.92,.8,rand()*6);
     }
     // Dry-stacked field walls follow the slope, leaving gates at the path crossings.
     for(const [ax,az,bx,bz] of [[-420,-386,-322,-253],[-300,-348,-184,-354],[-131,-221,-103,-111],
@@ -180,39 +180,12 @@ export function buildInland({w,B,quad,tile,uv,paint,piece,skin,course,tree,rand,
       const n=Math.ceil(Math.hypot(bx-ax,bz-az)/2.25);
       for(let j=0;j<=n;j++){
         const x=ax+(bx-ax)*j/n,z=az+(bz-az)*j/n,y=h(x,z);
-        const rock=paint([0x6f6c54,0x777566,0x636450,0x7e7b69][j%4]);
-        course(B.stone,x,z,y-.59,1.72,1.74,.93,rock,6,.84,rand()*2);
-        if(j%3!==2)course(B.stone,x,z,y+1.12,1.03,.47,.69,rock,5,.73,rand()*2);
+        rock(x,y-.3,z,1.36,.95,rand()*6);rock(x+rand()*.5-.25,y+.55,z,.95,.95,rand()*6);
+        if(j%3!==2)rock(x+rand()*.5-.25,y+1.15,z+rand()*.4-.2,.62,.95,rand()*6);
       }
     }
     for(const [x,z] of [[-441,-235],[-34,-389],[174,-219],[-23,146],[345,201],[-380,252]]){
       for(let j=0;j<18;j++)tree(x+rand()*75,z+rand()*37);
-    }
-    // Swept silvergrass in drifts alongside the actual route. Fewer quads than
-    // individual blades distributed uniformly over distant, empty hillsides.
-    for(let i=0;i<295;i++){
-      const leg=Math.floor(rand()*(route.pts.length-1)),[a,b]=route.pts[leg],[u,v]=route.pts[leg+1];
-      const f=rand(),distance=Math.hypot(u-a,v-b),r=(13+rand()**2*103)*(i%2?1:-1)/distance;
-      const px=a+(u-a)*f+(v-b)*r,pz=b+(v-b)*f-(u-a)*r;
-      const straw=paint(i%4?0x9c8f59:0xb1a16c);
-      for(let j=0;j<8;j++){
-        const x=px+rand()*8,z=pz+rand()*6,y=h(x,z),l=.94+rand()*1.26;
-        const moss=paint(j%2?0x717044:0x687043);
-        for(const dx of [-.68,.61]){
-          const blade=[[x-.21,y-.12,z-dx*.31],[x+.21,y-.12,z+dx*.31],[x+.64,y+l,z+.28+dx*.05],[x+.51,y+l*.97,z+.28-dx*.05]];
-          quad(B.trim,i%2?blade:blade.reverse(),uv,moss);
-        }
-        const p=[[x+.47,y+l*.85,z+.2],[x+.61,y+l*.86,z+.2],[x+1.05,y+l+.52,z+.4],[x+.99,y+l+.54,z+.4]];
-        quad(B.trim,i%2?p:p.reverse(),uv,straw);
-      }
-    }
-    for(let i=0;i<220;i++){
-      const x=(rand()-.5)*1180,z=(rand()-.5)*1240,y=h(x,z),height=.7+rand()*1.2;
-      const c=paint(i%4?0x88915e:0xc0aa75);
-      for(let j=0;j<3;j++){
-        const off=j*.42;
-        quad(B.trim,[[x+off-.14,y,z],[x+off+.14,y,z+.05],[x+off+.45,height+y,z+.3],[x+off+.39,height+y,z+.3]],uv,c);
-      }
     }
     for(const [x,z,i] of [[-365,-402,8],[-157,-281,9],[118,-77,10],[228,276,11]])trailSign(x,z,i,4.4);
     house(247,279,13,15,4,1);

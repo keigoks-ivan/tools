@@ -1,4 +1,4 @@
-import { streetSurface } from '../scene-surfaces.mjs';
+import { atlasLook, roadLook, trimLook, paveMask } from '../side-look.mjs?v=1';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {streetside} from './streetside.mjs';
@@ -11,6 +11,12 @@ import {carGeometry} from '../env.js';
 import {fieldTreeGeometry} from '../fieldart.js';
 import {instancedCarMaterial} from '../car-material.js';
 
+// 三張立面圖集各格的窗：n 欄列、r 窗框範圍（一格窗內 0–1，左下起算）、glass 整面玻璃、none 沒有窗、dark 比這暗才算玻璃
+const FACES={
+  arcade:[{n:[2,1],r:[.18,.27,.82,.74]},{n:[3,1],r:[.08,.26,.92,.78]},{n:[1,1],r:[.18,.34,.82,.82],dark:.09},{n:[2,1],r:[.06,.05,.94,.8],dark:.03},{none:true},{n:[3,3],glass:true}],
+  xinyi:[{n:[4,1],r:[.04,.08,.96,.58],dark:.05},{n:[4,2],r:[.2,.1,.86,.84],dark:.10},{n:[4,2],r:[.14,.14,.9,.82],dark:.09},{n:[4,2],glass:true},{n:[4,2],glass:true},{n:[3,2],r:[.1,.12,.94,.88],dark:.10}],
+  heritage:[{n:[2,1],r:[.2,.2,.84,.86],dark:.09},{n:[2,1],r:[.16,.3,.84,.7],dark:.10},{none:true},{n:[2,1],r:[.22,.22,.84,.84],dark:.12},{none:true},{none:true}],
+};
 const WHITE = [1,1,1], uv = [[0,0],[1,0],[1,1],[0,1]];
 const names = ['茶行','永安布莊','南北貨','蔘藥行','河濱步道','碼頭','信義商圈','連通空橋','淡水河','基隆河','關渡碼頭','河濱自行車道','迪化街','大稻埕','信義路','台北101'];
 function signs(labels=names,commercial=false) {
@@ -43,12 +49,6 @@ function tile(index,cols=3) {
 }
 function paint(hex) {return new THREE.Color(hex).toArray();}
 function lit(options) {return new THREE.MeshStandardMaterial({vertexColors:true,roughness:.78,...options});}
-function smokeDamage(mat) {
-  mat.onBeforeCompile=s=>{
-    s.vertexShader='attribute float burn;varying float facadeBurn;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nfacadeBurn=burn;');
-    s.fragmentShader='varying float facadeBurn;\n'+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb *= 1.0 - 0.78 * facadeBurn;');
-  };return mat;
-}
 export async function prepareDistrict(A,heightSource) {
   const loader=new THREE.TextureLoader();
   const [map,bank,basinColor]=await Promise.all(['facades.webp','bank.webp','basin-color.webp'].map(name=>loader.loadAsync(new URL(name,import.meta.url).href)));
@@ -57,9 +57,9 @@ export async function prepareDistrict(A,heightSource) {
   const backdrop=new THREE.MeshBasicMaterial({map:bank,side:THREE.BackSide,alphaTest:.18,color:0xdddcd2});
   map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;
   const sharedMaterials={
-    face:smokeDamage(lit({map,metalness:.07})), trim:lit({roughnessMap:A.wearM}),
-    signs:lit({map:signs()}), glass:lit({map,metalness:.44,roughness:.27}),
-    road:streetSurface(lit({map:A.asphD,normalMap:A.asphN,normalScale:new THREE.Vector2(.55,.55),roughnessMap:A.asphA,roughness:.74})),
+    face:atlasLook(lit({map}),A,FACES.arcade,'arcade'), trim:trimLook(lit({roughnessMap:A.wearM}),A),
+    signs:lit({map:signs()}), glass:atlasLook(lit({map}),A,FACES.arcade,'arcade'),
+    road:roadLook(lit({map:A.asphD,normalMap:A.asphN,normalScale:new THREE.Vector2(.5,.5)}),A,{lots:.03}),
     stone:lit({map:A.rockD,normalMap:A.rockN,normalScale:new THREE.Vector2(.22,.22)}),
     water:lit({color:0x466d68,metalness:.22,roughness:.39,normalMap:A.asphN,normalScale:new THREE.Vector2(.11,.05)}),
 
@@ -82,7 +82,7 @@ export async function prepareDistrict(A,heightSource) {
   let xinyiMaterials;
   function commercialMaterials(){
     if(xinyiMaterials)return xinyiMaterials;
-    const face=smokeDamage(lit({map,metalness:.1})),glass=lit({map,metalness:.32,roughness:.25});
+    const face=atlasLook(lit({map}),A,FACES.xinyi,'xinyi'),glass=atlasLook(lit({map}),A,FACES.xinyi,'xinyi');
     const labels=['香堤大道','世貿一館','台北101／世貿','松高路','松壽路','市府路','信義商圈','秋日展','光之間','設計季',...names.slice(10)];
     xinyiMaterials={...sharedMaterials,face,glass,signs:lit({map:signs(labels,true)})};
     loader.load(new URL('./xinyi-facades.webp',import.meta.url).href,texture=>{
@@ -94,8 +94,8 @@ export async function prepareDistrict(A,heightSource) {
   let heritage;
   function heritageMaterials(){
     if(!heritage){
-      const face=lit({map,metalness:.03});
-      heritage={...sharedMaterials,face,signs:lit({map:signs([
+      const face=atlasLook(lit({map}),A,FACES.heritage,'heritage');
+      heritage={...sharedMaterials,face,trim:trimLook(lit({roughnessMap:A.wearM}),A,{town:false}),road:roadLook(lit({map:A.asphD,normalMap:A.asphN,normalScale:new THREE.Vector2(.5,.5)}),A),signs:lit({map:signs([
         '北投溪','北投公園','溫泉博物館','上游步道','松山文創園區','一號倉庫','鍋爐房','生態景觀池',
         '擎天崗','金包里大路','中央步道','草原步道'
       ])})};
@@ -136,13 +136,27 @@ export async function prepareDistrict(A,heightSource) {
     function front(b,x,z,width,low,high,side,index,cols=3,tint=WHITE){
       quad(b,[[x,low,z+side*width/2],[x,low,z-side*width/2],[x,high,z-side*width/2],[x,high,z+side*width/2]],tile(index,cols),tint);
     }
+    // 哪些樓在燒：由座標決定，不抽亂數。live 1 還在燒、-1 已經燒完只剩焦黑
+    let blaze=null;
+    function ignite(x,z,width,depth,base,h,force){
+      const k=q=>Math.abs(Math.sin(x*3.71+z*9.13+q*37.7)*9631.77)%1;
+      if(h<(river?14:8)||!force&&k(1)>.17)return null;
+      const face=x<0?(k(2)<.7?1:0):(k(2)<.7?3:2),off=(k(3)-.5)*.5,y=base+h*(.3+.35*k(4));
+      return {face,x:x+(face===1?width/2:face===3?-width/2:off*width),z:z+(face===0?depth/2:face===2?-depth/2:off*depth),y,live:k(5)<.6?1:-1};
+    }
+    const vent=q=>({x:q.x,y:q.y+1,z:q.z,nx:q.face===1?1:q.face===3?-1:0,nz:q.face===0?1:q.face===2?-1:0,wide:3,floor:3.6,lv:2,r:1,acc:0,accF:0,t:0,dur:1e9});
     function skin(b,x,z,width,depth,lo,hi,index,nx=1,nz=1,tint=WHITE){
       const p=[[x-width/2,z+depth/2],[x+width/2,z+depth/2],[x+width/2,z-depth/2],[x-width/2,z-depth/2]];
+      const room=Math.abs(Math.sin(x*12.9898+z*78.233+lo*3.17)*43758.5453)%1;
       for(let i=0;i<4;i++){
-        const a=p[i],end=p[(i+1)%4],n=i%2?nz:nx;
+        const a=p[i],end=p[(i+1)%4],n=i%2?nz:nx,far=!blaze||blaze.face!==i;
         for(let j=0;j<n;j++){
           const left=a.map((v,k)=>v+(end[k]-v)*j/n),right=a.map((v,k)=>v+(end[k]-v)*(j+1)/n);
-          quad(b,[[left[0],lo,left[1]],[right[0],lo,right[1]],[right[0],hi,right[1]],[left[0],hi,left[1]]],tile(index),tint);
+          quad(b,[[left[0],lo,left[1]],[right[0],lo,right[1]],[right[0],hi,right[1]],[left[0],hi,left[1]]],tile(index),[...tint,0,(room+i*.13+j*.31)%1,0,0,0]);
+          if(far)continue;
+          // 起火點：每個頂點記下沿牆與高度的距離（公尺），窗戶在 shader 裡一格一格判斷
+          const at=q=>(q[0]-blaze.x)*(i===0?1:i===2?-1:0)+(q[1]-blaze.z)*(i===1?-1:i===3?1:0),L=at(left),R=at(right),f=b.f,o=f.length-12;
+          [[L,lo],[R,lo],[R,hi],[L,hi]].forEach(([u,y],k)=>{f[o+k*3]=u;f[o+k*3+1]=y-blaze.y;f[o+k*3+2]=blaze.live;});
         }
       }
     }
@@ -232,7 +246,8 @@ export async function prepareDistrict(A,heightSource) {
     }
     function building(x,z,width,depth,height,body){
       const b={x0:x-width/2,x1:x+width/2,z0:z-depth/2,z1:z+depth/2,H:height,town:true,lamp:-1,fB:B.face,rB:B.trim,sB:B.signs,f0:count(B.face),r0:count(B.trim),s0:count(B.signs)};
-      body();
+      blaze=ignite(x,z,width,depth,0,height);
+      body();if(blaze?.live>0)b.vent=vent(blaze);blaze=null;
       b.f1=count(B.face);b.r1=count(B.trim);b.s1=count(B.signs);
       b.box={x0:b.x0,x1:b.x1,z0:b.z0,z1:b.z1,top:height};w.addCollider(b.box);records.push(b);return b;
     }
@@ -315,7 +330,8 @@ export async function prepareDistrict(A,heightSource) {
       };
       if(solid)building(x,z,width,depth,h,body);
       else {
-        body();w.addCollider({x0:x-width/2,x1:x+width/2,z0:z-depth/2,z1:z+depth/2,top:h+.4});
+        blaze=ignite(x,z,width,depth,0,h);body();if(blaze?.live>0&&w.smokeSites)w.smokeSites.push(new THREE.Vector3(blaze.x,h*.98,blaze.z));blaze=null;
+        w.addCollider({x0:x-width/2,x1:x+width/2,z0:z-depth/2,z1:z+depth/2,top:h+.4});
       }
     }
     function skywalk(x,z,width,y=25){
@@ -347,7 +363,14 @@ export async function prepareDistrict(A,heightSource) {
     }
     const wharf=river?paint(0x928575):stone;
     if(inland){
-      buildInland({w,B,quad,tile,uv,paint,piece,skin,course,tree,rand,landmark});
+      const rocks=[];buildInland({w,B,quad,tile,uv,paint,piece,skin,course,tree,rand,landmark,rock:(...q)=>rocks.push(q)});
+      const kit=rocks.length&&w.rockKit?.();
+      if(kit)for(const far of [0,1]){
+        const L=rocks.filter(q=>(q[3]<1.7?1:0)===far);if(!L.length)continue;
+        const m=new THREE.InstancedMesh(far?kit.far:kit.geo,kit.mat,L.length),d=new THREE.Object3D(),c=new THREE.Color();
+        L.forEach(([x,y,z,r,sy,a],i)=>{d.position.set(x,y,z);d.rotation.set(0,a,0);d.scale.set(r,r*sy,r*(.75+.4*Math.abs(Math.sin(a*3))));d.updateMatrix();m.setMatrixAt(i,d.matrix);const t=.62+.34*Math.abs(Math.sin(a*7));m.setColorAt(i,c.setRGB(t,t*.98,t*.9));});
+        m.castShadow=m.receiveShadow=true;group.add(m);
+      }
       if(district==='songyan'){
         for(let x=-488;x<-183;x+=23){
           const y=w.height(x,-134);
@@ -511,6 +534,8 @@ export async function prepareDistrict(A,heightSource) {
       transmitter.H=height;
       transmitter.box.missionTarget=name;
     }
+    const E={x0:-620,z0:-620,w:1240,d:1240};
+    w.turf?.enter('tp-'+district,paveMask([B.road,B.stone,B.water,{p:B.trim.p,n:B.trim.n,i:B.trim.i,high:inland?-9:.6}],E),E,null);
     w.scene.environmentIntensity=city?.68:river?.64:.60;w.hemi.intensity=city?.82:.72;
     w.scene.fog.density=city?.00029:river?.00021:.00027;
     w.taipeiWater=materials.water.userData;

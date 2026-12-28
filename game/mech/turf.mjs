@@ -15,6 +15,11 @@ export const COVER = {
   hillside: { cell: 9, per: 130, size: [.55, 1.05], k: 1, kinds: [[2, 7, 0, 2, 3], [7, 1, 7, 2]] },
   city: { cell: 14, per: 150, size: [.6, 1.15], k: 1, park: true, kinds: [[2, 7, 2, 3], [7, 1, 7]] },
 };
+// 外傳：河岸草地、溪谷、廠區草坪、擎天崗草原
+Object.assign(COVER, {
+  'tp-river': { ...WILD, k: 1, kinds: [[0, 2, 7, 0, 5], [1, 7, 5, 2]] }, 'tp-beitou': { ...WILD, k: 1, size: [1, 1.9], kinds: [[2, 7, 0, 2, 7], [7, 1, 2, 7]] },
+  'tp-songyan': { ...WILD, k: 1, size: [.95, 1.7], kinds: [[2, 7, 2, 0], [7, 1, 7]] }, 'tp-grassland': { ...WILD, k: 1.5, high: 400, size: [.8, 2.1], kinds: [[0, 2, 7, 2, 0], [5, 1, 4, 7, 1]] },
+});
 for (const k of ['avenue', 'wangan', 'bayside', 'skyline']) COVER[k] = COVER.city;
 export const RING = 11;   // 每邊幾格（奇數，玩家在正中間）
 const MAX = 290, DENSE = [.5, 1, 1.45];   // 低、中、高畫質的密度
@@ -100,7 +105,7 @@ export class Turf {
       if (r > this.density(x, z)) continue;
       if (near.some((q) => gap(x, z, ...q) < LANE)) continue;
       const y = w.height(x, z), slope = Math.abs(w.height(x + 1.4, z) - y) + Math.abs(w.height(x, z + 1.4) - y);
-      if (slope > 1.7 || y < -.9 || (!K.park && y > 26 + 22 * r)) continue;
+      if (slope > 1.7 || y < -.9 || (!K.park && y > (K.high ?? 26) + 22 * r)) continue;
       if (boxes.some((b) => x > b.x0 - .5 && x < b.x1 + .5 && z > b.z0 - .5 && z < b.z1 + .5 && !(b.bottom > y + 2))) continue;
       const dry = step(.36, .66, noise(x / 31 + 7, z / 31) * .7 + r * .3), list = K.kinds[hash(x, z, 5) < dry ? 1 : 0], q = hash(x, z, 6);
       A[o] = x; A[o + 1] = y - .04; A[o + 2] = z; A[o + 3] = K.size[0] + (K.size[1] - K.size[0]) * q * (.55 + .45 * noise(x / 9, z / 9 + 4));

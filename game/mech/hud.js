@@ -731,7 +731,7 @@ export class HUD {
     const limit=measure<=span*1.08 ? Math.ceil(span*1.08) : Math.min(span,Math.ceil(measure/2+size*1.5));
     const sub=layoutText(X,this.layouts,'region',B.sub||'',limit);
     const height=offset+14+(B.sub?sub.lines.length*(size+4):0);
-    const top=Math.min(H*.30,H*.46-height);
+    const top=Math.min(this.C?.enc?.front ? H*.37 : H*.30,H*.46-height);
     X.fillStyle=HALO(.89*a); X.fillRect(center-width/2,top,width,height);
     X.fillStyle=rgba(ink,a); X.fillRect(center-width/2,top,3,height);
     this.text(B.text,center,top+offset/2+6,22,ink,a,'center',700,SANS,width-20);
@@ -749,6 +749,7 @@ export class HUD {
       this._f = X.font;
       const hint = layoutText(X, this.layouts, 'frontHint', front.hint, Math.min(820, W - 32));
       hint.lines.forEach((line, i) => this.text(line, W / 2, y + this.fontSize(19) + 4 + i * (hintSize + 4), 14, 'ink2', .96, 'center', 700, SANS));
+      this.gauges(EN.front.gauges, W / 2, y + this.fontSize(19) + 12 + hint.lines.length * (hintSize + 4), scoped);
       for (const { name, position } of scoped ? [] : EN.front.waypoints) {
         const p = this.proj(position, {});
         if (!this.inWindow(p, 30) || p.y > H - 35) this.edgeMark(p, 'cy', name, W, H);
@@ -773,7 +774,7 @@ export class HUD {
     if (hl !== null && hl !== undefined) {
       const tl = EN.tg && EN.tg.length ? `　目標 ${EN.tg.filter((t) => t.b.st !== 0).length}/${EN.tg.length}` : '';
       this.text(hl > 0 ? `守住 ${Math.floor(hl / 60)}:${String(Math.floor(hl % 60)).padStart(2, '0')}${tl}` : `清掉剩下的敵人${tl}`, W / 2, y, 15, 'am', 0.85 + 0.15 * Math.sin(this.t * 4), 'center', 700, SANS);
-    } else if (EN.tg && EN.tg.length && EN.state === 'fight') this.text(`摧毀目標 ${EN.tg.filter((t) => t.b.st !== 0).length}/${EN.tg.length}`, W / 2, y, 15, 'am', 0.9, 'center', 700, SANS);
+    } else if (!front && EN.tg && EN.tg.length && EN.state === 'fight') this.text(`摧毀目標 ${EN.tg.filter((t) => t.b.st !== 0).length}/${EN.tg.length}`, W / 2, y, 15, 'am', 0.9, 'center', 700, SANS);
     for (const o of EN.warn || []) {
       const p = this.proj(_o.set(o.x, o.y, o.z), {}), a = 0.55 + 0.45 * Math.sin(this.t * 18);
       if (!this.inWindow(p, 30)) { this.edgeMark(p, 'rd', '!', W, H, a); continue; }
@@ -824,6 +825,20 @@ export class HUD {
     X.fillStyle = rgba('cy', 0.2); X.fill();
     this.sk('cy', 0.95, 1.6);
     this.text(`${Math.round(EN.dist)}m`, p.x, p.y + r + 11 * s, 11, 'cy', 0.95, 'center', 700);
+  }
+  // 外傳任務的量表（速度增幅、追兵距離、暴露程度、車隊乘客…）：一排並列在任務提示下面
+  //   {label 左上的字, sub 右上的數值, v 0～1, col 顏色, alert 閃爍}
+  gauges(list, x, y, scoped) {
+    if (!list?.length) return;
+    const s = this.s, gap = 18 * s, w = Math.min(190 * s, (this.w * .8 - gap * (list.length - 1)) / list.length), fs = this.fontSize(13);
+    let left = x - (w * list.length + gap * (list.length - 1)) / 2;
+    for (const g of list) {
+      const a = g.alert ? .55 + .45 * Math.sin(this.t * 14) : 1;
+      this.text(g.label, left, y, 13, g.col, a, 'left', 700, SANS, w * .66);
+      this.text(g.sub ?? '', left + w, y, 13, g.col, .95, 'right', 700, SANS, w * .5);
+      this.bar(left, y + fs * .8, w, (scoped ? 3 : 5) * s, g.v, g.col);
+      left += w + gap;
+    }
   }
   edgeMark(p, col, label, W, H, al = 0.85) {
     const X = this.x, s = this.s;

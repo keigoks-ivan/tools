@@ -519,7 +519,7 @@ async function game() {
       missionMusic();
     } else el.innerHTML = `<div style="font-size:16px;letter-spacing:.16em;color:#7ff3ff">BRIEFING　STAGE ${n}</div>`
       + `<div style="font-size:clamp(30px,5vw,52px);font-weight:700;margin:10px 0 2px">${D.name}</div><div style="font-size:18px;letter-spacing:.14em;color:#ffb850;margin-bottom:28px">${D.en}</div>`
-      + D.brief.map((t) => `<p style="max-width:640px;margin:6px 0;font:500 clamp(18px,2vw,22px)/1.6 var(--type-body)">${t}</p>`).join('')
+      + `<p style="max-width:640px;margin:6px 0;font:600 clamp(20px,2.3vw,27px)/1.5 var(--type-body)">${D.tip}</p>`
       + '<div style="margin-top:34px;font-size:16px;letter-spacing:.12em;color:#8aa3ab">點一下或按任意鍵出擊</div>';
     el.style.display = 'flex';
     el.scrollTop = 0;
@@ -648,6 +648,7 @@ async function game() {
       // 遭遇戰：標準時間照路線長度＋敵人份量（E.par），中途有補給所以傷害分母放大；接關過的最高 A
       let r = E ? 0.4 * clamp((E.par * 1.9 - S.time) / (E.par * 0.9), 0, 1) + 0.4 * clamp(1 - S.dmgTaken / (player.apMax * (1 + 0.1 * (E.secs.length - 1))), 0, 1) + 0.2 * acc
         : 0.4 * clamp((35 * w + 30 - S.time) / (25 * w + 15), 0, 1) + 0.4 * clamp(1 - S.dmgTaken / player.apMax, 0, 1) + 0.2 * acc;
+      if (combat.enc?.front?.grade) r = combat.enc.front.grade(r, S);   // 外傳任務有自己的成績算法
       if (S.cont) r = Math.min(r, 0.71);
       rank = r >= 0.72 ? 'S' : r >= 0.56 ? 'A' : r >= 0.4 ? 'B' : 'C';
       if (!simulation && n > store.get('cleared', 0)) store.set('cleared', n);

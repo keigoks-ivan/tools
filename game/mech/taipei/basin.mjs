@@ -40,7 +40,7 @@ export async function loadBasin(){
 }
 
 export function basinSurface(A){
-  const material=new THREE.MeshStandardMaterial({map:A.grassD,roughness:.97});
+  const material=new THREE.MeshStandardMaterial({map:A.grassD,normalMap:A.grassN,roughness:.97});
   const pasture={value:0},imagery={value:null},east={value:new THREE.Vector3()},north={value:new THREE.Vector3()};
   material.userData.setBasinView=(district,texture)=>{
     pasture.value=district==='grassland'?1:0;
@@ -50,7 +50,7 @@ export function basinSurface(A){
   material.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,{crowns:A.forestCanopy,imagery,east,north,pasture});
     shader.vertexShader='varying vec3 basinPos; varying vec3 basinNormal;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nbasinPos=position;basinNormal=normal;');
-    shader.fragmentShader='uniform float pasture;uniform sampler2D crowns,imagery;uniform vec3 east,north;varying vec3 basinPos;varying vec3 basinNormal;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+    shader.fragmentShader='uniform float pasture;uniform sampler2D crowns,imagery;uniform vec3 east,north;varying vec3 basinPos;varying vec3 basinNormal;\nfloat gh(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}\nfloat gn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(gh(i),gh(i+vec2(1,0)),f.x),mix(gh(i+vec2(0,1)),gh(i+vec2(1,1)),f.x),f.y);}\nfloat gf(vec2 p){return gn(p)*.5+gn(p*2.1+7.)*.3+gn(p*4.3+3.)*.2;}\n'+shader.fragmentShader.replace('#include <map_fragment>',`
       vec2 p=basinPos.xz;
       float grove=texture2D(crowns,p/549.0).g;
       vec2 crownUv=p/146.0 + normalize(basinNormal).xz*.21 + vec2(grove*.24);
@@ -58,8 +58,14 @@ export function basinSurface(A){
       float canopy=clamp(dot(clumps,vec3(.21,.61,.18))*2.8,.12,1.0);
       vec3 green=mix(vec3(.033,.077,.065),vec3(.12,.185,.112),canopy);
       green*=.72+.54*grove;
-      vec3 field=texture2D(map,vMapUv*.39).rgb*.45+texture2D(map,mat2(.73,-.68,.68,.73)*vMapUv*.066).rgb*.55;
-      field*=vec3(.57,.77,.59)*(.89+.24*grove);
+      // 兩個角度、兩種大小交錯的草地，再加上乾草、踩出來的泥地與遠處的明暗
+      vec2 gq=mat2(.8,.6,-.6,.8)*p;
+      float mixG=smoothstep(.36,.64,gn(p/3.7)*.5+gn(p/11.3)*.5),macro=gf(p/140.),dry=gf(p/47.+7.);
+      vec3 field=mix(texture2D(map,p/5.).rgb,texture2D(map,gq/7.3+.37).rgb,mixG)*1.30;
+      field=mix(vec3(dot(field,vec3(.3,.6,.1))),field,.82)*mix(.70,1.20,macro);
+      field=mix(field,field*vec3(1.45,1.16,.88),smoothstep(.44,.66,dry)*(.55+.4*pasture));
+      float bare=smoothstep(.60,.70,gf(gq/19.+31.))*(1.-.5*pasture);
+      field=mix(field,vec3(.105,.080,.052)*(.6+.8*gn(p*2.3)),bare*.75);
       vec3 earth=mix(field,green,smoothstep(2.0,48.0,basinPos.y));
       if(pasture>.5){
         vec3 slope=normalize(basinNormal);
@@ -67,7 +73,7 @@ export function basinSurface(A){
         float drift=texture2D(crowns,rolling).g;
         vec3 stalk=mix(vec3(.66,1.07,.69),vec3(1.86,1.45,.84),smoothstep(.11,.62,drift+.24*grove));
         float rock=smoothstep(.08,.48,1.-slope.y);
-        vec3 grass=field*stalk*(.73+.66*drift);
+        vec3 grass=field*mix(vec3(1.),stalk,.34)*(.80+.42*drift);
         grass=mix(grass,clumps*.69+vec3(.047,.038,.031),rock*.78);
         earth=mix(earth,grass,1.0-smoothstep(470.0,920.0,length(p)));
       }
@@ -78,6 +84,9 @@ export function basinSurface(A){
       vec3 landcover=pow(texture2D(imagery,geoUv).rgb,vec3(.75))*1.16;
       earth=mix(earth,landcover*(.86+.26*canopy),extent*.95);
       diffuseColor.rgb*=earth;
+    `).replace('vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;',`
+      vec3 mapN=mix(texture2D(normalMap,p/5.).xyz,texture2D(normalMap,gq/7.3+.37).xyz,mixG)*2.-1.;
+      mapN.xy*=(1.-smoothstep(2.,48.,basinPos.y)*(1.-pasture))*(1.-smoothstep(160.,520.,distance(basinPos,cameraPosition)));
     `).replace('#include <fog_fragment>',`#include <fog_fragment>
       float air=(1.0-exp(-max(0.0,length(basinPos-cameraPosition)-320.0)*.00020))*smoothstep(6.0,70.0,basinPos.y);
       gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.40,.53,.60),air*.76);

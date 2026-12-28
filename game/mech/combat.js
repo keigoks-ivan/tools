@@ -1,4 +1,5 @@
 // 戰鬥：敵機 AI、玩家武器（光束步槍、多重鎖定飛彈、防護罩、覺醒）、子彈與飛彈、傷害與失衡、擊毀碎片、波次
+import { shortLine, GAP, HOLD } from './terse.mjs?v=1';
 import * as THREE from 'three';
 import { CQ, CloseCombat, equipSaber, cleavePose, blade } from './close-quarters.mjs?v=2';
 import { planEntry, stepEntry } from './enemy-entry.mjs?v=1';
@@ -215,7 +216,7 @@ export class Combat {
 
   start() { this.phase = 'intro'; this.phaseT = 1.2; this.group = 0; if (!this.enc?.wantsTutorial) this.lines(this.def.start); }
   get weapons() { return this.loadout || W; }
-  get power() { return (this.od.active ? 1.25 : 1) * (this.heat?.power || 1); }   // 玩家武器的威力倍率：覺醒、連殺升溫
+  get power() { return (this.od.active ? 1.25 : 1) * (this.heat?.power || 1) * (this.enc?.front?.drive ?? 1); }   // 玩家武器的威力倍率：覺醒、連殺升溫、外傳任務的速度增幅
   get def() { return STAGES[this.stage - 1]; }
   get tier() { return TIER[clamp((this.def.tier ?? this.stage) - 1, 0, TIER.length - 1)]; }
   // 無線電對白：一句一句排隊播；now＝戰鬥喊話，插隊馬上播，被打斷的劇情句還沒看完七成就放回最前面重播
@@ -227,7 +228,12 @@ export class Combat {
     let i = 0; while (i < this.subQ.length && this.subQ[i].now) i++;
     this.subQ.splice(i, 0, it);
   }
-  lines(L, now0 = false, t = 3.6) { for (const [w, x, now] of L || []) this.radio(w, x, t, now ?? now0); }   // now0＝這一批沒寫 NOW 的要不要也插隊
+  // 一批只播一句短的（terse.mjs）；now0＝這一批沒寫 NOW 的要不要也插隊
+  lines(L, now0 = false) {
+    if (this.phase === 'fight' && this.stats.time - (this.talkAt ?? -99) < GAP) return;
+    const s = shortLine(L); if (!s) return;
+    this.talkAt = this.stats.time; this.radio(s[0], s[1], HOLD, s[2] ?? now0);
+  }
   get talkLeft() { return (this.sub ? this.sub.t : 0) + this.subQ.reduce((a, s) => a + s.t, 0); }   // 還要講幾秒
   updRadio(rdt) {
     if (!this.sub && this.subQ.length) { this.sub = this.subQ.shift(); this.audio.ui('hover'); }
@@ -418,6 +424,7 @@ export class Combat {
     const t = this.fireTarget(), spot = this.wreck?.aim(t && !t.vehicle ? t : null, this.eye, this.aimDir);
     if (spot) this.aimPoint.copy(spot.pos);
     else if (t) t.chest(this.aimPoint);
+    else if (this.enc?.front?.aimAt?.(this.aimPoint, this.eye, this.aimDir)) /* 準星已吸附 */;   // 外傳任務的地面設備
     else {
       // 準心那條線（從鏡頭出發）打到的第一個東西；後方視角時鏡頭在機體後面，機體背後那段跳過
       const k = this.aimSkip, far = _b.copy(this.eye).addScaledVector(this.aimDir, 1400);
@@ -583,8 +590,10 @@ export class Combat {
     hero.muzzle.updateWorldMatrix(true, false);
     const from = hero.muzzle.getWorldPosition(V3());
     let to = V3(), hitE = null, kind = 'ground';
-    let tgt = this.fireTarget(), objectiveRange = null;
-    if (this.enc?.tg?.some(t => t.b.box.missionTarget && !t.b.st)) {
+    let tgt = this.fireTarget(), objectiveRange = null, sight = this.aimDir;
+    // 外傳任務的地面設備：準星靠近就吸附
+    if (this.enc?.front?.aimAt?.(to, this.eye, sight)) { sight = to.clone().sub(this.eye); objectiveRange = sight.length() + 4; sight.normalize(); tgt = null; }
+    else if (this.enc?.tg?.some(t => t.b.box.missionTarget && !t.b.st)) {
       const k = this.aimSkip || 0;
       const start = _a.copy(this.eye).addScaledVector(this.aimDir, k);
       const far = _b.copy(this.eye).addScaledVector(this.aimDir, 1600);
@@ -617,11 +626,11 @@ export class Combat {
       if (k && objectiveRange === null) { const t0 = w.raycast(_c.copy(this.eye).addScaledVector(this.aimDir, k), _b.copy(this.eye).addScaledVector(this.aimDir, 1600), null); if (t0 >= 0) best = k + t0 * (1600 - k); }
       for (const e of this.enemies) {
         if (e.dead) continue;
-        const t = rayCapsule(this.eye, this.aimDir, e.m.capsule(), 1600);
+        const t = rayCapsule(this.eye, sight, e.m.capsule(), 1600);
         if (t >= k && t < best) { best = t; hitE = e; }
       }
-      if (hitE && !hitE.vehicle) part = this.wreck?.pick(hitE, this.eye, this.aimDir);
-      to.copy(this.eye).addScaledVector(this.aimDir, best);
+      if (hitE && !hitE.vehicle) part = this.wreck?.pick(hitE, this.eye, sight);
+      to.copy(this.eye).addScaledVector(sight, best);
     }
     // 被建築或地形擋住
     const dir = _d.subVectors(to, from);
@@ -857,7 +866,7 @@ export class Combat {
     if (!support) {
       this.stats.hits++;
       this.stats.score += Math.round(dmg / 10);
-      if (!this.od.active) this.od.gauge = Math.min(1, this.od.gauge + dmg / 9000 * (this.heat?.odGain || 1));
+      if (!this.od.active) this.od.gauge = Math.min(1, this.od.gauge + dmg / 9000 * (this.heat?.odGain || 1) * (this.enc?.front?.odGain ?? 1));
       this.hitMark = 1;
       if (!this.quiet) this.audio.hitmarker();
     }

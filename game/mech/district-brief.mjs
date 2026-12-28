@@ -65,7 +65,7 @@ export function chart(route){
 }
 
 export function missionCard(stage,n,total,pilot){
-  const {route,battlefield:b,fieldLabel,name,en,brief,enc}=stage;
+  const {route,battlefield:b,fieldLabel,name,en,tip,enc}=stage;
   const distance=(enc.len/1000).toFixed(2);
   const first=route.advance?.[0]||'外港灘頭',last=route.advance?.at(-1)||'基地核心';
   const task=route.fork ? '分流　'+route.fork.street+' ／ '+route.fork.detour
@@ -76,7 +76,7 @@ export function missionCard(stage,n,total,pilot){
     <article>
       <div class="call">${fieldLabel}　／　${pilot}</div>
       <h1>${name}</h1><div class="subtitle">${en}</div>
-      ${brief.map(t=>`<p>${t}</p>`).join('')}
+      <p>${tip}</p>
     </article>
     <aside>
       <div class="readout"><b>行動路線</b><span>${distance} km　·　${pad(route.secs.length)} 區</span></div>

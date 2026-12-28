@@ -30,7 +30,7 @@ import { buildLandingSite } from './landing-art.mjs?v=9';
 import { SHORE_GLSL } from './landing-layout.mjs?v=6';
 import { AVENUE, avenuePlan, avenueHeight, buildDepotBlock, dressAvenue } from './avenue.mjs';
 import { wallTint, roomLight, GLASS_TINT, GLASS_TILT, GLASS_SHINE, fireTime, fireSeat, woundSeat, FIRE_HEAD, fireSoot, FIRE_ROOM, FIRE_GLOW } from './facade-look.mjs?v=2';
-import { Turf } from './turf.mjs?v=1';
+import { Turf } from './turf.mjs?v=2';
 import { SkyRoom, fogSun, shareFogSun } from './skies.mjs?v=3';
 import { SKYLINE, skylinePlan, skylineHeight, dressSkyline } from './skyline.mjs';
 import { BAYSIDE, AIRSIDE_GROUND, baysidePlan, baysideHeight, dressBayside } from './bayside.mjs';
@@ -1614,6 +1614,27 @@ export class World {
     keys.forEach((k, i) => { this[k] = kept[i]; }); T.h = terrain; T.detailed = detailed;
   }
 
+  // 岩塊的形狀與材質；第一次用到時才做，外傳的草原與溪岸也共用
+  rockKit() {
+    if (this.fieldRock) return this.fieldRock;
+    this.fieldRock = { geo:fieldRockGeometry(), far:fieldRockGeometry(1), mat:new THREE.MeshStandardMaterial({map:this.A.rockD,normalMap:this.A.rockN,roughness:1,color:0xaca89c}) };
+    const mat=this.fieldRock.mat;
+    mat.normalScale.set(.18,.18);
+    mat.onBeforeCompile=sh=>{
+      Object.assign(sh.uniforms,{surfaceAtlas:this.A.surfaceAtlas,surfaceReady:this.A.surfaceReady});
+      sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vFieldRock,vFieldRockN;').replace('#include <project_vertex>','#include <project_vertex>\nvec4 rp=vec4(transformed,1.0);vec3 rn=normal;\n#ifdef USE_INSTANCING\nrp=instanceMatrix*rp;rn=mat3(instanceMatrix)*rn;\n#endif\nvFieldRock=(modelMatrix*rp).xyz;vFieldRockN=normalize(mat3(modelMatrix)*rn);');
+      sh.fragmentShader=sh.fragmentShader.replace('#include <common>',`#include <common>
+        varying vec3 vFieldRock,vFieldRockN;uniform sampler2D surfaceAtlas;uniform float surfaceReady;
+        vec3 rockScan(vec2 uv){return texture2D(surfaceAtlas,vec2(.008)+fract(uv)*.484).rgb;}`)
+        .replace('#include <map_fragment>',`vec3 detail=texture2D(map,vFieldRock.xz/12.0).rgb;
+          if(surfaceReady>.5){vec3 w=pow(abs(vFieldRockN),vec3(4.0));w/=max(dot(w,vec3(1.0)),.001);
+            detail=rockScan(vFieldRock.zy/10.0)*w.x+rockScan(vFieldRock.xz/10.0)*w.y+rockScan(vFieldRock.xy/10.0)*w.z;}
+          diffuseColor.rgb*=detail;`);
+    };
+    this.prepareFoliage();
+    return this.fieldRock;
+  }
+
   buildBattlefield(profile, layout) {
     const group = this.fieldGroup = new THREE.Group(), F = BATTLEFIELDS[profile]; this.scene.add(group);
     if (profile === 'simulation') { this.exerciseSite=this.buildExercise(this,group); return; }
@@ -1705,23 +1726,7 @@ export class World {
       }
       m.count = n; m.instanceMatrix.needsUpdate = true;
     };
-    if ((layout.rocks||layout.trees) && !this.fieldRock) {
-      this.fieldRock = { geo:fieldRockGeometry(), far:fieldRockGeometry(1), mat:new THREE.MeshStandardMaterial({map:this.A.rockD,normalMap:this.A.rockN,roughness:1,color:0xaca89c}) };
-      const mat=this.fieldRock.mat;
-      mat.normalScale.set(.18,.18);
-      mat.onBeforeCompile=sh=>{
-        Object.assign(sh.uniforms,{surfaceAtlas:this.A.surfaceAtlas,surfaceReady:this.A.surfaceReady});
-        sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vFieldRock,vFieldRockN;').replace('#include <project_vertex>','#include <project_vertex>\nvec4 rp=vec4(transformed,1.0);vec3 rn=normal;\n#ifdef USE_INSTANCING\nrp=instanceMatrix*rp;rn=mat3(instanceMatrix)*rn;\n#endif\nvFieldRock=(modelMatrix*rp).xyz;vFieldRockN=normalize(mat3(modelMatrix)*rn);');
-        sh.fragmentShader=sh.fragmentShader.replace('#include <common>',`#include <common>
-          varying vec3 vFieldRock,vFieldRockN;uniform sampler2D surfaceAtlas;uniform float surfaceReady;
-          vec3 rockScan(vec2 uv){return texture2D(surfaceAtlas,vec2(.008)+fract(uv)*.484).rgb;}`)
-          .replace('#include <map_fragment>',`vec3 detail=texture2D(map,vFieldRock.xz/12.0).rgb;
-            if(surfaceReady>.5){vec3 w=pow(abs(vFieldRockN),vec3(4.0));w/=max(dot(w,vec3(1.0)),.001);
-              detail=rockScan(vFieldRock.zy/10.0)*w.x+rockScan(vFieldRock.xz/10.0)*w.y+rockScan(vFieldRock.xy/10.0)*w.z;}
-            diffuseColor.rgb*=detail;`);
-      };
-      this.prepareFoliage();
-    }
+    if (layout.rocks||layout.trees) this.rockKit();
     if(layout.rocks){place(this.fieldRock.geo,this.fieldRock.mat,layout.rocks,'rock');if(F.axis&&!layout.trees)this.splitAlong(group,F.axis);}
     if(layout.trees) {
       // 雪線上的山口只長針葉樹

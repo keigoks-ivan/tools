@@ -1,11 +1,12 @@
 import {INLAND_STAGES} from './inland.mjs';
 import {riverDepth} from './rivers.mjs';
+import {pursuit} from './pursuit-stages.mjs?v=1';
 
 // Local mission layouts compress the distances between the real landscape references.
-export const TAIPEI_STAGES = [
+const CHAPTERS = [
   {
     name:'雨棚下的聲音', en:'AFTER THE RAIN', fieldLabel:'大稻埕・街屋', battlefield:'taipei', music:1, score:'ridgeline', tier:2,
-    tip:'擊破干擾台可回充白夜羽陣。穿過茶街時不必停下清場。',
+    tip:'一直飛，別停。飛越快火力越強，慢下來會被追上',
     brief:['雨停了，茶行的呼叫器卻還在響。維修員阿澄聽出那是她哥哥，三天前失聯的河運領航員。','「別讓那艘船自己回去。」訊號斷了。白隼要讓茶街的電台重新發聲，查清楚他在哪裡。'],
     start:[['阿澄','後街那家茶行還在播他的留言。藍色雨棚前有人架了一座干擾台。'],['白隼','我從南街進去。先別回覆呼叫。']],
     end:[['領航員・錄音','我沒叫你來。船上的東西學會了我的聲音。'],['阿澄','可我剛剛……還跟它說了碼頭在哪裡。']],
@@ -21,7 +22,7 @@ export const TAIPEI_STAGES = [
   },
   {
     name:'逆流的回聲',en:'UPSTREAM',fieldLabel:'關渡・雙河匯流',battlefield:'taipei',music:3,score:'supply',tier:3,
-    tip:'按住羽標瞄準，放開就發射。敵機聚集時，用白夜羽陣連鎖放電。',
+    tip:'沿河追擊，貼著敵機尾流能量回得快',
     brief:['從大稻埕沿淡水河抵達關渡，基隆河在這裡匯入。兩艘領航艇正以相同呼號請求放行。','有人準備讓兩艘船一起離岸。阿澄只有兩部河岸接收器，可以分辨哪一艘載著她哥哥。'],
     start:[['阿澄','關渡大橋，三個紅色鋼拱。船都還在橋的上游。上游的干擾機正壓著第一部接收器。']],
     end:[['領航員','這次真的是我。你小時候把我的船漆成紅色，你還記得嗎？'],['阿澄','紅頂船靠岸了。空船的船頭有張照片，看得見北投溪的水位尺。']],
@@ -38,7 +39,7 @@ export const TAIPEI_STAGES = [
   ...INLAND_STAGES,
   {
     name:'最後一盞回話的燈',en:'THE LAST LIGHT',fieldLabel:'信義・空橋',battlefield:'taipei',music:5,score:'stronghold',tier:6,
-    tip:'按住衝刺並抬頭起飛，或按住上升。複聲能模仿呼號，羽標可以辨認本機。',
+    tip:'穿過空橋和高樓，追上複聲',
     brief:['信義所有街口同時傳來小禾的聲音。阿澄聽到第三下敲擊，發現每一路都沒有停頓。真正的小禾還留在山上，等河邊的父親回答。','白隼要從西側街廓打進商圈，斷開複聲的地面轉播和空中備援。101 是辨認方位的地標，準星請對準標記的敵方設備。'],
     start:[['阿澄','先切掉西街的擴音台。每接回一個人，街頭的通訊柱就會多亮一格。等第七盞亮起，我就把頻道交給哥哥。']],
     end:[['領航員','小禾？我靠岸了。妳敲慢的那一下，我有聽到。'],['山上女孩','爸，你又把船漆紅了嗎？'],['阿澄','七個人，都回話了。這一次我等每一個人說完，再在名字旁邊打勾。']],
@@ -62,3 +63,5 @@ export const TAIPEI_STAGES = [
       ]},
   },
 ];
+// 六關都用高速追擊的玩法；route 仍提供地圖、起點、劇情設備與標準時間
+export const TAIPEI_STAGES = CHAPTERS.map(D=>({...D,front:pursuit(D.route.district)}));
