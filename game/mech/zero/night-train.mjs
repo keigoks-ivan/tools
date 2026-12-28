@@ -79,14 +79,14 @@ export function buildNightTrain(scene,M,solid,mats){
     gate.scale.y=Math.min(1,(-.32-gate.position.y)/3.45);
     slab.y0=gate.position.y;slab.y1=slab.y0+3.45*gate.scale.y;
   }
-  function prepare(G){
+  function prepare(G,all=false){
     if(!made){
       ({gate,slab,indicator,door,controls,throttleHandle,feeders}=stationModel(group,cab,mats,solid,panels));
       setGate(open);
       made=true;
       position(G.journeyState);
     }
-    if(G.kit&&!crew.length&&G.journeyState.train&&!G.journeyState.trainRescue&&Math.abs(G.player.pos.x-stop)<48){
+    if(G.kit&&!crew.length&&(all||G.journeyState.train&&!G.journeyState.trainRescue&&Math.abs(G.player.pos.x-stop)<48)){
       for(let i=0;i<2;i++){
         const a=new Soldier(G.kit,'pilot',{scale:i?.96:.91});
         dressEvacuee(a,i);
@@ -119,7 +119,6 @@ export function buildNightTrain(scene,M,solid,mats){
       G.player.pos.set(start,y,track);G.player.vel.setScalar(0);
       G.player.crouchK=0;G.player.moveK=G.player.sprintK=0;
       G.player.eyeH=1.62;G.player.frozen=true;G.player.yaw=Math.PI/2;G.player.pitch=0;
-      G.hud.say('站務員','我來開車。中途接兩個人，東站下車！',4,true);
     }
     position(s);
   }
@@ -136,12 +135,11 @@ export function buildNightTrain(scene,M,solid,mats){
     if(t.speed>0)G.audio.vehicleLoop?.('rescue-rail',p.pos,'apc',t.speed/13);
     if(event==='rescue'){
       if(crew.length)boarding=.01;
-      G.audio.door(p.pos);G.hud.say('避難乘客','我們是北區車庫的夜班。到了東站，讓我們先去替你開路！',4,true);
+      G.audio.door(p.pos);
       G.saveJourney();
     }else if(event==='dock'){
       G.audio.vehicleStop?.('rescue-rail');G.audio.door(p.pos);G.shake(.1);position(s);
       p.yaw=0;p.pitch=0;G.hud.prompt=null;
-      G.hud.say('站務員','綠燈亮了，下車！東口被倒下的鋼梁擋住了，從舊車廂穿過去。',4,true);
       return true;
     }
     position(s);
@@ -189,7 +187,7 @@ export function buildNightTrain(scene,M,solid,mats){
       lastUpdate=0;
     }
   }
-  return {act,tick,drive,operate,reset,hide(G){group.visible=false;if(G?.journeyState.train&&!G.journeyState.train.docked)G.player.frozen=false;}};
+  return {act,tick,drive,operate,reset,prepare,hide(G){group.visible=false;if(G?.journeyState.train&&!G.journeyState.train.docked)G.player.frozen=false;}};
 }
 
 // 手繪站牌共用一張小圖集，字形交給瀏覽器的日文字型處理。

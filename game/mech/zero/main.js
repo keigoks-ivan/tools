@@ -7,7 +7,7 @@ import { carMaterials } from './props.js';
 import { Reinforcements } from '../reinforcements.mjs';
 import { han, preloadShots, prologue, warmTitles } from '../chapter-card.mjs?v=4';
 import { titleScreen, titleType } from '../title-screen.mjs?v=3';
-import { Reserve, Calm } from './muster.mjs?v=1';
+import { Reserve, Calm } from './muster.mjs?v=2';
 import { Patrols, arrivalPoint, updateInfantry, actorLimit } from './patrol.js';
 import { Contacts, Scout } from './recon.js';
 import { FieldOps } from './field.js';
@@ -905,6 +905,7 @@ function playerShoot(shot) {
   const wh = shotRay(eye, d, W.range);
   let maxT = wh ? wh.t : W.range, target = null, part = null;
   for (const e of G.enemies) { const h = e.hitTest(eye, d, maxT); if (h) { maxT = h.t; target = e; part = h.part; } }
+  const giant = journey?.hunt?.hitTest(eye, d, maxT); if (giant) { maxT = giant.t; target = null; }
   const end = eye.clone().addScaledVector(d, maxT);
   const muzzle = vm.muzzleWorld(camera);
   G.lastShot = G.t;
@@ -914,7 +915,8 @@ function playerShoot(shot) {
   for (const e of G.enemies) if (e !== target && !e.dead && e.s?.flinch) { const c = e.s.headPos(_w).sub(eye), a = c.dot(d); if (a > 1 && a < maxT + 1 && c.addScaledVector(d, -a).lengthSq() < .8) e.s.flinch(d); }
   if (!vm.scoped) fx.muzzle(muzzle, _w.subVectors(end, muzzle).normalize(), bigFlash ? [.6, 2.6, 4.2] : [.5, 2.2, 3.8], bigFlash);
   G.stats.shots++;
-  if (target) {
+  if (giant) { const sore = journey.hunt.shot(giant, end, d, W.dmg); audio.hitmark(sore ? 'head' : 'hit'); hud.marker(sore ? 'head' : 'armor'); }
+  else if (target) {
     G.contacts.reveal(target, G.contacts.now);
     const dmg = part === 'head' ? W.head : part === 'limb' ? W.limb : W.dmg;
     const plate = part === 'shield', armored = plate || !!(target.T && target.T.armor && part !== 'head');   // 重裝兵打身體：裝甲擋掉四成；盾牌整發擋下
@@ -947,12 +949,14 @@ function scoutShoot(shot) {
   const { from, dir: d } = shot, wh = shotRay(from, d, shot.range);
   let maxT = wh ? wh.t : shot.range, target = null, part = null;
   for (const e of G.enemies) { const h = e.hitTest(from, d, maxT); if (h) { maxT = h.t; target = e; part = h.part; } }
+  const giant = journey?.hunt?.hitTest(from, d, maxT); if (giant) { maxT = giant.t; target = null; }
   const end = from.clone().addScaledVector(d, maxT);
   const muzzle = shot.muzzle || from;
   fx.beam(muzzle, end, 'drone'); if (shot.escort) fx.muzzle(from, d, [4, 2.4, .9]); audio.enemyShot(muzzle, 'drone'); G.stats.shots++;
   // 先傳播有誤差的聽覺情報，避免它覆蓋中彈者取得的無人機位置。
   if (!shot.escort) hearNoise(G, G.scout.pos, 45, .8);
-  if (target) {
+  if (giant) { const sore = journey.hunt.shot(giant, end, d, shot.dmg); hud.marker(sore ? 'head' : 'armor'); }
+  else if (target) {
     const dmg = part === 'head' ? shot.head : part === 'limb' ? shot.limb : shot.dmg;
     const armored = part === 'shield' || target.T?.armor && part !== 'head', killed = target.damage(dmg, d.clone(), part, G.scout.pos);
     G.contacts.reveal(target, G.contacts.now); G.stats.hits++; G.lastHit = G.t;
@@ -1646,6 +1650,20 @@ function frame(now = performance.now()) {
   input.endFrame();
 }
 if (lowGPU) shrinkScene(512, scene, vScene);
+// 著色器先在讀取畫面背景編好。燈的數量要跟實際遊玩一樣（標題的兩盞聚光燈關掉），不然進關卡又要整批重編，畫面會頓一兩秒
+const warmCast = [];
+async function warmShaders() {
+  titleLighting.set(false); journey?.train?.prepare(G, true);
+  // 每種敵人各擺一個進場景一起編，編完收起來（留著參照，著色器才不會被回收）
+  const before = new Set(scene.children);
+  warmCast.push(...['trooper', 'officer', 'heavy', 'sniper', 'shield'].map((type) => new Trooper(G, { type, x: 0, z: 0 })), new Drone(G, { x: 0, z: 0 }));
+  const cast = scene.children.filter((o) => !before.has(o));
+  const back = renderer.getRenderTarget(); renderer.setRenderTarget(post.composer.renderTarget1);
+  const jobs = [renderer.compileAsync(scene, camera), renderer.compileAsync(vScene, vCam)];
+  renderer.setRenderTarget(back); scene.remove(...cast);
+  await Promise.race([Promise.all(jobs), new Promise((r) => setTimeout(r, 15000))]);
+}
+if (!q.has('nowarm')) { const t0 = performance.now(); await loading.step(.96, '準備畫面'); await warmShaders(); console.log('[zero] 著色器', Math.round(performance.now() - t0), 'ms', renderer.info.programs.length); }
 spare.arm();
 frame();
 if (!demo && q.has('ch')) launch(+q.get('ch'));

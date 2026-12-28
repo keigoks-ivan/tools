@@ -263,6 +263,14 @@ export class Destruct {
     return at;
   }
 
+  // 巨大的拳頭：照指定大小拆掉一整片牆。at 在牆面上、dir＝打進去的方向
+  smash(at, dir, half, tall, base) {
+    const o = this.surfaces.filter((s) => s.surface.kind === 'wall').find((s) => s.parts.some((q) => at.x > q.x0 - .4 && at.x < q.x1 + .4 && at.z > q.z0 - half && at.z < q.z1 + half && q.y1 > base && q.y0 < base + tall));
+    if (!o) return false;
+    const n = this.breaches; this.breaches = 0; this.big = { half, base, tall };
+    this._surfaceHit(o, 400, at, dir); this.big = null; this.breaches = n; return true;
+  }
+
   // 牆被打：碎屑＋灰；大威力打出一片崩落
   wall(p, n, mat, dmg) {
     const k = mat === 'brick' || mat === 'kbrick' ? 'brick' : /metal|rust|corr|olive/.test(mat) ? 'metal' : 'concrete';

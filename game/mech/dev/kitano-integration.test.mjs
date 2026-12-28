@@ -50,5 +50,5 @@ test(`${name} 北野入口與地標連續可步行，獨立預算且保留任務
     const p=new THREE.Vector3(x,y,z),original=p.clone();solid.pushOut(p,.35,y,y+1.7,.45);originalSolid.pushOut(original,.35,y,y+1.7,.45);assert(p.distanceTo(original)<.01,E.id+' 北野碰撞影響舊任務路線');
   }
   if(!harbor)for(const z of [-70,-60,10,50,60])assert.equal(solid.floorAt(121,z,28.1),28,'東樓屋頂敵人承重面消失');
-  scene.traverse(o=>{assert(!o.isLight);if(o.isMesh)for(const a of Object.values(o.geometry.attributes))assert([...a.array].every(Number.isFinite));});
+  scene.traverse(o=>{assert(!o.isLight||o.name==='獨眼・探照燈');if(o.isMesh)for(const a of Object.values(o.geometry.attributes))assert([...a.array].every(Number.isFinite));});
 });

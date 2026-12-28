@@ -1,5 +1,5 @@
 // 後備隊：交火中敵人變少時，一小隊接一小隊從街口補上。每段總數固定，打完就沒有。
-import EXTRA from './muster-posts.mjs?v=1';
+import EXTRA from './muster-posts.mjs?v=2';
 
 // 每段多出來的駐守位置（座標已在實際地圖上驗過），接在原本名單後面，舊存檔的編號不變。
 export function garrison(campaign, encounters) {
@@ -10,7 +10,7 @@ export function garrison(campaign, encounters) {
 export const SQUAD = { size: 3, gap: 9, thin: 4 };
 // 開場第一段不派；護送與潛入只派一小隊；越後面的章節後備越多。
 export function reserveCount(E) {
-  if (!E.enemies.length || E.enemies.length < 2 || E.ch === 1 && ['A', 'B'].includes(E.id)) return 0;
+  if (E.noReserve || !E.enemies.length || E.enemies.length < 2 || E.ch === 1 && ['A', 'B'].includes(E.id)) return 0;
   if (E.stealth || E.operation?.kind === 'escort' || E.enemies.length < 3) return SQUAD.size;
   return SQUAD.size * Math.min(3, 1 + E.ch);
 }

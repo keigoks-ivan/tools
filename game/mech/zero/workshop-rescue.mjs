@@ -191,7 +191,7 @@ export function createRescue(parent,M,mats,solid) {
     const s=G.journeyState;
     chapter=n===1;if(!chapter)return;
     enable(true);
-    active=!done.has('A')||s.householdDoor&&!s.rescuedHousehold;
+    active=!!s.householdActive&&(!done.has('A')||s.householdDoor&&!s.rescuedHousehold);   // 只有舊進度帶到一半的住戶才繼續走；新的一局是被獨眼追著跑
     opened=s.householdDoor?1:0;slide(opened);
     noticed=!!s.householdActive;limit=s.householdDoor?15:0;time=0;
   }

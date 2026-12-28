@@ -202,7 +202,9 @@ export class HumanKit {
     const k = look + (armor ? ':armor' : ':hit'), F = (this.flashMats ||= {});
     if (F[k]) return F[k];
     const m = this.material(look).body.clone();
-    m.onBeforeCompile = fabricSurface; m.emissiveMap = null;
+    m.onBeforeCompile = fabricSurface;
+    // 換成純白貼圖而不是拿掉：著色器跟平常同一支，第一次打中人才不會停下來重編
+    m.emissiveMap = this.white ||= Object.assign(new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1), { colorSpace: THREE.SRGBColorSpace, needsUpdate: true });
     m.emissive = armor ? new THREE.Color(0.5, 0.68, 1) : new THREE.Color(1, 0.4, 0.16); m.emissiveIntensity = armor ? 0.38 : 0.3;
     return (F[k] = m);
   }

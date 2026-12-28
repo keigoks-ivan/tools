@@ -9,7 +9,8 @@ import { ENCOUNTERS as LAST, MECH_CONFIGS } from '../lastline/script.js';
 
 test('opening guards leave room to observe before larger resident groups', () => {
   for (const [encounters, start] of [[ENCOUNTERS, [-107.6, -89.7]], [LAST, [-180, -232]]]) {
-    const first = encounters[0]; assert.equal(first.enemies.length, 1);
+    const first = encounters[0]; if (encounters === ENCOUNTERS) { assert.equal(first.enemies.length, 0); continue; }   // 前傳開場只有獨眼在追，路上不放衛兵
+    assert.equal(first.enemies.length, 1);
     const d = first.enemies[0]; assert(d.patrol?.length >= 2); assert(!d.alert);
     assert(Math.hypot(d.x - start[0], d.z - start[1]) >= 20);
     for (const [x, z] of d.patrol) assert(Math.hypot(x - start[0], z - start[1]) >= 18);

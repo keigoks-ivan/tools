@@ -13,14 +13,15 @@ export function buildWorkshop(scene,M,b,P,solid,mats) {
   for(const z of [-92,-61.24])wall(-114,-95,z,z+.24,0,8);
   wall(-114,-95,-77.65,-77.37,0,7.99);
   // 工場捲門卡死，食堂留一扇通向橫巷的門。
-  for(const [a,d]of [[-92,-89],[-83,-78],[-75,-61]])wall(-95.34,-95,a,d,0,4);
-  b.block('corr',-95.3,-95.09,0,3.86,-89,-83);
+  const brittle={breakable:'wall'};   // 朝巷子的這面牆整片都打得穿
+  for(const [a,d]of [[-92,-89],[-83,-78],[-75,-61]])b.block('plaster',-95.34,-95,0,4,a,d,{skip:'ny',...brittle});
+  b.block('corr',-95.3,-95.09,0,3.86,-89,-83,brittle);
   b.block('brick',-95.34,-95,2.68,4,-78,-75);
-  b.block('brick',-95.34,-95,4,4.9,-92,-61);
-  b.block('brick',-95.34,-95,7.12,8.12,-92,-61);
+  b.block('brick',-95.34,-95,4,4.9,-92,-61,brittle);
+  b.block('brick',-95.34,-95,7.12,8.12,-92,-61,brittle);
   for(let i=0;i<10;i++){
     const z=-92+3.1*i;
-    b.block('brick',-95.34,-95,4.9,7.12,z,z+.36,{skip:'ny py'});
+    b.block('brick',-95.34,-95,4.9,7.12,z,z+.36,{skip:'ny py',...brittle});
     b.block('glass',-95.23,-95.2,4.9,7.12,z+.36,z+3.1,{breakable:'glass',noMove:true,noFloor:true});
     for(const dz of [.38,1.72,3.04])b.deco('metal',-95.34,-95.1,4.9,7.12,z+dz,z+dz+.06);
     b.deco('paint2',-95.41,-94.81,4.79,4.92,z,z+3.08);
