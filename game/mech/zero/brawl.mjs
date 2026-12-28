@@ -25,6 +25,7 @@ export class Brawl {
       const t0 = this.t; this.t += dt; if (t0 < BRAWL.contact && this.t >= BRAWL.contact) this.hit(); if (this.t > .42) this.t = -1; return true;
     }
     if (!press || !ok || this.cd > 0) return false;
+    if (this.G.night?.silent()) { this.cd = BRAWL.cd; return true; }   // 潛入中：背後貼近改成無聲解決
     const e = this.find(); if (!e) return false;
     this.t = 0; this.cd = BRAWL.cd; this.target = e; this.vm.strike(); this.audio.throw?.();
     _d.subVectors(e.pos, this.player.pos).setY(0); const L = _d.length(); if (L > .9) this.player.vel.addScaledVector(_d.divideScalar(L), BRAWL.lunge * Math.min(1, (L - .7) / 1.2));
@@ -46,7 +47,8 @@ export class Brawl {
   }
   // 有人倒下（Trooper.damage 呼叫）
   down(e, part) {
-    if (e.type === 'drone') return; this.fight++;
+    this.G.night?.killed(e);
+    if (e.type === 'drone' || this.G.night?.quiet) return; this.fight++;
     if (part === 'head') this.hold(.05, .12);
     const left = this.G.enemies.some((o) => o !== e && !o.dead && o.type !== 'drone' && (o.state === 'combat' || o.sees));
     if (!left && this.fight >= BRAWL.lastKills && this.real - this.lastAt > BRAWL.lastGap) { this.lastAt = this.real; this.hold(.62, .3); }

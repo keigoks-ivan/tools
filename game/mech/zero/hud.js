@@ -115,6 +115,19 @@ export class HUD {
       x.fillStyle = o.shield ? CY : '#ffb18b'; x.fillRect(-9, -r + 5, 18, 2);
       x.restore();
     }
+    // ---- 潛入：誰快發現你了。準心外側一段短弧，填滿＝被發現
+    if (G.night?.watch) for (const w of G.night.watch) {
+      const a = -Math.atan2(Math.sin(Math.atan2(w.x - P.pos.x, w.z - P.pos.z) - P.yaw), Math.cos(Math.atan2(w.x - P.pos.x, w.z - P.pos.z) - P.yaw)), k = Math.min(1, w.k), r = Math.min(W, H) * .15, s = .2;
+      x.save(); x.translate(cx, cy); x.rotate(a - Math.PI / 2); x.lineCap = 'round';
+      x.beginPath(); x.arc(0, 0, r, -s, s); x.lineWidth = 5; x.strokeStyle = 'rgba(6,10,14,.55)'; x.stroke();
+      x.beginPath(); x.arc(0, 0, r, -s * k, s * k); x.lineWidth = 3; x.strokeStyle = k > .7 ? RD : '#f4f1e6'; x.stroke(); x.restore();
+    }
+    // ---- 連殺：打得到、還沒發現你的人
+    if (G.night?.chain) {
+      const c = G.night.chain; x.fillStyle = RD;
+      for (const e of c.marks) { if (e.dead) continue; const p = e.s.headPos(this._mk ||= P.pos.clone()); p.y += .34; p.project(this.cam); if (p.z > 1 || Math.abs(p.x) > 1 || Math.abs(p.y) > 1) continue; const X = (p.x * .5 + .5) * W, Y = (-p.y * .5 + .5) * H; x.beginPath(); x.moveTo(X - 7, Y - 9); x.lineTo(X + 7, Y - 9); x.lineTo(X, Y); x.closePath(); x.fill(); }
+      const w = 86 * Math.max(0, Math.min(1, c.t / 2.3)); x.fillStyle = 'rgba(6,10,14,.5)'; x.fillRect(cx - 44, cy + 34, 88, 4); x.fillStyle = RD; x.fillRect(cx - w / 2, cy + 35, w, 2);
+    }
     // ---- 目標標記
     if (this.obj && !vm.scoped) this._objective(W, H, G);
     // ---- 搜索區域（畫面外貼邊用箭頭指方向）

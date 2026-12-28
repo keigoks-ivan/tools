@@ -41,10 +41,10 @@ test('暫停不呼叫更新；不合法時間與大跳躍不會瞬間完成',()=
  for(const dt of [0,-1,NaN,Infinity])o.step(dt,{player:[0,0],held:true});assert.deepEqual(o.snapshot(),s);
  o.step(100,{player:[0,0],held:true});assert.equal(o.progress,.1);assert(!o.done);
 });
-test('七章順序、32 段步兵任務、14 組機甲波次與現場目標完整串接',()=>{
- assert.deepEqual(CHAPTERS.map(c=>c.n),[1,2,3,4,5,6,7]);assert.equal(ENCOUNTERS.length,32);
- assert.equal(new Set(ENCOUNTERS.map(e=>e.id)).size,32);assert.equal(CHAPTERS[0].end.after,'C7');
- const kinds=new Set();for(const e of ENCOUNTERS){if(e.operation)kinds.add(e.operation.kind);if(e.after)assert(ENCOUNTERS.findIndex(x=>x.id===e.after)<ENCOUNTERS.indexOf(e));}
+test('七章順序、步兵任務、14 組機甲波次與現場目標完整串接',()=>{
+ assert.deepEqual(CHAPTERS.map(c=>c.n),[1,2,3,4,5,6,7]);assert.equal(new Set(ENCOUNTERS.map(e=>e.id)).size,ENCOUNTERS.length);
+ for(const c of CHAPTERS.slice(0,3))if(c.end?.after)assert(ENCOUNTERS.some(e=>e.id===c.end.after&&e.ch===c.n));
+ const kinds=new Set();for(const e of ENCOUNTERS){if(e.operation)e.operation.kind&&kinds.add(e.operation.kind);if(e.after)assert(ENCOUNTERS.findIndex(x=>x.id===e.after)<ENCOUNTERS.indexOf(e));}
  assert.deepEqual([...kinds].sort(),['console','defend','escort']);
  for(const n of [4,5,6,7]){const c=MECH_CONFIGS[n];assert.equal(c.waves.length,c.route.length);assert.equal(c.goal.length,2);assert.equal(c.next,n===7?undefined:n+1);assert.equal(!!c.final,n===7);}
  assert.equal(Object.values(MECH_CONFIGS).reduce((n,c)=>n+c.waves.length,0),14);

@@ -149,7 +149,7 @@ export class Trooper {
     // 被打到會踉蹌退半步（重裝兵比較穩）
     if (dmg > 25) { this.stagger = this.type === 'heavy' ? 0.15 : 0.35; this.stagV = dir.clone().setY(0).normalize().multiplyScalar(this.type === 'heavy' ? 1 : 2.4); }
     this.hitFlash = 0.15;
-    this.alert(from, 1);
+    if (this.hp > 0 || !this.G.night?.quiet) this.alert(from, 1);   // 潛入中一下就倒的人來不及喊
     if (this.hp <= 0) {
       this.dead = true;
       this.G.onDown?.(this, part);
@@ -182,7 +182,7 @@ export class Trooper {
   update(dt) {
     const G = this.G, s = this.s, T = this.T, P = G.player;
     this.hitFlash -= dt;
-    if (this.dead) { s.update(dt); return; }
+    if (this.dead || this.held) { s.update(dt); return; }   // held＝被抓住了
     if (s.traverse) { s.stepTraverse(dt); return; }
     const eye = G.playerEye;
     const dist = this.pos.distanceTo(P.pos);

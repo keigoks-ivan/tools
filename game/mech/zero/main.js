@@ -7,7 +7,7 @@ import { carMaterials } from './props.js';
 import { Reinforcements } from '../reinforcements.mjs';
 import { han, preloadShots, prologue, warmTitles } from '../chapter-card.mjs?v=4';
 import { titleScreen, titleType } from '../title-screen.mjs?v=4';
-import { Reserve, Calm } from './muster.mjs?v=6';
+import { Reserve, Calm } from './muster.mjs?v=7';
 import { Patrols, arrivalPoint, updateInfantry, actorLimit } from './patrol.js';
 import { droneLocked } from './blockade.mjs';
 import { Contacts, Scout } from './recon.js';
@@ -46,10 +46,10 @@ THREE.DefaultLoadingManager.setURLModifier((u) => { const v = lite(u); return cd
 const q = new URLSearchParams(location.search);
 const scenicMusic = new ScenicMusic();
 const campaign = document.body.dataset.campaign === 'lastline';
-const relayMode = value => value === 'intact' || value === 'damaged' ? value : null;
+
 const demo = campaign && q.has('demo');
 const replayRoute = demo && ['pier','sky'].includes(q.get('replay')) ? q.get('replay') : null;
-const linkedRelay = campaign && !demo && q.get('from') === 'mech' ? relayMode(q.get('relay')) : null;
+
 let resumeSave = false;
 const readSave = (key) => { try { return JSON.parse(localStorage.getItem((S.SAVE_KEY || 'zero') + '.' + key)); } catch { return null; } };
 const writeSave = (key, value) => { try { localStorage.setItem((S.SAVE_KEY || 'zero') + '.' + key, JSON.stringify(value)); } catch {} };
@@ -64,7 +64,7 @@ const [{ loadAssets, World }, { Post }, { Mech, loadHeroMech, initMechMaterials 
 ]);
 const { Destruct } = await import('./destruct.js');
 const { Collapse } = await import('./collapse.mjs?v=2');
-const { Brawl } = await import('./brawl.mjs?v=2');
+const { Brawl } = await import('./brawl.mjs?v=3');
 let Audio;
 try { ({ ZeroAudio: Audio } = await import('./sfx.js')); } catch (e) { console.warn('[zero] sfx 載入失敗，改用靜音', e); }
 
@@ -139,14 +139,14 @@ scene.traverse((o) => {
     else {o.color.setRGB(0.56,0.63,0.72);o.groundColor.setRGB(0.34,0.31,0.27);o.intensity=0.90;}
   }
   const u = o.material && o.material.uniforms;
-  if (!campaign && u && u.fogCol && u.sunFog && !o.material.userData.haze) {
-    o.material.userData.haze = true; u.fogCol.value.copy(scene.fog.color); u.gain.value *= 0.9;
+  if (u && u.fogCol && u.sunFog && !o.material.userData.haze) {
+    o.material.userData.haze = true; if (!campaign) { u.fogCol.value.copy(scene.fog.color); u.gain.value *= 0.9; }
     o.material.fragmentShader = o.material.fragmentShader
       .replace('float sd = max(dot(d, sunDir), 0.0);','float sd = max(dot(d, sunDir), 0.) * smoothstep(.18,.54,gain);')
       .replace('gl_FragColor = vec4(c, 1.0);', `
-        float hz = 1.0 - smoothstep(-1.0, 9.0, el);
+        float hz = 1.0 - smoothstep(-1.0, 9.0, el);${campaign ? '' : `
         c = mix(vec3(dot(c, vec3(0.3, 0.55, 0.15))), c, 0.9);
-        c = mix(c, fogCol * (1.0 + s * 1.6), hz * 0.55);
+        c = mix(c, fogCol * (1.0 + s * 1.6), hz * 0.55);`}
         // Rainy Kobe uses the same cloud panorama. Suppress the daylight
         // disc and warm horizon as the chapter's sky exposure falls.
         float overcast = 1.0-smoothstep(.18,.54,gain);
@@ -157,9 +157,9 @@ scene.traverse((o) => {
   }
 });
 // 跟著前傳的冷色雨霧壓低遠樓上的日暈，清晨轉晴時回復原本的散射。
-if(!campaign) THREE.ShaderChunk.fog_pars_fragment=THREE.ShaderChunk.fog_pars_fragment.replace(
+THREE.ShaderChunk.fog_pars_fragment=THREE.ShaderChunk.fog_pars_fragment.replace(
   'float scatter = pow(sunDot, 8.);',
-  'float scatter = pow(sunDot, 8.) * (1. - smoothstep(.08,.185,fogColor.b-fogColor.r));');
+  'float scatter = pow(sunDot, 8.) * (1. - smoothstep(.08,.185,fogColor.b-fogColor.r)) * smoothstep(.04,.09,fogColor.b);');   // 夜裡沒有日暈
 const solid = new Solid();
 const placer = new Placer(MODELS, solid);
 const map = buildMap(scene, SURF, solid, placer, A, world);
@@ -303,7 +303,7 @@ G.armorMaps = A;   // 戰車塗裝用的磨損貼圖
 window.__G = G; window.__S = S; window.__placer = placer; window.__light = lightVolume;   // 測試與光照烘焙用
 const bootPanel = campaign ? null : await import('./first-ignition.mjs');
 const footOps = campaign ? await import('../lastline/foot-ops.js') : await import('./zero-ops.mjs');
-const journey = demo ? null : map.journey;
+const journey = demo ? null : map.journey; G.night = journey?.night;
 let watch,timing;
 if(!campaign){
   const log=await import('./watch-log.mjs');
@@ -386,10 +386,10 @@ addEventListener('resize', () => {
 // ---------------------------------------------------------------- 章節／遭遇戰
 const done = new Set();         // 已清完的遭遇
 let active = [];                // 進行中 {E, list}
-let encounters = S.ENCOUNTERS, openingRelay = null;
+const encounters = S.ENCOUNTERS;
 let chapter = 1, checkpoint = null, stage = 'play';
 let mechWalk = null, finale = null, hatchOpen = 0, alarmOn = false;   // M6＝第 6 章（mech6.js）進行中
-const footMusic = (n, scenic = false) => demo ? (done.has('F2') ? 'zIgnite' : 'zFall') : footCue(campaign, n, done, scenic, openingRelay);
+const footMusic = (n, scenic = false) => demo ? (done.has('F2') ? 'zIgnite' : 'zFall') : footCue(campaign, n, done, scenic);
 const progress = () => clamp(store.get('ch', 1), 1, S.CHAPTERS.length);
 // 主線、支線與移動中的場景共用同一個復活點。進度只在存檔時複製，避免重試沿用後來的選擇。
 function copyJourney(value) {
@@ -413,7 +413,6 @@ function saveFoot() {
     if (earned.length) writeSave('operations', { ...operations, vehicleSupport: [...vehicleSupport, ...earned] });
   }
   const foot = { layout: S.LAYOUT||'zero-v1', p: checkpoint.p.toArray(), yaw: checkpoint.yaw, done: checkpoint.done, nades: checkpoint.nades, picked: [...pickedItems], patrols: checkpoint.patrols, field: checkpoint.field, vehicles: checkpoint.vehicles, journey: checkpoint.journey };
-  if (openingRelay) foot.relay = openingRelay;
   writeSave('checkpoint', { chapter, foot, stats: G.stats });
 }
 
@@ -532,7 +531,7 @@ function encDone(a) {
   if (E.pickup && !a.picked) return false;
   if (E.pickups && a.got.size < E.pickups.length) return false;
   if (a.tg && a.tg.some((o) => o.alive)) return false;
-  return E.operation?.bypass || a.operation?.escaped || !a.reinforcements.pending.length && a.list.every((e) => e.dead);
+  return E.operation?.bypass || a.operation?.escaped || !a.reinforcements.pending.length && a.list.reduce((n, e) => n + !e.dead, 0) <= (E.hold?.slack || 0);   // slack＝時間到後剩幾個就算過，不用再滿場找
 }
 // 任務進行中：守點的計時與增援、潛行被發現、炸掉目標、撿東西（按 E）
 const mm = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
@@ -705,7 +704,6 @@ function startChapter(n, announce = true) {
   const C = S.CHAPTERS[n - 1];
   done.clear();
   for (const E of encounters) if (E.ch < n) markDone(E.id, true);
-  map.setRelayOpening?.(n === 1 ? openingRelay : null);
   syncMissionProps(map, encounters, done, pickedItems);
   map.syncTargets?.(encounters, done);
   G.ground.reset();G.ground.chapter=n;G.ground.done=done;
@@ -724,7 +722,7 @@ function startChapter(n, announce = true) {
   G.objText = first ? first.obj : '';
   hud.obj = first ? guideObj(first) : null;
   hud.title(`第 ${n} 章　${C.name}`, demo ? (input.touch.on ? '左側移動・右側瞄準・點射擊與互動' : 'WASD 移動・滑鼠瞄準・左鍵射擊・E 互動') : C.en, demo ? 6 : 4.4, !demo);
-  const L = announce && (n === 1 && campaign && !demo ? S.lastLineOpeningLines(openingRelay) : S.LINES[n === 1 ? 'start' : 'ch' + n]);
+  const L = announce && S.LINES[n === 1 ? 'start' : 'ch' + n];
   if (L) { setTimeout(() => audio.radio('in'), 1500); for (const [w, t] of L) hud.say(w, t, 3.8); }
   scenicMusic.reset();
   mechWalk = null; hound.root.visible = false;
@@ -807,7 +805,6 @@ function nextChapter(n) {
   const C = S.CHAPTERS[n - 1];
   hud.title(`第 ${n} 章　${C.name}`, C.en, 3.8);
   chapter = n;
-  map.setRelayOpening?.(null);
   G.ground.chapter=n;
   G.chapterTag = `CHAPTER ${String(n).padStart(2,'0')}　${C.name}`;
   const L = S.LINES['ch' + n]; if (L) { audio.radio('in'); for (const [w, t] of L) hud.say(w, t, 3.8); }
@@ -906,6 +903,7 @@ function playerShoot(shot) {
     const U = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion), R = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
     d.addScaledVector(U, Math.sin(a) * r).addScaledVector(R, Math.cos(a) * r).normalize();
   }
+  G.night?.aim(d, eye);
   const wh = shotRay(eye, d, W.range);
   let maxT = wh ? wh.t : W.range, target = null, part = null;
   for (const e of G.enemies) { const h = e.hitTest(eye, d, maxT); if (h) { maxT = h.t; target = e; part = h.part; } }
@@ -922,7 +920,7 @@ function playerShoot(shot) {
   if (giant) { const sore = journey.hunt.shot(giant, end, d, W.dmg); audio.hitmark(sore ? 'head' : 'hit'); hud.marker(sore ? 'head' : 'armor'); }
   else if (target) {
     G.contacts.reveal(target, G.contacts.now);
-    const dmg = part === 'head' ? W.head : part === 'limb' ? W.limb : W.dmg;
+    const raw = part === 'head' ? W.head : part === 'limb' ? W.limb : W.dmg, dmg = G.night ? G.night.sneak(target, raw, part) : raw;
     const plate = part === 'shield', armored = plate || !!(target.T && target.T.armor && part !== 'head');   // 重裝兵打身體：裝甲擋掉四成；盾牌整發擋下
     const killed = target.damage(dmg, d.clone(), part, player.pos);
     G.stats.hits++; G.lastHit = G.t;
@@ -946,7 +944,7 @@ function playerShoot(shot) {
     else if (!wh.vehicle) D.wall(end, wh.n, wh.mat, W.dmg);
   }
   // 附近的敵人聽到槍聲
-  hearNoise(G, player.pos, 32, .8);
+  hearNoise(G, player.pos, G.loud ?? 32, .8);
   recoilV += (shot.weapon === 'rifle' ? (vm.scoped ? 0.03 : 0.022) : 0.008) * 14;
 }
 function scoutShoot(shot) {
@@ -1088,7 +1086,6 @@ function respawn() {
   G.journeyState = copyJourney(cp.journey);
   G.mechDone = false; mechWalk = null; hound.root.visible = false;
   crouchToggle = false;
-  map.setRelayOpening?.(chapter === 1 ? openingRelay : null);
   syncMissionProps(map, encounters, done, pickedItems);
   map.syncTargets?.(encounters, done);
   G.ground.restore(cp.vehicles);G.ground.chapter=chapter;G.ground.done=done;
@@ -1343,9 +1340,6 @@ function renderChapters() {
 }
 if (campaign && $('storyHandoff')) {
   $('storyHandoff').hidden = demo || q.get('from') !== 'mech';
-  if (linkedRelay) $('storyHandoff').textContent = linkedRelay === 'intact'
-    ? '接續本篇・中繼台完好。選第一章，直接接應醫療車隊。繼續檢查點則沿用原本的進度。'
-    : '接續本篇・中繼台受損。選第一章，先在港區接通備用電台。繼續檢查點則沿用原本的進度。';
 }
 renderChapters(); titleType(S.CHAPTERS.map((c) => c.name), '繼續機甲序章修船棚突圍陣亡載入中斷');
 loading.ready();
@@ -1381,16 +1375,12 @@ function launch(n, replayBreakout = false) {
   $('title').classList.add('hide');
   G.stats = { shots: 0, hits: 0, kills: 0, heads: 0, taken: 0, time: 0 };
   if (campaign && !demo) {
-    openingRelay = resumeSave ? relayMode(readSave('checkpoint')?.foot?.relay) : n === 1 ? linkedRelay : null;
-    encounters = S.lastLineEncounters(openingRelay);
-    // Patrols 使用遭遇物件身分分組，必須和目前選用的劇本共用同一份物件。
     patrols.encounters = [...encounters, ...(S.OUTPOSTS || [])];
-    G.relayOpening = openingRelay;
   }
   if (!demo && n === 1 && !resumeSave && !q.has('x') && !q.has('ch')) intro(() => begin(n)); else begin(n, replayBreakout);
 }
 function intro(then) {
-  prologue($('intro'), campaign ? S.lastLineIntro(openingRelay) : S.INTRO, then, () => audio.ui('stage'));
+  prologue($('intro'), S.INTRO, then, () => audio.ui('stage'));
 }
 function begin(n, replayBreakout = false) {
   watch?.start(resumeSave,performance.now());
@@ -1413,12 +1403,6 @@ function begin(n, replayBreakout = false) {
       writeSave('choice', null);
     }
     if (restore) {
-      if (campaign && openingRelay && foot.done.includes('B2') && foot.done.includes('C4')) {
-        // 舊版存檔若已在海關完成查驗，從同一份步兵檢查點恢復線索。
-        const operations = readSave('operations') || {};
-        const clue = encounters.find(E => E.id === 'C4')?.operation?.customsClue;
-        if (clue && operations.customsClue !== clue) writeSave('operations', { ...operations, customsClue: clue });
-      }
       checkpoint = { p: new THREE.Vector3(...foot.p), yaw: foot.yaw, done: foot.done, ch: n, nades: clamp(foot.nades || 0, 0, NADE_MAX), patrols: foot.patrols, field: foot.field, vehicles: foot.vehicles, journey: copyJourney(foot.journey) };
       // 舊存檔從後巷開始，保留已脫離工場的進度。
       if (!campaign && !foot.done.includes('A') && (n>1 || foot.done.includes('B') || foot.p[0]>-95)) checkpoint.done.push('A');
@@ -1473,7 +1457,6 @@ function toTitle() {
   audio.setPaused(false); audio.lowHealth(false); if (alarmOn) { alarmOn = false; audio.alarm(false); }
   input.unlock(); input.enabled = false; touchUI.style.display = 'none';
   clearEnemies(); G.playing = false; state = 'title';
-  map.setRelayOpening?.(null);
   renderChapters(); audio.music(campaign && !demo ? 'lTheme' : 'zTheme');
   $('title').inert = false;
   $('title').classList.remove('hide');
@@ -1493,7 +1476,7 @@ function frame(now = performance.now()) {
   speed.frame(now, renderer.info);
   spare.tick(now);
   grounded.tick(.016, camera.position);
-  const rdt = Math.min(0.05, clock.getDelta()), dt = rdt * (stage === 'mech' ? 1 : brawl.scale(rdt) * (!campaign && journey?.road?.timeScale || 1) * (journey?.hauler?.timeScale ?? 1));   // 擊倒的停頓、最後一人的慢動作
+  const rdt = Math.min(0.05, clock.getDelta()), dt = rdt * (stage === 'mech' ? 1 : brawl.scale(rdt) * (!campaign && journey?.road?.timeScale || 1) * (journey?.hauler?.timeScale ?? 1) * (journey?.night?.timeScale ?? 1));   // 擊倒的停頓、最後一人的慢動作
   if (state === 'paused') { input.endFrame(); return; }
   if(watch&&state==='play'){
     const combat=stage==='mech'?M6?.combat?.phase==='fight':hud.inCombat;
@@ -1594,7 +1577,7 @@ function frame(now = performance.now()) {
     // 快點可能在同一幀內按下又放開。
     const trigger = K.has('M0') || K.has('Tfire') || input.pressed('M0') || input.pressed('Tfire');
     const striking = brawl.update(dt, input.pressed('M0') || input.pressed('Tfire'), !player.vault && vm.nadeT < 0 && vm.swapT < 0 && !vm.scoped);
-    const shot = vm.update(dt, { interact, fire: !player.vault && trigger && !striking, ads: !player.vault && ctl.ads, reload: c.reload || input.pressed('Tshield'), swap: input.pressed('KeyQ') || input.pressed('Tcannon'), swapTo: input.pressed('Digit1') ? 'rifle' : input.pressed('Digit2') ? 'pistol' : input.pressed('Digit3') ? 'smg' : null, hold: run }, player, { x: c.lookX, y: c.lookY });
+    const shot = vm.update(dt * (journey?.night?.gunTime ?? 1), { interact, fire: !player.vault && trigger && !striking, ads: !player.vault && ctl.ads, reload: c.reload || input.pressed('Tshield'), swap: input.pressed('KeyQ') || input.pressed('Tcannon'), swapTo: input.pressed('Digit1') ? 'rifle' : input.pressed('Digit2') ? 'pistol' : input.pressed('Digit3') ? 'smg' : null, hold: run }, player, { x: c.lookX, y: c.lookY });
     if (shot) playerShoot(shot);
     if (vm.nadeGo) playerNade();
   } else if (player.dead || inCab) { vm.holder.visible = false; vm.arms.root.visible = false; }
@@ -1677,6 +1660,7 @@ async function warmShaders() {
   const riot = new Shield(1); riot.glass.material = guard.clearM; vScene.add(riot.root); warmCast.push(riot);
   const back = renderer.getRenderTarget(); renderer.setRenderTarget(post.composer.renderTarget1);
   const jobs = [renderer.compileAsync(scene, camera), renderer.compileAsync(vScene, vCam)];
+  if (journey?.night) { journey.night.spot(G, true); jobs.push(renderer.compileAsync(scene, camera)); journey.night.spot(G, false); }
   if (journey?.road?.set) journey.road.set.root.visible = false; journey?.hauler?.warm(G, false);
   renderer.setRenderTarget(back); scene.remove(...cast); vScene.remove(riot.root);
   await Promise.race([Promise.all(jobs), new Promise((r) => setTimeout(r, 15000))]);

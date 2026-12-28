@@ -1,4 +1,5 @@
 import { customsArt, coldArt, drydockArt } from './port-scenery.mjs';
+import { createNight } from './night.mjs';
 import { BRAKE, BERTH_Z, restoreTow, towStep, recordSupport } from './port-side.mjs';
 
 const approach=(x,target,delta)=>x+Math.max(-delta,Math.min(delta,target-x));
@@ -10,21 +11,21 @@ function dispatch(G){
   if(!G.ground.vehicle&&!G.ground.story.active)G.ground.ensureTransport('apc',transport,[36,0,-12],Math.PI/2);
 }
 // 逐章載入，重生時重用幾何；可動面的高度與所在進度同時還原。
-export function portJourney(scene,solid,mats){
+export function portJourney(scene,solid,mats,M){
+  const night=createNight(scene,solid,M.lights);
   let chapter=0,art,guide='',shutter,freight,door,lift,bridge,travel=0,dispatchK=0,lod=0;
   const cache=[];
   function reset(n,done,G){
     if(chapter!==n)art?.visible(false);
     chapter=n;
     art=cache[n]??=factories[n](scene,solid,mats);
+    M.showOpeningConvoy(false);night.reset(G,n,done);
     art.visible(true);guide='';travel=0;lod=0;
     art.feedback();
     G.hero.root.position.set(40,0,BERTH_Z);
     const state=G.journeyState;
     if(n===1){
-      door=done.has('B4')&&state.customs!=='archive'?1:0;
-      art.gate(door,state.roster);
-      if(state.customs==='archive')for(const id of ['B3','B4'])for(const h of G.operationProps[id])h.reset();
+      art.gate(1,false);
     }
     if(n===2){
       freight=done.has('D2')?1:0;
@@ -133,6 +134,7 @@ export function portJourney(scene,solid,mats){
     reset,
     update(dt,G,n,done,input,active){
       if(chapter!==n)reset(n,done,G);
+      night.update(dt,G,n,done);
       if(G.player.dead)return;
       if((lod-=dt)<=0){
         art.detailAt(G.scout.active&&G.camera?G.camera.position:G.player.pos);
@@ -141,13 +143,16 @@ export function portJourney(scene,solid,mats){
       const op=active[0]?.operation;
       art.feedback(op?.scan,op?.reader);
       if(n===1){
-        const opened=done.has('B4')&&G.journeyState.customs!=='archive';
-        if(opened&&!door)G.audio.door(G.player.pos);
-        door=approach(door,opened?1:0,dt*.92);
-        art.gate(door,G.journeyState.roster,op?.copyingRoster?op.scan:0);
       }else if(n===2)cold(dt,G,done,active);
       else if(n===3)drydock(dt,G,done,op);
     },
-    hide(){art?.visible(false);chapter=0;},
+    night,
+    act(event,G){
+      night.act(event);
+      if(event==='radio'){G.hud.say('黑犬','修機器的？來得真慢。',2.2,true);G.hud.say('零號','你怎麼在裡面？',1.7);G.hud.say('黑犬','幫了你，被抓了。冷凍庫。快。',2.8);}
+    },
+    operate(){},
+    assist(dt,G,input){night.assist(input);},
+    hide(){art?.visible(false);night.hide();chapter=0;},
   };
 }

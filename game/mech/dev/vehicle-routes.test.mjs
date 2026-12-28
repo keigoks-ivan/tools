@@ -42,22 +42,11 @@ function walk(solid,points,name) {
   }
 }
 
-test('從續作入口能步行到兩輛車旁接聽；既有存檔與重玩同步車隊狀態',()=>{
-  const {solid,map}=maps.lastline;
-  const opening=HARBOR_ENCOUNTERS[0],contact=map.items[opening.pickups[0].id];
-  const {trucks}=map.openingConvoy;
-  assert.equal(trucks.length,2);assert(trucks.every(truck=>truck.visible));
-  assert(contact.h.visible&&!contact.h.installed);
-  assert(opening.trigger(contact.p));
-  walk(solid,[map.marks.start.toArray(),[contact.p.x,0,contact.p.z],[-180,0,-215]],'港務醫療線開場');
-  const parked=trucks.map(truck=>solid.floorAt(truck.position.x,truck.position.z,5));
-  assert(parked.every(height=>height>2));
-  syncMissionProps(map,HARBOR_ENCOUNTERS,new Set(['B','C7']),new Set());
-  assert(contact.h.visible&&contact.h.installed);
-  assert(trucks.every(truck=>!truck.visible&&solid.floorAt(truck.position.x,truck.position.z,5)<.1));
-  syncMissionProps(map,HARBOR_ENCOUNTERS,new Set(),new Set());
-  assert(contact.h.visible&&!contact.h.installed);
-  assert(trucks.every(truck=>truck.visible&&solid.floorAt(truck.position.x,truck.position.z,5)>2));
+test('港務醫療車只在標題畫面停在門口，進關後收走，路口能直接走進去',()=>{
+  const {solid,map}=maps.lastline,{trucks}=map.openingConvoy,on=t=>solid.floorAt(t.position.x,t.position.z,5)>2;
+  assert.equal(trucks.length,2);map.showOpeningConvoy(true);assert(trucks.every(t=>t.visible&&on(t)));
+  map.showOpeningConvoy(false);assert(trucks.every(t=>!t.visible&&!on(t)));
+  walk(solid,[map.marks.start.toArray(),[-180,0,-215]],'失落防線開場');map.showOpeningConvoy(true);
 });
 
 test('五條支線的車型、操作停車點與劇情順序一致，路程有200至600公尺',()=>{

@@ -4,9 +4,9 @@ import assert from 'node:assert/strict';
 import { statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { INTRO as zero } from '../zero/script.js';
-import { INTRO as last, lastLineIntro } from '../lastline/script.js';
+import { INTRO as last } from '../lastline/script.js';
 
-for (const [name, shots] of Object.entries({ zero, last, intact: lastLineIntro('intact'), damaged: lastLineIntro('damaged') })) {
+for (const [name, shots] of Object.entries({ zero, last })) {
   test(`開場 ${name}：四個鏡頭，字短、圖在`, () => {
     assert.equal(shots.length, 4);
     for (const s of shots) {

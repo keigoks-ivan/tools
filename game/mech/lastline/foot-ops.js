@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Soldier } from '../zero/human.js';
 import { dressEvacuee } from '../zero/evacuee.mjs';
+import { createFootOperation as stepOperation } from '../zero/zero-ops.mjs';
 import { Operation } from './operations.mjs';
 import { BRAKE, BERTH_Z, RECORDS, recoveryTask, recordSupport } from './port-side.mjs';
 
@@ -11,6 +12,7 @@ const heading = p => [p[0],p[1],p.y||0];
 
 // 保留每段任務的存檔 ID。海關兩路各有自己的操作、隊員及後續支援。
 export function createFootOperation(E,G,input) {
+  if(E.operation.steps)return stepOperation(E,G,input);   // 一步一步走的任務和前傳共用
   const ledger=G.journeyState;
   let alternate=E.operation.alternate && ledger?.customs==='archive';
   let def=alternate?E.operation.alternate:E.operation;

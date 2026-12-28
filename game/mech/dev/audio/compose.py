@@ -29,8 +29,14 @@ SET = {
  'oath': dict(H='Cm Ab Eb Bb Cm Fm Ab G Ab Bb Cm Eb Fm Ab Gsus G7',
    A=[[67, 1.5], [72, 0.5], [75, 2], [72, 1.5], [70, 0.5], [68, 2], [70, 1], [75, 1], [79, 2], [77, 1.5], [74, 0.5], [70, 2], [72, 1], [75, 1], [79, 1], [75, 1], [80, 3], [77, 1], [75, 1.5], [72, 0.5], [68, 2], [71, 2], [74, 1], [67, 1]],
    B=[[80, 3], [79, 1], [77, 3], [74, 1], [79, 4], [82, 3], [79, 1], [77, 1], [80, 1], [82, 1], [80, 1], [79, 2.5], [77, 0.5], [75, 1], [74, 2], [72, 2], [71, 3], [None, 1]]),
+ 'shade': dict(H='Dm Eb Dm Cm Gm Eb Asus A7 Bb Gm Dm Eb Gm Bb Asus A7',
+   A=[[62, 1], [None, 0.5], [63, 0.5], [62, 2], [None, 0.5], [67, 1.5], [63, 2], [62, 1], [None, 0.5], [69, 0.5], [70, 1], [69, 1], [None, 0.5], [67, 1.5], [63, 1], [60, 1], [62, 1], [None, 0.5], [70, 0.5], [69, 1], [67, 1], [None, 0.5], [70, 1], [67, 0.5], [63, 2], [64, 1.5], [62, 0.5], [57, 2], [61, 3], [None, 1]],
+   B=[[74, 3], [70, 1], [74, 2], [79, 2], [77, 3], [74, 1], [75, 4], [79, 3], [74, 1], [77, 2], [74, 2], [74, 3], [76, 1], [73, 3], [None, 1]]),
+ 'breach': dict(H='Cm Cm Ab Bb Cm Eb Fm G Ab Bb Cm Eb Ab Bb Gsus G7',
+   A=[[72, 0.5], [72, 0.5], [75, 0.5], [72, 0.5], [79, 1.5], [77, 0.5], [75, 0.5], [74, 0.5], [72, 1], [67, 2], [68, 0.5], [68, 0.5], [72, 0.5], [75, 0.5], [80, 2], [79, 0.5], [77, 0.5], [74, 1], [70, 2], [72, 0.5], [72, 0.5], [75, 0.5], [79, 0.5], [84, 2], [82, 0.5], [79, 0.5], [75, 1], [79, 2], [77, 1], [80, 1], [84, 1], [80, 1], [79, 3], [None, 1]],
+   B=[[84, 3], [80, 1], [82, 3], [77, 1], [79, 2.5], [80, 0.5], [82, 1], [79, 4], [80, 2], [84, 2], [82, 2], [77, 1], [82, 1], [84, 3], [79, 1], [83, 3], [None, 1]]),
 }
-BIG = ('titan', 'blade', 'blaze', 'oath')   # 重頭戲的編制：加合唱、爬升音、下墜低頻
+BIG = ('titan', 'blade', 'blaze', 'oath', 'breach')   # 重頭戲的編制：加合唱、爬升音、下墜低頻
 # 曲名: (主題來源, 每分鐘拍, 風格, 段落, 移調, 單層混合比或 None)
 CUES = {
  'title': ('fal', 84, 'hymn', 'ABAB', 0, (1, .35, .75)), 'kitano': ('F:zHill', 76, 'calm', 'AB', 0, (1.2, 0, 0)),
@@ -46,7 +52,7 @@ CUES = {
  'zTheme': ('F:zTheme', 88, 'hymn', 'ABA', 0, (1, .3, .6)), 'zFall': ('F:zFall', 112, 'stealth', 'ABA', 0, None), 'zCord': ('F:zCord', 124, 'march', 'ABAB', 0, None),
  'zNorth': ('F:zNorth', 78, 'calm', 'AB', 0, (1.1, .15, 0)), 'zRoad': ('F:zRoad', 134, 'motor', 'ABAB', 0, None), 'zSortie': ('F:zSortie', 132, 'chase', 'ABAB', 0, None),
  'zHound': ('F:zHound', 118, 'heavy', 'ABAB', 0, None), 'zDuel': ('F:zDuel', 146, 'war', 'ABAB', 0, None),
- 'lTheme': ('F:lTheme', 96, 'hymn', 'ABAB', 0, (1, .3, .65)), 'lCustoms': ('F:lCustoms', 116, 'stealth', 'ABAB', 0, None), 'lOrders': ('F:lOrders', 126, 'march', 'ABAB', 0, None),
+ 'lTheme': ('F:lTheme', 96, 'hymn', 'ABAB', 0, (1, .3, .65)), 'lCustoms': ('F:lCustoms', 116, 'stealth', 'ABAB', 0, None), 'lNight': ('S:shade', 100, 'ghost', 'ABAB', 0, None), 'lAlarm': ('S:breach', 154, 'breach', 'ABAB', 0, None), 'lOrders': ('F:lOrders', 126, 'march', 'ABAB', 0, None),
  'lBreak': ('F:lBreak', 142, 'chase', 'ABABA', 0, None), 'lConvoy': ('F:lConvoy', 128, 'heavy', 'ABABA', 0, None), 'lCaptain': ('F:lCaptain', 148, 'war', 'ABABA', 0, None),
  'clear': ('sting:D Bb C D', 92, 'end', 'E', 0, (.5, .3, 1)), 'allclear': ('sting:Bb F Gm C Bb C D D', 88, 'end', 'E', 0, (.6, .3, 1)), 'fail': ('sting:Dm Bbmaj7 Gm Dm', 66, 'end', 'E', 0, (1, 0, .55)),
 }
@@ -62,12 +68,15 @@ OST[4]['titan'] = [(0, 0, 1), (.25, 0, .5), (.5, 0, .55), (.75, 0, .95), (1, 0, 
 OST[4]['blade'] = [(0, 0, 1), (.25, 0, .5), (.5, 0, .9), (1, 7, .6), (1.25, 0, .5), (1.5, 0, .95), (2, 0, .9), (2.25, 0, .5), (2.5, 12, .9), (3, 10, .7), (3.25, 7, .5), (3.5, 0, .95), (3.75, 0, .6)]
 OST[4]['blaze'] = [(i * .25, (0, 0, 12, 0, 0, 7, 0, 12, 0, 0, 10, 0, 12, 0, 7, 5)[i], 1 if i in (0, 3, 6, 9, 12) else .5) for i in range(16)]
 OST[4]['oath'] = [(0, 0, 1), (.5, 0, .5), (.75, 0, .9), (1.25, 7, .5), (1.5, 0, .95), (2, 0, .9), (2.25, 0, .5), (2.75, 12, .9), (3, 0, .5), (3.25, 7, .6), (3.5, 10, .95), (3.75, 7, .55)]
+OST[4]['ghost'] = [(0, 0, .75), (.75, 0, .4), (1.5, 1, .6), (2.5, 0, .5), (3.25, 7, .55)]
+OST[4]['breach'] = [(i * .25, (0, 0, 12, 0, 7, 0, 0, 12, 0, 10, 0, 0, 8, 0, 7, 0)[i], 1 if i in (0, 2, 5, 8, 10, 13) else .5) for i in range(16)]
 OST[4]['hymn'] = OST[4]['end'] = OST[4]['calm'] = OST[4]['heavy']; OST[3]['hymn'] = OST[3]['heavy']; OST[3]['motor'] = OST[3]['chase']
 # 大鼓型：(拍, 種類, 力度)；B＝大鼓齊奏 M＝中鼓 H＝高鼓 S＝響弦鼓 X＝金屬
 DRUM = {4: {'chase': 'B0 M.75 M1 B1.5 S1 M2 H2.25 B2.5 S3 M3.25 H3.5 H3.75', 'motor': 'B0 S1 H1.25 M1.5 B2 H2.5 S3 M3.5 H3.75 X2.75', 'march': 'B0 S.5 S.75 M1 B2 S2.5 S2.75 M3 S3.5 S3.75',
             'heavy': 'B0 M1.5 B2 M3 M3.5 X2', 'stealth': 'B0 M2.25 M2.5 H3.5', 'war': 'B0 M.5 B.75 M1 S1 B1.5 H1.75 M2 B2.25 H2.5 S3 B3 M3.25 H3.5 H3.75', 'hymn': 'B0 M2 M3 M3.5', 'end': 'B0', 'calm': '',
             'titan': 'B0 M.5 B.75 H1.25 B1.5 S1 X1 M2 M2.25 B2.5 S3 X3 B3.25 M3.5 H3.75',
             'blade': 'B0 S.75 M1 B1.5 S1 M1.75 B2 H2.25 X2 B2.75 S3 X3 M3.25 H3.5 M3.75', 'blaze': 'B0 M.25 M.5 B.75 S1 X1 M1.5 B1.75 M2 B2.25 H2.5 S3 X3 B3 M3.25 H3.5 H3.75',
+            'ghost': 'K0 K.5 K1 K1.5 K2 K2.5 K3 K3.5 B0 B.75 M2.75', 'breach': 'B0 M.25 S.5 B.75 S1 X1 M1.25 B1.5 H1.75 M2 B2.25 S2.5 B2.75 S3 X3 M3.25 H3.5 H3.75',
             'oath': 'B0 M.75 M1 B1.5 S1 H2 B2 M2.5 B3 S3 X3 M3.5 H3.75'},
         3: {'chase': 'B0 M.5 H1 B1.5 S1.5 M2 H2.25 M2.5', 'march': 'B0 S.5 M1 B1.5 S2 S2.25 M2.5', 'heavy': 'B0 M1 B1.5 M2.5 X1.5', 'stealth': 'B0 M1.5 H2.5', 'war': 'B0 M.25 M.5 B1 H1.25 S1.5 B1.5 M2 H2.25 M2.5 H2.75', 'hymn': 'B0 M1.5 M2.5'}}
 def drums(p): return [(float(x[1:]), x[0]) for x in p.split()]
@@ -177,6 +186,7 @@ class Piece:
         elif kind == 'X': bus.add(O.hit('Brake Drum', .5 + .5 * v, ['Hammer', 'Susp_v3'], -5, 1.6), t, .16 * v * g, r.uniform(-.6, .6), .6); bus.add(O.hit('Anvil', .4 + .5 * v, None, -7, 1.6), t + .004, .12 * v * g, r.uniform(-.5, .5), .6)
         elif kind == 'C': bus.add(O.hit('clash', 1, ['fff_loose', 'ff_loose'], -1, 5), t, .34 * v * g, r.uniform(-.2, .2), .35)
         elif kind == 'G': bus.add(O.hit('Gong 1', .5 + .5 * v, ['_f', '_mf', 'fff'], -3, 7), t, .3 * v * g, 0, .5)
+        elif kind == 'K': bus.add(O.hit('sticks', .25 + .4 * v, ['_mf', '_f'], 5, .25), t, .2 * v * g, r.uniform(.15, .5), .3)   # 秒針
         elif kind == 'T': pass
     def swell(s, bus, t_end, dur, g):
         """漸強鈸：真的滾奏，對齊到下一段的第一拍。"""
@@ -241,7 +251,7 @@ class Piece:
             if not hymn:
                 for h in range(s.bb * 4):                        # 電子低音：十六分脈衝，濾波逐小節打開
                     ac = any(abs(bt - h * .25) < .01 and a > .85 for bt, _, a in O_); g = 1 if ac else (.62 if h % 2 == 0 else .42)
-                    if s.sty == 'stealth' and h % 2: continue
+                    if s.sty in ('stealth', 'ghost') and h % 2: continue
                     E.add(pulse_note(m if m >= 33 else m + 12, s.spb * .25 * .9, .25 + .45 * (k / 7) + .2 * ac, 1, 2.6), s.t(i, h * .25), .52 * g, 0, .05)
             for bt, kd in D:
                 if kd == 'B':

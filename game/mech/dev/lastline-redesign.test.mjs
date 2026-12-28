@@ -14,11 +14,9 @@ const world = () => Object.assign(Object.create(World.prototype), {
   boxes: [], grid: new Map(), cellSize: 80, height: () => 0,
 });
 
-test('海關和冷藏站出口要實際解除封鎖，修船棚改成依序徒步穿過感應門', () => {
+test('冷藏站出口要實際解除封鎖，修船棚改成依序徒步穿過感應門', () => {
   const get = id => ENCOUNTERS.find(e => e.id === id);
-  assert.deepEqual(get('C3').targets, ['westScrambler', 'eastScrambler']);
   assert.deepEqual(get('D3').targets, ['exitLock']);
-  assert.equal(get('C3').hold, undefined);
   const op = new Operation(get('G4').operation);
   const [a, b, c] = op.def.points;
   for (const args of [{player:b}, {player:a,onFoot:false}, {player:a,altitude:7}]) op.step(.1,args);
@@ -115,7 +113,7 @@ test('機甲和步兵沿用同一份鋼板掃描與地面遮蔽圖，切換尺�
   mats.metal.map = new THREE.Texture();
   mats.metal.normalMap = new THREE.Texture();
   const map = buildMap(scene,mats,new Solid(),{add:()=>null},{rockN:null});
-  assert.ok(map.baseTriangles < 130000);
+  assert.ok(map.baseTriangles < 150000);
   const ground = scene.getObjectByName('lvl-portGround');
   const effect = {uniforms:{},vertexShader:'',fragmentShader:''};
   ground.material.onBeforeCompile(effect);

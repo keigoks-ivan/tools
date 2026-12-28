@@ -9,7 +9,7 @@ import { Models, Placer } from '../zero/models.js';
 import { GroundVehicle } from '../zero/ground-vehicle.mjs';
 import { buildMap } from '../lastline/map.js';
 import { createFootOperation } from '../lastline/foot-ops.js';
-import { ENCOUNTERS, HATCH_ROUTE, MECH_CONFIGS, lastLineEncounters, customsConvoyConfig } from '../lastline/script.js';
+import { ENCOUNTERS, HATCH_ROUTE, MECH_CONFIGS } from '../lastline/script.js';
 import { applyEscortSupport, escortSupport } from '../lastline/campaign-support.mjs';
 
 // 用實際 GLB 邊界和碰撞，不開 WebGL 或音效。
@@ -57,62 +57,6 @@ function operate(G,id){
   op.complete();op.dispose();
 }
 
-test('海關檔案室雙向階梯、分歧記憶與西翼柵門',()=>{
-  const trip=run(1,[-180,0,-196]);
-  trip.walk([[-169,-193],[-169,-183,3.6],[-169,-177,3.6]]);
-  operate(trip.G,'B3');assert.equal(trip.G.journeyState.customs,'archive');
-  const restored=run(1,pos.toArray(),['B3'],trip.G.journeyState);
-  assert.equal(pos.y,3.6);
-  restored.walk([[-169,-158,3.6]]);
-  operate(restored.G,'B4');
-  restored.walk([[-169,-145,3.6],[-169,-135],[-180,-133],[-180,-125]]);
-  operate(restored.G,'B5');
-  const west=run(1,[-214,0,-181]);
-  west.walk([[-214,-178]]);
-  const task=createFootOperation(objective('B3'),west.G,input);
-  for(let i=0;i<60;i++)task.update(dt);
-  west.walk([[-215,-166]]);
-  for(let i=0;i<90;i++)task.update(dt);
-  assert(task.done);task.complete();assert.equal(west.G.journeyState.customs,'rescue');
-  assert(!solid.sees(new THREE.Vector3(-214,1,-162),new THREE.Vector3(-214,1,-160)));
-  west.done.add('B4');
-  for(let i=0;i<75;i++)west.tick();
-  west.walk(objective('B5').operation.route);
-  west.walk([[-170,-105],[-153,-100],[-146,-100]]);
-  operate(west.G,'C');
-  west.walk([[-135,-106],[-132,-112],[-120,-110],[-135,-100]]);
-  west.walk(objective('C5').operation.route);
-});
-test('從海關兩端轉進西翼，繞過隔離柵門和貨運列車',()=>{
-  for(const start of [[-187,0,-201],[-187,0,-191],[-187,0,-136]]){
-    const trip=run(1,start);
-    const op=createFootOperation(objective('B3'),trip.G,input);
-    op.update(dt);
-    trip.walk(trip.G.hud.obj);
-    for(let i=0;i<50;i++)op.update(dt);
-    assert.equal(op.task.index,1);
-  }
-});
-test('海關兩路改變第四章車隊支援，連動本篇則尊重既有中繼台結果',t=>{
-  const original=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
-  const record=new Map();
-  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:key=>record.get(key)||null,setItem:(key,data)=>record.set(key,data)}});
-  t.after(()=>{if(original)Object.defineProperty(globalThis,'localStorage',original);else delete globalThis.localStorage;});
-  for(const [relay,customs,clue] of [[null,'archive','shift-log'],[null,'rescue','fax-copy'],['intact','rescue','shift-log'],['damaged','archive','fax-copy']]){
-    record.clear();
-    const trip=run(1,[-132,0,-112],['B3','B4','B5'],{customs});
-    const op=createFootOperation(lastLineEncounters(relay).find(e=>e.id==='C4'),trip.G,input);
-    for(let i=0;i<60;i++)op.update(dt);
-    trip.walk([[-120,-110]]);
-    for(let i=0;i<90;i++)op.update(dt);
-    assert(op.done);op.complete();
-    const saved=JSON.parse(record.get('lastline.operations'));
-    assert.equal(saved.customsClue,clue);
-    const convoy=customsConvoyConfig(MECH_CONFIGS[4],saved.customsClue);
-    if(clue==='shift-log')assert.deepEqual(convoy.route[2],[600,-120]);
-    else assert.equal(convoy.waves[2].operation.convoyRepair,25);
-  }
-});
 test('冷庫輸送帶長距離推進，警報後站立被擋而蹲姿可過',()=>{
   const trip=run(2,[-90,0,-101]);
   for(let i=0;i<180;i++)trip.tick(idle,[{E:objective('D0'),spotted:true}]);

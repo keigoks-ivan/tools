@@ -2,12 +2,12 @@
 // starts at contact, after the approach to the marked location.
 const footChapters = ['zFall', 'zCord', 'zNorth', 'zRoad', 'zHangar'];
 
-export function footCue(sequel, chapter, done, scenic, relay) {
+export function footCue(sequel, chapter, done, scenic) {
   if (sequel) {
-    if (chapter === 1 && done.has('C6')) return 'lManifest';
+    if (chapter === 1 && done.has('N4')) return 'lAlarm';
     if (chapter === 2 && done.has('KEY')) return 'lAuth';
     if (scenic) return 'lHill';
-    if (chapter === 1) return relay === 'damaged' && !done.has('B0') ? 'lDark' : 'lCustoms';
+    if (chapter === 1) return 'lNight';
     return chapter === 2 ? 'lOrders' : 'lDocks';
   }
   if (chapter === 3 && done.has('KEY')) return 'zKey';

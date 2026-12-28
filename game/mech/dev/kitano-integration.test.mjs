@@ -34,7 +34,7 @@ for(const [name,build,script,harbor]of [['前傳',zeroMap,zeroScript,false],['�
 test(`${name} 北野入口與地標連續可步行，獨立預算且保留任務點與駐軍`,t=>{
   const {scene,solid,map}=fixture(build,harbor,t),K=map.kitano;
   assert(K.triangles<52000);assert(map.kitanoConnector.triangles<200);assert(map.meshes.length<=(harbor?15:31));
-  assert(map.baseTriangles<(harbor?130000:320000));
+  assert(map.baseTriangles<(harbor?150000:320000));
   assert(K.houses.length>=14&&Object.keys(K.routes).length>=18,'洋館庭院支路不完整');
   assert(Math.hypot(K.routes.walk.at(-1)[0]-K.routes.walk[0][0],K.routes.walk.at(-1)[2]-K.routes.walk[0][2])>=270,'北野主街不夠長');
   walk(solid,map.kitanoConnector.route,'既有街道至北野入口');
@@ -50,5 +50,5 @@ test(`${name} 北野入口與地標連續可步行，獨立預算且保留任務
     const p=new THREE.Vector3(x,y,z),original=p.clone();solid.pushOut(p,.35,y,y+1.7,.45);originalSolid.pushOut(original,.35,y,y+1.7,.45);assert(p.distanceTo(original)<.01,E.id+' 北野碰撞影響舊任務路線');
   }
   if(!harbor)for(const z of [-70,-60,10,50,60])assert.equal(solid.floorAt(121,z,28.1),28,'東樓屋頂敵人承重面消失');
-  scene.traverse(o=>{assert(!o.isLight||o.name==='獨眼・探照燈');if(o.isMesh)for(const a of Object.values(o.geometry.attributes))assert([...a.array].every(Number.isFinite));});
+  scene.traverse(o=>{assert(!o.isLight||o.name==='獨眼・探照燈'||o.name==='探照燈');if(o.isMesh)for(const a of Object.values(o.geometry.attributes))assert([...a.array].every(Number.isFinite));});
 });

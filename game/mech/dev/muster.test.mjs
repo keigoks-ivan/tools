@@ -5,7 +5,7 @@ import { Reserve, Calm, SQUAD, reserveCount } from '../zero/muster.mjs';
 import POSTS from '../zero/muster-posts.mjs';
 import { Patrols } from '../zero/patrol.js';
 import { ENCOUNTERS as ZERO } from '../zero/script.js';
-import { ENCOUNTERS as LAST, lastLineEncounters } from '../lastline/script.js';
+import { ENCOUNTERS as LAST } from '../lastline/script.js';
 const START = { zero: { 1: [-107.6, -89.7], 2: [-52, -42], 3: [-10, -30], 4: [-33, 27], 5: [28, 14] }, lastline: { 1: [-180, -232], 2: [-105, -100], 3: [0, 5] } };
 
 test('多出來的駐軍都離該章起點夠遠，彼此不重疊，兩條續集開場也有', () => {
@@ -20,9 +20,8 @@ test('多出來的駐軍都離該章起點夠遠，彼此不重疊，兩條續�
         assert.equal(E.enemies.filter(d => Math.hypot(d.x - x, d.z - z) < 1.5 && Math.abs((d.y || 0) - (E.enemies.find(q => q.x === x && q.z === z).y || 0)) < 2).length, 1, id);
       }
     }
-    assert(n >= (k === 'zero' ? 30 : 45), k);   // 前傳第五章的敵人都在拖車上，由 hauler-plan 擺
+    assert(n >= (k === 'zero' ? 30 : 20), k);   // 前傳第五章和失落防線第一章的敵人自己排好，不另外加
   }
-  for (const relay of ['intact', 'damaged']) assert.equal(lastLineEncounters(relay).find(e => e.id === 'D').enemies.length, LAST.find(e => e.id === 'D').enemies.length);
 });
 
 test('選關時前面章節的守軍不會站在新起點旁，自然走到下一章則保留', () => {

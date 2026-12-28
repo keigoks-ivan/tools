@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { darkSight, inDark, WALLS, BLOCKS, SCREENS, HIDE, BEAM, HOLE, F2, RACKS, RIOT } from '../zero/blackout.mjs';
+import { darkSight, inDark, WALLS, BLOCKS, SCREENS, HIDE, HOLE, F2, RACKS, RIOT } from '../zero/blackout.mjs';
+import { BEAM } from '../zero/torches.mjs';
 import { atWindows, LOCK, STREET } from '../zero/window-watch.mjs';
 import { ENCOUNTERS, CHAPTERS } from '../zero/script.js';
 

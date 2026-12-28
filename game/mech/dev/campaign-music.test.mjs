@@ -24,14 +24,13 @@ test('both suites contain harmonized, distinct scores, and end before the credit
   }
 });
 
-test('key, power, manifest and relay change the foot score after load as well as on pickup', () => {
-  const at = (sequel, ch, done, scenic = false, relay = null) => footCue(sequel, ch, new Set(done), scenic, relay);
+test('key, power and alarm change the foot score after load as well as on pickup', () => {
+  const at = (sequel, ch, done, scenic = false) => footCue(sequel, ch, new Set(done), scenic);
   assert.equal(at(false, 3, []), 'zNorth');
   assert.equal(at(false, 3, ['KEY'], true), 'zKey');
   assert.equal(at(false, 5, ['G3']), 'zIgnite');
-  assert.equal(at(true, 1, [], false, 'damaged'), 'lDark');
-  assert.equal(at(true, 1, ['B0'], false, 'damaged'), 'lCustoms');
-  assert.equal(at(true, 1, ['C6']), 'lManifest');
+  assert.equal(at(true, 1, []), 'lNight');
+  assert.equal(at(true, 1, ['N4']), 'lAlarm');
   assert.equal(at(true, 2, ['KEY']), 'lAuth');
   assert.notEqual(at(false, 1, [], true), at(true, 1, [], true));
 });

@@ -11,9 +11,10 @@ import { kobeStreetDetails, kobeBlockStreets } from '../kobe-street.mjs';
 import { buildAutumnTrees } from '../kobe-autumn.js';
 import { KOBE_RELIEF, kobeCityHeight } from '../kobe-relief.mjs';
 import { kobeHarborScenery, harborWindow } from '../kobe-harbor.mjs';
-import { ENCOUNTERS, RELAY_CUSTOMS, RELAY_RESTORE } from './script.js';
+import { ENCOUNTERS } from './script.js';
 import { createConvoy } from './convoy.js';
 import { portJourney } from './port-journey.mjs';
+import { nightYard } from './night-yard.mjs';
 import { kitanoBuilder, kitanoSignMaterial, kitanoSignUV } from '../kobe-kitano.js';
 import { kitanoGardenMaterial } from '../kobe-garden.mjs';
 import { kitanoHeritageMaterial } from '../kobe-heritage.mjs';
@@ -258,7 +259,7 @@ export function buildMap(scene, mats, solid, PL, A, world) {
     const n=new THREE.Vector3().subVectors(new THREE.Vector3(...c),new THREE.Vector3(...a)).cross(new THREE.Vector3().subVectors(new THREE.Vector3(...d),new THREE.Vector3(...a))).normalize().toArray();
     b.B[portMat(col)].quad(a,c,d,e,n,[1,1,1,1],null,col.slice(0,3));
   }};
-  const M = { b, lights: [], zones: {}, marks: {}, targets: {}, items: {}, operationProps: {}, cars: [], layout: 'harbor-v1' };
+  const M = { b, lights: [], zones: {}, marks: {}, targets: {}, items: {}, operationProps: {}, cars: [], layout: 'harbor-v2' };
   const V = (x, z, y = 0) => new THREE.Vector3(x, y, z);
   const metal = [0.54, 0.6, 0.64], paint = [0.3, 0.44, 0.49];
   const box = (mat, x0, x1, y0, y1, z0, z1, o = {}) => b.block(mat, x0, x1, y0, y1, z0, z1, { ground: Math.min(0, y0), skip: y0 <= .05 ? 'ny' : '', ...o });
@@ -297,6 +298,7 @@ export function buildMap(scene, mats, solid, PL, A, world) {
   function shed(x0, x1, z0, z1, h, doors = 'z', rise = 3, masonry = false) {
     const door = 6, midX = (x0 + x1) / 2, midZ = (z0 + z1) / 2;
     const drydock = x0 === 10 && z0 === 52;
+    (solid.shelters ||= []).push({ x0: x0 - .6, x1: x1 + .6, z0: z0 - .6, z1: z1 + .6, y: h });   // 屋頂擋雨
     if (doors === 'z') {
       if (drydock) {
         box('brick', x0, x0 + .45, 0, h, z0, 102);
@@ -433,7 +435,7 @@ export function buildMap(scene, mats, solid, PL, A, world) {
       reset() { this.show();this.resetTint(); },
     };
   }
-  const enamel = [.42,.49,.46], darkPanel = [.065,.085,.085], paper = [.8,.79,.68], brass = [.57,.4,.15];
+  const enamel = [.42,.49,.46], darkPanel = [.065,.085,.085], paper = [.36,.35,.29], brass = [.57,.4,.15];
   const detail = (x,y,z,w,h,d,tint=enamel) => b.deco('landmarkPaint',x-w/2,x+w/2,y,y+h,z-d/2,z+d/2,{tint,skip:'ny'});
   function cylinder(x,y,z,r,h,tint,axis='y') {
     const g = new THREE.CylinderGeometry(r,r,h,8);
@@ -441,8 +443,9 @@ export function buildMap(scene, mats, solid, PL, A, world) {
     mesh('landmarkPaint',g,x,y,z,0,{tint});g.dispose();
   }
   function table(x,z,y=.76,w=1.1,d=.7) {
-    detail(x,y-.05,z,w,.05,d,[.36,.39,.36]);
-    for(const dx of [-w*.39,w*.39])detail(x+dx,0,z,.045,y-.05,d*.75,[.26,.29,.28]);
+    detail(x,y-.045,z,w,.045,d,[.1,.085,.07]);detail(x,y-.1,z,w-.08,.055,d-.08,[.05,.056,.058]);
+    for(const dx of [-w*.44,w*.44]){for(const dz of [-d*.4,d*.4])detail(x+dx,0,z+dz,.045,y-.1,.045,[.05,.056,.058]);detail(x+dx,.14,z,.03,.03,d*.76,[.05,.056,.058]);}
+    detail(x,.14,z-d*.4,w*.86,.03,.03,[.05,.056,.058]);
   }
   function documents(x,y,z,map=false) {
     detail(x,y,z,.56,.025,.43,map?[.63,.68,.55]:[.28,.38,.42]);
@@ -455,10 +458,15 @@ export function buildMap(scene, mats, solid, PL, A, world) {
     detail(x-.19,y+.041,z-.17,.12,.012,.025,brass);
   }
   function radio(x,y,z) {
-    detail(x,y,z,.54,.3,.3,[.24,.32,.26]);
-    detail(x-.13,y+.09,z+.156,.18,.13,.015,darkPanel);
-    for(const dx of [.055,.125,.195])detail(x+dx,y+.065,z+.16,.023,.16,.016,[.1,.13,.11]);
-    detail(x+.18,y+.3,z-.1,.015,.49,.015,darkPanel);
+    const olive=[.075,.095,.06],black=[.018,.02,.02];
+    detail(x,y+.015,z,.6,.34,.3,olive);detail(x,y+.04,z+.154,.55,.29,.012,[.05,.062,.043]);
+    for(const dx of [-.29,.29])for(const h of [.0,.325])detail(x+dx,y+h,z,.05,.05,.34,black);
+    for(const dx of [-.2,.2])detail(x+dx,y+.355,z,.03,.06,.03,black);detail(x,y+.4,z,.43,.03,.035,black);
+    detail(x-.13,y+.2,z+.162,.2,.09,.012,[.3,.2,.07]);
+    for(const dx of [.05,.13,.21])cylinder(x+dx,y+.245,z+.175,.028,.035,black,'z');
+    for(let i=0;i<5;i++)detail(x-.2+i*.036,y+.08,z+.163,.012,.075,.012,black);
+    for(let i=0;i<4;i++)cylinder(x+.03+i*.062,y+.115,z+.17,.016,.025,[.12,.12,.11],'z');
+    detail(x+.24,y+.34,z-.1,.014,.62,.014,black);
   }
   function cartridge(x,y,z,axis='z') {
     cylinder(x,y+.1,z,.07,.36,[.78,.79,.7],axis);
@@ -470,13 +478,12 @@ export function buildMap(scene, mats, solid, PL, A, world) {
       detail(x,.04,z,.78,.27,.54,[.39,.3,.18]);detail(x,.315,z,.66,.025,.43,darkPanel);
       detail(x,.32,z-.29,.78,.35,.055,[.39,.3,.18]);
       for(const dx of [-.19,.19])detail(x+dx,.34,z,.11,.05,.38,brass);
-    } else table(x+(id==='port_call'?.2:0),z,y-.035,id==='port_call'?1.55:1.1);
-    const isRadio=id==='radio'||id==='port_call';
+    } else table(x,z,y-.035,1.1);
+    const isRadio=id==='radio';
     const h=visual(()=>{
       if(isRadio||id==='rec_c')radio(x,y,z);
       else if(id==='fuse')cartridge(x,.34,z);
       else documents(x,y,z,id==='smap');
-      if(id==='port_call')documents(x+.52,y,z);
     });
     if(isRadio) {
       const signal=visual(()=>detail(x-.16,y+.21,z+.168,.06,.025,.012,[.64,.34,.12])),show=h.show.bind(h),hide=h.hide.bind(h);
@@ -503,39 +510,6 @@ export function buildMap(scene, mats, solid, PL, A, world) {
           if(kind==='manifest')documents(x+.35,.78,z);
           if(kind==='relay')detail(x+.4,.77,z-.15,.018,.88,.018,darkPanel);
         }
-      } else if(kind==='customsLog'||kind==='transferFax') {
-        table(x,z,.76,1.32,.78);
-        documents(x-.34,.76,z+.05);
-        if(kind==='customsLog') {
-          detail(x+.27,.76,z+.045,.57,.085,.49,[.35,.4,.34]);
-          detail(x+.27,.845,z+.15,.55,.38,.22,enamel);
-          detail(x+.27,.92,z+.031,.40,.23,.02,darkPanel);
-          detail(x+.24,1.062,z+.014,.24,.037,.012,[.34,.52,.42]);
-          for(const dz of [-.125,-.065,0])detail(x+.27,.849,z+dz,.43,.016,.032,[.25,.28,.27]);
-        } else {
-          detail(x+.29,.76,z+.08,.57,.20,.48,[.53,.55,.49]);
-          detail(x+.29,.806,z-.173,.42,.06,.025,darkPanel);
-          detail(x+.29,.795,z-.26,.38,.012,.20,paper);
-          detail(x+.29,.961,z+.03,.44,.047,.29,enamel);
-          detail(x+.29,1.008,z+.018,.31,.013,.042,darkPanel);
-          detail(x+.12,1.009,z+.11,.055,.013,.10,[.22,.26,.24]);
-        }
-      } else if(kind==='portableRelay') {
-        // 折疊架、提把和天線直接併入巡檢區原有的材質桶。
-        detail(x,.035,z,.75,.11,.49,darkPanel);
-        for(const dx of [-.26,.26])detail(x+dx,.145,z,.045,.79,.33,enamel);
-        detail(x,.84,z,.7,.055,.46,enamel);
-        detail(x,.895,z,.67,.39,.4,[.29,.36,.29]);
-        detail(x,1.285,z,.7,.065,.43,enamel);
-        detail(x,1.355,z,.30,.045,.045,darkPanel);
-        for(const dx of [-.13,.13])detail(x+dx,1.349,z,.035,.05,.045,darkPanel);
-        detail(x,1.015,z-.21,.57,.24,.025,darkPanel);
-        detail(x-.115,1.108,z-.23,.23,.092,.01,[.33,.44,.39]);
-        for(const dx of [-.21,.03,.085])detail(x+dx,1.049,z-.235,.028,.027,.014,brass);
-        detail(x+.17,1.044,z-.228,.105,.039,.024,[.7,.36,.17]);
-        detail(x+.24,.19,z+.08,.024,.70,.024,darkPanel);
-        detail(x+.25,1.34,z+.13,.055,.10,.055,brass);
-        detail(x+.25,1.44,z+.13,.018,.50,.018,darkPanel);
       } else if(kind==='oxygen') {
         detail(x,.06,z,.55,.09,.46,darkPanel);cylinder(x,.68,z,.17,1.08,[.28,.43,.34]);
         cylinder(x,1.25,z,.095,.1,brass);detail(x,1.29,z,.28,.045,.045,brass);
@@ -559,10 +533,7 @@ export function buildMap(scene, mats, solid, PL, A, world) {
     });
     const lampY=['terminal','manifest','relay'].includes(kind)?1.38:kind==='medicine'?1.12:kind==='oxygen'?1.35:kind==='pump'?.85:kind==='lock'?1.4:kind==='crane'?1.04:1.5;
     const lamp=visual(()=>{
-      if(kind==='portableRelay')detail(x+.173,1.126,z-.248,.06,.035,.015,[.64,.34,.12]);
-      else if(kind==='customsLog')detail(x+.491,.88,z+.027,.05,.026,.014,[.64,.34,.12]);
-      else if(kind==='transferFax')detail(x+.475,1.009,z+.11,.038,.012,.034,[.64,.34,.12]);
-      else detail(x+(kind==='lock'?.1:kind==='pump'?.33:kind==='oxygen'?.16:.2),lampY,z-(kind==='medicine'?.26:.17),.075,.04,.035,[.64,.34,.12]);
+      detail(x+(kind==='lock'?.1:kind==='pump'?.33:kind==='oxygen'?.16:.2),lampY,z-(kind==='medicine'?.26:.17),.075,.04,.035,[.64,.34,.12]);
     });
     const installed=kind==='fuse'?visual(()=>cartridge(x,1,z-.185,'y')):null;
     installed?.hide();let complete=false;
@@ -642,8 +613,7 @@ export function buildMap(scene, mats, solid, PL, A, world) {
 
   // 第 1 章：不是住宅後巷，而是貨運鐵道、海關倉庫與通訊室。
   M.marks.start = V(-180, -232); M.marks.ch2 = V(-105, -100); M.marks.ch3 = V(0, 5);
-  item('port_call', 'radio', -183, -224, .8);
-  // 與機甲章同款醫療車；名單交接才離開這個停車點。
+  // 與機甲章同款醫療車，只在標題畫面出現；進關後收起來。
   const openingConvoy=M.openingConvoy=createConvoy(scene);
   openingConvoy.update(null,0,()=>0,i=>({pos:[-187-7.2*i,-221-4*i],yaw:0}));
   const openingTruckBoxes=openingConvoy.trucks.map((truck,i)=>{
@@ -651,7 +621,7 @@ export function buildMap(scene, mats, solid, PL, A, world) {
     const {min,max}=new THREE.Box3().setFromObject(truck);
     return solid.add({x0:min.x,x1:max.x,y0:0,y1:max.y,z0:min.z,z1:max.z,mat:'metal',openingTruck:true});
   });
-  const showOpeningConvoy=on=>{
+  M.showOpeningConvoy=on=>{
     medicalBay.value=on?1:0;
     openingConvoy.trucks.forEach((truck,i)=>{truck.visible=on;openingTruckBoxes[i].dead=!on;});
   };
@@ -729,7 +699,7 @@ export function buildMap(scene, mats, solid, PL, A, world) {
       beam([x,base,z+s*r*.38],[x,y-1,z+s*r*.11],.16,'metal',oxide);
     }
   }
-  relayDish(-141,-102,15.5,8.4,-1.82,.73,30);
+  relayDish(-141,-102,15.5,8.4,-1.82,.73,30,7.95);
   relayDish(-134,-117,12.5,4.8,-2.84,.98,18);
 
   // 南門屋頂是備援微波站；天線柱基和斜撐從斜屋頂起算，避免伸進巡邏通道。
@@ -940,6 +910,7 @@ export function buildMap(scene, mats, solid, PL, A, world) {
     }
     solid.add({x0:-205.1,x1:-200.9,y0:0,y1:5.2,z0:z-5.6,z1:z+5.6,mat:'metal'});
   }
+  nightYard({ b, box, beam, prop, M, V, metal });
   prop('concrete_road_barrier_02', -177, -216); civilianCar(-158, -225, .2);
   for (const [x, z] of [[-203, -192], [-156, -182], [-204, -143], [-90, -122], [-46, -92], [65, 56]]) {
     prop('barrel_03', x, z); prop('Barrel_01', x + 1.2, z + .2); prop('old_tyre', x + .4, z + 1.6, 0, .3);
@@ -1102,8 +1073,7 @@ export function buildMap(scene, mats, solid, PL, A, world) {
   prop('utility_box_02', 18, 61, 0, 0, { noBreak: true }); prop('utility_box_02', 62, 61, 0, 0, { noBreak: true });
   target('tow1', 58, 90); target('tow2', 23, 91);
   target('override',64,82);
-  const operationKinds={B3:['alarm','alarm'],B4:['lock'],C4:['terminal','terminal'],C6:['oxygen','medicine'],C7:['manifest'],
-    D2:['power','lock'],D2C:['relay'],KEY2:['terminal','terminal'],F3:['crane','crane'],G3:['fuse','fuse','pump']};
+  const operationKinds={D2:['power','lock'],D2C:['relay'],KEY2:['terminal','terminal'],F3:['crane','crane'],G3:['fuse','fuse','pump']};
   for(const E of ENCOUNTERS)if(E.operation?.kind==='console')
     M.operationProps[E.id]=E.operation.points.map((point,i)=>operationProp(point,operationKinds[E.id]?.[i]||'terminal'));
   // 駕駛員通過時由琥珀轉綠，掃描器收至地坪，不會擋住之後離棚的蒼焰。
@@ -1123,24 +1093,6 @@ export function buildMap(scene, mats, solid, PL, A, world) {
       install(){installed=true;body.hide();strip.tint([.12,1.35,.58]);},
       reset(){installed=false;body.show();strip.resetTint();}};
   });
-  const restoreProps=RELAY_RESTORE.operation.points.map(point=>operationProp(point,'portableRelay'));
-  const intactProps=RELAY_CUSTOMS.intact.operation.points.map(point=>operationProp(point,'customsLog'));
-  const damagedProps=RELAY_CUSTOMS.damaged.operation.points.map(point=>operationProp(point,'transferFax'));
-  for(const h of [...restoreProps,...intactProps,...damagedProps])h.hide();
-  M.setRelayOpening=relay=>{
-    const id=RELAY_RESTORE.id, active=!!M.operationProps[id];
-    if(relay==='damaged'&&!active){M.operationProps[id]=restoreProps;for(const h of restoreProps)h.reset();}
-    else if(relay!=='damaged'&&active){delete M.operationProps[id];for(const h of restoreProps)h.hide();}
-    const customsId=RELAY_CUSTOMS.intact.id, previous=M.operationProps[customsId];
-    const next=relay==='intact'?intactProps:relay==='damaged'?damagedProps:undefined;
-    if(next===previous)return;
-    for(const h of previous||[])h.hide();
-    if(next){M.operationProps[customsId]=next;for(const h of next)h.reset();}
-    else delete M.operationProps[customsId];
-  };
-  const manifest=M.operationProps.C7[0],installManifest=manifest.install,resetManifest=manifest.reset;
-  manifest.install=()=>{installManifest();showOpeningConvoy(false);};
-  manifest.reset=()=>{resetManifest();showOpeningConvoy(true);};
   for (const z of [57, 70, 84, 98]) {
     beam([11, 22, z], [69, 22, z], .17); beam([11, 23.5, z], [69, 23.5, z], .14);
     for (let x = 11; x < 68; x += 6) beam([x, 22, z], [x + 6, 23.5, z], .075);
@@ -1460,7 +1412,7 @@ export function buildMap(scene, mats, solid, PL, A, world) {
   ground.userData.bakeContacts=contactAtlas.bake;
   // 沿用最近三盞燈的配置，照亮吊具和修船棚入口。
   M.lights.push({p:V(4,21.5,10.8),c:0xffcc8e,i:215,d:20},{p:V(12,29.5,10.8),c:0xcfefff,i:168,d:17});
-  M.journey=portJourney(scene,solid,mats);
+  M.journey=portJourney(scene,solid,mats,M);
   scene.userData.lastlineLayout = M.layout;
   return M;
 }

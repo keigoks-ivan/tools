@@ -17,7 +17,7 @@ const track = (u, k) => { if (u <= k[0]) return k[1]; for (let i = 2; i < k.leng
 // 手的朝向：手指方向、手背方向（左手用鏡像座標）
 const facing = (fx, fy, fz, bx, by, bz) => { const z = new THREE.Vector3(-fx, -fy, -fz).normalize(), y = new THREE.Vector3(bx, by, bz); y.addScaledVector(z, -y.dot(z)).normalize(); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(y, z), y, z)); };
 const HOLDS = Object.fromEntries(Object.entries(GRIPS).map(([k, g]) => [k, { p: new THREE.Vector3(...g.p), q: new THREE.Quaternion(...g.q), f: g.f }]));
-const THROW = [facing(0, 1, .25, .1, -.25, 1), facing(-.05, .35, -1, 0, 1, .35), facing(-.15, -.8, -.6, 0, .6, -.8)], PLANT = facing(-.25, -.12, -1, 0, 1, -.1), REACH = facing(-.15, .22, -.96, .93, .35, 0), GUARD = facing(-.35, .05, -1, .9, .1, -.2);
+const THROW = [facing(0, 1, .25, .1, -.25, 1), facing(-.05, .35, -1, 0, 1, .35), facing(-.15, -.8, -.6, 0, .6, -.8)], PLANT = facing(-.25, -.12, -1, 0, 1, -.1), REACH = facing(-.15, .22, -.96, .93, .35, 0), GUARD = facing(-.35, .05, -1, .9, .1, -.2), GRAB = facing(.55, .5, -.65, .55, .05, .85);
 // 換彈（u＝0..1）：槍往左翻露出彈匣口、拔、換、撞進去、（長槍、衝鋒槍）拍一下、拉柄、回位
 //   mag＝彈匣離開彈匣口的路線（槍座標，左正）；well＝槍身翻轉；hit＝撞擊的時刻與方向（給慣性彈簧）
 const RELOAD = {
@@ -52,7 +52,7 @@ export class ViewModel {
     for (const k in this.g) { const m = this.g[k]; m.visible = k === 'rifle'; this.holder.add(m); m.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } }); }
     this.cur = 'rifle';
     this.ammo = Object.fromEntries(Object.entries(WEAPONS).map(([k, w]) => [k, w.mag]));
-    this.cd = 0; this.reloadT = -1; this.swapT = -1; this.swapTo = null; this.nadeT = -1; this.nadeGo = false;
+    this.cd = 0; this.reloadT = -1; this.swapT = -1; this.swapTo = null; this.nadeT = -1; this.nadeGo = false; this.hushT = -1;
     this.bloom = Object.fromEntries(Object.keys(WEAPONS).map(k => [k, 0])); this.spreadNow = 0;   // 連射散開、目前的散布（準心也照這個畫）
     this.ads = 0; this.adsWant = false; this.scoped = false;
     this.heat = 0;           // 長槍線圈發熱（發光）
@@ -72,9 +72,23 @@ export class ViewModel {
   }
   get W() { return WEAPONS[this.cur]; }
   get model() { return this.g[this.cur]; }
-  get busy() { return this.reloadT >= 0 || this.swapT >= 0 || this.nadeT >= 0 || this.strikeT >= 0; }
+  get busy() { return this.reloadT >= 0 || this.swapT >= 0 || this.nadeT >= 0 || this.strikeT >= 0 || this.hushT >= 0; }
   // 槍托重擊：打斷換彈，槍橫過來往前砸（動作在 _pose）
   strike() { this.strikeT = 0; this.reloadT = -1; }
+  // 無聲解決：左手往前摀住，右手的槍收到腰側再往前頂；end＝整段幾秒
+  hush(end) { this.hushT = 0; this.hushEnd = end; this.reloadT = -1; }
+  // 滅音器：裝上時槍口往前移
+  suppress(on) {
+    if (!this.cans) this.cans = Object.fromEntries(Object.entries(this.g).map(([k, m]) => {
+      const L = k === 'rifle' ? .24 : k === 'smg' ? .17 : .13, r = k === 'rifle' ? .027 : k === 'smg' ? .022 : .0165, o = new THREE.Group(), base = m.userData.muzzle.clone();
+      const steel = new THREE.MeshStandardMaterial({ color: 0x14171a, roughness: .46, metalness: .75 });
+      const add = (g, z) => { const q = new THREE.Mesh(g.rotateX(Math.PI / 2), steel); q.position.z = z; q.castShadow = q.receiveShadow = false; o.add(q); };
+      add(new THREE.CylinderGeometry(r, r, L, 24), L / 2 - .01); add(new THREE.CylinderGeometry(r * .82, r, .012, 24), L - .004);
+      for (let i = 0; i < 4; i++) add(new THREE.TorusGeometry(r, .0014, 6, 24).rotateX(Math.PI / 2), .03 + i * (L - .05) / 4);
+      o.position.copy(base); o.visible = false; m.add(o); return [k, { o, base, L }];
+    }));
+    for (const k in this.cans) { const c = this.cans[k]; c.o.visible = on; this.g[k].userData.muzzle.copy(c.base); if (on) this.g[k].userData.muzzle.z += c.L; }
+  }
   get reflexReady() { return this.cur === 'smg' && this.ads >= REFLEX_ADS && !this.busy && this.sprintK < .35; }
   setHandlingProfile(profile='classic') {
     if(!Object.hasOwn(HANDLING_PROFILES,profile))throw new TypeError('Unknown weapon handling profile');
@@ -121,6 +135,7 @@ export class ViewModel {
     const W = this.W;
     // ---- 丟手榴彈
     if (this.strikeT >= 0) { const s0 = this.strikeT; this.strikeT += dt; if (s0 < .13 && this.strikeT >= .13) this._hit(.02, .05, .55, -.8, .5, .6); if (this.strikeT > .42) this.strikeT = -1; }
+    if (this.hushT >= 0) { const h0 = this.hushT; this.hushT += dt; if (h0 < .5 && this.hushT >= .5) this._hit(.0, .03, -.4, .5, -.3, .2); if (this.hushT > this.hushEnd) this.hushT = -1; }
     this.nadeGo = false;
     if (this.nadeT >= 0) { const t0 = this.nadeT; this.nadeT += dt; if (t0 < 0.2 && this.nadeT >= 0.2) this.nadeGo = true; if (this.nadeT >= 0.62) this.nadeT = -1; }
     // ---- 換彈
@@ -302,6 +317,10 @@ export class ViewModel {
       const t = this.strikeT, w = t < .07 ? ease(t / .07) : t < .13 ? 1 - ease((t - .07) / .06) : 0, h = t < .07 ? 0 : t < .13 ? ease((t - .07) / .06) : 1 - ease(clamp((t - .19) / .22, 0, 1));
 pos.x += .05 * w; pos.y += .01 * w; pos.z += .07 * w; rot.y -= .3 * w; rot.z -= .15 * w; pos.lerp(_v.set(0, -.14, -.56), h); rot.y += 1.42 * h; rot.z += .24 * h;
     }
+    if (this.hushT >= 0) {
+      const t = this.hushT, w = ease(clamp(t / .14, 0, 1)) * (1 - ease(clamp((t - this.hushEnd + .2) / .2, 0, 1))), s = ease(clamp((t - .4) / .1, 0, 1)) * (1 - ease(clamp((t - .56) / .14, 0, 1)));
+      pos.x += .03 * w - .09 * s; pos.y -= .07 * w - .05 * s; pos.z += .13 * w - .25 * s; rot.y += .28 * w; rot.x += .16 * w; rot.z -= .3 * w;
+    }
     // 翻越：槍收到右側，左手撐上去
     const over = this.vaultK || 0;
     if (over > 0) { pos.x += .06 * over; pos.y -= .02 * over; rot.z -= .38 * over; rot.x -= .20 * over; }
@@ -399,6 +418,10 @@ pos.x += .05 * w; pos.y += .01 * w; pos.z += .07 * w; rot.y -= .3 * w; rot.z -= 
       hold(L, 'L'); mix(f0, span(t, .38, .61), .03, .5);
       if (this.nade) { this.nade.visible = t > .02 && t < .2; _v.set(.004, -.048, -.088).applyQuaternion(L.q).add(L.p); this.nade.position.set(-_v.x, _v.y, _v.z); this.nade.quaternion.set(L.q.x, -L.q.y, -L.q.z, L.q.w); }
     } else if (this.nade) this.nade.visible = false;
+    if (this.hushT >= 0) {
+      const t = this.hushT, e = this.hushEnd; put(.02, .02, -.56, GRAB); mix(POSES.open, span(t, 0, .16), .02, .3);
+      put(.045, -.045, -.40, GRAB); mix(POSES.loose, span(t, .18, .32)); hold(L, 'L'); mix(f0, span(t, e - .24, e), .03, .4);
+    }
     if (this.guardK > 0 && this.guardAt && this.nadeT < 0) { const g = this.guardAt; put(-g.x + .055, g.y + .012, g.z + .07, GUARD); mix(POSES.ball, ease(Math.min(1, this.guardK * 1.4))); }
     if ((this.vaultK || 0) > 0) { put(.13, -.27 - .05 * (this.vaultT || 0), -.40 + .16 * (this.vaultT || 0), PLANT); mix(POSES.flat, this.vaultK); }
     if (this.reach && u < 0 && !this.busy && this.ads < .1) {

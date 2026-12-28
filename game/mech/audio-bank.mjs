@@ -224,14 +224,17 @@ export const REAL = {
   },
 };
 
+// 裝滅音器：槍機聲蓋過槍聲，只剩一下悶的「噗」
+const hush = (A, B, r) => { const i = B.pick('pistol'); own(A, 'gun', 2, (v, o, t) => { B.hit(v, o, 'pistol', t, .3, r * rnd(.62, .7), { i, d: .16, lp: 1100 }); B.hit(v, o, 'bolt', t + .012, .16, r * rnd(1.25, 1.4), { d: .12 }); }); };
 export const REAL_FOOT = {
   rifle(B, ads) {
+    if (this.hushed) return hush(this, B, .8);
     const i = B.pick('rifle'), r = rnd(.97, 1.03);
     own(this, 'gun', 2, (v, o, t) => { B.hit(v, o, 'rifle', t, .95, r, { i }); B.hit(v, o, 'beam', t, .15, 1.9, { d: .35, hp: 900 }); B.hit(v, this.bus.body, 'rifle', t, .3, r * .8, { i, lp: 200 }); B.hit(v, this.bus.body, 'bolt', t + .05, .07, 1.5, { d: .16 }); });
     this._duck(ads ? 3 : 2.5, this._now(), .1);
   },
-  pistol(B) { const i = B.pick('pistol'); own(this, 'gun', 2, (v, o, t) => { B.hit(v, o, 'pistol', t, .85, rnd(.97, 1.04), { i }); B.hit(v, o, 'beam', t, .08, 2.6, { d: .2, hp: 1500 }); B.hit(v, this.bus.body, 'pistol', t, .22, .85, { i, lp: 260 }); }); },
-  smg(B) { own(this, 'gun', 2, (v, o, t) => { B.hit(v, o, 'smg', t, .72, rnd(.95, 1.06), { d: .55 }); B.hit(v, this.bus.body, 'bolt', t, .05, 1.9, { d: .09 }); }); },
+  pistol(B) { if (this.hushed) return hush(this, B, 1.12); const i = B.pick('pistol'); own(this, 'gun', 2, (v, o, t) => { B.hit(v, o, 'pistol', t, .85, rnd(.97, 1.04), { i }); B.hit(v, o, 'beam', t, .08, 2.6, { d: .2, hp: 1500 }); B.hit(v, this.bus.body, 'pistol', t, .22, .85, { i, lp: 260 }); }); },
+  smg(B) { if (this.hushed) return hush(this, B, 1); own(this, 'gun', 2, (v, o, t) => { B.hit(v, o, 'smg', t, .72, rnd(.95, 1.06), { d: .55 }); B.hit(v, this.bus.body, 'bolt', t, .05, 1.9, { d: .09 }); }); },
   dry(B) { own(this, 'body', 1, (v, o, t) => B.hit(v, o, 'dry', t, .5, rnd(.95, 1.1))); },
   reload(B, weapon, phase) {
     const r = (weapon === 'pistol' ? 1.22 : 1) * rnd(.97, 1.04), g = weapon === 'pistol' ? .75 : 1;

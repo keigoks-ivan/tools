@@ -44,24 +44,6 @@ function scenario(n,xyz,finished=[],state={}) {
   return {G,p,done,saves,tick,start,walk,hold};
 }
 
-test('海關夾層可繞進辦公室，操作中途放開會中斷，讀檔不須重做支線',()=>{
-  const c=scenario(1,[-169,3.6,-177],['B3'],{customs:'archive'});
-  const op=c.start('B4');
-  c.walk(-169,-171);c.walk(-160,-171);
-  assert.equal(c.p.y,3.6);
-  c.hold(25);
-  assert.match(c.G.hud.prompt,/按住互動/);
-  assert(scene.getObjectByName('reader-scan').visible);
-  c.tick(4);assert(!c.G.journeyState.roster);
-  c.hold(38);assert(!c.G.journeyState.roster);
-  c.hold(25);assert.equal(c.saves.length,1);assert(c.saves[0].roster);
-  assert(!scene.getObjectByName('night-register').visible);assert(!op.done);
-  const reload=scenario(1,c.p.toArray(),['B3'],c.saves[0]);
-  const b4=reload.start('B4');
-  reload.walk(-169,-171);reload.walk(-169,-158);reload.hold(85);
-  assert(b4.done);assert.equal(reload.saves.length,0);
-});
-
 test('冷庫負載分流必須通過兩端感應架和低通道；正門仍可直接走',()=>{
   const c=scenario(2,[-90,0,-110]);
   const op=c.start('D0');

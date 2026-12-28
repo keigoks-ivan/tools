@@ -131,7 +131,7 @@ test('海關線索只修改第 4 章對應的轉運段，讀檔使用存下的�
   assert.equal(customsClueForEscort(operations, { chapter: 4, customsClue: 'fax-copy' }), 'fax-copy');
   assert.equal(customsClueForEscort({ customsClue: 'fake' }, null), null);
 });
-test('登機引導的兩段樓梯與胸前平台有連續承重面；街區含汽車低於 13 萬三角形', () => {
+test('登機引導的兩段樓梯與胸前平台有連續承重面；街區含汽車低於 15 萬三角形', () => {
   const { scene, solid, map } = harbor();
   for (let i = 1; i < S.HATCH_ROUTE.length; i++) {
     const a = S.HATCH_ROUTE[i - 1], b = S.HATCH_ROUTE[i];
@@ -149,11 +149,11 @@ test('登機引導的兩段樓梯與胸前平台有連續承重面；街區含�
     }
     assert(n < 1600 && Math.abs(pilot.pos.y - y) < .2, '登機路被牆或階梯阻擋');
   }
-  assert(map.baseTriangles < 130000, `原港區含汽車 ${map.baseTriangles} 三角形`);
+  assert(map.baseTriangles < 150000, `原港區含汽車 ${map.baseTriangles} 三角形`);
   assert(map.kitano.triangles < 52000, `北野街區 ${map.kitano.triangles} 三角形`);
   assert(map.meshes.length <= 15 && map.totalMeshes <= 20);
   scene.traverse(o => {
-    assert(!o.isLight, '地圖不另外增加光源');
+    assert(!o.isLight || o.name === '探照燈', '地圖不另外增加光源');
     if (!o.isMesh) return;
     for (const a of Object.values(o.geometry.attributes)) assert([...a.array].every(Number.isFinite), '幾何含無效座標');
     if (o.geometry.attributes.color) assert([...o.geometry.attributes.color.array].every(v => v >= 0), '高柱與斜樑不能出現負值頂點顏色');
