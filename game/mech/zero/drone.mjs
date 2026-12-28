@@ -2,7 +2,7 @@
 //   再按 N 切回主角：無人機不收起來，跟在身邊自動開火掩護，直到電量用完。主角挨打時也會自動切回
 import * as THREE from 'three';
 import { DroneModel, GunRig } from './drone-model.mjs?v=1';
-import { drawDroneHUD } from './drone-hud.mjs?v=1';
+import { drawDroneHUD } from './drone-hud.mjs?v=2';
 
 const clamp = THREE.MathUtils.clamp, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), rr = (a, b) => a + Math.random() * (b - a);
 export const DRONE = {
@@ -37,6 +37,7 @@ export class Scout {
     const G = this.G, P = G.player;
     if (this.active) { this.cover('無人機掩護中'); return false; }
     if (P.dead) return false;
+    if (this.locked) { G.hud.note('還沒有無人機'); return false; }
     if (this.hands()) { this.wait = 1.2; return false; }   // 手榴彈或揮擊做完就起飛；換彈、換槍不擋
     this.wait = 0;
     if (!this.escort) {
@@ -121,7 +122,7 @@ export class Scout {
     const from = this.muzzle(), d = this.aimAt(this.target, V()).sub(from).normalize(); d.x += rr(-1, 1) * E.spread; d.y += rr(-1, 1) * E.spread; d.z += rr(-1, 1) * E.spread;
     this.burst--; this.restT = this.burst > 0 ? E.rof : E.rest; this.battery -= .06; this.kick = 1; this.G.onScoutShot?.({ from, dir: d.normalize(), range: E.range + 10, dmg: E.dmg, head: E.head, limb: 10, escort: true });
   }
-  aimAt(e, out) { if (e.s) return e.s.chestPos(out); return out.copy(e.pos); }
+  aimAt(e, out) { if (e.s) return e.s.chestPos(out); return out.copy(e.aim || e.pos); }
   muzzle() { this.side ^= 1; return V(this.side ? .125 : -.125, -.075, .48).applyEuler(this.root.rotation).add(this.pos); }
 
   // 左鍵：鏡頭中央的射線，左右管輪流
@@ -164,7 +165,7 @@ export class Scout {
       const s = this.shots[i]; s.t += dt; s.s = Math.min(M.v1, s.s + dt * 95);
       if (s.t > .1) { const to = s.e && !s.e.dead ? this.aimAt(s.e, _a).sub(s.p).normalize() : _a.copy(s.dir); s.v.normalize().lerp(to, 1 - Math.exp(-dt * M.turn * (1 + s.t * 3))).normalize().multiplyScalar(s.s); }
       const L = s.v.length() * dt, d = _b.copy(s.v).normalize(), hit = G.solid.ray(s.p, d, L + .05); let boom = !!hit || s.t > M.life, at = hit ? s.p.clone().addScaledVector(d, Math.max(0, hit.t - .12)) : null, direct = null;
-      for (const e of G.enemies) { if (e.dead) continue; const c = this.aimAt(e, _c).sub(s.p), u = clamp(c.dot(d), 0, L); if ((!hit || u < hit.t) && c.addScaledVector(d, -u).lengthSq() < .5) { boom = true; direct = e; at = s.p.clone().addScaledVector(d, u); break; } }
+      for (const e of G.enemies) { if (e.dead) continue; if (e.tall) { const h = e.hitTest(s.p, d, L); if (h) { boom = true; direct = e; at = s.p.clone().addScaledVector(d, h.t); break; } continue; } const c = this.aimAt(e, _c).sub(s.p), u = clamp(c.dot(d), 0, L); if ((!hit || u < hit.t) && c.addScaledVector(d, -u).lengthSq() < .5) { boom = true; direct = e; at = s.p.clone().addScaledVector(d, u); break; } }
       if (boom) { this.burstAt(at || s.p.clone(), direct, d.clone()); s.m.removeFromParent(); this.shots.splice(i, 1); continue; }
       s.p.addScaledVector(d, L); s.m.position.copy(s.p); s.m.quaternion.setFromUnitVectors(_a.set(0, 0, 1), d);
       G.fx?.smoke?.add({ p: s.p.clone(), v: V(rr(-.2, .2), rr(0, .3), rr(-.2, .2)), t: 0, life: rr(.5, 1), s0: .05, s1: rr(.22, .4), a: .34, c: new THREE.Color(.62, .6, .57), rot: rr(0, 6), drag: 2, rise: .1 });
@@ -184,8 +185,8 @@ export class Scout {
   }
   damage(dmg) {
     if (!this.flying || !(dmg > 0)) return false;
-    this.hp = Math.max(0, this.hp - dmg); if (this.hp > 0) { this.hurtT = .5; this.G.shake?.(this.active ? .3 : 0); return false; }
-    const was = this.active; this.crashVel.copy(this.vel); this.return(`無人機遭擊落　整備 ${DRONE.repair} 秒`); this.cooldown = DRONE.repair; this.destroyed = true; this.battery = 0; this.crashT = 3; this.root.visible = true;
+    dmg *= this.tough ?? 1; this.hp = Math.max(0, this.hp - dmg); if (this.hp > 0) { this.hurtT = .5; this.G.shake?.(this.active ? .3 : 0); return false; }
+    const was = this.active; this.crashVel.copy(this.vel); this.return(`無人機遭擊落　整備 ${this.repair || DRONE.repair} 秒`); this.cooldown = this.repair || DRONE.repair; this.destroyed = true; this.battery = 0; this.crashT = 3; this.root.visible = true;
     if (was) this.G.onScoutLost?.(); return true;
   }
   fall(dt) {

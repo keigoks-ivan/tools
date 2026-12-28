@@ -1,10 +1,9 @@
-// 戰術地圖：分得出牆、掩體、樓梯和別層樓；開圖時自己和目標都在畫面內；岔路選了就帶過去
+// 戰術地圖：分得出牆、掩體、樓梯和別層樓；開圖時自己和目標都在畫面內
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { layer, frame } from '../field-map.mjs';
-import { createFootOperation } from '../zero-ops.mjs';
-import { ENCOUNTERS, PLACES, FIELD_BOUNDS } from '../script.js';
+import { PLACES, FIELD_BOUNDS } from '../script.js';
 const box = (y0, y1, more) => ({ x0: 0, x1: 1, z0: 0, z1: 1, y0, y1, ...more });
 
 test('只畫玩家這一層', () => {
@@ -19,10 +18,3 @@ test('開圖時每個點都在畫面內，縮放有上下限', () => {
   }
 });
 test('地名都在戰區內', () => { for (const [n, x, z] of PLACES) assert(x > FIELD_BOUNDS[0] && x < FIELD_BOUNDS[1] && z > FIELD_BOUNDS[2] && z < FIELD_BOUNDS[3], n); });
-test('岔路四條都有路線，選了就改帶那條', () => {
-  const E = ENCOUNTERS.find(e => e.id === 'D0'), hud = { obj: null, pins: [], say() {} }, P = ([x, z, y = 0]) => new THREE.Vector3(x, y, z);
-  const G = { map: { journey: { act() {} }, targets: {}, items: {} }, journeyState: {}, hud, player: { pos: P([-46, -42]), dead: false }, routeObj: pts => ({ route: pts.map(P), i: 0 }), audio: {}, saveJourney() {} };
-  const op = createFootOperation(E, G, { keys: new Set() }), ids = op.choices.map(c => c.id); assert.deepEqual(ids, ['arcade', 'vehicle', 'factory', 'street']);
-  assert.equal(new Set(op.choices.map(c => c.pts.at(-1).toArray().join())).size, 4);
-  for (const c of op.choices) { op.pick(c.id); op.update(.1); assert.equal(op.chosen, c.id); assert(hud.obj.route.at(-1).equals(c.pts.at(-1))); }
-});

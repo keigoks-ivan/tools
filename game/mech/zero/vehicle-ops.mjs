@@ -206,7 +206,7 @@ export class VehicleOps {
     }
     const v=this.vehicle;if(v&&!v.occupied&&v.canEnter(this.G.player.pos)&&!this._workingNear()&&!this.G.scout.active&&!this.G.hud.prompt)this.G.hud.prompt=v.destroyed?'車輛毀損，返回徒步主線':(this.input.touch.on?'點「上車」駕駛':'按 E 駕駛')+vehicleName(v);
     if(!this.occupied&&!this.G.scout.active&&!this.G.hud.prompt){const it=this.historyPlaques.items.find(it=>near(this.G.player.pos,it.p,2.8));if(it){this.G.hud.prompt='按 E 閱讀神戶史實牌';if(this.input.pressed('KeyE')||this.input.pressed('Tlock'))this.reader.open(it.id);}}
-    for(const m of this.story.available(this.context()))if(!this.known.has(m.id)){this.known.add(m.id);this.G.hud.note(`新增接駁：${m.title} · K`,'#e3c991');this.G.hud.say('地面頻道',m.offer,6);}
+    for(const m of this.story.available(this.context()))if(!this.known.has(m.id)){this.known.add(m.id);this.G.hud.note(`新增接駁：${m.title} · K`,'#e3c991');}
     if(this.story.current || this.occupied) {
       this.saveT+=dt;
       if(this.saveT>6){this.saveT=0;this.changed?.();}

@@ -9,7 +9,7 @@ export function createFootOperation(E, G, input) {
   const state = G.journeyState;
   const spec = E.operation;
   const steps = spec.steps(G);
-  let index = 0, route, selected, preview, chosen;
+  let index = 0, route, selected;
   const resume = state.trail;
   if (resume?.id === E.id && Number.isInteger(resume.next) && resume.next>0 && resume.next<steps.length && steps[resume.next-1].checkpoint) index=resume.next;
   // 舊版只有完成現場互動後才寫入 work。保留已選的路線，接回原步驟。
@@ -22,9 +22,6 @@ export function createFootOperation(E, G, input) {
   function advance(step) {
     // 現場設備與救援動畫隨主線推進。
     if(E.id==='A'&&index===0)state.reliefVented=true;
-    if(E.id==='D1')state.reliefTow=true;
-    if(E.id==='D2')state.reliefRail=true;
-    if(E.id==='D3'&&index===1)state.reliefCargo=true;
     if(E.id==='H2'&&index===steps.length-1)state.tracePatient=62;
     switch(step.event){
       case 'dispatch':state.reliefConvoy=true;break;
@@ -46,18 +43,14 @@ export function createFootOperation(E, G, input) {
     }
     if (index === steps.length && E.targets) G.hud.obj = null;
   }
-  const P = q => v(q), way = (step, id) => (step.fork[id] || [...step.via, step.at]).map(P);
   return {
-    // 戰術地圖用：現在有哪幾條路、選了哪一條、附近的支線
-    get chosen() { return chosen || preview; },
-    get choices() { const step = steps[index]; return step?.fork && !state.transport ? ['arcade', 'vehicle', 'factory', 'street'].map(id => ({ id, pts: way(step, id) })) : []; },
+    // 戰術地圖用：附近的支線
     get spur() { const s = steps[index]?.spur; return s && !state[s.id] ? { label: s.label, p: v(s.at) } : null; },
-    pick(id) { chosen = id; route = null; G.hud.obj = G.routeObj(steps[index].fork[id] || [...steps[index].via, steps[index].at]); preview = id; },
     task, crew: [],
     get done() { return index === steps.length; },
     get status() {
       const step=steps[index];
-      if(!step||step.fork&&G.ground.occupied)return '';
+      if(!step)return '';
       if(step.rescue&&state.ambulance)return '救護車已出發，穿過地下停車場前往西梯';
       return step.spur&&state[step.spur.id]?step.spur.after:step.label;
     },
@@ -73,26 +66,13 @@ export function createFootOperation(E, G, input) {
         advance(step);
         return;
       }
-      if (step.fork) {
-        const side = chosen || (p.z > -40 ? 'arcade' : p.z < -43.4 ? 'factory' : 'vehicle');
-        if (preview !== side || !G.hud.obj) {
-          preview = side;
-          route = G.routeObj(step.fork[side] || [...step.via, step.at]);
-          G.hud.obj = route;
-        }
-      } else if (!route || step.fallback && p.y < 9 && !route.recovery) {
+      if (!route || step.fallback && p.y < 9 && !route.recovery) {
         const recovery = step.fallback && p.y < 9;
         route = G.routeObj([...(recovery ? step.fallback : step.via || []), step.at]);
         route.recovery = !!recovery;
         G.hud.obj = route;
       }
       const interact = input.keys.has('KeyE') || input.keys.has('Tlock');
-      if (step.fork) {
-        const branch = state.transport ? 'vehicle' : p.z < -48.4 && p.x > -36 && p.x < -6
-          ? 'factory' : p.z > -34 && p.x > -36 && p.x < -14 ? 'arcade' : p.x > -27 ? 'street' : null;
-        if (branch) { state.breach = branch; advance(step); }
-        return;
-      }
       // Side actions are available while following the current route. They
       // never consume its checkpoint or send the guide back to the side room.
       const spur=step.spur;

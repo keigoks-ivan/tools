@@ -4,10 +4,9 @@ import * as THREE from 'three';
 import { BODY, DISPLAY } from '../typography.mjs';
 
 const CY = '#7ff3ff', GOLD = '#ffb347', RED = '#ff4f45', GREEN = '#9ff08e', LILAC = '#c9a6ff', SAND = '#e2c583', GREY = '#8799a5';
-const FOE = { trooper: '步兵', officer: '軍官', shield: '盾兵', sniper: '狙擊手', heavy: '重裝兵', drone: '無人機' };
+const FOE = { trooper: '步兵', officer: '軍官', shield: '盾兵', sniper: '狙擊手', heavy: '重裝兵', drone: '無人機', tank: '戰車', heli: '直升機' };
 // 岔路：編號、名稱、說明、敵人多不多（看 script.js 那條路上的配置）
-const CHOICE = { arcade: ['1', '商場', '繞過檢查哨，沿途有店長要救', 1], vehicle: ['2', '裝甲車', '開車直接衝過檢查線', 2], factory: ['3', '工廠', '接通備用電源，從側門出去', 2], street: ['4', '街道', '最短，但要正面突圍', 3] };
-const CHOICE_COL = { arcade: '#74e6a0', vehicle: '#ffa05c', factory: '#79b8ff', street: '#ff7d7d' };
+
 const calm = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 // 哪些碰撞盒是牆、哪些是可以躲的矮掩體、哪些是樓梯（只看玩家這一層）
@@ -163,7 +162,7 @@ export class FieldMap {
   open() {
     this.el.hidden = false; this.size(); const G = this.G, P = G.player.pos, i = this.info(); this.floor = P.y;
     this.el.querySelector('[data-ch]').textContent = i.n ? `CHAPTER ${String(i.n).padStart(2, '0')}　${i.name || ''}` : '神戶戰區';
-    const pts = [P, ...this.path()], ops = this.ops(); for (const c of ops?.choices || []) pts.push(...c.pts); const w = G.field.waypoint(); if (w) pts.push(w.p);
+    const pts = [P, ...this.path()]; const w = G.field.waypoint(); if (w) pts.push(w.p);
     // 目標太遠時先看自己這一段，路線往畫面外延伸
     this.goal = frame(pts.filter(p => Math.hypot(p.x - P.x, p.z - P.z) < 75), this.room[2] - this.room[0], this.room[3] - this.room[1]); this.anchor = null;
     this.view = { ...this.goal }; this.photograph(); this.dirty = true; this.still = 9; this.t0 = this.last = performance.now(); this.refresh(); this.el.querySelector('[data-close]').focus({ preventScroll: true });
@@ -195,7 +194,6 @@ export class FieldMap {
     };
     const look = p => { this.anchor = null; Object.assign(this.goal, { x: p.x, z: p.z, s: Math.max(8, this.goal.s) }); }, goal = this.path().at(-1);
     head('目前目標'); row('main', '★', GOLD, G.objText || '前往主線目標', G.objSub?.trim() || '沿橘色路線走', goal ? away(goal) : '', !F.selected, () => { F.selected = null; if (goal) look(goal); });
-    if (ops?.choices?.length) { head('選一條路　紅格越多越危險'); for (const c of ops.choices) { const [k, name, note, risk] = CHOICE[c.id]; row('way-' + c.id, k, CHOICE_COL[c.id], name, note, away(c.pts.at(-1)), ops.chosen === c.id, () => { F.selected = null; ops.pick(c.id); }, risk); } }
     if (ops?.spur) { head('支線任務'); row('spur', '＋', LILAC, ops.spur.label, '可做可不做，會改變後面的情況', away(ops.spur.p), false, () => look(ops.spur.p)); }
     if (F.selected === '__pin' && F.pin) { head('我的標記'); row('pin', '◆', CY, '前往標記', '再按一次取消', away(F.pin), true, () => { F.selected = null; }); }
     if (F.outposts.length) head('補給哨站'); for (const o of F.outposts) row(o.id, '✚', F.claimed.has(o.id) ? GREY : F.secured(o) ? GREEN : LILAC, o.name, F.status(o), away(F.position(o)), F.selected === o.id, () => { F.selected = o.id; look(F.position(o)); });
@@ -252,11 +250,9 @@ export class FieldMap {
       if (!taken.some(t => r[0] < t[2] && r[2] > t[0] && r[1] < t[3] && r[3] > t[1])) { text(name, u + (right ? -24 : 24), q, col, 16, right ? 'right' : 'left'); taken.push(r); }
     };
     const flow = -T * 34, path = this.path();
-    if (near) for (const c of ops?.choices || []) if (ops.chosen !== c.id) { x.globalAlpha = .8; this.line(x, c.pts.map(p => [X(p.x), Z(p.z)]), CHOICE_COL[c.id], 3, [2, 9], flow * .4); x.globalAlpha = 1; }
     if (path.length) { const l = [me, ...path.map(p => [X(p.x), Z(p.z)])]; x.globalAlpha = .2; this.line(x, l, GOLD, 15); x.globalAlpha = 1; this.line(x, l, GOLD, 5, [16, 10], flow); }
     const track = F.waypoint(); if (track) this.line(x, [me, [X(track.p.x), Z(track.p.z)]], F.selected === '__pin' ? CY : LILAC, 3, [5, 9], flow);
-    if (near) for (const c of ops?.choices || []) pin(c.pts.at(-1), CHOICE_COL[c.id], '', CHOICE[c.id][1], { num: CHOICE[c.id][0], on: ops.chosen === c.id, sub: CHOICE[c.id][2], go: () => { F.selected = null; ops.pick(c.id); } });
-    if (path.length && !(near && ops?.choices?.length)) pin(path.at(-1), GOLD, 'star', '目標', { on: !F.selected, sub: G.objText || '', go: () => { F.selected = null; } });
+    if (path.length) pin(path.at(-1), GOLD, 'star', '目標', { on: !F.selected, sub: G.objText || '', go: () => { F.selected = null; } });
     if (ops?.spur) pin(ops.spur.p, LILAC, 'plus', '支線', { sub: ops.spur.label });
     for (const o of F.outposts) pin(F.position(o), F.claimed.has(o.id) ? GREY : F.secured(o) ? GREEN : LILAC, 'supply', o.name, { on: F.selected === o.id, sub: F.status(o), go: () => { F.selected = o.id; } });
     if (G.scenicWaypoint) pin(G.scenicWaypoint.p, SAND, 'view', '北野異人館街', { on: F.selected === '__kitano', sub: '自由探索', go: () => { F.selected = '__kitano'; } });
@@ -275,7 +271,7 @@ export class FieldMap {
     if (G.scout.flying) pin(G.scout.pos, CY, 'drone', '我的無人機');
     x.save(); x.translate(...me); x.strokeStyle = CY; x.lineWidth = 1.5; x.globalAlpha = .75; x.beginPath(); x.arc(0, 0, 22, 0, 7); x.stroke(); x.globalAlpha = 1; x.rotate(Math.PI - G.player.yaw); x.fillStyle = CY; x.strokeStyle = '#04131a'; x.lineWidth = 2.5; x.beginPath(); x.moveTo(0, -17); x.lineTo(12, 12); x.lineTo(0, 6); x.lineTo(-12, 12); x.closePath(); x.fill(); x.stroke(); x.restore();
     // 地名最後放，跟路標或彼此疊到就不寫
-    const seen = new Set((near && ops?.choices || []).map(c => CHOICE[c.id][1])), size = S > 5 ? 19 : 15;
+    const seen = new Set(), size = S > 5 ? 19 : 15;
     for (const [name, px, pz, y = 0] of this.places) {
       const a = X(px), b = Z(pz), L = name.length * size / 2, r = [a - L, b - size / 2, a + L, b + size / 2]; if (r[0] < L0 || Math.abs(y - fl) > 5 || seen.has(name) || taken.some(t => r[0] < t[2] && r[2] > t[0] && r[1] < t[3] && r[3] > t[1])) continue; taken.push(r); text(name, a, b, 'rgba(214,240,246,.82)', size, 'center');
     }

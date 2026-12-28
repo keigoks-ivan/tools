@@ -16,12 +16,12 @@ const finishStage=(story,ctx,{bypass=false}={})=>{
 };
 
 test('支線只在對應里程碑後解鎖，跨步兵章仍可接，且只允許一台活動車',()=>{
-  const s=new VehicleStory({campaign:'zero',routes:fixture()}),done=new Set(['D1']);
+  const s=new VehicleStory({campaign:'zero',routes:fixture()}),done=new Set(['D3']);
   assert.deepEqual(s.available({chapter:1,done}),[]);assert.deepEqual(s.available({chapter:2,done:new Set()}),[]);
   assert.deepEqual(s.available({chapter:5,done}).map(m=>m.id),['zero_patrol']);
   assert(!s.accept('lastline_manifest',{chapter:2,done}));assert(s.accept('zero_patrol',{chapter:2,done}));
   assert(!s.accept('zero_kitano',{chapter:3,done:new Set(['I2'])}));
-  assert.equal(s.drainEvents().filter(e=>e.type==='vehicle_request').length,1);assert.deepEqual([...done],['D1']);
+  assert.equal(s.drainEvents().filter(e=>e.type==='vehicle_request').length,1);assert.deepEqual([...done],['D3']);
   assert.equal(s.current.def.id,'zero_patrol');assert.equal(s.current.stage.action,'repair');assert.equal(s.current.historyCard,'port-opening');
 });
 

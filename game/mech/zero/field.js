@@ -1,5 +1,5 @@
 // 支線只讀常駐駐軍，不改主線順序，也不靠附近模型是否載入判定清場。
-import { DRONE } from './drone.mjs?v=1';
+import { DRONE } from './drone.mjs?v=2';
 export class FieldOps {
   constructor(G, outposts) { this.G = G; this.outposts = outposts; this.claimed = new Set(); this.selected = null; }
   reset(saved) { this.claimed = new Set((Array.isArray(saved?.claimed) ? saved.claimed : []).filter(id => this.outposts.some(o => o.id === id))); this.selected = null; }

@@ -42,7 +42,7 @@ export function drawDroneHUD(hud, W, H, G, S) {
     const k = G.contacts?.items?.get(e.id); if (e.dead || !k) continue;
     const foot = screen(k.fresh ? e.pos : k.p); if (foot.back) continue; const dist = S.pos.distanceTo(e.pos);
     if (!k.fresh) { x.strokeStyle = 'rgba(255,184,77,.6)'; x.lineWidth = 1.5; const y = foot.y - 24; x.beginPath(); x.moveTo(foot.x, y); x.lineTo(foot.x - 6, y - 10); x.lineTo(foot.x + 6, y - 10); x.closePath(); x.stroke(); continue; }
-    const tall = e.s ? 1.85 : .5, head = screen(v.copy(e.pos).setY(e.pos.y + tall)), y0 = e.s ? head.y : screen(v.copy(e.pos).setY(e.pos.y + .35)).y, y1 = e.s ? foot.y : screen(v.copy(e.pos).setY(e.pos.y - .35)).y, h = Math.max(20, y1 - y0), w = e.s ? h * .52 : h * 1.6, x0 = foot.x - w / 2, n = locks.get(e) || 0, hot = e.scoutSeen, col = n ? AM : RD, q = Math.min(11, w * .32), top0 = (y0 + y1) / 2 - h / 2;
+    const tall = e.s ? 1.85 : e.tall || .5, head = screen(v.copy(e.pos).setY(e.pos.y + tall)), y0 = e.s ? head.y : screen(v.copy(e.pos).setY(e.pos.y + .35)).y, y1 = e.s ? foot.y : screen(v.copy(e.pos).setY(e.pos.y - .35)).y, h = Math.max(20, y1 - y0), w = e.s ? h * .52 : h * 1.6, x0 = foot.x - w / 2, n = locks.get(e) || 0, hot = e.scoutSeen, col = n ? AM : RD, q = Math.min(11, w * .32), top0 = (y0 + y1) / 2 - h / 2;
     x.strokeStyle = col; x.lineWidth = hot || n ? 2.4 : 1.6;
     for (const [sx, sy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const px = x0 + sx * w, py = top0 + sy * h; line(px + (sx ? -q : q), py, px, py, px, py + (sy ? -q : q)); }
     const f = clamp(e.hp / (e.hp0 || e.T?.hp || 90), 0, 1), bw = Math.max(26, w); x.fillStyle = 'rgba(0,0,0,.55)'; x.fillRect(foot.x - bw / 2, top0 - 9, bw, 4); x.fillStyle = f > .5 ? WH : RD; x.fillRect(foot.x - bw / 2, top0 - 9, bw * f, 4);

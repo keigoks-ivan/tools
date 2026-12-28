@@ -13,7 +13,7 @@ function setup(id,story={}){
 }
 
 test('legacy work and result checkpoints resume the original event once and preserve the selected route',()=>{
-  for(const [id,event] of [['C3','railSupply'],['D3','dispatch'],['I1','nurseCall'],['J3','split'],['G3','east'],['G4','lift']]){
+  for(const [id,event] of [['C3','railSupply'],['I1','nurseCall'],['J3','split'],['G3','east'],['G4','lift']]){
     const {e,G,input,events}=setup(id),steps=e.operation.steps(G);
     const i=steps.findIndex(step=>step.event===event);
     assert(i>=0);
@@ -60,31 +60,3 @@ test('foreground play log excludes pauses and idle time, and preserves previous 
   assert.equal(log.rows[1].rescue,0);
 });
 
-test('supply traffic restores the bay at the saved height and lights only the available route',async()=>{
-  const THREE=await import('three');
-  const {Solid,SURFACES}=await import('../kit.js');
-  const {createIndustrialDistrict}=await import('../industrial-district.mjs');
-  const mats=Object.fromEntries([...SURFACES,'lamp','hazard','paint','painted','paint2','void'].map(k=>[k,new THREE.MeshStandardMaterial()]));
-  const solid=new Solid(),root=new THREE.Group(),district=createIndustrialDistrict(root,solid,mats);
-  const s={breach:'street'},done=new Set(),G={journeyState:s,player:{pos:new THREE.Vector3(5,0,-42)},ground:{}};
-  district.reset(G,done);
-  const deck=root.getObjectByName('荷役車・昇降台'),guide=root.getObjectByName('東側車庫・誘導灯');
-  const high=deck.position.y;
-  assert.equal(guide.visible,false);
-  s.reliefTow=true;
-  district.update(.5,G,done);
-  assert(deck.position.y<high);
-  const partial=deck.position.y;
-  district.update(1,G,done);
-  const low=deck.position.y;
-  assert(low<partial);
-  assert.equal(guide.visible,false);
-  s.reliefRail=true;
-  district.reset(G,done);
-  assert.equal(deck.position.y,low);
-  assert.equal(guide.visible,true);
-  s.reliefTow=s.reliefRail=false;
-  district.reset(G,done);
-  assert.equal(deck.position.y,high);
-  assert.equal(guide.visible,false);
-});

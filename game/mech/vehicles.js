@@ -220,7 +220,8 @@ function ring(r, t, seg = 16) { return prep(new THREE.TorusGeometry(r, t, 5, seg
 // ================================================================ 材質
 // 同機體的塗裝 shader（掉漆、刮痕、雨痕、下半部沙塵用真實磨損貼圖三面投影），尺度改成載具大小；
 // instanceColor 當「燒焦」色，殘骸整台變黑、金屬感消失。
-function paintMaterial(A) {
+// foot＝步行關近看用：樓影裡只有環境光，用朝向和高度補出體積
+function paintMaterial(A, foot = false) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1 });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.wearMap = { value: A.wearM };
@@ -284,6 +285,7 @@ function paintMaterial(A) {
         // 排氣口、砲口燻黑
         float vh_soot = clamp((1.0 - vDcl.w) * (0.55 + 0.45 * vh_nz2), 0.0, 0.92);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.03, 0.027, 0.024) * vTint, vh_soot);
+${foot ? '        diffuseColor.rgb *= (0.34 + 0.86 * smoothstep(-0.7, 1.0, vh_nO.y)) * mix(0.42, 1.0, smoothstep(0.1, 1.5, vPbr.w));' : ''}
         float vh_bump = vh_W.b * 0.35 - vh_chip * 0.5 + (1.0 - vh_paint) * vh_F.b * 0.5 + vh_paint * vh_P.r * 0.3;`)
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor = clamp(mix(vPbr.y, vh_P.g, 0.4 * vh_paint) + (vh_W.g - 0.15) * 0.3 * vh_paint + (vh_F.g - 0.65) * 0.6 * (1.0 - vh_paint) + vh_dust * 0.35 + vh_streak * 0.12 + vh_burnt * 0.4 + vh_soot * 0.3 - vh_dA * 0.06, 0.04, 1.0);
         roughnessFactor = mix(roughnessFactor, 0.3 + vh_W.g * 0.3, vh_chip);`)
@@ -298,7 +300,7 @@ function paintMaterial(A) {
           normal = normalize(abs(det) * normal - grad * 0.03);
         }`);
   };
-  m.customProgramCacheKey = () => 'vehicle-paint-3';
+  m.customProgramCacheKey = () => 'vehicle-paint-3' + (foot ? 'f' : '');
   return m;
 }
 // 旋翼動態模糊盤：半透明徑向貼圖（細環紋＋翼尖亮環）
@@ -744,7 +746,10 @@ class Pool {
 }
 let RD = null, GEO = null;
 // 幾何與旋翼貼圖整個模組只建一次（換場景只重建 InstancedMesh 池）
-function vehicleGeometry() { return GEO || (GEO = { tk: buildTank(), he: buildHeli(), jt: buildJet(), discTex: discTexture() }); }
+const made = {}, once = (k, f) => made[k] ||= f();
+function vehicleGeometry() { return GEO || (GEO = { tk: once('tk', buildTank), he: once('he', buildHeli), jt: buildJet(), discTex: once('disc', discTexture) }); }
+// 步行關的封鎖線（zero/armor.mjs）共用同一套戰車、直升機
+export const armorKit = (A) => ({ tk: once('tk', buildTank), he: once('he', buildHeli), discTex: once('disc', discTexture), paint: paintMaterial(A, true), Pool });
 function renderer(scene, A) {
   if (RD && RD.scene === scene) return RD;
   const paint = paintMaterial(A);

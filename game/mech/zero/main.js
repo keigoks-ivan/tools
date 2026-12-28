@@ -7,8 +7,9 @@ import { carMaterials } from './props.js';
 import { Reinforcements } from '../reinforcements.mjs';
 import { han, preloadShots, prologue, warmTitles } from '../chapter-card.mjs?v=4';
 import { titleScreen, titleType } from '../title-screen.mjs?v=3';
-import { Reserve, Calm } from './muster.mjs?v=2';
+import { Reserve, Calm } from './muster.mjs?v=3';
 import { Patrols, arrivalPoint, updateInfantry, actorLimit } from './patrol.js';
+import { droneLocked } from './blockade.mjs';
 import { Contacts, Scout } from './recon.js';
 import { FieldOps } from './field.js';
 import { FieldMap, MapCamera } from './field-map.mjs';
@@ -298,6 +299,7 @@ const G = {
     shake(0.4 * (1 - Math.min(1, d / 20)));
   },
 };
+G.armorMaps = A;   // 戰車塗裝用的磨損貼圖
 window.__G = G; window.__S = S; window.__placer = placer; window.__light = lightVolume;   // 測試與光照烘焙用
 const bootPanel = campaign ? null : await import('./first-ignition.mjs');
 const footOps = campaign ? await import('../lastline/foot-ops.js') : await import('./zero-ops.mjs');
@@ -478,7 +480,7 @@ G.onScoutBlast = (kill, hit) => {
 G.patrols = patrols; G.footExtent = S.FOOT_EXTENT || 140; G.arrivalExtent = campaign ? 320 : 140;
 G.field = new FieldOps(G, S.OUTPOSTS || []);
 G.onFieldClaim = saveJourney;
-G.mission = () => active.find(a => a.operation?.choices && !a.operation.done)?.operation;
+G.mission = () => active.find(a => a.operation?.task && !a.operation.done)?.operation;
 const fieldMap = G.fieldMap = new FieldMap(G, S.FIELD_BOUNDS, () => { fieldMap.close(); input.reset(); resume(); }, { places: S.PLACES, info: () => ({ n: chapter, name: S.CHAPTERS[chapter - 1]?.name }), camera: new MapCamera(renderer, scene, () => {
   // 沒發現的敵人不能從空照圖裡露餡
   const off = []; if (world.skyDome?.visible) { world.skyDome.visible = false; off.push(world.skyDome); }
@@ -924,16 +926,16 @@ function playerShoot(shot) {
     G.stats.hits++; G.lastHit = G.t;
     // 打中人的火花和打牆分得出來：牆是青色，打中人是橘色（爆頭大一點、偏黃），重裝兵裝甲是冷白的金屬火花
     const n = d.clone().negate(), big = shot.weapon === 'rifle' ? 1.25 : 0.85;
-    if (target.type === 'drone') fx.impact(end, n, 'metal', [3, 1.6, 0.6], big);
+    if (!target.s) fx.impact(end, n, 'metal', [3, 1.6, 0.6], big);
     else if (armored) fx.impact(end, n, 'armor', [2.4, 2.8, 3.4], big * 1.2);
     else fx.impact(end, n, 'body', part === 'head' ? [4, 2.4, 0.9] : [3.4, 1.3, 0.45], part === 'head' ? big * 1.4 : big);
     // 命中聲：放在往敵人方向 3 m 的地方（遠的敵人也聽得清楚、分得出方向）；打身體是悶的肉聲、裝甲是鏗、爆頭清脆
-    audio.hit(eye.clone().addScaledVector(d, Math.min(maxT, 3)), part === 'head' ? 'head' : target.type === 'drone' ? 'metal' : armored ? 'armor' : 'body');
+    audio.hit(eye.clone().addScaledVector(d, Math.min(maxT, 3)), part === 'head' ? 'head' : !target.s ? 'metal' : armored ? 'armor' : 'body');
     audio.hitmark(killed ? 'kill' : part === 'head' ? 'head' : 'hit');
     hud.marker(killed ? 'kill' : part === 'head' ? 'head' : armored ? 'armor' : 'hit');
     if (plate) { if (!target.shield) hud.note('盾牌碎了', '#7ff3ff'); else if (!G.plateTip) { G.plateTip = true; hud.note('盾牌擋住了　繞到側面、丟手榴彈，或一直打到它碎', '#9ec3dc'); } }
     else if (armored && !killed && !G.armorTip) { G.armorTip = true; hud.note('重裝兵有裝甲　打頭  AIM FOR THE HEAD', '#9ec3dc'); }
-    if (killed) { G.stats.kills++; if (part === 'head') G.stats.heads++; if (target.type !== 'drone') hud.note(part === 'head' ? '爆頭  HEADSHOT' : '擊倒  DOWN', part === 'head' ? '#ffb347' : '#7ff3ff'); }
+    if (killed) { G.stats.kills++; if (part === 'head') G.stats.heads++; if (target.s) hud.note(part === 'head' ? '爆頭  HEADSHOT' : '擊倒  DOWN', part === 'head' ? '#ffb347' : '#7ff3ff'); }
   } else if (wh) {
     const kind = /metal|rust|corr|olive/.test(wh.mat) ? 'metal' : wh.mat === 'glass' ? 'glass' : wh.mat === 'wood' ? 'concrete' : 'concrete';
     fx.impact(end, wh.n, kind, shot.weapon === 'rifle' ? [1.2, 2.2, 3.5] : [1, 1.8, 3], shot.weapon === 'rifle' ? 1.1 : 0.6);
@@ -960,7 +962,7 @@ function scoutShoot(shot) {
     const dmg = part === 'head' ? shot.head : part === 'limb' ? shot.limb : shot.dmg;
     const armored = part === 'shield' || target.T?.armor && part !== 'head', killed = target.damage(dmg, d.clone(), part, G.scout.pos);
     G.contacts.reveal(target, G.contacts.now); G.stats.hits++; G.lastHit = G.t;
-    fx.impact(end, d.clone().negate(), target.type === 'drone' ? 'metal' : armored ? 'armor' : 'body', [3, 1.6, .6], .7);
+    fx.impact(end, d.clone().negate(), !target.s ? 'metal' : armored ? 'armor' : 'body', [3, 1.6, .6], .7);
     audio.hit(from.clone().addScaledVector(d, Math.min(maxT, 3)), part === 'head' ? 'head' : armored ? 'armor' : 'body');
     audio.hitmark(killed ? 'kill' : part === 'head' ? 'head' : 'hit'); hud.marker(killed ? 'kill' : part === 'head' ? 'head' : 'hit');
     if (killed) { G.stats.kills++; if (part === 'head') G.stats.heads++; }
@@ -1532,6 +1534,8 @@ function frame(now = performance.now()) {
   if (stage === 'play' && !finale && input.pressed('KeyM')) { showFieldMap(); input.endFrame(); return; }
   if (c.pause && (!finale||finale.pilot)) { pause(); input.endFrame(); return; }
   if (!inCab && !G.scout.active && (input.pressed('KeyC') || input.pressed('Tod'))) crouchToggle = !crouchToggle;
+  G.scout.locked = droneLocked(campaign, chapter, G.journeyState, done); { const spare = !campaign && chapter === 2; G.scout.repair = spare ? 5 : 0; G.scout.tough = spare ? .55 : 1; }   // 第二章整條街都在打它：耐打一點，車上有備品修得快
+  if (input.touch.on) $('tScout').style.visibility = G.scout.locked ? 'hidden' : '';
   if (stage === 'play' && !finale && !player.vault && !inCab && !G.ground.occupied && (input.pressed('KeyN') || input.pressed('Tscout'))) { const flown = G.scout.active; G.scout.toggle(); if (flown) bodyCamera(); }
   if (G.scout.escort && (inCab || G.ground.occupied)) G.scout.return();
   const run = K.has('ShiftLeft') || K.has('ShiftRight') || K.has('Tboost');
@@ -1653,7 +1657,7 @@ if (lowGPU) shrinkScene(512, scene, vScene);
 // 著色器先在讀取畫面背景編好。燈的數量要跟實際遊玩一樣（標題的兩盞聚光燈關掉），不然進關卡又要整批重編，畫面會頓一兩秒
 const warmCast = [];
 async function warmShaders() {
-  titleLighting.set(false); journey?.train?.prepare(G, true);
+  titleLighting.set(false); journey?.train?.prepare(G, true); journey?.blockade?.prepare(G);
   // 每種敵人各擺一個進場景一起編，編完收起來（留著參照，著色器才不會被回收）
   const before = new Set(scene.children);
   warmCast.push(...['trooper', 'officer', 'heavy', 'sniper', 'shield'].map((type) => new Trooper(G, { type, x: 0, z: 0 })), new Drone(G, { x: 0, z: 0 }));

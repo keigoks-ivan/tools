@@ -310,7 +310,7 @@ export class HUD {
       else if(G.enemies?.some(e=>e.searchT>0&&!e.dead&&e.state!=='combat'&&G.contacts.items.has(e.id)))x.fillText('巡邏隊正在搜索',0,r+17);
       else if([...G.contacts.items.values()].some(o=>!o.fresh))x.fillText('黃點・最後目擊',0,r+17);
     }
-    x.textAlign=narrow?'center':'left';x.fillText(G.scout.destroyed ? `無人機整備 ${Math.ceil(G.scout.cooldown)} 秒` : `${G.touch?.on?'':'[N] '}無人機${G.scout.escort?'　掩護中':''} ${Math.ceil(G.scout.battery/(G.scout.max?.battery||45)*100)}%`,narrow?0:-r,narrow?12:r+(this.inCombat?20:38));x.restore();
+    x.textAlign=narrow?'center':'left';if(!G.scout.locked)x.fillText(G.scout.destroyed ? `無人機整備 ${Math.ceil(G.scout.cooldown)} 秒` : `${G.touch?.on?'':'[N] '}無人機${G.scout.escort?'　掩護中':''} ${Math.ceil(G.scout.battery/(G.scout.max?.battery||45)*100)}%`,narrow?0:-r,narrow?12:r+(this.inCombat?20:38));x.restore();
   }
   _scout(W, H, G) { G.scout.draw(this, W, H); }
 
@@ -328,7 +328,7 @@ export class HUD {
       if (!(e.barT > 0) || !e.hp0) continue;
       e.barT = e.dead ? Math.min(e.barT, 0.4) - dt : e.barT - dt;
       const f = clamp(e.hp / e.hp0, 0, 1); e.barG = Math.max(f, (e.barG ?? 1) - dt * 0.7);
-      if (e.s) e.s.headPos(v).y += 0.34 * e.s.root.scale.y; else v.copy(e.pos).y += 0.6;
+      if (e.s) e.s.headPos(v).y += 0.34 * e.s.root.scale.y; else v.copy(e.pos).y += (e.tall || 0) + 0.6;
       v.project(this.cam); if (v.z > 1) continue;
       const sx = (v.x * 0.5 + 0.5) * W, sy = (-v.y * 0.5 + 0.5) * H, bw = 46, bh = 5;
       if (G.vm.scoped && Math.hypot(sx - W / 2, sy - H / 2) > R) continue;

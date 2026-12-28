@@ -10,7 +10,7 @@ import { buildNightTrain } from './night-train.mjs';
 import { buildWorkshop } from './workshop.mjs';
 import { Builder } from './kit.js';
 import { createNorthLink } from './north-link.mjs';
-import { createIndustrialDistrict } from './industrial-district.mjs';
+import { createBlockade } from './blockade.mjs';
 import { van } from './props.js';
 import { panes } from './furnish.js';
 import { Patrols } from './patrol.js';
@@ -419,12 +419,12 @@ export function buildZeroJourney(scene,M,b,P,solid,mats) {
   wayfinding(scene,b,solid);
   const root=new THREE.Group();root.name='zero-operations';scene.add(root);
   const household=createRescue(root,M,mats,solid);
-  const district=createIndustrialDistrict(root,solid,mats);
   const link=createNorthLink(root,solid,mats,M);
   const garage=roller(root,mats,solid,'工場',-77,-62.12,3.4,2.3);
   const station=roller(root,mats,solid,'地下街',-60,-54.4,1.9,2.3,true);
   const market=roller(root,mats,solid,'商場西門',-33,-33.84,2.6,2.3);
   const north=roller(root,mats,solid,'北區',-10,-33.84,2.4,2.3);
+  const blockade=createBlockade(root,mats,solid,north);
   const gate=roller(root,mats,solid,'第七機庫',28,21.5,6,3.78);
   const northMotor=roller(root,mats,solid,'牽引機隔門',35.22,92,4,5.66,true,-6);
   const diversion=createDiversion(root,mats,solid);
@@ -449,9 +449,9 @@ export function buildZeroJourney(scene,M,b,P,solid,mats) {
   const doors=[garage,station,market,north,gate,northMotor];
   // 只在操作面附近畫鉸接的把手，遠處仍是合併網格。
   const levers=[
-    ['garage',-74.57,1.01,-62.67,Math.PI,true],['factory',-15,1.1,-59.49,0],
-    ['arcade',-15.09,1.1,-27.6,-Math.PI/2],['bypass',-11.67,1.1,-34.43,Math.PI],
-    ['booth',12,1.1,-46.46,0],['jam',-4.42,1.1,-36.92,Math.PI],
+    ['garage',-74.57,1.01,-62.67,Math.PI,true],
+    
+    
     ['record',-44.63,5.4,9.5,-Math.PI/2],['split',-19.5,7.01,40.76,0,true],
     ['gate',19.17,1.1,7.8,-Math.PI/2],['east',50,-5.3,96.5,Math.PI,true],
     ['west',19,-5.3,92.9,Math.PI],['lift',16.5,7.93,85.8,Math.PI],
@@ -502,7 +502,7 @@ export function buildZeroJourney(scene,M,b,P,solid,mats) {
   }
   let owner;
   function silence(G) {
-    district.hide();link.hide();
+    blockade.hide(G);link.hide();
     pursuit.stop(G);diversion.hide();rescueLine.hide();train.hide(G);
     hunt.hide();
     if(ride&&G)G.player.frozen=false;
@@ -523,14 +523,9 @@ export function buildZeroJourney(scene,M,b,P,solid,mats) {
     alarmLamp.visible=false;
     if(n===3&&G.journeyState.kitano&&!G.journeyState.clinic)G.journeyState.mountainRun=true;
     if(n===2||n===3)link.reset(n,G,done);
-    if(n===2){
-      G.ground.ensureTransport('apc','zero-breach',[-37,0,-41.4],Math.PI/2);
-      district.reset(G,done);
-    }
     if(done.has('C2'))M.items.radio.h.install();
     garage.set(+(done.has('B2')||!!G.journeyState.rescuedHousehold)); station.set(+done.has('C2'));
-    market.set(+(G.journeyState.breach!=='arcade'||!done.has('D')));
-    north.set(+done.has('D2'));gate.set(+done.has('E'));
+    market.set(1);north.set(+(n>2));blockade.reset(G,n,done);gate.set(+done.has('E'));
     fall=+done.has('J3');road.set(fall);
     trucks=done.has('J3')?12:0;
     raised=+done.has('G4');lift.set(raised);
@@ -595,10 +590,8 @@ export function buildZeroJourney(scene,M,b,P,solid,mats) {
       case 'garage': garage.drive(1);break;
       case 'railSupply':case 'railBoard':case 'railExit':train.act(event,G);break;
       case 'radio': station.drive(1);M.items.radio.h.install();break;
-      case 'arcade': market.drive(0); break;
-      case 'hoist':case 'rewire':case 'cashier':district.act(event,G);break;
-      case 'factory': G.hud.note('工廠備援電力接通・可繞過崗亭','#7edbe4'); break;
-      case 'releaseTow':case 'depotDoor':case 'dispatch':case 'hillWarning':
+      case 'drone':blockade.take(G);break;
+      case 'hillWarning':
       case 'moegi':case 'hillPost':case 'hillNurse':case 'archiveLine':
       case 'wardLine':case 'nurseCall':case 'silentExit':
         if(hill)s.hillGuards=hill.snapshot();
@@ -645,17 +638,9 @@ export function buildZeroJourney(scene,M,b,P,solid,mats) {
       hunt.update(dt,G,done);
       if(landing)for(const [L,i]of blackout)L.i=i*(hunt.flicker>0?.3+.3*Math.sin(elapsed*44):.62);
     } else if(n===2) {
-      district.update(dt,G,done);link.update(dt,G,done);
-      if(G.ground.occupied&&G.ground.vehicle.id==='zero-breach') {
-        s.transport=true;
-        if(p.pos.x>-12||s.transit)s.crossed=true;
-        G.objText=s.crossed?(s.transit?'雙綠燈・停穩下車，直接進北門':'抵達路障・停穩後下車'):
-          s.missedLoop?'越過檢查線後下車，前往崗亭':s.reader?'第二道感應門・保持時速 16 以下':'沿白線直行・時速 16 以下可免驗通行';
-        G.hud.obj=null;
-      }
-      north.drive(+done.has('D2'));
+      link.update(dt,G,done);blockade.update(dt,G,n,done);
     } else if(n===3) {
-      link.update(dt,G,done);
+      link.update(dt,G,done);blockade.update(dt,G,n,done);
       if(s.lockdown){s.blockTime=clamp((s.blockTime||0)+dt*1.8);lockdown(s.blockTime);}
       alarmLamp.visible=!!s.ambulance;
       rescue.visible=!done.has('H1');
@@ -711,7 +696,7 @@ export function buildZeroJourney(scene,M,b,P,solid,mats) {
     }
   }
   return {
-    update,act,operate,train,hunt,assist:household.update,reset:enter,get docked(){return raised===1;},
+    update,act,operate,train,hunt,blockade,assist:household.update,reset:enter,get docked(){return raised===1;},
     hide(){household.hide();lower.hide();workshop.hide();silence(owner);setClinic(false);root.visible=false;chapter=0;for(const [L,i]of [...blackout,...hangar])L.i=i;},
   };
 }

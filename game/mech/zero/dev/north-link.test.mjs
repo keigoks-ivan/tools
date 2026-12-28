@@ -40,26 +40,9 @@ test('檢修橋持續延伸、捲門與實際通行連動，重讀不複製碰�
   link.reset(2,G,new Set());assert(open());assert.equal(solid.list.length,boxes);assert.equal(surface(92),3.6);
 });
 
-test('電車司機協助、工廠供電、救出店長與通行登記皆改變接駁庫任務和場景',()=>{
-  for(const trainRescue of [true,false])for(const reward of ['rewire','cashier','transit',null]){
-    const s={breach:'factory',trainRescue};if(reward)s[reward]=true;
-    const {move,steps,solid}=trip(2,s);move([75,-44]);
-    const events=steps('D3').map(t=>t.event);
-    assert.equal(events.includes('releaseTow'),!trainRescue);
-    assert.equal(events.includes('depotDoor'),!reward);
-    assert.equal(solid.floorAt(90,-56,4),trainRescue?3.6:0);
-    assert.equal(solid.sees(new THREE.Vector3(96,1,-43),new THREE.Vector3(96,1,-40)),!!reward);
-  }
-});
-
 test('觸控預警改變山路接應，巷底備份可直接上樓，檢查點不重玩已完成的路段',()=>{
   const s={breach:'arcade',cashier:true,trainRescue:true};
-  const {move,steps,op,input,saves}=trip(2,s);
-  const route=steps('D3'),o=op('D3');
-  for(const t of route.slice(0,-1)){move(t.at);o.update(.05);}
-  assert(!o.done);move(route.at(-1).spur.at);
-  input.keys.add('Tlock');o.update(.05);input.keys.clear();
-  assert(saves.at(-1).hillWarning);assert.equal(o.task.index,op('D3').task.index);
+  const {steps,link,G}=trip(2,s);link.act('hillWarning',G);
   assert(!steps('H1').some(t=>t.event==='hillNurse'));
   const h={mountainRun:true,kitano:true,moegi:true,clinic:true,hillPost:true};
   const walk=trip(3,h);assert.equal(walk.steps('H1')[0].event,'hillNurse');

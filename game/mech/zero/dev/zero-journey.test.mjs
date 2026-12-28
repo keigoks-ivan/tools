@@ -100,15 +100,13 @@ test('the armoured transport can cross the industrial street continuously',()=>{
   const result=sweepVehiclePose(solid,from,{...from,x:-7},'apc');
   assert(result.ok,JSON.stringify(result.pose));
 });
-test('the northern arcade and the workshop offer different traversable routes',()=>{
-  for(const start of [[-33,-30],[-33.3,-50.5]]) {
-    play(['D','D1','D2','D3'],2,start,{breach:start[0]===-33?'arcade':'factory'});
-    walk([[-10,-27]],'mall');
-    assert(CHAPTERS[1].end.at(player.pos));
-  }
-});
-test('the checkpoint booth and the vehicle route lead into the mall',()=>{
-  play(['D1','D2','D3'],2,[-9,-39.5],{breach:'vehicle',crossed:true});
+test('搶到無人機後，沿街走到被撞開的北門再進商店街',()=>{
+  play(['D0'],2,[-52,-42]);
+  assert(G.journeyState.drone);
+  G.journeyState={armor:['west','east'],heliDown:true,drone:true};
+  const done=new Set(ENCOUNTERS.filter(e=>e.ch<2).map(e=>e.id).concat(['D0','D','D1']));
+  map.journey.reset(2,done,G);tick=()=>map.journey.update(dt,G,2,done);
+  for(const id of ['D2','D3'])for(const s of E(id).operation.steps(G))walk([...s.via,s.at],id);
   walk([[-10,-27]],'mall');
   assert(CHAPTERS[1].end.at(player.pos));
 });
@@ -146,25 +144,6 @@ test('the garage shutter moves with its collider and closes on checkpoint reset'
   assert(panel.visible&&blocks());
   map.journey.reset(1,new Set(['B','B2']),G);
   assert(!panel.visible&&!blocks());
-});
-test('the fork records which entrance the pilot actually used, including a mounted crossing',()=>{
-  for(const [branch,route]of [['factory',[[-43,-42],[-41.6,-46],[-33.3,-46],[-33.3,-50.5]]],['arcade',[[-43,-42],[-41.6,-37.5],[-33,-37.5],[-33,-30]]],['vehicle',[]]]){
-    G.journeyState={};
-    G.ground.occupied=false;
-    const done=new Set();
-    map.journey.reset(2,done,G);player.reset(map.marks.ch2,Math.PI/2);
-    const op=createFootOperation(E('D0'),G,input);
-    tick=()=>{map.journey.update(dt,G,2,done);op.update(dt);};
-    if(route.length)walk(route,branch);
-    else{
-      G.ground.vehicle={id:'zero-breach'};G.ground.occupied=true;
-      player.pos.set(-9,0,-41.4);
-      map.journey.update(dt,G,2,done);G.ground.occupied=false;
-      assert(G.journeyState.crossed);
-    }
-    op.update(dt);assert(op.done);op.complete();
-    assert.equal(G.journeyState.breach,branch);
-  }
 });
 test('reloading after verifying the Kitano ledger keeps the shuttle and does not repeat the visit',()=>{
   const done=new Set(ENCOUNTERS.filter(e=>e.ch<3).map(e=>e.id));

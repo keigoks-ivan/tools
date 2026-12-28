@@ -30,14 +30,14 @@ export class Contacts {
     for (const e of G.enemies) {
       if (e.dead || e.pos.distanceTo(origin) > 95) continue;
       // 動畫骨架包含蹲姿與體型；頭或胸口露出才登記，完全遮蔽不穿牆標記。
-      if (e.s) e.s.headPos(point); else point.copy(e.pos).y += e.type === 'drone' ? 0 : 1.4;
+      if (e.s) e.s.headPos(point); else if (e.aim) point.copy(e.aim); else point.copy(e.pos).y += e.type === 'drone' ? 0 : 1.4;
       let seen = visible(point);
-      if (!seen && e.type !== 'drone') {
-        if (e.s) e.s.chestPos(point); else point.copy(e.pos).y += .9;
+      if (!seen && e.s) {
+        e.s.chestPos(point);
         seen = visible(point);
       }
       if (seen) this.reveal(e, this.now);
     }
   }
 }
-export { Scout } from './drone.mjs?v=1';
+export { Scout } from './drone.mjs?v=2';

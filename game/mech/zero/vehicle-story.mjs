@@ -8,7 +8,7 @@ const defend=(id,site,label,seconds,radio,more={})=>({id,kind:'defend',site,labe
 
 export const VEHICLE_MISSIONS=freeze([
   {
-    id:'zero_patrol',campaign:'zero',setting:'fiction',title:'奪回巡邏車',vehicle:'4x4',capacity:2,minChapter:2,maxChapter:5,after:['D1'],historyCard:'port-opening',
+    id:'zero_patrol',campaign:'zero',setting:'fiction',title:'奪回巡邏車',vehicle:'4x4',capacity:2,minChapter:2,maxChapter:5,after:['D3'],historyCard:'port-opening',
     offer:'白鷺：封鎖鏈路斷了。外圈維修站有一台四輪巡邏車，修好就能替步行路線清出另一個出口。要不要接這一趟？',
     outcome:'外圈出口已開。巡邏車留在街邊，商場與機庫仍要靠你徒步進去。',fallback:'這台車走不了了。沿原來的步行路線前進，支線不會擋住機庫任務。',
     reward:{id:'spare-parts',label:'維修備料',repairFraction:.15},bonus:{id:'quiet-patrol',label:'安靜通行',condition:'quiet',warningSeconds:2},
