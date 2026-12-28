@@ -1348,6 +1348,7 @@ export class Cockpit {
     if (ui.blade) {   // 只剩光劍
       const o = ui.od || { gauge: 0 }, g = o.gauge >= 1;
       this.tx(x, 'BEAM SABER', L, 78, C.cy, 33, true); this.hb(x, L, 109, R - L, 15, 1, C.cy);
+      if (ui.blade === 'duel') { [['BEAM RIFLE', 153], ['MISSILE', 208], ['CANNON', 263], ['OVERDRIVE', 318]].forEach(([n, y]) => { this.tx(x, n, L, y, C.dim, 26, true); this.tx(x, 'SAFE', R, y, C.dim, 27, true, 'right'); }); return; }
       [['ARM R', 153], ['MISSILE', 208], ['CANNON', 263]].forEach(([n, y]) => { this.tx(x, n, L, y, C.dim, 26, true); this.tx(x, 'LOST', R, y, C.rd, 27, true, 'right'); this.hb(x, L, y + 21, R - L, 9, 0, C.rd); });
       this.tx(x, '一閃  E', L, 320, C.wh, 26, true); this.tx(x, g ? 'READY' : Math.floor(o.gauge * 100) + '%', R, 320, g ? C.am : C.cy, 27, true, 'right'); this.hb(x, L, 341, R - L, 9, o.gauge, g ? C.am : C.cy);
       return;

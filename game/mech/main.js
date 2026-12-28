@@ -1085,7 +1085,7 @@ async function game() {
       move: { x: inp.mx, y: inp.my }, turn: { x: inp.lookX * 25, y: inp.lookY * 25 },
       boost: player.boosting, rush: rushV, hover: player.hovering, speed: player.speed, alt: agl, vs: player.vel.y,
       ap: player.ap, apMax: player.apMax, en: player.en / 100, parts: C.parts,
-      blade: C.blade?.on, rifle: C.rifle, msl: { ready: C.msl.cd >= 1 ? C.msl.max : 0, max: C.msl.max, marked:C.markFor, cd: C.msl.cd, locks: C.msl.locks.length },
+      blade: C.blade?.on && (C.blade.duel ? 'duel' : true), rifle: C.rifle, msl: { ready: C.msl.cd >= 1 ? C.msl.max : 0, max: C.msl.max, marked:C.markFor, cd: C.msl.cd, locks: C.msl.locks.length },
       shield: C.shield, cannon: C.cannon, od: C.od, lockAlert: C.lockAlert, danger: player.ap / player.apMax < 0.3 ? 1 : 0,
       radar, px: player.pos.x, pz: player.pos.z, route: C.enc && C.enc.ahead, wp: C.enc && C.enc.wp, streets: C.enc?.front?.chart,
     });
@@ -1145,7 +1145,7 @@ async function game() {
     // 第十一章低畫質保留主 HUD 鎖定，省去莢艙的第二次場景渲染。後視鏡頭看不到莢艙，也不必重畫。
     // 最低畫質也不拍：同一個世界不必畫兩次
     cockpit.targetView(renderer, scene, openingShot || cine || lite.on || (sideStory || coda) && (quality === 0 || tpView) ? null : C.enc?.blaze?.mirror || C.lockTarget);
-    if (openingShot || scopeView || cine) seeOff();
+    if (openingShot || scopeView || cine || gunView) seeOff();
     else seeThrough(C);
     if (expedition && C.enc.B) C.enc.B.root.visible=!openingShot && !(scopeView || C.followingShot);
     lite.update(camera.position);

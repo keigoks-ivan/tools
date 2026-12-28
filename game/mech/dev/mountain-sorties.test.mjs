@@ -38,10 +38,10 @@ function fixture(n,sec=0) {
   return {w,C,e,R,E,site:w.mountainSite,p:C.player,group,triangles};
 }
 
-test('山區四線各有十二段（第 4 關中段換成搶巨砲十段、第 5 關斷手後只剩光劍九段、第 6 關打完往回飛九段），沿途穿過實體設施後可以抵達終點',()=>{
+test('山區四線各有十二段（第 4 關中段換成搶巨砲十段、第 5 關斷手後只剩光劍九段、第 6 關打完往回飛九段、第 9 關最後拔刀十段），沿途穿過實體設施後可以抵達終點',()=>{
   for(const n of [4,5,6,9]) {
     const {w,E,e,site,R,triangles,group}=fixture(n);
-    assert.equal(E.secs.length,({4:10,5:9,6:9})[n]??12);
+    assert.equal(E.secs.length,({4:10,5:9,6:9,9:10})[n]??12);
     assert(E.len>=3300 && E.len<3700, n+' / '+E.len);
     assert(triangles<{4:42000,5:26000,6:98000,9:48000}[n], n+' / '+triangles);
     assert(group.children.length<=40, n+' / '+group.children.length);
@@ -90,12 +90,12 @@ test('四條生產線各自連鎖，擊破旁邊的倉庫不會引爆主泵，�
 });
 
 test('要塞通訊塔與三個控制室逐道解除封鎖，沒有飛越屋頂跳段或卡住重生點',()=>{
-  const {e,p,w,E,site,C}=fixture(9,5);
+  const {e,p,w,E,site,C}=fixture(9,3);
   const gates=[58,-60,-180,-298];
   const shut=x=>w.collide(new Vector3(x,0,-240),3.4,0);
   site.update(e,.05);assert(gates.every(shut));
   for(const [i,x] of gates.entries()) {
-    e.sec=i+5;e.state='fight';
+    e.sec=i+3;e.state='fight';
     e.tg=[{b:{st:0}}];site.update(e,2);assert(shut(x));
     e.tg[0].b.st=1;site.update(e,.1);assert(shut(x));
     site.update(e,1.2);assert(!shut(x));
@@ -110,7 +110,10 @@ test('要塞通訊塔與三個控制室逐道解除封鎖，沒有飛越屋頂�
       }
     }
   }
-  const retry=new Encounter(C,E,8);
+  // 坑道裡的敵機被打飛也留在坑道裡，不會跑到牆外或還關著的門後面
+  e.sec=5;e.state='fight';e.tg=[{b:{st:0}}];const q={pos:new Vector3(-120,0,-240),vel:new Vector3()};C.enemies=[q];site.update(e,.01);
+  q.pos.set(-400,60,-100);q.vel.set(-50,30,50);site.update(e,.01);assert(q.pos.x>=-298 && q.pos.y<40 && q.pos.z<=-196 && q.vel.z===0);C.enemies=[];
+  const retry=new Encounter(C,E,6);
   site.update(retry,.05);
   assert.deepEqual(gates.map(shut),[false,false,false,true]);
   site.update(new Encounter(C,E,0),.05);

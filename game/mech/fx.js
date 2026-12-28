@@ -439,10 +439,12 @@ const RIB_FS = /* glsl */`
     // 新的刀位留一條白熱前緣，後面的薄光幕快速消退；端點柔化，沒有整片實心色塊。
     float rim = 1.0 - smoothstep(0.94, 1.0, side);
     float root = smoothstep(0.0, 0.12, side);
-    float edge = pow(side, 4.0);
+    float edge = pow(side, 4.0) * smoothstep(1.0, .86, side);   // 刀尖外緣淡出，不留一條硬邊
     float fresh = exp(-age * 24.0);
-    vec3 c = vC * (0.10 * root + 0.88 * edge) * fa * rim;
-    c += vec3(1.0, 0.88, 0.94) * fresh * root * rim * (0.28 + edge * 0.5);
+    // 順著刀走的細絲，光幕才不會像一片玻璃
+    float silk = .25 + .75 * pow(.5 + .5 * sin(side * 71.0 + 3.0 * sin(side * 23.0)), 2.0);
+    vec3 c = vC * (0.055 * root * silk + 0.72 * edge * silk) * fa * rim;
+    c += vec3(1.0, 0.88, 0.94) * fresh * root * rim * silk * (0.08 + edge * 0.6);
     gl_FragColor = vec4(c * (1.0 - vF), 0.0);
   }`;
 

@@ -3,6 +3,7 @@
 //   s＝離總站跑了幾公尺；路線是原本的路線倒過來
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { Haze, smokeDome } from './storm-sky.mjs';
 
 export const BLAZE = {
   start: 60, exit: 150, gap: 150, eq: 82, base: 118, gain: .5, min: 92, max: 205,   // gap＝起跑時火離你多遠；eq＝追到這麼近時速度等於 base＋14
@@ -18,7 +19,7 @@ export const BLAZE = {
 };
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, UP = V(0, 1, 0);
 const ease = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, rr = (a, b) => a + Math.random() * (b - a), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-const _a = V(), _b = V(), _c = V(), _d = V(), FIRE = new THREE.Color(2.2, .8, .22), _haze = new THREE.Color(.62, .22, .07);
+const _a = V(), _b = V(), _c = V(), _d = V(), FIRE = new THREE.Color(2.2, .8, .22);
 
 // 倒過來的路線：pts＝原路線的點（有累計里程 s）
 export function escapePath(pts) {
@@ -59,23 +60,6 @@ function fireWall() {
       }` });
   const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = 6; o.name = '火牆'; return o;
 }
-// 罩住天空的濃煙：靠地平線最厚、底部映著火光，後方比前方紅
-function smokeDome() {
-  const g = new THREE.SphereGeometry(1500, 40, 20, 0, Math.PI * 2, 0, Math.PI * .56);
-  const m = new THREE.ShaderMaterial({ transparent: true, side: THREE.BackSide, depthWrite: false, uniforms: { t: { value: 0 }, k: { value: 0 }, b: { value: new THREE.Vector2(0, 1) } },
-    vertexShader: 'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `varying vec3 d;uniform float t,k;uniform vec2 b;
-      float q(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-      float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(q(i),q(i+vec2(1,0)),f.x),mix(q(i+vec2(0,1)),q(i+vec2(1,1)),f.x),f.y);}
-      float f(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*n(p);p=p*2.03+vec2(1.7,9.2);a*=.5;}return s;}
-      void main(){vec3 v=normalize(d);float h=max(v.y,0.);vec2 p=v.xz/(h+.22)*1.5;float a=f(p+vec2(t*.05,0.)),c=f(p*2.1+vec2(a*2.2,-t*.07)),s=smoothstep(.22,.72,a*.5+c*.6);
-        float r=.5+.5*dot(normalize(v.xz+1e-5),b),low=exp(-h*3.6);vec3 col=mix(vec3(.045,.03,.027),vec3(.3,.105,.035),s*.55+low*.5);col+=vec3(1.1,.28,.04)*low*(.22+.7*r*r)*(.45+.75*c);
-        gl_FragColor=vec4(col,k*clamp(.42+.4*s+.5*low,0.,.94));
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }` });
-  const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = -5; o.name = '濃煙'; return o;
-}
 // 會倒的塔：精餾塔那種一節一節的鋼筒，底部燒紅
 function column(h) {
   const G = [], add = (g, y, c) => { g.translate(0, y, 0); const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const e = Math.max(0, 1 - g.attributes.position.getY(i) / 16); a[i * 3] = c[0] + 1.5 * e * e; a[i * 3 + 1] = c[1] + .34 * e * e; a[i * 3 + 2] = c[2] + .05 * e * e; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); G.push(g.index ? g.toNonIndexed() : g); };
@@ -100,7 +84,7 @@ export class BlazeRun {
   // 塔、火牆先建好、先畫過一次，開跑時不卡
   build() {
     if (this.root) return; const C = this.C, w = C.world, r = this.root = new THREE.Group(); r.name = '連環爆'; const mat = this.mat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .55, roughness: .55, emissive: 0x2a0d04, emissiveIntensity: .5 });
-    this.wall = fireWall(); this.dome = smokeDome(); r.add(this.wall, this.dome); this.geo = {};
+    this.wall = fireWall(); this.dome = smokeDome(); r.add(this.wall, this.dome); this.sky = new Haze(C.scene, this.dome, [.62, .22, .07]); this.geo = {};
     this.falls = BLAZE.falls.map((F) => {
       const at = this.at(F.s, F.side * 40), q = pathAt(this.E, F.s), g = this.geo[F.h] ||= column(F.h), m = new THREE.Mesh(g, mat); m.castShadow = true; at.y = w.height(at.x, at.z) - 2; m.position.copy(at);
       // 倒的方向：橫過道路，稍微朝來的人這邊
@@ -108,7 +92,7 @@ export class BlazeRun {
     });
     this.jets = BLAZE.jets.map((s, i) => ({ s, off: (i % 3 - 1) * 17, t: -1 })); C.scene.add(r); this.dome.visible = false; this.wall.position.copy(this.at(0)); this.wall.material.uniforms.k.value = 0;
   }
-  dispose() { if (this.fog0) this.haze(0); this.root?.removeFromParent(); for (const g of Object.values(this.geo || {})) g.dispose(); this.wall?.geometry.dispose(); this.wall?.material.dispose(); this.dome?.geometry.dispose(); this.dome?.material.dispose(); this.mat?.dispose(); this.ballM?.dispose(); this.balls = null; this.root = null; this.mirror = null; }
+  dispose() { this.sky?.dispose(); this.sky = null; this.root?.removeFromParent(); for (const g of Object.values(this.geo || {})) g.dispose(); this.wall?.geometry.dispose(); this.wall?.material.dispose(); this.mat?.dispose(); this.ballM?.dispose(); this.balls = null; this.root = null; this.mirror = null; }
 
   // 回傳 true＝逃出去了
   update(dt) {
@@ -137,11 +121,9 @@ export class BlazeRun {
     this.once('c', 1.3, () => { this.boom(back(90, 10, 16), 7); this.boom(back(100, 70, 12), 5); C.hitstop = .1; });
     if (t > 1.3 && (this.tick -= dt) < 0) { this.tick = .09; this.boom(back(rr(10, 90), rr(-95, 95), rr(2, 46)), rr(2.4, 4.6), Math.random() < .5); }
     this.once('qb', 3.4, () => { C.audio.quickBoost(); C.fx.dust(_a.copy(p.pos).setY(w.height(p.pos.x, p.pos.z)), 4); });
-    this.wall.material.uniforms.k.value = ease(1.4, 2.6, t); this.haze(ease(1.3, BLAZE.intro, t)); this.place(lerp(-150, -60, ease(1.4, BLAZE.intro, t)));
+    this.wall.material.uniforms.k.value = ease(1.4, 2.6, t); this.sky.set(ease(1.3, BLAZE.intro, t)); this.place(lerp(-150, -60, ease(1.4, BLAZE.intro, t)));
     if (t >= BLAZE.intro) { this.phase = 'run'; this.on = false; this.live = true; this.s = BLAZE.start + 150; this.f = this.s - BLAZE.gap; p.pitch = 0; p.flyRun = true; p.vel.set(q.dx * 120, 0, q.dz * 120); this.fired.clear(); this.t = 0; this.grace = 1; }
   }
-  // 濃煙和火光：整片天色壓成橘紅，跑出去再還原
-  haze(k) { const F = this.fog0?.F || this.C.scene.fog; if (!F) return; this.fog0 ||= { F, c: F.color.clone(), d: F.density }; F.color.copy(this.fog0.c).lerp(_haze, .78 * k); F.density = this.fog0.d * (1 + 3.4 * k); const D = this.dome; if (D) { D.visible = k > .01; D.material.uniforms.k.value = k; } }
   // 火牆放在里程 f
   place(f) { const w = this.C.world, q = pathAt(this.E, Math.max(0, f), {}), back = Math.min(0, f); this.wall.position.set(q.x + q.dx * back, w.height(q.x, q.z) - 6, q.z + q.dz * back); const y = Math.atan2(q.dx, q.dz); this.wall.rotation.y += wrap(y - this.wall.rotation.y) * (this.wallInit ? .06 : 1); this.wallInit = true; }
 
@@ -227,7 +209,7 @@ export class BlazeRun {
   outro(dt) {
     const C = this.C, p = C.player, w = C.world, t = this.t, d = this.dir, v = t < 1.5 ? 58 : t < BLAZE.outro ? lerp(58, 9, ease(1.5, 3, t)) : 3; C.cq.safeT = 1;
     this.run0 = (this.run0 ?? -95) + v * dt; const x = this.end.x + d.dx * this.run0, z = this.end.z + d.dz * this.run0, g = w.height(x, z); p.pos.set(x, g + lerp(26, 13, ease(0, 3.2, t)), z); p.vel.set(d.dx * v, 0, d.dz * v); p.flying = true; p.grounded = false; p.flightAltitude = p.pos.y; p.en = 100; p.yaw = Math.atan2(d.dx, d.dz);
-    const wall = -215 + 122 * ease(0, 2.4, t); this.wall.position.set(this.end.x + d.dx * wall, g - 6, this.end.z + d.dz * wall); this.wall.rotation.y = Math.atan2(d.dx, d.dz); this.wall.scale.setScalar(1 + .5 * ease(1, 4, t)); this.wall.material.uniforms.k.value = .8; this.haze(1 - .6 * ease(0, 2, t));
+    const wall = -215 + 122 * ease(0, 2.4, t); this.wall.position.set(this.end.x + d.dx * wall, g - 6, this.end.z + d.dz * wall); this.wall.rotation.y = Math.atan2(d.dx, d.dz); this.wall.scale.setScalar(1 + .5 * ease(1, 4, t)); this.wall.material.uniforms.k.value = .8; this.sky.set(1 - .6 * ease(0, 2, t));
     if ((this.tick -= dt) < 0) { this.tick = .06; const o = rr(-120, 120), b = wall + rr(-60, 20); this.boom(V(this.end.x + d.dx * b - d.dz * o, g + rr(2, 80), this.end.z + d.dz * b + d.dx * o), rr(2.4, 4.4), Math.random() < .3); }
     this.once('big', 1.5, () => { for (const o of [-60, 0, 55]) this.boom(V(this.end.x + d.dx * (wall - 10) - d.dz * o, g + 26, this.end.z + d.dz * (wall - 10) + d.dx * o), 5.4); C.slowmo = 1.1; C.hitstop = .12; this.shake = 1.6; });
     if (t >= BLAZE.outro) { this.done = true; this.mirror = null; }

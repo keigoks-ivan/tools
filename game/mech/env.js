@@ -22,7 +22,7 @@ import { kitanoScenery, kitanoSignMaterial, kitanoSignUV } from './kobe-kitano.j
 import { kitanoGardenMaterial } from './kobe-garden.mjs';
 import { kitanoHeritageMaterial } from './kobe-heritage.mjs';
 import { Solid } from './zero/kit.js';
-import { buildMountainSortie } from './mountain-sorties.mjs?v=6';
+import { buildMountainSortie } from './mountain-sorties.mjs?v=7';
 import { BAY, inBay, BATTLEFIELDS, fieldHeight, fieldLayout, routeDistance, fieldGridCoordinate, fieldGridIndex, inClearing, inRiver, RIVER, RIVER_BED } from './battlefields.js';
 import { buildAlleyBuildings, chipAlleyFace, resetAlleyFaces, settleAlley } from './hillside-street.mjs';
 import { buildHillside } from './hillside-art.mjs';
@@ -639,7 +639,10 @@ function terrainMaterial(A) {
         fieldSnow=0.0;
         if(fortress) {
           float drift=tn(vTW.xz*.045+vTW.y*vec2(.031,.043)+vec2(0.0,tn(vTW.xz*.02)*2.0)), sastrugi=tn(vec2(vTW.x*.55+vTW.z*.2+vTW.y*.37,vTW.z*.11+vTW.y*.16));
-          float lie=smoothstep(.70,.86,terrainN.y+(drift-.5)*.30+(sastrugi-.5)*.10);
+          // 風紋只留在平緩處；陡坡改由岩面的凹凸決定雪卡在哪裡，才不會往下拉絲
+          float level=smoothstep(.84,.97,terrainN.y); sastrugi=mix(.5,sastrugi,level);
+          float crag=clamp(dot(rock,vec3(.33))*3.4,0.0,1.0), cling=tn(vec2(vTW.x*.21+vTW.y*.33,vTW.z*.21-vTW.y*.27));
+          float lie=smoothstep(.70,.86,terrainN.y+(drift-.5)*.30+(sastrugi-.5)*.10+((crag-.5)*.22+(cling-.5)*.20)*(1.0-level));
           fieldSnow=lie*smoothstep(.22,.50,drift+.22+smoothstep(0.0,70.0,vTW.y)*.4-fieldGround.r*.95-fieldGround.g*.55);
           base*=mix(vec3(.62,.64,.68),vec3(1.0),fieldSnow);
           base=mix(base,vec3(.60,.65,.73)*(.84+.16*sastrugi+.12*drift),fieldSnow);

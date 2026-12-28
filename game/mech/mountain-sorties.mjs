@@ -27,7 +27,7 @@ export function buildMountainSortie(world, group, _layout, kit) {
   const guns=[],yawTo=(a,b)=>Math.atan2(b.x-a.x,b.z-a.z);
   const arm=()=>{for(const [i,q] of [BATTERY,RIVAL].entries())if(!guns[i]||guns[i].dead){guns[i]?.dispose();guns[i]=buildSiegeGun(world,group,{...q,yaw:i?yawTo(RIVAL,BATTERY):.35,hue:i?0x56483c:0x4c5346});}};
   if(route.sortie==='weirs'){ flow=gorge(art,route); battery(art,BATTERY,27); battery(art,RIVAL,24); arm(); }
-  if(route.sortie==='gallery') { stronghold(art,route); gallery(art,doors); }
+  if(route.sortie==='gallery') { stronghold(art,route); gallery(art,doors,route); }
   if(route.sortie==='ropeway') { woodland(art,route); cableway(art); }
   if(route.sortie==='refinery') refinery(art);
   if(route.sortie==='ropeway'||route.sortie==='weirs')autumnVerge(art,route);
@@ -72,6 +72,16 @@ export function buildMountainSortie(world, group, _layout, kit) {
       }
       if(doors.length){
         const p=C.player;
+        // 坑道裡的敵機留在坑道裡：被打飛、衝太快都不會穿牆跑到山外面、關著的門後面
+        if(c.tunnel)for(const q of C.enemies) {
+          if(q.dead || q.dropping)continue;
+          if(q.pos.x<58 && q.pos.x>-298 && Math.abs(q.pos.z+240)<45 && q.pos.y<44)q.vault=true;
+          if(!q.vault)continue;
+          const shut=doors.find(d=>d.open<1),x=Math.max(q.pos.x,shut?shut.x+7:-298),z=Math.min(-196,Math.max(-284,q.pos.z)),y=Math.min(34,q.pos.y);
+          if(x!==q.pos.x){q.pos.x=x;q.vel.x=Math.max(0,q.vel.x);}
+          if(z!==q.pos.z){q.pos.z=z;q.vel.z=0;}
+          if(y!==q.pos.y){q.pos.y=y;q.vel.y=Math.min(0,q.vel.y);}
+        }
         // Stop an ascending chassis beneath the vault before horizontal collision ejects it.
         if(p.pos.x<61 && p.pos.x>-302 && Math.abs(p.pos.z+240)<46 && p.pos.y>20 && p.pos.y<29) {
           p.pos.y=20;p.vel.y=Math.min(0,p.vel.y);p.flightAltitude=20;
@@ -83,7 +93,7 @@ export function buildMountainSortie(world, group, _layout, kit) {
       if(!c.climb && !c.tunnel)return false;
       const at=e.E.pts[c.at];
       if(Math.hypot(p.pos.x-at.x,p.pos.z-at.z)>(c.tunnel?24:32))return true;
-      return c.climb ? !p.flying || p.pos.y<c.climb : p.pos.y>12;
+      return c.climb ? !p.flying || p.pos.y<c.climb : p.pos.y>42;   // 坑道頂 46 m：在裡面飛著也算到
     },
     guide(e) {
       const c=route.secs[e.sec];
@@ -95,8 +105,12 @@ export function buildMountainSortie(world, group, _layout, kit) {
           e.dist=Math.hypot(e.dist,Math.max(0,c.climb-e.C.player.pos.y));
         }
         if(c.tunnel) {
-          e.deviceHint=(e.C.player.pos.y>12?'降至 12m 以下':'貼地前進')+'・'+e.cur.advance;
+          const p=e.C.player.pos;
+          e.deviceHint='穿過坑道・'+e.cur.advance;
           e.wp.y=12;
+          if(p.y>30 && p.x<100) {   // 飛到山頂上了：帶回東邊的坑道口，不要指著腳底下
+            e.wp.x=104;e.wp.z=-240;e.dist=Math.hypot(p.x-104,p.z+240);e.deviceHint='從坑道口進去・'+e.cur.advance;
+          }
         }
         if(c.cascade)e.deviceHint='鎖定主泵・'+e.cur.advance;
       }
@@ -636,7 +650,8 @@ function refinery(art) {
   const rails=[];path.forEach((p,i)=>{if(i%16<7)for(const s of [-1,1]){const [x,z]=beside(p,s*13);if(!w.nearBoxes(x,z,3,[]).some(b=>x>b.x0-3&&x<b.x1+3&&z>b.z0-3&&z<b.z1+3))rails.push([x,z,Math.atan2(p[2],p[3])]);}});guardRails(w,g,rails);
 }
 
-function gallery(art,doors) {
+function gallery(art,doors,route) {
+  const first=route.secs.findIndex(c=>c.tunnel)-1;   // 第一道門由通訊塔那一區打開
   const {panel,solid,pipe,face,w,g,bucket,light,put,finishMaterial}=art;
   const z=-240;
   solid(-120,46,z,360,9,98,steel);
@@ -761,7 +776,7 @@ function gallery(art,doors) {
 
     const collider={x0:x-1.5,x1:x+2,z0:z-49,z1:z+49,top:44,bottom:0};
     w.addCollider(collider);
-    doors.push({i:i+5,open:0,set(t) {
+    doors.push({i:first+i,x,open:0,set(t) {
       this.open=t;door.scale.y=1-t;door.position.y=t*44;door.visible=t<1;
       collider.top=t<1?44:-1e4;collider.bottom=t*44;
     }});

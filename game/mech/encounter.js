@@ -13,6 +13,7 @@ import { HillsideFront } from './hillside-front.mjs';
 import { GunSeat } from './siege-gun.mjs';
 import { HoundDuel } from './hound-duel.mjs';
 import { BlazeRun } from './blaze-run.mjs';
+import { LastDuel } from './last-duel.mjs';
 import { LandingFront } from './landing-front.mjs?v=12';
 
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -424,6 +425,7 @@ export class Encounter {
     if (gun >= 0 && !this.front && C.world?.mountainSite?.guns) this.gunner = new GunSeat(this, this.sec > gun);
     const dog = this.E.secs.findIndex(c => c.hound === 'duel');   // 輸給黑犬、斷一隻手的那一區
     if (dog >= 0 && !this.front && C.hero?.bones) this.hound = new HoundDuel(this, this.sec > dog);
+    if (!this.front && C.scene?.add && C.hero?.bones && this.E.secs.some(c => c.hound === 'swords')) this.hound = new LastDuel(this);   // 跟黑犬拔刀單挑
     if (!this.front && C.scene?.add && this.E.secs.some(c => c.run)) this.blaze = new BlazeRun(this);   // 整座廠連環爆、往回飛
   }
   // 敵機被打飛、追得太遠：離戰區和玩家都遠了幾秒，就噴射跳回來，免得要滿山找最後一台

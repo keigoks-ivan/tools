@@ -19,7 +19,7 @@ export function rung(i, L = HOUND.ladder) { return { x: L.x + L.sway * Math.sin(
 
 // 關節角度：手臂垂下＝0，往前抬是負的；手肘往前彎也是負的
 const REST = { sit: 0, tip: 0, torso: [0, 0, 0], head: 0, L: [0, 0, 0, -.4], R: [0, 0, 0, -.4], hipL: 0, kneeL: 0, hipR: 0, kneeR: 0, wrist: [0, 0] };
-const POSE = {
+export const POSE = {
   dash: { torso: [.42, -.35, 0], L: [-.5, .4, .35, -1.1], R: [.5, 0, -.35, -.5], hipL: -.7, kneeL: .7, hipR: .55, kneeR: .5, sit: -1.2 },
   lock: { torso: [.2, .25, 0], head: -.1, L: [-1.18, -.25, 0, -.5], R: [-.5, .1, -.35, -1.15], hipL: -.55, kneeL: .75, hipR: .5, kneeR: .35, sit: -.9, wrist: [.75, -.2] },
   give: { torso: [-.16, .2, .06], head: -.14, L: [-1.42, -.1, .1, -.8], R: [-.3, 0, -.6, -.9], hipL: -.3, kneeL: .85, hipR: .62, kneeR: .6, sit: -1.5, wrist: [.6, -.2] },
@@ -36,7 +36,7 @@ const full = (p) => ({ ...REST, ...p });
 const mixN = (a, b, k) => Array.isArray(a) ? a.map((v, i) => lerp(v, b[i], k)) : lerp(a, b, k);
 export function blendPose(A, B, k) { const a = full(A), b = full(B), o = {}; for (const n in REST) o[n] = mixN(a[n], b[n], k); return o; }
 // 把姿勢寫進骨架。左右以肩膀實際的位置分：蒼焰和敵機的命名相反
-function setPose(m, P, w = 1) {
+export function setPose(m, P, w = 1) {
   const b = m.bones, put = (o, x, y = null, z = null) => { if (!o) return; o.rotation.x = lerp(o.rotation.x, x, w); if (y !== null) o.rotation.y = lerp(o.rotation.y, y, w); if (z !== null) o.rotation.z = lerp(o.rotation.z, z, w); };
   const s = Math.sign(b.shoulderL.position.x) || 1;
   m._sit ??= b.pelvis.position.y; b.pelvis.position.y = lerp(b.pelvis.position.y, m._sit + P.sit, w); put(b.pelvis, P.tip, 0, 0);

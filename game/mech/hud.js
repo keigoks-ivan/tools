@@ -338,7 +338,7 @@ export class HUD {
     if (P.overheat > 0) caut.push('EN OVHT');
     if (R.reload >= 0) caut.push('RIFLE RLD'); else if (R.ammo <= 3) caut.push('AMMO LOW');
     if (apR >= 0.3 && apR < 0.55) caut.push(`AP ${Math.round(apR * 100)}%`);
-    for (const k in PN) if (pc[k] !== undefined && pc[k] < 0.3 && !(C.blade?.on && k === 'armR')) { caut.push(`DMG ${PN[k]}`); break; }
+    for (const k in PN) if (pc[k] !== undefined && pc[k] < 0.3 && !(C.blade?.on && !C.blade.duel && k === 'armR')) { caut.push(`DMG ${PN[k]}`); break; }
     this.master(this.tp(-0.42, 0.4), 'CAUTION', 'am', caut, true);
     this.master(this.tp(0.42, 0.4), 'WARNING', 'rd', wrn, Math.sin(this.t * 10) > -0.2);
 
@@ -383,15 +383,16 @@ export class HUD {
       this.text(val, x + w / 2, wy + this.fontSize(13) + 3, 13, col, hot ? 1 : 0.75, 'center', 700, MONO, w);
       this.bar(x, Math.min(H-4, wy + this.fontSize(13) * 1.6 + 5), w, 2 * s, v, col);
     };
-    const BO = C.blade?.on;
-    if (BO) { chip(0, '光劍', '左鍵', 1, 'cy', true); chip(1, 'MSL', 'LOST', 0, 'rd', false); }
+    const BO = C.blade?.on, SD = C.blade?.duel, off = SD ? '—' : 'LOST', oc = SD ? 'dim' : 'rd';   // SD＝拔刀單挑：手還在，只是不用槍
+    if (BO) { chip(0, '光劍', '左鍵', 1, 'cy', true); chip(1, 'MSL', off, 0, oc, false); }
     else chip(0, C.def.pilot === '斑鳩' ? '平射炮' : C.weapons.rifle.mobile ? '掠翼' : 'RIFLE', R.reload >= 0 ? 'RELOAD' : `${R.ammo}/${R.mag}`, R.reload >= 0 ? R.reload : R.ammo / R.mag, R.reload >= 0 || R.ammo <= 3 ? 'am' : 'cy', true);
     if (BO) ; else if (C.def.pilot === '斑鳩') chip(1, '精準炮', M.cd >= 1 ? '就緒' : ((1-M.cd)*M.cooldownSeconds).toFixed(1)+'s', M.cd, M.cd >= 1 ? 'cy' : 'am', true);
     else chip(1, C.weapons.rifle.mobile ? '羽標' : 'MSL', M.cd >= 1 ? 'READY' : `${Math.ceil((1 - M.cd) * M.cooldownSeconds)}s`, M.cd, M.cd >= 1 ? 'gr' : 'dim', M.cd >= 1);
     const shieldReady = SH.cooldown <= 0 && !SH.active;
     const shieldText = SH.active ? `ON ${Math.ceil(SH.level * 100)}%` : shieldReady ? 'READY' : `${Math.ceil(SH.cooldown)}s`;
-    chip(2, 'SHIELD F', shieldText, SH.level, SH.active ? (SH.level < 0.3 ? 'am' : 'cy') : shieldReady ? 'gr' : 'dim', shieldReady || SH.active);
-    if (BO) { chip(3, 'CANNON', 'LOST', 0, 'rd', false); chip(4, '一閃 E', OD.gauge >= 1 ? 'READY' : `${Math.floor(OD.gauge * 100)}%`, OD.gauge, 'cy', OD.gauge >= 1); }
+    if (SD) chip(2, 'SHIELD F', off, 0, oc, false);
+    else chip(2, 'SHIELD F', shieldText, SH.level, SH.active ? (SH.level < 0.3 ? 'am' : 'cy') : shieldReady ? 'gr' : 'dim', shieldReady || SH.active);
+    if (BO) { chip(3, 'CANNON', off, 0, oc, false); if (SD) chip(4, 'OD E', off, 0, oc, false); else chip(4, '一閃 E', OD.gauge >= 1 ? 'READY' : `${Math.floor(OD.gauge * 100)}%`, OD.gauge, 'cy', OD.gauge >= 1); }
     else chip(3, C.def.pilot === '斑鳩' ? '貫穿 E' : C.weapons.rifle.mobile ? '羽陣 E' : 'CANNON E', C.penetratorArmed ? '已裝填' : CN.phase ? (CN.phase === 'charge' ? 'CHARGE' : 'FIRE') : CN.cd >= 1 ? 'READY' : `${Math.ceil((1 - CN.cd) * C.weapons.cannon.cd)}s`, CN.phase ? 1 : CN.cd, CN.phase || CN.cd >= 1 ? 'cy' : 'dim', CN.cd >= 1 || !!CN.phase);
     if (!BO) chip(4, 'OD E', OD.active ? 'ACTIVE' : OD.gauge >= 1 ? 'READY' : `${Math.floor(OD.gauge * 100)}%`, OD.gauge, 'pk', OD.gauge >= 1 || OD.active);
 
@@ -748,7 +749,7 @@ export class HUD {
   // 遭遇戰：前進距離、目標點（菱形／畫面外箭頭）、伏兵警示（紅色 !）
   objective(EN, y, W, H, scoped) {
     const X = this.x, s = this.s;
-    const lead = EN.front || (EN.gunner?.on ? EN.gunner : EN.blaze?.live ? EN.blaze : null), front = lead?.objective;
+    const lead = EN.front || (EN.gunner?.on ? EN.gunner : EN.blaze?.live ? EN.blaze : EN.hound?.live ? EN.hound : null), front = lead?.objective;
     if (front) {
       this.text(front.title, W / 2, y, 19, 'cy', 1, 'center', 700, SANS, W - 32);
       const hintSize = this.fontSize(14);

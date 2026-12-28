@@ -380,7 +380,7 @@ export class Combat {
       }
     }
 
-    if (this.phase === 'done' && this.enc?.blaze?.done) this.enc.blaze.linger(dt);
+    if (this.phase === 'done') this.enc?.stager?.linger?.(dt);   // 收尾的戲繼續演到結算
     if (this.enc) this.enc.fx(dt);
     const canFight = !this.dead && this.phase !== 'done' && inp;
     const lesson = this.enc?.training?.step || (this.phase !== 'fight' && this.enc?.wantsTutorial ? 'move' : null);
@@ -993,7 +993,7 @@ export class Combat {
     if (this.dead || this.phase === 'done') return false;
     const pl = this.player;
     if (this.od.active) dmg *= 0.75;
-    if (this.blade?.on) dmg *= 1.9;   // 只剩一隻手，又老是貼身打：挨到就痛
+    if (this.blade?.on && !this.blade.duel) dmg *= 1.9;   // 只剩一隻手，又老是貼身打：挨到就痛
     const shield = this.shield;
     if (shield.active && dmg > 0) {
       const perfect = this.cq?.guard(e, kind, from), taken = perfect ? 0 : 1;
