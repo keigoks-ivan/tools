@@ -75,7 +75,7 @@ async function game() {
   const basin = taipei ? await import('./taipei/basin.mjs') : null;
   const valley = kl ? await import('./kl/valley.mjs') : null;
   const [A, heightSource] = await Promise.all([
-    loadAssets(renderer, p => { bar.style.width = (p * 90).toFixed(0) + '%'; }, true, !sideStory),
+    loadAssets(renderer, p => { bar.style.width = (p * 90).toFixed(0) + '%'; }, true, !sideStory, !sideStory || kl || (ikaruga && !selectable)),
     basin ? basin.loadBasin() : valley ? valley.loadValley().catch(()=>()=>0) : null,
     (!sideStory || unit==='cangyan') ? loadHeroMech() : null,
   ]);

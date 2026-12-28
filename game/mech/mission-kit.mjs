@@ -70,6 +70,31 @@ export class Mission {
     return over?this.finishLeg():false;
   }
   radar(){}
+  // 高速自動越障：前方有牆就先拉起來；停在地上按衝刺會直接升空。速度不會因為擦到屋簷就斷掉
+  glide(dt,input){
+    const p=this.C.player,w=this.C.world,q=p.pos;
+    if(!input.boost||input.descend){this.stuck=0;return input;}
+    if(!p.flying){
+      this.stuck=(this.stuck||0)+dt;
+      if(this.stuck>.22&&p.overheat<=0&&p.lockMove<=0&&p.en>10){
+        this.stuck=0;p.flying=true;p.flightCut=false;p.grounded=false;p.airT=.1;p.vel.y=Math.max(p.vel.y,24);p.flightAltitude=q.y+20;
+      }
+      return input;
+    }
+    const sp=p.speed;
+    // 撞著牆推不動：貼牆往上爬到屋頂
+    this.stuck=sp<34?(this.stuck||0)+dt:0;
+    let rise=this.stuck>.25?60:0;
+    if(sp>30)for(const t of [.25,.5,.8,1.1]){
+      const top=w.support(q.x+p.vel.x*t,q.z+p.vel.z*t,4.5,1e4),need=top+5-q.y;
+      if(need>0&&need<95)rise=Math.max(rise,need/t);
+    }
+    if(rise>0){
+      p.vel.y=Math.max(p.vel.y,Math.min(92,rise));p.flightAltitude=Math.max(p.flightAltitude,q.y+p.vel.y*.2);
+      return {...input,hover:true};
+    }
+    return input;
+  }
 
   // ---- 敵機
   spawn(kind,pos,{name,ap,boss,face=0}={}){

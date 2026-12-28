@@ -30,7 +30,7 @@ import { buildLandingSite } from './landing-art.mjs?v=9';
 import { SHORE_GLSL } from './landing-layout.mjs?v=6';
 import { AVENUE, avenuePlan, avenueHeight, buildDepotBlock, dressAvenue } from './avenue.mjs';
 import { wallTint, roomLight, GLASS_TINT, GLASS_TILT, GLASS_SHINE, fireTime, fireSeat, woundSeat, FIRE_HEAD, fireSoot, FIRE_ROOM, FIRE_GLOW } from './facade-look.mjs?v=2';
-import { Turf } from './turf.mjs?v=2';
+import { Turf } from './turf.mjs?v=3';
 import { SkyRoom, fogSun, shareFogSun } from './skies.mjs?v=3';
 import { SKYLINE, skylinePlan, skylineHeight, dressSkyline } from './skyline.mjs';
 import { BAYSIDE, AIRSIDE_GROUND, baysidePlan, baysideHeight, dressBayside } from './bayside.mjs';
@@ -70,7 +70,7 @@ const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a
 
 // ---------------------------------------------------------------- 資源載入
 const loadSky = (name) => new THREE.TextureLoader().loadAsync(ASSET + `sky-${name}.webp`).then((t) => { t.wrapS = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; });
-export async function loadAssets(renderer, onProgress = () => {}, compact = true, kobe = true) {
+export async function loadAssets(renderer, onProgress = () => {}, compact = true, kobe = true, facades = kobe) {
   const tl = new THREE.TextureLoader();
   let done = 0; const total = 14 + FACADES.length * 3 + 4;
   const step = (x) => { done++; onProgress(done / total); return x; };
@@ -96,8 +96,8 @@ export async function loadAssets(renderer, onProgress = () => {}, compact = true
   // 四種立面用離線烘的模型圖（zero/dev/facades-src）；舊居留地石造樓仍用畫的。載入失敗就全部用畫的
   const bakedFacade = (n) => Promise.all(['c', 'n', 'r'].map((k) => tl.loadAsync(ASSET + `facade-${n}-${k}.webp`).then((t) => {
     if (k === 'c') t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); t.userData.baked = true; return t; }))).catch(() => null);
-  const baked = kobe ? await Promise.all(['glass', 'office', null, 'mansion', 'corridor'].map((n) => n && bakedFacade(n))) : [];
-  const fac = kobe ? FACADES.map((f,i) => (baked[i] || japaneseFacade(i)).map(step)) : [];
+  const baked = facades ? await Promise.all(['glass', 'office', null, 'mansion', 'corridor'].map((n) => n && bakedFacade(n))) : [];
+  const fac = kobe ? FACADES.map((f,i) => (baked[i] || japaneseFacade(i)).map(step)) : facades ? FACADES.map((f, i) => baked[i] || []) : [];   // 外傳城市只用離線烘的四種
   for (const f of fac.slice(2, 5)) if (f[0]) f[0].userData.keepImage = true;   // 住宅街進場時還要從這三張取色（hillside-architecture.mjs）
   const [wearM, wearN, frameM, frameN] = await Promise.all([T('wear_mask.jpg'), T('wear_nor.jpg'), T('frame_mask.jpg'), T('frame_nor.jpg')]);
   return { hdr, sky, grassD, grassN, floorD, tuftD, asphD, asphN, asphA, rubD, rubN, rockD, rockN, rockA, fac, wearM, wearN, frameM, frameN, relief, ridge };
@@ -1828,6 +1828,8 @@ export class World {
     }
   }
 
+  // 外傳城市的立面：跟本篇同一套材質（房間、玻璃、樓內起火），貼圖沒載到就回傳 null
+  cityFacade(fi) { return this.A.fac?.[fi]?.[0]?.userData.baked ? buildingMaterial(this.A, fi) : null; }
   prepareFoliage() {
     if(!this.fieldTrees) {
       this.fieldTrees=[0,1,2].flatMap(v=>[fieldTreeGeometry(true,v),fieldTreeGeometry(false,v)]);

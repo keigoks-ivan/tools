@@ -1,6 +1,6 @@
 // Shore-side structures share the street renderer's steel, glazing and concrete batches.
 // The sights and the playable streets are compressed into separate districts.
-const steel=0x758a8d, cream=0xd2d1c6, dark=0x424c52, oxide=0xa9513c, yellow=0xc69b4c;
+const steel=0x758a8d, cream=0xd2d1c6, dark=0x424c52, oxide=0x98422c, yellow=0xc69b4c;
 const districts={
   lock:['扇橋閘門','小名木川'],tsukuda:['佃','隅田川'],toyosu:['豊洲','春海橋公園'],
   rail:['新木場','京葉線'],wakasu:['若洲海浜公園','東京ゲートブリッジ'],aomi:['青海','コンテナふ頭']

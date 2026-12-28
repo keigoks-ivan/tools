@@ -20,6 +20,7 @@ Object.assign(COVER, {
   'tp-river': { ...WILD, k: 1, kinds: [[0, 2, 7, 0, 5], [1, 7, 5, 2]] }, 'tp-beitou': { ...WILD, k: 1, size: [1, 1.9], kinds: [[2, 7, 0, 2, 7], [7, 1, 2, 7]] },
   'tp-songyan': { ...WILD, k: 1, size: [.95, 1.7], kinds: [[2, 7, 2, 0], [7, 1, 7]] }, 'tp-grassland': { ...WILD, k: 1.5, high: 400, size: [.8, 2.1], kinds: [[0, 2, 7, 2, 0], [5, 1, 4, 7, 1]] },
 });
+COVER.tokyo = { cell: 15, per: 170, size: [.55, 1.1], k: 1.3, kinds: [[2, 7, 2, 3], [7, 1, 7, 2]] };
 for (const k of ['avenue', 'wangan', 'bayside', 'skyline']) COVER[k] = COVER.city;
 export const RING = 11;   // 每邊幾格（奇數，玩家在正中間）
 const MAX = 290, DENSE = [.5, 1, 1.45];   // 低、中、高畫質的密度

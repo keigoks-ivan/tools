@@ -1,7 +1,7 @@
 // 白隼外傳六關的追擊計畫。loops＝環狀航道 [x, z, 離地高度]；legs＝一段一段的任務：
 //   relay 限時依序掠過通訊浮標｜hunt 追擊目標｜break 突破攔截線｜strike 高速掠過擊毀敵方設備｜shake 甩開獵隊
 //   sec＝對應的劇情區（回話燈、渡輪、複聲的干擾都看它）；ap＝耐久（公尺級機體約 2 秒打掉 3000）
-import {Pursuit} from './pursuit.mjs?v=1';
+import {Pursuit} from './pursuit.mjs?v=2';
 
 const PLANS={
   arcade:{

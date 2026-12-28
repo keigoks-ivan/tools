@@ -188,9 +188,12 @@ export class IkarugaCombat extends Combat {
     super.playerWeapons(dt,{...inp,lockHold:false,lockRelease:false,cannon:false,fire:!this.precisionFrame&&inp.fire});
     this.slide=THREE.MathUtils.damp(this.slide,this.precisionFrame?1:0,15,dt);
     this.hero.railSlide.position.z=this.slide*2.7;
+    if(release&&this.scopeContact)this.lastContact=this.scopeContact;      // 放開的那一格還認得鏡裡的目標
     this.scopeContact=this.scopeActive?this.readScope():null;
     if(release&&this.msl.cd>=1&&!this.dead){
-      this.msl.cd=0;this.shoot(true);
+      this.msl.cd=0;
+      const front=this.enc?.front;
+      front?.beforeShot?.();this.shoot(true);front?.onShot?.(true);this.lastContact=null;
     }
   }
 
@@ -215,6 +218,12 @@ export class IkarugaCombat extends Combat {
     if(precision)this.precisionShot={age:0,hits:[]};
     if(ap){this.penetratorArmed=false;this.cannon.cd=0;}
     this.getSight();
+    // 潛伏狙擊：準星差一點點時修正到機身，遠距離不會因為半格滑鼠打空
+    const near=precision&&this.enc?.front?.steady&&this.lastContact;
+    if(near&&!near.part&&!near.enemy.dead&&!this.contacts(sight,axis,spec.range).length){
+      near.enemy.chest(point);check.subVectors(point,sight).normalize();
+      if(check.dot(axis)>.99988&&this.world.raycast(sight,point,null)<0)axis.copy(check);
+    }
     // Zero the offset barrel on the reticle within 30 m. Beyond that distance every target
     // on the sight line stays on it, including a second target behind a penetrated screen.
     const nearLimit=30, nearHit=this.contacts(sight,axis,nearLimit)[0];
@@ -244,7 +253,7 @@ export class IkarugaCombat extends Combat {
         point.copy(start).addScaledVector(dir,hit.distance);
         if(hit.part)this.damagePart(hit.enemy,hit.part,dmg);
         const enemy=hit.enemy;
-        const lethal=precision && !hit.part && !shot.damaged.size && !enemy.vehicle && enemy!==this.boss && !enemy.bossName && !enemy.fleeAt;
+        const lethal=precision && this.enc?.front?.steady!==false && !hit.part && !shot.damaged.size && !enemy.vehicle && enemy!==this.boss && !enemy.bossName && !enemy.fleeAt;
         const damage=lethal ? enemy.ap : hit.part ? dmg*.23 : dmg;
         this.damageEnemy(enemy,damage,spec.stag,point,dir,!!hit.part);
         if(precision){

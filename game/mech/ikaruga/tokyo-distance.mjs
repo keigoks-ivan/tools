@@ -44,13 +44,14 @@ export function aerialGround(group,district){
 
 // Faraway blocks follow distinct residential and port silhouettes. Their façades share the
 // same fibre of windows as nearby structures. At this distance geometry only needs four sides.
-export function distantCity({tower,box,beam,ground,rand,district}){
+export function distantCity({tower,box,beam,ground,rand,district,roofTop=()=>{}}){
   const urban=district==='lock'||district==='tsukuda',harbor=district==='aomi'||district==='rail';
   const bay=district==='wakasu'||district==='toyosu'||harbor;
   const pale=[0xaab9bb,0xb0bbb9,0x9daeb2,0xc0beb1,0xb1b6ae];
   function skyline(x,z,h,w,d,j){
     tower(x,z,w,d,h,j%3);
-    box(x,h+.22,z,w+.1,.48,d+.15,pale[j%5]);
+    box(x,h+.22,z,w+.1,.48,d+.15,pale[j%5]);roofTop(x,z,w,d,h+.48);
+    if(h<=45){box(x+w*.22,h+1.9,z-d*.2,w*.24,3,d*.26,pale[(j+2)%5]);box(x-w*.2,h+1.2,z+d*.22,w*.36,1.5,d*.12,0x9aa3a3);}
     if(h>45){
       tower(x-w*.07,z,w*.7,d*.78,h*.13,(j+1)%2,h);
       if(j%4===0)beam([x,h*1.13,z],[x,h*1.13+7,z],.52,0x838e8f);

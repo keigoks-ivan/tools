@@ -24,8 +24,10 @@ export function facadeMaps(world){
 
 // Keep dozens of street blocks in a handful of indexed meshes; retain metre-based window and pavement UVs.
 export class Faces {
-  constructor(material){this.material=material;this.p=[];this.uv=[];this.col=[];this.index=[];}
-  quad(pts,uv,color){
+  // extra＝額外的頂點資料（burn 燒損、seat 起火點或屋頂尺寸）
+  constructor(material,extra=false){this.material=material;this.extra=extra?{burn:[],seat:[]}:null;this.p=[];this.uv=[];this.col=[];this.index=[];}
+  quad(pts,uv,color,burn=0,seat=[0,0,0]){
+    if(this.extra)for(let i=0;i<4;i++){this.extra.burn.push(burn);this.extra.seat.push(...seat);}
     const base=this.p.length/3,c=new THREE.Color(color);
     for(let i=0;i<4;i++){this.p.push(...pts[i]);this.uv.push(...uv[i]);this.col.push(c.r,c.g,c.b);}
     this.index.push(base,base+1,base+2,base,base+2,base+3);
@@ -36,6 +38,7 @@ export class Faces {
     g.setAttribute('position',new THREE.Float32BufferAttribute(this.p,3));
     g.setAttribute('uv',new THREE.Float32BufferAttribute(this.uv,2));
     g.setAttribute('color',new THREE.Float32BufferAttribute(this.col,3));
+    if(this.extra){g.setAttribute('burn',new THREE.Float32BufferAttribute(this.extra.burn,1));g.setAttribute('seat',new THREE.Float32BufferAttribute(this.extra.seat,3));}
     g.setIndex(this.index);g.computeVertexNormals();g.computeBoundingSphere();
     const mesh=new THREE.Mesh(g,this.material);
     mesh.name=name;mesh.receiveShadow=true;mesh.castShadow=shadow;

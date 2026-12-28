@@ -2,7 +2,7 @@
 //   一直飛。速度越快火力越強（drive）；慢下來，後面的追兵（獵隊）就會咬上來。
 //   目標沿環狀航道逃走，貼著它的尾流飛會補能量。攔截機擋在前方，放過的會加入後面的獵隊。
 import * as THREE from 'three';
-import {Mission,V,clamp,rand,damp} from '../mission-kit.mjs?v=1';
+import {Mission,V,clamp,rand,damp} from '../mission-kit.mjs?v=2';
 
 export const CHASE={
   slow:58,fast:124,min:.6,max:2.2,          // 速度（公尺／秒）→ 火力倍率
@@ -101,32 +101,6 @@ export class Pursuit extends Mission {
     if(this.phase!=='play'||this.C.dead)return input;
     return this.glide(dt,input);
   }
-  // 高速自動越障：前方有牆就先拉起來；停在地上按衝刺會直接升空。速度不會因為擦到屋簷就斷掉
-  glide(dt,input){
-    const p=this.C.player,w=this.C.world,q=p.pos;
-    if(!input.boost||input.descend){this.stuck=0;return input;}
-    if(!p.flying){
-      this.stuck=(this.stuck||0)+dt;
-      if(this.stuck>.22&&p.overheat<=0&&p.lockMove<=0&&p.en>10){
-        this.stuck=0;p.flying=true;p.flightCut=false;p.grounded=false;p.airT=.1;p.vel.y=Math.max(p.vel.y,24);p.flightAltitude=q.y+20;
-      }
-      return input;
-    }
-    const sp=p.speed;
-    // 撞著牆推不動：貼牆往上爬到屋頂
-    this.stuck=sp<34?(this.stuck||0)+dt:0;
-    let rise=this.stuck>.25?60:0;
-    if(sp>30)for(const t of [.25,.5,.8,1.1]){
-      const top=w.support(q.x+p.vel.x*t,q.z+p.vel.z*t,4.5,1e4),need=top+5-q.y;
-      if(need>0&&need<95)rise=Math.max(rise,need/t);
-    }
-    if(rise>0){
-      p.vel.y=Math.max(p.vel.y,Math.min(92,rise));p.flightAltitude=Math.max(p.flightAltitude,q.y+p.vel.y*.2);
-      return {...input,hover:true};
-    }
-    return input;
-  }
-
   // ---- 每一段
   onEnter(L){
     this.count=0;this.blockT=1.2;this.calls=0;

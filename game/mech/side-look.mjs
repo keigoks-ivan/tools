@@ -8,7 +8,13 @@ const NOISE = `
   float bf(vec2 p){ float s=0.,a=.5; for(int i=0;i<4;i++){ s+=a*bn(p); p*=2.07; a*=.5; } return s; }`;
 const WORLD_V = (sh, extra = '', body = '') => {
   sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vLW, vLN;${extra}`)
-    .replace('#include <project_vertex>', `#include <project_vertex>\nvLW=(modelMatrix*vec4(transformed,1.)).xyz; vLN=normal;${body}`);
+    .replace('#include <project_vertex>', `#include <project_vertex>
+#ifdef USE_INSTANCING
+ vLW=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz; vLN=normalize(mat3(instanceMatrix)*normal);
+#else
+ vLW=(modelMatrix*vec4(transformed,1.)).xyz; vLN=normal;
+#endif
+${body}`);
 };
 const ATLAS = `uniform sampler2D groundAtlas, surfaceAtlas; uniform float groundReady, surfaceReady;
   // 地面圖集：(0,0) 人行道磚 (1,0) 舊混凝土 (0,1) 裂紋柏油；表面圖集：(1,1) 清水模
@@ -123,7 +129,7 @@ export function roadLook(m, A, { lots = -9, key = '' } = {}) {
 }
 
 // 沒有貼圖的構件：人行道鋪磚、路面標線的磨損、屋頂防水層、水泥水痕
-export function trimLook(m, A, { town = true } = {}) {
+export function trimLook(m, A, { town = true, steel = false } = {}) {   // steel：油漆鋼構件，水痕很淡
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, ground(A)); WORLD_V(sh);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vLW, vLN; ${NOISE} ${ATLAS}`)
@@ -138,13 +144,61 @@ export function trimLook(m, A, { town = true } = {}) {
             else` : ''} if(lum>.05) { vec3 c=surfaceReady>.5?sTile(p/5.1,vec2(1.,1.)):vec3(.33); diffuseColor.rgb*=(.40+dot(c,vec3(.33))*1.3)*(.62+.66*soil)*(1.-.28*smoothstep(.58,.72,bf(p/2.7+5.))); tRough=.9-.35*smoothstep(.62,.74,bf(p/7.+20.)); }
           } else if(abs(vLN.y)<.4&&lum>.10) {
             float hz=vLW.x+vLW.z; vec3 c=surfaceReady>.5?sTile(vec2(hz,vLW.y)/3.6,vec2(1.,1.)):vec3(.33); float run=bn(vec2(hz*2.3,vLW.y*.09))*bn(vec2(hz*7.,vLW.y*.05+3.));
-            diffuseColor.rgb*=mix(1.,(.46+dot(c,vec3(.33))*1.45)*(1.-.42*smoothstep(.2,.6,run)),grey*(1.-smoothstep(.05,.4,px)*.7));
+            diffuseColor.rgb*=mix(1.,(.46+dot(c,vec3(.33))*1.45)*(1.-.42*smoothstep(.2,.6,run)),grey*(1.-smoothstep(.05,.4,px)*.85)*${steel ? '.28' : '1.'});
+            float dull=bf(vec2(hz*.55,vLW.y*.4)); diffuseColor.rgb*=mix((.66+.55*dull)*(1.-.3*smoothstep(.25,.6,run)),1.,grey); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.062,.034),(1.-grey)*smoothstep(.60,.74,dull+.35*run)*.6);   // 漆面褪色與鏽水
           }
         }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif(tRough>=0.) roughnessFactor=tRough;');
   };
-  m.customProgramCacheKey = () => 'side-trim-v1' + town;
+  m.customProgramCacheKey = () => 'side-trim-v2' + town + steel;
   return m;
+}
+
+// 平屋頂：防水塗膜、水泥隔熱磚、防水布三種做法，積水、補丁、邊緣的髒污。uv＝離屋角幾公尺，seat＝(寬, 深, 亂數)
+export function roofLook(m, A) {
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, ground(A)); WORLD_V(sh, '\nattribute vec3 seat; varying vec3 vRoof;varying vec2 vRU;', '\nvRoof=seat;vRU=uv;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vLW, vLN, vRoof; varying vec2 vRU; ${NOISE} ${ATLAS}
+      float jl(vec2 q,float w,float px){ vec2 a=min(fract(q),1.-fract(q)); return (1.-smoothstep(w,w+px,min(a.x,a.y)))*(1.-smoothstep(.25,1.,px)); }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float rRough=.9;
+        {
+          vec2 p=vLW.xz, q=mat2(.8,.6,-.6,.8)*p; float px=max(fwidth(p.x),fwidth(p.y)), h=vRoof.z, big=bf(p/7.+h*31.), mid=bf(q/2.3);
+          float e=min(min(vRU.x,vRoof.x-vRU.x),min(vRU.y,vRoof.y-vRU.y));
+          vec3 scan=surfaceReady>.5?sTile(p/4.7,vec2(1.,1.)):vec3(.33); float s=dot(scan,vec3(.33)); vec3 c;
+          if(h<.42) { c=mix(vec3(.17,.235,.20),vec3(.215,.225,.22),step(.2,h)); float seam=jl(vRU/vec2(1.9,9.),.012,px/1.9); c*=1.-.35*seam; c=mix(c,vec3(.30,.31,.29),smoothstep(.56,.70,mid)*.42); rRough=.72; }
+          else if(h<.72) { c=vec3(.36,.35,.32)*(.55+s*1.35); c*=1.-.55*jl(vRU/3.,.006,px/3.); vec2 k=floor(vRU/3.); c*=.86+.26*bh(k+h*9.); }
+          else { c=vec3(.42,.43,.42)*(.7+s*.9); c*=1.-.30*jl(vRU/vec2(1.2,12.),.014,px/1.2); rRough=.6; }
+          c*=(.60+.72*big)*(.86+.28*mid);
+          vec2 pc=floor(vRU/7.), pf=fract(vRU/7.); float patched=step(.72,bh(pc+h*17.))*step(max(abs(pf.x-.5),abs(pf.y-.5)),.16+.2*bh(pc+3.)); c=mix(c,vec3(.13,.135,.135)*(.8+.5*mid),patched*.7);
+          float damp=smoothstep(.60,.70,bf(p/4.1+h*13.))*(1.-smoothstep(0.,1.,e-14.)*.4); c*=1.-.45*damp; rRough=mix(rRough,.16,damp);
+          c*=1.-.45*(1.-smoothstep(.0,1.7,e+.8*(mid-.5))); c=mix(c,vec3(.075,.085,.045),(1.-smoothstep(.2,.9,e+1.3*(mid-.35)))*.55);
+          diffuseColor.rgb=c*mix(vec3(1.),diffuseColor.rgb,.25);
+        }`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=rRough;');
+  };
+  m.customProgramCacheKey = () => 'side-roof-v1';
+  return m;
+}
+// 屋頂與陽台的空調外機：頂上風扇、側面百葉。單位方塊實例化
+export function fanLook(m) {
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vFO, vFN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFO=position+.5; vFN=normal;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vFO, vFN;').replace('#include <color_fragment>', `#include <color_fragment>
+      { vec2 q=vFN.y>.5?vFO.xz:vec2(abs(vFN.x)>.5?vFO.z:vFO.x,vFO.y); float px=max(fwidth(q.x),fwidth(q.y));
+        if(vFN.y>.5) { float r=length(q-.5); diffuseColor.rgb*=mix(1.,.14+.5*step(.5,fract(r*22.))*(1.-smoothstep(.02,.06,px)),1.-smoothstep(.36,.36+px,r)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.05),1.-smoothstep(.07,.07+px,r)); }
+        else { float in1=step(.10,q.x)*step(q.x,.90)*step(.22,q.y)*step(q.y,.92); diffuseColor.rgb*=mix(1.,mix(.42,.35+.55*smoothstep(.25,.6,fract(q.y*17.)),1.-smoothstep(.02,.07,px)),in1); }
+        diffuseColor.rgb*=.8+.25*vFO.y; }`);
+  };
+  m.customProgramCacheKey = () => 'side-fan-v1';
+  return m;
+}
+// 只有草坪長草：整張先擋住，再把草坪的矩形挖開，壓在上面的建物補回去
+export function lawnMask(lawns, blocks, rect, size = 1024) {
+  const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d', { willReadFrequently: true }), k = size / rect.w;
+  g.fillStyle = '#f00'; g.fillRect(0, 0, size, size);
+  for (const [list, col] of [[lawns, '#000'], [blocks, '#f00']]) { g.fillStyle = col; for (const [x, z, w, d] of list) g.fillRect((x - w / 2 - rect.x0) * k, (rect.z0 + rect.d - z - d / 2) * k, w * k, d * k); }
+  return g.getImageData(0, 0, size, size);
 }
 
 // 草地遮罩：把鋪面、水面、低矮構件的水平面畫進去（R），草皮不長在上面

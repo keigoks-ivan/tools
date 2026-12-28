@@ -1,9 +1,10 @@
-import { sidewalkSurface, streetSurface } from '../scene-surfaces.mjs';
 import * as THREE from 'three';
 import {carGeometry} from '../env.js';
 import {instancedCarMaterial} from '../car-material.js';
 import {fieldMaterial,signAtlas} from '../front-scenery.mjs';
 import {Faces,facadeMaps,facadeNames,tileWidths} from '../city-facades.mjs';
+import {fanLook,lawnMask,roadLook,roofLook,trimLook} from '../side-look.mjs?v=2';
+import {tokyoLandmarks} from './tokyo-landmarks.mjs?v=1';
 import {streetPlots} from './tokyo-blocks.mjs';
 import {waterfront} from './tokyo-waterfront.mjs';
 import {tokyoTraffic} from './tokyo-traffic.mjs';
@@ -20,24 +21,35 @@ export function buildTokyo(world,group){
   group.name='東京・'+district;
   let seed=16457+di*197;
   const rand=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
-  const facades=facadeMaps(world).map(([map,normalMap,roughnessMap],i)=>new Faces(new THREE.MeshStandardMaterial({
+  const A=world.A||{};
+  // 立面跟本篇同一套：玻璃帷幕、辦公樓、公寓陽台、外走廊；窗後有房間，也能樓內起火
+  const facades=facadeMaps(world).map(([map,normalMap,roughnessMap],i)=>new Faces(world.cityFacade?.([0,1,3,4][i])??new THREE.MeshStandardMaterial({
     vertexColors:true,map:map??null,normalMap:normalMap??null,roughnessMap:roughnessMap??null,
     normalScale:new THREE.Vector2(.24,.24),roughness:i===0?.54:.86,metalness:i===0?.24:.075,
-  })));
-  const road=new Faces(streetSurface(fieldMaterial(world,0xa2a5a4,.87,.035,'asphalt',true),'tokyo'));
-  const walk=new Faces(sidewalkSurface(fieldMaterial(world,0xc4c1b7,.87,.035,'precast',true)));
+  }),true));
+  const plain=(o={})=>new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9,metalness:0,...o});
+  const road=new Faces(roadLook(fieldMaterial(world,0xffffff,.87,.035,'asphalt',true),A,{key:'tokyo'}));
+  const lots=new Faces(roadLook(fieldMaterial(world,0xffffff,.87,.035,'asphalt',true),A,{lots:.5,key:'tokyo'}));
+  const walk=new Faces(trimLook(plain({color:0x7f7c76}),A)),roofs=new Faces(roofLook(plain(),A),true);
+  const footprints=[];
+  // 平屋頂：防水層的做法、積水與髒污由 shader 依公尺計算
+  const roofTop=(x,z,w,d,y)=>{
+    const a=x-w/2,b=x+w/2,c=z-d/2,e=z+d/2,k=Math.abs(Math.sin(x*12.99+z*78.23)*43758.5)%1;
+    roofs.quad([[a,y,e],[b,y,e],[b,y,c],[a,y,c]],[[0,0],[w,0],[w,d],[0,d]],0xffffff,0,[w,d,k]);
+  };
 
   const cube=new THREE.BoxGeometry(),round=new THREE.CylinderGeometry(1,1,1,10);
   const batches=new Map();
   function batch(key,geometry,material,ownsGeometry=false,ownsMaterial=true){
     batches.set(key,{geometry,material,ownsGeometry,ownsMaterial,matrices:[],colors:[]});
   }
-  batch('solid',cube,fieldMaterial(world,0xffffff,.66,.20,'paint'),true);
-  batch('stone',cube,fieldMaterial(world,0xffffff,.88,.03,'precast'));
+  batch('solid',cube,trimLook(new THREE.MeshStandardMaterial({roughness:.66,metalness:.2}),A,{steel:true}),true);
+  batch('stone',cube,trimLook(new THREE.MeshStandardMaterial({roughness:.88,metalness:.03}),A));
+  batch('fan',cube,fanLook(new THREE.MeshStandardMaterial({roughness:.6,metalness:.2})));
   batch('glass',cube,new THREE.MeshStandardMaterial({roughness:.19,metalness:.50,envMapIntensity:1.25}));
   batch('pole',round,fieldMaterial(world,0xffffff,.65,.21,'paint'),true);
   // Lane markings only need their upper surface. No hidden box sides or shadow casters.
-  batch('mark',new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2).translate(0,.5,0),new THREE.MeshStandardMaterial({roughness:.89,metalness:0}),true);
+  batch('mark',new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2).translate(0,.5,0),trimLook(new THREE.MeshStandardMaterial({roughness:.89,metalness:0}),A),true);
   // Stamped corrugations, locking bars and corner fittings are shaded per container.
   // A stack stays a single cube per box, even on long quays with several hundred boxes.
   const cargo=new THREE.MeshStandardMaterial({roughness:.70,metalness:.25});
@@ -131,9 +143,15 @@ export function buildTokyo(world,group){
     const a=x-w/2,b=x+w/2,c=z-d/2,e=z+d/2;
     const bucket=facades[style],T=tileWidths[style];
     const tint=new THREE.Color().setHSL(.08+rand()*.07,.025+rand()*.08,.82+rand()*.135).getHex();
+    // 哪些樓在燒：由座標決定，不抽亂數
+    const lot=k=>Math.abs(Math.sin(x*3.71+z*9.13+k*37.7)*9631.77)%1,[cols,rows]=[[16,10],[12,8],[6,6],[6,6]][style];
+    const burning=!base&&h>12&&Math.abs(x)<700&&z>-700&&z<520&&lot(1)<.13,face=z<60?(lot(2)<.6?0:2):1,live=lot(5)<.62?1:0;
+    let index=-1;
     for(const side of [[[a,0,e],[b,0,e]],[[b,0,c],[a,0,c]],[[a,0,c],[a,0,e]],[[b,0,e],[b,0,c]]]){
       const [p,q]=side;p[1]=q[1]=base;const ww=(Math.abs(q[0]-p[0])+Math.abs(q[2]-p[2]))/T;
-      bucket.quad([p,q,[q[0],base+h,q[2]],[p[0],base+h,p[2]]],[[0,0],[ww,0],[ww,h/T],[0,h/T]],tint);
+      const lit=burning&&++index===face,along=.3+.4*lot(3),level=(Math.floor(h*(.3+.32*lot(4))/T*rows)+.5)/rows*T;
+      bucket.quad([p,q,[q[0],base+h,q[2]],[p[0],base+h,p[2]]],[[0,0],[ww,0],[ww,h/T],[0,h/T]],tint,lit?.62:burning?.1:0,lit?[ww*along*cols,level/T*rows,live]:[-99,-99,0]);
+      if(lit&&live&&world.smokeSites&&world.smokeSites.length<14)world.smokeSites.push(new THREE.Vector3(p[0]+(q[0]-p[0])*along,h*.97,p[2]+(q[2]-p[2])*along));
     }
   }
   function building(x,z,w,d,h,style,roof=0){
@@ -182,7 +200,7 @@ export function buildTokyo(world,group){
         }
       }
     }
-    solid(x,z,w,d,h+.38);
+    footprints.push([x,z,w,d]);solid(x,z,w,d,h+.38);
   }
 
   function container(x,y,z,w,h,d,index,collide=true){
@@ -209,7 +227,7 @@ export function buildTokyo(world,group){
   }
   const treeSets=[[],[]];
   const tree=(x,z,size=1,k=0)=>treeSets[Math.abs(k)%2].push([x,z,size,rand()*6.28]);
-  const plots=streetPlots(world,district,{box,pole,beam,deck,tree,ground,solid,sign,clearLot,wallFaces,walk,container});
+  const plots=streetPlots(world,district,{box,pole,beam,deck,tree,ground,solid,sign,clearLot,wallFaces,walk,container,roofTop,footprints});
   function streetBlock(x,z,i){
     const aomi=district==='aomi',wood=district==='rail',park=district==='wakasu';
     if(park){
@@ -312,7 +330,7 @@ export function buildTokyo(world,group){
   }
   for(const [r,rz] of roadZ.entries())for(let col=-4;col<=3;col++){
     const x=col*160+80,z=rz-80,i=r*8+col+4;
-    ground(walk,x,z,125,125,.103,0xb5b4aa,8);
+    ground(lots,x,z,125,125,.103,0xffffff,8);
     streetBlock(x,z,i);
   }
   // The waterfront road opens directly onto the quay. Mooring fixtures and floodwall seams follow its length.
@@ -329,7 +347,7 @@ export function buildTokyo(world,group){
   }
   const waterGeom=new THREE.PlaneGeometry(6800,bankEnd-119.8).rotateX(-Math.PI/2);
   waterGeom.translate(0,.085,(119.8+bankEnd)/2);
-  const waterMat=new THREE.MeshStandardMaterial({color:di===0?0x446f69:0x48717c,roughness:.44,metalness:.12});
+  const waterMat=new THREE.MeshStandardMaterial({color:di===0?0x1d3733:0x1c353d,roughness:.21,metalness:.02,envMapIntensity:.95});
   const water=new THREE.Mesh(waterGeom,waterMat);
   const clock={value:0};
   // Stipple the reflected silhouette instead of rendering a second camera. The main
@@ -471,12 +489,13 @@ export function buildTokyo(world,group){
       const count=sec<2?0:sec<3?1:sec<5?2:sec<6?3:4;
       if(count===active)return;
       active=count;
-      signals.forEach((s,i)=>lights.setColorAt(i,s[6]<count?bulb.setRGB(1.9,.98,.36):bulb.setHex(0x404c57)));
+      signals.forEach((s,i)=>lights.setColorAt(i,s[6]<count?bulb.setRGB(1.9,.98,.36):bulb.setHex(0x0c1114)));
       lights.instanceColor.needsUpdate=true;
     });
     group.add(lights);
   }
-  distantCity({tower:wallFaces,box,beam,ground:(x,z,w,d)=>ground(walk,x,z,w,d,1.8,0xa5aaa4,8),rand,district});
+  distantCity({tower:wallFaces,box,beam,roofTop,ground:(x,z,w,d)=>ground(walk,x,z,w,d,1.8,0xa5aaa4,8),rand,district});
+  if(typeof document!=='undefined')tokyoLandmarks(group,district);
 
   // 路口留空，植栽與樹穴共用街道的實例批次。
   for(const z of roadZ)for(let x=-620;x<=620;x+=40){
@@ -500,15 +519,19 @@ export function buildTokyo(world,group){
   for(let v=0;v<2;v++){
     const key='car'+v;
     batch(key,carGeometry(v),carMat,false,!v);
-    for(let j=0;j<10;j++){
-      const x=-544+j*113+v*6.5,z=roadZ[(j+v)%4]+(j%2?9:-9);
-      if(!clearLot(x,z,5.3,2.2))continue;
-      place(key,x,.135,z,1,1,1,[0xc9c7b9,0x4e5b5d,0x777e88,0x93534c][(j+v)%4],j%2?Math.PI:0);
+    for(let j=0;j<46;j++){
+      const k=Math.abs(Math.sin(j*12.9898+v*4.1+di)*43758.5)%1,x=-600+j*26.4+k*9,side=j%2?1:-1,z=roadZ[(j*7+v*3)%4]+side*9.15;
+      if(roadX.some(q=>Math.abs(q-x)<19)||district==='wakasu'&&j%3)continue;
+      place(key,x,.135,z,1,1,1,[0xd6d5cd,0x23282b,0x8b9095,0x5c1f1c,0x28384c,0xb9b6a8][(j*5+v)%6],side>0?Math.PI:0);
     }
   }
   plots.finish(group);
   facades.forEach((f,i)=>f.finish(group,'東京・'+facadeNames[i]));
-  road.finish(group,'車道',false);walk.finish(group,'歩道',false);
+  road.finish(group,'車道',false);walk.finish(group,'歩道',false);lots.finish(group,'街区',false);roofs.finish(group,'屋上',false);
+  if(typeof document!=='undefined'){
+    const E={x0:-700,z0:-700,w:1400,d:1400};
+    world.turf?.enter('tokyo',lawnMask(plots.lawns,footprints,E),E,null);
+  }
   for(const [key,b] of batches){
     if(!b.matrices.length){if(b.ownsMaterial)b.material.dispose();continue;}
     const m=new THREE.InstancedMesh(b.geometry,b.material,b.matrices.length),c=new THREE.Color();

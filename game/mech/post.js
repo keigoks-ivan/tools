@@ -68,8 +68,8 @@ const MonitorShader = {
       col += vec3(.026,.012,-.014)*highlight*(1.-highlight)*3.;
       col += .19*(smoothstep(.12,.88,l)-l)*smoothstep(.15,.46,l);
       col = mix(vec3(dot(col,vec3(.299,.587,.114))),col,1.085);
-      // 覺醒：紅色調
-      col = mix(col, vec3(l * 1.25, l * 0.35, l * 0.4) + col * 0.35, overdrive * 0.45);
+      // 覺醒：紅色調只壓在畫面邊緣，中間留清楚好瞄準
+      col = mix(col, vec3(l * 1.25, l * 0.35, l * 0.4) + col * 0.35, overdrive * (.05 + .55 * smoothstep(.07, .42, r2)));
       // 暗角
       col *= 1.0 - smoothstep(0.18, 0.95, r2 * 1.6) * vignette;
       // 危險：紅邊

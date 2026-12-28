@@ -13,7 +13,8 @@ const names={
   aomi:['青海','東京港','貨物搬入口','コンテナふ頭'],
 };
 export function streetPlots(world,district,p){
-  const {box,pole,beam,deck,tree,ground,solid,sign,clearLot,wallFaces,walk,container}=p;
+  const {box,pole,beam,deck,tree,ground,solid,sign,clearLot,wallFaces,walk,container,roofTop=()=>{},footprints=[]}=p;
+  const lawns=[];
   let seed=81475;
   const rand=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
   const lawn=new Faces(new THREE.MeshStandardMaterial({
@@ -55,28 +56,45 @@ export function streetPlots(world,district,p){
       return;
     }
     box(x,h+.2,z,w+.23,.4,d+.25,eaves[i%5]);
-    if(h>21){
-      const top=Math.min(9,h*.14),left=x-w*.12;
-      wallFaces(left,z,w*.54,d*.56,top,i%2,h+.36);
-      box(left,h+.52+top,z,w*.55,.34,d*.58,0x8b9594);
-      if(i%2){
-        pole(left,h+top+3.9,z,.17,6.9,0x67757b);
-        beam([left-1,h+top+5,z],[left+1,h+top+5,z],.19,0xa9a699);
-      }
-      const px=x+w*.34;
-      for(const k of [-1,1])box(px,h+1.21,z+k*d*.19,w*.13,1.75,d*.23,0xb5b9b2);
-    }else{
-      box(x+w*.2,h+1.3,z-d*.15,w*.31,2.15,d*.25,0xbdbdb5);
-      if(i%2){
-        pole(x-w*.28,h+1.8,z+d*.22,1.37,2.95,0xa1acaa);
-        pole(x-w*.28,h+3.3,z+d*.22,1.54,.26,0x65747b);
-      }
+    rooftop(x,z,w,d,h,i);
+  }
+  // 屋頂：女兒牆、樓梯間、空調外機、風管、水塔、天線。設備靠邊擺，中間留給機體落腳
+  function rooftop(x,z,w,d,h,i){
+    const y=h+.42,k=n=>Math.abs(Math.sin(x*7.13+z*3.37+n*19.7)*9341.3)%1,wallTone=[0xb9b7ac,0xa9aba6,0xc1bcae,0x9ea3a2][i%4];
+    roofTop(x,z,w,d,y);
+    for(const s of [-1,1]){
+      box(x+s*(w/2-.14),y+.42,z,.30,.95,d,wallTone,'stone');box(x,y+.42,z+s*(d/2-.14),w,.95,.30,wallTone,'stone');
+      box(x+s*(w/2-.14),y+.93,z,.42,.09,d+.1,0x8d9492);box(x,y+.93,z+s*(d/2-.14),w+.1,.09,.42,0x8d9492);
     }
+    const sx=k(1)<.5?-1:1,sz=k(2)<.5?-1:1,pw=Math.min(8.5,w*.30),pd=Math.min(7.5,d*.28),ph=h>21?4.4:3.1,cx=x+sx*(w/2-pw/2-1.1),cz=z+sz*(d/2-pd/2-1.1);
+    box(cx,y+ph/2,cz,pw,ph,pd,wallTone,'stone');box(cx,y+ph+.1,cz,pw+.4,.24,pd+.4,0x858d8c);
+    box(cx-sx*(pw/2+.03),y+1.05,cz,.10,2.1,1.0,0x5a676c);box(cx-sx*(pw/2+.05),y+ph*.78,cz+pd*.26,.10,.7,1.2,0x4d565a);
+    solid(cx,cz,pw,pd,y+ph+.2);
+    // 外機排成一排，底下有架子和冷媒管
+    const rowZ=z-sz*(d/2-2.1),n=Math.max(2,Math.min(11,Math.floor((w-5)/2.1))),white=[0xcdd0ca,0xbfc4c2,0xd6d3c8][i%3];
+    for(let j=0;j<n;j++){if(k(10+j)<.16)continue;box(x-(n-1)*1.05+j*2.1,y+1.28,rowZ,1.5,1.75,.95,white,'fan');}
+    box(x,y+.24,rowZ,n*2.1,.18,1.25,0x7c8583);box(x,y+.36,rowZ+sz*1.05,n*2.1+1.6,.22,.42,0xb5bab8);
+    if(d>17)for(let j=0;j<n-1;j+=1+(i%2))if(k(30+j)>.35)box(x-(n-1)*1.05+j*2.1,y+1.18,rowZ+sz*2.6,1.35,1.55,.9,white,'fan');
+    // 風管
+    if(w>18){const ax=x-sx*(w/2-1.5);box(ax,y+.8,z,.85,.75,d*.52,0xa9b1b1);box(ax,y+1.15,z+d*.26,.95,1.45,.95,0x9ba4a5);box(ax,y+1.15,z-d*.26,.95,1.45,.95,0x9ba4a5);}
+    // 組合式水塔或圓筒水塔
+    if(k(3)<.62){
+      const tx=cx,tz=cz-sz*(pd/2+3.1);
+      if(k(4)<.6){for(const a of [-1,1])for(const b of [-1,1])box(tx+a*1.2,y+.75,tz+b*1.2,.18,1.5,.18,0x7c8583);box(tx,y+2.75,tz,3.0,2.5,3.0,0xd3cfb9);for(let q=-1;q<=1;q++){box(tx,y+2.75+q*.82,tz,3.12,.08,3.12,0xaba894);box(tx+q*1.0,y+2.75,tz,.08,2.5,3.1,0xaba894);box(tx,y+2.75,tz+q*1.0,3.1,2.5,.08,0xaba894);}}
+      else{pole(tx,y+2.1,tz,1.25,2.9,0xb4bcba);pole(tx,y+3.65,tz,1.36,.22,0x74807f);}
+    }
+    // 天線：手機基地台或電視天線
+    if(k(5)<.5){
+      const ax=cx,az=cz,b=y+ph;pole(ax,b+2.6,az,.10,5.2,0x8b9697);
+      if(h>21)for(const a of [0,2.1,4.2]){const qx=ax+Math.sin(a)*.85,qz=az+Math.cos(a)*.85;box(qx,b+3.6,qz,.34,2.2,.24,0xd7dad6);beam([ax,b+3.6,az],[qx,b+3.6,qz],.09,0x8b9697);}
+      else for(let q=0;q<4;q++)box(ax,b+3.4+q*.42,az,1.7-q*.25,.05,.05,0x99a2a2);
+    }
+    if(h>55){beam([x-w*.2,y,z],[x-w*.2,y+9,z],.22,0xd2d4d0);box(x-w*.2,y+9.2,z,.5,.5,.5,0xc4402c);}
   }
   function annex(x,z,w,d,h,i,style){
     if(!clearLot(x,z,w,d))return;
     wallFaces(x,z,w,d,h,style);crown(x,z,w,d,h,i);
-    solid(x,z,w,d,h+.41);
+    footprints.push([x,z,w,d]);solid(x,z,w,d,h+.41);
     const side=Math.sign(x)||1,edge=x+side*(w/2+.09);
     box(edge,1.86,z,.38,3.52,d*.92,0x455860,'glass');
     box(edge+side*.83,3.68,z,2.2,.46,d*.94,enamel[i%4]);
@@ -90,7 +108,7 @@ export function streetPlots(world,district,p){
     }
   }
   function green(x,z,w,d,n,i){
-    ground(lawn,x,z,w,d,.182,0xb7c694,5.6);
+    ground(lawn,x,z,w,d,.182,0xb7c694,5.6);lawns.push([x,z,w,d]);
     for(let j=0;j<n;j++){
       const xx=x+(rand()-.5)*(w-4),zz=z+(rand()-.5)*(d-3);
       tree(xx,zz,.85+rand()*.58,j+i);
@@ -242,7 +260,7 @@ export function streetPlots(world,district,p){
       box(xx-side*2.1,1.17,z,.14,.19,10,0xaeafa4);
     }
   }
-  return {contact,crown,residential,logistics,park,avenue,finish(group){
+  return {lawns,contact,crown,residential,logistics,park,avenue,finish(group){
     lawn.finish(group,'東京・植栽帯',false);
     shade.finish(group,'東京・接地陰影',false);
   }};

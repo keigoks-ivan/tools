@@ -1,4 +1,4 @@
-import { atlasLook, roadLook, trimLook, paveMask } from '../side-look.mjs?v=1';
+import { atlasLook, roadLook, trimLook, paveMask } from '../side-look.mjs?v=2';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {streetside} from './streetside.mjs';
