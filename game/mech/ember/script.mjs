@@ -2,7 +2,7 @@
 export const SAVE_KEY = 'ember';
 export const CHAPTERS = [
   { n: 1, name: '廢鐵場', ready: true },
-  { n: 2, name: '第一台', ready: false },
+  { n: 2, name: '第一台', ready: true },
   { n: 3, name: '搶灘', ready: false },
   { n: 4, name: '撤退', ready: false },
   { n: 5, name: '斷橋', ready: false },
@@ -10,4 +10,6 @@ export const CHAPTERS = [
 export const LINES = {
   race: ['黑犬', '最慢的請吃飯！'], hand: ['黑犬', '有人來了。'], crane: ['黑犬', '你去開吊車，我擋著！'],
   boss: ['廢鐵幫老大', '敢偷我的東西！'], win: ['黑犬', '你這傢伙……真會丟。'], end: ['黑犬', '下次我贏。'],
+  site: ['黑犬', '裡面還有人！'], cab: ['黑犬', '你會開這個？'], hold: ['工人', '出口要塌了！'],
+  wreck: ['工頭', '照拆！誰都別出來！'], run: ['黑犬', '快跑！'], officer: ['軍官', '會開機甲的，上車。'],
 };

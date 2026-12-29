@@ -11,7 +11,7 @@
 
 import { loadOrchestra, playOrchestra } from './orchestra.mjs';
 import { Bank, REAL, MIX } from './audio-bank.mjs?v=5';
-import { StemPlayer, cueOf } from './music-stems.mjs?v=8';
+import { StemPlayer, cueOf } from './music-stems.mjs?v=9';
 import { CHAPTER_SCORES } from './chapter-scores.mjs?v=2';
 
 const SOS = 343;          // 音速（公尺／秒）
@@ -1798,7 +1798,7 @@ export class Audio {
     const st = clamp(num(opts && opts.stage, 1) | 0, 1, 6);
     if (n === 'battle' && st >= 6) n = 'final';
     const key = n === 'battle' ? 'battle' + st : n;
-    if (key !== 'off' && !SCORES[key] && !this.campaignScores?.[key]) return;
+    if (key !== 'off' && !SCORES[key] && !this.campaignScores?.[key] && !cueOf(key)) return;
     if(key==='landing')this._tidePart=clamp(num(opts?.part,0)|0,0,TIDE_HARMONY.length-1);
     if (key === this._musKey) return;
     this._musKey = key;

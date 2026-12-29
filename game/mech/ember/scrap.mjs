@@ -19,9 +19,9 @@ export async function loadPack(url) {
 }
 
 // 漆面剝落、鏽、灰塵：同一張鏽鐵掃描圖，依世界方向從三面貼；up＝頂面積的灰
-export function scrapMaterial(rust, { dust = [.36, .29, .21], wet = 0, double = true } = {}) {
+export function scrapMaterial(rust, { dust = [.36, .29, .21], wear = 0, double = true } = {}) {
   const m = new THREE.MeshStandardMaterial({ map: rust.map, normalMap: rust.normalMap, vertexColors: true, roughness: .78, metalness: .35, side: double ? THREE.DoubleSide : THREE.FrontSide, flatShading: true });
-  m.normalScale.setScalar(.9); const u = { scrapDust: { value: new THREE.Color(...dust) }, scrapWet: { value: wet } }; m.userData.u = u;
+  m.normalScale.setScalar(.9); const u = { scrapDust: { value: new THREE.Color(...dust) }, scrapWear: { value: wear } }; m.userData.u = u;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSp; varying vec3 vSw;')
@@ -31,7 +31,7 @@ export function scrapMaterial(rust, { dust = [.36, .29, .21], wet = 0, double = 
           sw = instanceMatrix * sw; ss *= length(instanceMatrix[0].xyz);
         #endif
         vSp = position * ss; vSw = (modelMatrix * sw).xyz;`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSp; varying vec3 vSw; uniform vec3 scrapDust; uniform float scrapWet; vec3 sN, sT, sB; vec2 sUv; float sRust, sDust;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSp; varying vec3 vSw; uniform vec3 scrapDust; uniform float scrapWear; vec3 sN, sT, sB; vec2 sUv; float sRust, sDust;')
       .replace('#include <map_fragment>', `
         { vec3 fN = normalize(cross(dFdx(vSp), dFdy(vSp)) + vec3(0., 1e-9, 0.)); vec3 aN = abs(fN);
           if (aN.y > aN.x && aN.y > aN.z) { sUv = vSp.xz; sT = vec3(1.,0.,0.); sB = vec3(0.,0.,1.); } else if (aN.x > aN.z) { sUv = vSp.zy; sT = vec3(0.,0.,1.); sB = vec3(0.,1.,0.); } else { sUv = vSp.xy; sT = vec3(1.,0.,0.); sB = vec3(0.,1.,0.); }
@@ -39,12 +39,12 @@ export function scrapMaterial(rust, { dust = [.36, .29, .21], wet = 0, double = 
           sN = normalize(cross(dFdx(vSw), dFdy(vSw)) + vec3(0., 1e-9, 0.)); }`)
       .replace('#include <color_fragment>', `
         { vec3 t = texture2D(map, sUv).rgb, far = texture2D(map, sUv * .19 + .37).rgb; float L = dot(t, vec3(.333)), F = dot(far, vec3(.333));
-          float ao = vColor.a, wear = smoothstep(.27, .43, L * .55 + F * .75 + (1. - ao) * .08);
+          float ao = vColor.a, wear = smoothstep(.27, .43, L * .55 + F * .75 + (1. - ao) * .08 - scrapWear);
           sRust = wear; vec3 paint = pow(vColor.rgb, vec3(2.2)) * mix(.62, 1.28, smoothstep(.04, .34, L)), rusty = t * vec3(1.02, .80, .62) * mix(.9, 1.35, F * 2.);
           diffuseColor.rgb = mix(paint, mix(rusty, paint, .35), wear);
           sDust = smoothstep(.45, .95, sN.y) * smoothstep(.10, .34, F + .10) * .34; diffuseColor.rgb = mix(diffuseColor.rgb, scrapDust * (.55 + L * 1.4), sDust);
           diffuseColor.rgb *= mix(.22, 1., ao); }`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(.46, .88, sRust), .95, sDust);')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(.46 - scrapWear * .6, .88, sRust), .95, sDust * (1. - scrapWear * 3.));')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mix(.42, .12, max(sRust, sDust));')
       .replace('#include <normal_fragment_maps>', `
         { vec3 n = texture2D(normalMap, sUv).xyz * 2. - 1.; n.xy *= normalScale * (1. - sDust * .6); float fade = 1. - smoothstep(.02, .12, max(fwidth(sUv.x), fwidth(sUv.y)));
@@ -54,7 +54,7 @@ export function scrapMaterial(rust, { dust = [.36, .29, .21], wet = 0, double = 
         #include <opaque_fragment>`)
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= mix(.25, 1., vColor.a); reflectedLight.indirectSpecular *= vColor.a * vColor.a;');
   };
-  m.customProgramCacheKey = () => 'ember-scrap-v2'; return m;
+  m.customProgramCacheKey = () => 'ember-scrap-v3'; return m;
 }
 
 // 同一種模型一次畫完；box(i) 之後可以單獨移動或藏起來

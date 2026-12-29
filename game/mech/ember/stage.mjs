@@ -3,6 +3,7 @@ import * as THREE from 'three';
 const RANGE = 2.2, LOW = -10, SUN_U = .6125;   // 跟 env.js 的天空圖一致：亮度倍率、裁到幾度、太陽在圖上的位置
 export const MOODS = {
   ember: { sky: 'ember', az: 2.35, el: 15, sun: [1, .70, .40], power: 3.9, hemi: [0x9aa0ac, 0x6a4c34, .62], env: .85, gain: 1.05, fog: .0046, disc: [1.1, .55, .2], haze: [1.05, .82, .62] },
+  site: { sky: 'dusk', az: 2.75, el: 24, sun: [1, .80, .58], power: 3.6, hemi: [0x9fb0c4, 0x5c4f42, .75], env: .9, gain: 1.0, fog: .0058, disc: [1.0, .62, .32], haze: [.98, .92, .84] },
 };
 const v3 = (c) => `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`;
 function horizon(img, gain) {
@@ -85,16 +86,20 @@ export function mudGround(tex, { size = 1500, tracks = 1, wet = .5, tint = [.40,
         { vec2 p = vGw.xz; vec3 a = texture2D(map, p * .46).rgb, b = texture2D(map, vec2(p.y, -p.x) * .13 + .3).rgb; float L = dot(a, vec3(.333)) * 1.4 + dot(b, vec3(.333)) * .6, big = gf(p * .055), mid = gf(p * .31 + 20.);
           float r = ${tracks ? 'max(max(ruts(p, 1.4), ruts(p, -4.6)), max(ruts(p.yx + vec2(-34., 0.), 2.2), ruts(vec2(p.x * .8 - p.y * .6, p.x * .6 + p.y * .8), -9.)))' : '0.'};
           float tread = r * (.5 + .5 * sin(p.y * 19. + sin(p.x * 14.) * 1.6));
-          gWet = smoothstep(.40, .53, big + (.5 - mid) * .16 + r * .10); gPool = smoothstep(.505, .545, big + (.5 - mid) * .26 + (gn(p * 2.7) - .5) * .05 + r * .07 - (1. - ${wet.toFixed(2)}) * .04);
+          float far = smoothstep(.04, .5, fwidth(p.x) + fwidth(p.y)), low = gf(p * .19 + 41.), fine = mix(gn(p * 2.7) - .5, 0., far) * .035; // 水只積在低處：小片、斷斷續續，輪胎壓過的地方比較多
+          float lie = big * .55 + low * .45 + (.5 - mid) * .22 + fine + r * .055 - (1. - ${wet.toFixed(2)}) * .05; gWet = smoothstep(.42, .57, lie); gPool = smoothstep(.525, .590, lie);
           vec3 dirt = vec3(${tint.join(',')}) * (.30 + L * 1.5) * (.62 + mid * .72); dirt = mix(dirt, vec3(.20, .17, .145) * (.6 + L * 2.2), smoothstep(.46, .60, mid) * .7); dirt *= .82 + .36 * gn(p * 23.);
-          dirt *= 1. - tread * .30; dirt = mix(dirt, dirt * vec3(.42, .38, .35), gWet); dirt = mix(dirt, vec3(.030, .026, .021), gPool);
+          dirt *= 1. - tread * .30; dirt = mix(dirt, dirt * vec3(.46, .42, .39), gWet); dirt = mix(dirt, dirt * .42 + vec3(${tint.join(',')}) * .045, gPool);
           diffuseColor.rgb = dirt; }`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(.96, .52, gWet), .045, gPool);')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(.96, .60, gWet), .11, gPool);')
+      // 混濁的泥水：倒影淡；貼近地平線看過去映到的是暗的樓房，不是亮的天空
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularF90 = mix(mix(1., .30, gWet), .52, gPool); material.specularColor *= mix(1., .8, gPool);')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n { float up = normalize(cameraPosition - vGw).y; reflectedLight.indirectSpecular *= mix(1., mix(.32, 1., smoothstep(.03, .42, up)), max(gPool, gWet * .8)); reflectedLight.directSpecular *= mix(1., .35, gWet); }')
       .replace('#include <normal_fragment_maps>', `
         { vec2 p = vGw.xz; vec3 n = texture2D(normalMap, p * .46).xyz * 2. - 1.; float e = .12, h = gf(p * .7), k = (1. - gPool) * (1. - smoothstep(.05, .5, fwidth(p.x) + fwidth(p.y)));
-          vec3 w = normalize(vec3((h - gf(p * .7 + vec2(e, 0.))) * 1.5 + n.x * .7, 1. / max(k, .02), (h - gf(p * .7 + vec2(0., e))) * 1.5 - n.y * .7)); w = normalize(mix(vec3(0., 1., 0.), w, k)); normal = normalize((viewMatrix * vec4(w, 0.)).xyz); }`);
+          vec3 w = normalize(vec3((h - gf(p * .7 + vec2(e, 0.))) * 1.5 + n.x * .7, 1. / max(k, .02), (h - gf(p * .7 + vec2(0., e))) * 1.5 - n.y * .7)); vec3 rip = vec3(gn(p * 5.) - .5 + (gn(p * 13.) - .5) * .5, 0., gn(p.yx * 5. + 9.) - .5 + (gn(p.yx * 13. + 4.) - .5) * .5) * .045 * (1. - smoothstep(.03, .3, fwidth(p.x) + fwidth(p.y))); w = normalize(mix(vec3(0., 1., 0.) + rip, w, k)); normal = normalize((viewMatrix * vec4(w, 0.)).xyz); }`);
   };
-  m.customProgramCacheKey = () => 'ember-mud-v2' + tracks + wet;
+  m.customProgramCacheKey = () => 'ember-mud-v5' + tracks + wet + tint;
   const g = new THREE.PlaneGeometry(size, size, 1, 1).rotateX(-Math.PI / 2), o = new THREE.Mesh(g, m); o.receiveShadow = true; o.name = '泥地'; return o;
 }
 // 回憶的顏色：褪色、偏暖（或偏冷），只有圍巾的紅色留著；高光暈開、邊緣發暗

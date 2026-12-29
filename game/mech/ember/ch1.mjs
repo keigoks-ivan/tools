@@ -145,7 +145,7 @@ export async function build(ctx) {
     },
     title(cam, t) { cam.fov = 52; const k = t * .035; cam.position.set(-7 + Math.sin(k) * 3, 2.3, -14 + Math.sin(k * .7) * 2); cam.lookAt(-10 + Math.sin(k * .5) * 2, 6.2, 22); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); },
     pins() { const L = []; if (S.at === 'race') RACE.parts.forEach((q, n) => { if (!S.got[n]) L.push({ p: V(...q.p), h: .7 }); }); else if (S.at === 'climb') L.push({ p: V(LADDER.x, 1, LADDER.z), h: .8 }); else if (S.at === 'crane') { if (boss.on && boss.state === 'limp') L.push(crane.held === boss ? { p: V(CRUSHER.x, 3, CRUSHER.z), h: 1.5 } : { p: boss.p.clone(), h: 5 }); else if (boss.on) L.push({ p: boss.p.clone(), h: 5 }); const left = G.enemies.filter((e) => !e.dead); if (left.length && left.length < 3 && !boss.on) for (const e of left) L.push({ p: e.pos.clone(), h: 2.1 }); } return L; },
-    armor: () => C.seat ? .7 : 1, music: () => S.at === 'race' || S.at === 'hand' ? 'zRoad' : S.at === 'end' ? 'zTheme' : S.at === 'won' ? 'clear' : boss.on ? 'zSortie' : 'zFall', intensity: () => S.at === 'race' ? .45 : S.at === 'crane' ? 1 : null, ground: (p) => p.y > 1 ? 'metal' : 'gravel',
+    armor: () => C.seat ? .7 : 1, music: () => S.at === 'race' || S.at === 'hand' ? 'eRace' : S.at === 'end' ? 'eTheme' : S.at === 'won' ? 'eWin' : boss.on ? 'eClaw' : 'eYard', intensity: () => S.at === 'race' ? .45 : S.at === 'crane' ? 1 : null, ground: (p) => p.y > 1 ? 'metal' : 'gravel',
   };
   // ---- 結尾：坐在巨手的掌心，太陽快下山
   const PALM = V(-.5, 4.82, 9.4);

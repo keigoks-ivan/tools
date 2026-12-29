@@ -90,6 +90,10 @@ function outskirts(R) {
   for (const [x, z, r, h] of [[-120, 82, 13, 15], [-92, 92, 9, 12], [98, 128, 12, 16], [116, 152, 12, 16], [120, 18, 10, 12]]) { cyl(x, z, r, r, h, [.50, .47, .41], 32); tint(new THREE.SphereGeometry(r * 1.6, 32, 6, 0, 7, 0, .675).translate(x, h - r * 1.25, z), [.46, .43, .38]); for (let k = 0; k < 10; k++) { const a = k * .16; bar(x + Math.cos(a) * r * 1.02, 1 + k * h / 10, z + Math.sin(a) * r * 1.02, 1.4, .2, 1.4, steel); } }
   for (const [x, z] of [[24, 200], [58, 214], [-34, 208]]) { for (const s of [-1, 1]) for (const k of [-1, 1]) { bar(x + s * 9, 22, z + k * 7, 1.3, 44, 1.3, brick); } bar(x, 14, z, 18, 1, 14, brick); bar(x, 44, z, 66, 2.4, 3, brick); bar(x - 10, 53, z, 1.2, 20, 1.2, brick); bar(x - 26, 53, z, 36, .5, .5, brick, .55); bar(x + 9, 53, z, 40, .5, .5, brick, -.5); }
   for (let i = 0; i < 2; i++) { const r = 620 + i * 260, n = 90, P = [], I = []; for (let k = 0; k <= n; k++) { const a = k / n * Math.PI * 2, h = 34 + i * 50 + Math.sin(a * 5 + i * 2) * 15 + Math.sin(a * 11 + 1) * 11 + Math.sin(a * 23 + i) * 6; P.push(Math.cos(a) * r, -5, Math.sin(a) * r, Math.cos(a) * r, h, Math.sin(a) * r); if (k < n) { const o = k * 2; I.push(o, o + 1, o + 3, o, o + 3, o + 2); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(P.length / 3 * 2), 2)); tint(g, [.20, .19, .14]); }
+  const m = farMaterial(); const o = new THREE.Mesh(mergeGeometries(L), m); o.name = '圍籬外'; o.userData.noAO = true; return o;
+}
+// 遠景房子的材質：髒牆面與窗戶依位置產生；顏色的第四格＝有沒有窗
+export function farMaterial() {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92, side: THREE.DoubleSide, flatShading: true });
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOw, vOn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOw = position; vOn = normal;');
@@ -98,10 +102,10 @@ function outskirts(R) {
       .replace('#include <color_fragment>', `
       { vec3 N = normalize(vOn), T = normalize(vec3(N.z, 0., -N.x) + 1e-5); float u = dot(vOw, T), y = vOw.y, side = 1. - smoothstep(.5, .8, abs(N.y)), px = fwidth(u) + fwidth(y); vec3 c = vColor.rgb;
         c *= .74 + .46 * on(vec2(u * .11, y * .19) + c.r * 90.); c *= 1. - side * .34 * smoothstep(.45, .95, on(vec2(u * 1.3, y * .09))); c *= 1. - side * .20 * (.5 + .5 * sin(u * 18.)) * (1. - smoothstep(.02, .16, px)); c = mix(c, vec3(.13, .10, .075), side * smoothstep(3., 0., y) * .55);
-        vec2 g = vec2(u / 3.1, (y - 1.4) / 3.7), f = fract(g), id = floor(g); float w = side * step(.5, vColor.a) * step(0., id.y) * step(.18, f.x) * step(f.x, .82) * step(.30, f.y) * step(f.y, .72) * step(.28, oh(id * 1.7 + floor(c.r * 40.))); float bars = step(.06, abs(fract(f.x * 3.1) - .5)) * step(.05, abs(f.y - .51)); oGlass = w * mix(1., bars, 1. - smoothstep(.05, .3, px)); oGlow = oGlass * step(.90, oh(id + 7.));
+        vec2 g = vec2(u / 3.1, (y - 1.4) / 3.7), f = fract(g), id = floor(g); float w = side * step(.5, vColor.a) * step(0., id.y) * step(.18, f.x) * step(f.x, .82) * step(.30, f.y) * step(f.y, .72) * step(.28, oh(id * 1.7 + floor(vColor.r * 40.))); float bars = step(.06, abs(fract(f.x * 3.1) - .5)) * step(.05, abs(f.y - .51)); oGlass = w * mix(1., bars, 1. - smoothstep(.05, .3, px)); oGlow = oGlass * step(.90, oh(id + 7.));
         diffuseColor.rgb = mix(c, vec3(.018, .021, .024), oGlass); }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(.92, .16, oGlass);')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vec3(1.5, .72, .22) * oGlow;');
   };
-  m.customProgramCacheKey = () => 'ember-outskirts-v1'; const o = new THREE.Mesh(mergeGeometries(L), m); o.name = '圍籬外'; o.userData.noAO = true; return o;
+  m.customProgramCacheKey = () => 'ember-outskirts-v2'; return m;
 }

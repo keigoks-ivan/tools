@@ -165,7 +165,7 @@ export class HUD {
       x.fillText(o.text, W - 24, ny, W*.43); ny += 20; x.globalAlpha = 1; x.textAlign = 'left';
     }
     this._orders(W,H,G);
-    if (G.unarmed !== 2) this._radar(W, H, G);
+    if (G.unarmed !== 2 && !G.noRadar) this._radar(W, H, G);
     G.ground?.draw(this,W,H);
     this._subs(dt, W, H);
     

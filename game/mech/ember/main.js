@@ -48,7 +48,7 @@ const [surf, models, kit] = await Promise.all([
 const solid = new Solid(), fx = new FXL(scene), mute = new Proxy({}, { get: (_, k) => (k === 'ready' ? false : () => {}) }), audio = Audio ? new Audio() : mute;
 const hud = new HUD($('hud'), camera), input = new Input(canvas), player = new Pilot(solid), vm = new ViewModel(kit, vScene, audio, fx, { viewCamera: vCam }), feel = new GunFeel();
 const post = new Post(renderer, scene, camera, vScene, vCam), memory = memoryGrade(post);
-post.gtao.updateGtaoMaterial({ radius: .9, distanceExponent: 1.5, thickness: .8, scale: 1.1, distanceFallOff: 1 }); post.gtao.updatePdMaterial({ radius: 4, rings: 2, samples: 12 });
+post.aoFade?.set(28, 75); post.gtao.updateGtaoMaterial({ radius: .9, distanceExponent: 1.5, thickness: .8, scale: 1.1, distanceFallOff: 1 }); post.gtao.updatePdMaterial({ radius: 4, rings: 2, samples: 12 });
 
 // ---------------------------------------------------------------- 遊戲狀態（敵人也讀這個）
 const NADES = 3, NADE_MAX = 5;
@@ -87,7 +87,7 @@ addEventListener('resize', () => { renderer.setPixelRatio(pixelRatio(innerWidth,
 
 // ---------------------------------------------------------------- 章節
 let state = 'title', dead = false, chapter = null, chN = 0, dmgFlash = 0, titleT = 0;
-const modules = { 1: () => import('./ch1.mjs') };
+const modules = { 1: () => import('./ch1.mjs'), 2: () => import('./ch2.mjs') };
 async function build(n) {
   if (chN === n && chapter) return; const m = await modules[n](), placer = new Placer(models, solid);
   chapter = await m.build({ G, THREE, renderer, scene, solid, surf, models: placer, kit, camera, fade: (v) => { $('fade').style.opacity = v; }, step: (k) => step(k), base: import.meta.url, vScene, post, end: finish });
@@ -116,7 +116,7 @@ function finish() {   // 這一章打完：存進度，淡出，回到選關
 }
 function pause() { if (state !== 'play') return; state = 'paused'; $('pause').style.display = 'flex'; audio.setPaused(true); input.reset(); }
 function resume() { $('pause').style.display = 'none'; audio.setPaused(false); if (!input.touch.on) input.lock(); state = 'play'; clock.getDelta(); }
-function toTitle() { $('pause').style.display = $('result').style.display = 'none'; audio.setPaused(false); audio.lowHealth(false); input.unlock(); input.enabled = false; $('touch').style.display = 'none'; clear(); chapter.leave?.(); G.playing = false; state = 'title'; renderChapters(); audio.music('zTheme'); $('title').inert = false; $('title').classList.remove('hide'); }
+function toTitle() { $('pause').style.display = $('result').style.display = 'none'; audio.setPaused(false); audio.lowHealth(false); input.unlock(); input.enabled = false; $('touch').style.display = 'none'; clear(); chapter.leave?.(); G.playing = false; state = 'title'; renderChapters(); audio.music('eTheme'); $('title').inert = false; $('title').classList.remove('hide'); }
 player.onShieldBreak = () => audio.shieldBreak(); player.onRecharge = () => audio.shieldRecharge(); player.onJump = () => audio.jump(); player.onLand = (k) => { audio.land(k); vm.land(k * .5); feel.land(k); G.shake(k * .08); };
 player.onStep = (k) => { audio.step(chapter?.ground?.(player.pos) || 'gravel', k); hearNoise(G, player.pos, player.crouchK > .5 ? 3 : player.sprint ? 14 : 8, player.crouchK > .5 ? .08 : .18); }; player.onSlide = () => { audio.slide(); vm.land(.5); feel.jolt(.1); };
 
@@ -188,4 +188,4 @@ if (!q.has('nowarm')) {
   const back = renderer.getRenderTarget(); renderer.setRenderTarget(post.composer.renderTarget1); scene.traverse((o) => { const g = o.isMesh && !o.material.transparent && !o.material.flatShading && o.geometry; if (g?.attributes?.position && !g.attributes.normal) g.computeVertexNormals(); });
   const jobs = [renderer.compileAsync(scene, camera), renderer.compileAsync(vScene, vCam)]; renderer.setRenderTarget(back); await Promise.race([Promise.all(jobs), new Promise((r) => setTimeout(r, 15000))]); scene.remove(...extra); vScene.remove(riot.root); window.__warm = cast;
 }
-spare.arm(); renderChapters(); loading.ready(); $('chapters').style.display = 'flex'; audio.music('zTheme'); frame(); if (q.has('ch')) launch(first, q.get('at'));
+spare.arm(); renderChapters(); loading.ready(); $('chapters').style.display = 'flex'; audio.music('eTheme'); frame(); if (q.has('ch')) launch(first, q.get('at'));

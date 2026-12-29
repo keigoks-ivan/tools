@@ -176,14 +176,15 @@ export class Post {
     bm.uniforms.tDepth = { value: this.gtao.depthTexture };
     bm.uniforms.cNear = { value: camera.near };
     bm.uniforms.cFar = { value: camera.far };
+    bm.uniforms.fade = { value: this.aoFade = new THREE.Vector2(250, 900) };   // 角落陰影在多遠之間淡掉
     bm.fragmentShader = `
       #include <packing>
-      uniform float intensity, cNear, cFar; uniform sampler2D tDiffuse, tDepth; varying vec2 vUv;
+      uniform float intensity, cNear, cFar; uniform vec2 fade; uniform sampler2D tDiffuse, tDepth; varying vec2 vUv;
       void main() {
         vec4 texel = texture2D(tDiffuse, vUv);
         float d = texture2D(tDepth, vUv).x;
         float z = -perspectiveDepthToViewZ(d, cNear, cFar);
-        float k = intensity * (1.0 - smoothstep(250.0, 900.0, z));
+        float k = intensity * (1.0 - smoothstep(fade.x, fade.y, z));
         gl_FragColor = vec4(mix(vec3(1.0), texel.rgb, k), texel.a);
       }`;
     bm.needsUpdate = true;
