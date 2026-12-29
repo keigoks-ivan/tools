@@ -1,6 +1,7 @@
 // Optional at load time. Reuse Zero's motion capture, AI, first-person rig and
 // effects only on the two sorties that leave the cockpit.
 import * as THREE from 'three';
+import { createNvg } from './zero/nvg.mjs';
 import { HumanKit } from './zero/human.js';
 import { Pilot } from './zero/player.js';
 import { Trooper, hearNoise, rayCapsule } from './zero/ai.js';
@@ -50,6 +51,7 @@ class Sortie {
     this.fxRoot=new THREE.Group(); scene.add(this.fxRoot);
     const fx=new FXL(this.fxRoot),audio=footAudio(game.audio,player);
     fx.setFog(scene.fog.color,scene.fog.density);
+    this.nvg=createNvg(scene,post,game.audio);this.nvgGun={from:new THREE.Vector3(),to:new THREE.Vector3(),range:0};
     const vm=this.vm=new ViewModel(kit,view,audio,fx,{viewCamera:post.cockpit.camera});
     vm.g.rifle.visible=false;vm.g.smg.visible=true;vm.cur='smg';
     const G=this.G={kit,scene,solid,world,player,vm,fx,audio,t:0,nextId:1,enemies:[],grenades:[],
@@ -179,6 +181,7 @@ class Sortie {
     if(aboard!==this.aboard)this.say('先遣隊　跳板已放下！開火擊毀橘色干擾器。');
     this.aboard=aboard;site.update(dt,this.crew.engineers);
     if(input.pressed('KeyC')||input.pressed('Tod'))this.crouch=!this.crouch;
+    if((input.pressed('KeyB')||input.pressed('Tnvg'))&&!p.dead&&!route.done)this.nvg.toggle();
     if(c.boost)this.crouch=false;
     if(!p.dead&&!route.done){
       const factor=vm.scoped?.3:1-.3*vm.ads;
@@ -226,6 +229,10 @@ class Sortie {
     post.u.damage.value=Math.max(0,.43-p.hurtT);
     post.u.danger.value=p.hp<35?.48:0;
     post.u.boot.value=p.dead?Math.max(0,1-this.dead):Math.max(0,2.8-this.end)*.15;
+    // 夜視鏡：雷射打到準心正前方
+    const lit=this.nvg.on&&!p.dead&&!vm.scoped;
+    if(lit){const g=this.nvgGun,h=G.solid.ray(G.playerEye,G.aimDir,90);g.range=h?h.t:90;for(const e of G.enemies){const q=e.dead||!e.hitTest?null:e.hitTest(G.playerEye,G.aimDir,g.range);if(q)g.range=q.t;}vm.muzzleWorld(camera,g.from);g.to.copy(G.playerEye).addScaledVector(G.aimDir,g.range);}
+    this.nvg.update(dt,{ok:!p.dead&&!route.done,gun:lit?this.nvgGun:null});
     post.render(t);drawGround(this);
     if(this.end<2.8)return null;
     if(route.landing){
@@ -256,7 +263,7 @@ class Sortie {
       if(m.material?.map?.isCanvasTexture)owned.add(m.material);
     });
     for(const child of this.vm.arms.root.children)child.traverse(m=>{if(m.skeleton)owned.add(m.skeleton);});
-    this.fxRoot.removeFromParent();
+    this.nvg.dispose();this.fxRoot.removeFromParent();
     this.fxRoot.traverse(m=>{
       if(m.geometry)owned.add(m.geometry);
       if(m.isInstancedMesh)owned.add(m);

@@ -256,6 +256,6 @@ export class Input {
       };
       for (const type of releaseEvents) b.addEventListener(type, off);
     };
-    btn('tFire', 'Tfire'); btn('tBoost', 'Tboost'); btn('tJump', 'Tjump'); btn('tMsl', 'Tmsl'); btn('tShield', 'Tshield'); btn('tCannon', 'Tcannon'); btn('tOd', 'Tod'); btn('tLock', 'Tlock'); btn('tView', 'Tview'); btn('tNade', 'Tnade'); btn('tGuard', 'Tguard'); btn('tSupport', 'Tsupport'); btn('tScout', 'Tscout'); btn('tFlight','Tflight'); btn('tDescend','Tdescend');
+    btn('tFire', 'Tfire'); btn('tBoost', 'Tboost'); btn('tJump', 'Tjump'); btn('tMsl', 'Tmsl'); btn('tShield', 'Tshield'); btn('tCannon', 'Tcannon'); btn('tOd', 'Tod'); btn('tLock', 'Tlock'); btn('tView', 'Tview'); btn('tNade', 'Tnade'); btn('tGuard', 'Tguard'); btn('tNvg', 'Tnvg'); btn('tSupport', 'Tsupport'); btn('tScout', 'Tscout'); btn('tFlight','Tflight'); btn('tDescend','Tdescend');
   }
 }

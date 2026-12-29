@@ -24,6 +24,7 @@ import { footCue } from './campaign-cues.mjs';
 import { ScenicMusic } from '../scenic-music.mjs';
 import { VehicleOps } from './vehicle-ops.mjs';
 import { belowStreet, openServiceStairs, cutCurbs } from './service-levels.mjs';
+import { createNvg } from './nvg.mjs';
 import { footWeather } from './foot-weather.mjs';
 import { cleanupTargets } from './cleanup.mjs';
 import { LightVolume } from '../light-volume.mjs';
@@ -472,7 +473,7 @@ function spawn(def) {
 G.spawnFoe = spawn;   // 跳上拖車的敵人由關卡自己放
 warmTitles([...S.CHAPTERS.map(c => c.name), ...S.INTRO?.flatMap(s => s.say) || []]);
 const patrols = new Patrols(G, [...encounters, ...(S.OUTPOSTS || [])], spawn);
-G.contacts = new Contacts(); G.scout = new Scout(G); G.scout.rig(vScene); G.onScoutLost = bodyCamera; G.onScoutShot = scoutShoot; G.shake = shake;
+G.contacts = new Contacts(); G.scout = new Scout(G); G.scout.rig(vScene); G.nvg = createNvg(scene, post, audio); G.onScoutLost = bodyCamera; G.onScoutShot = scoutShoot; G.shake = shake;
 G.onScoutBlast = (kill, hit) => {
   if (!hit) return;
   G.lastHit = G.t; G.stats.hits += hit; G.stats.kills += kill; audio.hitmark(kill ? 'kill' : 'hit'); hud.marker(kill ? 'kill' : 'hit');
@@ -699,7 +700,7 @@ function startChapter(n, announce = true) {
   pickedItems.clear();
   clearEnemies(); D.clear(); active = []; checkpoint = null;
   G.journeyState = {}; G.mechDone = false;
-  crouchToggle = false;
+  crouchToggle = false; G.nvg?.reset();
   chapter = n;
   const C = S.CHAPTERS[n - 1];
   done.clear();
@@ -873,6 +874,15 @@ function realHit(b, o, d, far) {
   if (geometryHandle) return meshHit(null, geometryHandle.mat, o, d, far, geometryHandle.geometries);
   if (ob && ob.handle && ob.name && MODELS.has(ob.name)) return meshHit(ob.name, ob.handle.mat, o, d, far);
   return undefined;
+}
+// 夜視鏡：雷射從槍口打到準心落點；第一次走進很暗的地方提示一次按鍵
+const nvgGun = { from: new THREE.Vector3(), to: new THREE.Vector3(), range: 0 }; let nvgTip = false;
+const nvgDir = new THREE.Vector3();
+function nightEyes(dt, film, riding) {
+  const ok = stage === 'play' && !finale && !film && !player.dead && !G.scout.active, armed = ok && G.nvg.on && vm.holder.visible && !vm.scoped && !riding;
+  if (armed) { camera.updateMatrixWorld(); const d = camera.getWorldDirection(nvgDir), o = camera.position, h = shotRay(o, d, 90); let r = h ? h.t : 90; for (const e of G.enemies) { const q = e.dead ? null : e.hitTest(o, d, r); if (q) r = q.t; } vm.muzzleWorld(camera, nvgGun.from); nvgGun.to.copy(o).addScaledVector(d, r); nvgGun.range = r; }
+  G.nvg.update(dt, { ok, gun: armed ? nvgGun : null });
+  if (!nvgTip && ok && !G.nvg.on && !hud.prompt && (belowStreet(player.pos.x, player.pos.y, player.pos.z) || (journey?.ward?.level || 0) > .6 || (journey?.night?.level || 0) > .6)) { nvgTip = true; hud.note(input.touch.on ? '點夜視' : '按 B　夜視鏡', '#8dffb0'); }
 }
 function shotRay(o, d, maxT) {
   let best = null, far = maxT;
@@ -1523,6 +1533,8 @@ function frame(now = performance.now()) {
   G.scout.locked = droneLocked(campaign, chapter, G.journeyState, done); { const spare = !campaign && chapter === 2; G.scout.repair = spare ? 5 : 0; G.scout.tough = spare ? .55 : 1; }   // 第二章整條街都在打它：耐打一點，車上有備品修得快
   if (input.touch.on) $('tScout').style.visibility = G.scout.locked ? 'hidden' : '';
   if (stage === 'play' && !finale && !player.vault && !inCab && !G.ground.occupied && (input.pressed('KeyN') || input.pressed('Tscout'))) { const flown = G.scout.active; G.scout.toggle(); if (flown) bodyCamera(); }
+  // 夜視鏡：過場、無人機鏡頭、陣亡時收起來，回到第一人稱自動恢復
+  if (stage === 'play' && !finale && !demo && !player.dead && !G.scout.active && (input.pressed('KeyB') || input.pressed('Tnvg'))) G.nvg.toggle();
   if (G.scout.escort && (inCab || G.ground.occupied)) G.scout.return();
   const run = K.has('ShiftLeft') || K.has('ShiftRight') || K.has('Tboost');
   if (run && c.my > 0.3) crouchToggle = false;
@@ -1593,6 +1605,7 @@ function frame(now = performance.now()) {
   }
   const film = !finale && !!journey?.hauler?.film(camera, dt); if (film) { vm.holder.visible = vm.arms.root.visible = vm.scoped = false; vm.ads = 0; }   // 拖車上的短鏡頭
   G.scout.guns?.update(dt, G.scout); post.u.sensor.value = G.scout.active && !film ? 1 : 0;
+  nightEyes(dt, film, inCab || G.ground.occupied);
   if (vm.scoped) { const d = camera.getWorldDirection(new THREE.Vector3()); const h = shotRay(G.playerEye, d, 400); G.scopeRange = h ? h.t : 0; }   // 測距跟子彈用同一條射線
   // 敵人、光彈、手榴彈、遭遇戰（敵人會讀玩家準心方向、是不是正在用瞄準鏡）
   camera.getWorldDirection(G.aimDir); G.ads = vm.ads;

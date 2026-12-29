@@ -1248,6 +1248,18 @@ export class Audio {
     v.done();
   }
 
+  // 夜視鏡：扳下鏡筒的卡榫聲，接一段很輕的電源聲
+  nightVision(on) {
+    if (!this._ok()) return;
+    const v = this._voice(this.bus.cab, 1); if (!v) return;
+    const t = this._now(), o = v.out;
+    this._N(v, o, { t, b: 'w', a: .0004, d: .018, g: .30, ft: 'bandpass', f: on ? 2400 : 1700 });
+    this._T(v, o, { t, type: 'triangle', f: on ? 420 : 310, a: .0005, d: .05, g: .16 });
+    this._N(v, o, { t: t + .075, b: 'w', a: .0004, d: .026, g: .24, ft: 'bandpass', f: on ? 1500 : 2100 });
+    if (on) this._N(v, o, { t: t + .12, b: 'w', a: .09, d: .42, g: .05, ft: 'bandpass', f: 900 });
+    v.done();
+  }
+
   hitmarker() {
     if (!this._ok()) return;
     const v = this._voice(this.bus.cab, 1); if (!v) return;

@@ -24,13 +24,30 @@ const MonitorShader = {
     framed: { value: false },
     speed: { value: 0 },       // 衝刺徑向模糊
     flash: { value: 0 },       // 爆炸白閃
+    nvg: { value: 0 },         // 夜視鏡 0／1（開關動作在 zero/nvg.mjs）
+    nvgShut: { value: 0 },     // 鏡筒蓋下來的黑
+    nvgSurge: { value: 0 },    // 剛通電的過亮
     sensor: { value: 0 },      // 無人機的機載影像：夜視＋冷灰底，熱的東西保留顏色
   },
-  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+  // 夜視鏡的自動增益：在頂點裡取 160 點量整張畫面的亮度（一格只算三次），暗處放大、亮處收住
+  vertexShader: `
+    uniform sampler2D tDiffuse; uniform float nvg; varying vec2 vUv; varying float vGain;
+    void main(){
+      vUv = uv; vGain = 1.0;
+      if (nvg > .001) {
+        float s = 0.0;
+        for (int j = 0; j < 10; j++) for (int i = 0; i < 16; i++) {
+          vec3 q = texture2D(tDiffuse, (vec2(float(i), float(j)) + .5) / vec2(16.0, 10.0)).rgb;
+          float l = dot(q, vec3(.42, .42, .16)); s += log(l > .0004 && l < 3.0 ? l : l >= 3.0 ? 3.0 : .0004);
+        }
+        vGain = clamp(pow(.20 / exp(s / 160.0), .86), .9, 60.0);
+      }
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0);
+    }`,
   fragmentShader: `
-    uniform sampler2D tDiffuse, tBloom; uniform float time, vignette, aberration, grain, damage, boot, overdrive, danger, speed, flash, sensor, bloomK;
+    uniform sampler2D tDiffuse, tBloom; uniform float time, vignette, aberration, grain, damage, boot, overdrive, danger, speed, flash, sensor, bloomK, nvg, nvgShut, nvgSurge;
     uniform bool framed;
-    uniform vec2 res; varying vec2 vUv;
+    uniform vec2 res; varying vec2 vUv; varying float vGain;
     #include <tonemapping_pars_fragment>
     // 取一點：畫面＋光暈 → ACES 色調 → sRGB（原本各自整張重畫一遍，合在這裡做）
     vec3 hdr(vec2 u){ vec4 b = texture2D(tBloom, u); return sRGBTransferOETF(vec4(ACESFilmicToneMapping(texture2D(tDiffuse, u).rgb + b.rgb * b.a * bloomK), 1.0)).rgb; }
@@ -80,6 +97,26 @@ const MonitorShader = {
         night += (h(uv * res * .5 + fract(time * 9.1) * 57.0) - .5) * .05 * (1.0 - smoothstep(.0, .4, nl));
         col = mix(col, night, sensor);
       }
+      // 夜視鏡：微光放大管。看的是曝光前的亮度，亮光溢開成光暈；螢光幕是綠白色，暗處有光子雜訊；只有最角落收黑
+      if (nvg > .5) {
+        vec2 px = .6 / res;
+        vec3 raw = (texture2D(tDiffuse, uv + px).rgb + texture2D(tDiffuse, uv - px).rgb) * .5; vec4 b = texture2D(tBloom, uv);
+        float L = dot(max(raw, 0.0), vec3(.42, .42, .16)), halo = dot(b.rgb, vec3(.4, .4, .2)) * b.a * bloomK;
+        // 增益曲線把暗部整段抬起來（影子裡也看得到東西），亮部壓住不爆
+        float x = pow(max(L * vGain, 0.0), .80) * 1.08 * (1.0 + nvgSurge * 5.0), v = x / (x + .60);
+        v = mix(v, v * v * (3.0 - 2.0 * v), .6);
+        v = 1.0 - (1.0 - clamp(v * 1.14, 0.0, 1.0)) * exp(-halo * min(3.2, .8 + vGain * .25));
+        vec2 cell = floor(uv * res / max(1.0, res.y / 760.0));
+        float n = h(cell + fract(time * 17.3) * 113.0) + h(cell * 1.7 + fract(time * 11.9) * 57.0) - 1.0;
+        float weak = clamp((vGain - 1.0) / 14.0, .15, 1.0);
+        v += n * mix(.17, .035, smoothstep(.0, .55, v)) * weak;
+        v += step(.9988, h(floor(cell * .5) + fract(time * 23.1) * 71.0)) * .42 * weak * (1.0 - v);
+        v = clamp(v, 0.0, 1.0);
+        vec3 tube = mix(vec3(.004, .030, .016), vec3(.25, .76, .42), smoothstep(.0, .66, v));
+        tube = mix(tube, vec3(.84, 1.0, .84), smoothstep(.60, 1.0, v));
+        vec2 e = max(abs(c) - vec2(.36, .30), 0.0) / vec2(.17, .23);
+        col = tube * (1.0 - .9 * smoothstep(.62, 1.18, length(e)));
+      }
       // 暗角
       col *= 1.0 - smoothstep(0.18, 0.95, r2 * 1.6) * vignette;
       // 危險：紅邊
@@ -89,7 +126,8 @@ const MonitorShader = {
       // 顆粒
       float g = h(uv * res + fract(time * 13.7) * 91.0) - 0.5;
       col += g * grain * (0.6 + damage * 3.0);
-      col += flash;
+      col += flash * (1.0 - nvg * .6);
+      col *= 1.0 - smoothstep(0.0, .25, nvgShut - (1.0 - vUv.y) * .75);   // 鏡筒從上面蓋下來
       // 開機：一開始全黑（之後由駕駛艙的擋板負責）
       col *= smoothstep(0.0, 0.06, boot);
       gl_FragColor = vec4(col, 1.0);

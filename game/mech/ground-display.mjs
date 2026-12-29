@@ -8,7 +8,7 @@ const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
 
 export function mountGroundControls(root,touch) {
   if(!touch)return ()=>{};
-  const labels={tJump:'跳躍',tBoost:'衝刺',tMsl:'瞄準',tShield:'換彈',tCannon:'切換',tOd:'蹲伏',tLock:'操作',tFire:'射擊',tView:'暫停'};
+  const labels={tJump:'跳躍',tBoost:'衝刺',tMsl:'瞄準',tShield:'換彈',tCannon:'切換',tOd:'蹲伏',tLock:'操作',tFire:'射擊',tView:'暫停',tNvg:'夜視'};
   const controls=[...root.querySelectorAll('.tb')].map(button=>{
     const before={button,label:button.textContent,style:button.style.cssText};
     if(labels[button.id]){button.textContent=labels[button.id];button.style.display='';}   // 機甲收起來的蹲伏、操作鈕，步行時要顯示
@@ -116,7 +116,7 @@ export function drawGround(sortie){
   const stats='生命 '+Math.ceil(p.hp)+'　護盾 '+Math.ceil(p.shield)+'　'+(vm.reloadT>=0?'換彈中':vm.W.name.split(' ')[1]+' '+vm.ammo[vm.cur]+' / '+vm.W.mag);
   panel(cx,bottom,Math.min(w-12,390*u),32*u);
   text(stats,cx,bottom,17,p.hp<38?'#ff908b':white,touch?Math.max(168,w-510):w-24);
-  if(!touch)text('WASD 移動　Shift 衝刺　C 蹲伏　右鍵瞄準　R 換彈　Q 切換　E 操作',cx,h-16*u,15,cyan);
+  if(!touch)text('WASD 移動　Shift 衝刺　C 蹲伏　右鍵瞄準　R 換彈　Q 切換　B 夜視　E 操作',cx,h-16*u,15,cyan);
   if(G.t<sortie.until&&!(touch&&small&&(route.rescue||route.selecting))){
     const y=touch?Math.min(cy-55,(top*2+52)*u):bottom-48*u;
     const width=Math.min(w-32,660*u);
