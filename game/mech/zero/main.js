@@ -10,6 +10,8 @@ import { titleScreen, titleType } from '../title-screen.mjs?v=5';
 import { Reserve, Calm } from './muster.mjs?v=10';
 import { Patrols, arrivalPoint, updateInfantry, actorLimit } from './patrol.js';
 import { droneLocked } from './blockade.mjs';
+import { GunFeel } from './gunfeel.mjs';
+import { RefreshGate } from '../frame-rate.mjs';
 import { Contacts, Scout } from './recon.js';
 import { FieldOps } from './field.js';
 import { FieldMap, MapCamera } from './field-map.mjs';
@@ -67,6 +69,7 @@ const [{ loadAssets, World }, { Post }, { Mech, loadHeroMech, initMechMaterials 
 const { Destruct } = await import('./destruct.js');
 const { Collapse } = await import('./collapse.mjs?v=2');
 const { Brawl } = await import('./brawl.mjs?v=3');
+const feel = new GunFeel();
 let Audio;
 try { ({ ZeroAudio: Audio } = await import('./sfx.js')); } catch (e) { console.warn('[zero] sfx 載入失敗，改用靜音', e); }
 
@@ -454,7 +457,7 @@ function clearEnemies() {
   G.patrols?.clearRide?.();
   G.scout?.reset(); G.contacts?.reset();
   G.lastShot = G.lastHit = -99;
-  hud.dmg.length = 0; hud.hit = 0; dmgFlash = shakeK = 0;
+  hud.dmg.length = 0; hud.hit = 0; dmgFlash = 0; feel.reset();
   hud.subQ.length = hud.notes.length = hud.pins.length = 0;
   hud.sub = hud.prompt = null; hud.clearTitle(); G.objSub = '';
   post.u.damage.value = post.u.danger.value = 0;
@@ -904,8 +907,7 @@ function shotRay(o, d, maxT) {
   }
   return best;
 }
-G.shotRay = shotRay;
-let recoilV = 0, recoil = 0;
+G.shotRay = shotRay; G.feel = feel;
 function playerShoot(shot) {
   const eye = G.playerEye, W = shot.W;
   const d = camera.getWorldDirection(new THREE.Vector3());
@@ -946,7 +948,7 @@ function playerShoot(shot) {
     hud.marker(killed ? 'kill' : part === 'head' ? 'head' : armored ? 'armor' : 'hit');
     if (plate) { if (!target.shield) hud.note('盾牌碎了', '#7ff3ff'); else if (!G.plateTip) { G.plateTip = true; hud.note('盾牌擋住了　繞到側面、丟手榴彈，或一直打到它碎', '#9ec3dc'); } }
     else if (armored && !killed && !G.armorTip) { G.armorTip = true; hud.note('重裝兵有裝甲　打頭  AIM FOR THE HEAD', '#9ec3dc'); }
-    if (killed) { G.stats.kills++; if (part === 'head') G.stats.heads++; if (target.s) hud.note(G.roofs.on && maxT > 12 ? `狙擊　${Math.round(maxT)} m` : part === 'head' ? '爆頭  HEADSHOT' : '擊倒  DOWN', part === 'head' ? '#ffb347' : '#7ff3ff'); }
+    if (killed) { G.stats.kills++; if (part === 'head') G.stats.heads++; else if (shot.weapon === 'rifle' && target.s) brawl.hold(.04, .18); if (target.s) hud.note(G.roofs.on && maxT > 12 ? `狙擊　${Math.round(maxT)} m` : part === 'head' ? '爆頭  HEADSHOT' : '擊倒  DOWN', part === 'head' ? '#ffb347' : '#7ff3ff'); }
   } else if (wh) {
     const kind = /metal|rust|corr|olive/.test(wh.mat) ? 'metal' : wh.mat === 'glass' ? 'glass' : wh.mat === 'wood' ? 'concrete' : 'concrete';
     journey?.overwatch?.near(end, G); fx.impact(end, wh.n, kind, shot.weapon === 'rifle' ? [1.2, 2.2, 3.5] : [1, 1.8, 3], shot.weapon === 'rifle' ? 1.1 : 0.6);
@@ -956,7 +958,7 @@ function playerShoot(shot) {
   }
   // 附近的敵人聽到槍聲
   hearNoise(G, player.pos, G.loud ?? 32, .8);
-  recoilV += (shot.weapon === 'rifle' ? (vm.scoped ? 0.03 : 0.022) : 0.008) * 14;
+  feel.fire(shot.weapon, vm.scoped, vm.ads);
 }
 function scoutShoot(shot) {
   const { from, dir: d } = shot, wh = shotRay(from, d, shot.range);
@@ -1054,8 +1056,8 @@ function bodyCamera() {
   vm.holder.visible = true; vm.arms.root.visible = true;
   input.keys.delete('M0'); input.keys.delete('Tfire');
 }
-let dmgFlash = 0, shakeK = 0;
-function shake(k) { shakeK = Math.min(1.5, shakeK + k); }
+let dmgFlash = 0;
+function shake(k) { feel.jolt(k); }
 function hurtPlayer(dmg, from) {
   if (dmg > 0 && G.scout?.active && !finale && !M6) { dmg *= .5; G.scout.bodyT = 1.4; if (player.shield - dmg <= 0) { G.scout.attacked(); bodyCamera(); shake(.5); } }   // 操控中主角蹲低掩蔽：傷害減半，護盾破了才切回
   if (q.has('god') || player.dead || finale || M6) return;
@@ -1075,7 +1077,8 @@ player.onShieldBreak = () => audio.shieldBreak();
 player.onRecharge = () => audio.shieldRecharge();
 player.onStep = (k) => { audio.step(stepSurface(), k); hearNoise(G, player.pos, player.crouchK > .5 ? 3 : player.sprint ? 14 : 8, player.crouchK > .5 ? .08 : .18); };
 player.onJump = () => audio.jump();
-player.onLand = (k) => { audio.land(k); vm.land(k * 0.5); shake(k * 0.2); };
+player.onLand = (k) => { audio.land(k); vm.land(k * 0.5); feel.land(k); shake(k * 0.08); };
+player.onSlide = () => { audio.slide(); vm.land(.5); feel.jolt(.1); hearNoise(G, player.pos, 12, .18); };
 function stepSurface() { const p = player.pos; if (p.y > 1 || (p.z > 52 && p.x > 10)) return 'metal'; if (p.x < -86 && p.z < -58) return 'gravel'; return 'concrete'; }
 
 function die() {
@@ -1474,15 +1477,15 @@ function toTitle() {
 
 // ---------------------------------------------------------------- 主迴圈
 const clock = new THREE.Clock();
-let titleT = 0, crouchToggle = false;
+let titleT = 0, crouchToggle = false, slideK = 0, fovNow = FOV, firing = 0;
 const frameGate = new FrameGate();
-const FPS = q.has('fps') ? +q.get('fps') : 60;
+const FPS = q.has('fps') ? +q.get('fps') : 60, pace = new RefreshGate(); window.__pace = pace;   // 沒指定 fps：配合螢幕更新率
 const speed = autoQuality({ gl: renderer.getContext(), store, set: setQuality, level: () => store.get('q', 1), playing: () => state === 'play', limit: FPS || 60 });
 window.__speed = speed;
 function frame(now = performance.now()) {
   requestAnimationFrame(frame);
   if (document.hidden || state === 'paused') { clock.getDelta(); input.endFrame(); return; }
-  if (!frameGate.ready(now, state === 'title' ? 30 : FPS)) return;
+  if (state === 'title' || q.has('fps') ? !frameGate.ready(now, state === 'title' ? 30 : FPS) : !pace.ready(now)) return;
   speed.frame(now, renderer.info);
   spare.tick(now);
   grounded.tick(.016, camera.position);
@@ -1531,7 +1534,8 @@ function frame(now = performance.now()) {
   if(!inCab&&!onTruck&&!demo&&stage==='play'&&!finale&&!player.dead&&input.pressed('KeyJ')){G.ground.reader.open(G.ground.historyId());input.endFrame();return;}
   if (stage === 'play' && !finale && !onRoad && !onTruck && input.pressed('KeyM')) { showFieldMap(); input.endFrame(); return; }
   if (c.pause && (!finale||finale.pilot)) { pause(); input.endFrame(); return; }
-  if (!inCab && !G.scout.active && (input.pressed('KeyC') || input.pressed('Tod'))) crouchToggle = !crouchToggle;
+  if (!inCab && !G.scout.active && (input.pressed('KeyC') || input.pressed('Tod') || input.pressed('ControlLeft') && player.sprintK > .5)) { const low = player.slide(); crouchToggle = input.pressed('ControlLeft') ? false : low || !crouchToggle; }
+  if (player.sprintK > .95 && !store.get('slidetip', 0) && stage === 'play') { store.set('slidetip', 1); hud.note(input.touch.on ? '跑步中點蹲　滑鏟' : '跑步中按 C　滑鏟', '#7ff3ff'); }
   vm.far = !!G.roofs.on; post.gain = vm.far && vm.scoped ? 1.55 : 1;   // 屋頂開鏡：放大、集光，看得清楚街上的人
   G.scout.locked = droneLocked(campaign, chapter, G.journeyState, done); { const spare = !campaign && chapter === 2; G.scout.repair = spare ? 5 : 0; G.scout.tough = spare ? .55 : 1; }   // 第二章整條街都在打它：耐打一點，車上有備品修得快
   if (input.touch.on) $('tScout').style.visibility = G.scout.locked ? 'hidden' : '';
@@ -1540,9 +1544,10 @@ function frame(now = performance.now()) {
   if (stage === 'play' && !finale && !demo && !player.dead && !G.scout.active && (input.pressed('KeyB') || input.pressed('Tnvg'))) G.nvg.toggle();
   if (G.scout.escort && (inCab || G.ground.occupied)) G.scout.return();
   const run = K.has('ShiftLeft') || K.has('ShiftRight') || K.has('Tboost');
-  if (run && c.my > 0.3) crouchToggle = false;
+  if (run && c.my > 0.3 && player.slideT <= 0) crouchToggle = false;
+  firing = K.has('M0') || K.has('Tfire') || input.pressed('M0') ? .3 : firing - dt;   // 開火優先：按著衝刺也會先把槍舉起來打
   const lookK = vm.scoped ? vm.scopeFov / FOV * 1.1 : 1 - vm.ads * 0.3;
-  let ctl = { mx: c.mx, my: c.my, lookX: c.lookX * lookK, lookY: c.lookY * lookK, jump: c.jump, sprint: run && !vm.scoped, crouch: crouchToggle || K.has('ControlLeft'), ads: K.has('M2') || K.has('Tmsl') };
+  let ctl = { mx: c.mx, my: c.my, lookX: c.lookX * lookK, lookY: c.lookY * lookK, jump: c.jump, sprint: run && !vm.scoped && firing <= 0, crouch: crouchToggle || K.has('ControlLeft'), ads: K.has('M2') || K.has('Tmsl') };
   if (window.__botCtl) ctl = { mx: 0, my: 0, lookX: 0, lookY: 0, jump: false, sprint: false, crouch: false, ads: false, ...window.__botCtl };   // 測試腳本用：自動走路
   if (guard.up) { ctl.slow = guard.slow; ctl.sprint = false; }
   if (stage === 'play' && !finale) {
@@ -1559,26 +1564,24 @@ function frame(now = performance.now()) {
     player.update(dt, G.scout.active || G.ground.occupied ? { mx: 0, my: 0, lookX: 0, lookY: 0, crouch: player.crouchK > .5 } : ctl);
     G.ground.blockFoot(player);
     // 後座造成的鏡頭上揚（大部分會回來）
-    recoilV -= recoil * 60 * dt; recoilV *= Math.exp(-14 * dt); recoil += recoilV * dt;
-    player.pitch = clamp(player.pitch + recoilV * dt * 0.35, -1.45, 1.45);
+    player.pitch = clamp(player.pitch + feel.update(dt), -1.45, 1.45);
   }
   // 鏡頭
   if (!finale) {
     const eyeY = player.pos.y + player.eyeH;
     const bob = inCab ? 0 : player.grounded ? Math.sin(player.stepPh * Math.PI * 2) * 0.025 * Math.min(1, player.moveK) * (1 - vm.ads * 0.8) : 0;
-    let yaw = player.yaw, pitch = player.pitch + recoil;
+    let yaw = player.yaw + feel.y, pitch = player.pitch + feel.p;
     // 狙擊鏡晃動（屏息幾乎不動）
     if (vm.scoped) { const k = vm.holding ? 0.1 : 1 + player.stam; yaw += Math.sin(G.t * 0.9) * 0.0035 * k + Math.sin(G.t * 2.3) * 0.0012 * k; pitch += Math.sin(G.t * 1.3) * 0.003 * k; }
-    shakeK *= Math.exp(-dt * 5);
-    const sh = shakeK * 0.02;
-    camera.position.set(player.pos.x, eyeY + Math.abs(bob), player.pos.z);
-    camera.rotation.set(pitch + (Math.random() - 0.5) * sh, yaw + Math.PI + (Math.random() - 0.5) * sh, bob * 0.3 + (vm.camRoll || 0) + player.vaultLean * .038 + (Math.random() - 0.5) * sh * 0.5);
+    slideK += ((player.slideT > 0 ? 1 : 0) - slideK) * (1 - Math.exp(-dt * 12));
+    camera.position.set(player.pos.x, eyeY + Math.abs(bob) + feel.dip, player.pos.z);
+    camera.rotation.set(pitch + feel.noise(0), yaw + Math.PI + feel.noise(1), bob * 0.3 + (vm.camRoll || 0) + player.vaultLean * .038 + feel.roll + slideK * .045 + feel.noise(2) * .6);
     G.playerEye.set(player.pos.x, eyeY, player.pos.z);
     if (player.dead) { camera.position.y = player.pos.y + 0.35; camera.rotation.z = 0.7; }
   } else updateFinale(dt,c);
   // FOV：舉槍放大（長槍：進鏡才放大）
-  const W = vm.W, fovT = lerp(FOV, vm.scoped ? vm.scopeFov : W.fov, vm.cur === 'rifle' ? (vm.scoped ? 1 : vm.ads * 0.2) : vm.ads) + player.sprintK * 4;
-  camera.fov = vm.scoped ? fovT : lerp(camera.fov, fovT, 1 - Math.exp(-dt * 18));
+  const W = vm.W, fovT = lerp(FOV, vm.scoped ? vm.scopeFov : W.fov, vm.cur === 'rifle' ? (vm.scoped ? 1 : vm.ads * 0.2) : vm.ads) + player.sprintK * 4 + slideK * 6;
+  fovNow = vm.scoped ? fovT : lerp(fovNow, fovT, 1 - Math.exp(-dt * 18)); camera.fov = fovNow + feel.fov;
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
   // 武器

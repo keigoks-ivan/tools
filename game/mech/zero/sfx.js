@@ -309,6 +309,18 @@ export class ZeroAudio extends Audio {
     v.done();
   }
 
+  // 滑鏟：護膝和裝甲刮過地面，越滑越慢
+  slide() {
+    if (!this._ok()) return;
+    const v = this._voice(this.bus.body, 2); if (!v) return;
+    const t = this._now(), o = v.out;
+    this._thump(v, o, t, 96, 46, .22, .14, 1.6);
+    this._N(v, o, { t, b: 'p', a: .015, d: .58, g: .26, ft: 'bandpass', f: 1500, f1: 520, q: .7 });
+    this._N(v, o, { t, b: 'b', a: .01, d: .5, g: .22, ft: 'lowpass', f: 420, f1: 180, q: .8 });
+    this._gran(v, o, { t: t + .02, dur: .5, b: 'w', ft: 'bandpass', fr: [1300, 3400], q: 2, g: .06, gd: [.003, .012], gap: [.004, .02], fade: true });
+    v.done();
+  }
+
   land(strength) {
     if (!this._ok()) return;
     const s = clamp(num(strength, 1), 0.2, 1.6), k = 0.75 * Math.min(s, 1.3);
@@ -974,7 +986,7 @@ for (const k of ['iceCrack', 'iceBreak', 'coldBurst', 'slam', 'azureShot', 'azur
 
 // 任何音效錯誤都不能拖垮遊戲迴圈：子類公開方法一樣包 try／catch，只警告一次。
 for (const k of [
-  'rifle', 'pistol', 'dry', 'reload', 'swap', 'scope', 'step', 'jump', 'land', 'breath', 'holdBreath',
+  'rifle', 'pistol', 'dry', 'reload', 'swap', 'scope', 'step', 'jump', 'land', 'slide', 'breath', 'holdBreath',
   'hurt', 'shieldBreak', 'shieldRecharge', 'lowHealth', 'enemyShot', 'sniperGlint', 'whiz', 'hit', 'hitmark',
   'bodyFall', 'trooperStep', 'radio', 'droneLoop', 'droneStop', 'alarm', 'door', 'mechBoot', 'grenade', 'smg', 'throw', 'iceCrack', 'iceBreak', 'coldBurst', 'slam', 'azureShot', 'azureUp', 'cannon',
 ]) {

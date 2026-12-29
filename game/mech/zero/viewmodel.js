@@ -163,8 +163,10 @@ export class ViewModel {
     this.cd -= dt;
     const trig = c.fire, press = trig && !this.lastTrigger;
     this.lastTrigger = trig;
-    const wantFire = press || (W.auto && trig && this.cd < -(W.autoRof - W.rof));
-    if (wantFire && !this.busy && this.cd <= 0 && p.sprintK < 0.35) {
+    if (press) this.fireWant = .24; else this.fireWant = (this.fireWant || 0) - dt;   // 衝刺收槍、換槍、上一發還沒好時先按：記住，一好就打
+    const wantFire = this.fireWant > 0 || (W.auto && trig && this.cd < -(W.autoRof - W.rof));
+    if (wantFire && !this.busy && this.cd <= 0 && p.sprintK < 0.5) {
+      this.fireWant = 0;
       if (this.ammo[this.cur] <= 0) { if (press) { this.audio.dry(); this.reload(); } }
       else {
         this.ammo[this.cur]--; this.cd = W.rof; this.cycleT = 0;

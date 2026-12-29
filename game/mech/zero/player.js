@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 
 const clamp = THREE.MathUtils.clamp;
+// 滑鏟：衝刺中按蹲。t＝多久、v＝起步速度、end＝收尾速度、cd＝下一次要隔多久
+export const SLIDE = { t: .68, v: 9.4, end: 4.2, min: 5.2, cd: .5, turn: 2.2 };
 export const P = {
   r: 0.34, stand: 1.62, crouch: 1.05, head: 0.14,
   walk: 4.3, run: 6.9, crouchV: 2.3, adsV: 2.6,
@@ -61,7 +63,7 @@ export class Pilot {
     this.stepPh = 0; this.stepSide = 0; this.onStep = null; this.onLand = null;
     this.moveK = 0;    // 移動速度 0..1（給晃動、準心擴散）
     this.stam = 0;     // 喘（衝刺累積）
-    this.frozen = false; this.vault = null; this.vaultLean = 0;
+    this.frozen = false; this.vault = null; this.vaultLean = 0; this.jumpWant = this.slideT = this.slideCd = 0; this.slideDir = new THREE.Vector3();
     this.stepLag = this.lastRise = 0;   // 踩上一階、走進樓梯口時身體一格就到位，視線慢半拍跟上
   }
   // Each game can tune recovery without changing the series movement or defaults.
@@ -70,7 +72,7 @@ export class Pilot {
     this.recovery = { shieldDelay: value('shieldDelay', P.regen), shieldRate: value('shieldRate', P.shieldRate), healthFloor: Math.min(P.hp, value('healthFloor', 40)), healthRate: value('healthRate', 6) };
   }
   reset(p, yaw) {
-    this.frozen = false; this.vault = null; this.vaultLean = 0;
+    this.frozen = false; this.vault = null; this.vaultLean = 0; this.jumpWant = this.slideT = this.slideCd = 0;
     this.sprint = false; this.sprintK = this.moveK = this.airT = this.stam = 0; this.grounded = true;
     this.stepPh = 0; this.stepSide = 0; this.stepLag = this.lastRise = 0;
     this.pos.copy(p); this.vel.set(0, 0, 0); this.yaw = yaw; this.pitch = 0;
@@ -80,6 +82,12 @@ export class Pilot {
   get eye() { return new THREE.Vector3(this.pos.x, this.pos.y + this.eyeH, this.pos.z); }
   fwd(out = new THREE.Vector3()) { return out.set(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch)); }
 
+  // 衝刺中按蹲：往移動方向滑出去；回傳有沒有滑成
+  slide() {
+    const v = Math.hypot(this.vel.x, this.vel.z);
+    if (this.slideT > 0 || this.slideCd > 0 || !this.grounded || this.vault || this.frozen || v < SLIDE.min || this.sprintK < .5) return false;
+    this.slideDir.set(this.vel.x / v, 0, this.vel.z / v); this.slideT = SLIDE.t; this.onSlide?.(); return true;
+  }
   vaultPath(dir) { return crossingPath(this.solid,this.pos,dir); }
   moveVault(dt) {
     const v=this.vault;
@@ -107,10 +115,15 @@ export class Pilot {
       if(this.vault)this.onJump?.();
     }
     if(this.vault){this.moveVault(dt);this.hurtT+=dt;return;}
+    // 早一點點按、或剛踩空才按，都算跳成功
+    this.jumpWant = c.jump ? .12 : Math.max(0, this.jumpWant - dt); this.slideCd -= dt;
+    const jump = this.jumpWant > 0 && (this.grounded || this.airT < .1 && this.vel.y <= 0);
+    if (this.slideT > 0 && ((this.slideT -= dt) <= 0 || !this.grounded || jump)) { this.slideT = 0; this.slideCd = SLIDE.cd; }
+    const sliding = this.slideT > 0;
     // 蹲（頭頂有東西就站不起來）
-    let want = c.crouch ? 1 : 0;
+    let want = c.crouch || sliding ? 1 : 0;
     if (!want && this.crouchK > 0.05 && S.ceilAt(p.x, p.z, p.y + 0.5, P.r * 0.8) < p.y + P.stand + 0.1) want = 1;
-    this.crouchK += clamp(want - this.crouchK, -dt * 6, dt * 6);
+    this.crouchK += clamp(want - this.crouchK, -dt * 6, dt * (sliding ? 9 : 6));
     const tall = THREE.MathUtils.lerp(P.stand, P.crouch, this.crouchK), y0 = p.y;   // 碰撞用的身高，不受視線緩衝影響
     // 目標速度
     const fwd = new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
@@ -118,7 +131,7 @@ export class Pilot {
     const wish = new THREE.Vector3().addScaledVector(fwd, c.my).addScaledVector(right, c.mx);
     const wl = wish.length(); if (wl > 1) wish.divideScalar(wl);
     this.sprint = c.sprint && c.my > 0.3 && !c.ads && this.crouchK < 0.3;
-    this.sprintK += clamp((this.sprint ? 1 : 0) - this.sprintK, -dt * 5, dt * 5);
+    this.sprintK += clamp((this.sprint ? 1 : 0) - this.sprintK, -dt * 9, dt * 5);
     let vmax = this.sprint ? P.run : P.walk;
     if (c.ads) vmax = Math.min(vmax, P.adsV);
     vmax = THREE.MathUtils.lerp(vmax, P.crouchV, this.crouchK);
@@ -129,8 +142,12 @@ export class Pilot {
     const dv = tgt.sub(h), dl = dv.length(), mx = k * dt;
     if (dl > mx) dv.multiplyScalar(mx / dl);
     this.vel.x += dv.x; this.vel.z += dv.z;
+    if (sliding) {   // 速度先快後慢，方向可以稍微跟著視線轉
+      const u = 1 - this.slideT / SLIDE.t, v = SLIDE.v + (SLIDE.end - SLIDE.v) * u * u, a = 1 - Math.exp(-SLIDE.turn * dt * (c.my > .3 ? 1 : 0));
+      this.slideDir.lerp(fwd, a).normalize(); this.vel.x = this.slideDir.x * v; this.vel.z = this.slideDir.z * v;
+    }
     // 跳
-    if (c.jump && this.grounded && this.crouchK < 0.5) { this.vel.y = P.jump; this.grounded = false; this.onJump && this.onJump(); }
+    if (jump && (this.crouchK < 0.5 || this.slideCd === SLIDE.cd)) { this.vel.y = P.jump; this.grounded = false; this.jumpWant = 0; this.airT = Math.max(this.airT, .1); this.onJump && this.onJump(); }
     this.vel.y -= P.g * dt;
     // 移動（分兩步，避免穿牆）
     const n = Math.ceil(Math.hypot(this.vel.x, this.vel.z) * dt / 0.2) || 1;
@@ -164,7 +181,7 @@ export class Pilot {
     const sp = Math.hypot(this.vel.x, this.vel.z);
     this.moveK = clamp(sp / P.walk, 0, 1.6);
     // 腳步
-    if (this.grounded && sp > 0.8) {
+    if (this.grounded && sp > 0.8 && !sliding) {
       this.stepPh += dt * sp / (this.sprint ? 1.9 : 1.45);
       if (this.stepPh >= 1) { this.stepPh -= 1; this.stepSide ^= 1; this.onStep && this.onStep(clamp(sp / P.run, 0, 1)); }
     }

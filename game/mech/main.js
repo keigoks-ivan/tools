@@ -8,6 +8,7 @@ import { FLIGHT, flightRush } from './flight.mjs';
 import { frameTitle, createFieldTitle } from './title-visual.mjs?v=3';
 import { createTitleHarbor } from './title-harbor.mjs?v=4';
 import { qualityLevel, pixelRatio, FrameGate } from './runtime.js';
+import { RefreshGate } from './frame-rate.mjs';
 import { releaseOnLeave } from './leave-page.mjs';
 import { LiteMode } from './lite-mode.mjs';
 import { autoQuality } from './auto-quality.mjs';
@@ -935,15 +936,15 @@ async function game() {
   const idle = { mx: 0, my: 0, lookX: 0, lookY: 0 };
   window.__game = { fake: null, titleVisual, launch: (n) => launch(n), toTitle: () => toTitle(), player, hero, world, post, cockpit, camera, get combat() { return combat; }, get ground() { return ground; }, get state() { return state; }, get coda() { return codaTarget(); }, get codaFilm() { return coda?.film || null; }, get airFight() { return coda?.air || null; }, fx, audio, input };
 
-  // 每秒最多畫 60 張：120Hz 螢幕不會多畫一倍（?fps=0 不限、?fps=30 之類可改）
-  const FPS = q.has('fps') ? +q.get('fps') : 60;
+  // 配合螢幕更新率，每張間隔一樣長（見 frame-rate.mjs）；?fps=0 不限、?fps=30 之類可指定
+  const FPS = q.has('fps') ? +q.get('fps') : 60, pace = new RefreshGate(); window.__game.pace = pace;
   const frameGate = new FrameGate();
   const speed = autoQuality({ gl: renderer.getContext(), store, set: setQuality, level: () => store.get('q', 1), playing: () => ['boot', 'play', 'coda', 'ground'].includes(state), limit: FPS || 60 });
   window.__game.speed = speed;
   function frame(now) {
     requestAnimationFrame(frame);
     if (document.hidden || state === 'paused') { clock.getDelta(); input.endFrame(); return; }
-    if (!frameGate.ready(now, state === 'brief' ? 15 : state === 'title' ? 30 : FPS)) return;
+    const idle = state === 'brief' ? 15 : state === 'title' ? 30 : 0; if (idle || q.has('fps') ? !frameGate.ready(now, idle || FPS) : !pace.ready(now)) return;
     speed.frame(now, renderer.info);
     tick(Math.min(0.05, clock.getDelta()));
   }
