@@ -433,8 +433,10 @@ export function buildZeroJourney(scene,M,b,P,solid,mats) {
     alarmLamp.visible=false;
     if(n===2)link.reset(G);
     if(done.has('C2'))M.items.radio.h.install();
-    garage.set(+(done.has('B2')||!!G.journeyState.rescuedHousehold)); station.set(+done.has('C2'));
-    market.set(1);north.set(+(n>2));blockade.reset(G,n,done);watch.reset(G,n,done);blackoutWard.reset(G,n,done);gate.set(+done.has('E'));
+    // 門開了就存檔：從那個存檔點回來，門要照樣開著
+    const opened=G.journeyState.controls||{};
+    garage.set(+(done.has('B2')||!!opened.garage||!!G.journeyState.rescuedHousehold)); station.set(+done.has('C2'));
+    market.set(1);north.set(+(n>2));blockade.reset(G,n,done);watch.reset(G,n,done);blackoutWard.reset(G,n,done);gate.set(+(done.has('E')||!!opened.gate));
     road.set(+(n>4));highway.reset(G,n,done);
     lift.set(0);
     marketT=done.has('C')?3:0;collapse(marketT);

@@ -153,7 +153,7 @@ test('第七機庫：追上拖車、脫鉤、解三道鎖、爬上駕駛艙，�
   } finally {delete globalThis.document;map.journey.hauler.hide(G);G.hound=G.hero=undefined;G.enemies=[];}
 });
 
-test('the garage shutter moves with its collider and closes on checkpoint reset',()=>{
+test('the garage shutter moves with its collider and follows the checkpoint on reset',()=>{
   G.journeyState={};
   map.journey.reset(1,new Set(),G);
   const panel=scene.getObjectByName('zero-工場');
@@ -164,10 +164,24 @@ test('the garage shutter moves with its collider and closes on checkpoint reset'
   assert(panel.visible&&panel.position.y>0&&panel.position.y<1.4&&blocks());
   map.journey.update(.65,G,1,new Set());
   assert(!panel.visible&&!blocks());
-  map.journey.reset(1,new Set(['B']),G);
+  // 開門後存的檔：門要照樣開著，不然任務叫人走出去、門卻關死
+  const opened=JSON.parse(JSON.stringify(G.journeyState));
+  G.journeyState={};map.journey.reset(1,new Set(['B']),G);
   assert(panel.visible&&blocks());
+  G.journeyState=opened;map.journey.reset(1,new Set(['B']),G);
+  assert(!panel.visible&&!blocks());
+  G.journeyState={};
   map.journey.reset(1,new Set(['B','B2']),G);
   assert(!panel.visible&&!blocks());
+});
+
+test('the hangar gate stays open when the checkpoint was saved after opening it',()=>{
+  const states=[{}, {controls:{gate:true}}], open=states.map(s=>{
+    G.journeyState=s;map.journey.reset(4,new Set(['J1','J3']),G);
+    return !solid.ray(at([28,20.5,1.4]),new THREE.Vector3(0,0,1),2);
+  });
+  G.journeyState={};
+  assert.deepEqual(open,[false,true]);
 });
 
 test('蒼焰砸下來的地方和重試落點，周圍都留出機甲空間',()=>{
