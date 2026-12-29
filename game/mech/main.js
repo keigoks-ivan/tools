@@ -2,7 +2,7 @@
 //   流程：標題（機體展示鏡頭＋選關）→ 開機（擋板升起）→ 戰鬥（一關）→ 暫停／結算 → 下一關
 //   ?show=… 或 ?free 會改載入 preview.js（美術／動作預覽）
 import { briefCard, han } from './chapter-card.mjs?v=4';
-import { titleScreen, titleType } from './title-screen.mjs?v=4';
+import { titleScreen, titleType } from './title-screen.mjs?v=5';
 import * as THREE from 'three';
 import { FLIGHT, flightRush } from './flight.mjs';
 import { frameTitle, createFieldTitle } from './title-visual.mjs?v=3';
