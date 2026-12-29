@@ -6,6 +6,7 @@ import { carMaterials } from './props.js';
 import { Builder } from './kit.js';
 import { buildHighway } from './highway-set.mjs';
 import { reach } from './one-eye.mjs';
+import { Prewarm } from './prewarm.mjs';
 import { at, SPAN, HALF, EDGE, CHECKS, END, TOLL, LEAP1, RAMP2, STAND2, RAMP3, RAMP4, BEATS, deck, newCar, drive, steerClear, CAR, PARK } from './highway-plan.mjs';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, rr = (a, b) => a + Math.random() * (b - a);
@@ -92,6 +93,13 @@ export function createHighway(root, light, mats) {
   function beamTo(p, s) { G.fx.beam(eye, p); for (const w of [.06, .14]) G.fx.beams.push({ a: eye.clone(), b: p.clone(), t: 0, life: .28, w, c: [6, 1.1, .22] }); G.fx.flash(eye, new THREE.Color(1, .4, .2), 170, 26, .2); G.audio.enemyBeam?.(eye); boom(p, s); }
   function boom(p, s) { G.fx.explode(p, s); G.audio.explosion(p, Math.min(1.2, s * .7)); }
   function dust(p, r, n, c = [.52, .48, .42]) { for (let i = 0; i < n; i++) { const a = i / n * 6.283 + rr(-.2, .2); G.fx.smoke.add({ p: V(p.x + Math.cos(a) * r * .3, p.y + rr(0, .5), p.z + Math.sin(a) * r * .3), v: V(Math.cos(a) * r, rr(.6, 2.6), Math.sin(a) * r), t: 0, life: rr(1, 2.1), s0: r * .18, s1: r * rr(.45, .75), a: .5, c: new THREE.Color(...c), rot: a, spin: rr(-.4, .4), drag: 2.2, rise: .5 }); } }
+  // 上車前的空檔：把整座高架、追兵、後照鏡分批送進顯示卡，黑畫面一開就能動
+  let early = null;
+  function prime(renderer, scene, each) {
+    if (!set || live || bootT || !parked?.root.visible) return;
+    if (!early) { early = new Prewarm([set.root, model.root, ...foes.map((f) => f.m.root), strip]); if (rt) renderer.initRenderTarget(rt); }
+    if (!early.done) early.step(renderer, scene, { each });
+  }
   function board() { bootT = .001; G.player.frozen = true; G.audio.door(V(...[PARK[0], PARK[2], PARK[1]])); }
 
   // ================= 開車
@@ -336,6 +344,6 @@ export function createHighway(root, light, mats) {
     if (t < 9 && check === 0) { x.globalAlpha = clamp(9 - t, 0, 1) * clamp(t * 2, 0, 1); x.font = '600 17px "Zen Kaku Gothic New","Noto Sans TC",sans-serif'; x.textAlign = 'center'; x.shadowBlur = 4; x.fillStyle = '#f1f6f7'; x.fillText('A D 閃　Shift 衝　左鍵 開槍', cx, by - 16); }
     x.restore(); if (hud.hit > 0) hud._confirm(cx, cy); hud.hit = Math.max(0, hud.hit - dt); 
   }
-  const api = { reset, hide, prepare, update, camera, mirror, blur, draw, board, get active() { return live; }, get booting() { return bootT > 0; }, get timeScale() { return live ? slow : 1; }, get finished() { return finished; }, get car() { return car; }, get set() { return set; }, get hound() { return H; }, get foes() { return foes; }, get lane() { return lane; }, get up() { return up; }, seek(s) { start(Math.max(0, CHECKS.filter((c) => c <= s).length - 1)); car.s = s; car.v = 36; H.s = s - 50; beat = BEATS.findIndex((b) => b[0] > s); if (beat < 0) beat = BEATS.length; for (const o of set.list) if (o.s < s) set.remove(o); set.tick(0, () => {}); } };
+  const api = { reset, hide, prepare, prime, update, camera, mirror, blur, draw, board, get active() { return live; }, get booting() { return bootT > 0; }, get timeScale() { return live ? slow : 1; }, get finished() { return finished; }, get car() { return car; }, get set() { return set; }, get hound() { return H; }, get foes() { return foes; }, get lane() { return lane; }, get up() { return up; }, seek(s) { start(Math.max(0, CHECKS.filter((c) => c <= s).length - 1)); car.s = s; car.v = 36; H.s = s - 50; beat = BEATS.findIndex((b) => b[0] > s); if (beat < 0) beat = BEATS.length; for (const o of set.list) if (o.s < s) set.remove(o); set.tick(0, () => {}); } };
   return api;
 }

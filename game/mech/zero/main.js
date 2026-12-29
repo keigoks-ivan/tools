@@ -1639,6 +1639,7 @@ function frame(now = performance.now()) {
   lightest.update(camera.position);
   post.u.speed.value = onRoad ? road.blur() : 0;
   if (onRoad) road.mirror(renderer, scene);
+  else if (stage === 'play' && chapter === 4) road?.prime?.(renderer, scene, lightest.on ? (o) => lightest.cheapen(o) : null);
   post.render(clock.elapsedTime);
   G.contacts.update(dt, G, camera);
   if(finale?.pilot)bootPanel.drawIgnition(hud,finale.pilot,input.touch.on);
