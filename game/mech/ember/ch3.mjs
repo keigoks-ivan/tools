@@ -4,8 +4,9 @@ import { Stage } from './stage.mjs';
 import { loadPack, solo, scrapMaterial } from './scrap.mjs';
 import { buildShore } from './shore.mjs';
 import { Crowd } from './crowd.mjs';
+import { Troop } from './troop.mjs';
 import { Titan } from './titan.mjs';
-import { SEA, LAND, TOP, height, land, inTrench, LEGS, FRONT, MG, FIGHTS, GUN, CHARGE, lob } from './shore-plan.mjs';
+import { SEA, LAND, TOP, height, land, inTrench, LEGS, FRONT, MG, FIGHTS, GUN, CHARGE, COVER, HULKS, lob } from './shore-plan.mjs';
 import { LINES } from './script.mjs';
 import { LOOKS, Soldier } from '../zero/human.js';
 import { TYPES } from '../zero/ai.js';
@@ -23,7 +24,7 @@ export async function build(ctx) {
   const Y = buildShore({ scene, solid, pack, surf, tex: { run, calm, grass, dirt } }), sea = Y.sea; sea.sun(stage); step(.1);
   const green = scrapMaterial(surf.rust, { wear: .17, panel: 2.9 }), grey = scrapMaterial(surf.rust, { wear: .14, panel: 2.7, tint: [1.06, 1.0, .92] });
   const friend = new Titan(pack, green), foe = new Titan(pack, grey, { foe: true }), friend2 = new Titan(pack, green, { name: '遠處的重砲機' }), foe2 = new Titan(pack, grey, { foe: true, name: '遠處的敵機' }), titans = [friend, foe, friend2, foe2]; for (const t of titans) { t.on = false; t.root.visible = false; t.v = 0; Y.root.add(t.root); } for (const t of [friend2, foe2]) t.root.traverse((o) => { o.castShadow = false; });
-  const dog = createAlly(G), over = (x, z) => inTrench(x, z, .9) ? 1.0 : 0, tall = (x, z) => z > 72.6 ? land(z) + (over(x, z) ? 0 : 0) : height(x, z), crowd = new Crowd(pack, CHARGE.n, { height: tall, over: (x, z) => over(x, z) * .75 }); Y.root.add(crowd.root);
+  const dog = createAlly(G), over = (x, z) => inTrench(x, z, .9) ? 1.0 : 0, tall = (x, z) => z > 72.6 ? land(z) + (over(x, z) ? 0 : 0) : height(x, z), troop = new Troop(kit, 'landing', 44), crowd = new Crowd(pack, CHARGE.n, { height: tall, over: (x, z) => over(x, z) * .75, troop }); Y.root.add(crowd.root, troop.root); crowd.avoid = [...COVER.map(([, x, z]) => [x, z, 1.7]), ...HULKS.map(([k, x, z]) => [x, z, k === 'tank' ? 3.4 : 3.6])];
   const S = { at: 'craft', t: 0, queue: [], said: new Set(), leg: 0, ph: 'pin', shot: -99, slow: 1, slowT: 0, front: FRONT[0], shellT: 0, bigT: 0, film: 0, wave: 0, hold: 0, clash: 0, smokeT: 0 };
   // ---- 登陸艇
   const boat = { root: new THREE.Group(), ramp: solo(pack.ramp, Y.hullMat, '跳板'), p: V(0, 1, CRAFT.z0), open: 0, v: 0 }; boat.root.add(solo(pack.craft, Y.hullMat, '我們的登陸艇'), boat.ramp); boat.root.rotation.order = 'YXZ'; boat.ramp.position.set(0, -.02, 5.5); Y.root.add(boat.root);
@@ -142,7 +143,7 @@ export async function build(ctx) {
   const C = {
     stage, memory: { tint: [.99, 1.0, .93], fade: .26 }, cast: ['trooper', 'officer', 'shield'], armed: false, seat: false, film: false, checkpoint: 'start', get timeScale() { return S.slowT > 0 ? S.slow : 1; }, state: S, titans, friend, foe, dog, crowd, squad, nests, shore: Y, boat, gun: cannonGun, order: ORDER,
     enter(at) {
-      const n = Math.max(0, ORDER.indexOf(at || 'start')); S.queue.length = S.cans.length = 0; S.slowT = 0; S.dogAim = null; S.first = n > 0; S.shot = G.t; S.gunT = 2; S.foeUp = false; S.landed = true; C.film = C.seat = false; C.armed = true; C.checkpoint = ORDER[n]; if (!n) S.said.clear(); cannonGun.shell = null; charge.visible = false; Y.smokes.length = 3; Y.breach(n >= 5); resetNests(n >= 5); G.mate = dog; dog.show(true); dog.arm(true); dog.s.crouchT = 0; player.frozen = false; player.setRecovery({ healthFloor: 100, healthRate: 12 }); hideTitans(); crowd.cap = Math.round(CHARGE.n * [.55, .8, 1][clamp(fx.quality ?? 1, 0, 2)]); crowd.show(true); muster(); foe.fall = 0; sea.uniforms.calm.value = .16;
+      const n = Math.max(0, ORDER.indexOf(at || 'start')); S.queue.length = S.cans.length = 0; S.slowT = 0; S.dogAim = null; S.first = n > 0; S.shot = G.t; S.gunT = 2; S.foeUp = false; S.landed = true; C.film = C.seat = false; C.armed = true; C.checkpoint = ORDER[n]; if (!n) S.said.clear(); cannonGun.shell = null; charge.visible = false; Y.smokes.length = 3; Y.breach(n >= 5); resetNests(n >= 5); G.mate = dog; dog.show(true); dog.arm(true); dog.s.crouchT = 0; player.frozen = false; player.setRecovery({ healthFloor: 100, healthRate: 12 }); hideTitans(); crowd.close = [14, 28, 44][clamp(fx.quality ?? 1, 0, 2)]; crowd.cap = Math.round(CHARGE.n * [.55, .8, 1][clamp(fx.quality ?? 1, 0, 2)]); crowd.show(true); muster(); foe.fall = 0; sea.uniforms.calm.value = .16;
       if (!n) { C.seat = true; C.armed = false; docked(false); Object.assign(boat, { open: 0, v: CRAFT.speed }); boat.p.set(0, 1, CRAFT.z0); player.reset(V(0, 1, CRAFT.z0), 0); player.pitch = 0; dog.order = { at: V(), near: 99, done: true }; spawnTitan(friend, 19, CRAFT.z0 + 10, 0); spawnTitan(friend2, -72, CRAFT.z0 + 24, 0); S.front = FRONT[0]; crowd.reset({ x: 46, z0: -12, z1: 14, clear: 5 }); to('craft'); }
       else {
         park(); for (const i of [0, 1]) { const g = squad[i]; g.s.root.visible = g.gun.visible = false; g.down = true; g.gone = true; } const z = n < 4 ? [0, -2, 21, 39][n] : n === 4 ? 68.5 : n === 5 ? 70 : 130, x = [0, .6, LEGS[0].you[0], -11.4, -3.4, -3, .4, 0][n]; start(x, z, 0); spawnTitan(friend, n < 5 ? 30 : RING.friend[0], n < 5 ? [0, 0, 28, 46, 58][n] : RING.friend[1], n < 5 ? 0 : RING.yaw); spawnTitan(friend2, n < 5 ? -72 : -74, n < 5 ? 20 : 98, n < 5 ? 0 : Math.PI / 2); if (n >= 5) { spawnTitan(foe, n === 5 ? 66 : RING.foe[0], n === 5 ? 112 : RING.foe[1], RING.yaw - Math.PI); spawnTitan(foe2, -65.6, 98.5, -Math.PI / 2); }
