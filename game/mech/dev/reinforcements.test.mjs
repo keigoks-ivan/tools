@@ -21,11 +21,6 @@ test('opening mech arrivals build from one unit to pairs and trios before suppor
   assert.equal(times.filter(t => t < 24).length, 3);
   assert(times[wave.list.length] >= times[wave.list.length - 1] + 6);
   for (let i = 1; i < times.length; i++) assert(times[i] > times[i - 1]);
-  for (const config of Object.values(MECH_CONFIGS).filter(c => !c.dash)) {
-    const w = config.waves[0]; const main = w.list.map((_, i) => waveArrivalTime(w, i, true));
-    assert.equal(main.filter(t => t <= 10).length, 1);
-    assert(waveArrivalTime(w, w.list.length, true) >= main.at(-1) + 6);
-  }
   assert.equal(waveArrivalTime(wave, 2), 2.8);
   assert.equal(waveArrivalTime(wave, wave.list.length), 7);
 });
@@ -81,12 +76,12 @@ test('all three campaigns have finite authored reinforcements and leave infiltra
   assert.deepEqual(ENCOUNTERS.filter(e=>e.after).map(e=>[e.id,e.enemies.length]), [['D1',5],['D2',3],['D3',3],['I2',7]]);
   assert(LAST.flatMap(e => e.response?.enemies || []).length <= 19);
   assert.equal(MECH6.waves.flatMap(w => w.reinforce || []).length, 2);
-  assert.equal(Object.values(MECH_CONFIGS).filter(c => !c.dash).flatMap(c => c.waves).flatMap(w => w.reinforce).length, 5);
+  assert(Object.values(MECH_CONFIGS).every(c => c.dash));
   for (const E of [...ENCOUNTERS, ...LAST]) {
     if (E.operation?.bypass) assert(!E.response);
     for (const d of E.response?.enemies || []) { assert(Number.isFinite(d.x)); assert(Number.isFinite(d.z)); assert(E.response.delay >= 5); }
   }
-  for (const W of [ ...MECH6.waves.filter(w => w.reinforce), ...Object.values(MECH_CONFIGS).filter(c => !c.dash).flatMap(c => c.waves) ]) {
+  for (const W of MECH6.waves.filter(w => w.reinforce)) {
     assert(W.reinforce.length <= 2);
     assert(W.reinforce.every(d => d[0] === 'grunt' && Number.isFinite(d[1]) && Number.isFinite(d[2])));
     assert(W.reinforce.every(d => W.list.some(p => p[1] === d[1] && p[2] === d[2])));

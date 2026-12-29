@@ -1219,7 +1219,7 @@ async function startMech(replayBreakout = false) {
         entry.breakout = true;
         config = S.drydockBreakoutConfig(config, entry);
       } else {
-        if (!config.dash) config = S.applyEscortSupport(config, support); else config = { ...config, support };
+        config = { ...config, support };
       }
       if (!saved) writeSave('checkpoint', entry);
     }

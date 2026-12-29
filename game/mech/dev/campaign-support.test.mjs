@@ -1,10 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applyEscortSupport, escortSupport } from '../lastline/campaign-support.mjs';
-import { ENCOUNTERS, MECH_CONFIGS } from '../lastline/script.js';
+import { escortSupport } from '../lastline/campaign-support.mjs';
+import { ENCOUNTERS } from '../lastline/script.js';
 
-const plan = (chapter, ledger) => applyEscortSupport(MECH_CONFIGS[chapter], escortSupport(ledger));
-const timings = (config, wave) => config.waves[wave].operation.points.map(point => point.seconds);
 
 test('護送支援只讀作業成果與有效的廣播收據，已存組合優先', () => {
   const drydock = { crane: true, cooling: true, boot: true };
@@ -21,23 +19,4 @@ test('護送支援只讀作業成果與有效的廣播收據，已存組合優�
   assert.deepEqual(escortSupport(), {});
   const earned = Object.fromEntries(ENCOUNTERS.filter(e => e.operation?.reward).map(e => [e.operation.reward, true]));
   assert.deepEqual(escortSupport(earned), earned);
-});
-
-test('第 7 章沿原場地運用雙授權、醫療成果及港外廣播', () => {
-  const ordinary = plan(7, { broadcast: true });
-  assert.deepEqual(timings(ordinary, 0), [4, 4]);
-  assert.deepEqual(timings(ordinary, 1), [30]);
-  assert.deepEqual(timings(plan(7, { permit: true }), 0), [2, 4]);
-  assert.deepEqual(timings(plan(7, { auth: true }), 0), [4, 2]);
-  assert.deepEqual(timings(plan(7, { medics: true, manifest: true }), 1), [22]);
-  const supported = plan(7, {
-    permit: true, auth: true, medics: true, manifest: true,
-    vehicleSupport: ['oxygen-reserve', 'safe-cargo'], broadcast: { evidence: false, manifest: false },
-  });
-  assert.deepEqual(timings(supported, 0), [2, 2]);
-  assert.deepEqual(timings(supported, 1), [17]);
-  assert.deepEqual(timings(supported, 2), [6]);
-  assert.deepEqual(supported.waves[2].reinforce, ordinary.waves[2].reinforce.slice(0, -1));
-  assert.equal(supported.waves[2].list, ordinary.waves[2].list);
-  assert.equal(ordinary.waves[2].reinforce.length, 2);
 });

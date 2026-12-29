@@ -2,14 +2,14 @@
 import * as THREE from 'three';
 import { garrison } from '../zero/muster.mjs?v=9';
 import { MECH6 as PREQUEL_CONTROLS } from '../zero/script.js';
-export { escortSupport, applyEscortSupport } from './campaign-support.mjs';
+export { escortSupport } from './campaign-support.mjs';
 export { drydockBreakoutConfig } from './drydock-breakout.mjs';
 import { POWER } from './ignite-yard.mjs';
 import { X0, START as DASH_START, LEGS as DASH_LEGS } from './dash-plan.mjs';
 import { START as BARRAGE_START, LEGS as BARRAGE_LEGS } from './barrage-plan.mjs';
 import { LEGS as BOARDING_LEGS } from './boarding-plan.mjs';
-const OP = '白鷺', ME = '零號', CIV = '車隊長・米拉', YUI = '乘客・結衣', HQ = '聯邦指揮部', EN = '獵犬港區分隊', DOG = '黑犬';
-const HAYA = '隼（錄音）';
+import { LEGS as BEAST_LEGS } from './beast-plan.mjs';
+const OP = '白鷺', ME = '零號', EN = '獵犬港區分隊', DOG = '黑犬';
 const V = (x, z, y = 0) => new THREE.Vector3(x, y, z);
 export const SAVE_KEY = 'lastline';
 export const LAYOUT = 'harbor-v2';
@@ -32,7 +32,6 @@ export const CHAPTERS = [
 ];
 export const MECH_WALK = { ch: 0 };
 export const HATCH_ROUTE = [[4, 60], [4, 74, 7], [4, 90, 7], [4, 102, 12.4], [4, 105, 12.4], [32, 105, 12.4], [32, 99.8, 12.4], [40, 99.8, 12.4]];
-const node=(x,z,label,seconds=1)=>Object.assign([x,z],{label,seconds});
 const soldier = (x, z, type = 'trooper', more = {}) => ({ type, x, z, yaw: Math.PI, ...more });
 const drone = (x, z, y = 7) => ({ type: 'drone', x, z, y });
 const encounter = (id, ch, obj, guide, enemies, more = {}) => ({ id, ch, obj, fight: obj, guide, enemies, trigger: p => Math.hypot(p.x - guide[0], p.z - guide[1]) < 4, lines: [], done: [], ...more });
@@ -124,9 +123,8 @@ export const LINES = {
 };
 const keys = [['W A S D', '移動／滑鼠瞄準'], ['左鍵／右鍵', '40 發步槍／鎖定飛彈'], ['F', '防護罩・敵機失衡時光劍處決'], ['E', '光波砲；OD 滿時連覺醒一起放'], ['Shift', '點一下閃避，按住衝刺；抬頭就飛起來'], ['空白', '跳躍；按住升空'], ['滾輪', '拉到最近進駕駛艙，往後滾看機體'], ['Esc', '暫停／畫質設定']];
 const touch = PREQUEL_CONTROLS.touch;
-const wave = (title, go, list, lines, more = {}) => ({ title, sub: '守住車隊，清除敵軍', go: [...go, 90], cp: [go[0] - 22, go[1], Math.PI / 2], list, lines, obj: title, music: 4, repair: 0.18, ...more });
 const mission = new URL('./mission.js', import.meta.url).href;
-const common = { mission, sector: 2, keys, touch, flee: { path: [], lines: [] }, down: [[OP, '回到上一個安全路口。車隊狀態也會恢復，重新組織防線。']], clear: ['路口安全', '車隊繼續前進'], bossDown: [[OP, '敵方指揮機失去戰力！', true]] };
+const common = { mission, keys, touch, flee: { path: [], lines: [] }, down: [[OP, '回到上一個安全路口。車隊狀態也會恢復，重新組織防線。']], clear: ['路口安全', '車隊繼續前進'], bossDown: [[OP, '敵方指揮機失去戰力！', true]] };
 export const MECH_CONFIGS = {
   // 第四章「全速」：流程在 dash.mjs，這裡只放段落與台詞
   4: { ...common, chapter: 4, name: CHAPTERS[3].name, en: CHAPTERS[3].en, label: 'CHAPTER 4　全速', mission: new URL('./dash.mjs', import.meta.url).href, port: mission, dash: true, quick: true, next: 5,
@@ -138,7 +136,7 @@ export const MECH_CONFIGS = {
 export const MECH6 = MECH_CONFIGS[4];
 
 CHAPTERS[4].name='砲火';CHAPTERS[4].en='BARRAGE';
-CHAPTERS.push({n:6,name:'跳船',en:'BOARDING',mech:true},{n:7,name:'破曉閘門',en:'GATE AT DAWN',mech:true});
+CHAPTERS.push({n:6,name:'跳船',en:'BOARDING',mech:true},{n:7,name:'巨獸',en:'BEAST',mech:true});
 
 // 第五章「砲火」：流程在 barrage.mjs
 MECH_CONFIGS[5]={...common,chapter:5,name:CHAPTERS[4].name,en:CHAPTERS[4].en,label:'CHAPTER 5　砲火',mission:new URL('./barrage.mjs',import.meta.url).href,dash:true,quick:true,next:6,
@@ -152,27 +150,11 @@ MECH_CONFIGS[6]={...common,chapter:6,name:CHAPTERS[5].name,en:CHAPTERS[5].en,lab
   waves:BOARDING_LEGS.map((L,i)=>({title:L.title,sub:'',obj:'',go:[X0,0,999],cp:[[X0,102,Math.PI],[X0+96,-461,Math.PI],[X0+115,-868,Math.PI],[X0+20,-1598,Math.PI],[X0+20,-1662,0]][i],music:1,list:[],repair:i?.35:0,talk:[],boss:null,
     lines:[[],[],[],[],[['艦長','這艘船陪你一起沉。',true]]][i]})),
   down:[[DOG,'起來。還有船。']],clear:['鐵幕沉了',''],end:[[ME,'……那是什麼？']],fin:['第 7 章','巨獸']};
-MECH_CONFIGS[7]={...common,chapter:7,name:CHAPTERS[6].name,en:CHAPTERS[6].en,label:'CHAPTER 7　破曉閘門',final:true,
-  goal:['帶車隊衝上北堤','突破防護場，打開城外閘門'],
-  start:{x:106,z:-520,yaw:Math.PI/2,lines:[[CIV,'城外救援隊就在另一側。結衣還記得你說兩輛車一起走。零號，這次換我們替你留位置。'],[OP,'沿北堤一直往東。先在救援站接上兩份授權，沿途別讓車隊掉隊。']]},restart:{x:106,z:-520,yaw:Math.PI/2},
-  previousRoute:[[600,-120],[600,-260],[600,-360]],gate:[602,-520,Math.PI/2],
-  route:[[126,-520],[360,-520],[550,-520]],waves:[
-    wave('北堤入口',[126,-520],[['grunt',208,-545],['heavy',165,-474],['heli',269,-560,67]],[[OP,'啟用兩側的控制站。通往閘門的最後一條路，正從這裡打開。',true]],{
-      operation:{kind:'console',radius:16,points:[node(111,-539,'救援站西側授權',4),node(149,-500,'救援站東側授權',4)]},
-      intercept:{at:.44,list:[['heavy',312,-548],['grunt',290,-482]],call:'重裝機堵住堤頂！兩輛車都在這條路上。'}}),
-    wave('最後一班傷員',[360,-520],[['heavy',419,-553],['grunt',345,-464],['heli',464,-499,60]],[[CIV,'醫療組在堤頂接應。一號車要卸擔架，請幫我們撐一下。',true]],{
-      operation:{kind:'defend',radius:48,points:[node(360,-520,'掩護傷員通過隔離區',30)]},
-      intercept:{at:.46,list:[['heli',510,-446,74],['heli',564,-570,54]],call:'敵方隊長升起了防護場。兩架僚機正從閘口逼近！'}}),
-    wave('鎖潮・港區指揮機',[550,-520],[['ace',620,-467],['heavy',519,-554],['grunt',460,-463]],[[EN,'交出機體。指揮部會替這些人重新登記。'],[ME,'他們有名字。你們沒有權力把它擦掉。',true]],{
-      sub:'擊破兩座護盾塔，迎戰「鎖潮」',music:6,boss:{ap:2.15,name:'鎖潮'},repair:.25,
-      targets:[[488,-570,'北側護盾塔'],[606,-459,'南側護盾塔']],operation:{kind:'console',radius:16,points:[node(581,-520,'開啟城外撤離閘門',6)]}})],
-  end:[],fin:['破曉之後，仍有名字','IRON DUSK · LAST LINE　全篇完']};
-
-// 支援隊從同一條通道進場。保留每一波的支援名額，讓先前的海關警報與廣播成果能削減援軍。
-const columns={7:[[0,1],[1],[2,1]]};
-for(const [chapter,indices] of Object.entries(columns)) MECH_CONFIGS[chapter].waves.forEach((w,i)=>{
-  w.reinforce=indices[i].map(j=>['grunt',w.list[j][1],w.list[j][2]]);
-});
+// 第七章「巨獸」：流程在 beast.mjs
+MECH_CONFIGS[7]={...common,chapter:7,name:CHAPTERS[6].name,en:CHAPTERS[6].en,label:'CHAPTER 7　巨獸',mission:new URL('./beast.mjs',import.meta.url).href,dash:true,quick:true,final:true,
+  start:{x:X0+20,z:40,yaw:Math.PI,lines:[]},restart:{x:X0+20,z:40,yaw:Math.PI},goal:null,
+  waves:BEAST_LEGS.map((L)=>({title:L.title,sub:'',obj:'',go:[X0,0,999],cp:[X0+L.cp[0],L.cp[1],L.cp[2]],music:1,list:[],repair:.4,talk:[],boss:null,lines:[]})),
+  down:[[DOG,'起來。牠還站著。']],clear:['巨獸倒了',''],end:[],fin:['鋼鐵黃昏','失落防線　完']};
 
 export const FIELD_BOUNDS = [-236, 624, -570, 128];
 export const OUTPOSTS = [

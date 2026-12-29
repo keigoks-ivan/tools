@@ -28,6 +28,6 @@ export function mechCue(sequel, config, wave, engaged, choice) {
     case 4: return config.dash ? engaged && wave === 3 ? 'lWhale' : wave === 2 && engaged ? 'lBreak' : 'lRush' : choice === 'rescue' ? 'lRescue' : choice === 'artillery' ? 'lBatteryRun' : 'lConvoy';
     case 5: if (config.dash) return wave === 4 && engaged ? 'lWhale' : wave === 2 && engaged ? 'lBreak' : 'lBarrage'; return engaged && wave === config.waves.length - 1 ? 'lAir' : 'lRadio';
     case 6: return !config.dash ? 'lBattery' : wave === 4 && engaged ? 'lCaptain' : wave === 3 && engaged ? 'lWhale' : 'lLeap';
-    case 7: return engaged && config.waves[wave]?.boss ? 'lCaptain' : 'lGate';
+    case 7: return wave === 2 && engaged ? 'lWhale' : 'lBeast';
   }
 }

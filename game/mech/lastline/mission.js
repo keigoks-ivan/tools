@@ -4,7 +4,6 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Escort, ending } from './escort.mjs';
 import { createConvoy, createEvacGate } from './convoy.js';
 import { Operation } from './operations.mjs';
-import { buildHarborSector, transmissionTowers } from './harbor-sector.mjs?v=2';
 const read = k => { try { return JSON.parse(localStorage.getItem('lastline.' + k)); } catch { return null; } };
 const write = (k, v) => { try { localStorage.setItem('lastline.' + k, JSON.stringify(v)); } catch {} };
 const page = new URL('./', import.meta.url);
@@ -22,8 +21,6 @@ export function createMission({ scene, world, player, fx, config, combat, zhud, 
   const [gx,gz,gyaw]=config.gate||[600,-405,0];
   const evacGate = convoy && config.final ? createEvacGate(scene, gx, gz, world.height(gx, gz)) : null;
   if(evacGate)evacGate.root.rotation.y=gyaw;
-  if(config.sector)buildHarborSector(scene,world,config);
-  const towers=transmissionTowers({scene,world,config,combat,fx});
   const relay=config.waves.some(w=>w.operation?.flyby)?new THREE.Mesh(
     new THREE.TorusGeometry(24,.48,5,40),new THREE.MeshBasicMaterial({color:0x66ffef,transparent:true,opacity:.67,depthWrite:false})):null;
   if(relay){relay.visible=false;relay.name='lastline-air-relay';scene.add(relay);}
@@ -56,9 +53,6 @@ export function createMission({ scene, world, player, fx, config, combat, zhud, 
   }
   function setupOperation(k) {
     activeWave=k;intercepted=false;
-    towers?.begin(k,checkpoint?.wave===k?checkpoint.offline:null,list=>{
-      checkpoint.offline=list;write('checkpoint',checkpoint);
-    });
     operation=config.waves[k]?.operation?new Operation(config.waves[k].operation):null;pressure=0;salvoCd=10;salvo=null;
     if (warning) warning.visible=false;
     markers.clear();
@@ -73,11 +67,6 @@ export function createMission({ scene, world, player, fx, config, combat, zhud, 
   if (config.chapter > 4) convoy.choice = ['rescue', 'artillery'].includes(read('choice')) ? read('choice') : 'artillery';
   if(config.bombardment&&convoy.choice==='artillery')config.start.lines[1]=['白鷺','反抗軍正在壓制主砲，但出口供電仍被敵方控制站鎖住。清除守軍，接通旁路。'];
   const saved = resumeSave ? read('checkpoint') : null;
-  // 舊版後兩章經過同一條道路。先用舊路驗證快照，再按原本的安全路口編號還原。
-  if(saved?.chapter===config.chapter && config.previousRoute && !saved.sector && Number.isInteger(saved.wave)
-    && saved.wave>=0 && saved.wave<config.route.length && new Escort(config.previousRoute).restore(saved.convoy)){
-    saved.convoy={...saved.convoy,index:saved.wave,pos:[...config.route[saved.wave]]};
-  }
   let startWave = 0;
   if (saved?.chapter === config.chapter && (saved.breakout === true) === breakout && Number.isInteger(saved.wave)
     && saved.wave >= 0 && saved.wave < config.waves.length && (breakout || convoy.restore(saved.convoy))) {
@@ -129,8 +118,6 @@ export function createMission({ scene, world, player, fx, config, combat, zhud, 
     if (convoy?.choice === 'rescue' && checkpoint?.wave !== wave) convoy.hp = Math.min(100, convoy.hp + (completed.medicine?9:6));
     checkpoint = { chapter: config.chapter, wave, ...(breakout ? { breakout: true } : { convoy: convoy.snapshot() }), kills, time, operation:operation?.snapshot()||null };
     if (config.chapter === 4) checkpoint.customsClue = customsClue;
-    if (config.sector) checkpoint.sector = config.sector;
-    if (towers) checkpoint.offline = towers.disabled();
     if (config.support) checkpoint.support = config.support;
     write('checkpoint', checkpoint); saveChapter(config.chapter);
   }
@@ -173,17 +160,7 @@ export function createMission({ scene, world, player, fx, config, combat, zhud, 
       C.events.push({spawn:true,t:i*1.3,fn:()=>C.spawn(kind,i,event.list.length,{x,z,y,ground:!y,tx:convoy.pos[0],tz:convoy.pos[1]})});
     });
   }
-  const requiresTowers=()=>towers&&!towers.done;
   function drawOperation(h) {
-    if(requiresTowers()){
-      for(const t of towers.active)if(!t.dead){
-        const g=h.proj(Q.copy(t.body.position).setY(t.gy+24),{});
-        if(g.front && g.x>30 && g.x<h.w-30 && g.y>30 && g.y<h.h-30)
-          h.text(t.label+'・'+Math.ceil(t.hp/6*100)+'%',g.x,g.y,15,'am',1,'center',700);
-        else h.edgeMark(g,'am',t.label,h.w,h.h,1);
-      }
-      return;
-    }
     if (!operation || operation.done) return;
     const p=operation.point,ground=world.height(p[0],p[1]),goal=h.proj(Q.set(p[0],ground+(p.altitude??5),p[1]),{});
     if(operation.def.flyby){
@@ -205,7 +182,7 @@ export function createMission({ scene, world, player, fx, config, combat, zhud, 
     } else h.edgeMark(goal,'am',p.altitude?'空中作業':'現場作業',h.w,h.h,1);
   }
   return {
-    convoy, truck, panel, evacGate, get operation(){return operation;},get waveComplete(){return !requiresTowers()&&(!operation||operation.done);},get blocked() { return choosing || stopped || finished; }, get startWave() { return startWave; },
+    convoy, truck, panel, evacGate, get operation(){return operation;},get waveComplete(){return !operation||operation.done;},get blocked() { return choosing || stopped || finished; }, get startWave() { return startWave; },
     get hasCheckpoint() { return checkpoint !== null; },
     ready(k, W) {
       if (breakout) return !this.blocked && !(W.ram && door?.state === 'shut') && Math.hypot(player.pos.x - W.go[0], player.pos.z - W.go[1]) < W.go[2];
@@ -216,9 +193,7 @@ export function createMission({ scene, world, player, fx, config, combat, zhud, 
       cooldown = 7; pending = null; setupOperation(k);
       if (checkpoint?.wave === k) operation?.restore(checkpoint.operation);
       syncRelay();
-      if (requiresTowers()){
-        zhud.say('白鷺',config.final?'雙塔替鎖潮分攤傷害。先摧毀兩座護盾塔，再到海側閘門接通電源。':'射擊琥珀標記的追蹤塔。全部摧毀後再前往現場作業。',5,true);
-      } else if (operation?.done) {
+      if (operation?.done) {
         zhud.say('白鷺',operation.def.flyby?'廣播已傳到港外。清除剩下的攔截機。':'現場作業已完成，清除剩下的守軍。',4,true);
       } else if (operation?.def.flyby) {
         zhud.say('白鷺',operation.index?'前段頻道已接通。起飛，穿過剩下的青色空域。':'起飛，穿過三處青色空域。空中接力完成後，救援隊就能聽見我們。',5,true);
@@ -243,8 +218,7 @@ export function createMission({ scene, world, player, fx, config, combat, zhud, 
       const C = combat(); if (C.dead || C.phase === 'done') return;
       time += dt;
       const clear = convoy && C.phase === 'fight' && !C.enemies.some(e => !e.gone) && !C.events.some(e => e.spawn);
-      towers?.link(C.boss);
-      if(operation&&!operation.done&&C.phase==='fight'&&!requiresTowers()) {
+      if(operation&&!operation.done&&C.phase==='fight') {
         const before=operation.index, p=operation.point;
         operation.step(dt,{flying:player.flying,player:[player.pos.x,player.pos.z],altitude:player.pos.y-world.height(p[0],p[1])-(p.altitude??0),held:true,hurt:C.damageFx>.35});
         if(operation.index!==before) {
@@ -271,7 +245,7 @@ export function createMission({ scene, world, player, fx, config, combat, zhud, 
       if(moving)intercept(C);
       truck.update(convoy.pos, 0, terrain, trail);
       if (!clear) fireAtConvoy(dt, C);
-      if(config.bombardment&&(towers?!towers.done:!this.waveComplete)&&convoy.choice!=='artillery') {
+      if(config.bombardment&&!this.waveComplete&&convoy.choice!=='artillery') {
         salvoCd-=dt;
         if(!salvo&&salvoCd<=0){salvo={x:player.pos.x,z:player.pos.z,t:warningSeconds};warning.position.set(salvo.x,world.height(salvo.x,salvo.z)+.08,salvo.z);warning.visible=true;zhud.say('楠','砲擊落點已確認！離開紅色標記！',2,true);}
         if(salvo){salvo.t-=dt;warning.scale.setScalar(.95+.05*Math.sin(time*12));if(salvo.t<=0){const p=new THREE.Vector3(salvo.x,world.height(salvo.x,salvo.z)+1,salvo.z);fx.explosion(p,.7);C.audio.explosion(p,.7);if(player.pos.distanceTo(p)<12)C.hurt(player.apMax*.1,p);if(Math.hypot(convoy.pos[0]-salvo.x,convoy.pos[1]-salvo.z)<15)convoy.damage(6);salvo=null;warning.visible=false;salvoCd=12;}}
