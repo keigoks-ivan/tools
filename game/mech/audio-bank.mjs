@@ -110,12 +110,17 @@ export const REAL = {
     own(this, 'arm', 2, (v, o, t) => { B.hit(v, o, 'beam', t, .92, r, { i }); B.hit(v, this.bus.hull, 'beam', t, .3, r, { i, lp: 220 }); });
     this._duck(2, this._now(), .08);
   },
-  cannonCharge(B, dur) { own(this, 'arm', 2, (v, o, t) => { B.hit(v, o, 'charge', t, .55, 1.6 / Math.max(.3, dur)); B.hit(v, this.bus.hull, 'charge', t, .4, .8 / Math.max(.3, dur), { d: dur }); }); },
+  cannonCharge(B, dur) { own(this, 'arm', 2, (v, o, t) => {
+    // 砲管蓋解鎖、張開、到底
+    B.hit(v, o, 'load', t, .5, 1.25, { d: .3 }); B.hit(v, o, 'servo', t + .03, .5, 1.15, { d: .34 }); B.hit(v, this.bus.hull, 'load', t + .24, .7, .72); B.hit(v, o, 'hiss', t + .26, .16, 1.1);
+    B.hit(v, o, 'charge', t, .55, 1.6 / Math.max(.3, dur)); B.hit(v, this.bus.hull, 'charge', t, .4, .8 / Math.max(.3, dur), { d: dur }); }); },
   cannonFire(B, dur) {
     const i = B.pick('railgun');
     own(this, 'arm', 2, (v, o, t) => {
       B.hit(v, o, 'railgun', t, 1, 1, { i }); B.hit(v, this.bus.hull, 'railgun', t, .6, 1, { i, lp: 300 });
       B.hit(v, o, 'jetLoop', t + .03, .75, .8, { d: dur + .5 }); B.hit(v, o, 'fireLoop', t + .05, .3, 1.5, { d: dur + .3 });
+      // 收砲：洩壓、砲管蓋闔上
+      const e = t + dur; B.hit(v, o, 'hiss', e + .05, .3, .7); B.hit(v, o, 'servo', e + .12, .42, .85, { d: .5 }); B.hit(v, o, 'load', e + .46, .5, .85); B.hit(v, this.bus.hull, 'load', e + .46, .5, .7);
     });
     this._duck(6, this._now(), dur);
   },
@@ -126,7 +131,6 @@ export const REAL = {
   reload(B) {
     own(this, 'arm', 2, (v, o, t) => {
       const i = B.pick('load'); B.hit(v, o, 'load', t, .55, .95, { i }); B.hit(v, this.bus.hull, 'load', t, .5, .9, { i }); B.hit(v, this.bus.hull, 'servo', t + .2, .25, .9);
-      this._T(v, this.bus.cab, { t: t + 1.02, type: 'triangle', f: 2350, a: .002, d: .14, g: .05 });
     });
   },
   saberOn(B) {
@@ -230,11 +234,11 @@ export const REAL_FOOT = {
   rifle(B, ads) {
     if (this.hushed) return hush(this, B, .8);
     const i = B.pick('rifle'), r = rnd(.97, 1.03);
-    own(this, 'gun', 2, (v, o, t) => { B.hit(v, o, 'rifle', t, .95, r, { i }); B.hit(v, o, 'beam', t, .15, 1.9, { d: .35, hp: 900 }); B.hit(v, this.bus.body, 'rifle', t, .3, r * .8, { i, lp: 200 }); B.hit(v, this.bus.body, 'bolt', t + .05, .07, 1.5, { d: .16 }); });
+    own(this, 'gun', 2, (v, o, t) => { B.hit(v, o, 'rifle', t, .92, r * .94, { i }); B.hit(v, o, 'cannon', t, .3, 1.5, { d: .4, lp: 1400 }); B.hit(v, this.bus.body, 'rifle', t, .34, r * .74, { i, lp: 200 }); B.hit(v, this.bus.body, 'bolt', t + .09, .2, .95, { d: .3 }); B.hit(v, this.bus.body, 'casing', t + .46, .1, rnd(.8, .95)); });
     this._duck(ads ? 3 : 2.5, this._now(), .1);
   },
-  pistol(B) { if (this.hushed) return hush(this, B, 1.12); const i = B.pick('pistol'); own(this, 'gun', 2, (v, o, t) => { B.hit(v, o, 'pistol', t, .85, rnd(.97, 1.04), { i }); B.hit(v, o, 'beam', t, .08, 2.6, { d: .2, hp: 1500 }); B.hit(v, this.bus.body, 'pistol', t, .22, .85, { i, lp: 260 }); }); },
-  smg(B) { if (this.hushed) return hush(this, B, 1); own(this, 'gun', 2, (v, o, t) => { B.hit(v, o, 'smg', t, .72, rnd(.95, 1.06), { d: .55 }); B.hit(v, this.bus.body, 'bolt', t, .05, 1.9, { d: .09 }); }); },
+  pistol(B) { if (this.hushed) return hush(this, B, 1.12); const i = B.pick('pistol'); own(this, 'gun', 2, (v, o, t) => { B.hit(v, o, 'pistol', t, .85, rnd(.97, 1.04), { i }); B.hit(v, o, 'mg', t, .16, 1.1, { d: .16, lp: 2200 }); B.hit(v, this.bus.body, 'pistol', t, .26, .8, { i, lp: 260 }); B.hit(v, this.bus.body, 'bolt', t + .02, .1, 1.5, { d: .12 }); if (Math.random() < .5) B.hit(v, this.bus.body, 'casing', t + .4, .07, rnd(1, 1.15)); }); },
+  smg(B) { if (this.hushed) return hush(this, B, 1); own(this, 'gun', 2, (v, o, t) => { B.hit(v, o, 'smg', t, .7, rnd(.9, 1), { d: .55 }); B.hit(v, o, 'mg', t, .13, rnd(1.15, 1.25), { d: .12, lp: 1800 }); B.hit(v, this.bus.body, 'bolt', t + .012, .12, rnd(1.35, 1.5), { d: .1 }); if (Math.random() < .22) B.hit(v, this.bus.body, 'casing', t + .42, .06, rnd(1, 1.2)); }); },
   dry(B) { own(this, 'body', 1, (v, o, t) => B.hit(v, o, 'dry', t, .5, rnd(.95, 1.1))); },
   reload(B, weapon, phase) {
     const r = (weapon === 'pistol' ? 1.22 : 1) * rnd(.97, 1.04), g = weapon === 'pistol' ? .75 : 1;
@@ -242,7 +246,7 @@ export const REAL_FOOT = {
       if (phase === 'out') { B.hit(v, o, 'magOut', t, .42 * g, r); B.hit(v, o, 'cloth', t + .1, .22, 1); B.hit(v, o, 'casing', t + .42, .12 * g, .6); }
       else if (phase === 'in') { B.hit(v, o, 'magIn', t + .03, .55 * g, r); B.hit(v, o, 'rattle', t + .12, .12, 1.1); }
       else if (phase === 'charge') { B.hit(v, o, 'servo', t, .1, weapon === 'pistol' ? 2.1 : 1.7); B.hit(v, o, 'cloth', t, .15, 1.1); }
-      else { B.hit(v, o, 'bolt', t, .5 * g, r); this._T(v, this.bus.cab, { t: t + .16, type: 'triangle', f: 1760, a: .002, h: .03, d: .06, g: .03 }); }
+      else B.hit(v, o, 'bolt', t, .55 * g, r * .95);
     });
   },
   throw(B) { own(this, 'body', 2, (v, o, t) => { B.hit(v, o, 'pin', t, .4, rnd(1, 1.15)); B.hit(v, o, 'cloth', t + .13, .5, .9); B.hit(v, o, 'saberSwing', t + .16, .1, 1.7, { hp: 500 }); }); },

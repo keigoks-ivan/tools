@@ -10,7 +10,7 @@
 // 原創樂譜即時排程；錄音尚未就緒時，同一份樂譜以合成樂器演奏。
 
 import { loadOrchestra, playOrchestra } from './orchestra.mjs';
-import { Bank, REAL, MIX } from './audio-bank.mjs?v=4';
+import { Bank, REAL, MIX } from './audio-bank.mjs?v=5';
 import { StemPlayer, cueOf } from './music-stems.mjs?v=8';
 import { CHAPTER_SCORES } from './chapter-scores.mjs?v=2';
 

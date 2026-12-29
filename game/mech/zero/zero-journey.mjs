@@ -82,7 +82,7 @@ function wayfinding(scene,b,solid) {
   const tex=new THREE.CanvasTexture(cv);tex.colorSpace=THREE.SRGBColorSpace;
   const geo=new THREE.BufferGeometry();
   geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
-  geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2)); geo.computeVertexNormals();   // 高畫質的環境遮蔽要用法線，少了會整塊變黑
   const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:tex}));
   m.name='zero-wayfinding'; scene.add(m);
   for(const {i,bounds} of panels) {

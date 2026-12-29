@@ -928,7 +928,13 @@ function playerShoot(shot) {
   fx.beam(muzzle, end, shot.weapon);
   // 擦過身邊的子彈會讓敵兵縮一下
   for (const e of G.enemies) if (e !== target && !e.dead && e.s?.flinch) { const c = e.s.headPos(_w).sub(eye), a = c.dot(d); if (a > 1 && a < maxT + 1 && c.addScaledVector(d, -a).lengthSq() < .8) e.s.flinch(d); }
-  if (!vm.scoped) fx.muzzle(muzzle, _w.subVectors(end, muzzle).normalize(), bigFlash ? [.6, 2.6, 4.2] : [.5, 2.2, 3.8], bigFlash);
+  if (!vm.scoped) {
+    // 自製槍是火藥味的：短短一團黃火、槍口冒煙、銅殼往右拋（裝了滅音器只剩一點）
+    const hush = !!audio.hushed; fx.muzzle(muzzle, _w.subVectors(end, muzzle).normalize(), bigFlash ? [5.4, 2.7, .9] : [4.4, 2.1, .7], bigFlash, hush ? .16 : bigFlash ? .5 : .36);
+    if (fx.quality > 0 && (bigFlash || Math.random() < .4)) fx.smoke.add({ p: muzzle.clone(), v: d.clone().multiplyScalar(.9).add(new THREE.Vector3(0, .35, 0)), t: 0, life: bigFlash ? .9 : .5, s0: .03, s1: bigFlash ? .34 : .16, a: bigFlash ? .16 : .1, c: new THREE.Color(.5, .49, .47), rot: Math.random() * 6, spin: .6, rise: .4 });
+    const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion), port = eye.clone().addScaledVector(right, .2).addScaledVector(d, .5).add(new THREE.Vector3(0, -.13, 0));
+    fx.spark(port, right.multiplyScalar(1.7 + Math.random() * .8).add(new THREE.Vector3(0, 1.5 + Math.random() * .7, 0)).add(G.player.vel), .55, bigFlash ? .013 : .008, [1.3, .85, .32], 9.8, .1, .006);
+  }
   G.stats.shots++;
   if (giant) { const sore = journey.hunt.shot(giant, end, d, W.dmg); audio.hitmark(sore ? 'head' : 'hit'); hud.marker(sore ? 'head' : 'armor'); }
   else if (target) {
@@ -1678,6 +1684,8 @@ async function warmShaders() {
   const cast = scene.children.filter((o) => !before.has(o));
   const riot = new Shield(1); riot.glass.material = guard.clearM; vScene.add(riot.root); warmCast.push(riot);
   const back = renderer.getRenderTarget(); renderer.setRenderTarget(post.composer.renderTarget1);
+  // 高畫質的環境遮蔽要用法線：自己拼的看板沒帶法線會整塊變黑
+  scene.traverse((o) => { const g = o.isMesh && !o.material.transparent && o.geometry; if (g?.attributes?.position && !g.attributes.normal) g.computeVertexNormals(); });
   const jobs = [renderer.compileAsync(scene, camera), renderer.compileAsync(vScene, vCam)];
   if (journey?.night) { journey.night.spot(G, true); jobs.push(renderer.compileAsync(scene, camera)); journey.night.spot(G, false); }
   if (journey?.road?.set) journey.road.set.root.visible = false; journey?.hauler?.warm(G, false);

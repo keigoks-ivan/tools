@@ -13,12 +13,13 @@ import { applySurface, bakeOcclusion, setRestPositions } from './mech-surface.mj
 import { MechMotion, wrap, lerpAngle, damp } from './anim.js';
 import { createFootContactShadows } from './foot-contact.mjs?v=1';
 import { createShieldField } from './shield-field.mjs';
+import { HeroRifle } from './hero-rifle.mjs?v=1';
 
 // ================================================================ 材質
 const MATS = {};
 let heroBuilder;
 export async function loadHeroMech() {
-  const module = await import('./campaign-mech.mjs?v=8');
+  const module = await import('./campaign-mech.mjs?v=9');
   await module.loadCampaignHero();
   heroBuilder = module.buildCampaignHero;
   TPL.delete('hero|hero');
@@ -525,6 +526,7 @@ export class Mech {
       this.footContacts = createFootContactShadows(this.root, [this.bones.ankleR, this.bones.ankleL]);
       this.shieldField = createShieldField();
       this.root.add(this.shieldField.mesh);
+      this.gun = new HeroRifle(this);
     }
     this.muzzle = new THREE.Object3D();
     this.muzzle.position.copy(this.muzzleLocal);
@@ -587,7 +589,7 @@ export class Mech {
     this.nozzles = T.nozzles.map((n) => ({ ...n, bone: M(n.bone) }));
     this.flames = T.flames.map((f) => ({ g: M(f.g), len: f.len }));
     this.eye = M(T.eye); this.eyeRail = T.eyeRail;
-    this.weapon = M(T.weapon); this.muzzleLocal = T.muzzleLocal.clone();
+    this.weapon = M(T.weapon); this.muzzleLocal = T.muzzleLocal.clone(); this.muzzleOpen = T.muzzleOpen;
     this.saber = M(T.saber);
     this.wings = T.wings ? T.wings.map((w) => ({ g: M(w.g), sx: w.sx })) : null;
     this.height = T.height;
@@ -1776,6 +1778,7 @@ export class Mech {
   // 動作全部在 anim.js（MechMotion）；st = { vel, grounded, boost, torsoYaw, pitch, thrust, aim(Vector3|null), lean }
   animate(dt, st) {
     this.motion.update(dt, st);
+    this.gun?.update(dt, this.cannonState, this.cannonCharge);
     updateWake(this, st, dt);
     if (this.schemeKey !== 'ally' && this.style !== 'hero') {
       if (!st.grounded || st.contactRange > 155) {

@@ -750,6 +750,7 @@ export class Combat {
     const CN = this.cannon;
     CN.phase = 'charge'; CN.t = 0; CN.cd = 0; CN.I = 0; CN.hit.clear();
     CN.dir.copy(this.aimDir);
+    this.hero.cannonState = CN; this.hero.cannonCharge = this.weapons.cannon.charge;
     this.audio.cannonCharge(this.weapons.cannon.charge);
     this.note('BEAM CANNON', 'cy');
   }

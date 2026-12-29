@@ -230,11 +230,11 @@ export class FXL {
     const big = kind === 'rifle', compact = kind === 'smg';
     if (this.beams.length >= 32) this.beams.shift();
     this.beams.push({ a: a.clone(), b: b.clone(), t: 0, life: big ? .155 : compact ? .068 : .09,
-      w: big ? .026 : .014, c: big ? [.38, 2.8, 5.1] : [.32, 1.9, 3.5] });
+      w: big ? .022 : .011, c: big ? [4.6, 3.6, 2.2] : [3.2, 2.3, 1.2] });
     if (big && this.quality > 0) {
       const d = _v.subVectors(b, a), L = d.length(); d.normalize();
       for (let s = 1.3; s < Math.min(L, 30); s += rr(2, 4)) {
-        this.smoke.add({ p: a.clone().addScaledVector(d, s), v: new THREE.Vector3(rr(-.1, .1), rr(.12, .34), rr(-.1, .1)), t: 0, life: rr(.3, .64), s0: .03, s1: .17, a: .1, c: new THREE.Color(.46, .66, .74), rot: rr(0, 6) });
+        this.smoke.add({ p: a.clone().addScaledVector(d, s), v: new THREE.Vector3(rr(-.1, .1), rr(.12, .34), rr(-.1, .1)), t: 0, life: rr(.3, .64), s0: .03, s1: .17, a: .1, c: new THREE.Color(.6, .57, .52), rot: rr(0, 6) });
       }
     }
   }
@@ -242,8 +242,8 @@ export class FXL {
     this.glow.add({ p: p.clone(), v: new THREE.Vector3(), t: 0, life, s0: radius * .58, s1: radius,
       a: 1, c: color, aspect, rot: angle, spin: 0, rise: 0 });
   }
-  muzzle(p, dir, color, big = false) {
-    const warm = color[0] > color[2], size = (big ? 1.4 : 1) * (warm ? .39 : .125);
+  muzzle(p, dir, color, big = false, k = 1) {
+    const warm = color[0] > color[2], size = (big ? 1.4 : 1) * (warm ? .39 : .125) * k;
     const light = new THREE.Color(...color);
     const center = _w.copy(p).addScaledVector(dir, size * .47);
     this.flare(center, light, size, .088);
@@ -251,13 +251,13 @@ export class FXL {
     this.flash(center, light.clone().multiplyScalar(.38), big ? 29 : 14, big ? 11 : 7, .086);
   }
 
-  spark(p, v, life, width, color, grav, drag) {
+  spark(p, v, life, width, color, grav, drag, len = .042) {
     const max = this.quality === 0 ? 120 : 300;
     if (this.sparks.length >= max) {
       // 連鎖爆炸優先顯示新火花，避免每顆都搬動整個陣列。
       this.sparks.splice(0, max / 5);
     }
-    this.sparks.push({ p: p.clone(), v, t: 0, life, w: width, c: color, grav, drag });
+    this.sparks.push({ p: p.clone(), v, t: 0, life, w: width, c: color, grav, drag, len });
   }
   impact(p, n, kind, color = [3, 1.2, .35], scale = 1) {
     const metal = kind === 'armor' || kind === 'metal', glass = kind === 'glass', stone = kind === 'concrete';
@@ -362,7 +362,7 @@ export class FXL {
         if (s.p.y < floor) { s.p.y = floor; s.v.y = Math.abs(s.v.y) * 0.3; s.v.x *= 0.5; s.v.z *= 0.5; }
       }
       const u = s.t / s.life, cool = 1 - u;
-      _v.copy(s.p).addScaledVector(s.v, -Math.min(s.t, .042 * cool + .008));
+      _v.copy(s.p).addScaledVector(s.v, -Math.min(s.t, s.len * cool + .008));
       S.push(_v, s.p, s.w, s.c[0], s.c[1] * cool, s.c[2] * cool, cool, .52);
     }
     S.end();

@@ -191,7 +191,7 @@ function baked(kind, data, bar) {
     if (!o.isMesh) return;
     const k = o.name.split('__')[1] || '';
     if (k.startsWith('glow')) o.material = glow; else if (k.startsWith('glass')) o.material = base.glass; else if (k.startsWith('mark')) o.material = mark;
-    else { const m = o.material; m.envMapIntensity = 1.35; for (const t of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']) if (m[t]) m[t].anisotropy = 8; }
+    else { const m = o.material; m.envMapIntensity = 1.8; for (const t of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']) if (m[t]) m[t].anisotropy = 8; }
     o.castShadow = !/glow|glass|mark/.test(k); o.receiveShadow = true;
   });
   const mag = part('mag'), lights = ammoLights(bar.on === 'mag' ? mag : g, bar.n, new THREE.BoxGeometry(...bar.size), glow, bar.at);
@@ -200,7 +200,7 @@ function baked(kind, data, bar) {
   return g;
 }
 
-// ---------------------------------------------------------------- XLR-7「破城弩」雷射長槍（自己的）
+// ---------------------------------------------------------------- 長槍（自己的）；下面的程序模型只在載入失敗時用
 // 彈量燈：8 格，在彈匣左側
 export function makeRifle(o = {}) {
   if (GUNS.rifle) return baked('rifle', { muzzle: new THREE.Vector3(0, 0, 1.25), scopeEye: new THREE.Vector3(0, 0.122, 0.2), scopeY: 0.122, charge: new THREE.Vector3(0.055, 0.045, 0.418),

@@ -38,9 +38,9 @@ const RELOAD = {
 //   bloom＝連射時每發再散開多少、bloomMax＝上限、bloomDecay＝每秒收回多少（停一下就回到第一發的準度）；adsBloom＝舉槍時連射散開打幾折
 //   （原本腰射固定 0.022：25 m 外散成半徑 55 cm 的圓，比人還寬，準心壓在身上也常打不到）
 export const WEAPONS = {
-  rifle: { name: 'XLR-7 長槍', mag: 20, rof: 0.42, reload: 2.2, dmg: 125, head: 400, limb: 80, spread: 0.009, bloom: 0.008, bloomMax: 0.013, bloomDecay: 0.016, adsSpread: 0.0, adsBloom: 0, fov: 20, kick: 0.05, auto: false, range: 300 },
-  pistol: { name: 'XP-2 手槍', mag: 30, rof: 0.13, reload: 1.35, dmg: 38, head: 95, limb: 28, spread: 0.008, bloom: 0.005, bloomMax: 0.012, bloomDecay: 0.02, adsSpread: 0.004, adsBloom: 0.3, fov: 54, kick: 0.018, auto: true, autoRof: 0.19, range: 120 },
-  smg: { name: 'XSM-9 衝鋒槍', mag: 32, rof: 0.09, reload: 1.75, dmg: 26, head: 65, limb: 20, spread: 0.01, bloom: 0.0032, bloomMax: 0.019, bloomDecay: 0.024, adsSpread: 0.0035, adsBloom: 0.4, fov: 48, kick: 0.012, auto: true, autoRof: 0.09, range: 90 },
+  rifle: { name: '長槍', mag: 20, rof: 0.42, reload: 2.2, dmg: 125, head: 400, limb: 80, spread: 0.009, bloom: 0.008, bloomMax: 0.013, bloomDecay: 0.016, adsSpread: 0.0, adsBloom: 0, fov: 20, kick: 0.05, auto: false, range: 300 },
+  pistol: { name: '手槍', mag: 30, rof: 0.13, reload: 1.35, dmg: 38, head: 95, limb: 28, spread: 0.008, bloom: 0.005, bloomMax: 0.012, bloomDecay: 0.02, adsSpread: 0.004, adsBloom: 0.3, fov: 54, kick: 0.018, auto: true, autoRof: 0.19, range: 120 },
+  smg: { name: '衝鋒槍', mag: 32, rof: 0.09, reload: 1.75, dmg: 26, head: 65, limb: 20, spread: 0.01, bloom: 0.0032, bloomMax: 0.019, bloomDecay: 0.024, adsSpread: 0.0035, adsBloom: 0.4, fov: 48, kick: 0.012, auto: true, autoRof: 0.09, range: 90 },
 };
 
 export class ViewModel {

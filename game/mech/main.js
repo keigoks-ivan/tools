@@ -181,7 +181,7 @@ async function game() {
     cockMask.visible = on;
     if (!on) return;
     const shadowMat = hero.meshes.map((m) => m.material).find((m) => m.colorWrite === false);
-    for (const m of hero.meshes) if (shadowMat) m.material = shadowMat;
+    for (const m of hero.meshes) if (shadowMat && !hero.gun?.owns(m)) m.material = shadowMat;   // 槍留著，從左前方的窗外看得到
     for (const gl of hero.glows) gl.visible = false;
   }
 
@@ -208,7 +208,7 @@ async function game() {
   //   撞到建築：先縮抬高量、再縮後退距離（縮短立刻、恢復慢慢來，轉角不會一直跳）
   const chaseQ = new THREE.Quaternion(), chaseZ = new THREE.Vector3(0, 0, 1);
   const chasePivot = new THREE.Vector3(), chaseLift = new THREE.Vector3(), chaseOff = new THREE.Vector3(), chaseN = new THREE.Vector3(), chaseE = new THREE.Euler();
-  let cineV = 0; const cineAt = new THREE.Vector3();
+  let cineV = 0, gunV = 0; const cineAt = new THREE.Vector3();
   let rushV = 0;   // 高速巡航的強度，平滑過
   let chaseK = 1, chaseBack = 9, chaseSkip = 0, chaseLiftK = 1;   // 後退距離被擠短的比例、實際離機體多遠、鏡頭到機體中心沿瞄準線多遠（公尺）
   function chaseCam(dt) {
@@ -221,11 +221,13 @@ async function game() {
     chasePivot.addScaledVector(cineAt, cine);
     chasePivot.y += 5 * k;
     // 保持正後方，抬高鏡頭讓頭部與背包留在準心下方
-    chaseLift.set(0, 5 * k * (1 - .7 * cine), 0).applyQuaternion(camera.quaternion).add(chasePivot);
+    // 光波砲：鏡頭壓低滑到槍旁邊，看著砲管張開
+    const gunCam = gunV += ((combat?.cannon?.phase && hero.gun?.root && !duel ? 1 : 0) - gunV) * (1 - Math.exp(-dt * (combat?.cannon?.phase ? 7 : 3.5))), gs = gunCam * (1 - cine);
+    chaseLift.set(-7.4 * k * gs, (5 * (1 - .7 * cine) - 6.6 * gs) * k, 0).applyQuaternion(camera.quaternion).add(chasePivot);
     let hit = world.raycast(chasePivot, chaseLift, chaseN);
     chaseLiftK = hit >= 0 && hit <= 1 ? Math.max(0, hit - 0.08) : 1;
     chaseLift.lerpVectors(chasePivot, chaseLift, chaseLiftK);
-    const distance = chaseD + Math.min(7, 40 - chaseD) * (hero.chasePull || 0) + rushV * 5 + 13 * cine + feel.back;
+    const distance = chaseD + Math.min(7, 40 - chaseD) * (hero.chasePull || 0) + rushV * 5 + 13 * cine + feel.back - (chaseD + rushV * 5 - 1.2) * gs;
     chaseOff.set(0, 0, distance * k).applyQuaternion(camera.quaternion).add(chaseLift).addScaledVector(feel.offset(chaseN, player.yaw), k * (1 - cine));   // 機體先動，鏡頭慢半拍跟上
     hit = world.raycast(chaseLift, chaseOff, chaseN);
     const want = hit >= 0 && hit <= 1 ? Math.max(0.03, hit - 0.04) : 1;
@@ -248,7 +250,7 @@ async function game() {
   const seeP = new THREE.Vector3(), seeQ = new THREE.Vector3();
   function seeOff() { SEE.c.value.w = 0; SEE.t.value.w = 0; SEE.a.value = 0; }
   function seeThrough(C) {
-    if (!tpView || C.cq.active) { seeOff(); return; }
+    if (!tpView || C.cq.active || gunV > .3) { seeOff(); for (const gl of hero.glows) gl.visible = tpView || gl.visible; return; }
     const asp = camera.aspect;
     renderer.getDrawingBufferSize(SEE.res.value);
     SEE.c.value.set(asp / 2, 0.5, 0.13, 1);

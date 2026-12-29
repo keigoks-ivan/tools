@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { buildCangyanGrip } from './hand-motion.mjs';
 import { applySurface, bakeOcclusion, setRestPositions } from './mech-surface.mjs';
+import { loadHeroRifle, hasHeroRifle, buildHeroRifle, stripRifle, SCALE as GUN_SCALE, MUZZLE } from './hero-rifle.mjs?v=1';
 import { loadDuelMechArt, instantiateDuelMechArt, createArmorGrain } from './duel/duel-mech-art.mjs?v=11';
 
 let art, loading, surface;
@@ -13,10 +14,10 @@ export async function loadCampaignHero() {
       // 使用關卡現有的環境反射，不再渲染另一套動態反射。
       surface = { environment: null, grain: createArmorGrain(), insignia: flightMarkings(), grainStrength: { value: 1 } };
     }).catch(error => { loading = null; throw error; });
-  await loading;
+  await Promise.all([loading, loadHeroRifle()]);
 }
 const V = (...p) => new THREE.Vector3(...p);
-const down = V(0, -1, 0);
+const down = V(0, -1, 0), GRIP_Z = 2.40;   // 右手握住的位置（機體座標）
 const frame = (a, b) => new THREE.Quaternion().setFromUnitVectors(down, b.clone().sub(a).normalize());
 
 function seeThrough(material, see) {
@@ -182,7 +183,7 @@ export function buildCampaignHero(m, see) {
   bone('torso', b.pelvis, torsoOrigin.clone().sub(pelvisOrigin));
   bone('head', b.torso, V(0, 14.78, .50).sub(torsoOrigin));
   bone('back', b.torso, V());
-  const mounts = new Map();
+  const mounts = new Map(), gun = hasHeroRifle();
   const mount = (joint, target, origin, rotation = new THREE.Quaternion()) => {
     mounts.set(joint, { target, inverse: new THREE.Matrix4().compose(origin, rotation, V(1, 1, 1)).invert() });
   };
@@ -210,7 +211,12 @@ export function buildCampaignHero(m, see) {
     mount(name === 'R' ? 'M07_Rifle' : 'M07_Forearm_L', b['elbow' + name], elbow, forearmFrame);
     if (name === 'R') {
       m.weapon = b.elbowR;
-      m.muzzleLocal = V(3.7464, 12.7818, 6.5565).sub(elbow).applyQuaternion(forearmFrame.clone().invert());
+      const at = z => V(3.7464, 12.7818, z).sub(elbow).applyQuaternion(forearmFrame.clone().invert());
+      m.muzzleLocal = at(gun ? GRIP_Z + MUZZLE.rifle * GUN_SCALE : 6.5565);
+      if (gun) {
+        m.muzzleOpen = at(GRIP_Z + MUZZLE.cannon * GUN_SCALE);
+        m.rifleMount = { p: at(GRIP_Z), q: forearmFrame.clone().invert() };
+      }
     }
   }
   m.hatch = bone('hatch', b.torso, V(0, 14.6473, 1.598).sub(torsoOrigin));
@@ -220,6 +226,8 @@ export function buildCampaignHero(m, see) {
   m.cockpitGlow = null;
   m.handMeshes = {};
   for (const { mesh, joint, world } of meshes) {
+    if (gun && mesh.name === 'M07_Rifle_optics') continue;
+    if (gun && mesh.name === 'M07_Rifle_armor') stripRifle(mesh.geometry);
     if (mesh.name === 'M07_Forearm_L_armor' || mesh.name === 'M07_Rifle_armor') {
       const right = joint === 'M07_Rifle';
       buildCangyanGrip(mesh,right);
@@ -251,5 +259,10 @@ export function buildCampaignHero(m, see) {
   for (const material of new Set(solid.map(o => o.material))) {
     campaignFinish(material, m.occ);
     seeThrough(material, see);
+  }
+  if (gun) {
+    const rifle = buildHeroRifle(material => seeThrough(material, see));
+    rifle.root.position.copy(m.rifleMount.p); rifle.root.quaternion.copy(m.rifleMount.q);
+    m.weapon.add(rifle.root); m.meshes.push(...rifle.meshes);
   }
 }

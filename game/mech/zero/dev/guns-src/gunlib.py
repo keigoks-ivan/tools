@@ -6,7 +6,7 @@ def B(x, y, z): return Vector((x, -z, y))          # 遊戲 → Blender（glTF �
 def reset():
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
-COLORS = {'rec': (.06, .063, .067), 'steel': (.035, .036, .038), 'bright': (.45, .44, .42), 'fde': (.22, .16, .09),
+COLORS = {'white': (.56, .565, .545), 'navy': (.02, .04, .1), 'copper': (.72, .3, .14), 'heat': (.2, .15, .2), 'rec': (.06, .063, .067), 'steel': (.035, .036, .038), 'bright': (.45, .44, .42), 'fde': (.22, .16, .09),
           'poly': (.025, .025, .026), 'rubber': (.015, .015, .015), 'mark': (.55, .55, .52), 'glass': (.02, .04, .06),
           'glow': (.1, .7, 1), 'red': (.35, .02, .02), 'grip': (.18, .13, .075), 'brass': (.55, .36, .12)}
 def material(name):
@@ -164,7 +164,12 @@ SURF = {
     'grip':   ((.150, .112, .068), .62, 0.0, (.210, .165, .110), .30, .000110, .15),
     'red':    ((.330, .018, .014), .38, 0.0, (.50, .49, .47), .50, .000008, .30),
     'brass':  ((.62, .42, .16), .27, 1.0, (.80, .60, .28), .30, .000004, .40),
+    'white':  ((.560, .565, .545), .40, 0.0, (.30, .30, .30), .70, .000010, .45),   # 機甲白漆
+    'navy':   ((.022, .040, .105), .38, 0.0, (.46, .46, .45), .75, .000010, .50),
+    'copper': ((.72, .30, .14), .26, 1.0, (.90, .52, .32), .30, .000004, .30),
+    'heat':   ((.20, .20, .205), .27, 1.0, (.60, .58, .55), .40, .000005, .45),     # 燒過的鋼，顏色沿槍口漸變
 }
+HEAT = [0., 1.]     # 燒色從哪裡到哪裡（沿槍管的公尺數，槍口方向為正）
 def surface(m, name):
     base, rough, metal, bare, wear, grain, scratch = SURF[name]
     m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); L = nt.links.new
@@ -212,6 +217,9 @@ def surface(m, name):
     bareK = M('MULTIPLY', M('ADD', chip, M('MULTIPLY', sc, .55)), M('SUBTRACT', 1., M('MULTIPLY', deep, .9)))
     # 底色：大片深淺、手摸亮的地方、縫裡的油泥和灰
     c = mixc(ramp(blotch, .3, .7), tuple(x * .80 for x in base), tuple(min(1, x * 1.16) for x in base))
+    if name == 'heat':
+        sp = N('SeparateXYZ'); L(co, sp.inputs[0]); along = M('ADD', ramp(sp.outputs[1], -HEAT[1], -HEAT[0], 1., 0.), M('MULTIPLY', M('SUBTRACT', blotch, .5), .22))
+        for a, b, t in ((.10, .34, (.36, .23, .10)), (.36, .56, (.24, .10, .17)), (.58, .80, (.07, .13, .30)), (.84, 1., (.17, .21, .25))): c = mixc(ramp(along, a, b), c, t)
     c = mixc(M('MULTIPLY', soft, .28), c, tuple(min(1, x * 1.7 + .01) for x in base))
     c = mixc(bareK, c, bare)
     dirt = M('MULTIPLY', M('ADD', deep, M('MULTIPLY', wide, .35)), ramp(mid, .30, .62))
@@ -227,7 +235,9 @@ def surface(m, name):
     if metal > .5: mt = M('SUBTRACT', 1., M('MULTIPLY', dirt, .8))
     # 凹凸：噴砂顆粒、車刀紋、掉漆的台階
     h = M('MULTIPLY', noise(1500 if name != 'grip' else 620, 2), 1.)
-    if name in ('steel', 'bright'): h = M('ADD', M('MULTIPLY', h, .4), M('MULTIPLY', noise(1., 1, (0, 0, 0), (8, 2600, 8)), .6))   # Blender 的 Y＝槍管方向：一圈圈車削紋
+    if name == 'alu': h = M('ADD', M('MULTIPLY', h, .3), M('MULTIPLY', noise(1., 1, (0, 0, .09), (1900, 26, 1900)), .7))   # 銑刀走過的直紋
+    if name == 'tape': h = M('ADD', M('MULTIPLY', noise(1., 1, (0, 0, 0), (60, 3200, 60)), .5), M('MULTIPLY', noise(1., 1, (0, 0, 0), (3000, 60, 3000)), .5))   # 布紋
+    if name in ('steel', 'bright', 'brass', 'blued'): h = M('ADD', M('MULTIPLY', h, .4), M('MULTIPLY', noise(1., 1, (0, 0, 0), (8, 2600, 8)), .6))   # Blender 的 Y＝槍管方向：一圈圈車削紋
     b1 = N('Bump'); b1.inputs['Strength'].default_value = 1.; b1.inputs['Distance'].default_value = grain * 6; L(h, b1.inputs['Height']); L(bevn, b1.inputs['Normal'])
     b2 = N('Bump', invert=True); b2.inputs['Strength'].default_value = 1.; b2.inputs['Distance'].default_value = .00007; L(bareK, b2.inputs['Height']); L(b1.outputs[0], b2.inputs['Normal'])
     p = N('BsdfPrincipled'); o = N('OutputMaterial'); L(p.outputs[0], o.inputs[0])

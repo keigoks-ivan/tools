@@ -7,7 +7,7 @@
 // 沿用父類：music、explosion、impact、debris、ui、enemyStep（巨型敵機）、setPaused、setVolume、setIntensity、setDanger。
 
 import { Audio } from '../audio.js';
-import { REAL_FOOT, MIX_FOOT } from '../audio-bank.mjs?v=4';
+import { REAL_FOOT, MIX_FOOT } from '../audio-bank.mjs?v=5';
 import { fieldScores } from './campaign-score.mjs';
 
 const SOS = 343;
