@@ -20,7 +20,7 @@ export function height(x, z) {
   }
   let h = beach(z) + (Math.abs(x - GAP_X) < 2.2 ? sm(69.4, 72.9, z) * .72 : 0); const k = sm(2, 14, z) * (1 - sm(66, 72, z)); h += k * ((noise2(x * .11 + 4, z * .11) - .5) * .55 + (noise2(x * .5, z * .5 + 9) - .5) * .12);
   for (const [cx, cz, r, d] of CRATERS) { const q = Math.hypot(x - cx, z - cz) / r; if (q < 1.45) h += q < 1 ? -d * (1 - q * q) + .26 * d * q * q : .26 * d * (1 - (q - 1) / .45) ** 2; }
-  return Math.max(0, h);
+  return Math.max(z > 4 ? SEA + .03 : 0, h);   // 彈坑裡只積一點水，不會挖到海平面下
 }
 // 掩體：[種類, x, z, 轉向]。前進的三條線在 LINES
 export const COVER = [['hedge', -6, 8, .3], ['hedge', 5, 9, 1.4], ['hedge', -17, 12, 2.2], ['hedge', 15, 20, .8], ['hedge', 28, 18, 1.1], ['hedge', -27, 16, .2], ['hedge', -10, 30, 1.8], ['hedge', 9, 38, .5], ['hedge', -22, 33, .9], ['hedge', 24, 48, 2.0], ['hedge', -3, 51, 1.2], ['hedge', -30, 56, .4], ['hedge', 33, 34, 1.6],

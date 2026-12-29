@@ -9,13 +9,13 @@ export function clothMaterial() {
 }
 export class Crowd {
   constructor(pack, n, { height, over = null } = {}) {
-    this.n = n; this.height = height; this.over = over; this.root = new THREE.Group(); this.root.name = '衝鋒的友軍'; const mat = this.mat = clothMaterial(), mk = (k, c) => { const m = new THREE.InstancedMesh(pack[k].geo, mat, c); m.name = k; m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; m.userData.k = pack[k].scale; this.root.add(m); return m; };
+    this.n = this.cap = n; this.height = height; this.over = over; this.root = new THREE.Group(); this.root.name = '衝鋒的友軍'; const mat = this.mat = clothMaterial(), mk = (k, c) => { const m = new THREE.InstancedMesh(pack[k].geo, mat, c); m.name = k; m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; m.userData.k = pack[k].scale; this.root.add(m); return m; };
     this.half = Math.ceil(n / 2); this.bodies = [mk('sBody', this.half), mk('sBody2', this.half)]; this.thigh = mk('sThigh', n * 2); this.shin = mk('sShin', n * 2);
     this.men = Array.from({ length: n }, (_, i) => ({ i, x: 0, y: 0, z: 0, yaw: 0, ph: Math.random(), v: 0, vmax: rr(4.7, 6.3), lane: 0, stop: 0, st: 'off', t: 0, run: 0, low: 0, s: rr(.96, 1.05), dx: rr(-1, 1), fire: rr(0, 4), fall: 1, lean: rr(-.05, .08), jump: 0 }));
     const c = new THREE.Color(); this.men.forEach((m) => { const k = rr(.82, 1.12); this.bodies[m.i % 2].setColorAt(m.i >> 1, c.setRGB(k, k * rr(.95, 1.02), k * rr(.86, 1))); });
   }
   // 沿著海岸鋪開；front＝大家現在能衝到的 z
-  reset({ x = 40, z0 = -14, z1 = 2, clear = 3.5 } = {}) { for (const m of this.men) { m.lane = rr(-x, x); if (Math.abs(m.lane) < clear) m.lane = Math.sign(m.lane || 1) * rr(clear, x); m.x = m.lane; m.z = rr(z0, z1); m.st = 'run'; m.t = 0; m.fall = 0; m.low = 0; m.wait = rr(0, 2.2); m.stop = rr(-7, 0); m.v = 0; } }
+  reset({ x = 40, z0 = -14, z1 = 2, clear = 3.5 } = {}) { this.off(); for (const m of this.men) { if (m.i >= this.cap) continue; m.lane = rr(-x, x); if (Math.abs(m.lane) < clear) m.lane = Math.sign(m.lane || 1) * rr(clear, x); m.x = m.lane; m.z = rr(z0, z1); m.st = 'run'; m.t = 0; m.fall = 0; m.low = 0; m.wait = rr(0, 2.2); m.stop = rr(-7, 0); m.v = 0; } }
   fell(m, dir = 1) { if (m.st === 'down') return; m.st = 'down'; m.t = 0; m.dir = dir; m.roll = rr(-.5, .5); }
   // 爆炸：附近的人被炸倒
   blast(x, z, r) { for (const m of this.men) if (m.st !== 'down' && m.st !== 'off' && Math.hypot(m.x - x, m.z - z) < r) this.fell(m, m.z > z ? 1 : -1); }
