@@ -78,7 +78,7 @@ export function createAlly(G) {
     const turn = (b, a) => { b.parent.getWorldQuaternion(pq); q.setFromAxisAngle(_c.copy(x).applyQuaternion(pq.invert()), a); b.quaternion.premultiply(q); b.updateMatrixWorld(true); };
     turn(B.RightUpLeg, -1.62 * k); turn(B.RightLeg, .9 * Math.max(0, Math.sin(clamp(kickT / .5, 0, 1) * Math.PI * 2)) * k); turn(B.Spine, .24 * k);
   }
-  function cloth(dt) { const v = Math.hypot(s.vel.x, s.vel.z), lift = clamp(v / 6.5, 0, 1); void dt; tails.forEach((o, n) => { const p = o.geometry.attributes.position, b = o.userData.base; for (let i = 0; i < p.count; i++) { const y = -b[i * 3 + 1] / 46, w = Math.sin(t * (5 + 6 * lift) - y * 4 + n * 1.7) * (1.2 + 5 * lift) * y; p.setXYZ(i, b[i * 3] + w * .35, b[i * 3 + 1] * (1 - .55 * lift), -y * (4 + 34 * lift) + w + Math.sin(b[i * 3] * 1.3 + y * 3 + n) * (.5 + 1.1 * y)); } p.needsUpdate = true; o.geometry.computeVertexNormals(); }); }
+  function cloth(dt, out = 0) { const v = Math.hypot(s.vel.x, s.vel.z), lift = clamp(v / 6.5, 0, 1); void dt; tails.forEach((o, n) => { const p = o.geometry.attributes.position, b = o.userData.base; for (let i = 0; i < p.count; i++) { const y = -b[i * 3 + 1] / 46, w = Math.sin(t * (5 + 6 * lift) - y * 4 + n * 1.7) * (1.2 + 5 * lift) * y; p.setXYZ(i, b[i * 3] + w * .35, b[i * 3 + 1] * (1 - .55 * lift), -y * (4 + 34 * lift) - Math.sqrt(Math.max(0, y)) * out + w + Math.sin(b[i * 3] * 1.3 + y * 3 + n) * (.5 + 1.1 * y)); } p.needsUpdate = true; o.geometry.computeVertexNormals(); }); }
 
   function update(dt) {
     if (!A.on || dt <= 0) return; t += dt; const P = G.player, eye = G.playerEye; kick -= dt;
@@ -117,7 +117,7 @@ export function createAlly(G) {
     s.update(dt, d > 45); leg(); cloth(dt); gun.visible = A.armed;
   }
   show(false);
-  return Object.assign(A, { show, place, rejoin, update, gun,
+  return Object.assign(A, { show, place, rejoin, update, gun, drape(dt, out) { t += dt; cloth(dt, out); },
     go(at, o = {}) { A.order = { at: at.clone(), ...o }; path = {}; navT = 0; stuck = 0; last.copy(s.pos); }, follow() { A.order = null; A.state = 'follow'; path = {}; navT = 0; }, arm(on) { A.armed = on; gun.visible = on && A.on; s.weapon = on ? gun : null; s.evacuee = !on; if (!on) { A.target = null; burst = 0; } },
     // 左手頂著門（跟拿盾同一套手勢）
     brace(on) { s.shield = on ? prop : null; } });

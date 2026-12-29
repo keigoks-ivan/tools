@@ -9,11 +9,11 @@ export class Crane {
   // 磁鐵底下最近、吸得到的東西
   nearest(r = CRANE.grab) { let best = null, bd = r; const h = this.hook; for (const l of this.api.loads()) { if (l.gone || l.air || l === this.held) continue; const d = Math.hypot(l.p.x - h.x, l.p.z - h.z) - l.r * .45; if (d < bd) { bd = d; best = l; } } return best; }
   update(dt, c) {
-    const L = 17 - this.y + 2, heavy = this.held ? 1 / (1 + this.held.mass * .12) : 1, tx = c.x * CRANE.speed * heavy, tz = c.z * CRANE.speed * heavy, k = 1 - Math.exp(-dt * 3.4), ax = (tx - this.vx) * k, az = (tz - this.vz) * k;
-    this.vx += ax; this.vz += az; let nx = this.x + this.vx * dt, nz = this.z + this.vz * dt;
+    const L = 17 - this.y + 2, heavy = this.held ? 1 / (1 + this.held.mass * .12) : 1, tx = c.x * CRANE.speed * heavy, tz = c.z * CRANE.speed * heavy, k = 1 - Math.exp(-dt * 3.4), wx = this.vx, wz = this.vz;
+    this.vx += (tx - wx) * k; this.vz += (tz - wz) * k; let nx = this.x + this.vx * dt, nz = this.z + this.vz * dt;
     // 往下抓的時候自動對準目標，不用瞄到剛剛好
     const t = this.down && !this.held ? (this.aim ||= this.nearest(CRANE.grab + 1)) : null; if (t && !t.gone) { nx += (t.p.x - this.ox - nx) * (1 - Math.exp(-dt * 9)); nz += (t.p.z - this.oz - nz) * (1 - Math.exp(-dt * 9)); }
-    const cx = clamp(nx, -this.b.x, this.b.x), cz = clamp(nz, this.b.z0, this.b.z1); if (cx !== nx) this.vx = 0; if (cz !== nz) this.vz = 0; this.x = cx; this.z = cz;
+    const cx = clamp(nx, -this.b.x, this.b.x), cz = clamp(nz, this.b.z0, this.b.z1); if (cx !== nx) this.vx = 0; if (cz !== nz) this.vz = 0; this.x = cx; this.z = cz; const ax = this.vx - wx, az = this.vz - wz;   // 撞到軌道盡頭要用真正的加速度，不然一直推著牆，磁鐵會歪在一邊
     // 鋼索晃動：吊臂加速，重物往後甩
     const w = CRANE.g * .5 / L; this.sx += (-w * this.ox - CRANE.damp * this.sx * .5) * dt - ax * .55; this.sz += (-w * this.oz - CRANE.damp * this.sz * .5) * dt - az * .55; this.ox += this.sx * dt; this.oz += this.sz * dt; const o = Math.hypot(this.ox, this.oz); if (o > CRANE.swing) { this.ox *= CRANE.swing / o; this.oz *= CRANE.swing / o; }
     if (c.hold && !this.want) { this.want = true; if (!this.held) { this.down = true; this.aim = null; } }

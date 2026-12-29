@@ -44,6 +44,7 @@ export const WAVES = {
   crane: [
     { foes: [['trooper', 0], ['trooper', 0], ['trooper', 0], ['trooper', 0], ['trooper', 1], ['trooper', 1]], trucks: 1 },
     { foes: [['shield', 0], ['shield', 0], ['shield', 0], ['trooper', 1], ['trooper', 1], ['trooper', 0]], trucks: 2 },
+    { foes: [['trooper', 0], ['shield', 0], ['trooper', 0], ['officer', 0], ['trooper', 1], ['shield', 1], ['trooper', 1], ['officer', 1]], trucks: 2 },
     { foes: [['trooper', 0], ['trooper', 0], ['trooper', 1], ['trooper', 1]], trucks: 1, boss: true },
   ],
 };

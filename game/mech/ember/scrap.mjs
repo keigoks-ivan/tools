@@ -9,6 +9,7 @@ export async function loadPack(url) {
     g.setAttribute('position', new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(new Int16Array(buf, base + e.pos, e.n * 4), 4), 3, 0, true));
     g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(buf, base + e.col, e.n * 4), 4, true));
     g.setIndex(new THREE.BufferAttribute(new (e.wide ? Uint32Array : Uint16Array)(buf, base + e.idx, e.tri * 3), 1));
+    g.computeVertexNormals();   // 材質自己算法線，但最高畫質的環境遮蔽要讀這個，沒有會整片全黑
     const s = e.scale * 32767, P = g.attributes.position; g.boundingBox = new THREE.Box3(); const v = new THREE.Vector3();
     for (let i = 0; i < e.n; i++) g.boundingBox.expandByPoint(v.fromBufferAttribute(P, i));
     g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere());
