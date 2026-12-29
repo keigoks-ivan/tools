@@ -10,7 +10,7 @@ const clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp;
 const ease = (t) => t * t * (3 - 2 * t);
 const REFLEX_ADS = .82;
 const _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
-const _p = new THREE.Vector3(), _w = new THREE.Vector3(), _r = new THREE.Quaternion(), _m = new THREE.Matrix4(), ONE = new THREE.Vector3(1, 1, 1);
+const _p = new THREE.Vector3(), _w = new THREE.Vector3(), _r = new THREE.Quaternion(), _g = new THREE.Quaternion(), _m = new THREE.Matrix4(), ONE = new THREE.Vector3(1, 1, 1);
 const span = (u, a, b) => ease(clamp((u - a) / (b - a), 0, 1));
 // 時間軸：[時刻, 值, 時刻, 值, …]，段與段之間慢進慢出；力道重的地方用兩個靠近的時刻
 const track = (u, k) => { if (u <= k[0]) return k[1]; for (let i = 2; i < k.length; i += 2) if (u < k[i]) return lerp(k[i - 1], k[i + 1], ease((u - k[i - 2]) / (k[i] - k[i - 2]))); return k[k.length - 1]; };
@@ -18,6 +18,8 @@ const track = (u, k) => { if (u <= k[0]) return k[1]; for (let i = 2; i < k.leng
 const facing = (fx, fy, fz, bx, by, bz) => { const z = new THREE.Vector3(-fx, -fy, -fz).normalize(), y = new THREE.Vector3(bx, by, bz); y.addScaledVector(z, -y.dot(z)).normalize(); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(y, z), y, z)); };
 const HOLDS = Object.fromEntries(Object.entries(GRIPS).map(([k, g]) => [k, { p: new THREE.Vector3(...g.p), q: new THREE.Quaternion(...g.q), f: g.f }]));
 const THROW = [facing(0, 1, .25, .1, -.25, 1), facing(-.05, .35, -1, 0, 1, .35), facing(-.15, -.8, -.6, 0, .6, -.8)], PLANT = facing(-.25, -.12, -1, 0, 1, -.1), REACH = facing(-.15, .22, -.96, .93, .35, 0), GUARD = facing(-.35, .05, -1, .9, .1, -.2), GRAB = facing(.55, .5, -.65, .55, .05, .85);
+// 爬梯的手：RUNG 四指從上面扣住橫桿、手背朝自己；RAIL 從外側夾住直桿（都是世界直立時的朝向，畫的時候再扣掉鏡頭俯仰）
+const RUNG = facing(-.10, .80, -.60, .08, .60, .80), RAIL = facing(-.12, .42, -.90, .96, .10, -.10);
 // 換彈（u＝0..1）：槍往左翻露出彈匣口、拔、換、撞進去、（長槍、衝鋒槍）拍一下、拉柄、回位
 //   mag＝彈匣離開彈匣口的路線（槍座標，左正）；well＝槍身翻轉；hit＝撞擊的時刻與方向（給慣性彈簧）
 const RELOAD = {
@@ -198,7 +200,7 @@ export class ViewModel {
     this.bobT = ((p.stepSide ?? 0) + (p.stepPh ?? 0)) * Math.PI;
     this.sprintK = lerp(this.sprintK, p.sprintK, 1 - Math.exp(-dt * (p.sprintK>this.sprintK?handling.sprintIn:handling.sprintOut)));
     this.landK *= Math.exp(-dt * 7);
-    this.vaultT = p.vault ? p.vault.t : 0; this.vaultK = lerp(this.vaultK || 0, p.vault && p.vault.t < .72 ? 1 : 0, 1 - Math.exp(-dt * 16)); if (this.vaultK < .003) this.vaultK = 0;
+    this.ladder = p.vault?.ladder ? p.vault.hands || this.climbHands || [] : null; this.vaultT = p.vault ? p.vault.t : 0; this.vaultK = lerp(this.vaultK || 0, p.vault && p.vault.t < .72 ? 1 : 0, 1 - Math.exp(-dt * 16)); if (this.vaultK < .003) this.vaultK = 0;
     this.flashT = (this.flashT || 0) - dt;
     this._pose(dt, sp, adsK);
     // 彈量燈、線圈發光
@@ -324,6 +326,9 @@ pos.x += .05 * w; pos.y += .01 * w; pos.z += .07 * w; rot.y -= .3 * w; rot.z -= 
     // 翻越：槍收到右側，左手撐上去
     const over = this.vaultK || 0;
     if (over > 0) { pos.x += .06 * over; pos.y -= .02 * over; rot.z -= .38 * over; rot.x -= .20 * over; }
+    // 爬梯：槍往下收到畫面外，兩隻手去抓橫桿（位置由 rooftops.mjs 給）
+    const climb = this.ladder; this.stowK = lerp(this.stowK || 0, climb ? 1 : 0, 1 - Math.exp(-dt * (climb ? 14 : 9))); if (this.stowK < .003) this.stowK = 0; if (climb) this.climbHands = climb;
+    if (this.stowK) { pos.y -= .8 * this.stowK; pos.z += .1 * this.stowK; rot.x += .35 * this.stowK; }
     // 換彈：槍翻過來的程度
     if (this.reloadT >= 0) {
       const K = RELOAD[this.cur], k = track(this.reloadT / this.W.reload, K.well), T = K.tilt;
@@ -423,7 +428,12 @@ pos.x += .05 * w; pos.y += .01 * w; pos.z += .07 * w; rot.y -= .3 * w; rot.z -= 
       put(.045, -.045, -.40, GRAB); mix(POSES.loose, span(t, .18, .32)); hold(L, 'L'); mix(f0, span(t, e - .24, e), .03, .4);
     }
     if (this.guardK > 0 && this.guardAt && this.nadeT < 0) { const g = this.guardAt; put(-g.x + .055, g.y + .012, g.z + .07, GUARD); mix(POSES.ball, ease(Math.min(1, this.guardK * 1.4))); }
-    if ((this.vaultK || 0) > 0) { put(.13, -.27 - .05 * (this.vaultT || 0), -.40 + .16 * (this.vaultT || 0), PLANT); mix(POSES.flat, this.vaultK); }
+    if (this.stowK && this.climbHands) this.climbHands.forEach((h, i) => {
+      const k = this.stowK * h.k; if (k <= 0) return; const q = _g.setFromAxisAngle(_v.set(1, 0, 0), -h.pitch).multiply(h.rail ? RAIL : RUNG); _v.set(.004, -.036, -.092).applyQuaternion(q);
+      if (i) { put(-h.x - _v.x, h.y - _v.y, h.z - _v.z, q); mix(POSES.fist, k); }
+      else { _w.set(h.x - _v.x, h.y - _v.y, h.z - _v.z); R.p.lerp(_w, k); R.q.slerp(q, k); for (const d of DIGITS) for (let j = 0; j < 4; j++) R.f[d][j] = lerp(R.f[d][j], POSES.fist[d][j], k); }
+    });
+    else if ((this.vaultK || 0) > 0) { put(.13, -.27 - .05 * (this.vaultT || 0), -.40 + .16 * (this.vaultT || 0), PLANT); mix(POSES.flat, this.vaultK); }
     if (this.reach && u < 0 && !this.busy && this.ads < .1) {
       const k = ease(this.reach), g = .5 + .5 * Math.cos(10 * this.t);
       put(.097, -.119 + .018 * Math.sin(10 * this.t), -.50, REACH); mix(g > .5 ? POSES.loose : POSES.ball, k);

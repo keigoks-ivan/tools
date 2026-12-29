@@ -25,6 +25,7 @@ import { ScenicMusic } from '../scenic-music.mjs';
 import { VehicleOps } from './vehicle-ops.mjs';
 import { belowStreet, openServiceStairs, cutCurbs } from './service-levels.mjs';
 import { createNvg } from './nvg.mjs';
+import { createRooftops } from './rooftops.mjs';
 import { footWeather } from './foot-weather.mjs';
 import { cleanupTargets } from './cleanup.mjs';
 import { LightVolume } from '../light-volume.mjs';
@@ -473,7 +474,7 @@ function spawn(def) {
 G.spawnFoe = spawn;   // 跳上拖車的敵人由關卡自己放
 warmTitles([...S.CHAPTERS.map(c => c.name), ...S.INTRO?.flatMap(s => s.say) || []]);
 const patrols = new Patrols(G, [...encounters, ...(S.OUTPOSTS || [])], spawn);
-G.contacts = new Contacts(); G.scout = new Scout(G); G.scout.rig(vScene); G.nvg = createNvg(scene, post, audio); G.onScoutLost = bodyCamera; G.onScoutShot = scoutShoot; G.shake = shake;
+G.contacts = new Contacts(); G.scout = new Scout(G); G.scout.rig(vScene); G.nvg = createNvg(scene, post, audio); G.roofs = createRooftops(scene, solid, map.b.mats, { campaign: demo ? 'demo' : campaign ? 'lastline' : 'zero', models: MODELS, lens: () => Math.tan(vCam.fov * Math.PI / 360) / Math.tan(camera.fov * Math.PI / 360) }); G.onScoutLost = bodyCamera; G.onScoutShot = scoutShoot; G.shake = shake;
 G.onScoutBlast = (kill, hit) => {
   if (!hit) return;
   G.lastHit = G.t; G.stats.hits += hit; G.stats.kills += kill; audio.hitmark(kill ? 'kill' : 'hit'); hud.marker(kill ? 'kill' : 'hit');
@@ -945,7 +946,7 @@ function playerShoot(shot) {
     hud.marker(killed ? 'kill' : part === 'head' ? 'head' : armored ? 'armor' : 'hit');
     if (plate) { if (!target.shield) hud.note('盾牌碎了', '#7ff3ff'); else if (!G.plateTip) { G.plateTip = true; hud.note('盾牌擋住了　繞到側面、丟手榴彈，或一直打到它碎', '#9ec3dc'); } }
     else if (armored && !killed && !G.armorTip) { G.armorTip = true; hud.note('重裝兵有裝甲　打頭  AIM FOR THE HEAD', '#9ec3dc'); }
-    if (killed) { G.stats.kills++; if (part === 'head') G.stats.heads++; if (target.s) hud.note(part === 'head' ? '爆頭  HEADSHOT' : '擊倒  DOWN', part === 'head' ? '#ffb347' : '#7ff3ff'); }
+    if (killed) { G.stats.kills++; if (part === 'head') G.stats.heads++; if (target.s) hud.note(G.roofs.on && maxT > 12 ? `狙擊　${Math.round(maxT)} m` : part === 'head' ? '爆頭  HEADSHOT' : '擊倒  DOWN', part === 'head' ? '#ffb347' : '#7ff3ff'); }
   } else if (wh) {
     const kind = /metal|rust|corr|olive/.test(wh.mat) ? 'metal' : wh.mat === 'glass' ? 'glass' : wh.mat === 'wood' ? 'concrete' : 'concrete';
     fx.impact(end, wh.n, kind, shot.weapon === 'rifle' ? [1.2, 2.2, 3.5] : [1, 1.8, 3], shot.weapon === 'rifle' ? 1.1 : 0.6);
@@ -1060,6 +1061,7 @@ function hurtPlayer(dmg, from) {
   if (q.has('god') || player.dead || finale || M6) return;
   if (G.t < G.graceT) dmg *= .2;   // 剛從檢查點回來：先讓人看清楚
   if(G.ground.occupied){G.ground.damage(dmg);G.stats.taken+=dmg;dmgFlash=Math.min(1,dmgFlash+dmg/50);audio.hurt(clamp(dmg/25,.2,1),0);return;}
+  if (G.roofs.on) dmg *= .6;   // 屋頂居高臨下又有沙包：敵人的火力打折，才有時間瞄準
   const hpDmg = player.damage(dmg);
   G.stats.taken += dmg;
   const a = -wrap(Math.atan2(from.x - player.pos.x, from.z - player.pos.z) - player.yaw);
@@ -1615,7 +1617,7 @@ function frame(now = performance.now()) {
   updateGrenades(dt);
   D.update(dt); placer.update(camera, performance.now() / 1000);
   if (stage === 'play' && !finale) {
-    if(!G.ground.occupied){updateEncounters();updateHatch(dt);updateMissions(dt);updatePickup();updateLoot();G.field.update(input);updateShields();journey?.assist?.(dt,G,input,done);}
+    if(!G.ground.occupied){updateEncounters();updateHatch(dt);updateMissions(dt);updatePickup();updateLoot();G.field.update(input);updateShields();journey?.assist?.(dt,G,input,done);G.roofs.update(dt,G,chapter,input.pressed('KeyE')||input.pressed('Tlock'),!inCab&&!onTruck&&!G.scout.active);}
     else hud.prompt=null;
     if (!demo&&!finale) G.ground.update(dt,chapter,done);
     if(inCab||onTruck)G.ground.shortcuts.hidden=true;

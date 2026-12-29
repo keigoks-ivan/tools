@@ -138,6 +138,7 @@ export class HUD {
     // ---- 搜索區域（畫面外貼邊用箭頭指方向）
     if (!vm.scoped) for (const f of this.foes) { const p = f.p.clone(); p.y += f.h; this._pin(W, H, p, P.pos.distanceTo(f.p), f.search ? AM : RD, f.exact ? 10 : 7, !!f.exact, f.label || (f.search ? '搜索區域' : '')); }
     if (!vm.scoped && G.field?.waypoint()) { const w = G.field.waypoint(); this._pin(W, H, w.p, P.pos.distanceTo(w.p), '#ceadff', 10, true, w.name); }
+    if (!vm.scoped) for (const p of G.roofs?.pins || []) { const d = P.pos.distanceTo(p); if (d < 32) this._pin(W, H, p, d, '#8dffb0', 7, false, '屋頂'); }
     if (!vm.scoped) for (const f of this.pins) { const p = f.p.clone(); p.y += f.h; this._pin(W, H, p, P.pos.distanceTo(f.p), AM, 8, true); }
     // ---- 地上的手榴彈（敵人掉的）：15 m 內、還帶得下才標
     if (!vm.scoped && G.nadeN < 5) for (const L of G.loot) { const dd = P.pos.distanceTo(L.p); if (dd < 15) this._lootTag(W, H, L.p, dd, L.n); }

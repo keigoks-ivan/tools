@@ -270,7 +270,7 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
       else b.deco(mat, Math.min(p, q), Math.max(p, q), y0, y1, lo, hi);
     };
     // 不占用可行走的平台：外圍街屋用同一套城市冠頂，細節併入既有材質桶。
-    if (h >= 12 && h <= 28 && !o.noParapet && !o.hide) {
+    if (h >= 12 && h <= 28 && !o.noParapet && !o.hide && !o.flat) {
       const kind = o.kit === 'factory' ? 'industrial' : 'japan';
       const material = col => col[4] === 4 ? 'glass' : col[4] === 2 ? 'rust' : 'concrete';
       roofline(x0, x1, z0, z1, h, kind, (a, c, d, e, col) => {
@@ -1192,7 +1192,7 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
 
   // ============================================================ E 貨櫃場（x 14～46，z -34～20）→ 第 3 章前
   // 西側倉庫：北段有一條穿堂（第 4 章從高架道路匝道下來，由這裡進貨櫃場）
-  mass(6, 14, -34, 14, 12, 'corr', 'e', { kit: 'factory' });
+  mass(6, 14, -34, 14, 12, 'corr', 'e', { kit: 'factory', flat: true });   // 平屋頂：第四章可以爬上去（rooftops.mjs）
   mass(6, 14, 19, 22, 12, 'corr', 'e');
   room(6.3, 13.7, 14.3, 18.7, { h: 3.4, wall: 'concrete', ext: 'corr', floor: 'floor', doors: { w: [[16.5, 2.4]], e: [[16.5, 2.4]] }, upper: 12, lightP: 1 });   // 室內原本是花紋鋼板牆＋地：改成混凝土
   P.crate(12.6, 15.2, 1.1, 0.2); P.barrel(7.2, 18, 'rust');

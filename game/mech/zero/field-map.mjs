@@ -255,6 +255,7 @@ export class FieldMap {
     if (path.length) pin(path.at(-1), GOLD, 'star', '目標', { on: !F.selected, sub: G.objText || '', go: () => { F.selected = null; } });
     if (ops?.spur) pin(ops.spur.p, LILAC, 'plus', '支線', { sub: ops.spur.label });
     for (const o of F.outposts) pin(F.position(o), F.claimed.has(o.id) ? GREY : F.secured(o) ? GREEN : LILAC, 'supply', o.name, { on: F.selected === o.id, sub: F.status(o), go: () => { F.selected = o.id; } });
+    for (const r of G.roofs?.live || []) pin({ x: r.at[0] + r.out[0], z: r.at[1] + r.out[1] }, GREEN, 'view', '屋頂', { sub: '可以爬上去狙擊' });
     if (G.scenicWaypoint) pin(G.scenicWaypoint.p, SAND, 'view', '北野異人館街', { on: F.selected === '__kitano', sub: '自由探索', go: () => { F.selected = '__kitano'; } });
     if (F.selected === '__pin' && F.pin) pin(F.pin, CY, 'flag', '我的標記', { on: true, sub: '再點一次取消', go: () => { F.selected = null; } });
     for (const L of G.loot || []) { mark(X(L.p.x), Z(L.p.z), GREEN, 'supply', 8); this.hits.push({ x: X(L.p.x), y: Z(L.p.z), name: `手榴彈 ×${L.n}`, p: L.p, col: GREEN }); }
