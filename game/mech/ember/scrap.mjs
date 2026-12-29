@@ -28,7 +28,7 @@ const KIND = { get trunk() { return this.wood.replace('if (abs(vSp.z) > .06 && a
   sack: `{ vec2 g = sUv / .42; float nearK = 1. - smoothstep(.002, .010, fwidth(g.x) + fwidth(g.y)), weave = (.5 + .5 * sin(g.x * 520.)) * (.5 + .5 * sin(g.y * 520.)); vec3 q = pow(vColor.rgb, vec3(2.2)) * (.72 + .5 * kn(g * 5.)) * mix(1., .72 + .56 * weave, nearK); q = mix(q, vec3(.075, .058, .040), smoothstep(.50, .85, kn(g * 1.8 + 11.)) * .6); diffuseColor.rgb = q * mix(.25, 1., ao); sRust = 1.; }`,
 };
 // 漆面剝落、鏽、灰塵：同一張鏽鐵掃描圖，依世界方向從三面貼；up＝頂面積的灰
-export function scrapMaterial(rust, { dust = [.36, .29, .21], wear = 0, double = true, panel = 0, tint = null, kind = '' } = {}) {   // panel＝鋼板多大一塊（大機甲用：接縫、每塊深淺不同、往下流的鏽水）；tint＝整台換漆色；kind＝wood 木頭、stone 水泥、sack 麻布
+export function scrapMaterial(rust, { dust = [.36, .29, .21], wear = 0, double = true, panel = 0, tint = null, kind = '', matte = false } = {}) {   // panel＝鋼板多大一塊（大機甲用：接縫、每塊深淺不同、往下流的鏽水）；tint＝整台換漆色；kind＝wood 木頭、stone 水泥、sack 麻布；matte＝霧面（柏油、結霜的鋼）
   const m = new THREE.MeshStandardMaterial({ map: rust.map, normalMap: rust.normalMap, vertexColors: true, roughness: .78, metalness: .35, side: double ? THREE.DoubleSide : THREE.FrontSide, flatShading: true });
   m.normalScale.setScalar(.9); const u = { scrapDust: { value: new THREE.Color(...dust) }, scrapWear: { value: wear } }; m.userData.u = u;
   m.onBeforeCompile = (sh) => {
@@ -57,8 +57,8 @@ varying vec3 vSp; varying vec3 vSw; uniform vec3 scrapDust; uniform float scrapW
 ${kind ? KIND[kind] : ''}
           sDust = smoothstep(.45, .95, sN.y) * smoothstep(.10, .34, F + .10) * .34; diffuseColor.rgb = mix(diffuseColor.rgb, scrapDust * (.55 + L * 1.4), sDust);
           diffuseColor.rgb *= mix(.22, 1., ao); }`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(' + (panel ? '.62' : '.46 - scrapWear * .6') + ', .88, sRust), .95, sDust * (1. - scrapWear * 3.));' + (kind ? ' roughnessFactor = max(roughnessFactor, .86);' : ''))
-      .replace('#include <metalnessmap_fragment>', '' + (kind ? 'float metalnessFactor = 0.;' : 'float metalnessFactor = mix(.42, .12, max(sRust, sDust));'))
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(' + (panel ? '.62' : '.46 - scrapWear * .6') + ', .88, sRust), .95, sDust * (1. - scrapWear * 3.));' + (kind ? ' roughnessFactor = max(roughnessFactor, .86);' : matte ? ' roughnessFactor = max(roughnessFactor, .74);' : ''))
+      .replace('#include <metalnessmap_fragment>', '' + (kind ? 'float metalnessFactor = 0.;' : 'float metalnessFactor = mix(' + (matte ? '.18' : '.42') + ', .12, max(sRust, sDust));'))
       .replace('#include <normal_fragment_maps>', `
         { vec3 n = texture2D(normalMap, sUv).xyz * 2. - 1.; n.xy *= normalScale * (1. - sDust * .6)${kind ? ' * .35' : ''}; float fade = 1. - smoothstep(.02, .12, max(fwidth(sUv.x), fwidth(sUv.y)));
           vec3 P = -vViewPosition, dx = dFdx(P), dy = dFdy(P); vec2 ux = dFdx(sUv), uy = dFdy(sUv); float det = ux.x * uy.y - ux.y * uy.x;
@@ -67,7 +67,7 @@ ${kind ? KIND[kind] : ''}
         #include <opaque_fragment>`)
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= mix(.25, 1., vColor.a); reflectedLight.indirectSpecular *= vColor.a * vColor.a;');
   };
-  m.customProgramCacheKey = () => 'ember-scrap-v5-' + panel + (tint || '') + kind; return m;
+  m.customProgramCacheKey = () => 'ember-scrap-v5-' + panel + (tint || '') + kind + (matte ? 'm' : ''); return m;
 }
 
 // 同一種模型一次畫完；box(i) 之後可以單獨移動或藏起來

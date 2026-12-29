@@ -5,7 +5,7 @@ export const CHAPTERS = [
   { n: 2, name: '第一台', ready: true },
   { n: 3, name: '搶灘', ready: true },
   { n: 4, name: '撤退', ready: true },
-  { n: 5, name: '斷橋', ready: false },
+  { n: 5, name: '斷橋', ready: true },
 ];
 export const LINES = {
   race: ['黑犬', '最慢的請吃飯！'], hand: ['黑犬', '有人來了。'], crane: ['黑犬', '你去開吊車，我擋著！'],
@@ -16,4 +16,6 @@ export const LINES = {
   wall: ['黑犬', '炸開它！'], coast: ['黑犬', '那門砲還能打！'], alive: ['黑犬', '我們……活下來了。'],
   back: ['黑犬', '守住後面！'], pick: ['黑犬', '快上來！'], sky: ['黑犬', '上面！'],
   foe: ['黑犬', '它追來了！'], rock: ['黑犬', '打那塊岩石！'], go: ['黑犬', '……不能停。'],
+  order: ['黑犬', '命令是炸橋。'], above: ['你', '上面還有人！'], last: ['黑犬', '讓開。'],
+  mid: ['黑犬', '你救不了他們。'], press: ['黑犬', '……對不起。'], gone: ['黑犬', '別再讓我看到你。'],
 };

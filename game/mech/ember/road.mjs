@@ -5,7 +5,7 @@ import { ROAD, cx, gy, slopeX, height, lid, shape, noise2, cliffAt, VILLAGE, TAN
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), rnd = (s) => () => (s = (s * 16807) % 2147483647) / 2147483647, clamp = THREE.MathUtils.clamp;
 const COLS = [0, 1.6, 3.2, 4.4, 4.9, 5.4, 6.2, 7.0, 7.8, 9.0, 9.4, 10.6, 12.4, 14.6, 17.4, 21, 25.5, 31, 38, 47, 58, 72, 90, 112, 140, 175, 220, 280], ACROSS = [...COLS.slice(1).reverse().map((v) => -v), ...COLS];
 
-function snowMaterial(tex, rock = false) {
+export function snowMaterial(tex, rock = false) {
   const u = { roadTex: { value: tex.road }, rockTex: { value: tex.rock }, grassTex: { value: tex.grass }, rockNor: { value: tex.rockN }, crunch: { value: tex.calm } }, m = new THREE.MeshStandardMaterial({ roughness: .95, metalness: 0 }); m.customProgramCacheKey = () => 'ember-snow-1' + rock;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
@@ -52,14 +52,14 @@ function strip(z0, z1, dz, cols, at, mat, name) {
   for (let j = 0, k = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++, k += 6) { const a = j * nx + i; I.set([a, a + nx, a + 1, a + 1, a + nx, a + nx + 1], k); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('side', new THREE.BufferAttribute(D, 1)); g.setIndex(new THREE.BufferAttribute(I, 1)); g.computeBoundingSphere(); const m = new THREE.Mesh(g, mat); m.name = name; m.receiveShadow = true; return m;
 }
-function snowfall() {   // 雪：一盒子的雪花跟著鏡頭繞；車開得快時拉成斜線
+export function snowfall() {   // 雪：一盒子的雪花跟著鏡頭繞；車開得快時拉成斜線
   const n = 5200, P = new Float32Array(n * 6), E = new Float32Array(n * 2); for (let i = 0; i < n; i++) { const p = [Math.random(), Math.random(), Math.random()]; P.set(p, i * 6); P.set(p, i * 6 + 3); E[i * 2 + 1] = 1; }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('end', new THREE.BufferAttribute(E, 1)); const u = { eye: { value: V() }, off: { value: V() }, wind: { value: V() }, amount: { value: 1 } };
   const m = new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, fog: false, vertexShader: `attribute float end; uniform vec3 eye, off, wind; varying float vA; void main(){ vec3 B = vec3(34., 20., 34.), q = position * B + off; q.x += sin(off.y * .7 + position.z * 40.) * .4; vec3 w = mod(q - eye + B * .5, B) - B * .5; float d = length(w); w += wind * end; vA = smoothstep(16., 7., d) * smoothstep(.7, 1.8, d); gl_Position = projectionMatrix * viewMatrix * vec4(eye + w, 1.); }`,
     fragmentShader: 'uniform float amount; varying float vA; void main(){ gl_FragColor = vec4(vec3(.80, .85, .92), vA * .62 * amount); }' });
   const o = new THREE.LineSegments(g, m); o.name = '飄雪'; o.frustumCulled = false; o.renderOrder = 6; o.userData.noAO = true; return { o, u };
 }
-function soften(g) {   // 岩石：同一點的面合起來算法線
+export function soften(g) {   // 岩石：同一點的面合起來算法線
   const P = g.attributes.position, N = g.attributes.normal, M = new Map(), key = (i) => `${Math.round(P.getX(i) * 1e4)},${Math.round(P.getY(i) * 1e4)},${Math.round(P.getZ(i) * 1e4)}`; for (let i = 0; i < P.count; i++) { const k = key(i), v = M.get(k) || M.set(k, V()).get(k); v.x += N.getX(i); v.y += N.getY(i); v.z += N.getZ(i); } for (const v of M.values()) v.normalize(); for (let i = 0; i < P.count; i++) { const v = M.get(key(i)); N.setXYZ(i, v.x, v.y, v.z); } N.needsUpdate = true;
 }
 export function buildRoad({ scene, solid, pack, surf, tex }) {

@@ -6,6 +6,7 @@ export const MOODS = {
   site: { sky: 'dusk', az: 2.75, el: 24, sun: [1, .80, .58], power: 3.6, hemi: [0x9fb0c4, 0x5c4f42, .75], env: .9, gain: 1.0, fog: .0058, disc: [1.0, .62, .32], haze: [.98, .92, .84] },
   cold: { sky: 'cold', az: 2.45, el: 27, sun: [1, .93, .84], power: 3.0, hemi: [0xa6b4c2, 0x5a564c, .85], env: .95, gain: 1.0, fog: .0052, disc: [.7, .66, .6], haze: [.94, .97, 1.0] },
   snow: { sky: 'cold', az: 2.75, el: 17, sun: [.86, .92, 1], power: 1.9, hemi: [0x9fb2cc, 0x5e6570, .95], env: .82, gain: .74, fog: .0072, disc: [.35, .38, .42], haze: [.86, .95, 1.10], veil: .62 },
+  gorge: { sky: 'cold', az: 2.2, el: 14, sun: [.70, .84, 1], power: 1.55, hemi: [0x8aa0c0, 0x4a525e, 1.05], env: .74, gain: .56, fog: .0058, disc: [.24, .29, .36], haze: [.74, .90, 1.12], veil: .55 },
 };
 const v3 = (c) => `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`;
 function horizon(img, gain) {
