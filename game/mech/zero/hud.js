@@ -80,7 +80,7 @@ export class HUD {
       const W0 = vm.W, spread = vm.spreadNow ?? THREE.MathUtils.lerp(W0.spread * (1 + P.moveK * 0.8 + (P.grounded ? 0 : 1.5)), W0.adsSpread, vm.ads);   // 跟子彈用同一個散布（連射會張開）
       const px = spread / Math.tan(THREE.MathUtils.degToRad(this.cam.fov / 2)) * (H / 2) + 4 + vm.kick.z * 2;
       const a = 1 - vm.ads * (vm.cur === 'smg' ? 1 : 0.85) - P.sprintK;
-      if (a > 0.05 && !reflex) {
+      if (a > 0.05 && !reflex && !G.unarmed) {
         x.globalAlpha = clamp(a, 0, 1);
         x.strokeStyle = 'rgba(230,250,255,0.9)'; x.lineWidth = 1.5; x.shadowColor = 'rgba(0,0,0,0.6)'; x.shadowBlur = 3;
         x.beginPath();
@@ -142,8 +142,8 @@ export class HUD {
     if (!vm.scoped) for (const f of this.pins) { const p = f.p.clone(); p.y += f.h; this._pin(W, H, p, P.pos.distanceTo(f.p), AM, 8, true); }
     // ---- 地上的手榴彈（敵人掉的）：15 m 內、還帶得下才標
     if (!vm.scoped && G.nadeN < 5) for (const L of G.loot) { const dd = P.pos.distanceTo(L.p); if (dd < 15) this._lootTag(W, H, L.p, dd, L.n); }
-    if (this.touchLayout) this._touchVitals(W, H, G);
-    else this._vitals(W, H, G);
+    // unarmed：1＝坐在機器上（只留血量），2＝手上沒槍、沒有敵人（全部收起來）
+    if (G.unarmed !== 2) { if (this.touchLayout) this._touchVitals(W, H, G, !!G.unarmed); else this._vitals(W, H, G, !!G.unarmed); }
     // ---- 互動提示
     if (this.prompt) {
       x.textAlign = 'center'; x.font = `600 19px ${BODY}`;
@@ -165,7 +165,7 @@ export class HUD {
       x.fillText(o.text, W - 24, ny, W*.43); ny += 20; x.globalAlpha = 1; x.textAlign = 'left';
     }
     this._orders(W,H,G);
-    this._radar(W, H, G);
+    if (G.unarmed !== 2) this._radar(W, H, G);
     G.ground?.draw(this,W,H);
     this._subs(dt, W, H);
     

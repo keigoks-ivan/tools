@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<base href="../zero/">
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>鋼鐵黃昏：餘燼</title>
+<meta name="description" content="回憶篇：兩個在廢鐵場長大的人，怎麼走到一起，又怎麼走散。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="../fonts/type.css">
+<style>
+  :root { --cy: #ffd9a0; --am: #ffb347; --rd: #ff4a4a; --bg: #0b0805; }
+  html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; color: #dfe9ee; font-family: var(--type-body); user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+  canvas { display: block; }
+  #gl { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
+  #hud { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 6; }
+  .screen { z-index: 7; position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  #title { background: radial-gradient(ellipse at 50% 60%, rgba(10,20,26,0.1), rgba(3,5,7,0.82) 75%); transition: opacity 0.8s; }
+  #title.hide { opacity: 0; pointer-events: none; }
+  #bar { width: min(360px, 70vw); height: 3px; background: rgba(255,255,255,0.12); margin-top: 42px; position: relative; overflow: hidden; }
+  #bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--cy); box-shadow: 0 0 12px var(--cy); transition: width 0.2s; }
+  #status { margin-top: 12px; font-size: 16px; letter-spacing: 0.3em; color: #8aa3ab; min-height: 18px; }
+  #chapters { margin-top: 26px; display: none; gap: 10px; pointer-events: auto; }
+  #chapters { flex-wrap:wrap; justify-content:center; max-width:880px; }
+  @media (max-width: 560px) { .keys { font-size:14px; gap:5px 10px; margin-top:15px; } .note{line-height:1.9;margin-top:12px} #bar{margin-top:20px} }
+  .keys { margin-top: 30px; display: grid; grid-template-columns: repeat(2, auto); gap: 6px 26px; font-size: 17px; color: #9fb4bb; text-align: left; letter-spacing: 0.06em; }
+  .keys b { color: #e8f3f6; font-weight: 600; display: inline-block; min-width: 92px; }
+  .note { margin-top: 22px; font-size: 15px; color: #5d7178; letter-spacing: 0.1em; }
+  .note a { color: #8aa3ab; }
+  #pause, #result { z-index:30; display: none; background: rgba(3,6,8,0.72); backdrop-filter: blur(4px); }
+  #pause h2, #result h2 { font-size: 40px; letter-spacing: 0.4em; margin: 0 0 8px; padding-left: 0.4em; }
+  .btn { margin-top: 18px; font: 600 19px var(--type-body); letter-spacing: 0.3em; padding: 12px 32px; color: #e6f4f7; background: transparent; border: 1px solid rgba(255,217,160,0.6); cursor: pointer; pointer-events: auto; }
+  .btn:hover { background: rgba(255,217,160,0.15); }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+  #fsTop { position: absolute; right: 18px; top: 16px; margin: 0; padding: 8px 16px; font-size: 16px; letter-spacing: 0.2em; }
+  #intro { display: none; background: #000; font-family: var(--type-body); }
+  #fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 0.6s; z-index: 5; }
+  #touch { position: fixed; inset: 0; display: none; pointer-events: none; touch-action: none; }
+  #touchPause { position:absolute; right:16px; top:8px; z-index:7; pointer-events:auto; touch-action:manipulation; margin:0; min-height:44px; padding:6px 12px; letter-spacing:.08em; background:#07151ed9; font-size:16px; }
+  #touch .pad { position: absolute; left: 24px; bottom: 24px; width: 150px; height: 150px; border-radius: 50%; border: 1px solid rgba(255,217,160,0.35); pointer-events: auto; }
+  #touch .pad i { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px; border-radius: 50%; background: rgba(255,217,160,0.25); }
+  #touch .tb { position: absolute; width: 64px; height: 64px; border-radius: 50%; border: 1px solid rgba(255,217,160,0.5); background: rgba(5,15,20,0.35); color: #cfeff5; font: 600 16px var(--type-body); display: flex; align-items: center; justify-content: center; pointer-events: auto; }
+  #touch .look { position: absolute; right: 0; top: 0; width: 55%; height: 100%; pointer-events: auto; }
+  [hidden] {display:none!important}
+  #title {overflow-y:auto;justify-content:safe center;padding:56px 16px 24px;box-sizing:border-box}
+  @media (max-height:720px) { #bar{margin-top:20px} .keys{margin-top:18px} .note{margin-top:14px} }
+  @media (max-width:560px) { .keys{font-size:14px;gap:5px 10px;margin-top:15px} .campaign-panel{padding:12px} .campaign-card{padding:20px} }
+</style>
+<script src="../load-guard.js?v=1"></script>
+<script type="importmap">{"imports": {"../frame-rate.mjs":"../frame-rate.mjs?v=1","../zero/gunfeel.mjs":"../zero/gunfeel.mjs?v=1","../zero/overwatch.mjs":"../zero/overwatch.mjs?v=1","../zero/rooftops.mjs":"../zero/rooftops.mjs?v=2","../zero/nvg.mjs":"../zero/nvg.mjs?v=1","../zero/blockade.mjs":"../zero/blockade.mjs?v=1","../zero/car-models.js":"../zero/car-models.js?v=1","../zero/north-link.mjs":"../zero/north-link.mjs?v=6","../heavy-models.mjs":"../heavy-models.mjs?v=1","../zero/highway.mjs":"../zero/highway.mjs?v=1","./dash.mjs":"./dash.mjs?v=1","./fleet.mjs":"./fleet.mjs?v=2","./beast.mjs":"./beast.mjs?v=1","./beast-plan.mjs":"./beast-plan.mjs?v=1","./beast-rig.mjs":"./beast-rig.mjs?v=1","./beast-set.mjs":"./beast-set.mjs?v=2","./beast-mate.mjs":"./beast-mate.mjs?v=1","./titan-forge.mjs":"./titan-forge.mjs?v=1","./wyrm.mjs":"./wyrm.mjs?v=1","./open-sea.mjs":"./open-sea.mjs?v=2","./boarding.mjs":"./boarding.mjs?v=1","./boarding-plan.mjs":"./boarding-plan.mjs?v=1","./boarding-set.mjs":"./boarding-set.mjs?v=2","./colossus-hand.mjs":"./colossus-hand.mjs?v=2","./mech-pin.mjs":"./mech-pin.mjs?v=1","./barrage.mjs":"./barrage.mjs?v=1","./barrage-plan.mjs":"./barrage-plan.mjs?v=1","./barrage-set.mjs":"./barrage-set.mjs?v=2","./barrage-gun.mjs":"./barrage-gun.mjs?v=1","./dash-set.mjs":"./dash-set.mjs?v=3","./dash-foes.mjs":"./dash-foes.mjs?v=1","./dash-plan.mjs":"./dash-plan.mjs?v=1","./drydock-breakout.mjs":"./drydock-breakout.mjs?v=2","./night-yard.mjs":"./night-yard.mjs?v=1","../zero/blackout.mjs":"../zero/blackout.mjs?v=1","../blaze-run.mjs":"../blaze-run.mjs?v=1","../hound-duel.mjs":"../hound-duel.mjs?v=1","../boss-phases.mjs":"../boss-phases.mjs?v=2","../close-quarters.mjs":"../close-quarters.mjs?v=5","../zero/campaign-cues.mjs":"../zero/campaign-cues.mjs?v=8","../zero/one-eye.mjs":"../zero/one-eye.mjs?v=1","../zero/armor.mjs":"../zero/armor.mjs?v=2","../zero/first-ignition.mjs":"../zero/first-ignition.mjs?v=3","../zero/highway-set.mjs":"../zero/highway-set.mjs?v=1","../zero/prewarm.mjs":"../zero/prewarm.mjs?v=1","../zero/map.js":"../zero/map.js?v=31","../zero/zero-journey.mjs":"../zero/zero-journey.mjs?v=14","../light-volume.mjs":"../light-volume.mjs?v=1","../zero/campaign-score.mjs":"../zero/campaign-score.mjs?v=5","../road-signs.mjs":"../road-signs.mjs?v=4","../town-signs.mjs":"../town-signs.mjs?v=4","../zero/shield.mjs":"../zero/shield.mjs?v=2","../city-ground.mjs":"../city-ground.mjs?v=1","../field-kit.mjs":"../field-kit.mjs?v=1","../zero/field-map.mjs":"../zero/field-map.mjs?v=4","../zero/zero-ops.mjs":"../zero/zero-ops.mjs?v=9","../texture-budget.mjs":"../texture-budget.mjs?v=1","../zero/skyline.js":"../zero/skyline.js?v=1","../zero/market-interior.mjs":"../zero/market-interior.mjs?v=5","../naval-base.mjs":"../naval-base.mjs?v=1","../leave-page.mjs":"../leave-page.mjs?v=1","../airfield-bay.mjs":"../airfield-bay.mjs?v=1","../base-art.mjs":"../base-art.mjs?v=1","../base-layout.mjs":"../base-layout.mjs?v=3","../cdn.js":"../cdn.js?v=6","../chassis-art.mjs":"../chassis-art.mjs?v=1","../front-scenery.mjs":"../front-scenery.mjs?v=5","../hillside-town.mjs":"../hillside-town.mjs?v=1","../kobe-sorties.mjs":"../kobe-sorties.mjs?v=1","../runtime.js":"../runtime.js?v=1","../zero/destruct.js":"../zero/destruct.js?v=5","../zero/foot-weather.mjs":"../zero/foot-weather.mjs?v=3","../zero/evacuee.mjs":"../zero/evacuee.mjs?v=3","./port-journey.mjs":"./port-journey.mjs?v=5","./port-scenery.mjs":"./port-scenery.mjs?v=4","./port-side.mjs":"./port-side.mjs?v=2","../zero/guard-duty.mjs":"../zero/guard-duty.mjs?v=2","../zero/patrol-transport.mjs":"../zero/patrol-transport.mjs?v=1","../zero/script.js":"../zero/script.js?v=35","../zero/service-levels.mjs":"../zero/service-levels.mjs?v=5","../zero/cleanup.mjs":"../zero/cleanup.mjs?v=1","../zero/models.js": "../zero/models.js?v=4", "../zero/player.js": "../zero/player.js?v=5", "../demo/script.mjs": "../demo/script.mjs?v=4", "../demo/mission.mjs": "../demo/mission.mjs?v=4", "../demo/field-kit.mjs": "../demo/field-kit.mjs?v=1", "../mech-companion.mjs?v=10": "../mech-companion.mjs?v=10", "../mech-companion.mjs?v=10": "../mech-companion.mjs?v=10", "../zero/fxl.js": "../zero/fxl.js?v=4", "../mechs.js": "../mechs.js?v=17", "../streetfront.js": "../streetfront.js?v=2", "../urban.js": "../urban.js?v=16", "three": "../../lib/three.module.js", "three/addons/": "../../lib/addons/", "../roofline.js": "../roofline.js?v=3", "../env.js": "../env.js?v=64", "../hillside-architecture.mjs": "../hillside-architecture.mjs?v=2", "../hillside-street.mjs": "../hillside-street.mjs?v=3", "../battlefields.js": "../battlefields.js?v=23", "../fieldart.js": "../fieldart.js?v=7", "../encounter.js": "../encounter.js?v=38", "../hand-motion.mjs":"../hand-motion.mjs?v=3","../anim.js": "../anim.js?v=24", "../hillside-front.mjs": "../hillside-front.mjs?v=8", "../hillside-layout.mjs": "../hillside-layout.mjs?v=6", "../hillside-art.mjs": "../hillside-art.mjs?v=10", "../landing-front.mjs?v=12": "../landing-front.mjs?v=12", "../battle-line.mjs?v=10": "../battle-line.mjs?v=10", "../battle-line.mjs?v=10": "../battle-line.mjs?v=10", "../combat.js": "../combat.js?v=46", "../tactics.js": "../tactics.js?v=6", "../zero/kit.js": "../zero/kit.js?v=9", "../zero/guns.js": "../zero/guns.js?v=9", "../zero/viewmodel.js": "../zero/viewmodel.js?v=15", "../zero/hud.js": "../zero/hud.js?v=28&type=1", "../zero/field.js": "../zero/field.js?v=7&type=1", "../zero/recon.js": "../zero/recon.js?v=6", "../zero/patrol.js": "../zero/patrol.js?v=6", "../zero/ai.js": "../zero/ai.js?v=21", "../lastline/map.js": "../lastline/map.js?v=37", "../lastline/script.js": "../lastline/script.js?v=42", "../lastline/mission.js": "../lastline/mission.js?v=21&type=1", "../lastline/convoy.js": "../lastline/convoy.js?v=5", "../lastline/escort.mjs": "../lastline/escort.mjs?v=4", "../reinforcements.mjs": "../reinforcements.mjs?v=3", "../stages.js": "../stages.js?v=30", "../input.js": "../input.js?v=11", "../lastline/foot-ops.js": "../lastline/foot-ops.js?v=12", "../lastline/campaign-support.mjs": "../lastline/campaign-support.mjs?v=5", "../lastline/operations.mjs": "../lastline/operations.mjs?v=3", "../textures.js": "../textures.js?v=6", "../japan.js": "../japan.js?v=6", "../kobe-relief.mjs": "../kobe-relief.mjs?v=1", "../kobe-city.mjs": "../kobe-city.mjs?v=5", "../player.js": "../player.js?v=11", "../flight.mjs": "../flight.mjs?v=3", "../vehicles.js": "../vehicles.js?v=9", "../hud.js": "../hud.js?v=34&type=1", "../zero/mech6.js": "../zero/mech6.js?v=37&type=1", "../zero/main.js": "../zero/main.js?v=87", "../zero/human.js": "../zero/human.js?v=18", "../kobe-street.mjs": "../kobe-street.mjs?v=6", "../kobe-autumn.js": "../kobe-autumn.js?v=6", "../kobe-harbor.mjs": "../kobe-harbor.mjs?v=1", "../post.js": "../post.js?v=8", "../preview.js": "../preview.js?v=2", "../zero/props.js": "../zero/props.js?v=5", "../japanese-cars.mjs": "../japanese-cars.mjs?v=1", "../car-material.js": "../car-material.js?v=2", "../kobe-kitano.js": "../kobe-kitano.js?v=6", "../kobe-garden.mjs": "../kobe-garden.mjs?v=1", "../kobe-heritage.mjs": "../kobe-heritage.mjs?v=1", "../scenic-music.mjs": "../scenic-music.mjs?v=1", "../audio.js": "../audio.js?v=16", "../zero/sfx.js": "../zero/sfx.js?v=7", "../kobe-history.mjs": "../kobe-history.mjs?v=1&type=1", "../kobe-history-plaques.mjs": "../kobe-history-plaques.mjs?v=1", "../zero/vehicle-ops.mjs": "../zero/vehicle-ops.mjs?v=4&type=1", "../zero/vehicle-story.mjs": "../zero/vehicle-story.mjs?v=4", "../zero/vehicle-routes.mjs": "../zero/vehicle-routes.mjs?v=1", "../zero/vehicle-model.mjs": "../zero/vehicle-model.mjs?v=2", "../zero/ground-vehicle.mjs": "../zero/ground-vehicle.mjs?v=1", "../fx.js": "../fx.js?v=15", "../cockpit.js": "../cockpit.js?v=17&type=1"}}</script>
+<link rel="stylesheet" href="../title-visual.css?v=5">
+</head>
+<body data-campaign="ember">
+<canvas id="gl"></canvas>
+<canvas id="hud"></canvas>
+<div id="touch">
+  <button id="touchPause" class="btn">暫停</button>
+  <div class="look" id="tLook"></div>
+  <div class="pad" id="tPad"><i></i></div>
+  <div class="tb" id="tFire" style="right:30px;bottom:120px;width:84px;height:84px">射擊</div>
+  <div class="tb" id="tMsl" style="right:130px;bottom:130px">瞄準</div>
+  <div class="tb" id="tJump" style="right:30px;bottom:30px">跳</div>
+  <div class="tb" id="tBoost" style="right:130px;bottom:40px">跑</div>
+  <div class="tb" id="tShield" style="right:210px;bottom:70px">換彈</div>
+  <div class="tb" id="tCannon" style="right:210px;bottom:160px">換槍</div>
+  <div class="tb" id="tOd" style="right:30px;bottom:220px">蹲</div>
+  <div class="tb" id="tLock" style="right:130px;bottom:220px">互動</div>
+  <div class="tb" id="tNade" style="right:210px;bottom:250px">手榴彈</div>
+  <div class="tb" id="tGuard" style="right:290px;bottom:340px;display:none">盾牌</div>
+</div>
+<div id="title" class="screen loading" data-part="ember">
+  <img class="title-art" alt="" src="../title-art/ember.webp">
+  <button class="btn fs" id="fsTop">全螢幕</button>
+  <div class="title-copy"><div class="zh">鋼鐵黃昏<small>餘燼</small></div>
+  <div id="status">讀取中</div>
+  <div id="chapters"></div>
+  <details class="title-controls"><summary>操作說明</summary>
+  <div class="keys">
+    <div><b>W A S D</b>移動</div><div><b>滑鼠</b>看</div>
+    <div><b>左鍵</b>開槍／吊車抓放</div><div><b>右鍵</b>瞄準</div>
+    <div><b>Shift</b>跑</div><div><b>C</b>蹲、滑鏟</div>
+    <div><b>空白鍵</b>跳、翻越</div><div><b>R</b>換彈匣</div>
+    <div><b>Q</b>換槍</div><div><b>E</b>互動</div>
+    <div><b>G</b>手榴彈</div><div><b>4</b>盾牌</div>
+  </div>
+  </details>
+  <nav class="note" aria-label="其他戰役"><a href="../zero/">前傳</a><a href="../">機甲戰鬥</a><a href="../lastline/">失落防線</a></nav>
+  <details class="title-credits"><summary>素材與授權</summary><div>步兵動作：<a href="https://www.ianxmason.com/100style/" target="_blank" rel="noopener" style="color:inherit">The 100STYLE Dataset</a> — Ian Mason、Sebastian Starke、Taku Komura · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener" style="color:inherit">CC BY 4.0</a><br>遊戲將 Neutral 真人動捕片段裁切、轉換至步兵骨架並校準步伐循環。</div></details>
+  </div>
+</div>
+<div id="pause" class="screen">
+  <h2>暫停</h2>
+  <div style="margin-top:22px;display:flex;gap:10px;align-items:center;pointer-events:auto">
+    <span style="color:#b7a48c;letter-spacing:0.2em">畫質</span>
+    <button class="btn" style="margin:0" data-q="auto">自動</button>
+    <button class="btn" style="margin:0" data-q="-1">最低</button>
+    <button class="btn" style="margin:0" data-q="0">低</button>
+    <button class="btn" style="margin:0" data-q="1">中</button>
+    <button class="btn" style="margin:0" data-q="2">高</button>
+  </div>
+  <p id="gpuNote" hidden style="margin:10px 16px 0;max-width:560px;font-size:14px;line-height:1.6;color:#ffcf8a;text-align:center"></p>
+  <div style="margin-top:14px;display:flex;gap:10px;align-items:center;pointer-events:auto">
+    <span style="color:#b7a48c;letter-spacing:0.2em">滑鼠靈敏度</span>
+    <input id="sens" type="range" min="0.3" max="2.5" step="0.05" value="1">
+  </div>
+  <div style="margin-top:14px;display:flex;gap:10px;align-items:center;pointer-events:auto">
+    <span style="color:#b7a48c;letter-spacing:0.2em">音量</span>
+    <input id="vol" type="range" min="0" max="1" step="0.05" value="0.8" aria-label="音量">
+    <span id="volN" style="color:#b7a48c;min-width:3em;text-align:left">80%</span>
+  </div>
+  <div style="margin-top:14px;display:flex;gap:10px;align-items:center;pointer-events:auto">
+    <span style="color:#b7a48c;letter-spacing:0.2em">音樂</span>
+    <input id="mvol" type="range" min="0" max="1" step="0.05" value="0.7" aria-label="音樂音量">
+    <span id="mvolN" style="color:#b7a48c;min-width:3em;text-align:left">70%</span>
+  </div>
+  <div class="row">
+    <button class="btn" id="resume">繼續</button>
+    <button class="btn fs">全螢幕</button>
+    <button class="btn" id="quit">回標題</button>
+  </div>
+</div>
+<div id="result" class="screen">
+  <h2 id="resTitle">陣亡</h2>
+  <div class="row">
+    <button class="btn" id="cont">再來一次</button>
+    <button class="btn" id="menu">回標題</button>
+  </div>
+</div>
+<div id="fade"></div>
+<script type="module" src="../ember/main.js?v=1"></script>
+</body>
+</html>
