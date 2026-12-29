@@ -73,6 +73,7 @@ export class ViewModel {
     this.shade = 1;
   }
   get W() { return WEAPONS[this.cur]; }
+  get scopeFov() { return this.far ? 11 : this.W.fov; }   // far：站在屋頂狙擊時倍率拉高
   get model() { return this.g[this.cur]; }
   get busy() { return this.reloadT >= 0 || this.swapT >= 0 || this.nadeT >= 0 || this.strikeT >= 0 || this.hushT >= 0; }
   // 槍托重擊：打斷換彈，槍橫過來往前砸（動作在 _pose）

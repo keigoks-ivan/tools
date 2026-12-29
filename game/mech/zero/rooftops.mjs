@@ -4,12 +4,12 @@ import { Builder } from './kit.js';
 import { dressRoof } from '../tower.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp, ss = THREE.MathUtils.smoothstep;
-// ch：哪幾章用；at：爬梯在牆上的位置；out：牆面朝外；h：屋頂高；off：爬梯離牆多遠（避開陽台）；
-// area：上去後能走的範圍 [x0,x1,z0,z1]；view：上去後面向哪一點；nest：狙擊平台的位置 [x,z]，along＝沿哪個軸排
+// foe：敵方狙擊手的屋頂，沒有爬梯；ch：哪幾章用；at：爬梯在牆上的位置；out：牆面朝外；h：屋頂高；off：爬梯離牆多遠（避開陽台）；
+// area：上去後能走的範圍 [x0,x1,z0,z1]；view：上去後面向哪一點；nest：狙擊平台 [x,z,沿哪個軸,哪一端不堆沙包]
 export const ROOFS = {
   zero: [
-    { id: 'gate', ch: [2], at: [-42.9, -34], out: [0, -1], h: 15, off: .3, area: [-60, -36, -34, -8], view: [-18, 0, -46], nest: [[-45.7, -33.8, 'x']], house: [-59.6, -36.4, -33.6, -8.4] },
-    { id: 'street', ch: [2], at: [-4.6, -48], out: [0, 1], h: 16, off: 1.1, area: [-5.7, 9.9, -58, -48], view: [12, 0, -30], nest: [[-1.5, -48.2, 'x'], [7.1, -48.2, 'x']], close: ['z0'] },
+    { id: 'gate', ch: [2], at: [-42.9, -34], out: [0, -1], h: 15, off: .3, low: true, step: 1.45, deep: 1.2, area: [-60, -36, -34, -8], view: [-18, 0, -46], nest: [[-45.7, -33.8, 'x', 1]], house: [-59.6, -36.4, -33.6, -8.4] },
+    { id: 'street', foe: true, ch: [2], at: [-4.6, -48], out: [0, 1], h: 16, off: 1.1, area: [-5.7, 9.9, -58, -48], view: [12, 0, -30], nest: [[-1.5, -48.2, 'x'], [7.1, -48.2, 'x']], close: ['z0'] },
     { id: 'ward', ch: [3], at: [-39.2, -8], out: [0, 1], h: 15, off: .3, area: [-60, -36, -34, -8], view: [-47, 0, 2], nest: [[-47.8, -8.2, 'x']], house: [-59.6, -36.4, -33.6, -8.4] },
     { id: 'yard', ch: [4], at: [14, 7.95], out: [1, 0], h: 12, off: .3, area: [6, 14, -3, 14], view: [30, 0, 10], nest: [[13.8, 4.1, 'z']], close: ['z0'] },
   ],
@@ -39,7 +39,7 @@ export const onRoof = (r, p) => p.y > r.h - .6 && p.x > r.area[0] - .5 && p.x < 
 const YEL = [.92, .62, .06], STEEL = [.42, .45, .46], PALE = [.62, .63, .60], SAND = [.62, .55, .42];
 function ladder(b, r) {
   const [x, z] = r.at, [ox, oz] = r.out, sx = oz ? 1 : 0, sz = ox ? 1 : 0, bar = (mat, a, d, y0, y1, w, t, tint) => { const cx = x + sx * a + ox * d, cz = z + sz * a + oz * d; b.deco(mat, cx - (sx ? w : t), cx + (sx ? w : t), y0, y1, cz - (sz ? w : t), cz + (sz ? w : t), { tint, shade: () => 1 }); };
-  const top = r.h + 1.55;
+  const top = r.h + (r.low ? 1.22 : 1.55), cage = r.low ? -.35 : 1;   // low：扶手和護籠壓到牆頂，不擋射界
   for (const s of [-1, 1]) {
     bar('landmarkPaint', s * .25, r.off, .12, top, .024, .034, YEL);
     for (let y = 1.1; y < r.h; y += 2.6) bar('metal', s * .25, r.off / 2, y - .02, y + .02, .02, r.off / 2, STEEL);   // 固定在牆上的支架
@@ -47,8 +47,8 @@ function ladder(b, r) {
   }
   const round = new THREE.CylinderGeometry(.0155, .0155, .5, 10).rotateZ(Math.PI / 2); for (let y = .4; y < top - .3; y += .3) b.mesh('landmarkPaint', round, x + ox * r.off, y, z + oz * r.off, ox ? Math.PI / 2 : 0, { tint: y < 2.2 ? YEL : [.74, .55, .14], shade: () => 1 }); round.dispose();
   // 護籠：二樓以上才有，前面留給人爬
-  for (let y = 3.2; y < r.h + 1; y += 1.3) { bar('metal', 0, r.off + .74, y - .022, y + .022, .22, .012, STEEL); for (const s of [-1, 1]) { bar('metal', s * .36, r.off + .37, y - .022, y + .022, .012, .37, STEEL); bar('metal', s * .30, r.off + .02, y - .022, y + .022, .07, .012, STEEL); bar('metal', s * .29, r.off + .74, y - .022, y + .022, .07, .012, STEEL); } }
-  for (const [a, d] of [[-.2, .74], [.2, .74], [-.36, .4], [.36, .4]]) bar('metal', a, r.off + d, 3.2, r.h + .9, .012, .012, STEEL);
+  for (let y = 3.2; y < r.h + cage; y += 1.3) { bar('metal', 0, r.off + .74, y - .022, y + .022, .22, .012, STEEL); for (const s of [-1, 1]) { bar('metal', s * .36, r.off + .37, y - .022, y + .022, .012, .37, STEEL); bar('metal', s * .30, r.off + .02, y - .022, y + .022, .07, .012, STEEL); bar('metal', s * .29, r.off + .74, y - .022, y + .022, .07, .012, STEEL); } }
+  for (const [a, d] of [[-.2, .74], [.2, .74], [-.36, .4], [.36, .4]]) bar('metal', a, r.off + d, 3.2, r.h + cage - .1, .012, .012, STEEL);
 }
 function dressTop(b, r, box, models, bags) {
   const [x0, x1, z0, z1] = r.area, h = r.h, F = r.view, solidBox = (a, c, d, e, f, g, mat = 'metal') => box({ x0: a, x1: c, y0: d, y1: e, z0: f, z1: g, mat });
@@ -88,25 +88,25 @@ function dressTop(b, r, box, models, bags) {
   }
   // 狙擊平台
   const bag = new THREE.SphereGeometry(1, 10, 7).scale(.33, .105, .19), real = models?.get('cement_bag');
-  r.nest?.forEach(([x, z, ax], n) => {
+  r.nest?.forEach(([x, z, ax, clear], n) => {
     const into = ax === 'x' ? [0, Math.sign((z0 + z1) / 2 - z)] : [Math.sign((x0 + x1) / 2 - x), 0], at = (u, v) => ax === 'x' ? [x + u, z + into[1] * v] : [x + into[0] * v, z + u];
     const put = (bx, bz, row, turn) => { const y = h + PARAPET + .035 + row * .155; if (real) bags.push([bx, y, bz, (ax === 'x' ? Math.PI / 2 : 0) + turn]); else b.mesh('canvas', bag, bx, y + .06, bz, (ax === 'x' ? 0 : Math.PI / 2) + turn, { shade: () => 1, tint: SAND }); };
     // 前緣只放一排矮沙包，兩端才疊高：沿著街道斜斜看出去不會被擋
     for (let i = 0; i < 7; i++) { const [px, pz] = at(-1.98 + i * .66, 0); put(px, pz, 0, ((i * 7 + n * 3) % 5 - 2) * .035); }
-    for (const s of [-1, 1]) for (let row = 1; row < 3; row++) { const [px, pz] = at(s * (2.02 + row * .05), .01); put(px, pz, row, ((row * 3 + n) % 5 - 2) * .06); }
+    for (const s of [-1, 1]) if (s !== clear) for (let row = 1; row < 3; row++) { const [px, pz] = at(s * (2.02 + row * .05), .01); put(px, pz, row, ((row * 3 + n) % 5 - 2) * .06); }
     const slab = (mat, u0, u1, v0, v1, y0, y1, tint, solidMat) => { const [e, f] = at(u0, v0), [g, j] = at(u1, v1), q = [Math.min(e, g), Math.max(e, g), h + y0, h + y1, Math.min(f, j), Math.max(f, j)]; if (tint) b.deco(mat, ...q, { tint, shade: () => 1 }); if (solidMat) solidBox(...q, solidMat); };
-    slab(null, -2.3, 2.3, -.17, .13, PARAPET, PARAPET + .19, null, 'canvas'); for (const s of [-1, 1]) slab(null, s * 1.78, s * 2.36, -.17, .15, PARAPET, PARAPET + .5, null, 'canvas');
+    slab(null, -2.3, 2.3, -.17, .13, PARAPET, PARAPET + .19, null, 'canvas'); for (const s of [-1, 1]) if (s !== clear) slab(null, s * 1.78, s * 2.36, -.17, .15, PARAPET, PARAPET + .5, null, 'canvas');
     // 鋼架平台和女兒牆頂同高，後面兩階踏板走上去；退下平台就完全躲在牆後
-    const wood = (i) => [.40, .31, .20].map((c) => c * (.78 + (i * 5 % 4) * .1)), D0 = .18, D1 = 1.62;
-    slab(null, -DECK, DECK, D0, D1, 0, STEP, null, 'wood'); slab(null, -.75, .75, D1, D1 + .36, 0, STEP * .67, null, 'wood'); slab(null, -.75, .75, D1 + .36, D1 + .72, 0, STEP * .34, null, 'wood');
-    for (let i = 0; i < 6; i++) slab('landmarkPaint', -DECK, DECK, D0 + i * .24, D0 + .222 + i * .24, STEP - .04, STEP, wood(i + n));
-    for (const [v, y] of [[D1, STEP * .67], [D1 + .36, STEP * .34]]) for (let i = 0; i < 2; i++) slab('landmarkPaint', -.75, .75, v + .02 + i * .17, v + .18 + i * .17, y - .04, y, wood(i));
-    for (const u of [-DECK + .05, -.76, .76, DECK - .05]) for (const v of [D0 + .05, D1 - .05]) slab('metal', u - .03, u + .03, v - .03, v + .03, 0, STEP - .04, STEEL);
-    for (const v of [D0 + .05, D1 - .05]) for (const y of [.12, STEP - .1]) slab('metal', -DECK, DECK, v - .025, v + .025, y - .025, y + .025, STEEL);
-    slab('hazard', -DECK, -.78, D1 - .012, D1 + .004, STEP - .14, STEP - .04, [1, 1, 1]); slab('hazard', .78, DECK, D1 - .012, D1 + .004, STEP - .14, STEP - .04, [1, 1, 1]);
-    for (const s of [-1, 1]) for (const [v0, v1, y] of [[D1, D1 + .36, STEP * .67], [D1 + .36, D1 + .72, STEP * .34]]) slab('metal', s * .75 - .02, s * .75 + .02, v0, v1, 0, y - .04, STEEL);
-    slab('canvas', -.42, .42, .3, 1.55, STEP, STEP + .014, [.25, .29, .22]);
-    slab('metal', 1.2, 1.68, .5, .84, STEP, STEP + .27, [.25, .31, .21]); slab('metal', 1.18, 1.70, .48, .86, STEP + .2, STEP + .24, [.34, .40, .28]); slab('landmarkPaint', 1.3, 1.58, .62, .72, STEP + .27, STEP + .274, YEL);
+    const wood = (i) => [.40, .31, .20].map((c) => c * (.78 + (i * 5 % 4) * .1)), D0 = .18, D1 = r.deep ?? 1.62, UP = r.step ?? STEP, n1 = Math.ceil(UP / .37) - 1, tread = Array.from({ length: n1 }, (_, i) => [D1 + i * .36, UP * (1 - (i + 1) / (n1 + 1))]);
+    slab(null, -DECK, DECK, D0, D1, 0, UP, null, 'wood'); for (const [v, y] of tread) slab(null, -.75, .75, v, v + .36, 0, y, null, 'wood');
+    for (let i = 0, k = Math.round((D1 - D0) / .24), w = (D1 - D0) / k; i < k; i++) slab('landmarkPaint', -DECK, DECK, D0 + i * w, D0 + (i + .925) * w, UP - .04, UP, wood(i + n));
+    for (const [v, y] of tread) for (let i = 0; i < 2; i++) slab('landmarkPaint', -.75, .75, v + .02 + i * .17, v + .18 + i * .17, y - .04, y, wood(i));
+    for (const u of [-DECK + .05, -.76, .76, DECK - .05]) for (const v of [D0 + .05, D1 - .05]) slab('metal', u - .03, u + .03, v - .03, v + .03, 0, UP - .04, STEEL);
+    for (const v of [D0 + .05, D1 - .05]) for (const y of [.12, UP - .1]) slab('metal', -DECK, DECK, v - .025, v + .025, y - .025, y + .025, STEEL);
+    slab('hazard', -DECK, -.78, D1 - .012, D1 + .004, UP - .14, UP - .04, [1, 1, 1]); slab('hazard', .78, DECK, D1 - .012, D1 + .004, UP - .14, UP - .04, [1, 1, 1]);
+    for (const s of [-1, 1]) for (const [v, y] of tread) slab('metal', s * .75 - .02, s * .75 + .02, v, v + .36, 0, y - .04, STEEL);
+    slab('canvas', -.42, .42, .3, D1 - .07, UP, UP + .014, [.25, .29, .22]);
+    slab('metal', 1.2, 1.68, .5, .84, UP, UP + .27, [.25, .31, .21]); slab('metal', 1.18, 1.70, .48, .86, UP + .2, UP + .24, [.34, .40, .28]); slab('landmarkPaint', 1.3, 1.58, .62, .72, UP + .27, UP + .274, YEL);
   });
   bag.dispose();
   // 冷氣室外機一排、管線、天線：走到射擊口之間的掩護
@@ -142,10 +142,10 @@ export function createRooftops(scene, solid, mats, { campaign = 'zero', models =
   const sites = ROOFS[campaign] || [], groups = new Map(), boxes = []; let chapter = 0, live = [], move = null, on = null, rung = 0, told = false;
   function build(r) {
     if (r.built || groups.has(r.id)) return; const g = new THREE.Group(); g.name = '屋頂狙擊點・' + r.id; scene.add(g); groups.set(r.id, g);
-    const b = new Builder(mats, solid); ladder(b, r); const bags = []; dressTop(b, r, (q) => { const c = solid.add({ ...q, roof: r.id }); boxes.push(c); }, models, bags); b.build(g);
+    const b = new Builder(mats, solid); if (!r.foe) ladder(b, r); const bags = []; dressTop(b, r, (q) => { const c = solid.add({ ...q, roof: r.id }); boxes.push(c); }, models, bags); b.build(g);
     if (bags.length) { const M = new THREE.Matrix4(), q = new THREE.Quaternion(), one = V(1, 1.05, 1); for (const p of models.get('cement_bag').parts) { const im = new THREE.InstancedMesh(p.geo, p.mat, bags.length); bags.forEach(([x, y, z, a], i) => im.setMatrixAt(i, M.compose(V(x, y, z), q.setFromAxisAngle(V(0, 1, 0), a), one))); im.computeBoundingSphere(); g.add(im); } } g.traverse((o) => { if (o.isMesh) o.receiveShadow = o.castShadow = true; });
   }
-  function enter(n) { chapter = n; stop(); live = sites.filter((r) => r.ch.includes(n)); for (const r of live) build(r); for (const [id, g] of groups) g.visible = live.some((r) => r.id === id); for (const c of boxes) c.dead = !live.some((r) => r.id === c.roof); on = null; }
+  function enter(n) { chapter = n; stop(); const here = sites.filter((r) => r.ch.includes(n)); live = here.filter((r) => !r.foe); for (const r of here) build(r); for (const [id, g] of groups) g.visible = here.some((r) => r.id === id); for (const c of boxes) c.dead = !here.some((r) => r.id === c.roof); on = null; }
   function stop(P) { if (move && P) { P.frozen = false; P.vault = null; P.vaultLean = 0; } move = null; }
   function go(G, r, up) { const P = G.player; move = { r, up, t: 0, from: P.pos.clone(), yaw: P.yaw, pitch: P.pitch }; rung = 0; P.vel.set(0, 0, 0); P.frozen = true; P.vault = { t: .3, ladder: true }; P.sprint = false; P.sprintK = P.moveK = 0; G.vm && (G.vm.scoped = false); }
   const turn = (a, b, k) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return a + d * k; };
@@ -163,7 +163,10 @@ export function createRooftops(scene, solid, mats, { campaign = 'zero', models =
     if (m.t >= LEAD + q.all + END) { P.pos.copy(ride(r, m.up, 99).p); P.pos.y = m.up ? r.h : solid.floorAt(P.pos.x, P.pos.z, 1); stop(P); P.vel.set(0, 0, 0); P.grounded = true; P.airT = 0; G.audio?.land?.(m.up ? .3 : .7); on = m.up ? r : null; if (m.up && !told) { told = true; G.hud?.note?.(G.vm?.cur === 'rifle' ? '右鍵開鏡' : '按 1　長槍', '#8dffb0'); } }
   }
   const api = {
-    sites, get live() { return live; }, get on() { return on; }, get moving() { return !!move; }, enter, reset: () => { chapter = 0; stop(); },
+    sites, get live() { return live; }, get on() { return on; }, get moving() { return !!move; }, enter,
+    // 居高臨下用長槍：打中人就倒（盾牌和車不算）
+    shot: (target, dmg, weapon) => on && weapon === 'rifle' && target.s && !target.shield ? Math.max(dmg * 2.1, 260) : dmg,
+    reset: () => { chapter = 0; stop(); },
     // 沒上去時，附近的爬梯在畫面上標一個小點
     get pins() { return on || move ? [] : live.map((r) => spots(r).foot.setY(2.2)); },
     update(dt, G, n, press, free = true) {

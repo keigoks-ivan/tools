@@ -7,7 +7,7 @@ import { carMaterials } from './props.js';
 import { Reinforcements } from '../reinforcements.mjs';
 import { han, preloadShots, prologue, warmTitles } from '../chapter-card.mjs?v=4';
 import { titleScreen, titleType } from '../title-screen.mjs?v=5';
-import { Reserve, Calm } from './muster.mjs?v=9';
+import { Reserve, Calm } from './muster.mjs?v=10';
 import { Patrols, arrivalPoint, updateInfantry, actorLimit } from './patrol.js';
 import { droneLocked } from './blockade.mjs';
 import { Contacts, Scout } from './recon.js';
@@ -498,7 +498,7 @@ G.ground = new VehicleOps({G,campaign:campaign?'lastline':'zero',materials:carMa
 addEventListener('keydown',e=>{if(!e.repeat&&!G.ground.menu.hidden&&['KeyK','Escape'].includes(e.code)){e.preventDefault();e.stopPropagation();G.ground.closeMenu();}});
 function showFieldMap() { if (journey?.hauler?.active || stage !== 'play' || finale || player.dead) return; pause(); input.unlock(); fieldMap.open(); }
 $('fieldOpen').onclick = showFieldMap;
-function arrive(def) { if (G.enemies.filter(e => !e.dead).length >= actorLimit(G)) return null; const at = arrivalPoint(G, def); return at ? spawn(at) : null; }
+function arrive(def) { if (G.enemies.filter(e => !e.dead).length >= actorLimit(G)) return null; const at = def.perch ? def : arrivalPoint(G, def); if (!at) return null; const e = spawn(at); if (def.from) { e.pos.set(def.from[0], solid.floorAt(def.from[0], def.from[1], 16.4), def.from[1]); e.s.crouch = 1; } return e; }
 function reinforce(a, defs, delay = 0) {
   const source = a.list.find(e => !e.dead && e.sees && e.lastSeen) || a.list.find(e => e.state === 'combat' && e.lastSeen);
   const at = source?.lastSeen || new THREE.Vector3(a.E.guide[0], 0, a.E.guide[1]);
@@ -709,7 +709,7 @@ function startChapter(n, announce = true) {
   syncMissionProps(map, encounters, done, pickedItems);
   map.syncTargets?.(encounters, done);
   G.ground.reset();G.ground.chapter=n;G.ground.done=done;
-  journey?.reset(n, done, G);
+  G.roofs?.enter(n); journey?.reset(n, done, G);
   player.reset(map.marks[C.start].clone(), C.yaw);
   G.nadeN = NADE_START;
   if (q.has('x')) player.reset(new THREE.Vector3(+q.get('x'), +(q.get('y') || 0), +q.get('z')), +(q.get('yaw') || 0));
@@ -931,7 +931,7 @@ function playerShoot(shot) {
   if (giant) { const sore = journey.hunt.shot(giant, end, d, W.dmg); audio.hitmark(sore ? 'head' : 'hit'); hud.marker(sore ? 'head' : 'armor'); }
   else if (target) {
     G.contacts.reveal(target, G.contacts.now);
-    const raw = part === 'head' ? W.head : part === 'limb' ? W.limb : W.dmg, dmg = G.night ? G.night.sneak(target, raw, part) : raw;
+    const raw = part === 'head' ? W.head : part === 'limb' ? W.limb : W.dmg, dmg = G.night ? G.night.sneak(target, raw, part) : G.roofs.shot(target, raw, shot.weapon);
     const plate = part === 'shield', armored = plate || !!(target.T && target.T.armor && part !== 'head');   // 重裝兵打身體：裝甲擋掉四成；盾牌整發擋下
     const killed = target.damage(dmg, d.clone(), part, player.pos);
     G.stats.hits++; G.lastHit = G.t;
@@ -949,7 +949,7 @@ function playerShoot(shot) {
     if (killed) { G.stats.kills++; if (part === 'head') G.stats.heads++; if (target.s) hud.note(G.roofs.on && maxT > 12 ? `狙擊　${Math.round(maxT)} m` : part === 'head' ? '爆頭  HEADSHOT' : '擊倒  DOWN', part === 'head' ? '#ffb347' : '#7ff3ff'); }
   } else if (wh) {
     const kind = /metal|rust|corr|olive/.test(wh.mat) ? 'metal' : wh.mat === 'glass' ? 'glass' : wh.mat === 'wood' ? 'concrete' : 'concrete';
-    fx.impact(end, wh.n, kind, shot.weapon === 'rifle' ? [1.2, 2.2, 3.5] : [1, 1.8, 3], shot.weapon === 'rifle' ? 1.1 : 0.6);
+    journey?.overwatch?.near(end, G); fx.impact(end, wh.n, kind, shot.weapon === 'rifle' ? [1.2, 2.2, 3.5] : [1, 1.8, 3], shot.weapon === 'rifle' ? 1.1 : 0.6);
     audio.hit(end, kind);
     if (wh.b && wh.b.obj) D.hit(wh.b.obj, W.dmg * (shot.weapon === 'rifle' ? 1.4 : 1), end, d);
     else if (!wh.vehicle) D.wall(end, wh.n, wh.mat, W.dmg);
@@ -1061,7 +1061,7 @@ function hurtPlayer(dmg, from) {
   if (q.has('god') || player.dead || finale || M6) return;
   if (G.t < G.graceT) dmg *= .2;   // 剛從檢查點回來：先讓人看清楚
   if(G.ground.occupied){G.ground.damage(dmg);G.stats.taken+=dmg;dmgFlash=Math.min(1,dmgFlash+dmg/50);audio.hurt(clamp(dmg/25,.2,1),0);return;}
-  if (G.roofs.on) dmg *= .6;   // 屋頂居高臨下又有沙包：敵人的火力打折，才有時間瞄準
+  if (G.roofs.on) dmg *= .5;   // 屋頂居高臨下又有沙包：敵人的火力打折，才有時間瞄準
   const hpDmg = player.damage(dmg);
   G.stats.taken += dmg;
   const a = -wrap(Math.atan2(from.x - player.pos.x, from.z - player.pos.z) - player.yaw);
@@ -1101,7 +1101,7 @@ function respawn() {
   syncMissionProps(map, encounters, done, pickedItems);
   map.syncTargets?.(encounters, done);
   G.ground.restore(cp.vehicles);G.ground.chapter=chapter;G.ground.done=done;
-  journey?.reset(chapter, done, G);
+  G.roofs.enter(chapter); journey?.reset(chapter, done, G);
   player.reset(cp.p, cp.yaw); G.graceT = G.t + 3; G.ground.resumeSeat(cp.vehicles); vm.refill(); G.nadeN = cp.nades ?? NADE_START;
   G.field.reset(cp.field);
   G.playerEye.copy(player.eye);
@@ -1431,7 +1431,7 @@ function begin(n, replayBreakout = false) {
   saveFoot();
   if (q.has('final')) {
     for (const E of encounters) done.add(E.id);
-    journey?.reset(chapter,done,G);
+    G.roofs.enter(chapter);journey?.reset(chapter,done,G);
     player.reset(new THREE.Vector3(14, 0, 90), 0); toCockpit();
   }
   state = 'play'; stage = 'play'; G.playing = true;
@@ -1532,6 +1532,7 @@ function frame(now = performance.now()) {
   if (stage === 'play' && !finale && !onRoad && !onTruck && input.pressed('KeyM')) { showFieldMap(); input.endFrame(); return; }
   if (c.pause && (!finale||finale.pilot)) { pause(); input.endFrame(); return; }
   if (!inCab && !G.scout.active && (input.pressed('KeyC') || input.pressed('Tod'))) crouchToggle = !crouchToggle;
+  vm.far = !!G.roofs.on; post.gain = vm.far && vm.scoped ? 1.55 : 1;   // 屋頂開鏡：放大、集光，看得清楚街上的人
   G.scout.locked = droneLocked(campaign, chapter, G.journeyState, done); { const spare = !campaign && chapter === 2; G.scout.repair = spare ? 5 : 0; G.scout.tough = spare ? .55 : 1; }   // 第二章整條街都在打它：耐打一點，車上有備品修得快
   if (input.touch.on) $('tScout').style.visibility = G.scout.locked ? 'hidden' : '';
   if (stage === 'play' && !finale && !player.vault && !inCab && !G.ground.occupied && (input.pressed('KeyN') || input.pressed('Tscout'))) { const flown = G.scout.active; G.scout.toggle(); if (flown) bodyCamera(); }
@@ -1540,7 +1541,7 @@ function frame(now = performance.now()) {
   if (G.scout.escort && (inCab || G.ground.occupied)) G.scout.return();
   const run = K.has('ShiftLeft') || K.has('ShiftRight') || K.has('Tboost');
   if (run && c.my > 0.3) crouchToggle = false;
-  const lookK = vm.scoped ? WEAPONS.rifle.fov / FOV * 1.1 : 1 - vm.ads * 0.3;
+  const lookK = vm.scoped ? vm.scopeFov / FOV * 1.1 : 1 - vm.ads * 0.3;
   let ctl = { mx: c.mx, my: c.my, lookX: c.lookX * lookK, lookY: c.lookY * lookK, jump: c.jump, sprint: run && !vm.scoped, crouch: crouchToggle || K.has('ControlLeft'), ads: K.has('M2') || K.has('Tmsl') };
   if (window.__botCtl) ctl = { mx: 0, my: 0, lookX: 0, lookY: 0, jump: false, sprint: false, crouch: false, ads: false, ...window.__botCtl };   // 測試腳本用：自動走路
   if (guard.up) { ctl.slow = guard.slow; ctl.sprint = false; }
@@ -1576,7 +1577,7 @@ function frame(now = performance.now()) {
     if (player.dead) { camera.position.y = player.pos.y + 0.35; camera.rotation.z = 0.7; }
   } else updateFinale(dt,c);
   // FOV：舉槍放大（長槍：進鏡才放大）
-  const W = vm.W, fovT = lerp(FOV, W.fov, vm.cur === 'rifle' ? (vm.scoped ? 1 : vm.ads * 0.2) : vm.ads) + player.sprintK * 4;
+  const W = vm.W, fovT = lerp(FOV, vm.scoped ? vm.scopeFov : W.fov, vm.cur === 'rifle' ? (vm.scoped ? 1 : vm.ads * 0.2) : vm.ads) + player.sprintK * 4;
   camera.fov = vm.scoped ? fovT : lerp(camera.fov, fovT, 1 - Math.exp(-dt * 18));
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();

@@ -1,6 +1,6 @@
 // 前五章沿用原檢查點識別碼。敵人獨立巡邏，任務由玩家行動推進。
 import * as THREE from 'three';
-import { garrison } from './muster.mjs?v=9';
+import { garrison } from './muster.mjs?v=10';
 import { RIOT, F2 } from './blackout.mjs';
 import { PARK } from './highway-plan.mjs';
 import { toWorld, LEVER, CLAMPS } from './hauler-plan.mjs';
@@ -109,15 +109,28 @@ export const ENCOUNTERS = [
       done:[[EN,'獨眼，跟丟了就去高架道路等他。']],
     }),
 
-  // 02  封鎖線（blockade.mjs）：搶無人機 → 炸兩台戰車 → 打下直升機，它撞開北門。側邊的商場、工廠可以繞到戰車背後。
-  phase('D0', 2, '搶下無人機', [-41.4,-36.9], [
-      { type: 'trooper', x: -29.5, z: -41.5, yaw: -Math.PI / 2, patrol: [[-29.5,-41.5],[-24,-42]] },
-      { type: 'trooper', x: -25.6, z: -55.3, yaw: Math.PI / 2 + 0.3, patrol:[[-25.6,-55.3],[-27.3,-55.3]] },
-      { type: 'trooper', x: -21.9, z: -55.1, yaw: -Math.PI / 2 - 0.3 },
-      { type: 'officer', x: -15.5, z: -58.4, yaw: Math.PI },
-      { type: 'trooper', x: -33, z: -22, yaw: 0, patrol:[[-33,-22],[-33,-12],[-33,-19]] },
-      { type: 'trooper', x: -17, z: -13, yaw: Math.PI, patrol:[[-17,-13],[-17,-20],[-24,-19]] },
+  // 02  封鎖線：先上屋頂狙擊清場（overwatch.mjs、rooftops.mjs）→ 搶無人機 → 炸兩台戰車 → 打下直升機，它撞開北門（blockade.mjs）。
+  phase('S0', 2, '爬上屋頂', [-42.9,-35.1], [
+      { type: 'trooper', x: -26, z: -43.4, yaw: Math.PI / 2, patrol: [[-26,-43.4],[-24,-46.4]] },
+      { type: 'trooper', x: -12, z: -46.2, yaw: Math.PI / 2 },
+      { type: 'trooper', x: -7, z: -42.6, yaw: -Math.PI / 2, patrol: [[-7,-42.6],[-10,-42.6]] },
+      { type: 'officer', x: 8, z: -45.6, yaw: -Math.PI / 2 },
+      { type: 'trooper', x: -4.4, y: 16, z: -49.3, yaw: -Math.PI / 2, post: true },
     ],
+    { success: '就位', steps: () => [go('爬上屋頂', [-42.9,-35.1], [[-43.1,-42],[-43.1,-38.6]], {auto:G=>G.roofs?.on?.id==='gate'})] }, { noReserve: true, fight: '狙擊哨兵' }),
+  phase('S1', 2, '對面屋頂有狙擊手', [-43,-38], [
+      { type: 'sniper', x: -1.5, z: -48.9, y: 17, yaw: -Math.PI / 2, post: true, perch: true, from: [-1.5, -53] },
+      { type: 'sniper', x: 7.1, z: -48.9, y: 17, yaw: -Math.PI / 2, post: true, perch: true, from: [7.1, -51.6] },
+      { type: 'sniper', x: 22, z: -49.2, y: 16, yaw: -Math.PI / 2, post: true, perch: true, from: [22, -54] },
+    ], undefined, { after: 'S0', wait: 1.2, noReserve: true, fight: '解決對面的狙擊手', lines: [[EN,'屋頂有人！狙擊手，幹掉他。']] }),
+  phase('S2', 2, '擋住突擊隊', [-43,-38], [
+      ...[[14,-42.5],[20,-42],[24,-44],[28,-41],[18,-45]].map(([x, z]) => ({ type: 'trooper', x, z, yaw: -Math.PI / 2, squad: true })),
+      { type: 'officer', x: 26, z: -42, yaw: -Math.PI / 2, squad: true },
+      { type: 'shield', x: 12, z: -42.3, yaw: -Math.PI / 2, squad: true },
+      { type: 'drone', x: 10, z: -42, y: 15, squad: true },
+      { type: 'drone', x: 18, z: -44, y: 17, squad: true },
+    ], op('街上清空了', [go('擋住突擊隊', [-43,-38.6], [], {auto:G=>G.map.journey.overwatch.squadDown(G)})]), { after: 'S1', wait: 1, noReserve: true }),
+  phase('D0', 2, '搶下無人機', [-41.4,-36.9], [],
     op('拿到無人機了', [use('拿無人機', [-41.4,-36.9], 'drone', [[-43.1,-42],[-43.1,-38.6]], {r:1.15})]), { noReserve: true }),
   phase('D', 2, '炸掉兩台戰車', [-15,-41], [
       { type: 'trooper', x: -12, z: -46, yaw: -Math.PI / 2, patrol: [[-12,-46],[-6.5,-46]] },
@@ -125,13 +138,13 @@ export const ENCOUNTERS = [
       { type: 'officer', x: -4, z: -39, yaw: -Math.PI / 2 },
       { type: 'trooper', x: 8, z: -46, yaw: -Math.PI / 2, post: true },
       { type: 'shield', x: 12, z: -38, yaw: -Math.PI / 2 },
-      { type: 'sniper', x: 33.5, z: -42.5, y: 2.62, yaw: -Math.PI / 2, post: true },
-      { type: 'trooper', x: 20, z: -33.9, y: 5.2, yaw: Math.PI, post: true },
-      { type: 'trooper', x: 31, z: -33.9, y: 5.2, yaw: Math.PI, post: true },
+      { type: 'sniper', x: 33.5, z: -42.5, y: 2.62, yaw: -Math.PI / 2, post: true, perch: true },
+      { type: 'trooper', x: 20, z: -33.9, y: 5.2, yaw: Math.PI, post: true, perch: true },
+      { type: 'trooper', x: 31, z: -33.9, y: 5.2, yaw: Math.PI, post: true, perch: true },
       { type: 'officer', x: 22, z: -41, yaw: -Math.PI / 2 },
       { type: 'trooper', x: 27, z: -44, yaw: -Math.PI / 2, patrol: [[27,-44],[20,-45],[30,-40]] },
     ],
-    op('戰車清掉了', [go('按 N 起飛，炸掉戰車', [-24,-41.4], fromVan.slice(0,2), {auto:G=>G.map.journey.blockade.tanksDown(G)})])),
+    op('戰車清掉了', [go('按 N 起飛，炸掉戰車', [-24,-41.4], fromVan.slice(0,2), {auto:G=>G.map.journey.blockade.tanksDown(G)})]), { after: 'D0', wait: .5, noReserve: true }),
   phase('D1', 2, '打下直升機', [-10,-41], [
       { type: 'drone', x: 16, z: -41, y: 9 },
       { type: 'drone', x: 22, z: -45, y: 11 },
@@ -322,7 +335,7 @@ export const MECH6 = {
 
 export const LINES = {
   start: [[EN,'修蒼焰的人在樓裡。獨眼，拆了。'],[OP,'零號，快跑！往上！']],
-  ch2: [[ME,'前面那台車裡有無人機。借我用。']],
+  ch2: [[ME,'那台車裡有無人機。先上屋頂清場。']],
   ch3: [[ME,'蒼焰的鑰匙在醫院裡。進去拿。']],
   ch4: [[ME,'去機庫要過橋。橋上有車。']],
   ch5: [[ME,'他們要把蒼焰運走！']],

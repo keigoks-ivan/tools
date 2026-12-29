@@ -224,7 +224,7 @@ export class Post {
     this.u.time.value = t;
     this.u.framed.value = this.u.speed.value > .01 && this.cockpit.scene.children.some(o => o.visible && o.userData.cockpitFrame);
     this.u.bloomK.value = this.bloom.enabled ? 1 : 0;
-    this.u.toneMappingExposure.value = this.renderer.toneMappingExposure;
+    this.u.toneMappingExposure.value = this.renderer.toneMappingExposure * (this.gain ?? 1);
     this.composer.render();
   }
 }

@@ -14,7 +14,7 @@ test('第一章沒有無人機，第二章搶到之後才有，續作一直有',
   assert(!droneLocked(false, 3, {}, none)); assert(!droneLocked(true, 1, {}, none));
 });
 test('五段依序接上：無人機、戰車、直升機、北門、商店街', () => {
-  assert.deepEqual(ENCOUNTERS.filter((e) => e.ch === 2).map((e) => e.id), ['D0', 'D', 'D1', 'D2', 'D3']);
+  assert.deepEqual(ENCOUNTERS.filter((e) => e.ch === 2).map((e) => e.id), ['S0', 'S1', 'S2', 'D0', 'D', 'D1', 'D2', 'D3']);
   assert.deepEqual(['D1', 'D2', 'D3'].map((id) => E(id).after), ['D', 'D1', 'D2']);
   const G = { map: { journey: { blockade: { tanksDown: (g) => g.t, heliDown: (g) => g.h } } }, journeyState: {}, t: false, h: false };
   const tank = E('D').operation.steps(G)[0], heli = E('D1').operation.steps(G)[0];

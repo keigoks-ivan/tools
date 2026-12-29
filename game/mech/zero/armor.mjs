@@ -122,7 +122,7 @@ export class Tank extends Heavy {
     this.look -= dt;
     if (this.look <= 0) {
       this.look = .2; const top = this.top.clone();
-      this.sees = !P.dead && !G.calm?.on && top.distanceTo(eye) < TANK.sight && S.sees(top, eye);
+      this.sees = !P.dead && !G.calm?.on && !G.roofs?.on && !G.hushed && top.distanceTo(eye) < TANK.sight && S.sees(top, eye);
       this.scoutSeen = !!G.scout?.flying && top.distanceTo(G.scout.pos) < 60 && S.sees(top, G.scout.pos);
       if (this.sees) this.alert(P.pos, 1); if (this.scoutSeen && this.state !== 'combat') this.alert(null, .5);
     }

@@ -73,7 +73,7 @@ test('all three campaigns have finite authored reinforcements and leave infiltra
   // The prequel now uses resident patrols, alarm responses and story-triggered pursuers.
   assert.equal(ENCOUNTERS.flatMap(e => e.response?.enemies || []).length, 0);
   assert.equal(ENCOUNTERS.flatMap(e => e.stealth?.reinforce || []).length, 3);
-  assert.deepEqual(ENCOUNTERS.filter(e=>e.after).map(e=>[e.id,e.enemies.length]), [['D1',5],['D2',3],['D3',3],['I2',7]]);
+  assert.deepEqual(ENCOUNTERS.filter(e=>e.after).map(e=>[e.id,e.enemies.length]), [['S1',3],['S2',9],['D',12],['D1',5],['D2',3],['D3',3],['I2',7]]);
   assert(LAST.flatMap(e => e.response?.enemies || []).length <= 19);
   assert.equal(MECH6.waves.flatMap(w => w.reinforce || []).length, 2);
   assert(Object.values(MECH_CONFIGS).every(c => c.dash));

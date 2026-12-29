@@ -1,3 +1,4 @@
+import { LANES } from '../overwatch.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -104,10 +105,10 @@ test('the armoured transport can cross the industrial street continuously',()=>{
   assert(result.ok,JSON.stringify(result.pose));
 });
 test('搶到無人機後，沿街走到被撞開的北門再進商店街',()=>{
-  play(['D0'],2,[-52,-42]);
+  play(['D0'],2,[-42.9,-35.4]);
   assert(G.journeyState.drone);
   G.journeyState={armor:['west','east'],heliDown:true,drone:true};
-  const done=new Set(ENCOUNTERS.filter(e=>e.ch<2).map(e=>e.id).concat(['D0','D','D1']));
+  const done=new Set(ENCOUNTERS.filter(e=>e.ch<2).map(e=>e.id).concat(['S0','S1','S2','D0','D','D1']));
   map.journey.reset(2,done,G);tick=()=>map.journey.update(dt,G,2,done);
   for(const id of ['D2','D3'])for(const s of E(id).operation.steps(G))walk([...s.via,s.at],id);
   walk([[-10,-27]],'mall');
@@ -200,4 +201,11 @@ test('breaking an illuminated shop sign removes just its own two triangles',()=>
   panel.hide();
   const changed=pos.array.reduce((n,value,i)=>n+(value!==before[i]),0);
   assert.equal(changed,18);
+});
+test('突擊隊的每一段落腳點都站得下，屋頂平台上看得到',()=>{
+  const eye=new THREE.Vector3(-45.7,18.07,-33.3);
+  for(const lane of LANES)for(const [x,z] of lane){
+    const y=solid.floorAt(x,z,.5);assert(y<.4&&!solid.pushOut(new THREE.Vector3(x,y,z),.34,y,y+1.7,.45),`${x},${z}`);
+    assert(solid.sees(eye,new THREE.Vector3(x,1.5,z)),`看不到 ${x},${z}`);
+  }
 });

@@ -438,7 +438,7 @@ export class HUD {
     // 測距、屏息條
     x.font = `600 16px ${DISPLAY}`; x.fillStyle = 'rgba(255,179,71,0.9)'; x.textAlign = 'left';
     x.fillText(`RNG ${G.scopeRange ? G.scopeRange.toFixed(1) : '---'} m`, cx + R * 0.2, cy + R * 0.25);
-    x.fillText(`x${(70 / G.vm.W.fov).toFixed(1)}`, cx + R * 0.2, cy + R * 0.25 + 18);
+    x.fillText(`x${(70 / (G.vm.scopeFov ?? G.vm.W.fov)).toFixed(1)}`, cx + R * 0.2, cy + R * 0.25 + 18);
     const b = G.vm.breath;
     x.fillStyle = 'rgba(127,243,255,0.2)'; x.fillRect(cx - 60, cy + R * 0.72, 120, 4);
     x.fillStyle = G.vm.holding ? CY : 'rgba(127,243,255,0.6)'; x.fillRect(cx - 60, cy + R * 0.72, 120 * b, 4);

@@ -10,6 +10,7 @@ import { buildWorkshop } from './workshop.mjs';
 import { Builder } from './kit.js';
 import { createNorthLink } from './north-link.mjs';
 import { createBlockade } from './blockade.mjs';
+import { createOverwatch } from './overwatch.mjs';
 import { createBlackout, DARK } from './blackout.mjs';
 import { createWatch } from './window-watch.mjs';
 import { panes } from './furnish.js';
@@ -365,7 +366,7 @@ export function buildZeroJourney(scene,M,b,P,solid,mats) {
   const station=roller(root,mats,solid,'地下街',-60,-54.4,1.9,2.3,true);
   const market=roller(root,mats,solid,'商場西門',-33,-33.84,2.6,2.3);
   const north=roller(root,mats,solid,'北區',-10,-33.84,2.4,2.3);
-  const blockade=createBlockade(root,mats,solid,north);
+  const blockade=createBlockade(root,mats,solid,north),overwatch=createOverwatch();
   const gate=roller(root,mats,solid,'第七機庫',28,21.5,6,3.78);
   const northMotor=roller(root,mats,solid,'牽引機隔門',35.22,92,4,5.66,true,-6);
   const hunt=createOneEye(root,mats,solid);
@@ -419,7 +420,7 @@ export function buildZeroJourney(scene,M,b,P,solid,mats) {
   function lights(on){for(const [L,i]of shutters){L.c=on?0x9ff8eb:0xeda864;L.i=i*(on?1:.65);}}
   let owner;
   function silence(G) {
-    blockade.hide(G);link.hide();watch.hide();blackoutWard.hide();
+    blockade.hide(G);overwatch.hide(G);link.hide();watch.hide();blackoutWard.hide();
     highway.hide(G);hauler.hide(G);train.hide(G);
     hunt.hide();
   }
@@ -436,7 +437,7 @@ export function buildZeroJourney(scene,M,b,P,solid,mats) {
     // 門開了就存檔：從那個存檔點回來，門要照樣開著
     const opened=G.journeyState.controls||{};
     garage.set(+(done.has('B2')||!!opened.garage||!!G.journeyState.rescuedHousehold)); station.set(+done.has('C2'));
-    market.set(1);north.set(+(n>2));blockade.reset(G,n,done);watch.reset(G,n,done);blackoutWard.reset(G,n,done);gate.set(+(done.has('E')||!!opened.gate));
+    market.set(1);north.set(+(n>2));blockade.reset(G,n,done);watch.reset(G,n,done);blackoutWard.reset(G,n,done);overwatch.reset(G,n,done);gate.set(+(done.has('E')||!!opened.gate));
     road.set(+(n>4));highway.reset(G,n,done);
     lift.set(0);
     marketT=done.has('C')?3:0;collapse(marketT);
@@ -497,7 +498,7 @@ export function buildZeroJourney(scene,M,b,P,solid,mats) {
       hunt.update(dt,G,done);
       if(landing)for(const [L,i]of blackout)L.i=i*(hunt.flicker>0?.3+.3*Math.sin(elapsed*44):.62);
     } else if(n===2) {
-      link.update(G);blockade.update(dt,G,n,done);
+      link.update(G);blockade.update(dt,G,n,done);overwatch.update(dt,G,n,done);
     } else if(n===3) {
       blockade.update(dt,G,n,done);
       watch.update(dt,G,done);blackoutWard.update(dt,G,done,watch);
@@ -510,7 +511,7 @@ export function buildZeroJourney(scene,M,b,P,solid,mats) {
     }
   }
   return {
-    update,act,operate,train,hunt,blockade,ward:blackoutWard,watch,road:highway,hauler,assist(...a){household.update(...a);hauler.mark();},reset:enter,
+    update,act,operate,train,hunt,blockade,overwatch,ward:blackoutWard,watch,road:highway,hauler,assist(...a){household.update(...a);hauler.mark();},reset:enter,
     hide(){household.hide();lower.hide();workshop.hide();silence(owner);root.visible=false;chapter=0;for(const [L,i]of blackout)L.i=i;},
   };
 }
