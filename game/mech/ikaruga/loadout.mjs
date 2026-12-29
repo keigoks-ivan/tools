@@ -283,7 +283,7 @@ export class IkarugaCombat extends Combat {
     else this.fx.shellTracer(muzzle,far,1250);
     this.fx.muzzle(muzzle,bore,precision?'cannon':'mg');
     if(precision)this.audio.cannon(muzzle);else this.audio.mg(muzzle);
-    this.cockpit.kick('fire',precision?1.35:.62);
+    this.cockpit.kick('fire',precision?1.35:.62);this.cockpit.feel?.fire?.(precision?'sniper':'rifle',precision?1:.7);
     this.cockpit.flashAt(amber,precision?4:2,.4,-.27,-1.1);
     this.hero.recoil=precision?1.2:.58;
   }

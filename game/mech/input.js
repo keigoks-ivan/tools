@@ -182,6 +182,7 @@ export class Input {
     return {
       mx, my, lookX, lookY,
       fire: K.has('M0') || K.has('Tfire'),
+      firePress: this.down.has('M0') || this.down.has('Tfire'),   // 這一格剛按下（點得比一格還快也抓得到）
       lockPress: this.down.has('M2') || this.down.has('Tmsl'),
       lockHold: K.has('M2') || K.has('Tmsl'),
       lockRelease: this.up.has('M2') || this.up.has('Tmsl'),

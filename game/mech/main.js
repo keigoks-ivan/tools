@@ -21,6 +21,7 @@ import { KillCam } from './killcam.mjs?v=1';
 import { HarborCinematic } from './harbor-cinematic.mjs?v=1';
 import { LESSONS } from './tutorial.mjs?v=2';
 import { ViewWheel } from './view-wheel.mjs?v=1';
+import { MechFeel } from './mech-feel.mjs?v=1';
 
 const q = new URLSearchParams(location.search);
 const taipei = q.get('campaign') === 'taipei';
@@ -108,6 +109,7 @@ async function game() {
   await loading.step(.86, '整備座艙');
   await (await import('./cockpit-model.mjs')).loadCockpit();
   const cockpit = new Cockpit(world, camera, cockScene, cockCam, falconPilot, ikaruga);
+  const feel = cockpit.feel = new MechFeel();   // 手感：座艙與後方視角共用
   // 扶手台擋住的畫面，城市那層直接跳過不畫（?nomask 可關掉比對）
   const cockMask = cockpit.depthMask();
   cockMask.visible = false;
@@ -140,9 +142,10 @@ async function game() {
       audio.land(s); cockpit.kick('land', s);
       weightBump(WEIGHT.land, s * (1 + Math.max(0, s - WEIGHT.land.big)), 0);
       hero.landV = (hero.landV || 0) + s * 7;
+      if (s > .5 && player.speed > 30) fx.skid(player.pos, player.vel, 1);
       if (s > 0.35) fx.dust(new THREE.Vector3(player.pos.x, player.pos.y, player.pos.z), 0.8 + s);
     },
-    qb: (dir) => { audio.quickBoost(); cockpit.kick('qb', 1); if (player.grounded) fx.skid(player.pos, dir, 1); },
+    qb: (dir) => { const s = Math.sin(player.yaw), c = Math.cos(player.yaw); feel.dash(-dir.x * c + dir.z * s, dir.x * s + dir.z * c); audio.quickBoost(); cockpit.kick('qb', 1); if (player.grounded) fx.skid(player.pos, dir, 1); },
     jump: () => audio.jump(),
     stomp: (o) => { audio.trample(new THREE.Vector3(o.x ?? player.pos.x, player.pos.y, o.z ?? player.pos.z), o.kind); cockpit.kick('step', 0.5, 0); },
     bump: (v) => { cockpit.kick('hit', clamp(v / 130, .25, .8), 0); audio.land(clamp(v / 100, .3, 1)); },
@@ -169,7 +172,7 @@ async function game() {
     player.vel.set(0, 0, 0); player.yaw = yaw; player.pitch = 0; hero.legYaw = yaw;
     player.grounded = true; player.en = 100; player.overheat = 0; player.odT = 0; player.dashT = 0; player.lockMove = 0; player.flying=false;player.flightCut=false;player.hovering=0;player.airT=0;
     player.ap = player.apMax;
-    hero.swing = 0; hero.shieldField.update(0, false, 0);
+    hero.swing = 0; hero.shieldField.update(0, false, 0); feel.reset();
   }
   resetPlayer();
   // 駕駛艙視角：整台自機只投影子（手臂也藏，免得擋窗）
@@ -222,8 +225,8 @@ async function game() {
     let hit = world.raycast(chasePivot, chaseLift, chaseN);
     chaseLiftK = hit >= 0 && hit <= 1 ? Math.max(0, hit - 0.08) : 1;
     chaseLift.lerpVectors(chasePivot, chaseLift, chaseLiftK);
-    const distance = chaseD + Math.min(7, 40 - chaseD) * (hero.chasePull || 0) + rushV * 5 + 13 * cine;
-    chaseOff.set(0, 0, distance * k).applyQuaternion(camera.quaternion).add(chaseLift);
+    const distance = chaseD + Math.min(7, 40 - chaseD) * (hero.chasePull || 0) + rushV * 5 + 13 * cine + feel.back;
+    chaseOff.set(0, 0, distance * k).applyQuaternion(camera.quaternion).add(chaseLift).addScaledVector(feel.offset(chaseN, player.yaw), k * (1 - cine));   // 機體先動，鏡頭慢半拍跟上
     hit = world.raycast(chaseLift, chaseOff, chaseN);
     const want = hit >= 0 && hit <= 1 ? Math.max(0.03, hit - 0.04) : 1;
     chaseK = want < chaseK ? want : Math.min(want, chaseK + dt * 1.5);
@@ -234,6 +237,7 @@ async function game() {
     }
     camera.position.y += clamp(cb.y, -0.2, 0.2) * WEIGHT.chase.drop * k;
     camera.quaternion.multiply(chaseQ.setFromAxisAngle(chaseZ, clamp(cb.r, -0.05, 0.05) * WEIGHT.chase.roll));
+    camera.quaternion.multiply(chaseQ.setFromEuler(chaseE.set(feel.p, feel.y, feel.r * 1.15, 'YXZ')));
     chaseBack = distance * k * chaseK;
     const gy = world.height(camera.position.x, camera.position.z) + 2;
     if (camera.position.y < gy) camera.position.y = gy;
@@ -357,7 +361,7 @@ async function game() {
   const sens = $('sens');
   input.sens = store.get('sens', 1); sens.value = input.sens;
   const shakeB = document.querySelectorAll('[data-shake]');
-  const setShake = (on) => { shake = on; try { localStorage.setItem('mech.shake', on ? '1' : '0'); } catch (e) {} shakeB.forEach((b) => { b.style.background = (b.dataset.shake === '1') === on ? 'rgba(127,243,255,0.25)' : ''; }); };
+  const setShake = (on) => { shake = feel.on = on; try { localStorage.setItem('mech.shake', on ? '1' : '0'); } catch (e) {} shakeB.forEach((b) => { b.style.background = (b.dataset.shake === '1') === on ? 'rgba(127,243,255,0.25)' : ''; }); };
   setShake(shake); shakeB.forEach((b) => b.addEventListener('click', () => setShake(b.dataset.shake === '1')));
   sens.addEventListener('input', () => { input.sens = +sens.value; store.set('sens', sens.value); });
   // 音量（全部聲音／配樂），記在這台瀏覽器；?mute 測試時維持靜音
@@ -1080,6 +1084,7 @@ async function game() {
 
     // ---- 駕駛艙（擺鏡頭）
     const C = combat;
+    feel.update(rdt, player.vel, player.yaw, player.flying);
     const radar = C.radar();
     cockpit.update(dt, hero, {
       yaw: player.yaw, pitch: player.pitch, vel: player.vel, calm: !shake, boot, scopeZoom: scopeView ? scopeZoom : 1, penetratorArmed: C.penetratorArmed,

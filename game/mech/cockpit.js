@@ -585,7 +585,7 @@ export class Cockpit {
 
   // 撞擊晃動：kind＝step（落腳）／land（落地）／hit（中彈）／fire（開火）／qb（快速閃避）
   kick(kind, s = 1, dir = 0) {
-    const sp = this.sp;
+    const sp = this.sp; this.feel?.kick(kind, s, dir);
     if (kind === 'step') { sp.pv -= 0.35 * s; sp.rv += dir * 0.16 * s; this.vib = Math.max(this.vib, 0.35 * s); }
     else if (kind === 'land') { sp.pv -= 1.1 * s; this.offV.y -= 1.2 * s; this.vib = Math.max(this.vib, 0.8 * s); }
     else if (kind === 'hit') {
@@ -680,26 +680,28 @@ export class Cockpit {
     const jx = (Math.sin(t * 57) + Math.sin(t * 91) * 0.5) * 0.0035 * vb, jy = (Math.sin(t * 63) + Math.sin(t * 83) * 0.5) * 0.0025 * vb;
     const tX = b.torso.rotation.x + b.pelvis.rotation.x, tZ = b.torso.rotation.z + b.pelvis.rotation.z;
     const tY = mech.legYaw + b.pelvis.rotation.y + b.torso.rotation.y;
-    const vp = ui.pitch - 0.5 * tX + this.sp.p * 0.1 + this.mass.p + jx;
-    const vy = ui.yaw + Math.PI + this.sp.y * 0.08 + jy;
-    const vr = -0.5 * tZ + this.sp.r * 0.1 + this.mass.r;
+    const K = this.feel, kp = K ? K.p : 0, ky = K ? K.y : 0, kr = K ? K.r : 0;   // mech-feel.mjs：後座、噴射、中彈
+    const vp = ui.pitch - 0.5 * tX + this.sp.p * 0.1 + this.mass.p + jx + kp;
+    const vy = ui.yaw + Math.PI + this.sp.y * 0.08 + jy + ky;
+    const vr = -0.5 * tZ + this.sp.r * 0.1 + this.mass.r + kr * .8;
     const scoped = ui.scopeZoom > 1;
-    cam.quaternion.setFromEuler(scoped ? _e.set(ui.pitch, ui.yaw + Math.PI, 0, 'YXZ') : _e.set(vp, vy, vr, 'YXZ'));
+    cam.quaternion.setFromEuler(scoped ? _e.set(ui.pitch + kp / ui.scopeZoom * 2, ui.yaw + Math.PI + ky / ui.scopeZoom, 0, 'YXZ') : _e.set(vp, vy, vr, 'YXZ'));
     this.fovKick = damp(this.fovKick, 0, 4, dt);
     this.boostFov = damp(this.boostFov, (ui.boost || 0) * 5 + (ui.rush || 0) * 9, 6, dt);   // 高速巡航時視野慢慢拉寬
     const fov = scoped ? 2 * Math.atan(Math.tan(this.baseFov * Math.PI / 360) / ui.scopeZoom) * 180 / Math.PI
-      : this.baseFov + this.boostFov + this.fovKick;
+      : this.baseFov + this.boostFov + this.fovKick + (K ? K.fov : 0);
     if (Math.abs(fov - cam.fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }
 
     if (scoped) return;  // 望遠鏡畫面只使用主鏡頭與 HUD，艙內儀表在離鏡後恢復更新。
 
     // ---- 駕駛艙相對視線：機身慢半拍（扭轉）、頭部彈簧位移、推進器高頻震
     const rY = clamp(wrap(tY - ui.yaw) * 0.5, -0.07, 0.07);
-    const rP = clamp(-0.12 * ui.pitch - 0.5 * tX + .35 * this.mass.p, -0.12, 0.12) + jx * 1.5;
+    const rP = clamp(-0.12 * ui.pitch - 0.5 * tX + .35 * this.mass.p, -0.12, 0.12) + jx * 1.5 + kp * .55;
     const rR = -0.5 * tZ + .35 * this.mass.r + jy;
     this.root.quaternion.setFromEuler(_e.set(rP, rY, rR, 'YXZ'));
     _q.copy(cam.quaternion).invert();
     this.root.position.copy(this.off).negate().applyQuaternion(_q);
+    if (K) this.root.position.z += clamp(K.back * .022, -.03, .05);   // 後座把整個艙往人身上頂
     this.scene.environment = this.world.scene?.environment || this.world.envMap;
     this.scene.environmentRotation.set(0, (this.world.scene?.environmentRotation?.y || 0) - vy, 0);
     // 儀表架消除大部分晃動，保留輕微的視差與機體滾轉

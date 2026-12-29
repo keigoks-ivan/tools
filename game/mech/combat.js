@@ -16,6 +16,7 @@ import { steer, squadFlank, searchPoint, coveringFire, shareContact, flankAvaila
 import { FLIGHT, airInterceptHeight, rayCapsule } from './flight.mjs';
 import { BAY, inRiver, overBay } from './battlefields.js';
 import { companionSpawn, MechCompanion } from './mech-companion.mjs?v=10';
+import { Early, assistGrip } from './mech-feel.mjs?v=1';
 
 const FIELD = { x0: -700, x1: 700, z0: -700, z1: 700 };   // 沒指定活動範圍的場地
 const clamp = THREE.MathUtils.clamp;
@@ -170,7 +171,7 @@ export class Combat {
       nb: 0, bld: [], bp: [V3(), V3(), V3()], bn: [V3(), V3(), V3()] };
     this.od = { gauge: 0, active: false, told: false };
     this.lockTarget = null; this.soft = null;
-    this.hitstop = 0; this.slowmo = 0; this.timeScale = 1;
+    this.hitstop = -1; this.slowmo = 0; this.timeScale = 1;
     this.parts = { head: 1, torso: 1, armL: 1, armR: 1, legL: 1, legR: 1 };
     this.dmgDirs = [];
     this.callout = null;               // 近身戰的大字（處決、極限閃避、精準格擋）
@@ -351,7 +352,9 @@ export class Combat {
     const S = this.stats;
     if (this.phase !== 'done') S.time += dt;
     this.hitstop -= rdt; this.slowmo -= rdt;
-    this.timeScale = this.hitstop > 0 ? 0.08 : this.slowmo > 0 ? 0.3 : this.cq?.focusT > 0 ? CQ.dodge.scale : 1;
+    // 停頓結束後用 .07 秒接回原速，不會突然彈一下
+    const flow = this.slowmo > 0 ? 0.3 : this.cq?.focusT > 0 ? CQ.dodge.scale : 1;
+    this.timeScale = this.hitstop > 0 ? 0.08 : this.hitstop > -.07 ? 0.08 + (flow - 0.08) * (-this.hitstop / .07) : flow;
     this.updateEvents(dt);
     if (this.banner) { this.banner.t -= rdt; if (this.banner.t <= 0) this.banner = null; }
     if (this.callout && (this.callout.t -= rdt) <= 0) this.callout = null;
@@ -386,7 +389,8 @@ export class Combat {
     const lesson = this.enc?.training?.step || (this.phase !== 'fight' && this.enc?.wantsTutorial ? 'move' : null);
     if (!canFight) this.stopShield();
     const struck = this.cq.update(dt, rdt, canFight ? inp : null, !!canFight && !lesson && this.phase === 'fight');
-    this.updateShield(dt, canFight && !struck && inp.shield && (!lesson || lesson === 'shield'));
+    const GW = this.guardWant ||= new Early(.25), guard = GW.want(!!(canFight && !struck && inp.shield), rdt); if (struck || this.shield.active) GW.done();   // 冷卻快好時先按也會開
+    this.updateShield(dt, canFight && !struck && guard && (!lesson || lesson === 'shield'));
     this.updateAim();
     if (canFight) this.playerWeapons(dt, lesson ? {
       fire: lesson === 'rifle' && inp.fire, reload: lesson === 'rifle' && inp.reload,
@@ -450,6 +454,7 @@ export class Combat {
 
   // ---------------------------------------------------------------- 玩家武器
   playerWeapons(dt, inp) {
+    const FW = this.fireWant ||= new Early(.2), BW = this.cannonWant ||= new Early(.3);   // 提早按也算
     if (this.blade?.on) return this.blade.update(dt, inp);   // 右手沒了：只剩光劍
     const R = this.rifle, M = this.msl, CN = this.cannon, OD = this.od, pl = this.player;
     // 硬鎖定切換
@@ -465,7 +470,7 @@ export class Combat {
       }
     }
     this.autoLock(dt);
-    this.aimAssist(dt);
+    this.aimAssist(dt, inp);
     // 步槍
     R.cd -= dt;
     if (R.reload >= 0) {
@@ -474,7 +479,9 @@ export class Combat {
     } else if (inp.reload && R.ammo < R.mag) this.startReload();
     this.fireIdle = inp.fire ? 0 : (this.fireIdle || 0) + dt;
     if (R.reload < 0 && this.fireIdle > AUTO_RELOAD.idle && R.ammo <= R.mag * AUTO_RELOAD.below) this.startReload(true);
-    if (inp.fire && CN.phase === null) this.fireRifle();
+    // 點一下就是一發：上一發還沒好也先記住
+    FW.want(!!inp.firePress, dt);
+    if ((inp.fire || FW.t > 0) && CN.phase === null) { const n = R.ammo; this.fireRifle(); if (R.ammo < n) FW.done(); }
     // 飛彈：按住右鍵掃過敵人上鎖，放開發射
     if (M.cd < 1) M.cd = Math.min(1, M.cd + dt / this.weapons.msl.cd);
     if ((inp.lockHold || this.weapons.msl.tapFire && inp.lockRelease) && M.cd >= 1) {
@@ -514,7 +521,7 @@ export class Combat {
       this.say('OVERDRIVE', '覺醒', 1.6, 'rd');
       this.cockpit.kick('qb', 1);
     }
-    if (inp.cannon && CN.cd >= 1 && CN.phase === null) this.startCannon();
+    if (BW.want(!!inp.cannon, dt) && CN.cd >= 1 && CN.phase === null) { BW.done(); this.startCannon(); }
     this.updateCannon(dt);
     if (OD.active) {
       OD.gauge -= dt / 10;
@@ -567,7 +574,7 @@ export class Combat {
     else if (L && L.dead) this.lockTarget = null;
   }
   // 輔助瞄準：鎖定目標在準心附近時，視線被輕輕吸過去；按 Tab 時快速轉向
-  aimAssist(dt) {
+  aimAssist(dt, inp) {
     const L = this.lockTarget, pl = this.player;
     this.snapT = Math.max(0, (this.snapT || 0) - dt);
     if (!L || L.dead || L.slam) return;   // 敵機跳起來重擊時不拉視線，牠會落在你前方
@@ -579,7 +586,8 @@ export class Combat {
     const c = (spot ? _a.copy(spot) : L.chest(_a)).sub(this.eye);
     if (!Number.isFinite(c.lengthSq())) { this.lockTarget = null; this.snapT = 0; return; }
     const wy = Math.atan2(c.x, c.z), wp = Math.atan2(c.y, Math.hypot(c.x, c.z));
-    const k = 1 - Math.exp(-(snap ? LOCK.snap : LOCK.assist) * dt);
+    const grip = snap ? 1 : assistGrip(wrap(wy - pl.yaw), wp - pl.pitch, -(inp?.lookX || 0), -(inp?.lookY || 0), dt);   // 玩家自己在拉準星時不跟他搶
+    const k = 1 - Math.exp(-(snap ? LOCK.snap : LOCK.assist * grip) * dt);
     pl.yaw += wrap(wy - pl.yaw) * k;
     pl.pitch = clamp(pl.pitch + (wp - pl.pitch) * k, -FLIGHT.pitch, FLIGHT.pitch);
   }
@@ -654,12 +662,12 @@ export class Combat {
       this.fx.beam(from,to,'player');this.fx.muzzle(from,dir,'beam');this.audio.beam();
     }
     hero.recoil = 1;
-    this.cockpit.kick('fire', 1);
-    this.cockpit.flashAt(this.weapons.rifle.mobile ? ORANGE : PINK, 5, 0.45, -0.25, -1.1);
+    this.cockpit.kick('fire', 1); this.cockpit?.feel?.fire?.(this.weapons.rifle.kick || (this.weapons.rifle.mobile ? 'mg' : 'rifle'), this.od.active ? .75 : 1);
+    this.cockpit.flashAt(this.weapons.rifle.mobile ? ORANGE : PINK, 5, -0.45, -0.25, -1.1);
     if (hitE) {
       const d = from.distanceTo(to), fall = d > 600 ? clamp(1 - (d - 600) / 800, 0.5, 1) : 1;
       const crit = this.cq?.takeCrit();   // 極限閃避後的重擊
-      if (crit) { this.critMark = 1; this.hitstop = Math.max(this.hitstop, .07); this.note('重擊', 'cy'); this.fx.impact(to, _n.copy(dir).negate(), 'armor'); this.cockpit.kick('fire', 2); }
+      if (crit) { this.critMark = 1; this.hitstop = Math.max(this.hitstop, .07); this.note('重擊', 'cy'); this.fx.impact(to, _n.copy(dir).negate(), 'armor'); this.cockpit.kick('fire', 2); this.cockpit?.feel?.fire?.('crit'); }
       const dealt = this.weapons.rifle.dmg * fall * this.power * (crit ? crit.dmg : 1);
       this.damageEnemy(hitE, dealt, this.weapons.rifle.stag * (this.weapons.rifle.mobile && pl.speed >= 12 ? 1.65 : 1) + (crit ? crit.stag : 0), to, dir);
       this.fx.impact(to, _n.copy(dir).negate(), 'beam');
@@ -703,7 +711,7 @@ export class Combat {
           const aim = target ? null : V3().copy(this.eye).addScaledVector(this.aimDir, 700).add(_c.set(rand(-20, 20), rand(-10, 10), rand(-20, 20)));
           this.missiles.push({ own: 'player', pos: p, vel: v, target, aim, t: 0, speed: v.length(), vmax: missile.speed,
             acc: missile.acceleration, turn: missile.turn, guideDelay:direct ? 0 : .28, dmg: missile.dmg, h: this.fx.missile('player'), life: 6 });
-          this.audio.missileLaunch(i);
+          this.audio.missileLaunch(i); this.cockpit?.feel?.fire?.('missile');
         },
       });
     }
@@ -759,7 +767,7 @@ export class Combat {
       const k = Math.min(1, CN.t / K.charge);
       this.fx.cannon(from, CN.dir, null, k, 0);
       ck.vib = Math.max(ck.vib, 0.12 + 0.3 * k);
-      ck.flashAt(CANNON, 2 + 4 * k, 0.45, -0.25, -1.1);
+      ck.flashAt(CANNON, 2 + 4 * k, -0.45, -0.25, -1.1);
       if (CN.t < K.charge) return;
       // 發射
       CN.phase = 'fire'; CN.t = 0; CN.tick = 0;
@@ -767,16 +775,16 @@ export class Combat {
       this.fx.cannonBurst(from, CN.dir);
       this.audio.cannonFire(K.dur);
       hero.recoil = 1;
-      ck.kick('fire', 3); ck.kick('qb', 1.3);
-      ck.flashAt(CANNON, 12, 0.45, -0.25, -1.1);
+      ck.kick('fire', 3); ck.kick('qb', 1.3); ck.feel?.fire?.('cannon');
+      ck.flashAt(CANNON, 12, -0.45, -0.25, -1.1);
     }
     // 發射中：前 0.08 秒亮起、最後 0.3 秒收細
     CN.I = Math.min(1, CN.t / 0.08) * Math.min(1, (K.dur - CN.t) / 0.3);
     this.cannonPath(from, CN.dir);
     this.fx.cannon(from, CN.dir, CN.to, 1, Math.max(0, CN.I), CN.stop !== 'air');
     hero.recoil = Math.max(hero.recoil, 0.6 * CN.I);
-    ck.vib = Math.max(ck.vib, 0.6 * CN.I);
-    ck.flashAt(CANNON, 4 * CN.I, 0.45, -0.25, -1.1);
+    ck.vib = Math.max(ck.vib, 0.6 * CN.I); ck.feel?.shake?.(.42 * CN.I);
+    ck.flashAt(CANNON, 4 * CN.I, -0.45, -0.25, -1.1);
     CN.tick -= dt;
     if (CN.tick <= 0 && CN.t < K.dur) { CN.tick += K.tick; this.cannonHit(from, CN.to); }
     if (CN.t >= K.dur) {
@@ -881,6 +889,7 @@ export class Combat {
     if (e.stagT <= 0) {
       e.stag += stag;
       if (e.stag >= e.K.stag) {
+        if (!support && !act) this.hitstop = Math.max(this.hitstop, .06);   // 打到失衡那一下要有感
         if (this.cq) this.cq.stagger(e);
         else { e.stag = 0; e.stagT = CQ.stagT; e.m.impact(1.4); this.note('STAGGER', 'am'); }
         this.audio.impact(pos, 'armor');

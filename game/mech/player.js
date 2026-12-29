@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { FLIGHT } from './flight.mjs';
 import { BAY, overBay } from './battlefields.js';
+import { Early } from './mech-feel.mjs?v=1';
 
 const clamp = THREE.MathUtils.clamp;
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
@@ -17,6 +18,10 @@ export const P = {
 export const WEIGHT = {
   // 加速：到全速要幾秒（地面；線性加速）、停下滑行要幾秒。快速閃避（qb）與空中不受影響
   walkT: 0.55, boostT: 0.95, stopT: 0.6,
+  // 急轉與反向：推力加大幾倍（方向差 180 度時加滿），turn 地面、airTurn 空中
+  turn: 1.1, airTurn: .8,
+  // 按住衝刺落地：不硬直，直接滑出去，只頓 slide 秒；踩空後 edge 秒內還能起跳
+  slide: .09, edge: .14,
   // 機身轉向限速在 anim.js 的 HEAVY（mech.heavy = true）
   // 落地：超過 lockS 才有硬直，lock0＋超出部分 × lockK 秒（上限 lockMax）
   lockS: 0.8, lock0: 0.3, lockK: 0.25, lockMax: 0.45,
@@ -46,6 +51,7 @@ export class Player {
     this.lockMove = 0;       // 重落地硬直
     this.speed = 0;
     this.weaponReadyT = 0;
+    this.qbWant = new Early(.2); this.jumpWant = new Early(.16); this.edgeT = 0; this.turnK = 0;   // 提早按也算
   }
 
   useEN(n) {
@@ -87,7 +93,10 @@ export class Player {
     if (this.odT > 0) this.odT -= dt;
 
     // ---- 快速閃避（點一下 Shift）
-    if (inp.qb && this.qbCd <= 0 && this.lockMove <= 0 && this.useEN(P.cQB)) {
+    const qbWant = this.qbWant.want(inp.qb, dt), jumpWant = this.jumpWant.want(inp.jump, dt);
+    this.edgeT = this.grounded ? WEIGHT.edge : this.edgeT - dt;
+    if (qbWant && this.qbCd <= 0 && this.lockMove <= 0 && this.useEN(P.cQB)) {
+      this.qbWant.done();
       this.qbDir.copy(hasIn ? wish : fwd).normalize();
       const v0 = new THREE.Vector3(this.vel.x, 0, this.vel.z);
       this.vel.x = this.qbDir.x * P.qb; this.vel.z = this.qbDir.z * P.qb;
@@ -123,7 +132,15 @@ export class Player {
     if (sp > vmax + 2) rate = this.grounded ? (sp > 70 ? 66 : 42) : this.flying ? FLIGHT.brake : 20;
     if (this.qbT > 0) rate = 0;
     const dv = target.sub(hv);
-    const L = dv.length(), mx = rate * dt;
+    const L = dv.length();
+    // 急轉、反向時推力加大，不會拖著原本的方向滑很久
+    if (this.heavy && L > .01 && sp > 6 && this.qbT <= 0 && (hasIn || this.boosting)) {
+      const cos = (hv.x * wish.x + hv.z * wish.z) / (sp * Math.max(.01, wish.length()));
+      if (hasIn) this.turnK = Math.max(this.turnK, clamp((1 - cos) / 1.2, 0, 1));
+    }
+    this.turnK = hasIn && this.heavy ? Math.max(0, this.turnK - dt * 1.3) : 0;   // 轉過來之後餘勁再推一小段
+    if (this.turnK && sp <= vmax + 2) rate *= 1 + (this.flying ? WEIGHT.airTurn : this.grounded ? WEIGHT.turn : .5) * this.turnK;
+    const mx = rate * dt;
     // 推力全開才大量耗能：速度差越大（起步、急轉、反向）燒得越兇，直飛與緩彎幾乎不燒
     if (this.flying && this.boosting && this.qbT <= 0) this.useEN(clamp(L / vmax * 2 - .24, 0, 1) * FLIGHT.burnCost * dt);
     if (L > mx) dv.multiplyScalar(mx / L);
@@ -131,7 +148,8 @@ export class Player {
     if (this.dashT > 0) { this.vel.x = this.dashV.x; this.vel.z = this.dashV.z; }
 
     // ---- 跳躍、上升、重力
-    if (inp.jump && this.grounded && this.lockMove <= 0 && this.useEN(P.cJump)) {
+    if (jumpWant && (this.grounded || this.heavy && !this.flying && this.edgeT > 0 && this.vel.y <= 0) && this.lockMove <= 0 && this.useEN(P.cJump)) {
+      this.jumpWant.done(); this.edgeT = 0;
       this.vel.y = P.jump; this.grounded = false; this.airT = 0;
       if (H.jump) H.jump();
     }
@@ -217,7 +235,7 @@ export class Player {
     } else if (p.y <= ground && this.vel.y <= 0) {
       const s = clamp(-this.vel.y / 26, 0, 1.6);
       p.y = ground; this.grounded = true; this.flying=false;this.hovering=0;
-      if (this.heavy) { if (s > WEIGHT.lockS) this.lockMove = Math.min(WEIGHT.lockMax, WEIGHT.lock0 + (s - WEIGHT.lockS) * WEIGHT.lockK); }
+      if (this.heavy) { if (s > WEIGHT.lockS) this.lockMove = Math.min(WEIGHT.lockMax, WEIGHT.lock0 + (s - WEIGHT.lockS) * WEIGHT.lockK); if (inp.boost) this.lockMove = Math.min(this.lockMove, WEIGHT.slide); }
       else if (s > 0.9) this.lockMove = 0.28;
       this.vel.y = 0;
       if (H.land) H.land(s);
