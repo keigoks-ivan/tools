@@ -193,7 +193,7 @@ def lower_cage(s):
     for i in range(m-1):
         for j in range(n-1):
             q = [id_(i, j), id_(i, j+1), id_(i+1, j+1), id_(i+1, j)]; F += [q, [mirror[k] for k in q][::-1]]
-        for j, v in ((4, .55), (6, .45), (2, .35)): a, b = id_(i, j), id_(i+1, j); cr += [(a, b, v), (mirror[a], mirror[b], v)]
+        for j, v in ((4, .85), (6, .70), (2, .45)): a, b = id_(i, j), id_(i+1, j); cr += [(a, b, v), (mirror[a], mirror[b], v)]
     for i in (0, m-1):
         cs = [id_(i, 0)]
         for j in range(1, n-1): x, y, z = V[id_(i, j)]; V.append((0, y, z+math.copysign((.19 if z > 0 else .13)*(x/s['W']*2)**2, z))); cs.append(len(V)-1)
@@ -309,7 +309,7 @@ def build(vi):
     for p, _ in bk: ops.append((p, 'z', -4, -zi))
     for o_ in ops: k = prism(*o_); boolean(shell, k); kill(k)
     clad = s['clad']
-    P.add(shell, 'body', (.96,)*3, rl, 2300, paint_keep(rl))
+    P.add(shell, 'body', (.96,)*3, rl, 2900, paint_keep(rl))
     front_only = lambda c_, n: (lambda r: r[1].dot(n) > .5)(rl[0].find_nearest(B(*c_)))
     def patch(poly, rng, off, th, part, c, tgt, sharp=60):
         k = prism(poly, 'z', *rng); g = solid(low, th, off); boolean(g, k, 'INTERSECT'); kill(k); P.add(g, part, c, None, tgt, front_only, sharp=sharp)

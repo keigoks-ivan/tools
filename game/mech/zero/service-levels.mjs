@@ -1,7 +1,7 @@
 // 地下停車場與機庫的檢修層。階梯開口由地形、室內地坪與腳下碰撞共用。
 import * as THREE from 'three';
 import { Builder } from './kit.js';
-import { van } from './props.js';
+import { van, vanParts } from './props.js';
 
 const levels = [
   { x0:-31,x1:-4,z0:20,z1:48,y:-4.2,stairs:[[-10,31,38],[-27,31,38]] },
@@ -423,10 +423,10 @@ export function buildServiceLevels(scene,M,b,P,solid,mats) {
     if(l===levels[0]) {
       const v=van();
       for(const [x,z]of [[-26,24],[-21,25],[-7,25],[-16,34],[-23,34],[-17,44],[-10,44]]) {
-        for(const [mat,geo]of [['landmarkPaint',v.body],['void',v.dark],['metal',v.metal],['glass',v.glass]])d.mesh(mat,geo,x,y,z,z<30?0:Math.PI,{shade:.64});
+        for(const [mat,geo]of vanParts())d.mesh(mat,geo,x,y,z,z<30?0:Math.PI,{shade:v.lights?.9:.64});
         const dir=z<30?1:-1;
-        // 側窗、密封條和紅色反光腰線沿著車身，而非迎著鏡頭。
-        for(const side of [-1,1]){
+        // 沒載到模型時才貼：側窗、密封條和紅色反光腰線沿著車身。
+        for(const side of v.lights?[]:[-1,1]){
           const panel=x+side*1.202;
           const face=(z0,z1,a,b,color)=>{
             const x2=panel+side*.009;
@@ -439,7 +439,7 @@ export function buildServiceLevels(scene,M,b,P,solid,mats) {
           face(-1.01,-.98,.586,2.31,[.11,.14,.16]);
           face(.48,.69,1.21,1.254,[.12,.12,.13]);
         }
-        deco('lamp',x-.55,x+.55,y+2.59,y+2.72,z-.15,z+.15,[1.25,.03,.01]);
+        if(!v.lights)deco('lamp',x-.55,x+.55,y+2.59,y+2.72,z-.15,z+.15,[1.25,.03,.01]);
         for(const s of [-1.64,1.64])deco('paint2',x+s,x+s+.08,y+.006,y+.012,z-3.14,z+3.14);
         deco('void',x-1.17,x+1.17,y+.003,y+.005,z-2.82,z+2.82);
       }

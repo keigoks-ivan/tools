@@ -7,6 +7,7 @@ import { RESIDENTIAL_LANES, LOCAL_LINKS, BATTLE_ROADS } from './hillside-town.mj
 import { HILL_LINES, HILL_EXIT, HILL_COVER, HILL_ALLEY, HILL_MOUND, HILL_STRETCH, PORTAL, hillU, hx } from './hillside-layout.mjs';
 import { routeDistance } from './battlefields.js';
 import { trace, tufts, verge } from './field-kit.mjs';
+import { flatten, refill, vehicleParts } from './heavy-models.mjs';
 
 export function buildHillside(world,root) {
   const materials={
@@ -401,7 +402,19 @@ export function buildHillside(world,root) {
     cars.box('paint',dx+.7,4.1,0,2,.43,3,0,0,0,0xb94d46);
     for(const s of [-1,1])for(const a of [-2.9,2.8])cars.add('steel',tire,dx+a,.8,s*1.88,.8,.8,.43);
   }
-  cars.finish(ambulance);b.finish(root,900);cyl.dispose();tire.dispose();pole.dispose();
+  cars.finish(ambulance);
+  // 救護車的細節模型到了就換掉方塊車：三台合成一份，車頭轉向 +X
+  vehicleParts('van.glb').then(list=>{
+    if(!list?.[0])return;
+    ambulance.clear();
+    for(const [part,look] of Object.entries({body:{roughness:.34,metalness:.14},dark:{roughness:.9},metal:{roughness:.3,metalness:.7},glass:{roughness:.06,transparent:true,opacity:.62,envMapIntensity:1.5},lights:{roughness:.2}})){
+      const g=refill(new THREE.BufferGeometry(),flatten(list[0],[part],new THREE.Matrix4().makeRotationY(Math.PI/2).scale(new THREE.Vector3(1.5,1.5,1.5))));
+      const m=new THREE.InstancedMesh(g,new THREE.MeshStandardMaterial({vertexColors:true,...look}),3);
+      [0,-15,-30].forEach((x,i)=>m.setMatrixAt(i,new THREE.Matrix4().makeTranslation(x,0,0)));
+      m.name='救護車・'+part;m.frustumCulled=false;m.castShadow=part!=='glass';m.receiveShadow=true;ambulance.add(m);
+    }
+  });
+  b.finish(root,900);cyl.dispose();tire.dispose();pole.dispose();
   const rescue=new THREE.Group(),car=new PropBatch(materials);
   rescue.name='山麓醫療纜車';
   const panel=(x,y,z,w,h,d,tint,rz=0)=>car.box('paint',x,y,z,w,h,d,0,0,rz,tint);

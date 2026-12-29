@@ -1512,7 +1512,7 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
     mass(-60, -36, 34.3, 50, 16, 'concrete', 'e');
     b.block('concrete', -2.3, -2, 0, 3, 20, 40); b.block('concrete', -2.3, -2, 0, 5.4, 40, 50);   // 東側擋土牆（匝道在牆後）
     P.stairs(-32, -29.5, 32, 40, 0, 6, 'z', 1);
-    { const g = PR.van(); for (const [m, k] of [['carPaint', 'body'], ['carDark', 'dark'], ['carMetal', 'metal'], ['carGlass', 'glass']]) b.mesh(m, g[k], -14, 0, 30, 0.4, { shade: 1 }); contact(-14, 0, 30, 3, 1.2, 0.4); }
+    { for (const [m, g] of PR.vanParts()) b.mesh(m, g, -14, 0, 30, 0.4, { shade: 1 }); contact(-14, 0, 30, 3, 1.2, 0.4); }
     solid.add(aabb(-14, 1.3, 30, 1.2, 1.3, 3, 0.4, 'metal'));   // 救護車（碰撞盒跟原本的方塊一樣）
     P.car(-24, 24, 1.0); P.dumpster(-34.6, 22, Math.PI / 2); P.crate(-6, 36, 1.1); P.crate(-7.2, 35.3, 0.8, 0.6); P.barrel(-4, 23); P.barrel(-4.6, 22.5, 'rust');
     P.rubble(-20, 37, 2, 12); P.puddle(-26, 30, 3, 2, 0.3);

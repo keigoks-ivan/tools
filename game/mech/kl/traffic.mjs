@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {instancedCarMaterial} from '../car-material.js';
+import {flatten,refill,vehicleParts} from '../heavy-models.mjs';
 
 // One batch for all four vehicles. The window, paint and trim use the same surface model as street traffic.
 export function createConvoy(root,route,ferries=null,streetscape=null){
@@ -53,6 +54,12 @@ export function createConvoy(root,route,ferries=null,streetscape=null){
   const fleet=new THREE.InstancedMesh(g,material,4);
   fleet.name='末班車隊';fleet.castShadow=fleet.receiveShadow=true;fleet.frustumCulled=false;
   fleet.userData.fieldGeometry=fleet.userData.fieldMaterial=true;root.add(fleet);
+  // 市區公車的細節模型：車頭轉向 +X；檳城的車隊把紅帶換成藍色
+  vehicleParts('heavy.glb').then(list=>{
+    if(!list?.[1])return;
+    const blue=route.district==='penang'?(c,k)=>{if(k==='body'&&c[0]>c[1]*2.5){const s=c[0]/.58;c[0]=.045*s;c[1]=.21*s;c[2]=.43*s;}}:null;
+    refill(g,flatten(list[1],['body','dark','metal','glass','lights'],new THREE.Matrix4().makeRotationY(Math.PI/2),blue),true);
+  });
   const pose=new THREE.Object3D(),offset=new THREE.Matrix4();
   const lamps=new THREE.InstancedMesh(new THREE.BoxGeometry(.105,.18,.28),new THREE.MeshBasicMaterial(),16);
   lamps.name='末班車方向燈';lamps.frustumCulled=false;

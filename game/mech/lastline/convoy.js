@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { flatten, refill, vehicleParts } from '../heavy-models.mjs';
 
 // 兩輛救援車共用網格和材質。車體分材質合批，不加光源或下載貼圖。
 export function createConvoy(scene) {
@@ -114,13 +115,21 @@ export function createConvoy(scene) {
     geometries.forEach((g, i) => { const m = new THREE.Mesh(g, materials[i]); m.castShadow = i !== 3 && i !== 5; m.receiveShadow = true; root.add(m); });
     scene.add(root); return root;
   });
-  return { trucks, triangles: geometries.reduce((n, g) => n + g.attributes.position.count / 3, 0), geometries,
+  // 高細節的救援卡車到了就換上：幾何和材質都是原來那幾個物件，跟著用的車隊自動變
+  let gone = false;
+  const ready = vehicleParts('heavy.glb').then((list) => {
+    if (!list?.[0] || gone) return false;
+    const m = new THREE.Matrix4().makeScale(1.56, 1.52, 1.56), look = [['body', { roughness: .36, metalness: .12, envMapIntensity: 1.1 }], ['metal', { roughness: .34, metalness: .72 }], ['dark', { roughness: .88, metalness: 0 }], ['glass', { roughness: .06, metalness: 0, transparent: true, opacity: .66, envMapIntensity: 1.6 }], [null, {}], ['lights', { roughness: .22, metalness: .05, emissiveIntensity: .1 }]];
+    look.forEach(([part, set], i) => { refill(geometries[i], part && flatten(list[0], [part], m)); const a = materials[i]; Object.assign(a, set); a.color.setHex(0xffffff); a.vertexColors = true; a.needsUpdate = true; });
+    return true;
+  });
+  return { trucks, ready, triangles: geometries.reduce((n, g) => n + g.attributes.position.count / 3, 0), geometries,
     update(pos, yaw, terrain, trail = null) { trucks.forEach((r, i) => {
       const pose = trail && trail(i);
       const z = pose ? pose.pos[1] : pos[1] - Math.cos(yaw) * i * 16, x = pose ? pose.pos[0] : pos[0] - Math.sin(yaw) * i * 16;
       r.position.set(x, terrain(x, z) + 0.02, z); r.rotation.y = pose ? pose.yaw : yaw;
     }); },
-    dispose() { trucks.forEach(r => r.removeFromParent()); geometries.forEach(g => g.dispose()); materials.forEach(m => m.dispose()); },
+    dispose() { gone = true; trucks.forEach(r => r.removeFromParent()); geometries.forEach(g => g.dispose()); materials.forEach(m => m.dispose()); },
   };
 }
 

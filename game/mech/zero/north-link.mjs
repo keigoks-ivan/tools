@@ -2,7 +2,7 @@
 import { furnisher } from './furnish.js';
 import * as THREE from 'three';
 import { Builder } from './kit.js';
-import { van } from './props.js';
+import { van, vanParts } from './props.js';
 import { signAtlas } from '../front-scenery.mjs';
 
 
@@ -158,10 +158,11 @@ function depot(root,mats,add){
   bake(shutter,gate);
   const transfer=cargoTransfer(root,mats,b);
   const vehicle=van();
-  for(const [part,mat]of [['body','landmarkPaint'],['glass','glass'],['dark','void'],['metal','metal']])b.mesh(mat,vehicle[part],99.16,0,-36.9,0,{shade:1,tint:part==='body'?[1.32,1.32,1.27]:white});
+  for(const [mat,geo]of vanParts())b.mesh(mat,geo,99.16,0,-36.9,0,{shade:1});
   add({mat:'metal',x0:98,x1:100.34,z0:-39.9,z1:-33.9,y0:0,y1:2.6});
-  b.deco('lamp',98.31,100.01,2.64,2.78,-36.1,-35.9,{tint:red});
-  for(const x of [97.956,100.364]){
+  const plain=!vehicle.lights;   // 沒載到模型才補貼窗、腰線和燈
+  if(plain)b.deco('lamp',98.31,100.01,2.64,2.78,-36.1,-35.9,{tint:red});
+  for(const x of plain?[97.956,100.364]:[]){
     const panel=(a,c,h,j,tint)=>b.deco('landmarkPaint',x-.008,x+.008,h,j,a,c,{tint});
     panel(-39.51,-35.86,1.03,1.17,[.78,.046,.026]);
     panel(-39.51,-35.86,.5,.55,[.07,.1,.12]);
@@ -169,12 +170,12 @@ function depot(root,mats,add){
     panel(-37.96,-37.926,.58,2.2,[.08,.12,.14]);
     panel(-36.48,-36.22,1.21,1.25,[.08,.12,.14]);
   }
-  for(const x of [98.18,99.3]){
+  for(const x of plain?[98.18,99.3]:[]){
     b.deco('landmarkPaint',x,x+.82,.54,2.24,-39.92,-39.885,{tint:white});
     b.deco('landmarkPaint',x+.05,x+.77,1.39,2.09,-39.93,-39.92,{tint:[.025,.08,.12]});
     b.deco('landmarkPaint',x,x+.82,.98,1.14,-39.93,-39.91,{tint:[.78,.05,.03]});
   }
-  for(const x of [98.12,100.2])b.deco('lamp',x-.078,x+.078,.69,1.33,-39.88,-39.78,{tint:red});
+  for(const x of plain?[98.12,100.2]:[])b.deco('lamp',x-.078,x+.078,.69,1.33,-39.88,-39.78,{tint:red});
   for(const z of [-39.92,-33.86])b.deco('landmarkPaint',97.99,100.33,.01,.033,z-.035,z+.035,{tint:white});
   b.deco('void',98.01,100.31,.026,.031,-39.72,-34.05);
   signAtlas(root,[['北地区　救急車両基地',65.83,6.89,-44,-Math.PI/2,8.26],['制動解除　→',78,5.8,-56,-Math.PI/2,3.8],

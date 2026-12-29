@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { grimeTex } from './kit.js';
 import { buildJapaneseCar } from '../japanese-cars.mjs';
-import { carModel, vanModel } from './car-models.js';
+import { busModel, carModel, vanModel } from './car-models.js';
 import { carReflectionShader } from '../car-material.js';
 
 const cache = {};
@@ -117,7 +117,7 @@ function carGrime(sh, kind) {
         float up = smoothstep(.35, .95, vGrimeN.y), side = 1.0 - up;
         float low = smoothstep(.75, .18, vGrimeP.y + nA * .25) * side;
         float run = smoothstep(.60, .85, nB) * side * smoothstep(.2, .6, nA) * .45;
-        carGrimeK = clamp(up * (.18 + .42 * nA) * (.75 + .5 * nC) + low * .75 + run, 0.0, .85);
+        carGrimeK = clamp(up * (.05 + .20 * nA * nA) * (.6 + .8 * nC) + low * .62 + run * .7, 0.0, .8);
         ${kind === 2 ? 'carGrimeK *= .8; diffuseColor.a = mix(diffuseColor.a, .93, carGrimeK);' : ''}
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.155, .135, .11) * (.8 + .4 * nC), carGrimeK * .72); }`)
     .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, .82, carGrimeK);')
@@ -128,15 +128,15 @@ function carGrime(sh, kind) {
 export function carMaterials() {
   if (cache.carMaterials) return cache.carMaterials;
   const material = (opts) => new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, ...opts });
-  const carPaint = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: .24, metalness: .24, clearcoat: 1, clearcoatRoughness: .07, ior: 1.5, specularIntensity: 1, envMapIntensity: 1, vertexColors: true });
+  const carPaint = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: .34, metalness: .30, clearcoat: 1, clearcoatRoughness: .035, ior: 1.6, specularIntensity: 1, envMapIntensity: 1.15, vertexColors: true });
   const carGlass = new THREE.MeshPhysicalMaterial({ color: 0x7b8589, roughness: .045, metalness: 0, clearcoat: 1, clearcoatRoughness: .035, ior: 1.52, specularIntensity: 1, transparent: false, opacity: 1, transmission: 0, envMapIntensity: 1.2, vertexColors: true });
   carPaint.onBeforeCompile = sh => { carGrime(sh, 1); sh.fragmentShader = carReflectionShader(sh.fragmentShader, 1.25); };
   carGlass.onBeforeCompile = sh => { sh.fragmentShader = carReflectionShader(sh.fragmentShader, 1.4); };
   // 看得到內裝的車窗：深色隔熱玻璃，帶一層灰
   const carWindow = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: .05, metalness: 0, clearcoat: 1, clearcoatRoughness: .04, ior: 1.52, transparent: true, opacity: .58, depthWrite: false, vertexColors: true });
   carWindow.onBeforeCompile = sh => { carGrime(sh, 2); sh.fragmentShader = carReflectionShader(sh.fragmentShader, 1.4); };
-  carWindow.customProgramCacheKey = () => 'japanese-car-window-v1'; carWindow.userData.noCast = true;
-  carPaint.customProgramCacheKey = () => 'japanese-car-paint-reflection-v3';
+  carWindow.customProgramCacheKey = () => 'japanese-car-window-v2'; carWindow.userData.noCast = true;
+  carPaint.customProgramCacheKey = () => 'japanese-car-paint-reflection-v4';
   carGlass.customProgramCacheKey = () => 'japanese-car-glass-reflection-v2';
   carGlass.userData.noCast = true;
   const materials = (cache.carMaterials = { carPaint, carDark: material({ roughness: .94 }), carMetal: material({ roughness: .24, metalness: .7 }), carGlass, carLights: material({ roughness: .18, metalness: .05 }), carWindow });
@@ -146,6 +146,7 @@ export function carMaterials() {
 
 // ---------------------------------------------------------------- 燒毀的公車（長 10.4、寬 2.5、高 3 m，面向 +Z）：一整排窗洞看得到燒黑的車廂和座椅鐵架
 export function bus() {
+  const model = busModel(); if (model) return model;
   if (cache.bus) return cache.bus;
   const H = 5.2, AX = [3.3, -2.9], AR = 0.62;
   const zs = [-5.2, -5.15, -5.05]; for (let z = -4.9; z < 4.9; z += 0.3) zs.push(+z.toFixed(2)); zs.push(4.95, 5.08, 5.15, 5.2);
@@ -207,6 +208,11 @@ export function van() {
   const metal = [box(1.3, 0.12, 0.22, 0, 2.66, 1.0, [0.9, 0.2, 0.15]), box(2.3, 0.16, 0.14, 0, 0.5, 3.04, [0.55, 0.55, 0.55]), box(2.3, 0.16, 0.14, 0, 0.5, -3.04, [0.55, 0.55, 0.55])];
   for (const a of AX) for (const s of [-1, 1]) { const w = wheel(s * 0.98, a, false, 0.2, s); metal.push(...w.rim); dark.push(...w.dark); dark.push(liner(s * 0.9, a, AR - 0.02, 0.4, 0.36)); }
   return (cache.van = { body: L0.body, dark: mergeC(dark), metal: mergeC(metal), glass: L0.glass });
+}
+
+// 救護車的每個部位配哪個車漆／玻璃材質；有模型檔時燈和透明車窗分開
+export function vanParts() {
+  const v = van(); return [['carPaint', v.body], ['carDark', v.dark], ['carMetal', v.metal], [v.lights ? 'carWindow' : 'carGlass', v.glass], ['carLights', v.lights]].filter((p) => p[1]);
 }
 
 // ---------------------------------------------------------------- 油桶（200 L，帶箍）

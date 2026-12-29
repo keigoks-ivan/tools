@@ -1,6 +1,7 @@
 // 架空近未來四輪載具，單位為公尺、車頭 +Z；共用街景車的五種材質。
 import * as THREE from 'three';
 import { VEHICLE_TYPES } from './ground-vehicle.mjs';
+import { patrolModel } from './car-models.js';
 
 const cache = new Map(), TAU = Math.PI * 2;
 const keys = { body: 'carPaint', dark: 'carDark', metal: 'carMetal', glass: 'carGlass', lights: 'carLights' };
@@ -242,6 +243,7 @@ function geometrySet(type) {
   chassis(out,p,type);
   const normal={};for(const k of Object.keys(keys))normal[k]=out[k].geometry();
   Object.assign(normal,wheelGeometry(p),gunGeometry(p,type));
+  const model=patrolModel(type);if(model)Object.assign(normal,model);   // 有模型檔就換掉車身和輪子，炮座仍由上面產生
   const wreck={};for(const [k,g]of Object.entries(normal))wreck[k]=burned(g);
   const triangles=Object.entries(normal).reduce((s,[key,g])=>s+g.attributes.position.count/3*(key==='tire'||key==='rim'?4:1),0);
   const profile=Object.freeze({ type,label:p.label,length:p.length,width:p.width,height:p.height,bodyHeight:p.height,totalHeight:p.turretY+(type==='apc'?.20:.13),wheelbase:p.wheelbase,track:p.track,wheelRadius:p.wheelRadius,axles:Object.freeze([-p.wheelbase/2,p.wheelbase/2]),forward:'+Z',triangles,drawCalls:9,fictional:true });

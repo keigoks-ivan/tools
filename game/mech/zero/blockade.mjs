@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { Builder } from './kit.js';
 import { van } from './props.js';
+import { patrolModel } from './car-models.js';
 import { DroneModel } from './drone-model.mjs?v=1';
 import { ArmorFleet, Tank, Heli } from './armor.mjs';
 
@@ -26,10 +27,14 @@ export function createBlockade(root, mats, solid, north) {
   let built = false, prize = null, fleet = null, heli = null, wait = 0, live = false, t = 0;
   function dress() {
     if (built) return; built = true;
-    const b = new Builder(mats, solid), c = new Builder(mats, solid), d = new Builder(mats, solid), m = van();
-    for (const [part, key] of [['body', 'olive'], ['dark', 'void'], ['metal', 'metal'], ['glass', 'glass']]) b.mesh(key, m[part], 0, 0, 0, 0, { shade: 1, tint: part === 'body' ? [.75, .8, .7] : [1, 1, 1] });
-    for (const s of [-1, 1]) { b.deco('hazard', s * 1.0 - .012, s * 1.0 + .012, .78, .92, -2.7, 2.1); b.deco('lamp', s * .82 - .1, s * .82 + .1, .92, 1.16, -3.06, -3.02, { tint: [2.6, .12, .05] }); }
-    b.deco('metal', -.95, .95, 2.68, 2.72, -2.4, .4); for (const x of [-.6, 0, .6]) b.deco('metal', x - .02, x + .02, 2.72, 3.5, -2.1, -2.06);   // 車頂天線
+    const b = new Builder(mats, solid), c = new Builder(mats, solid), d = new Builder(mats, solid), m = van(), apc = patrolModel('apc');
+    if (apc) {   // 裝甲運兵車：車身＋四個輪子，車尾紅燈亮著
+      for (const [key, part] of [['carPaint', 'body'], ['carDark', 'dark'], ['carMetal', 'metal'], ['carGlass', 'glass'], ['carLights', 'lights']]) b.mesh(key, apc[part], 0, 0, 0, 0, { shade: 1 });
+      for (const z of [-1.75, 1.75]) for (const s of [-1, 1]) for (const [key, part] of [['carDark', 'tire'], ['carMetal', 'rim']]) b.mesh(key, apc[part], s * 1.005, .48, z, s > 0 ? 0 : Math.PI, { shade: 1 });
+      for (const s of [-1, 1]) b.deco('lamp', s * .86 - .06, s * .86 + .06, 1.18, 1.31, -2.93, -2.915, { tint: [2.6, .12, .05] });
+    } else for (const [part, key] of [['body', 'olive'], ['dark', 'void'], ['metal', 'metal'], ['glass', 'glass']]) b.mesh(key, m[part], 0, 0, 0, 0, { shade: 1, tint: part === 'body' ? [.75, .8, .7] : [1, 1, 1] });
+    if (!apc) for (const s of [-1, 1]) { b.deco('hazard', s * 1.0 - .012, s * 1.0 + .012, .78, .92, -2.7, 2.1); b.deco('lamp', s * .82 - .1, s * .82 + .1, .92, 1.16, -3.06, -3.02, { tint: [2.6, .12, .05] }); }
+    { const h = apc ? 2.36 : 2.68; b.deco('metal', -.7, .7, h, h + .04, -2.2, -1.9); for (const x of [-.6, 0, .6]) b.deco('metal', x - .02, x + .02, h + .04, h + .82, -2.1, -2.06); }   // 車頂天線
     // 打開的箱子：軟墊、上蓋、鎖扣、亮燈
     c.deco('paint', -.62, .62, 0, .5, -.42, .42); c.deco('void', -.55, .55, .5, .515, -.36, .36);
     for (const x of [-.6, .6]) for (const z of [-.4, .4]) c.deco('metal', x - .05, x + .05, 0, .53, z - .05, z + .05);

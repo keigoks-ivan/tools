@@ -5,7 +5,7 @@ import { Solid, SURFACES } from '../kit.js';
 import { createNorthLink } from '../north-link.mjs';
 
 test('救護車庫走近才蓋，離開後碰撞全部停用，回來不會重複',()=>{
-  const mats=Object.fromEntries([...SURFACES,'canvas','landmarkPaint','lamp','hazard','corr','glass','void'].map(k=>[k,new THREE.MeshStandardMaterial()]));
+  const mats=Object.fromEntries([...SURFACES,'canvas','landmarkPaint','lamp','hazard','corr','glass','void','carPaint','carDark','carMetal','carGlass','carWindow','carLights'].map(k=>[k,new THREE.MeshStandardMaterial()]));
   const solid=new Solid(),root=new THREE.Group(),link=createNorthLink(root,solid,mats);
   const G={player:{pos:new THREE.Vector3(-40,0,-3)},journeyState:{}};
   const floor=()=>solid.floorAt(73.5,-56,4);

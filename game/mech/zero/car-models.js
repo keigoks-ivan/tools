@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-const PARTS = ['body', 'dark', 'metal', 'glass', 'lights'], CARS = [], cache = new Map();
+const PARTS = ['body', 'dark', 'metal', 'glass', 'lights'], CARS = [], cache = new Map(), PATROL = [], BUS = [];
 async function loadParts(file, into) {
   const { scene } = await new GLTFLoader().loadAsync(new URL(`./assets/models/${file}`, import.meta.url).href);
   scene.updateMatrixWorld(true);
@@ -23,11 +23,19 @@ export async function loadCars() {
   if (CARS.length) return;
   await Promise.all([
     loadParts('cars.glb', CARS).catch((e) => { CARS.length = 0; console.warn('[cars] 載入失敗，改用程序模型', e); }),
+    loadParts('wreck-bus.glb', BUS).catch((e) => { BUS.length = 0; console.warn('[bus] 載入失敗，改用程序模型', e); }),
+    loadParts('patrol.glb', PATROL).catch((e) => { PATROL.length = 0; console.warn('[patrol] 載入失敗，改用程序模型', e); }),
     loadParts('van.glb', VAN).catch((e) => { VAN.length = 0; console.warn('[van] 載入失敗，改用程序模型', e); }),
   ]);
 }
-// 救護車（dev/cars-src/van.py 產生）：body／dark／metal／glass，長寬高跟程序生成的一樣
-export const vanModel = () => (VAN[0]?.body && VAN[0].glass ? VAN[0] : null);
+// 救護車（dev/cars-src/van.py 產生）：車窗、紅色腰帶、字和燈都在模型裡
+export const vanModel = () => (PARTS.every((k) => VAN[0]?.[k]) ? VAN[0] : null);
+// 燒毀的公車（dev/cars-src/heavy.py 產生）
+export const busModel = () => (BUS[0]?.body && BUS[0].dark && BUS[0].metal ? BUS[0] : null);
+// 裝甲巡邏車、運兵車（dev/cars-src/patrol.py 產生）：車身五件＋輪胎、鋼圈（輪心在原點）
+export function patrolModel(type) {
+  const m = PATROL[type === 'apc' ? 1 : 0]; return m && [...PARTS, 'tire', 'rim'].every((k) => m[k]) ? m : null;
+}
 const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 const wave = (x, y, z, s) => Math.sin(x * 5.3 + z * 2.9 + s) * Math.sin(y * 6.7 - z * 1.9 + s * 1.7) * .6 + Math.sin(x * 13.1 - y * 11.3 + s * 2.3) * Math.sin(z * 9.7 + y * 4.1) * .4;
 
