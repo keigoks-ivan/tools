@@ -1,0 +1,106 @@
+// 搶灘的場景：沙灘（腳印、風紋、濕沙、衝上岸的浪、焦黑的彈坑）、海、艦隊、障礙、碉堡、海堤、壕溝、岸防砲
+import * as THREE from 'three';
+import { Batch, solo, scrapMaterial } from './scrap.mjs';
+import { openSea } from '../lastline/open-sea.mjs';
+import { SHORE, SEA, TRENCH, TOP, CRATERS, TRENCHES, PLAT, inTrench, inPlat, land, height, noise2, COVER, HULKS, NESTS, GUN, trenchWalls } from './shore-plan.mjs';
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp, rnd = (s) => () => (s = (s * 16807) % 2147483647) / 2147483647, sm = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+// 遊玩範圍外的地形：兩側的沙丘、後面的山
+export function terrain(x, z) {
+  const side = Math.max(0, Math.abs(x) - 62), back = Math.max(0, z - 142); if (!side && !back) return height(x, z);
+  const h = height(clamp(x, -62, 62), Math.min(z, 142)), n = noise2(x * .018 + 9, z * .018) * .6 + noise2(x * .05, z * .05 + 3) * .3 + noise2(x * .16, z * .16) * .1; return Math.max(0, h + (z > 70 ? sm(0, 60, side) * n * 9 : sm(20, 90, z) * sm(0, 60, side) * n * 4) + sm(0, 160, back) * n * 34);
+}
+const axis = (a, b, step, edges, out) => { const L = []; for (let v = a; v <= b + 1e-6; v += step) L.push(v); for (const e of edges) L.push(e - .06, e - .015, e + .015, e + .06); for (let i = 1, v = b, s = step; i <= out; i++) { s *= 1.27; v += s; L.push(v); } return L; };
+const uniq = (L) => { L.sort((p, q) => p - q); return L.filter((v, i) => !i || v - L[i - 1] > .012); };
+function groundMesh(mat) {
+  const right = axis(0, 62, .8, [1.4, 5.6, 7, 14, 16.8, 26.6], 15), xs = uniq([...right, ...right.filter((v) => v > .01).map((v) => -v)]), zs = uniq([...axis(-22, 142, .8, [72.9, 74.2, 88, 90.8, 104.8, 107.6, 113.2, 127.4, 137.2], 14), -30, -45, -70, -110, -200]), nx = xs.length, nz = zs.length;
+  const P = new Float32Array(nx * nz * 3), A = new Float32Array(nx * nz * 3), I = new Uint32Array((nx - 1) * (nz - 1) * 6); let k = 0;
+  zs.forEach((z, j) => xs.forEach((x, i) => { const q = (j * nx + i) * 3; P[q] = x; P[q + 1] = terrain(x, z); P[q + 2] = z; let burn = 0; for (const [cx, cz, r] of CRATERS) { const d = Math.hypot(x - cx, z - cz) / r; burn = Math.max(burn, 1 - sm(.5, 2.2, d)); } A[q] = burn; const pit = inTrench(x, z, .1); A[q + 1] = z > 74.4 && !pit && !inPlat(x, z, .5) ? sm(74.4, 78, z + noise2(x * .3, z * .3) * 3) * (1 - .55 * sm(.45, .7, noise2(x * .09 + 5, z * .09))) : 0; A[q + 2] = pit || inPlat(x, z, .2) ? 1 : z > 73 ? .35 : 0; }));
+  for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i; I.set([a, a + nx, a + 1, a + 1, a + nx, a + nx + 1], k); k += 6; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('mark', new THREE.BufferAttribute(A, 3)); g.setIndex(new THREE.BufferAttribute(I, 1)); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.name = '沙灘'; m.receiveShadow = m.castShadow = true; m.frustumCulled = false; return m;
+}
+function sandMaterial(tex) {
+  const u = { sandRun: { value: tex.run }, sandCalm: { value: tex.calm }, grassMap: { value: tex.grass }, dirtMap: { value: tex.dirt }, tide: { value: 0 } }, m = new THREE.MeshStandardMaterial({ roughness: .95, metalness: 0 }); m.userData.u = u; m.customProgramCacheKey = () => 'shore-sand-6';
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, u);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 mark; varying vec3 vMark; varying vec3 vG; varying vec3 vGn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMark = mark; vG = (modelMatrix * vec4(position, 1.)).xyz; vGn = normal;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vMark; varying vec3 vG; varying vec3 vGn; uniform sampler2D sandRun, sandCalm, grassMap, dirtMap; uniform float tide; vec2 gN; float gRough;
+      float gh(vec2 p){ return fract(sin(dot(p, vec2(41.31, 289.17))) * 43758.5453); }
+      float gn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(gh(i), gh(i+vec2(1,0)), f.x), mix(gh(i+vec2(0,1)), gh(i+vec2(1,1)), f.x), f.y); }
+      float gf(vec2 p){ return gn(p) * .5 + gn(p * 2.03 + 7.) * .28 + gn(p * 4.1 + 3.) * .15 + gn(p * 8.3) * .07; }`)
+      .replace('#include <map_fragment>', `
+        { vec2 p = vG.xz; vec3 fg = normalize(cross(dFdx(vG), dFdy(vG)) + vec3(0., 1e-9, 0.)); if (abs(fg.y) < .45) p = vec2(vG.x + vG.z, vG.y * 1.3 + 5.); float big = gf(p * .045), mid = gf(p * .24 + 20.), fine = gn(p * 3.1), low = ${SEA.toFixed(2)};
+          vec3 a = texture2D(sandRun, p / 5.).rgb, b = texture2D(sandRun, vec2(p.x * .8 + p.y * .6, p.y * .8 - p.x * .6) / 6.7 + .31).rgb, c = texture2D(sandCalm, p / 6.).rgb, d = texture2D(sandCalm, vec2(p.x * .94 - p.y * .34, p.y * .94 + p.x * .34) / 9.3 + .2).rgb;
+          float busy = smoothstep(.34, .62, mid * .6 + big * .4 + .12 * smoothstep(40., 8., abs(p.x))); vec3 T = mix(mix(c, d, .4), mix(a, b, smoothstep(.35, .65, fine)), busy);
+          float swash = low + .10 + .20 * sin(tide * .55 + p.x * .035 + 2. * gn(vec2(p.x * .045, tide * .05))) + (gn(vec2(p.x * .35, tide * .12)) - .5) * .16 + (gn(p * 1.4 + tide * .1) - .5) * .05, over = swash - vG.y;   // 這一刻的浪衝到多高
+          float wet = 1. - smoothstep(low + .28, low + .78 + (mid - .5) * .35, vG.y), film = smoothstep(-.01, .05, over);
+          float near = 1. - smoothstep(.004, .022, fwidth(p.x) + fwidth(p.y)), grit = gh(floor(p * 190.)) - .5, clump = gn(p * 46.) - .5; vec3 sand = mix(vec3(.300, .232, .150), vec3(.405, .325, .222), big * .7 + mid * .5) * (.62 + T.b * .78) * (1. + (grit * .34 + clump * .26) * near); sand = mix(sand, sand * vec3(.80, .78, .76), smoothstep(.5, .75, gf(p * .11 + 60.)) * .5);
+          sand = mix(sand, sand * vec3(.40, .385, .38), wet); // 濕的沙比較深，不是比較亮
+          float wrack = smoothstep(.10, .02, abs(vG.y - low - .86 - (gn(vec2(p.x * .12, 3.)) - .5) * .35)) * smoothstep(.45, .75, gn(p * vec2(1.4, 5.))) ; sand = mix(sand, vec3(.055, .050, .032), wrack * .8);   // 漲潮線留下的海草
+          float char = vMark.x * smoothstep(.15, .75, vMark.x + (gf(p * 1.3) - .5) * .9); sand = mix(sand, sand * vec3(.24, .23, .225), char * .85);
+          vec3 dirt = texture2D(dirtMap, p * .4).rgb; float dl = dot(dirt, vec3(.333)); vec3 earth = mix(vec3(.150, .108, .070), vec3(.235, .180, .125), dl * 1.6) * (.6 + dl * 1.1); sand = mix(sand, earth, vMark.z);
+          vec3 gr = texture2D(grassMap, p * .33).rgb * .6 + texture2D(grassMap, p.yx * .071).rgb * .6; float gl = dot(gr, vec3(.333)); vec3 turf = mix(gr * vec3(.80, .74, .46), vec3(gl) * vec3(.95, .80, .50), .35 + .5 * smoothstep(.4, .7, mid)); sand = mix(sand, turf, smoothstep(.25, .75, vMark.y + (T.b - .5) * .8 + (fine - .5) * .3));
+          float edge = smoothstep(.055, .0, abs(over - .012)) , lace = smoothstep(.50, .66, (1. - abs(gn(p * 2.2 + tide * .25) * 2. - 1.)) * .42 + (1. - abs(gn(p * 5.3 - tide * .2) * 2. - 1.)) * .36 + gn(p * 13.) * .14) * film * smoothstep(.26, .02, over); float bub = gn(p * 34.) * .6 + gn(p * 83.) * .4, foam = clamp(edge * (.55 + .45 * gn(p * 5.)) + lace * .8, 0., 1.); foam *= mix(1., smoothstep(.18, .62, bub + foam * .35), near); foam *= .92;
+          sand = mix(sand, sand * .62 + vec3(.012, .016, .016), film * (1. - foam)); diffuseColor.rgb = mix(sand, vec3(.70, .72, .70), foam);
+          float fade = 1. - smoothstep(.02, .16, max(fwidth(p.x), fwidth(p.y))); gN = (T.rg * 2. - 1.) * fade * mix(1.15, .45, wet) * (1. - film * .85) * (1. - vMark.y * .7); gN += vec2(gn(p * 90.) - .5, gn(p * 90. + 40.) - .5) * near * .55 * (1. - film); if (vMark.y > .3) gN += (gr.rg - gl) * 1.6 * fade;
+          gRough = mix(mix(.97, .56, wet), .30 + .12 * fine, film); gRough = mix(gRough, .9, max(foam, max(vMark.y, vMark.z))); }`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
+      .replace('#include <normal_fragment_maps>', '{ vec3 wn = normalize(vGn); wn = normalize(wn + vec3(gN.x, 0., gN.y) * .9); normal = normalize(mat3(viewMatrix) * wn); }');
+  }; return m;
+}
+// 沙丘上的草：一叢十幾片葉子，風吹著動
+function duneGrass(R, time) {
+  const P = [], C = [], I = []; for (let b = 0; b < 13; b++) { const a = R() * 6.28, r = R() * .16, h = .45 + R() * .6, lean = .12 + R() * .5, w = .014 + R() * .010, x = Math.cos(a) * r, z = Math.sin(a) * r, q = P.length / 3, t = R() * 6.28; for (let i = 0; i < 4; i++) { const k = i / 3, off = lean * k * k * h; for (const s of [-1, 1]) { P.push(x + Math.cos(a) * off + Math.cos(t) * w * s * (1 - k), h * k * (1 - .15 * k), z + Math.sin(a) * off + Math.sin(t) * w * s * (1 - k)); const d = .35 + k * .65; C.push(.36 * d, .33 * d, .17 * d); } if (i < 3) I.push(q + i * 2, q + i * 2 + 1, q + i * 2 + 2, q + i * 2 + 1, q + i * 2 + 3, q + i * 2 + 2); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I); g.setAttribute('normal', new THREE.Float32BufferAttribute(P.map((_, i) => i % 3 === 1 ? 1 : 0), 3));
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, side: THREE.DoubleSide }); m.customProgramCacheKey = () => 'dune-grass'; m.onBeforeCompile = (sh) => { sh.uniforms.wind = time; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float wind;').replace('#include <begin_vertex>', `#include <begin_vertex>
+    { vec3 at = instanceMatrix[3].xyz; float k = position.y * position.y; transformed.x += k * (.16 * sin(wind * 1.9 + at.x * .3 + at.z * .2) + .10); transformed.z += k * .10 * sin(wind * 2.7 + at.x * .7); }`); }; return { g, m };
+}
+export function buildShore({ scene, solid, pack, surf, tex }) {
+  const root = new THREE.Group(), mat = scrapMaterial(surf.rust, { wear: .06 }), stone = scrapMaterial(surf.rust, { wear: .22, kind: 'stone' }), wood = scrapMaterial(surf.rust, { kind: 'wood' }), trunk = scrapMaterial(surf.rust, { kind: 'trunk' }), sack = scrapMaterial(surf.rust, { kind: 'sack' }), hullMat = scrapMaterial(surf.rust, { wear: .10, panel: 1.6 }), R = rnd(5531), B = {}; root.name = '海灘'; scene.add(root);
+  const sandM = sandMaterial(tex), time = sandM.userData.u.tide, batch = (k, n, m = mat, name = k) => { const b = B[name] = new Batch(pack[k], m, n, name); root.add(b.mesh); return b; };
+  root.add(groundMesh(sandM)); solid.hills = [{ x0: -SHORE.x - 6, x1: SHORE.x + 6, z0: -30, z1: SHORE.z1 + 4, y1: 12.5, at: height }];
+  const sea = openSea({ level: SEA - .06, wind: 1.45, height: 1, color: 0x1a2a2b, scatter: [.035, .075, .062], hulls: 8, shore: -1 }); sea.uniforms.calm.value = .16; root.add(sea.mesh);
+  // ---- 範圍：海裡走不遠、兩側與後面
+  for (const [x0, x1, z0, z1] of [[-SHORE.x - 1, -SHORE.x + 4, -40, 74], [SHORE.x - 4, SHORE.x + 1, -40, 74], [-50, 50, -24, -21]]) solid.add({ x0, x1, z0, z1, y0: 0, y1: 40, mat: 'dirt', noRay: true, noFloor: true });
+  // ---- 灘頭障礙
+  const box = (x, z, hx, hz, h, m = 'metal', y = height(x, z), ry = 0) => { const c = Math.abs(Math.cos(ry)), s = Math.abs(Math.sin(ry)); return solid.add({ x0: x - hx * c - hz * s, x1: x + hx * c + hz * s, z0: z - hx * s - hz * c, z1: z + hx * s + hz * c, y0: y - .5, y1: y + h, mat: m, obb: { cx: x, cz: z, hx, hz, ry } }); };
+  const hedge = batch('hedge', 60, mat, '拒馬'), tetra = batch('tetra', 40, stone, '角錐'), post = batch('post', 70, trunk, '木樁'), wire = batch('wire', 40, mat, '鐵絲網'), bags = batch('bags', 60, sack, '沙包'), rocks = [batch('rock0', 50, stone, '石頭'), batch('rock1', 50, stone, '石頭二')];
+  for (const [k, x, z, ry] of COVER) { const y = height(x, z); (k === 'hedge' ? hedge : tetra).add(x, y - .12, z, ry, k === 'hedge' ? 1.15 : 1.25); box(x, z, k === 'hedge' ? .75 : .7, k === 'hedge' ? .75 : .6, k === 'hedge' ? 1.15 : 1.35, k === 'hedge' ? 'metal' : 'concrete', y); }
+  for (let i = 0; i < 34; i++) { const s = i % 2 ? 1 : -1, x = s * (48 + R() * 90), z = 4 + R() * 40; (R() < .6 ? hedge : tetra).add(x, terrain(x, z) - .1, z, R() * 6, 1.15); }
+  for (let i = 0; i < 46; i++) { const x = (R() - .5) * 220, z = -13 + R() * 11; if (Math.abs(x) < 5) continue; post.add(x, terrain(x, z) - .4, z, Math.PI + (R() - .5) * .5, .95 + R() * .3); }
+  for (const [x, z, ry] of [[-33, 24, .1], [30, 29, -.12], [-26, 65, .05], [-20, 66, -.06], [-13, 65.4, .1], [12, 65, 0], [18.4, 66, .08], [25, 65, -.1], [31.5, 66, .1], [37.8, 65.4, 0], [-32.5, 66, 0], [-39, 65, .1]]) { wire.add(x, height(x, z) - .05, z, ry, 1.05); solid.add({ x0: x - 3.1, x1: x + 3.1, z0: z - .3, z1: z + .3, y0: 0, y1: height(x, z) + .9, mat: 'metal', noRay: true }); }
+  for (let i = 0; i < 90; i++) { const x = (R() - .5) * 200, z = i < 40 ? -6 + R() * 16 : 64 + R() * 8; if (Math.abs(x) < 3) continue; const q = .1 + R() * R() * (i < 40 ? .8 : .5); rocks[i % 2].add(x, terrain(x, z) - q * .25, z, R() * 6, q); if (q > .5 && Math.abs(x) < 46) box(x, z, q * .8, q * .8, q * .6, 'concrete'); }
+  // ---- 燒掉的坦克、擱淺的登陸艇
+  const tank = { hull: batch('tHull', 3, hullMat, '坦克車身'), turret: batch('tTurret', 3, hullMat, '坦克砲塔') }, boats = batch('craft', 26, hullMat, '登陸艇'), ramps = batch('ramp', 26, hullMat, '跳板'); const smokes = [], fires = [];
+  const down = (i, x, y, z, ry, open = 1) => { const c = Math.cos(ry), s = Math.sin(ry); boats.set(i, _p.set(x, y, z), _q.setFromEuler(_e.set(0, ry, 0))); ramps.set(i, _p.set(x + s * 5.5, y - .02, z + c * 5.5), _q.setFromEuler(_e.set(open * 1.72, ry, 0))); };
+  for (const [k, x, z, ry] of HULKS) { const y = height(x, z); if (k === 'tank') { tank.hull.add(x, y - .28, z, ry, 1, .05, .04); tank.turret.add(x, y + 1.72, z, ry + .5, 1, .09, .05); box(x, z, 1.95, 3.0, 2.5, 'metal', y, ry); smokes.push([x, y + 2.2, z, 1.2]); fires.push([x, y + 2.0, z]); } else { const i = boats.add(x, y + .35, z, ry); ramps.add(0, 0, 0); down(i, x, y + .35, z, ry); for (const s of [-1, 1]) { const c = Math.cos(ry), n = Math.sin(ry); for (let q = -4; q <= 4; q += 2) box(x + s * 1.9 * c + q * n, z - s * 1.9 * n + q * c, .25, 1.05, 1.7, 'metal', y, ry); } box(x - Math.sin(ry) * 4.6, z - Math.cos(ry) * 4.6, 1.9, .9, 1.9, 'metal', y, ry); } }
+  const afloat = []; for (let i = 0; i < 18; i++) { const s = i % 2 ? 1 : -1, x = i < 10 ? s * (13 + i * 5.6) : s * (14 + (i - 10) * 13), go = i >= 10; const id = boats.add(x, 1, go ? -60 - R() * 120 : -9 - R() * 3, Math.PI * 0 + (R() - .5) * .16); ramps.add(0, 0, 0); afloat.push({ id, x, z: go ? -40 - R() * 110 : -9.5 - R() * 2.5, ry: (R() - .5) * .14, go, v: 6.5 + R() * 2, wait: 0, open: go ? 0 : 1, wake: i }); }
+  // ---- 海堤：中間那片會被炸開
+  const wall = batch('seaWall', 44, stone, '海堤'), gate = []; for (let i = -20; i <= 20; i++) { const x = i * 6.2, y = terrain(x, 72.4) - .1, id = wall.add(x, y, 73.4, 0, 1); if (!i) gate.push(id, y); }
+  for (const [x0, x1] of [[-60, -3.1], [3.1, 60]]) solid.add({ x0, x1, z0: 72.6, z1: 74.1, y0: 0, y1: 7.35, mat: 'concrete' }); for (const s of [-1, 1]) solid.add({ x0: s > 0 ? 1.55 : -3.1, x1: s > 0 ? 3.1 : -1.55, z0: 72.6, z1: 74.3, y0: 0, y1: 7.35, mat: 'concrete' });
+  const door = solid.add({ x0: -1.6, x1: 1.6, z0: 72.6, z1: 74.1, y0: 0, y1: 7.35, mat: 'concrete' }), gap = solo(pack.gap, stone, '炸開的缺口'); gap.position.set(0, gate[1], 73.4); gap.visible = false; root.add(gap);
+  const breach = (on) => { gap.visible = on; door.dead = on; if (on) wall.hide(gate[0]); else wall.set(gate[0], V(0, gate[1], 73.4), new THREE.Quaternion()); };
+  // ---- 壕溝：木板牆、踏板；邊上的盒子只擋人，子彈交給地形
+  const planks = batch('planks', 150, wood, '壕溝木板'), duck = batch('duck', 60, wood, '踏板'); for (const w of trenchWalls()) { const L = w.b - w.a, n = Math.max(1, Math.ceil(L / 2.8)); for (let i = 0; i < n; i++) { const a = w.a + L * i / n, b = w.a + L * (i + 1) / n, c = (a + b) / 2, z = w.ax === 'z' ? c : w.w, x = w.ax === 'z' ? w.w : c, plat = w.w === PLAT[0] || w.w === PLAT[1] || w.w === PLAT[2] || w.w === PLAT[3], top = land(z) + .05; solid.add({ ...(w.ax === 'z' ? { x0: w.s > 0 ? w.w : w.w - .5, x1: w.s > 0 ? w.w + .5 : w.w, z0: a, z1: b } : { z0: w.s > 0 ? w.w : w.w - .5, z1: w.s > 0 ? w.w + .5 : w.w, x0: a, x1: b }), y0: 0, y1: plat ? TOP + 2.4 : top, mat: 'dirt', noRay: true, noFloor: plat });
+    if (!plat) { const fy = height(x - (w.ax === 'z' ? w.s * .5 : 0), z - (w.ax === 'x' ? w.s * .5 : 0)); planks.add(x - (w.ax === 'z' ? w.s * .07 : 0), Math.min(fy, top - 1.98), z - (w.ax === 'x' ? w.s * .07 : 0), w.ax === 'z' ? (w.s > 0 ? -Math.PI / 2 : Math.PI / 2) : (w.s > 0 ? Math.PI : 0)); if (R() < .30 && z > 86) bags.add(x + (w.ax === 'z' ? w.s * .5 : 0), top - .1, z + (w.ax === 'x' ? w.s * .5 : 0), w.ax === 'z' ? Math.PI / 2 : 0, .85); } } }
+  for (const [x0, x1, z0, z1] of TRENCHES) { const alongX = x1 - x0 > z1 - z0, a = alongX ? x0 : z0, b = alongX ? x1 : z1; if (z0 > 107 && z0 < 113) continue; for (let c = a + 1.5; c < b - 1; c += 3.05) { const x = alongX ? c : (x0 + x1) / 2, z = alongX ? (z0 + z1) / 2 : c; duck.add(x, height(x, z) + .02, z, alongX ? Math.PI / 2 : 0, 1, z > 113.2 ? -.38 : 0); } }
+  for (let i = 0; i < 15; i++) { const k = i / 14, side = i < 4 ? -1 : i > 10 ? 1 : 0, x = side ? side * 7.4 : -7 + (i - 4) / 6 * 14, z = side ? 128.6 + (i < 4 ? i : 14 - i) * 2.5 : 137.6; void k; if (!side || z < 137) bags.add(x, TOP - .06, z, side ? Math.PI / 2 : 0, 1); }
+  // 轉角的掩體：木箱、沙包
+  const crate = batch('crate', 40, mat, '木箱'); for (const [x, z, n] of [[-12.4, 88.6, 2], [9.5, 90.3, 1], [-24.5, 88.7, 2], [23.6, 90.2, 2], [-14.5, 97.5, 1], [16.3, 98.6, 2], [-7.4, 105.3, 2], [8.2, 107.1, 2], [-4.8, 109.4, 2], [4.9, 112.4, 1], [4.8, 134.6, 3], [6.0, 132.8, 2], [-5.6, 134.8, 2]]) for (let i = 0; i < n; i++) { const y = height(x, z) + i * .53; crate.add(x + (R() - .5) * .12, y, z, R() * .5 + (i ? .3 : 0), 1); if (!i) box(x, z, .5, .4, n * .53, 'wood', y); }
+  // ---- 碉堡
+  const nests = NESTS.map((n) => { const g = solo(pack.bunker, stone, '碉堡'), gun = solo(pack.nest, mat, '機槍'), piv = new THREE.Group(); g.position.set(n.x, n.base, n.z); g.rotation.y = Math.PI + n.ry; piv.rotation.order = 'YXZ'; piv.add(gun); piv.position.set(n.x - Math.sin(n.ry) * 2.6, n.y, n.z - Math.cos(n.ry) * 2.6); root.add(g, piv); solid.add({ x0: n.x - 5.3, x1: n.x + 5.3, z0: n.z - 3.6, z1: n.z + 3.6, y0: 0, y1: n.base + 1.5, mat: 'concrete' }); solid.add({ x0: n.x - 5.3, x1: n.x + 5.3, z0: n.z - 3.6, z1: n.z + 3.6, y0: n.base + 2.5, y1: n.base + 3.7, mat: 'concrete' }); solid.add({ x0: n.x - 5.3, x1: n.x + 5.3, z0: n.z - 1, z1: n.z + 3.6, y0: n.base, y1: n.base + 3, mat: 'concrete' }); return { ...n, g, gun: piv }; });
+  // ---- 岸防砲
+  const gunBase = solo(pack.gunBase, hullMat, '岸防砲座'), gunBarrel = solo(pack.gunBarrel, hullMat, '岸防砲管'), gunRoot = new THREE.Group(), gunPitch = new THREE.Group(); gunPitch.position.y = 2.05; gunPitch.add(gunBarrel); gunRoot.add(gunBase, gunPitch); gunRoot.position.set(GUN.x, TOP, GUN.z); root.add(gunRoot); solid.add({ x0: -1.3, x1: 1.3, z0: GUN.z - 1.3, z1: GUN.z + 1.3, y0: TOP - 1, y1: TOP + 2, mat: 'metal' });
+  // ---- 艦隊
+  const ships = [[-150, -330, 1.25, 1], [120, -420, 1.7, 1], [-20, -620, 1.45, 1.1], [330, -520, 1.3, 1], [-420, -560, 1.75, 1]].map(([x, z, ry, s]) => { const g = solo(pack.ship, hullMat, '戰艦'); g.position.set(x, SEA, z); g.rotation.y = ry; g.scale.setScalar(s); g.children[0].castShadow = false; root.add(g); return { g, p: g.position, ry, s }; });
+  // ---- 沙丘的草、燒焦的樹
+  const gr = duneGrass(R, time), tufts = new THREE.InstancedMesh(gr.g, gr.m, 5200), M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s3 = V(); let n = 0; tufts.name = '沙丘草'; tufts.receiveShadow = true; tufts.userData.noAO = true; tufts.frustumCulled = false;
+  for (let i = 0; i < 15000 && n < 5200; i++) { const x = (R() - .5) * (i % 3 ? 100 : 230), z = i % 5 ? 74.8 + R() * R() * 70 : 60 + R() * 12; if (z < 73 && Math.abs(x) < 48 || inTrench(x, z, .25) || inPlat(x, z, .6) || nests.some((b) => Math.abs(b.x - x) < 5.8 && Math.abs(b.z - z) < 4.2) || noise2(x * .13 + 8, z * .13) < .36) continue; const k = .7 + R() * .9; tufts.setMatrixAt(n++, M.compose(_p.set(x, terrain(x, z) - .04, z), q.setFromEuler(e.set(0, R() * 6.28, 0)), s3.set(k, k * (.7 + R() * .5), k))); } tufts.count = n; root.add(tufts);
+  const trees = batch('deadTree', 90, mat, '燒焦的樹'); for (let i = 0; i < 400 && trees.n < 84; i++) { const x = (R() - .5) * 330, z = 84 + R() * 150; if (Math.abs(x) < 34 && z < 142 || x > 30 && x < 66 && z < 118) continue; trees.add(x, terrain(x, z) - .2, z, R() * 6, .8 + R() * .9, (R() - .5) * .12, (R() - .5) * .12); }
+  function tick(dt, t) {
+    time.value = t; for (const b of afloat) { if (b.go) { if (b.wait > 0) { b.wait -= dt; if (b.wait <= 0) { b.z = -170 - Math.random() * 40; b.open = 0; } } else { b.z += b.v * dt * clamp((-8 - b.z) / 12, .12, 1); if (b.z > -9.6) { b.open = Math.min(1, b.open + dt * 1.4); if (b.open >= 1) b.wait = 9; } } } const w = b.z < -14 ? 1 : .25; down(b.id, b.x, sea.at(b.x, b.z) + .28 * (1 - w) + .1, b.z, b.ry, b.open); }
+    ships.forEach((s, i) => { s.g.position.y = SEA + Math.sin(t * .4 + i) * .5; s.g.rotation.z = Math.sin(t * .33 + i * 2) * .012; });
+  }
+  return { root, mat, stone, hullMat, B, sea, nests, gunRoot, gunPitch, ships, smokes, fires, afloat, breach, tick, down, boats, ramps, dispose() { scene.remove(root); } };
+}
+const _p = V(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'); void TRENCH;

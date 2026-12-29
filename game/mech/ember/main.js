@@ -87,7 +87,7 @@ addEventListener('resize', () => { renderer.setPixelRatio(pixelRatio(innerWidth,
 
 // ---------------------------------------------------------------- 章節
 let state = 'title', dead = false, chapter = null, chN = 0, dmgFlash = 0, titleT = 0;
-const modules = { 1: () => import('./ch1.mjs'), 2: () => import('./ch2.mjs') };
+const modules = { 1: () => import('./ch1.mjs'), 2: () => import('./ch2.mjs'), 3: () => import('./ch3.mjs') };
 async function build(n) {
   if (chN === n && chapter) return; const m = await modules[n](), placer = new Placer(models, solid);
   chapter = await m.build({ G, THREE, renderer, scene, solid, surf, models: placer, kit, camera, fade: (v) => { $('fade').style.opacity = v; }, step: (k) => step(k), base: import.meta.url, vScene, post, end: finish });
