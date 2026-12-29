@@ -23,7 +23,7 @@
 
 遊戲內的原創樂譜使用 Versilian Studios 的 VSCO 2 Community Edition 錄音。共用音色檔收錄圓號、次中音長號、小號、大提琴與小提琴聲部、大提琴跳弓和定音鼓，經裁切並壓縮。授權為 CC0 1.0。[原作者及授權](https://versilian-studios.com/vsco-community/) · [原始錄音版本](https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e)
 
-2026-12-27 三部遊戲的配樂 `music/*.mp3`：樂曲為本專案原創，由 `dev/audio/compose.py` 編曲、演奏、混音。樂器錄音來自 Versilian Studios 的 [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) 與 [VCSL](https://github.com/sgossner/VCSL)（皆 CC0 1.0），電子低音為自製合成。
+2026-12-27 三部遊戲的配樂 `music/*.mp3`：樂曲為本專案原創，由 `dev/audio/forge.py`（曲譜 `forge_songs.py`、女聲 `voice.py`）與 `dev/audio/compose.py` 編曲、演奏、混音。樂器錄音來自 Versilian Studios 的 [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) 與 [VCSL](https://github.com/sgossner/VCSL)（皆 CC0 1.0），電子音色、電吉他與合唱人聲為自製合成。
 
 ## 音效
 
