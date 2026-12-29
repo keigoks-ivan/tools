@@ -23,7 +23,7 @@ import { kitanoGardenMaterial } from './kobe-garden.mjs';
 import { kitanoHeritageMaterial } from './kobe-heritage.mjs';
 import { Solid } from './zero/kit.js';
 import { buildMountainSortie } from './mountain-sorties.mjs?v=7';
-import { BAY, inBay, BATTLEFIELDS, fieldHeight, fieldLayout, routeDistance, fieldGridCoordinate, fieldGridIndex, inClearing, inRiver, RIVER, RIVER_BED } from './battlefields.js';
+import { BAY, inBay, BATTLEFIELDS, fieldHeight, fieldLayout, routeDistance, fieldGridCoordinate, fieldGridIndex, inClearing, inVault, inRiver, RIVER, RIVER_BED } from './battlefields.js';
 import { buildAlleyBuildings, chipAlleyFace, resetAlleyFaces, settleAlley } from './hillside-street.mjs';
 import { buildHillside } from './hillside-art.mjs';
 import { buildLandingSite } from './landing-art.mjs?v=9';
@@ -1717,7 +1717,7 @@ export class World {
           x>b.x0-size&&x<b.x1+size&&z>b.z0-size&&z<b.z1+size))continue;
         if (profile === 'landing' && (x < 460 || x < 745 && z > 180 && z < 2680)) continue;
         if (!placed&&(routeDistance(x,z,this.fieldRoute.pts) < size + (profile === 'hillside' ? 65 : F.axis ? 15 : 32) || layout.structures.some(t => Math.hypot(t.x-x,t.z-z) < size + 42))) continue;
-        if (!placed && inClearing(F, x, z, size)) continue;
+        if (!placed && (inClearing(F, x, z, size) || inVault(F, x, z, size))) continue;
         const y = this.height(x,z);
         if(F.axis&&(y<-1.2&&profile==='valley'||this.nearBoxes(x,z,size+3,[]).some(b=>x>b.x0-size-2&&x<b.x1+size+2&&z>b.z0-size-2&&z<b.z1+size+2)))continue;
         contacts.push({x,z,r:size*(foliage?3:1.2),tree:foliage});

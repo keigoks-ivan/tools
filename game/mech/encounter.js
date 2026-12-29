@@ -2,7 +2,7 @@
 //   清完一區補一點 AP，再往下一區走。支路用路障封死（有碰撞），下一個目標點有光柱、HUD 距離、雷達路線
 //   路線頂點都在路口（120 m 格線）或空地中央，走在街道中心線上
 import { bossAP } from './toughness.mjs?v=1';
-import { BATTLEFIELDS, BAY, isTown, routeDistance } from './battlefields.js';
+import { BATTLEFIELDS, BAY, isTown, inVault, routeDistance } from './battlefields.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { carGeometry } from './env.js';
@@ -198,7 +198,8 @@ function buildRoute(world, E) {
     const W = m.L + m.R, uc = (m.R - m.L) / 2, n = Math.max(1, Math.floor((W - 1) / 12.5));
     // 山林裡沒有支路要堵：改成崩落的岩塊與倒木，一樣能當掩體
     if (wild) {
-      for (let k = 0; k < n; k++) {
+      const inside = inVault(BATTLEFIELDS[world.battlefield], m.cx, m.cz);   // 坑道兩側本來就是牆，不用再堵
+      if (!inside) for (let k = 0; k < n; k++) {
         const u = uc + (k - (n - 1) / 2) * 12.5, [cx, cz] = at(u, 0);
         if (E.line && routeDistance(cx, cz, E.line) < 17) continue;   // 斜著進路口時，岩塊不壓在主路上
         for (let q = 0; q < 3; q++) {
@@ -305,7 +306,10 @@ function buildRoute(world, E) {
 function buildSeals(world, E) {
   return E.secs.slice(1, -1).map((c) => {
     const a = E.pts[c.at - 1], b = E.pts[c.at], l = Math.hypot(b.x - a.x, b.z - a.z);
-    if (BATTLEFIELDS[world.battlefield]?.axis || E.bayCrossing && b.x < -BAY.shore) return wideSeal(world, c, a, b, l);
+    if (BATTLEFIELDS[world.battlefield]?.axis || E.bayCrossing && b.x < -BAY.shore) {
+      const back = Math.min(70, l * .4) / l;   // 坑道裡和坑道口不封：從山頂繞回來的人要進得去
+      return inVault(BATTLEFIELDS[world.battlefield], b.x + (a.x - b.x) * back, b.z + (a.z - b.z) * back, 130) ? null : wideSeal(world, c, a, b, l);
+    }
     if (E.bayCrossing && Math.min(a.x, b.x) < BAY.shore) return null;   // 海面不封
     const bar = { gi: b.x / NODE, gj: b.z / NODE, di: (a.x - b.x) / l, dj: (a.z - b.z) / l };
     if (l < 200 || !Number.isInteger(bar.gi) || !Number.isInteger(bar.gj)) return null;   // 太短的彎道不封

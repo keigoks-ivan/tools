@@ -24,7 +24,7 @@ export const BATTLEFIELDS = {
   depot: { mode: 3, label: '工業補給基地', relief: 60, trees: 0, rocks: 0, axis: 'x',
     bounds: { x0: -1770, x1: 1830, z0: -230, z1: 350 }, grid: { x: [-2000, 2000], z: [-900, 1000] }, roads: { i0: -14, i1: 14, j0: -1, j1: 2 } },
   badlands: { mode: 4, label: '荒野防線', relief: 130, trees: 0, rocks: 130 },
-  fortress: { mode: 6, label: '山隘要塞', relief: 330, trees: 200, rocks: 190, axis: 'x',
+  fortress: { mode: 6, label: '山隘要塞', relief: 330, trees: 200, rocks: 190, axis: 'x', vault: { x0: -318, x1: 78, z0: -300, z1: -180 },
     bounds: { x0: -1780, x1: 1770, z0: -420, z1: 170 }, grid: { x: [-2100, 2100], z: [-800, 560] }, roads: { i0: -14, i1: 14, j0: -2, j1: 0 } },
   skyline: { mode: 0, strip: true, label: '神戶市政大街', relief: 0, trees: 0, rocks: 0 },
   bayside: { mode: 0, strip: true, label: '神戶灣航空基地', relief: 0, trees: 0, rocks: 0 },
@@ -53,6 +53,8 @@ export function overBay(world, pos) {
   return world.fieldRoute?.bayCrossing && inBay(pos.x, pos.z);
 }
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+// vault＝山腹坑道的範圍，裡面不長樹、不放石頭
+export const inVault = (F, x, z, m = 0) => !!F?.vault && x > F.vault.x0 - m && x < F.vault.x1 + m && z > F.vault.z0 - m && z < F.vault.z1 + m;
 export const inClearing = (F, x, z, m = 0) => !!F?.clear?.some(([u, v, r]) => Math.hypot(x - u, z - v) < r + m);
 export function routeDistance(x, z, pts) {
   let d = Infinity;
@@ -119,7 +121,10 @@ export function fieldHeight(x, z, profile, route, base = 0) {
     let clear = routeDistance(x, z, route.pts);
     for (const sec of route.secs) for (const t of sec.targets || []) clear = Math.min(clear, Math.hypot(x - t.x, z - t.z));
     for (const t of route.pads || []) clear = Math.min(clear, Math.hypot(x - t.x, z - t.z));
-    return Math.max(Math.abs(x), Math.abs(z)) >= 5000 ? base : LANDFORMS[profile](x, z, clear, route, base, F.relief);
+    if (Math.max(Math.abs(x), Math.abs(z)) >= 5000) return base;
+    // 坑道裡是整平的地板
+    const V = F.vault, level = V ? smooth(0, 14, Math.max(V.x0 - x, x - V.x1, V.z0 - z, z - V.z1)) : 1;
+    return level && level * LANDFORMS[profile](x, z, clear, route, base, F.relief);
   }
   const r = Math.hypot(x, z);
   if (r > 2400) {
