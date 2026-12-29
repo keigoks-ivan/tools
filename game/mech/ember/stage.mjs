@@ -5,6 +5,7 @@ export const MOODS = {
   ember: { sky: 'ember', az: 2.35, el: 15, sun: [1, .70, .40], power: 3.9, hemi: [0x9aa0ac, 0x6a4c34, .62], env: .85, gain: 1.05, fog: .0046, disc: [1.1, .55, .2], haze: [1.05, .82, .62] },
   site: { sky: 'dusk', az: 2.75, el: 24, sun: [1, .80, .58], power: 3.6, hemi: [0x9fb0c4, 0x5c4f42, .75], env: .9, gain: 1.0, fog: .0058, disc: [1.0, .62, .32], haze: [.98, .92, .84] },
   cold: { sky: 'cold', az: 2.45, el: 27, sun: [1, .93, .84], power: 3.0, hemi: [0xa6b4c2, 0x5a564c, .85], env: .95, gain: 1.0, fog: .0052, disc: [.7, .66, .6], haze: [.94, .97, 1.0] },
+  snow: { sky: 'cold', az: 2.75, el: 17, sun: [.86, .92, 1], power: 1.9, hemi: [0x9fb2cc, 0x5e6570, .95], env: .82, gain: .74, fog: .0072, disc: [.35, .38, .42], haze: [.86, .95, 1.10], veil: .62 },
 };
 const v3 = (c) => `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`;
 function horizon(img, gain) {
@@ -50,7 +51,8 @@ export class Stage {
           vec2 dx = dFdx(vec2(u, v)), dy = dFdy(vec2(u, v)); dx.x -= floor(dx.x + .5); dy.x -= floor(dy.x + .5);
           vec3 c = textureGrad(map, vec2(u, v), dx, dy).rgb * ${(M.gain * RANGE).toFixed(3)}; float s = max(dot(d, dir), 0.), open = smoothstep(.55, 1.5, dot(c, vec3(.2126, .7152, .0722)));
           c += disc * (pow(s, 9000.) * 14. + pow(s, 900.) * .9) * open;
-          c = mix(c, mix(fogCol, sunFog, pow(s, 6.) * .85), 1. - smoothstep(-.01, .16, d.y));
+${M.veil ? `          c = mix(c, fogCol * (1.02 + .25 * smoothstep(.1, .9, d.y)), ${M.veil.toFixed(2)});
+` : ''}          c = mix(c, mix(fogCol, sunFog, pow(s, 6.) * .85), 1. - smoothstep(-.01, .16, d.y));
           gl_FragColor = vec4(c, 1.);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>

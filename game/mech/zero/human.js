@@ -339,7 +339,7 @@ function aimChild(bone, child, target, k = 1) {
   rotW(bone, _q);
 }
 // 兩節 IK：upper→lower→end 伸到 target，pole＝手肘／膝蓋要朝的點
-function ik2(upper, lower, end, target, pole) {
+export function ik2(upper, lower, end, target, pole) {
   const a = upper.getWorldPosition(new THREE.Vector3());
   const lab = a.distanceTo(lower.getWorldPosition(_b)), lbc = _b.distanceTo(end.getWorldPosition(_c));
   const dir = _d.copy(target).sub(a);

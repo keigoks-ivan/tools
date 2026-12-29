@@ -282,7 +282,7 @@ export class FXL {
     this.flash(_v.copy(p).addScaledVector(n, .26), new THREE.Color(...color).multiplyScalar(.46), 10 * scale, 5, .125);
     if (kind === 'metal' || stone) this.decals.add(p, n, rr(.16, .29) * scale);
   }
-  explode(p, s = 1) {
+  explode(p, s = 1, mark = true) {   // mark：地上留焦痕；在半空炸的就不留
     const low = this.quality === 0, center = _w.copy(p); center.y += .24 * s;
     this.flash(center, new THREE.Color(1, .41, .115), 165 * s, 18 * s, .39);
     this.flare(center, new THREE.Color(5.2, 2.55, .64), 1.5 * s, .18);
@@ -313,7 +313,7 @@ export class FXL {
       const v = new THREE.Vector3(rr(-1, 1), rr(.35, 1.3), rr(-1, 1)).normalize().multiplyScalar(rr(4, 11) * s);
       this.spark(center, v, rr(1.1, 2.1), rr(.028, .06), i % 3 ? [.5, .16, .05] : [3.4, .9, .16], 9.8, .25);
     }
-    this.decals.add(new THREE.Vector3(p.x, p.y - .28, p.z), UP, rr(1.5, 2.1) * s);
+    if (mark) this.decals.add(new THREE.Vector3(p.x, p.y - .28, p.z), UP, rr(1.5, 2.1) * s);
     for (let i = 0; i < (low ? 32 : 62); i++) {
       const v = new THREE.Vector3(rr(-1, 1), rr(-.25, 1), rr(-1, 1)).normalize().multiplyScalar(rr(6, 24) * s);
       this.spark(center, v, rr(.32, 1.36), rr(.012, .043), [5.8, 1.76, .32], 12, rr(.9, 2.4));
