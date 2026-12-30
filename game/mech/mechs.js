@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { stencilAtlas, stencilUV } from './textures.js';
-import { updateWake } from './vector-thrust.mjs?v=3';
+import { updateWake } from './vector-thrust.mjs?v=4';
 import { fitAirframe } from './chassis-art.mjs';
 import { buildGripTarget } from './hand-motion.mjs';
 import { buildFoe, FOE_L, HEAVY_L } from './foe-art.mjs';
@@ -20,7 +20,7 @@ import { HeroRifle } from './hero-rifle.mjs?v=1';
 const MATS = {};
 let heroBuilder;
 export async function loadHeroMech() {
-  const module = await import('./campaign-mech.mjs?v=9');
+  const module = await import('./campaign-mech.mjs?v=10');
   await module.loadCampaignHero();
   heroBuilder = module.buildCampaignHero;
   TPL.delete('hero|hero');

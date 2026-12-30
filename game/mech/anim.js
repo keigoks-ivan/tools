@@ -3,7 +3,7 @@
 // 軀幹扭轉像伺服馬達（快、略過頭再停）、頭部「掃描—停住—再掃描」的機器人式轉頭、單眼沿滑軌快速跳動。
 // 美術（外型）在 mechs.js；這個檔只管動。
 import * as THREE from 'three';
-import { updateThrust } from './vector-thrust.mjs?v=3';
+import { updateThrust } from './vector-thrust.mjs?v=4';
 import { poseFreeHand } from './hand-motion.mjs';
 import { LOAD, ARC, TRANSITION } from './mech-clips.mjs?v=1';
 
