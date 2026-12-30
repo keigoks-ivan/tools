@@ -12,14 +12,14 @@ globalThis.document ||= {createElement:()=>({getContext:()=>({
 initMechMaterials({wearM:null});
 const fairings = m => m.meshes.filter(o=>o.userData.fairing);
 
-test('each pilot gets a complete, finite airframe with four shared-material meshes', () => {
+test('each pilot gets a complete, finite airframe with shared-material meshes', () => {
   const widths = new Set();
   for (const name of ['蒼焰','白隼','斑鳩']) {
     const m = new Mech('grunt','ally');
     const cap = m.capsule();
     fitAirframe(m,name,m.mat);
     const kit = fairings(m);
-    assert.equal(kit.length,4);
+    assert.equal(kit.length,name === '蒼焰' ? 3 : 4);   // 蒼焰的頭整顆在 hero-armor.mjs
     assert.equal(m.wings.length,2);
     let count = 0;
     for (const mesh of kit) {

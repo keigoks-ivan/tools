@@ -128,17 +128,7 @@ function stabilizer(s,{shell,paint}) {
 function interceptor(s,{shell,paint}) {
   // Leave the centre clear for the existing boarding hatch and markings.
   shell(s,graphite,[1.12,1.17,1.66,.99,2.03],[2.14,1.49,2.77,.56,1.97],[2.76,2.32,3.06,.01,1.69]);
-  const a = [1.21,1.23,1.48,1.63,2.13], b = [2.18,1.66,2.43,1.13,2.12];
-  shell(s,navy,a,b,[2.72,2.33,2.72,.84,1.76]);
-  paint(s,a,b,crimson,.16,.38,.83,.26);
-  const c = [2.06,2.93,3.47,.46,1.95], d = [3.29,3.22,4.07,-.81,1.54], e = [4.69,3.76,4.07,-1.87,-.92];
-  shell(s,ivory,c,d,e);
-  paint(s,c,d,carbon,.18,.18,.67,.38,.05);
-  for (let i=0;i<4;i++) paint(s,c,d,steel,.25+i*.135,.24,.045,.3);
-  paint(s,d,e,crimson,.09,.11,.19,.79);
-  paint(s,d,e,rim,.32,.11,.06,.78);
-  shell(s,steel,[2.08,2.87,2.95,.6,1.83],[3.29,3.08,3.23,-.72,1.44],[4.51,3.64,3.74,-1.61,-.89]);
-  shell(s,navy,[3.04,2.46,3.19,-1.27,.83],[3.87,2.63,3.28,-1.7,.14],[4.21,2.86,3.24,-2.03,-.8]);
+  // 其餘胸肩裝甲在 hero-armor.mjs
 }
 
 function pursuit(s,{shell,paint}) {
@@ -174,15 +164,7 @@ function bastion(s,{shell,paint}) {
 }
 
 function helmet(s,{shell,paint},name) {
-  if (name==='蒼焰') {
-    shell(s,ivory,[0,1.26,1.44,1.11,1.75],[.61,1.36,1.65,.37,1.57],[1.01,1.48,1.57,-.67,.4]);
-    const a=[.67,.47,1.17,.13,1.44], b=[1.02,.61,1.38,-.71,.96];
-    shell(s,graphite,a,b,[1.12,1.06,1.4,-1.08,-.61]);
-    paint(s,a,b,crimson,.12,.77,.76,.09);
-    // V 字天線與額頭紅色感測座
-    shell(s,crimson,[0,.86,1.24,1.82,2.12],[.19,.94,1.2,1.78,2.04]);
-    shell(s,gold,[.13,1.08,1.34,1.86,2.04],[.72,1.55,1.76,1.66,1.76],[1.86,2.62,2.66,1.16,1.21]);
-  } else {
+  {
     const light = name==='白隼', shellColor = light ? ivory : zinc;
     shell(s,shellColor,[0,1.33,1.6,1.24,1.96],[.89,1.54,2.06,.6,1.56],[1.43,1.6,1.89,-.94,.79]);
     const l = [.94,.31,.85,.61,1.27], r = [1.53,.37,1.53,-.91,.73];
@@ -200,12 +182,12 @@ function surfaces(name) {
     if (name==='蒼焰') interceptor(s,chest);
     else if (name==='白隼') pursuit(s,chest);
     else bastion(s,chest);
-    helmet(s,helm,name);
+    if (name!=='蒼焰') helmet(s,helm,name);
     const panel = bodywork();
     wing(s,panel);
     return panel.finishGeometry();
   });
-  const geometry = { chest:chest.finishGeometry(), head:helm.finishGeometry(), sides };
+  const geometry = { chest:chest.finishGeometry(), head:name==='蒼焰' ? null : helm.finishGeometry(), sides };
   cache.set(name,geometry);
   return geometry;
 }
@@ -242,7 +224,7 @@ export function fitAirframe(m, name, material) {
     return mesh;
   }
   restOf(attach(m.bones.torso,shape.chest,'chest'));
-  restOf(attach(m.bones.head,shape.head,'helmet'));
+  if (shape.head) restOf(attach(m.bones.head,shape.head,'helmet'));
   const [x,y,z] = mounts[name];
   m.wings = shape.sides.map((geometry,i)=>{
     const sx = i ? 1 : -1;

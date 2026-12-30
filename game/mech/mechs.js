@@ -33,6 +33,7 @@ export function initMechMaterials(A) {
   // 各種漆的設定；實際材質按機型建（要帶那台的遮蔽體積），見 paintFor()
   MATS.clean = { name: 'clean', wear: .8, dirt: .8, soot: 1.0, see: SEE };
   MATS.dirty = { name: 'dirty', wear: 1, dirt: 1, soot: .85 };
+  MATS.hero = { name: 'hero', wear: .16, dirt: .08, soot: .8, panels: .05, edge: .2, clean: .85, see: SEE };
   MATS.foe = { name: 'foe', wear: .32, dirt: .2, soot: .6, panels: .3, edge: .5 };   // 分件已做成幾何，貼圖的格線收淡；倒角提亮
   MATS.falcon = { name: 'falcon', wear: .8, dirt: .85, soot: .78, livery: 1 };
   MATS.ikaruga = { name: 'ikaruga', wear: .9, dirt: .9, soot: .85, livery: 2 };
@@ -45,7 +46,7 @@ function paintFor(recipe, occ) {
   occ.mats ??= {};
   return (occ.mats[recipe.name] ??= paintMaterial(recipe, occ));
 }
-function paintMaterial({ wear, dirt, soot, livery = 0, see = null, panels = 1, edge = 0 }, occ) {
+function paintMaterial({ wear, dirt, soot, livery = 0, see = null, panels = 1, edge = 0, clean = 0 }, occ) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1 });
   const S = see || { c: { value: new THREE.Vector4() }, t: { value: new THREE.Vector4() }, a: { value: 0 }, res: { value: new THREE.Vector2(1, 1) } };
   m.onBeforeCompile = (sh) => {
@@ -108,7 +109,7 @@ function paintMaterial({ wear, dirt, soot, livery = 0, see = null, panels = 1, e
         #include <lights_physical_fragment>`);
   };
   m.customProgramCacheKey = () => 'mech-paint-2';
-  return applySurface(m, occ, { wear, dirt, panels });
+  return applySurface(m, occ, { wear, dirt, panels, clean });
 }
 const glowCache = new Map();
 function glow(r, g, b) {
@@ -525,7 +526,7 @@ export class Mech {
     let T = TPL.get(key);
     if (!T) {
       T = Object.create(Mech.prototype);
-      if (style === 'hero' && heroBuilder) heroBuilder(T, SEE);
+      if (style === 'hero' && heroBuilder) heroBuilder(T, SEE, { ...KIT, paint: (occ) => paintFor(MATS.hero, occ) });
       else T.build(style, schemeKey);
       T.variants = new Map();
       TPL.set(key, T);
@@ -605,6 +606,7 @@ export class Mech {
     this.eye = M(T.eye); this.eyeRail = T.eyeRail;
     this.weapon = M(T.weapon); this.muzzleLocal = T.muzzleLocal.clone(); this.muzzleOpen = T.muzzleOpen;
     this.saber = M(T.saber);
+    this.gimbals = T.gimbals?.map((w) => ({ ...w, g: M(w.g) }));
     this.wings = T.wings ? T.wings.map((w) => ({ ...w, g: M(w.g) })) : null;
     this.height = T.height;
     if (T.footToe) { this.footToe = T.footToe; this.footHeel = T.footHeel; }
@@ -1780,7 +1782,7 @@ export class Mech {
       for (const f of this.flames) f.g.visible = false;
     }
     const keep = new Set(['shoulderR', 'elbowR', 'handR', 'shoulderL', 'elbowL', 'handL'].map((n) => this.bones[n]));
-    const kept = (o) => keep.has(o.parent) || keep.has(o.parent.parent) || keep.has(o.parent.parent?.parent);
+    const kept = (o) => !o.userData.shell && (keep.has(o.parent) || keep.has(o.parent.parent) || keep.has(o.parent.parent?.parent));
     for (const m of this.meshes) {
       if (!m.userData.origMat) m.userData.origMat = m.material;
       m.material = on && !kept(m) ? MATS.shadowOnly : m.userData.origMat;
@@ -1852,6 +1854,6 @@ function glowTex() {
 }
 
 // 給 foe-art.mjs 用的零件工具
-const KIT = { blk, cyl, sph, prof, lathe, merge, at, nut, ribs, hose, rod, sten, digits, glowTex, GROOVE, GLASS, UNITS };
+const KIT = { blk, cyl, sph, prof, lathe, merge, at, nut, ribs, hose, rod, sten, digits, glowTex, GROOVE, GLASS, UNITS, P, rng };
 
 export { wrap, lerpAngle, damp };

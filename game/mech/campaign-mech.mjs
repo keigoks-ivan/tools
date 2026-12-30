@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { buildCangyanGrip } from './hand-motion.mjs';
 import { applySurface, bakeOcclusion, setRestPositions } from './mech-surface.mjs';
+import { dressHero, REPLACED } from './hero-armor.mjs';
 import { loadHeroRifle, hasHeroRifle, buildHeroRifle, stripRifle, SCALE as GUN_SCALE, MUZZLE } from './hero-rifle.mjs?v=1';
 import { loadDuelMechArt, instantiateDuelMechArt, createArmorGrain } from './duel/duel-mech-art.mjs?v=11';
 
@@ -123,7 +124,7 @@ function campaignFinish(material, occ) {
   }
   if (!material.metalnessMap) return;
   applySurface(material, occ, {
-    tile: .13, wear: .9, dirt: .85, key: '-campaign-v4',
+    tile: .13, wear: .3, dirt: .15, clean: .7, key: '-campaign-v4',
     uniforms: { flightMap: { value: surface.insignia } },
     vertexHead: 'attribute vec3 serviceUV; attribute vec2 liv; varying vec3 vService; varying vec2 vLiv;',
     vertex: 'vService = serviceUV; vLiv = liv;',
@@ -155,7 +156,7 @@ function campaignFinish(material, occ) {
   });
 }
 
-export function buildCampaignHero(m, see) {
+export function buildCampaignHero(m, see, kit) {
   if (!art) throw new Error('蒼焰模型尚未載入');
   const source = instantiateDuelMechArt(art, 0, surface);
   const body = source.getObjectByName('M07_Body'), upper = source.getObjectByName('M07_Upper');
@@ -226,7 +227,7 @@ export function buildCampaignHero(m, see) {
   m.cockpitGlow = null;
   m.handMeshes = {};
   for (const { mesh, joint, world } of meshes) {
-    if (gun && mesh.name === 'M07_Rifle_optics') continue;
+    if (gun && mesh.name === 'M07_Rifle_optics' || REPLACED.test(mesh.name) || mesh.name.startsWith('M07_Upper_cangyan')) continue;
     if (gun && mesh.name === 'M07_Rifle_armor') stripRifle(mesh.geometry);
     if (mesh.name === 'M07_Forearm_L_armor' || mesh.name === 'M07_Rifle_armor') {
       const right = joint === 'M07_Rifle';
@@ -242,15 +243,14 @@ export function buildCampaignHero(m, see) {
     else m.meshes.push(mesh);
   }
   m.mat = m.meshes.find(mesh => mesh.name.endsWith('_armor')).material;
-  upper.userData.exhaustOrigins.forEach(pos => m.nozzles.push({ bone: b.back, pos: V(...pos).sub(torsoOrigin).toArray(), rot: [upper.userData.exhaustPitch + Math.PI, 0, 0], r: .83, len: 4.3 }));
+  const armor = dressHero(m, kit);   // 外裝甲、推進器噴嘴
   m.buildFlames();
   m.L = { pelvis: pelvisY }; m.height = 16.7;
-  // M07_Foot 的平底接地範圍，鞋尖上翹的裝甲不作為滾動支點。
-  m.footToe = 1.65; m.footHeel = .88;
-  m.stance = { w: Math.abs(ankleR.x / hipR.x), toe: .16, fwd: .15, bend: .04, knee: 0, chest: 0, armR: .07, armL: -.12 };
+  m.footToe = 2.1; m.footHeel = 1.3;
+  m.stance = { w: 1.86, toe: .24, fwd: .72, bend: .04, knee: 0, chest: 0, armR: .07, armL: -.12 };
   m.wings = null; m.eye = null; m.unitMeshes = []; m.variants = new Map();
   m.root.updateMatrixWorld(true);
-  const solid = m.meshes.concat(m.glows);
+  const solid = m.meshes.filter(mesh => !armor.includes(mesh)).concat(m.glows);
   for (const mesh of solid) {
     setRestPositions(mesh.geometry, mesh.matrixWorld);
     markLivery(mesh.geometry, mesh.name !== 'M07_Rifle_armor' && mesh.name.endsWith('_armor'));
@@ -260,6 +260,8 @@ export function buildCampaignHero(m, see) {
     campaignFinish(material, m.occ);
     seeThrough(material, see);
   }
+  const coat = kit.paint(m.occ);
+  for (const mesh of armor) mesh.material = coat;
   if (gun) {
     const rifle = buildHeroRifle(material => seeThrough(material, see));
     rifle.root.position.copy(m.rifleMount.p); rifle.root.quaternion.copy(m.rifleMount.q);

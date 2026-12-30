@@ -27,9 +27,17 @@ export function updateThrust(motion, st, dt, yawRate, speed) {
 
   m.thrust = damp(m.thrust, st.thrust || 0, 14, dt);
   const power = m.thrust * (1 + travel*.46 + motion.flight*.24);
+  // 可變噴嘴：整組跟著推力方向轉，推力大時花瓣張開
+  if (m.gimbals) for (const { g, sx, rest } of m.gimbals) {
+    const steerK = sx*motion.vector, r = g.rotation;
+    r.x = damp(r.x, rest + .30*travel - .42*brake - .34*(1-travel)*motion.flight - .12*steerK, 13, dt);
+    r.z = damp(r.z, -.34*motion.vector + sx*.10*drive, 13, dt);
+    const open = damp(g.scale.x, .90 + .16*Math.min(1, m.thrust) - .05*Math.sin(motion.t*31)*m.thrust*.3, 12, dt);
+    g.scale.set(open, 1 + .08*Math.min(1, m.thrust), open);
+  }
   for (let i=0; i<m.flames.length; i++) {
     const f = m.flames[i], nz = m.nozzles[i], g = f.g;
-    const diff = Math.sign(nz.pos[0])*motion.vector;
+    const diff = (nz.sx || Math.sign(nz.pos[0]))*motion.vector;
     const t = motion.t + i * .19;
     const len = f.len * power * (1 - .28*diff + .05*Math.sin(t*24) + .03*Math.sin(t*41));
     g.visible = len > .05 && !m.firstPerson;

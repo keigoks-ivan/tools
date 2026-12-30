@@ -155,12 +155,12 @@ export function nozzle(r, len, { petals = 12, flare = 1.18, ring = 3 } = {}) {
   for (const [k0, y0, y1, r0, r1, t, out] of [[0, 0, -len * 0.62, r * 0.98, r * flare, 0.07 * r, true], [0.5, -len * 0.42, -len, r * 0.98, r * flare * 0.97, 0.05 * r, false]]) for (let k = 0; k < petals; k++) {
     const s = Math.PI * 2 / petals, a = (k + k0 + 0.055) * s, b = (k + k0 + 0.945) * s, m = (a + b) / 2;
     const O = [P(a, r0, y0), P(m, r0 * 1.02, y0), P(b, r0, y0), P(b, r1, y1), P(m, r1 * 1.025, y1 * 1.015), P(a, r1, y1)], I = O.map(([x, y, z]) => { const q = Math.hypot(x, z), c = (q - t) / q; return [x * c, y, z * c]; });
-    outer.quad(O[1], O[0], O[5], O[4], 0); outer.quad(O[2], O[1], O[4], O[3], 0);
-    inner.quad(I[0], I[1], I[4], I[5], 0); inner.quad(I[1], I[2], I[3], I[4], 0);
+    outer.quad(O[0], O[1], O[4], O[5], 0); outer.quad(O[1], O[2], O[3], O[4], 0);
+    inner.quad(I[1], I[0], I[5], I[4], 0); inner.quad(I[2], I[1], I[4], I[3], 0);
     outer.quad(O[5], O[4], I[4], I[5], 1); outer.quad(O[4], O[3], I[3], I[4], 1); outer.quad(O[0], O[5], I[5], I[0], 1); outer.quad(O[3], O[2], I[2], I[3], 1);
     // 花瓣背上的撐桿
     if (out) { const w = 0.16 * s, h = r * 0.1, A = P(m - w, r0 * 1.02, y0), B = P(m + w, r0 * 1.02, y0), C = P(m + w * 0.7, r1 * 1.02, y1 * 0.8), D = P(m - w * 0.7, r1 * 1.02, y1 * 0.8), T = (p, e) => { const q = Math.hypot(p[0], p[2]); return [p[0] * (q + e) / q, p[1], p[2] * (q + e) / q]; };
-      const a2 = T(A, h), b2 = T(B, h), c2 = T(C, h * 0.3), d2 = T(D, h * 0.3); outer.quad(b2, a2, d2, c2, 1); outer.quad(a2, A, D, d2, 0.4); outer.quad(B, b2, c2, C, 0.4); outer.quad(d2, D, C, c2, 1); }
+      const a2 = T(A, h), b2 = T(B, h), c2 = T(C, h * 0.3), d2 = T(D, h * 0.3); outer.quad(a2, b2, c2, d2, 1); outer.quad(A, a2, d2, D, 0.4); outer.quad(b2, B, C, c2, 0.4); outer.quad(D, d2, c2, C, 1); }
   }
   // 內壁：往喉部收，幾圈隔熱環
   const seg = petals * 2, wall = [[r * 0.93, -len * 0.55], [r * 0.9, -len * 0.3], [r * 0.72, -len * 0.05], [r * 0.6, len * 0.12]];
@@ -170,6 +170,27 @@ export function nozzle(r, len, { petals = 12, flare = 1.18, ring = 3 } = {}) {
   for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2, b = (k + 1) / 12 * Math.PI * 2, y = len * 0.1; hub.tri(P(b, r * 0.24, y), P(a, r * 0.24, y), [0, -len * 0.34, 0], unit(cross(sub(P(a, r * 0.24, y), P(b, r * 0.24, y)), sub([0, -len * 0.34, 0], P(b, r * 0.24, y)))), 0); }
   for (let k = 0; k < 9; k++) { const a = k / 9 * Math.PI * 2, c = a + 0.16, y = len * 0.08; hub.quad(P(a, r * 0.2, y), P(a, r * 0.62, y), P(c, r * 0.62, y - len * 0.14), P(c, r * 0.2, y - len * 0.14), 0.5); hub.quad(P(c, r * 0.2, y - len * 0.14), P(c, r * 0.62, y - len * 0.14), P(a, r * 0.62, y), P(a, r * 0.2, y), 0.5); }
   return { outer: outer.geometry(), inner: inner.geometry(), hub: hub.geometry() };
+}
+
+// 主推進器用的大噴嘴：厚實的收放葉片一片疊一片，不留縫；開口內緣一圈冷光。shellG＝機匣、leaf＝葉片、dark＝內壁、glow＝光圈
+export function bell(r, len, leaves = 10) {
+  const body = new Tris(), leaf = new Tris(), dark = new Tris(), glow = new Tris(), P = (a, rr, y) => [Math.cos(a) * rr, y, Math.sin(a) * rr], seg = leaves * 3, W = Math.PI * 2 / seg;
+  const turn = (T, prof, e = 0) => { for (let j = 0; j < prof.length - 1; j++) for (let k = 0; k < seg; k++) { const a = k * W, b = a + W, [ra, ya] = prof[j], [rb, yb] = prof[j + 1], q = [P(a, ra, ya), P(b, ra, ya), P(b, rb, yb), P(a, rb, yb)]; T.quad(...q, e); } };
+  turn(body, [[r * .8, len * .1], [r * .98, 0], [r * 1.04, -len * .08], [r * 1.04, -len * .2], [r * .97, -len * .24], [r * .97, -len * .3], [r * 1.05, -len * .34], [r * 1.05, -len * .42]], .25);
+  const s = Math.PI * 2 / leaves;
+  for (let k = 0; k < leaves; k++) {
+    const lift = k % 2 ? .035 * r : 0, half = s * (k % 2 ? .53 : .5), m = k * s, at = (u, rr, y) => P(m + u * half, rr + lift, y);
+    // [沿長度, 半徑, 寬度比, 中央凸起]
+    const rows = [[-.36, 1.06, 1, 0], [-.42, 1.13, 1, .035], [-.72, 1.1, .99, .035], [-.94, .99, .95, .02], [-1.02, .95, .8, 0]];
+    for (let j = 0; j < rows.length - 1; j++) { const [ya, ra, wa, ha] = rows[j], [yb, rb, wb, hb] = rows[j + 1], us = [-1, -.62, .62, 1];
+      for (let i = 0; i < 3; i++) { const h = (u, q) => (Math.abs(u) < .9 ? q * r : 0); leaf.quad(at(us[i] * wa, ra * r + h(us[i], ha), ya * len), at(us[i + 1] * wa, ra * r + h(us[i + 1], ha), ya * len), at(us[i + 1] * wb, rb * r + h(us[i + 1], hb), yb * len), at(us[i] * wb, rb * r + h(us[i], hb), yb * len), i === 1 ? 0 : .5); }
+      for (const u of [-1, 1]) { const q = [at(u * wa, ra * r, ya * len), at(u * wb, rb * r, yb * len), at(u * wb, rb * r - .1 * r, yb * len), at(u * wa, ra * r - .1 * r, ya * len)]; leaf.quad(...(u > 0 ? q.reverse() : q), .3); } }
+    const [ye, re, we] = rows[4]; leaf.quad(at(-we, re * r, ye * len), at(we, re * r, ye * len), at(we, re * r - .1 * r, ye * len), at(-we, re * r - .1 * r, ye * len), 1);
+  }
+  turn(dark, [[r * .86, -len * .98], [r * .92, -len * .7], [r * .86, -len * .4], [r * .66, -len * .12], [r * .55, len * .02]]);
+  turn(glow, [[r * .865, -len * .86], [r * .9, -len * .8]]); turn(glow, [[r * .8, -len * .34], [r * .74, -len * .27]]);
+  for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2, c = a + .2, y = -len * .02, q = [P(a, r * .16, y), P(a, r * .6, y), P(c, r * .6, y - len * .12), P(c, r * .16, y - len * .12)]; dark.quad(...q, .5); dark.quad(...[...q].reverse(), .5); }
+  return { body: body.geometry(), leaf: leaf.geometry(), dark: dark.geometry(), glow: glow.geometry() };
 }
 
 // 截面：高度 y 上的切角長方形（八點；c＝0 時四點），兩三個截面接起來就是一塊裝甲

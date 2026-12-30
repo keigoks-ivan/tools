@@ -70,11 +70,11 @@ export function bakeOcclusion(meshes) {
 }
 
 // ---------------------------------------------------------------- shader
-// occ＝bakeOcclusion 的結果；opt：panels 分件強度、tile 分件圖每公尺重複幾次（越小分件越大塊）、wear 掉漆量、dirt 泥塵量、paint（GLSL，可改 diffuseColor 的塗裝）
-export function applySurface(material, occ, { panels = 1, tile = 0.25, wear = 1, dirt = 1, head = '', paint = '', vertexHead = '', vertex = '', uniforms = {}, key = '' } = {}) {
+// occ＝bakeOcclusion 的結果；opt：clean 漆面乾淨程度（1＝沒有色斑）、panels 分件強度、tile 分件圖每公尺重複幾次（越小分件越大塊）、wear 掉漆量、dirt 泥塵量、paint（GLSL，可改 diffuseColor 的塗裝）
+export function applySurface(material, occ, { panels = 1, tile = 0.25, wear = 1, dirt = 1, clean = 0, head = '', paint = '', vertexHead = '', vertex = '', uniforms = {}, key = '' } = {}) {
   const previous = material.onBeforeCompile, previousKey = material.customProgramCacheKey();
   const tex = surfaceMaps();
-  const knob = { value: new THREE.Vector3(panels, wear, dirt) };
+  const knob = { value: new THREE.Vector4(panels, wear, dirt, clean) };
   material.onBeforeCompile = (sh, renderer) => {
     previous.call(material, sh, renderer);
     Object.assign(sh.uniforms, { mwPanel: { value: tex.panel }, mwScan: { value: tex.scan }, mwReady: ready, mwOcc: occ.map, mwMin: occ.min, mwInv: occ.inv, mwKnob: knob }, uniforms);
@@ -85,7 +85,7 @@ export function applySurface(material, occ, { panels = 1, tile = 0.25, wear = 1,
         vRest = restPos; ${vertex}`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-        uniform sampler2D mwPanel, mwScan; uniform highp sampler3D mwOcc; uniform vec3 mwMin, mwInv, mwKnob; uniform float mwReady;
+        uniform sampler2D mwPanel, mwScan; uniform highp sampler3D mwOcc; uniform vec3 mwMin, mwInv; uniform vec4 mwKnob; uniform float mwReady;
         varying vec3 vRest;
         float mwHash(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
         float mwNoise(vec3 x){
@@ -124,8 +124,8 @@ export function applySurface(material, occ, { panels = 1, tile = 0.25, wear = 1,
         float mwAo = 1.0 - clamp((mwO - 0.1) * 1.45, 0.0, 0.82);
         // 漆面：每塊鈑件色階不同、大面積褪色起伏
         float mwTone = mix(1.0, 0.72 + clamp((mwPn.a - 0.66) / 0.25, 0.0, 1.0) * 0.45, mwPk);
-        diffuseColor.rgb *= mwTone * (0.8 + mwBig * 0.42);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15))), mwPaint * smoothstep(0.45, 0.85, mwNoise(mwP * 0.42 + 9.0)) * 0.35);
+        diffuseColor.rgb *= mwTone * mix(0.8 + mwBig * 0.42, 1.0, mwKnob.w);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15))), mwPaint * smoothstep(0.45, 0.85, mwNoise(mwP * 0.42 + 9.0)) * 0.35 * (1.0 - mwKnob.w));
         // 掉漆：聚在分件縫與局部撞擊區，外圈露暗紅底漆、中心露金屬
         float mwChipN = mwFine.b * 0.5 + mwN2 * 0.26 + mwN1 * 0.3 + mwCav * 0.34 + smoothstep(0.62, 0.9, mwNoise(mwP * 0.55 + 2.0)) * 0.22;
         float mwTh = 1.16 - mwKnob.y * 0.16;
@@ -149,7 +149,7 @@ export function applySurface(material, occ, { panels = 1, tile = 0.25, wear = 1,
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.085, 0.063, 0.042) * (0.7 + mwFine.b * 0.8), mwMud * 0.9);
         diffuseColor.rgb *= mix(1.0, mwAo, 0.55);
         // 反光：漆面、露出金屬、泥塵各不相同
-        roughnessFactor = clamp(roughnessFactor + (mwBig - 0.45) * 0.42 + (mwFine.b - 0.5) * 0.2 - mwScr * 0.12, 0.08, 1.0);
+        roughnessFactor = clamp(roughnessFactor + ((mwBig - 0.45) * 0.42 + (mwFine.b - 0.5) * 0.2) * (1.0 - 0.75 * mwKnob.w) - mwScr * 0.12, 0.08, 1.0);
         roughnessFactor = mix(roughnessFactor, 0.36 + mwFine.b * 0.3, mwChip);
         roughnessFactor = mix(roughnessFactor, 0.2, mwOil * 0.7);
         roughnessFactor = clamp(roughnessFactor + mwDust * 0.3 + mwRust * 0.2 + mwPrimer * 0.12 * (1.0 - mwChip), 0.08, 1.0);
@@ -170,6 +170,6 @@ export function applySurface(material, occ, { panels = 1, tile = 0.25, wear = 1,
         reflectedLight.indirectDiffuse *= mwAo;
         reflectedLight.indirectSpecular *= mwAo * mwAo;`);
   };
-  material.customProgramCacheKey = () => previousKey + '-mw2-' + tile + key;
+  material.customProgramCacheKey = () => previousKey + '-mw3-' + tile + key;
   return material;
 }
