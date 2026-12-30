@@ -117,7 +117,7 @@ a{color:inherit}
 .alt span.d{font-size:13px;color:var(--muted);line-height:1.5}
 .alt .go{margin-left:auto;color:var(--ac2);font-weight:900}
 
-/* ---------- 系列（三款並排、標出順序） ---------- */
+/* ---------- 系列（四款、標出順序） ---------- */
 .series{--ac:#ffb347;--ac2:#7ff3ff;grid-column:1/-1;position:relative;min-width:0;
   background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line2);border-radius:var(--radius);overflow:hidden;
   box-shadow:0 18px 40px rgba(0,0,0,.35);padding:clamp(16px,2.4vw,24px)}
@@ -131,13 +131,13 @@ a{color:inherit}
 .order{list-style:none;margin:0;padding:0;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .order li{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:700;color:var(--ink)}
 .order b{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;font:700 14px/1 "Rajdhani",sans-serif;color:#0a0b14}
-.order li:nth-child(1) b{background:var(--ac)} .order li:nth-child(3) b{background:var(--ac2)}
+.order li:nth-child(1) b{background:#b9c58c} .order li:nth-child(3) b{background:var(--ac)} .order li:nth-child(5) b{background:var(--ac2)} .order li:nth-child(7) b{background:#d4a476}
 .order .to{color:var(--dim);font-weight:900}
 .eps{display:grid;grid-template-columns:1fr;gap:clamp(14px,2vw,20px)}
 @media(min-width:780px){.eps{grid-template-columns:1fr 1fr}}
-@media(min-width:1100px){.eps{grid-template-columns:repeat(3,1fr)}}
 .ep{--c:var(--ac);--btn-ink:#1a1206;position:relative;display:flex;flex-direction:column;min-width:0;border-radius:16px;overflow:hidden;
   background:rgba(5,6,13,.45);border:1px solid var(--line2);transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
+.ep.ember{--c:#b9c58c;--btn-ink:#14180c}
 .ep.main{--c:var(--ac2);--btn-ink:#06121a}
 .ep.lastline{--c:#d4a476;--btn-ink:#17100c}
 .infantry-spin{display:flex;align-items:center;justify-content:space-between;gap:24px;margin-top:20px;padding:24px;border:1px solid #d7b27b55;border-radius:14px;background:linear-gradient(110deg,#26373d,#162531);text-decoration:none}.infantry-spin small{font:700 11px Rajdhani,sans-serif;color:#d7b27b;letter-spacing:.2em}.infantry-spin h3{font-size:22px;margin:9px 0;color:#f1e8d4}.infantry-spin p{font-size:13px;line-height:1.8;color:#b8c8c6;margin:0;max-width:54em}.infantry-spin .spin-play{flex-shrink:0;padding:13px 20px;background:#d7b27b;color:#1c292e;font-weight:700;border-radius:8px}.infantry-spin:hover{border-color:#d7b27b}.infantry-spin h3 b{font:600 16px Rajdhani,sans-serif;letter-spacing:.15em;margin-left:10px;color:#d7b27b}@media(max-width:650px){.infantry-spin{align-items:flex-start;flex-direction:column;padding:18px}.infantry-spin .spin-play{width:100%;text-align:center}}
@@ -233,13 +233,13 @@ a:focus-visible{outline:3px solid #ffd84f;outline-offset:3px}
       </div>
     </article>
 
-    <!-- 1. 鋼鐵黃昏系列：前傳＋本篇並排，標出建議順序 -->
+    <!-- 1. 鋼鐵黃昏系列：回憶篇、前傳、本篇、續作，標出建議順序 -->
     <article class="series" aria-labelledby="dusk-title">
       <header class="series-head">
         <div>
-          <div class="series-kicker">Series<span class="lang-en"> · 3 games, one world</span><span class="lang-zh" style="display:none">・三款遊戲、同一個世界</span></div>
+          <div class="series-kicker">Series<span class="lang-en"> · 4 games, one world</span><span class="lang-zh" style="display:none">・四款遊戲、同一個世界</span></div>
           <h2 id="dusk-title" class="series-title">鋼鐵黃昏 <small>Iron Dusk</small></h2>
-          <p class="series-sub"><span class="lang-en">Play the infantry prequel, pilot Azure Flame in Iron Dusk, then escort the last survivors in the seven-chapter Last Line campaign.</span><span class="lang-zh" style="display:none">從步兵前傳開始，接著駕駛蒼焰打機甲本篇。續作《失落防線》有七章完整戰役，潛入拘留室、護送工程兵、奪回蒼焰，再突破砲陣與撤離封鎖。</span></p>
+          <p class="series-sub"><span class="lang-en">Start with the war years in Ember, play the infantry prequel, pilot Azure Flame in Iron Dusk, then escort the last survivors in the seven-chapter Last Line campaign.</span><span class="lang-zh" style="display:none">先在回憶篇《餘燼》和黑犬並肩作戰，再玩步兵前傳，接著駕駛蒼焰打機甲本篇。續作《失落防線》有七章完整戰役，潛入拘留室、護送工程兵、奪回蒼焰，再突破砲陣與撤離封鎖。</span></p>
           <a class="demo-link" href="/game/mech/demo/"><span class="lang-en">Play the Breakwater demo</span><span class="lang-zh" style="display:none">試玩《逆潮》</span><span aria-hidden="true"> ▶</span></a>
           <a class="demo-link" href="/game/mech/?campaign=taipei"><span class="lang-en">Rain Signal · White Falcon in Taipei</span><span class="lang-zh" style="display:none">台北雨線・駕駛白隼</span><span aria-hidden="true"> ▶</span></a>
           <a class="demo-link" href="/game/mech/?campaign=ikaruga"><span class="lang-en">Portside · Ikaruga in Tokyo</span><span class="lang-zh" style="display:none">東京左翼・駕駛斑鳩</span><span aria-hidden="true"> ▶</span></a>
@@ -247,18 +247,38 @@ a:focus-visible{outline:3px solid #ffd84f;outline-offset:3px}
           <a class="demo-link" href="/game/mech/sim/"><span class="lang-en">Afterimage · Six virtual exercises</span><span class="lang-zh" style="display:none">虛擬演習・三機任選</span><span aria-hidden="true"> ▶</span></a>
         </div>
         <ol class="order" aria-label="Play order">
-          <li><b>1</b><span class="lang-en">Prequel, on foot</span><span class="lang-zh" style="display:none">前傳：徒步</span></li>
+          <li><b>1</b><span class="lang-en">Ember, the war years</span><span class="lang-zh" style="display:none">回憶篇：餘燼</span></li>
           <li class="to" aria-hidden="true">→</li>
-          <li><b>2</b><span class="lang-en">Iron Dusk, in the mech</span><span class="lang-zh" style="display:none">本篇：駕駛機器人</span></li>
+          <li><b>2</b><span class="lang-en">Prequel, on foot</span><span class="lang-zh" style="display:none">前傳：徒步</span></li>
           <li class="to" aria-hidden="true">→</li>
-          <li><b>3</b><span class="lang-en">Last Line, save the convoy</span><span class="lang-zh" style="display:none">續作：失落防線</span></li>
+          <li><b>3</b><span class="lang-en">Iron Dusk, in the mech</span><span class="lang-zh" style="display:none">本篇：駕駛機器人</span></li>
+          <li class="to" aria-hidden="true">→</li>
+          <li><b>4</b><span class="lang-en">Last Line, save the convoy</span><span class="lang-zh" style="display:none">續作：失落防線</span></li>
         </ol>
       </header>
       <div class="eps">
+        <section class="ep ember">
+          <a class="thumb" href="/game/mech/ember/" tabindex="-1" aria-hidden="true">
+            <img src="/games/img/iron-dusk-ember.jpg" width="1152" height="720" alt="" loading="eager">
+            <span class="step"><b>1</b>EMBER</span>
+            <span class="tag"><span class="lang-en">Large-scale infantry battles</span><span class="lang-zh" style="display:none">真人大戰場</span></span>
+          </a>
+          <div class="body">
+            <h3 class="title">鋼鐵黃昏：餘燼 <small>Ember · Flashback</small></h3>
+            <p class="pitch"><span class="lang-en">Years before Kobe falls, you and Black Dog fight side by side. Storm a beach under giant war machines, hold the back of a truck on a snowbound retreat, then stop him from blowing the last bridge.</span><span class="lang-zh" style="display:none">神戶淪陷之前，你和黑犬還是戰友。一起搶灘、在雪地撤退的車上守住後面，最後在橋上攔住他。</span></p>
+            <ul class="ctrl">
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg><span class="lang-en">5 chapters</span><span class="lang-zh" style="display:none">5 章</span></li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 7v4"/></svg><span class="lang-en">Desktop: keyboard + mouse</span><span class="lang-zh" style="display:none">用電腦玩：鍵盤＋滑鼠</span></li>
+            </ul>
+            <div class="actions">
+              <a class="play" href="/game/mech/ember/"><span class="lang-en">Play Ember</span><span class="lang-zh" style="display:none">玩餘燼</span><span class="arrow" aria-hidden="true">▶</span></a>
+            </div>
+          </div>
+        </section>
         <section class="ep zero">
           <a class="thumb" href="/game/mech/zero/" tabindex="-1" aria-hidden="true">
             <img src="/games/img/iron-dusk-zero-sortie.jpg" width="1152" height="720" alt="" loading="eager">
-            <span class="step"><b>1</b>PREQUEL</span>
+            <span class="step"><b>2</b>PREQUEL</span>
             <span class="tag"><span class="lang-en">First-person shooter</span><span class="lang-zh" style="display:none">第一人稱射擊</span></span>
           </a>
           <div class="body">
@@ -276,7 +296,7 @@ a:focus-visible{outline:3px solid #ffd84f;outline-offset:3px}
         <section class="ep main">
           <a class="thumb" href="/game/mech/" tabindex="-1" aria-hidden="true">
             <img src="/games/img/iron-dusk-main-sortie.jpg" width="1152" height="720" alt="" loading="eager">
-            <span class="step"><b>2</b>MAIN GAME</span>
+            <span class="step"><b>3</b>MAIN GAME</span>
             <span class="tag"><span class="lang-en">Mech combat</span><span class="lang-zh" style="display:none">機器人駕駛</span></span>
           </a>
           <div class="body">
@@ -294,7 +314,7 @@ a:focus-visible{outline:3px solid #ffd84f;outline-offset:3px}
         <section class="ep lastline">
           <a class="thumb" href="/game/mech/lastline/" tabindex="-1" aria-hidden="true">
             <img src="/games/img/iron-dusk-lastline-sortie.jpg" width="1152" height="720" alt="" loading="lazy">
-            <span class="step"><b>3</b>LAST LINE</span>
+            <span class="step"><b>4</b>LAST LINE</span>
             <span class="tag"><span class="lang-en">Infantry + mech campaign</span><span class="lang-zh" style="display:none">步兵潛入＋機甲護送</span></span>
           </a>
           <div class="body">
