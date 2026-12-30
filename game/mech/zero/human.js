@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { crossingFrame, crossingPath } from './player.js';
 import { createContactMesh } from '../foot-contact.mjs?v=2';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { Cloth, GEARED, buildGear, gearMaterial } from './soldier-gear.mjs';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
 const clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp;
@@ -26,7 +27,7 @@ const gunRight = new THREE.Vector3(), gunForward = new THREE.Vector3(), gunUp = 
 export const LOOKS = {
   trooper: { armor: 0x838977, cloth: 0x41473f, accent: 0xbd4b2e, under: 0x272c30, eye: [3.2, 0.25, 0.15] },
   sniper: { armor: 0x677177, cloth: 0x42483f, accent: 0x6b5a3a, under: 0x19191a, eye: [5, 0.9, 0.2] },
-  officer: { armor: 0x934038, cloth: 0x40373b, accent: 0x2a2a2e, under: 0x161515, eye: [6, 0.4, 0.3] },
+  officer: { armor: 0x6a2b27, cloth: 0x2e2a2e, accent: 0x2a2a2e, under: 0x161515, eye: [6, 0.4, 0.3] },
   heavy: { armor: 0x5c6876, cloth: 0x353c44, accent: 0xb85c18, under: 0x151617, eye: [6, 2.2, 0.3] },
   dog: { armor: 0x1d2025, cloth: 0x15161a, accent: 0xa3141b, under: 0x0d0e10, eye: [2.6, 2.9, 3.2] },
   pilot: { armor: 0xdfe2de, cloth: 0x1c2f63, accent: 0xb6262e, under: 0x14161b, eye: [0.3, 2.2, 3] },
@@ -198,6 +199,11 @@ export class HumanKit {
     const eye = new THREE.MeshBasicMaterial({ color: new THREE.Color(...P.eye), vertexColors: true, fog: true });
     return (this.mats[look] = { body, visor, eye });
   }
+  // 立體裝備：同兵種共用一份幾何
+  gear(look, name = look) {
+    if (!GEARED.includes(name) || !this.rest) return null;
+    return ((this.gears ||= {})[name] ||= buildGear(name, this.rest, this.body, LOOKS[look]));
+  }
   // 中彈閃光用：同一套塗裝的亮版（貼圖共用、只多一個自發光色）；armor＝重裝兵裝甲擋下，偏冷白
   flashMat(look, armor = false) {
     const k = look + (armor ? ':armor' : ':hit'), F = (this.flashMats ||= {});
@@ -219,6 +225,7 @@ export class HumanKit {
     const mixer = new THREE.AnimationMixer(m);
     mixer.clipAction(this.clips.TPose).play(); mixer.update(0);
     g.updateMatrixWorld(true);
+    this.rest = new Map(); m.traverse((o) => { if (o.isBone) this.rest.set(o.name, o.matrixWorld.clone()); });   // T 姿勢，套裝備用
     const wp = (b, v = new THREE.Vector3()) => b.getWorldPosition(v);
     const wq = (b, q = new THREE.Quaternion()) => b.getWorldQuaternion(q);
     const cal = { hand: {}, finger: {}, fingerRest: {} };
@@ -356,6 +363,12 @@ export function ik2(upper, lower, end, target, pole) {
 
 // ---------------------------------------------------------------- 士兵（敵人）
 // 每幀：先設 this.move（世界速度）、this.aimYaw/aimPitch、this.mode，再呼叫 update(dt)
+// 每個兵種的身體習慣：lean 前傾、bounce 起伏、stance 站姿加寬（公尺）、low 舉槍時壓低（公尺）、kick 後座力晃動
+const STYLE = {
+  trooper: { lean: 1, bounce: 1, stance: .05, low: .045, kick: 1 }, landing: { lean: 1, bounce: 1, stance: .05, low: .045, kick: 1 },
+  officer: { lean: .72, bounce: .8, stance: .035, low: .02, kick: .8 }, heavy: { lean: .8, bounce: 1.7, stance: .085, low: .07, kick: 1.5 },
+  sniper: { lean: 1.2, bounce: .8, stance: .06, low: .075, kick: 1.6 }, dog: { lean: 1.2, bounce: 1.1, stance: .06, low: .06, kick: .9 },
+};
 export class Soldier {
   constructor(kit, look = 'trooper', o = {}) {
     this.kit = kit; this.look = look; this.cal = kit.cal;
@@ -374,7 +387,14 @@ export class Soldier {
       x.frustumCulled = false;   // 骨架動畫會超出原本的包圍盒；由 AI 距離自己剔除
       this.meshes.push(x);
     });
-    this.B = boneMap(m);
+    const outfit = o.gear === false ? null : kit.gear?.(look, o.gear), skin = this.meshes.find((x) => !/visor/i.test(x.name));
+    if (outfit && skin) {
+      const g = (this.gear = new THREE.SkinnedMesh(outfit, gearMaterial()));
+      g.name = 'Gear'; g.position.copy(skin.position); g.quaternion.copy(skin.quaternion); g.scale.copy(skin.scale);
+      g.castShadow = g.receiveShadow = true; g.frustumCulled = false; g.bind(skin.skeleton, skin.bindMatrix); skin.parent.add(g);
+    }
+    this.B = boneMap(m); this.style = STYLE[look] || STYLE.trooper;
+    if (outfit?.userData.cloth && skin) this.cloth = new Cloth(this.gear, this.B.Spine2);
     // 面罩上的單眼（和獵犬機體同一套設計語言）
     const eye = (this.eye = new THREE.Mesh(EYE_GEO, mats.eye));
     eye.position.set(.04, 11.35, 16.02);   // 頭骨座標（公分）
@@ -396,7 +416,7 @@ export class Soldier {
     this.contacts = createContactMesh(this.root, 2);
     this.contacts.visible = false;
     this.root.addEventListener('removed', () => {
-      this.spent?.removeFromParent();
+      this.spent?.removeFromParent(); this.cloth?.dispose();
       this.contacts.geometry.dispose();
       this.contacts.dispose();
     });
@@ -422,7 +442,7 @@ export class Soldier {
       this.upperPose.push([bone,bone.quaternion.clone()]);
     }
     this.lastVX = 0; this.lastVZ = 0; this.inertiaX = 0; this.inertiaZ = 0;
-    this.phase = Math.random(); this.idleT = Math.random() * 2;
+    this.idleSeed = Math.random() * 7; this.phase = Math.random(); this.idleT = Math.random() * 2;
     // 狀態
     this.pos = this.root.position;
     this.vel = new THREE.Vector3();         // 實際位移速度（由 AI 算好給這裡）
@@ -450,9 +470,9 @@ export class Soldier {
 
   // 中彈晃動：dir＝子彈方向（世界），k＝力道
   impact(dir, k = 1, head = false, leg = false) {
-    this.injuryT = leg ? 2.15 : .58;
+    this.injuryT = leg ? 2.4 : .85; this.buckle = Math.min(1, (this.buckle || 0) + (leg ? 1 : .55) * Math.min(1.2, k)); this.twistV = (this.twistV || 0) + (Math.cos(this.bodyYaw)*dir.x-Math.sin(this.bodyYaw)*dir.z) * 5.5 * k + (Math.random() - .5) * 4 * k;
     this.injurySide = Math.cos(this.bodyYaw)*dir.x-Math.sin(this.bodyYaw)*dir.z<0 ? 1 : -1;
-    this.hitV.addScaledVector(dir, (head ? 5 : 3.2) * k);
+    this.hitV.addScaledVector(dir, (head ? 6.5 : 4.8) * k);
     this.headSnap = head ? 1 : 0.35;
     for (const name of ['HitChest', 'HitHead']) this.hitAct[name].stop();
     this.hitAction = this.hitAct[head ? 'HitHead' : 'HitChest'];
@@ -596,35 +616,49 @@ export class Soldier {
     if (this.contacts.visible) this._bootShadows();
     // Filter the change in world velocity. Turning the head alone carries no momentum.
     const vx = this.vel.x / sc, vz = this.vel.z / sc, decay = Math.exp(-7 * dt);
-    this.inertiaX = clamp(this.inertiaX * decay + (vx - this.lastVX) * .043, -.22, .22);
-    this.inertiaZ = clamp(this.inertiaZ * decay + (vz - this.lastVZ) * .043, -.22, .22);
+    this.inertiaX = clamp(this.inertiaX * decay + (vx - this.lastVX) * .078, -.36, .36);
+    this.inertiaZ = clamp(this.inertiaZ * decay + (vz - this.lastVZ) * .078, -.36, .36);
     this.lastVX = vx; this.lastVZ = vz;
     // ---- 姿勢權重
     const wantAim = this.mode === 'aim' ? 1 : 0, wantRun = this.mode === 'run' || wRun > 0.5 ? 1 : 0;
-    this.aimW = damp(this.aimW, wantAim, 7, dt);
+    const wasAim = this.aimW; this.aimW = damp(this.aimW, wantAim, 7, dt);
+    // 舉槍的那一下踏開一步站穩；轉身或移動就不補這一步
+    this.stanceT = sp>.2 || this.turn ? 0 : wasAim<=.7 && this.aimW>.7 ? .8 : Math.max(0,(this.stanceT||0)-dt);
     this.runW = damp(this.runW, wantRun * (1 - wantAim), 6, dt);
     // Follow the actual support exchange when sidestepping. Let the shoulders lag the hips.
-    const phase = 2*Math.PI*this.phase;
+    const phase = 2*Math.PI*this.phase, Y = this.style;
     const moving = THREE.MathUtils.smoothstep(sp,.2,1.45);
+    // 喘：跑過之後胸口起伏變大變快，慢慢緩下來
+    this.pant = clamp((this.pant || 0) + dt * (sp > 3 ? .28 : -.10), 0, 1);
+    this.breathT = (this.breathT || this.idleT) + dt * (1.5 + 3.4 * this.pant);
+    const breath = Math.sin(this.breathT) * (.012 + .034 * this.pant) * (1 - .55 * this.aimW), still = 1 - moving;
+    // 站著也會換重心、偶爾低頭調一下槍
+    const calm = still * (1 - this.aimW) * (1 - this.crouch) * (this.traverse || this.turn ? 0 : 1);
+    this.idleShift = damp(this.idleShift || 0, calm * clamp(1.5 * Math.sin(this.idleT * .47 + this.idleSeed) + .4 * Math.sin(this.idleT * 1.03), -1, 1), 2.4, dt);
+    const beat = (this.idleT * .105 + this.idleSeed) % 1;
+    this.fidget = damp(this.fidget || 0, calm * (beat > .84 ? 1 : 0) * (this.duty ? 0 : 1), 6, dt);
+    this.buckle = (this.buckle || 0) * Math.exp(-dt * 5.5);
+    this.twistV = ((this.twistV || 0) - (this.twist || 0) * 90 * dt) * Math.exp(-dt * 8); this.twist = clamp((this.twist || 0) + this.twistV * dt, -.7, .7);
     const carry = 1-this.aimW;
     const upperSwing = this.supportBias + (1-Math.abs(this.supportBias))*Math.sin(phase);
     this.sway = damp(this.sway, moving*upperSwing, 15, dt);
     this.bounce = damp(this.bounce, moving*Math.cos(2*phase-.6), 19, dt);
-    this.bank = damp(this.bank, clamp(this.turnSp*.035,-.11,.11)*moving, 8, dt);
+    this.bank = damp(this.bank, clamp(this.turnSp*.06,-.21,.21)*moving, 8, dt);
     // ---- 上身扭向瞄準方向（三節脊椎平分）＋俯仰
     const tw = clamp(wrap(this.aimYaw - this.bodyYaw), -1.10, 1.10) * (0.35 + 0.65 * (1 - this.runW));
     const pitch = clamp(this.aimPitch, -0.9, 0.9) * (0.4 + 0.6 * this.aimW);
-    const brace = this.weapon ? .064 + .066*this.aimW + .12*this.runW : 0;
+    const brace = this.weapon ? .064 + (.115*this.aimW + .36*this.runW)*Y.lean : 0;
     const climb=this.grade*moving;
-    const lean = brace + .017*this.bounce + this.recoil*.048 + .28*climb + .42*this.vaultK + .115*this.injuryK + .13*this.startle;
+    const lean = Math.min(.54 + .3*this.vaultK, brace + (.022+.030*this.runW)*Y.bounce*this.bounce - this.recoil*.075*Y.kick + .28*climb + .42*this.vaultK + .17*this.injuryK + .20*this.startle + .24*this.buckle - breath*.6);
+    this.leanNow = lean;
     const braceLeg=(this.injurySide||0)*this.injuryK*(.04+.05*Math.sin(phase));
-    const roll = this.bank + braceLeg + this.restK*.042 + this.sway*(.035-.025*this.aimW);
+    const roll = this.bank + braceLeg + this.restK*.042 + this.idleShift*.05 + this.sway*(.035-.025*this.aimW);
     const bodyRight = _b.set(-Math.cos(this.bodyYaw), 0, Math.sin(this.bodyYaw));
     const forward = _c.set(Math.sin(this.bodyYaw),0,Math.cos(this.bodyYaw));
     _q.setFromAxisAngle(bodyRight,-lean).multiply(_q2.setFromAxisAngle(forward,-roll));
     rotW(B.Spine, _q);
     for (const bn of ['Spine', 'Spine1', 'Spine2']) {
-      _q.setFromAxisAngle(UP, (tw - this.sway*carry*.083) / 3);
+      _q.setFromAxisAngle(UP, (tw - this.sway*carry*(.09+.17*this.runW) - .27*this.aimW - .07*this.recoil*Y.kick + this.twist) / 3);
       rotW(B[bn], _q);
       const right = _b.set(-Math.cos(this.aimYaw), 0, Math.sin(this.aimYaw));
       _q.setFromAxisAngle(right, pitch / 3 * 0.8);
@@ -637,7 +671,7 @@ export class Soldier {
     const hl = this.hit.length();
     if (hl > 1e-3) {
       const ax = _b.crossVectors(UP, this.hit).normalize();
-      _q.setFromAxisAngle(ax, clamp(hl, 0, 0.7) * 0.6); rotW(B.Spine1, _q);
+      _q.setFromAxisAngle(ax, clamp(hl, 0, 0.85) * 1.15); rotW(B.Spine1, _q);
       _q.setFromAxisAngle(ax, clamp(hl, 0, 0.7) * 0.5 * (this.headSnap || 0.3)); rotW(B.Head, _q);
     }
     // 探頭：身體往側邊傾（lean －1 左、＋1 右）
@@ -645,21 +679,25 @@ export class Soldier {
     if (Math.abs(this.leanK) > 0.01) { _q.setFromAxisAngle(_d.set(Math.sin(this.bodyYaw), 0, Math.cos(this.bodyYaw)), this.leanK * 0.32); rotW(B.Spine1, _q); }
     const tilt = Math.hypot(this.inertiaX,this.inertiaZ);
     if (!far && tilt > .006) {
-      _q.setFromAxisAngle(_a.set(this.inertiaZ,0,-this.inertiaX).normalize(), Math.min(.24,tilt));
+      _q.setFromAxisAngle(_a.set(this.inertiaZ,0,-this.inertiaX).normalize(), Math.min(.38 - .22*this.runW,tilt));
       rotW(B.Spine, _q);
     }
     // 遠處保留雙手握槍，省略腳掌接地與手指細節。
     if (this.weapon) this._placeWeapon(dt, far);
     else if(!far && this.traverse)this._braceHand();
     else if(!far && this.evacuee)this._freeArms();
+    if (this.gear) this.gear.castShadow = !far;
     if (far) return;
+    if (this.cloth) { const c = Math.cos(this.bodyYaw), n = Math.sin(this.bodyYaw); this.cloth.step(dt, vx * n + vz * c, vx * c - vz * n, this.turnSp || 0, lean); }
     // ---- 頭看向瞄準方向
     const gaze = this.bodyYaw + clamp(wrap(this.aimYaw-this.bodyYaw)+this.glanceK,-1.65,1.65);
-    const eyes=this.aimPitch-this.nodK*.39-Math.abs(climb)*.32;
+    const eyes=this.aimPitch-this.nodK*.39-Math.abs(climb)*.32-this.fidget*.5+breath*.5;
     const ad = _d.set(Math.sin(gaze)*Math.cos(eyes),Math.sin(eyes),Math.cos(gaze)*Math.cos(eyes));
     const hf = _e.copy(cal.headFwd).applyQuaternion(B.Head.getWorldQuaternion(_q3)).normalize();
-    _q.setFromUnitVectors(hf, ad); _q.slerp(_q2.identity(), 0.3);
+    _q.setFromUnitVectors(hf, ad); _q.slerp(_q2.identity(), .3 - .2*this.aimW - .16*this.runW);
     rotW(B.Head, _q);
+    // 臉頰貼上槍托
+    if (this.weapon && this.aimW > .01) { _q.setFromAxisAngle(ad, .19 * this.aimW); rotW(B.Head, _q); }
   }
 
   // 槍的位置：以胸口為基準，依姿勢（低姿／舉槍／跑步斜抱）混合
@@ -690,7 +728,10 @@ export class Soldier {
     // 跑步：槍斜抱胸前
     outP.addScaledVector(_e.copy(chest).addScaledVector(R, (.196+.043*sway)*sc).addScaledVector(U, (-.063+.028*bounce)*sc).addScaledVector(F, (.119+.025*sway)*sc), rw);
     const recoil = this.recoil;
-    outP.addScaledVector(F, -0.05 * recoil * sc);
+    outP.addScaledVector(F, -(.05 + .035 * (this.style?.kick ?? 1)) * recoil * sc);
+    // 中彈時槍口掉下去；閒著時把槍提起來看一眼
+    const drop = clamp((this.hit?.length() || 0) * .9 + (this.buckle || 0) * .5, 0, 1), peek = this.fidget || 0;
+    outP.addScaledVector(U, (-.10 * drop + .05 * peek) * sc);
     _m.makeBasis(_a.copy(R).negate(), U, F);   // 槍的 +X 在左（和身體座標一致：右在 −X）
     outQ.setFromRotationMatrix(_m);
     // 巡邏和奔跑時槍口斜下，雙肘留在身側。
@@ -698,6 +739,8 @@ export class Soldier {
       outQ.multiply(_q.setFromAxisAngle(UP, (.43+.06*sway)*pw));
       outQ.multiply(_q.setFromAxisAngle(RIGHT, (.46+.035*bounce)*pw));
     }
+    if (drop > .01) outQ.multiply(_q.setFromAxisAngle(RIGHT, .42 * drop));
+    if (peek > .01) outQ.multiply(_q.setFromAxisAngle(_a.set(0,0,1), .5 * peek)).multiply(_q.setFromAxisAngle(RIGHT, -.3 * peek));
     if (rw > .001) {
       outQ.multiply(_q.setFromAxisAngle(UP, (.84+.105*sway)*rw));
       outQ.multiply(_q.setFromAxisAngle(RIGHT, (.24+.075*bounce)*rw));
@@ -710,7 +753,7 @@ export class Soldier {
       outQ.multiply(_q.setFromAxisAngle(_a.set(0,0,1), -.44 * inspect));
       outQ.multiply(_q.setFromAxisAngle(_a.set(1,0,0), -.18 * inspect));
     }
-    if (recoil > 0) { _q.setFromAxisAngle(_a.set(1, 0, 0), -0.12 * recoil); outQ.multiply(_q); }
+    if (recoil > 0) { _q.setFromAxisAngle(_a.set(1, 0, 0), -(.10 + .06 * (this.style?.kick ?? 1)) * recoil); outQ.multiply(_q); }
   }
 
   // Sample travel and foot contacts from one distance-driven gait cycle.
@@ -910,8 +953,8 @@ export class Soldier {
       const pivot = turnPhase>=0 && turnPhase<1;
       const opening = turn && lead ? THREE.MathUtils.smoothstep(Math.abs(turn.delta),1.57,3.14) : 0;
       const placementYaw = turn ? turn.yaw+turn.delta*(lead ? .806-.139*opening : 1) : yaw;
-      const stance = moving ? width : (turn ? .168+.137*opening : .147)+.025*this.crouch;
-      const x = stance*sign, z = turn ? 0 : -.029+sign*(moving ? .016 : .052);
+      const stance = moving ? width : (turn ? .168+.137*opening : .147+this.style.stance*this.aimW)+.025*this.crouch;
+      const x = stance*sign, z = turn ? sign*.07*this.aimW : -.029+sign*(moving ? .016 : .052+.075*this.aimW);
       const px = Math.cos(placementYaw), pz = Math.sin(placementYaw);
       footGoal.set(this.pos.x+(x*px+z*pz)*sc,0,this.pos.z+(z*px-x*pz)*sc);
       if (!f.ready) {
@@ -919,7 +962,7 @@ export class Soldier {
         f.ground=this.pos.y; f.sampleIn=0; f.normal.copy(UP); f.ready=true;
       }
       const settle = !moving && !turn && other.planted &&
-        (Math.hypot(footGoal.x-f.lock.x,footGoal.z-f.lock.z)>(this.gait.settling ? .156 : .32)*sc || Math.abs(wrap(yaw-f.yaw))>.82);
+        (Math.hypot(footGoal.x-f.lock.x,footGoal.z-f.lock.z)>(this.gait.settling ? .156 : this.stanceT>0 ? .07 : .32+.06*this.aimW)*sc || Math.abs(wrap(yaw-f.yaw))>.82);
       const swing = moving ? phase>=support || (!f.planted && phase>.25) : pivot || settle;
       if (swing && f.planted) {
         f.from.copy(f.lock); f.fromYaw=f.yaw; f.progress=0; f.planted=false;
@@ -1055,7 +1098,7 @@ export class Soldier {
                  - (feet.Left.planted ? 0 : Math.sin(feet.Left.progress*Math.PI));
     const exchange = braced ? -Math.sin(Math.PI*2*(this.phase+.068)) : weight;
     this.supportBias = damp(this.supportBias,exchange,34,dt);
-    const shift = (this.restK*.034 + this.supportBias*(braced ? .037 : this.turn ? .081 : .040))*sc;
+    const shift = (this.restK*.034 + (this.idleShift||0)*.034 + this.supportBias*(braced ? .037 : this.turn ? .081 : .040))*sc;
     const center = footGoal.addVectors(feet.Left.ankle,feet.Right.ankle).multiplyScalar(.5).sub(this.pos);
     const balance = braced ? .52 : .42, limit = .095*sc;
     center.set(clamp(center.x*balance,-limit,limit)+cos*shift,0,clamp(center.z*balance,-limit,limit)-sin*shift);
@@ -1075,7 +1118,7 @@ export class Soldier {
     lower = Math.max(lower,absorb*(hipsY-height));
     this.hipDrop = Math.max(lower, damp(this.hipDrop,lower,12,dt));
     const pivotDrop = this.turn ? .035*sc*Math.sin(this.turn.t*Math.PI) : 0;
-    footGoal.y -= Math.min(.34*sc, this.hipDrop)+pivotDrop+sc*(.052*this.brakeK+.027*this.injuryK);
+    footGoal.y -= Math.min(.34*sc, this.hipDrop)+pivotDrop+sc*(.075*this.brakeK+.045*this.injuryK+.10*(this.buckle||0)+this.style.low*this.aimW*(1-this.crouch)*(1-.6*this.gait.mix));
     footGoal.x += shiftX; footGoal.z += shiftZ;
     hips.position.copy(hips.parent.worldToLocal(footGoal)); hips.updateWorldMatrix(false, true);
     for (const side of SIDES) {

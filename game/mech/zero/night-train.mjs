@@ -88,7 +88,7 @@ export function buildNightTrain(scene,M,solid,mats){
     }
     if(G.kit&&!crew.length&&(all||G.journeyState.train&&!G.journeyState.trainRescue&&Math.abs(G.player.pos.x-stop)<48)){
       for(let i=0;i<2;i++){
-        const a=new Soldier(G.kit,'pilot',{scale:i?.96:.91});
+        const a=new Soldier(G.kit,'pilot',{gear:false,scale:i?.96:.91});
         dressEvacuee(a,i);
         a.pos.set(stop+(i?1:-1),y,track+4.25+(i?.22:0));
         a.yaw=a.bodyYaw=a.aimYaw=-2.4;a.mode='patrol';

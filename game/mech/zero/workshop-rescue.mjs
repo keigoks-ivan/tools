@@ -88,7 +88,7 @@ function furnish(root,M,mats,solid) {
 }
 
 function resident(kit,solid,parent,i) {
-  const actor=new Soldier(kit,'pilot',{world:solid,scale:i?.90:.96});
+  const actor=new Soldier(kit,'pilot',{gear:false,world:solid,scale:i?.90:.96});
   dressEvacuee(actor,i);
   actor.root.name='避難住戶・'+(i+1);
   parent.add(actor.root);

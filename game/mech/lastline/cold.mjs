@@ -19,9 +19,10 @@ export function pushStep(x, player, dt, silent = false) { const d = x - player.x
 
 function iceMaterial(base) {
   const m = base.clone(), old = base.onBeforeCompile; m.roughness = .3; m.metalness = .1; m.envMapIntensity = 1.9; m.roughnessMap = m.metalnessMap = null; m.emissiveMap = null; m.emissive.set(0x1c3a4c); m.emissiveIntensity = .55;
-  m.onBeforeCompile = (sh, r) => { old?.call(base, sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\nfloat iceL=dot(diffuseColor.rgb,vec3(.33));diffuseColor.rgb=mix(vec3(.36,.56,.68),vec3(.84,.94,.99),smoothstep(.02,.42,iceL));')
+  m.onBeforeCompile = (sh, r) => { old?.call(base, sh, r); const at = base.name === '士兵裝備' ? '#include <color_fragment>' : '#include <map_fragment>';   // 裝備的顏色在頂點上，要等它乘完才結冰
+    sh.fragmentShader = sh.fragmentShader.replace(at, at + '\nfloat iceL=dot(diffuseColor.rgb,vec3(.33));diffuseColor.rgb=mix(vec3(.36,.56,.68),vec3(.84,.94,.99),smoothstep(.02,.42,iceL));')
     .replace('#include <opaque_fragment>', 'float iceF=pow(1.-saturate(dot(normalize(vViewPosition),normal)),2.4);outgoingLight+=vec3(.42,.72,.9)*iceF;\n#include <opaque_fragment>'); };
-  m.customProgramCacheKey = () => 'cold-ice'; return m;
+  m.customProgramCacheKey = () => 'cold-ice' + (base.name === '士兵裝備' ? '-gear' : ''); return m;
 }
 function shardGeometry() {
   const P = [], q = (s) => { const x = Math.sin(s * 91.7) * 4375.5; return x - Math.floor(x); };
@@ -37,7 +38,7 @@ export function createCold(scene, solid, make = createAlly) {
 
   // ---- 凍住／解凍／打碎
   const iceOf = (m) => { let i = iceMats.get(m); if (!i) iceMats.set(m, (i = iceMaterial(m))); return i; };
-  function skin(e, frozen) { const M = e.s.kit.material(e.s.look), body = frozen ? iceOf(M.body) : M.body; for (const x of e.s.meshes) x.material = frozen || !/visor/i.test(x.name) ? body : M.visor; e.s.eye.visible = !frozen; }
+  function skin(e, frozen) { const M = e.s.kit.material(e.s.look), body = frozen ? iceOf(M.body) : M.body; for (const x of e.s.meshes) x.material = frozen || !/visor/i.test(x.name) ? body : M.visor; if (e.s.gear) { e.s.gearMat ||= e.s.gear.material; e.s.gear.material = frozen ? iceOf(e.s.gearMat) : e.s.gearMat; } e.s.eye.visible = !frozen; }
   function freeze(e, time = FREEZE.time) {
     if (e.dead || e.def?.gunner) return false;
     if (!e.s) { e.damage(9999, V(0, -1, 0), 'body', e.pos.clone()); return true; }

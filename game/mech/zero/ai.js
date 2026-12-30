@@ -23,7 +23,7 @@ export const TYPES = {
   heavy: { hp: 650, walk: 1.2, run: 2.8, burst: [7, 12], gap: 0.1, dmg: 8, speed: 55, acc: 0.06, scale: 1.12, look: 'heavy', gun: 'heavy', armor: 0.6, score: 400 },
   sniper: { hp: 110, walk: 1.3, run: 3.8, burst: [1, 1], gap: 1, dmg: 50, speed: 150, acc: 0.005, scale: 1, look: 'sniper', gun: 'sniper', score: 300 },
   // 盾兵：盾擋正面，慢慢往前壓；轉身慢，露出頭頂、腿和右手
-  shield: { hp: 170, walk: 1.35, run: 2.5, burst: [3, 5], gap: 0.2, dmg: 8, speed: 60, acc: 0.05, scale: 1.02, look: 'officer', gun: 'compact', score: 250 },
+  shield: { hp: 170, walk: 1.35, run: 2.5, burst: [3, 5], gap: 0.2, dmg: 8, speed: 60, acc: 0.05, scale: 1.02, look: 'officer', gear: 'riot', gun: 'compact', score: 250 },
 };
 
 export function hearNoise(G, p, radius, strength) {
@@ -72,7 +72,7 @@ export class Trooper {
     this.G = G; this.def = def;
     const T = (this.T = TYPES[def.type || 'trooper']);
     this.type = def.type || 'trooper';
-    this.s = new Soldier(G.kit, T.look, { weapon: makeEnemyRifle(T.gun), scale: T.scale, world: G.solid });
+    this.s = new Soldier(G.kit, T.look, { weapon: makeEnemyRifle(T.gun), scale: T.scale, gear: T.gear, world: G.solid });
     G.scene.add(this.s.root); G.scene.add(this.s.weapon);
     if (this.type === 'shield') { this.shield = this.s.shield = new Shield(SHIELD.enemy); G.scene.add(this.shield.root); }
     this.pos = this.s.pos; this.pos.set(def.x, def.y || 0, def.z);

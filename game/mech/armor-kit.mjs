@@ -63,6 +63,13 @@ function area(P, n) { let s = [0, 0, 0]; for (let i = 1; i < P.length - 1; i++) 
 class Tris {
   constructor() { this.p = []; this.n = []; this.e = []; }
   tri(a, b, c, n, e) { this.p.push(...a, ...b, ...c); this.n.push(...n, ...n, ...n); this.e.push(e, e, e); }
+  // 各角各自的法線：倒角看起來是圓的
+  soft(P, N, e) {
+    for (let i = 1; i < P.length - 1; i++) {
+      let a = i, b = i + 1; if (dot(cross(sub(P[a], P[0]), sub(P[b], P[0])), add(add(N[0], N[a]), N[b])) < 0) [a, b] = [b, a];   // 窄邊摺過頭時轉正，不留破口
+      this.p.push(...P[0], ...P[a], ...P[b]); this.n.push(...N[0], ...N[a], ...N[b]); this.e.push(e, e, e);
+    }
+  }
   poly(P, n, e = 0) { for (let i = 1; i < P.length - 1; i++) this.tri(P[0], P[i], P[i + 1], n, e); }
   quad(a, b, c, d, e = 0) { const n = unit(cross(sub(c, a), sub(d, b))); this.tri(a, b, c, n, e); this.tri(a, c, d, n, e); }
   get empty() { return !this.p.length; }
@@ -76,9 +83,9 @@ class Tris {
 }
 
 // 一塊裝甲。bevel＝倒角寬；panel＝面積大於這個值的面才做蓋板（0＝都不做）；gap＝蓋板離邊多遠；
-// lift＝蓋板比底面高多少；bolts＝蓋板四角釘螺栓；skip(n, 中心)＝true 的面不做蓋板（貼著機身、看不到的面）
+// lift＝蓋板比底面高多少；bolts＝蓋板四角釘螺栓；skip(n, 中心)＝true 的面不做蓋板（貼著機身、看不到的面）；round＝倒角用漸變法線，看起來是圓邊
 // 回傳 { body, groove, lid, bolt, faces }：四個幾何（沒有就是 null），分別上不同的漆；faces 供貼發光條
-export function chunk(pts, { bevel = 0.07, panel = 1.1, gap = 0.16, lift = 0.035, line = 0.05, bolts = true, skip = null, split = 0 } = {}) {
+export function chunk(pts, { bevel = 0.07, panel = 1.1, gap = 0.16, lift = 0.035, line = 0.05, bolts = true, skip = null, round = false } = {}) {
   const F = hullFaces(pts), body = new Tris(), groove = new Tris(), lid = new Tris(), bolt = new Tris(), at = new Map(), corner = new Map();
   for (const f of F) {
     f.area = area(f.p, f.n);
@@ -97,14 +104,16 @@ export function chunk(pts, { bevel = 0.07, panel = 1.1, gap = 0.16, lift = 0.035
     const w = f.id[(i + 1) % f.id.length];
     if (v > w) return;
     const a = at.get(v + '>' + w), b = at.get(w + '>' + v);
-    if (a && b) body.quad(a[1], a[0], b[1], b[0], 1);
+    if (!a || !b) return;
+    if (round) { const g = F.find((q) => q !== f && q.id.includes(v) && q.id.includes(w)), m = g?.n || f.n; body.soft([a[1], a[0], b[1], b[0]], [f.n, f.n, m, m], .6); }
+    else body.quad(a[1], a[0], b[1], b[0], 1);
   });
   // 角：把同一個角上各面的內縮點圍成一小片
   for (const [v, list] of corner) {
     if (list.length < 3) continue;
     const n = unit(list.reduce((a, [f]) => add(a, f.n), [0, 0, 0])), o = pts[v], u = unit(cross(n, Math.abs(n[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0])), w = cross(n, u);
-    const ring = list.map(([, q]) => { const r = sub(q, o); return [Math.atan2(dot(r, w), dot(r, u)), q]; }).sort((a, b) => a[0] - b[0]).map((a) => a[1]);
-    body.poly(ring, n, 1);
+    const ring = list.map(([f, q]) => { const r = sub(q, o); return [Math.atan2(dot(r, w), dot(r, u)), q, f.n]; }).sort((a, b) => a[0] - b[0]);
+    if (round) body.soft(ring.map((a) => a[1]), ring.map((a) => a[2]), .8); else body.poly(ring.map((a) => a[1]), n, 1);
   }
   for (const f of F) {
     let P = null, Q = null, R = null;
