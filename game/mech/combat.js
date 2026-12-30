@@ -1501,8 +1501,9 @@ export class Combat {
         e.volleyT -= dt; e.warn = 1;
         if (e.volleyT <= 0) {
           e.volley--; e.volleyT = 0.12; e.m.recoil = 0.25;
-          const p = e.m.bones.torso.localToWorld(V3((e.volley % 2 ? 1 : -1) * 3.2, 6.5, -1));
-          const v = V3(rand(-8, 8), rand(26, 34), 0).add(_a.set(Math.sin(e.face), 0, Math.cos(e.face)).multiplyScalar(14));
+          // 左右肩砲輪流，從砲口打出去
+          const p = e.m.bones.torso.localToWorld(V3((e.volley % 2 ? 1 : -1) * 2.75, 6.5, 5.7));
+          const v = V3(rand(-6, 6), rand(12, 18), 0).add(_a.set(Math.sin(e.face), 0, Math.cos(e.face)).multiplyScalar(28)); this.fx.muzzle(p, v, 'cannon');
           this.missiles.push({ own: 'enemy', pos: p, vel: v, target: 'player', t: 0, speed: v.length(), vmax: 115, acc: 90, turn: 1.45, dmg: 300, h: this.fx.missile('enemy'), life: 7.5, from: e.pos.clone() });
           this.audio.missileLaunch3d(p);
           if (!e.volley && e.act >= 2) this.duel.open(e, DUEL.open.volley);

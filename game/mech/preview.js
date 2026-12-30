@@ -22,13 +22,13 @@ const cockpit = new THREE.Scene();
 const cockCam = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.05, 20);
 
 const bar = document.querySelector('#bar i');
-const [A] = await Promise.all([loadAssets(renderer, (p) => { bar.style.width = (p * 100).toFixed(0) + '%'; }), loadHeroMech()]);
+const [A] = await Promise.all([loadAssets(renderer, (p) => { if (bar) bar.style.width = (p * 100).toFixed(0) + '%'; }), loadHeroMech()]);
 initMechMaterials(A);
 const world = new World(renderer, scene, A);
 const post = new Post(renderer, scene, camera, cockpit, cockCam);
 post.u.boot.value = 1;
 post.setSize(innerWidth, innerHeight);
-document.getElementById('title').classList.add('hide');
+document.getElementById('title')?.classList.add('hide');
 
 const q = new URLSearchParams(location.search);
 if(q.has('quality')) {

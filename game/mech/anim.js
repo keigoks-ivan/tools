@@ -3,7 +3,7 @@
 // 軀幹扭轉像伺服馬達（快、略過頭再停）、頭部「掃描—停住—再掃描」的機器人式轉頭、單眼沿滑軌快速跳動。
 // 美術（外型）在 mechs.js；這個檔只管動。
 import * as THREE from 'three';
-import { updateThrust } from './vector-thrust.mjs?v=2';
+import { updateThrust } from './vector-thrust.mjs?v=3';
 import { poseFreeHand } from './hand-motion.mjs';
 import { LOAD, ARC, TRANSITION } from './mech-clips.mjs?v=1';
 
@@ -84,7 +84,7 @@ export class MechMotion {
   constructor(m) {
     this.m = m;
     this.gait = m.root.userData.originalCangyan ? GAITS.cangyan : m.stance ? null : GAITS[m.schemeKey] || GAITS.grunt;
-    this.enemy = !m.stance && ENEMY[m.schemeKey];
+    this.enemy = !m.stance && ENEMY[m.schemeKey === 'hound' ? 'grunt' : m.schemeKey];
     this.load = new Float32Array(8); this.arc = new Float32Array(4);
     this.transition = new Float32Array(5);
     this.action = null; this.actionT = 0; this.moving = false;

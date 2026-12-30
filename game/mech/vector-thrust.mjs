@@ -18,8 +18,8 @@ export function updateThrust(motion, st, dt, yawRate, speed) {
     const sweep = motion.wingO * (.44 + .34*motion.flight + .07*travel) * (light ? .70 : heavy ? .81 : 1);
     const rate = light ? 18 : heavy ? 9 : 13;
     for (const w of m.wings) {
-      const turn = w.sx * motion.vector, rot = w.g.rotation;
-      rot.z = damp(rot.z, -w.sx * (sweep - .23*turn - .17*brake), rate, dt);
+      const turn = w.sx * motion.vector, rot = w.g.rotation, d = (w.hang ? -.62 : 1) * (w.soft || 1);   // hang＝往下垂的折翼，張開方向相反
+      rot.z = damp(rot.z, -w.sx * d * (sweep - .23*turn - .17*brake), rate, dt);
       rot.y = damp(rot.y, -w.sx * (.26*motion.wingO + .16*turn + .22*brake), rate, dt);
       rot.x = damp(rot.x, (.14 - .27*travel)*motion.wingO + .29*turn + .42*brake, rate, dt);
     }

@@ -6,9 +6,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { stencilAtlas, stencilUV } from './textures.js';
-import { updateWake } from './vector-thrust.mjs?v=2';
+import { updateWake } from './vector-thrust.mjs?v=3';
 import { fitAirframe } from './chassis-art.mjs';
 import { buildGripTarget } from './hand-motion.mjs';
+import { buildFoe, FOE_L, HEAVY_L } from './foe-art.mjs';
 import { applySurface, bakeOcclusion, setRestPositions } from './mech-surface.mjs';
 import { MechMotion, wrap, lerpAngle, damp } from './anim.js';
 import { createFootContactShadows } from './foot-contact.mjs?v=1';
@@ -32,6 +33,7 @@ export function initMechMaterials(A) {
   // 各種漆的設定；實際材質按機型建（要帶那台的遮蔽體積），見 paintFor()
   MATS.clean = { name: 'clean', wear: .8, dirt: .8, soot: 1.0, see: SEE };
   MATS.dirty = { name: 'dirty', wear: 1, dirt: 1, soot: .85 };
+  MATS.foe = { name: 'foe', wear: .32, dirt: .2, soot: .6, panels: .3, edge: .5 };   // 分件已做成幾何，貼圖的格線收淡；倒角提亮
   MATS.falcon = { name: 'falcon', wear: .8, dirt: .85, soot: .78, livery: 1 };
   MATS.ikaruga = { name: 'ikaruga', wear: .9, dirt: .9, soot: .85, livery: 2 };
   MATS.shadowOnly = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
@@ -43,7 +45,7 @@ function paintFor(recipe, occ) {
   occ.mats ??= {};
   return (occ.mats[recipe.name] ??= paintMaterial(recipe, occ));
 }
-function paintMaterial({ wear, dirt, soot, livery = 0, see = null }, occ) {
+function paintMaterial({ wear, dirt, soot, livery = 0, see = null, panels = 1, edge = 0 }, occ) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1 });
   const S = see || { c: { value: new THREE.Vector4() }, t: { value: new THREE.Vector4() }, a: { value: 0 }, res: { value: new THREE.Vector2(1, 1) } };
   m.onBeforeCompile = (sh) => {
@@ -51,6 +53,7 @@ function paintMaterial({ wear, dirt, soot, livery = 0, see = null }, occ) {
     sh.uniforms.dclMap = { value: stencilAtlas() };
     sh.uniforms.sootK = { value: soot };
     sh.uniforms.livery = { value: livery };
+    sh.uniforms.edgeK = { value: edge };
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
         uniform float livery;
@@ -68,7 +71,7 @@ function paintMaterial({ wear, dirt, soot, livery = 0, see = null }, occ) {
         vPbr = pbr; vDcl = dcl;`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-        uniform sampler2D dclMap; uniform float sootK;
+        uniform sampler2D dclMap; uniform float sootK, edgeK;
         uniform vec4 seeC, seeT; uniform vec2 seeRes; uniform float seeA;
         varying vec4 vPbr; varying vec4 vDcl;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -77,7 +80,8 @@ function paintMaterial({ wear, dirt, soot, livery = 0, see = null }, occ) {
         vec4 wv_dc = texture2D(dclMap, vDcl.xy);
         float wv_dA = wv_ti > 0.5 ? wv_dc.a * 0.92 : 0.0;
         vec3 wv_tc = wv_ti < 1.5 ? vec3(0.58, 0.56, 0.48) : wv_ti < 2.5 ? vec3(0.018) : wv_ti < 3.5 ? vec3(0.55, 0.36, 0.05) : wv_ti < 4.5 ? vec3(0.42, 0.03, 0.025) : wv_ti < 5.5 ? wv_dc.rgb : vec3(0.045, 0.05, 0.055);
-        diffuseColor.rgb = mix(diffuseColor.rgb, wv_tc, wv_dA);`)
+        diffuseColor.rgb = mix(diffuseColor.rgb, wv_tc, wv_dA);
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.7 + 0.055, edgeK * smoothstep(0.5, 1.0, vPbr.z));`)
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor = mix(vPbr.y, 0.5, wv_dA);`)
       .replace('#include <metalnessmap_fragment>', `float metalnessFactor = vPbr.x * (1.0 - wv_dA);
         {
@@ -98,10 +102,13 @@ function paintMaterial({ wear, dirt, soot, livery = 0, see = null }, occ) {
             float see_d = (4.0 * (2.0 * see_a.x + 3.0 * see_a.y - 4.0 * see_a.x * see_a.y) + 2.0 * see_b.x + 3.0 * see_b.y - 4.0 * see_b.x * see_b.y + 0.5) / 16.0;
             if (see_d < see_k) discard;
           }
-        }`);
+        }`)
+      // 金屬度 2＝自發光條（敵機邊線、噴口深處）
+      .replace('#include <lights_physical_fragment>', `if (vPbr.x > 1.5) { totalEmissiveRadiance += vColor.rgb; diffuseColor.rgb = vec3(0.0); metalnessFactor = 0.0; roughnessFactor = 1.0; }
+        #include <lights_physical_fragment>`);
   };
-  m.customProgramCacheKey = () => 'mech-paint';
-  return applySurface(m, occ, { wear, dirt });
+  m.customProgramCacheKey = () => 'mech-paint-2';
+  return applySurface(m, occ, { wear, dirt, panels });
 }
 const glowCache = new Map();
 function glow(r, g, b) {
@@ -476,7 +483,14 @@ const SCHEMES = {
     primer: P(0x4e5348, 0.03, 0.78),
     eye: [0.22, 1.5, 0.85], wear: 'clean',
   },
+  // 一般機：近黑色裝甲、紅光邊線。有 line 的配色用 foe-art.mjs 的新機身
   grunt: {
+    main: P(0x3b3e47, .2, .37), second: P(0x212329, .2, .45), accent: P(0x4a4e58, .25, .38), yellow: P(0x7d1a1c, 0, .5),
+    frame: P(0x4a4d53, .85, .36), dark: P(0x0d0e10, .2, .7), weapon: P(0x202227, .5, .42), sole: P(0x101113, 0, .9),
+    eye: [6, .5, .55], line: [1.5, .012, .03], hot: [2.6, .35, .12], wear: 'foe',
+  },
+  // 黑犬的老機體
+  hound: {
     main: P(0x4b5243, 0, 0.72), second: P(0x383d33, 0, 0.74), accent: P(0x5c6152, 0, 0.7), yellow: P(0x8f7433, 0, 0.62),
     frame: P(0x3c3f42, 0.75, 0.52), dark: P(0x18191a, 0.2, 0.7), weapon: P(0x2e3134, 0.45, 0.55), sole: P(0x131415, 0, 0.9),
     eye: [3.5, 0.35, 0.55], wear: 'dirty',
@@ -487,20 +501,20 @@ const SCHEMES = {
     eye: [0.35, 2.6, 2.2], wear: 'dirty',
   },
   ace: {
-    main: P(0x88292b, .13, .47), second: P(0x261e24, .23, .51), accent: P(0x2a2a2d, 0, 0.62), yellow: P(0x9a7a3a, 0, 0.55),
-    frame: P(0x3c3e42, 0.8, 0.5), dark: P(0x171718, 0.2, 0.66), weapon: P(0x2b2c2f, 0.45, 0.5), sole: P(0x131415, 0, 0.9),
-    eye: [3.5, 0.35, 0.55], wear: 'dirty',
+    main: P(0x741c27, .2, .36), second: P(0x26262b, .25, .42), accent: P(0xb98a38, .85, .3), yellow: P(0xb98a38, .85, .3),
+    frame: P(0x4a4b50, .85, .36), dark: P(0x101012, .2, .66), weapon: P(0x26272b, .5, .4), sole: P(0x131415, 0, .9), jet: P(0xb98a38, .85, .3),
+    eye: [6, 3.4, .5], line: [1.6, .75, .06], hot: [3.2, 1.2, .2], wear: 'foe',
   },
   // 突擊型量產機：暗紅＋黑＋橘色警示條（近戰突擊兵）
   brawler: {
-    main: P(0x5a1f1d, 0, 0.68), second: P(0x1f2023, 0, 0.7), accent: P(0xd9661a, 0, 0.58), yellow: P(0xe07a1e, 0, 0.52),
-    frame: P(0x34363a, 0.8, 0.5), dark: P(0x141415, 0.2, 0.68), weapon: P(0x2a2b2e, 0.45, 0.52), sole: P(0x111213, 0, 0.9),
-    eye: [3.5, 0.35, 0.55], wear: 'dirty',
+    main: P(0x4b4a4d, .2, .4), second: P(0x232224, .2, .48), accent: P(0xc2561a, .1, .42), yellow: P(0xc2561a, .1, .42),
+    frame: P(0x45474c, .85, .38), dark: P(0x101011, .2, .68), weapon: P(0x26272a, .5, .44), sole: P(0x111213, 0, .9),
+    eye: [6, 1.6, .3], line: [1.7, .26, .02], hot: [3, .8, .15], wear: 'foe',
   },
   heavy: {
-    main: P(0x4a4d51, 0, 0.7), second: P(0x2d3034, 0, 0.72), accent: P(0x8c5428, 0, 0.62), yellow: P(0x8c5428, 0, 0.62),
-    frame: P(0x3a3d41, 0.8, 0.5), dark: P(0x161617, 0.2, 0.7), weapon: P(0x2c2e32, 0.5, 0.5), sole: P(0x121314, 0, 0.9),
-    eye: [4, 1.4, 0.3], wear: 'dirty',
+    main: P(0x4d5545, .12, .46), second: P(0x3b3e42, .3, .44), accent: P(0x8c5428, .1, .5), yellow: P(0x8c5428, .1, .5),
+    frame: P(0x4b4e53, .85, .38), dark: P(0x111213, .2, .7), weapon: P(0x34373b, .55, .42), sole: P(0x121314, 0, .9),
+    eye: [6, 2.6, .3], line: [1.7, .62, .04], hot: [3.2, 1.1, .15], wear: 'foe',
   },
 };
 
@@ -545,8 +559,8 @@ export class Mech {
     this.glows = [];
     this.nozzles = [];
     this.rnd = rng(style.length * 131 + schemeKey.length * 17 + 7);
-    const hero = style === 'hero';
-    const L = (this.L = hero
+    const hero = style === 'hero', foe = !!S.line;
+    const L = (this.L = foe ? (style === 'heavy' ? HEAVY_L : FOE_L) : hero
       ? { pelvis: 10.6, hip: [1.35, -0.5, 0], knee: [0, -4.5, 0.12], ankle: [0, -4.3, -0.12], torso: [0, 0.7, 0], head: [0, 5.05, 0.4], shoulder: [3.15, 3.95, -0.05], elbow: -2.9, hand: -3.0 }
       : { pelvis: 9.75, hip: [1.55, -0.55, 0], knee: [0, -4.15, 0.15], ankle: [0, -3.75, -0.1], torso: [0, 0.7, 0], head: [0, 5.15, 0.55], shoulder: [3.4, 3.95, 0.05], elbow: -2.9, hand: -3.0 });
     const b = this.bones;
@@ -563,7 +577,7 @@ export class Mech {
       bone('knee' + n, b['hip' + n], ...L.knee);
       bone('ankle' + n, b['knee' + n], ...L.ankle);
     }
-    if (hero) this.buildHero(S); else this.buildGrunt(S, style);
+    if (hero) this.buildHero(S); else if (foe) buildFoe(this, S, style === 'heavy' ? 'heavy' : schemeKey, KIT); else this.buildGrunt(S, style);
     this.buildFlames();
     this.finish();
     this.occ = bakeOcclusion(this.meshes);
@@ -591,7 +605,7 @@ export class Mech {
     this.eye = M(T.eye); this.eyeRail = T.eyeRail;
     this.weapon = M(T.weapon); this.muzzleLocal = T.muzzleLocal.clone(); this.muzzleOpen = T.muzzleOpen;
     this.saber = M(T.saber);
-    this.wings = T.wings ? T.wings.map((w) => ({ g: M(w.g), sx: w.sx })) : null;
+    this.wings = T.wings ? T.wings.map((w) => ({ ...w, g: M(w.g) })) : null;
     this.height = T.height;
     if (T.footToe) { this.footToe = T.footToe; this.footHeel = T.footHeel; }
     this.stance = T.stance;
@@ -1836,5 +1850,8 @@ function glowTex() {
   _glow = new THREE.CanvasTexture(c);
   return _glow;
 }
+
+// 給 foe-art.mjs 用的零件工具
+const KIT = { blk, cyl, sph, prof, lathe, merge, at, nut, ribs, hose, rod, sten, digits, glowTex, GROOVE, GLASS, UNITS };
 
 export { wrap, lerpAngle, damp };

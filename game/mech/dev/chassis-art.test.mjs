@@ -63,7 +63,7 @@ test('pilot and companion share geometry, keep independent poses and never outfi
   assert.notEqual(a.wings[0].g.geometry,b.wings[0].g.geometry);
   const enemy = new Mech('grunt');
   assert.equal(fairings(enemy).length,0);
-  assert.equal(enemy.wings,null);
+  assert.equal(enemy.airframe,undefined);
 });
 
 test('restarting a two-companion mission reuses the same numbered armour on each chassis', () => {

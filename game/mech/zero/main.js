@@ -251,7 +251,7 @@ if (titlePilot) {
 const titleIdle = { vel: new THREE.Vector3(), grounded: true, boost: 0, torsoYaw: Math.PI + (campaign ? .27 : -.21), pitch: 0, thrust: 0, aim: null, lean: 0 };
 const idleSt = { vel: new THREE.Vector3(), grounded: true, boost: 0, torsoYaw: Math.PI, pitch: 0.05, thrust: 0, aim: null, lean: 0 };
 for (let i = 0; i < 30; i++) hero.animate(1 / 30, idleSt);
-const hound = new Mech('grunt', 'grunt');
+const hound = new Mech('grunt', 'hound');
 hound.root.visible = false; scene.add(hound.root);
 window.__renderer = renderer; window.__post = post; window.__scene = scene; window.__solid = solid; window.__map = map; window.__hero = hero; window.__titleHero = titleHero; window.__world = world;
 

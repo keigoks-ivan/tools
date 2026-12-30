@@ -16,7 +16,7 @@ export const MPOSE = {
 for (const k in MPOSE) MPOSE[k] = blendPose(MPOSE[k], MPOSE[k], 0);   // 補滿沒寫到的關節
 export class Mate {
   constructor(scene) {
-    const m = this.m = new Mech('grunt', 'grunt'); this.root = m.root; this.root.name = '黑犬的機甲'; scene.add(this.root); equipSaber(m, new THREE.Color(3.4, .5, .16)); this.pos = this.root.position; this.vel = V(); this.yaw = Math.PI; this.jump = null; this.pose = null; this.poseK = 0; this.fireT = 1; this.floor = 0; this.goal = V(); this.flying = false; this.aim = null; this.shot = null; this.arm = true;
+    const m = this.m = new Mech('grunt', 'hound'); this.root = m.root; this.root.name = '黑犬的機甲'; scene.add(this.root); equipSaber(m, new THREE.Color(3.4, .5, .16)); this.pos = this.root.position; this.vel = V(); this.yaw = Math.PI; this.jump = null; this.pose = null; this.poseK = 0; this.fireT = 1; this.floor = 0; this.goal = V(); this.flying = false; this.aim = null; this.shot = null; this.arm = true;
     // 紅圍巾：跟他本人一樣
     const red = new THREE.MeshStandardMaterial({ color: 0xa8121a, roughness: .92, side: THREE.DoubleSide }), g = new THREE.Group(), roll = new THREE.Mesh(new THREE.TorusGeometry(1.75, .62, 8, 22).rotateX(Math.PI / 2).scale(1.15, .8, 1.1), red); g.add(roll); this.tails = [-1, 1].map((k) => { const t = new THREE.Mesh(new THREE.PlaneGeometry(1.5, k < 0 ? 9.5 : 7.4, 5, 12).translate(0, k < 0 ? -4.75 : -3.7, 0), red); t.position.set(k * .7, 0, -1.7); t.userData.b = t.geometry.attributes.position.array.slice(); g.add(t); return t; }); g.traverse((o) => { o.castShadow = true; }); m.bones.torso.add(g); g.position.set(0, 4.6, 0); this.t = 0;
   }
