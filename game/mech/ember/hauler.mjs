@@ -25,7 +25,7 @@ export class Hauler {
   }
   cabin(on) { this.inside.visible = on; for (const o of this.shellParts) o.visible = !on; this.seated = on; }
   // v＝往前的速度、side＝往左的速度；drill 0..1、lift 0..1（鏟斗舉起）、grab＝有東西在鏟斗裡
-  update(dt, { v = 0, side = 0, turn = 0, drill = 0, lift = 0, grab = 0, push = 0, look = 0, press = 0 } = {}) {
+  update(dt, { v = 0, side = 0, turn = 0, drill = 0, lift = 0, grab = 0, push = 0, look = 0 } = {}) {
     const speed = Math.hypot(v, side), want = clamp(speed / 5, 0, 1), before = this.phase; this.move = damp(this.move, Math.max(want, Math.abs(turn) > .25 ? .22 : 0), 6, dt); this.phase += dt * Math.max(speed / RIG.stride, Math.abs(turn) > .25 ? .8 : 0); let step = 0;
     const reach = RIG.stride * .6 * .5 * clamp(speed / 5, .12, 1.15) * this.move, dirZ = speed > .1 ? v / speed : 0, dirX = speed > .1 ? side / speed : 0, bob = Math.abs(Math.sin(this.phase * Math.PI * 2)) * .13 * this.move; this.dip = damp(this.dip, 0, 7, dt);
     const drop = .04 + bob + this.dip + this.fall * 2.1, hy = RIG.hip - drop; this.hips.position.y = hy; this.hips.position.x = Math.sin(this.phase * Math.PI * 2) * .10 * this.move; this.hips.rotation.z = Math.sin(this.phase * Math.PI * 2) * .025 * this.move + this.roll * .4;
@@ -33,12 +33,12 @@ export class Hauler {
       const u = this.phase + (L.s > 0 ? 0 : .5), [f, up] = footPath(u, reach), z = f * dirZ, x = f * dirX, y = up * .62 * this.move, [a, b] = legIK(z + .02, -(hy - RIG.foot - y)); L.th.position.set(L.s * RIG.gap + this.hips.position.x, hy, 0); L.th.rotation.set(a, 0, x * .24 * .9 + this.fall * L.s * .1); L.sh.rotation.x = b; L.ft.rotation.set(-a - b + up * .25 * dirZ * this.move, 0, -x * .22);
       if (Math.floor(u) !== Math.floor(before + (L.s > 0 ? 0 : .5)) && this.move > .12) { step = L.s; this.dip = .07 * this.move; }
     }
-    this.press = damp(this.press || 0, press, 5, dt); this.lift = damp(this.lift, lift, lift > this.lift ? 13 : 6, dt); this.thrust = damp(this.thrust, drill, 9, dt); this.spinV = damp(this.spinV, drill ? 26 : 0, drill ? 5 : 1.6, dt); this.spin += this.spinV * dt; this.lean = damp(this.lean, clamp(v / 8, -1, 1) * .05 + this.thrust * .05 + push, 5, dt);
+    this.lift = damp(this.lift, lift, lift > this.lift ? 13 : 6, dt); this.thrust = damp(this.thrust, drill, 9, dt); this.spinV = damp(this.spinV, drill ? 26 : 0, drill ? 5 : 1.6, dt); this.spin += this.spinV * dt; this.lean = damp(this.lean, clamp(v / 8, -1, 1) * .05 + this.thrust * .05 + push, 5, dt);
     this.torso.rotation.set(this.lean + this.fall * .22, 0, this.roll); this.torso.position.z = this.thrust * .12; this.wheel.children[0].rotation.y = damp(this.wheel.children[0].rotation.y, -look * 6 - side * .08, 6, dt);
     const sw = Math.sin(this.phase * Math.PI * 2) * .10 * this.move, buzz = this.thrust * .012, j = () => (Math.random() - .5) * buzz, k = this.lift, t = this.thrust, G = grab, L = this.left, R = this.right;
     // 平常：兩手往前半伸。鑽：右臂往前頂、往中間收。舉：左臂抬到擋風玻璃前面，斗背朝外
     L.up.rotation.set(lerp(-.72 + sw, lerp(-1.16, -1.10, G), k), lerp(-.10, -.40, k), 0); L.fo.rotation.set(lerp(-.86, lerp(-.50, -.52, G), k), 0, 0); L.tool.rotation.set(lerp(.10, lerp(-.35, .25, G), k), 0, 0);
-    R.up.rotation.set(lerp(-.78 - sw, -1.24, t) + j(), lerp(.10, .33, t) + j(), 0); R.fo.rotation.set(lerp(-.90, -.42, t) + j(), 0, 0); R.tool.rotation.set(0, 0, 0); if (this.press > .01) { const q = this.press; for (const A of this.arms) { A.up.rotation.x = lerp(A.up.rotation.x, -1.75, q); A.up.rotation.y = lerp(A.up.rotation.y, A.s * -.16, q); A.fo.rotation.x = lerp(A.fo.rotation.x, -.95, q); } L.tool.rotation.x = lerp(L.tool.rotation.x, 1.1, q); } R.tool.children[0].rotation.y = -this.spin;
+    R.up.rotation.set(lerp(-.78 - sw, -1.24, t) + j(), lerp(.10, .33, t) + j(), 0); R.fo.rotation.set(lerp(-.90, -.42, t) + j(), 0, 0); R.tool.rotation.set(0, 0, 0); R.tool.children[0].rotation.y = -this.spin;
     return step;
   }
   tip(which, out = V()) { const o = which === 'drill' ? this.right.tool : this.left.tool; o.updateWorldMatrix(true, false); return out.set(0, which === 'drill' ? -2.8 : -1.5, which === 'drill' ? 0 : .3).applyMatrix4(o.matrixWorld); }

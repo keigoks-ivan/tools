@@ -13,7 +13,7 @@ export function buildSite({ scene, solid, pack, surf, models, tex }) {
   const box = (x, z, w, d, h, mat = 'concrete', o = {}) => solid.add({ x0: x - w / 2, x1: x + w / 2, y0: 0, y1: h, z0: z - d / 2, z1: z + d / 2, mat, ...o });
   root.add(mudGround(tex, { wet: .34, tint: [.37, .33, .28] }));
   // ---- 圍板
-  const F = []; for (let z = SITE.z0 + 1.5; z < SITE.z1; z += 3) for (const s of [-1, 1]) if (![22, 26, 36, 8, 40].some((q) => Math.abs(z - q) < 3.4)) F.push([s * SITE.x, z, s > 0 ? -Math.PI / 2 : Math.PI / 2]); for (let x = -SITE.x + 1.5; x < SITE.x; x += 3) if (Math.abs(x) > 6) F.push([x, SITE.z0, Math.PI]);
+  const F = []; for (let z = SITE.z0 + 1.5; z < SITE.z1; z += 3) for (const s of [-1, 1]) if (![22, 26, 36, 8, 40, -50, -47].some((q) => Math.abs(z - q) < 3.4)) F.push([s * SITE.x, z, s > 0 ? -Math.PI / 2 : Math.PI / 2]); for (let x = -SITE.x + 1.5; x < SITE.x; x += 3) if (Math.abs(x) > 6) F.push([x, SITE.z0, Math.PI]);
   const hoard = batch('hoard', F.length, '圍板'); for (const [x, z, ry] of F) hoard.add(x, 0, z, ry); for (const s of [-1, 1]) solid.add({ x0: s > 0 ? SITE.x - .3 : -SITE.x - 1.5, x1: s > 0 ? SITE.x + 1.5 : -SITE.x + .3, y0: 0, y1: 12, z0: SITE.z0, z1: SITE.z1, mat: 'metal', noFloor: true }); solid.add({ x0: -SITE.x, x1: SITE.x, y0: 0, y1: 12, z0: SITE.z0 - 1.5, z1: SITE.z0 + .3, mat: 'metal', noFloor: true }); solid.add({ x0: -SITE.x, x1: SITE.x, y0: 0, y1: 12, z0: SITE.z1, z1: SITE.z1 + 1, mat: 'metal', noFloor: true });
   // ---- 擋土牆：一片一片，鑽破就少一片
   const wb = batch('wall', WALLS.length, '擋土牆'), walls = WALLS.map((x) => ({ id: wb.add(x, 0, WALL_Z, 0), x, z: WALL_Z, hp: 1, box: box(x, WALL_Z, 6.22, .7, 5.2) }));

@@ -148,7 +148,7 @@ export class HUD {
     if (this.prompt) {
       x.textAlign = 'center'; x.font = `600 19px ${BODY}`;
       const compact = this.touchLayout && H < 520;
-      const px = this.touchLayout ? cx - 60 : cx, py = compact ? cy - 70 : cy + 60;
+      const px = this.touchLayout ? cx - 60 : cx, py = compact ? cy - 70 : cy + (G.unarmed === 1 ? 118 : 60);
       const room = this.touchLayout ? W - 446 : W - 12;
       const t = this.prompt, tw = Math.min(room,x.measureText(t).width+36);
       x.fillStyle = 'rgba(5,12,16,0.85)'; x.fillRect(px - tw / 2, py, tw, 30);
