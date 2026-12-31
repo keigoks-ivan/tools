@@ -30,7 +30,7 @@ export class Crowd {
   update(dt, { front = 20, rate = .02, eye, back = -13, gone = 1e9, fire = null } = {}) {
     const shots = []; this.clock = (this.clock || 0) + dt; this.rank(eye); this.spread(dt); this.troop?.begin(); for (const m of this.men) {
       if (m.st === 'off') continue; m.t += dt;
-      if (m.st === 'down') { m.fall = Math.min(1, m.fall + dt * 2.6); if (m.t < .8) m.yaw += (m.twist || 0) * dt / .8; m.v = damp(m.v, 0, 5, dt); m.z += m.v * dt * m.dir; if (m.t > 9 && (m.z < eye.z - 14 || Math.hypot(m.x - eye.x, m.z - eye.z) > 34)) { m.x = m.lane; m.z = back + rr(-5, 2); m.st = 'run'; m.fall = 0; m.t = 0; m.wait = rr(0, 4); m.ladder = null; } }
+      if (m.st === 'down') { m.fall = Math.min(1, m.fall + dt * 2.6); if (m.t < .8) m.yaw += (m.twist || 0) * dt / .8; m.v = damp(m.v, 0, 5, dt); m.z += m.v * dt * m.dir; if (!this.keep && m.t > 9 && (m.z < eye.z - 14 || Math.hypot(m.x - eye.x, m.z - eye.z) > 34)) { m.x = m.lane; m.z = back + rr(-5, 2); m.st = 'run'; m.fall = 0; m.t = 0; m.wait = rr(0, 4); m.ladder = null; } }
       else if (m.up) this.scale(m, dt);
       else {
         const top = this.climb && front > this.climb.z1 && m.z < this.climb.z0 + .1, goal = this.stand ? this.stand(m.x, front + m.stop) : front + m.stop, far = goal - m.z; m.wait -= dt; if (far > 2.5 && m.wait < 0) m.go = true; if (far < .3) { if (m.go) m.wait = rr(.1, 1.6); m.go = false; }

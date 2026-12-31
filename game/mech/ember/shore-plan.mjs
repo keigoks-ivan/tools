@@ -39,8 +39,12 @@ const HOPS = [[-27.2, 27.2, 88, 90.8], [-17.4, 17.4, 104.8, 107.6]];
 export function leap(x, z) { for (const [x0, x1, z0, z1] of HOPS) if (x > x0 && x < x1 && z > z0 - .8 && z < z1 + .8) return Math.sin(Math.PI * (z - z0 + .8) / (z1 - z0 + 1.6)) * .55; return 0; }
 export function standAt(x, z) { for (const [x0, x1, z0, z1] of HOPS) if (x > x0 && x < x1 && z > z0 - 1.4 && z < z1 + 1.4) return z0 - 1.5; return z; }
 export const CHARGE = { n: 130, speed: 5.4, lanes: 78, fallRate: .05 };
-export const FIGHTS = [{ at: 84, foes: [['trooper', -8, 89.4], ['trooper', 8, 89.4], ['trooper', -14, 89.4], ['officer', 13, 89.4]] }, { at: 89, foes: [['trooper', -22, 89.4], ['trooper', 22, 89.4], ['trooper', -15.4, 99], ['trooper', 15.4, 99], ['shield', 15.4, 95]] }, { at: 104, foes: [['trooper', -9, 106.2], ['trooper', 9, 106.2], ['shield', 0, 108], ['officer', 4, 111], ['trooper', -4, 111]] }];
-export const GUN = { x: 0, z: 131.6, y: TOP, shots: 6, reload: 1.9, speed: 260 };
+// 反攻：敵人從左邊的荒地衝過來，你在左側壕溝用機槍擋。x：他們停下來開火的距離；z：正面多寬
+export const HOLD = { x: -17.4, y: LAND + .98, z: 98, n: 140, waves: 5, gap: 9.5, from: [-84, -75], to: [-36, -18], wide: [84, 113], every: .075, dmg: 6 };
+// 敵方坦克：從右邊開過來，停下來就對著砲台開砲 [停車的 x, z, 第幾批]
+export const ARMOR = { from: 132, speed: 8.5, reload: .85, hp: 1, dmg: 15, every: 5.2, at: [[52, 122, 0], [60, 112, 0], [64, 126, 1], [54, 134, 1], [68, 116, 1], [58, 106, 2], [70, 132, 2], [62, 120, 2], [50, 113, 2], [54, 128, 3], [62, 109, 3], [72, 122, 3], [48, 118, 3]] };
+export const FIGHTS = [{ at: 84, foes: [['trooper', -8, 89.4], ['trooper', 8, 89.4], ['trooper', -14, 89.4], ['officer', 13, 89.4]] }, { at: 88, foes: [['trooper', -22, 89.4], ['trooper', 22, 89.4], ['officer', -19, 89.4], ['trooper', 18, 89.4]] }, { at: 88.4, foes: [['trooper', -15.4, 99], ['trooper', -15.4, 102], ['shield', -15.4, 95], ['trooper', 15.4, 99], ['shield', 15.4, 95]] }, { at: 96, held: true, foes: [['trooper', -3, 106.2], ['trooper', 4, 106.2], ['shield', 0, 106.2], ['trooper', 13, 106.2]] }, { at: 104, held: true, foes: [['trooper', -9, 106.2], ['trooper', 9, 106.2], ['shield', 0, 108], ['officer', 4, 111], ['trooper', -4, 111]] }];
+export const GUN = { x: 0, z: 131.6, y: TOP, shots: 8, reload: 1.9, speed: 260 };
 // 直的壕溝牆：把每段矩形的邊切掉和別段相接的部分。回傳 [x0, x1, z0, z1]（牆厚 .3，往外長）
 export function trenchWalls(step = .7) {
   const out = [], rects = [...TRENCHES, PLAT], open = (x, z) => rects.some((t) => x > t[0] && x < t[1] && z > t[2] && z < t[3]) || z < 74.3 && Math.abs(x) < 1.8, e = .05;

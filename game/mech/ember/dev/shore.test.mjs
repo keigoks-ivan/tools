@@ -32,3 +32,7 @@ test('遠處的人跑步時腳踩在地上：髖部跟著最低的那隻腳走�
 test('跨壕溝是跳過去，不會停在半空', () => {
   assert.equal(P.leap(0, 80), 0); assert.ok(P.leap(0, 89.4) > .4); for (let z = 80; z < 112; z += .5) assert.equal(P.leap(0, P.standAt(0, z)), 0, `z=${z}`); for (const x of P.LADDERS.at) assert.ok(!P.inTrench(x, 100, .3) || x === -16.2, `${x}`);
 });
+test('後半段一直有仗打：壕溝五波、反攻一百多人、坦克分批來', () => {
+  assert.ok(P.FIGHTS.length >= 5 && P.FIGHTS.some((w) => w.held)); assert.ok(P.HOLD.n > 100 && P.HOLD.to[1] < P.HOLD.x && P.HOLD.from[1] < P.HOLD.to[0]); assert.ok(P.TRENCHES.some((t) => P.HOLD.x + 2 > t[0] && P.HOLD.x + 2 < t[1] && P.HOLD.z > t[2] && P.HOLD.z < t[3]));
+  const packs = new Set(P.ARMOR.at.map((a) => a[2])); assert.deepEqual([...packs].sort(), [0, 1, 2, 3]); for (const [x, z] of P.ARMOR.at) { const a = Math.atan2(x - P.GUN.x, z - P.GUN.z); assert.ok(a > 1 && a < 2.8 && Math.hypot(x, z - P.GUN.z) > 40, `${x},${z}`); }
+});
