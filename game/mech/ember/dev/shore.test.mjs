@@ -24,3 +24,11 @@ test('從砲台看得到整片海灘；模型檔有第三章要的零件', () =>
   for (const k of ['mTorso', 'mCannon', 'eTorso', 'eHead', 'sBody', 'craft', 'ramp', 'ship', 'hedge', 'bunker', 'seaWall', 'gap', 'bags', 'planks', 'gunBase', 'gunBarrel']) assert.ok(h[k], k);
   assert.ok(CHAPTERS.find((c) => c.n === 3).ready);
 });
+test('遠處的人跑步時腳踩在地上：髖部跟著最低的那隻腳走，步伐接得起來', async () => {
+  const src = readFileSync(new URL('../crowd.mjs', import.meta.url), 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, '').split('export function clothMaterial')[0], cut = src.slice(src.indexOf('const GAIT'), src.indexOf('const STRIDE')), { gait, reach } = new Function(cut + 'return { gait, reach };')();
+  for (let p = 0; p < 1; p += .02) { const [a, b] = [gait(p), gait(p + .5)], h = Math.max(reach(-a[0], a[1]), reach(-b[0], b[1])); assert.ok(h > .7 && h < 1.02, `${p}: ${h}`); }
+  const a = gait(.9999), b = gait(0); assert.ok(Math.abs(a[0] - b[0]) < .01 && Math.abs(a[1] - b[1]) < .01);
+});
+test('跨壕溝是跳過去，不會停在半空', () => {
+  assert.equal(P.leap(0, 80), 0); assert.ok(P.leap(0, 89.4) > .4); for (let z = 80; z < 112; z += .5) assert.equal(P.leap(0, P.standAt(0, z)), 0, `z=${z}`); for (const x of P.LADDERS.at) assert.ok(!P.inTrench(x, 100, .3) || x === -16.2, `${x}`);
+});

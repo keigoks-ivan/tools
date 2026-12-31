@@ -33,6 +33,11 @@ export const NESTS = [{ x: -23, z: 79.5, ry: .16 }, { x: 13, z: 79.5, ry: -.08 }
 export const MG = { every: .075, speed: 150, dmg: 9, spread: .020, sweep: 1.5, need: 1, decay: .30, hit: .24, blind: 4.2 };
 // 你在這條線之前，友軍也不會超過（z）
 export const FRONT = [17, 27, 44, 70];
+// 一大群人衝過壕溝：橫的跳過去（回傳離地多高），直的繞開
+export const LADDERS = { z0: 71.7, z1: 74.3, lean: 1.0, y: 7.42, at: [-43, -40, -37, -34, -31, -16.2, -13, -9.8, 19.8, 22.4, 25, 40.6, 43.4] };
+const HOPS = [[-27.2, 27.2, 88, 90.8], [-17.4, 17.4, 104.8, 107.6]];
+export function leap(x, z) { for (const [x0, x1, z0, z1] of HOPS) if (x > x0 && x < x1 && z > z0 - .8 && z < z1 + .8) return Math.sin(Math.PI * (z - z0 + .8) / (z1 - z0 + 1.6)) * .55; return 0; }
+export function standAt(x, z) { for (const [x0, x1, z0, z1] of HOPS) if (x > x0 && x < x1 && z > z0 - 1.4 && z < z1 + 1.4) return z0 - 1.5; return z; }
 export const CHARGE = { n: 130, speed: 5.4, lanes: 78, fallRate: .05 };
 export const FIGHTS = [{ at: 84, foes: [['trooper', -8, 89.4], ['trooper', 8, 89.4], ['trooper', -14, 89.4], ['officer', 13, 89.4]] }, { at: 89, foes: [['trooper', -22, 89.4], ['trooper', 22, 89.4], ['trooper', -15.4, 99], ['trooper', 15.4, 99], ['shield', 15.4, 95]] }, { at: 104, foes: [['trooper', -9, 106.2], ['trooper', 9, 106.2], ['shield', 0, 108], ['officer', 4, 111], ['trooper', -4, 111]] }];
 export const GUN = { x: 0, z: 131.6, y: TOP, shots: 6, reload: 1.9, speed: 260 };

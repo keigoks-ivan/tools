@@ -4,6 +4,7 @@ import { Stage } from './stage.mjs';
 import { loadPack, solo } from './scrap.mjs';
 import { buildBridge, cable } from './bridge.mjs';
 import { Troop } from './troop.mjs';
+import { STRIDE } from './crowd.mjs';
 import { Duel, Fighter, DUEL } from './duel.mjs';
 import { DECK, WALK, L as SPAN, height, HATCH, UP, FOES, CLOCK, ARENA, RUN, ORDER, ZIP } from './bridge-plan.mjs';
 import { LINES } from './script.mjs';
@@ -28,7 +29,7 @@ export async function build(ctx) {
   function crowd(mode) { S.crowd = mode; men.forEach((m, i) => { m.z = mode === 'flow' ? -26 + i * 9.4 : mode === 'late' ? 66 - i * 2.1 : 205 - m.stop * 1.6 - i * .3; m.low = mode === 'stuck' ? 1 : 0; }); }
   function runMen(dt) {
     const deck = G.playerEye.y > DECK || C.film; troop.root.visible = deck; troop.begin(); const lim = S.crowd === 'flow' ? 1e9 : 206;
-    men.forEach((m) => { const go = m.z < lim - m.stop; if (go) { m.z += m.v * dt * (S.crowd === 'late' ? .55 + .45 * (1 - (S.duelK ?? 1)) : 1); m.ph += dt * m.v / 2.9; } m.low = damp(m.low, go ? 0 : .9, 4, dt); if (S.crowd === 'flow' && m.z > SPAN + 30) m.z = -30 - rr(0, 20); let x = m.d; for (const w of Y.wrecks) { const near = clamp(1 - (Math.abs(w.z - m.z) - 5) / 6, 0, 1); x += (Math.sign(-w.x) * 1.7 - x) * near * .9; } if (deck) troop.put(x, m.z < 0 || m.z > SPAN ? height(x, m.z) : DECK, m.z, 0, m.s, m.ph, go ? 0 : m.low, 0); }); troop.end();
+    men.forEach((m) => { const go = m.z < lim - m.stop; if (go) { m.z += m.v * dt * (S.crowd === 'late' ? .55 + .45 * (1 - (S.duelK ?? 1)) : 1); m.ph += dt * m.v / STRIDE; } m.low = damp(m.low, go ? 0 : .9, 4, dt); if (S.crowd === 'flow' && m.z > SPAN + 30) m.z = -30 - rr(0, 20); let x = m.d; for (const w of Y.wrecks) { const near = clamp(1 - (Math.abs(w.z - m.z) - 5) / 6, 0, 1); x += (Math.sign(-w.x) * 1.7 - x) * near * .9; } if (deck) troop.put(x, m.z < 0 || m.z > SPAN ? height(x, m.z) : DECK, m.z, 0, m.s, m.ph, go ? 0 : m.low, 0); }); troop.end();
   }
   // ---- 敵軍砲擊橋頭：遠處火光、橋底掉灰
   function shells(dt) {
