@@ -227,7 +227,7 @@ export class Destruct {
   }
 
   // 爆炸：傷害範圍內的敵人、玩家、其他道具（油桶會連鎖，稍微延遲比較好看）
-  explode(p, s = 1) {
+  explode(p, s = 1, bits = 1) {
     const G = this.G, r = 4.5 * s; this.blasting = true;
     G.fx.explode(p, s); G.audio.explosion(p, 0.7 * s);
     G.splash(p, r, 110 * s);
@@ -242,7 +242,7 @@ export class Destruct {
     }
     this.blasting = false;
     // 牆面也噴出大塊碎石
-    for (let i = 0; i < 14 * s; i++) this.debris.spawn(p, new THREE.Vector3(rr(-1, 1), rr(0.3, 1.5), rr(-1, 1)).multiplyScalar(rr(3, 9)), Math.random() < 0.5 ? (G.haul?.active ? 'metal' : 'concrete') : 'dark', rr(0.3, 0.8), rr(8, 14));
+    for (let i = 0; i < 14 * s * bits; i++) this.debris.spawn(p, new THREE.Vector3(rr(-1, 1), rr(0.3, 1.5), rr(-1, 1)).multiplyScalar(rr(3, 9)), Math.random() < 0.5 ? (G.haul?.active ? 'metal' : 'concrete') : 'dark', rr(0.3, 0.8), rr(8, 14));
   }
 
   // 爆炸最近的那面牆轟開大洞（一次最多一面；離牆 1.7 m 內才算）

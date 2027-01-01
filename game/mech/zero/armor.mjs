@@ -51,7 +51,7 @@ export class ArmorFleet {
   }
 }
 
-class Heavy {
+export class Heavy {
   constructor(G, fleet, id, hp) {
     this.G = G; this.fleet = fleet; this.key = id; this.hp = this.hp0 = hp; this.dead = false; this.id = G.nextId++; this.T = {};
     this.pos = V(); this.vel = V(); this.aim = V(); this.home = V(); this.lastSeen = V(); this.yaw = 0; this.pitch = 0; this.roll = 0; this.t = rr(0, 9);
@@ -105,7 +105,7 @@ export class Tank extends Heavy {
   }
   kill() {
     const G = this.G, p = this.pos; this.dead = true; this.hp = 0; this.mode = 'dying'; this.clock = 0; this.line.visible = false; G.audio.vehicleStop?.(this.key); this.boomN = 0;
-    G.destruct.explode(V(p.x, p.y + 1.6, p.z), 1.7); G.shake(clamp(1.3 - p.distanceTo(G.playerEye) / 45, .2, 1)); this.fleet.onKill?.(this);
+    G.destruct.explode(V(p.x, p.y + 1.6, p.z), 1.7, 0); G.shake(clamp(1.3 - p.distanceTo(G.playerEye) / 45, .2, 1)); this.fleet.onKill?.(this);
   }
   get top() { return _c.set(this.pos.x, this.pos.y + 2.5, this.pos.z); }
   update(dt) {

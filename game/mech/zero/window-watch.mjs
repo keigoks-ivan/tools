@@ -33,6 +33,9 @@ export function createWatch(light) {
   function update(dt, g, done) {
     if (!live) return; G = g; t += dt; const p = G.player.pos, h = H(), inside = atWindows(p) && !done.has('I0');
     if (mode === 'off') { if (inside && !G.player.dead && (wait += dt) > .5 && !came) { came = true; drop(clamp(p.x + 5, STREET.x0, STREET.x1), STREET.z); last.copy(G.playerEye); look.copy(G.playerEye); } return; }
+    // 打穿牆、人也跑出來之後：一跳離開後院，換直升機上場
+    if (!punch && done.has('I2') && mode !== 'up') { mode = 'up'; clock = 0; light.off(); G.audio.enemyBoost?.('one-eye', eye, 1); G.shake(.5); for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283; G.fx.puff(V(base().x + Math.cos(a) * 2.4, .5, base().z + Math.sin(a) * 2.4), [.5, .47, .43], 3.4); } }
+    if (mode === 'up') { clock += dt; base().y += (8 + clock * 62) * dt; base().x += clock * 16 * dt; if (clock > 1.35) { G.audio.enemyBoost?.('one-eye', eye, 0); off(); } return; }
     if (!punch && !leap && mode !== 'leave' && done.has('I0')) { mode = 'leave'; clock = 0; }
     if (mode === 'leave' && (clock += dt) > 3.2) { off(); return; }
     const pos = base();

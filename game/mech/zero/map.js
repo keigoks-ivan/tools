@@ -1166,15 +1166,15 @@ export function buildMap(scene, mats, solid, PL = null, surfaces = null) {
   P.sandbags(6, -45, 3.2, Math.PI / 2); P.sandbags(9, -37, 4, 0);
   room(10, 14, -47, -43, { h: 2.8, wall: 'metal', ext: 'metal', floor: 'metal', doors: { n: [[12, 1.1]] }, windows: { w: [[-45, 2.4]], s: [[12, 2.4]] }, lightP: 1 });
   b.deco('hazard', 9.3, 9.48, 0, 3.4, -43.1, -42.9);
-  P.container(20, -44.5, 0); P.container(20, -44.5, 0, 2.6, 'olive'); P.container(26, -38, Math.PI / 2 + 0.05);
+  P.container(20, -44.5, 0); P.container(20, -44.5, 0, 2.6, 'olive'); P.container(25.7, -36.4, 0.03);   // 靠北擺，留一條車道給車隊
   // 高台（狙擊兵）：街尾貨櫃上
-  P.container(33, -44, Math.PI / 2); P.stairs(29.2, 30.4, -38, -34.4, 0, 2.6, 'z', -1); P.deck(30.4, 35.6, -47, -38.5, 2.62, 'metal');
+  P.container(33, -44.8, Math.PI / 2); P.stairs(29.2, 30.4, -38, -34.4, 0, 2.6, 'z', -1); P.deck(30.4, 35.6, -47, -38.5, 2.62, 'metal');
   P.rail('z', 35.6, -47, -38.5, 2.62);
   P.puddle(-24, -42, 3.5, 2.2, 0.3); P.puddle(-6, -46, 2.4, 1.6, 1.2); P.puddle(16, -40, 3, 2, 0.6);
   P.barrel(-12.4, -35.6); P.barrel(-11.8, -36.2, 'rust'); P.barrel(24, -47);   // 前兩個油桶原本擋在商場走道門口正中間，往西挪到窗前
   // 封鎖線：獵犬軍團用兩層貨櫃把貨櫃場入口整排堵死
   for (const x of [17.05, 23.15, 29.25, 35.35]) { P.container(x, -33.9, 0, 0, 'olive'); P.container(x, -33.9, 0.01, 2.6); }
-  P.sandbags(15, -38.5, 3.5, 0.2); P.sandbags(24, -41.5, 3, -0.1);
+  P.sandbags(15, -36.6, 3.5, 0.1); P.sandbags(24, -42.4, 3, -0.1);
   // 第 2 章 D1：檢查哨的三台干擾器（發電機＋旁邊一支天線）：碎石堆旁、兩排護欄中間、東側護欄後面
   for (const [id, x, z, ry, mx, mz] of [['jam1', -5.2, -36.8, 0.4, -4.4, -36.2], ['jam2', 0.2, -45.3, 1.3, 0.9, -45.9], ['jam3', 4.6, -36.3, -0.3, 5.3, -35.6]]) {
     target(id, 'portable_generator', x, z, ry);
@@ -1758,7 +1758,7 @@ function dress(PL, P, rnd) {
   // 檢查哨街道：電箱、人孔蓋、輪胎、軍用木箱、探照燈用的發電機
   for (const [x, z] of [[-30, -34.4], [-3.5, -34.4], [8, -47.6]]) A('utility_box_02', x, 0, z, x > 0 ? 0 : Math.PI, { solid: true });   // 中間那個原本擋在商場走道門口，移到東邊牆邊
   for (const x of [-28, -2, 22]) A('water_manhole_cover', x, 0.01, -41, 0, { cast: false });
-  A('old_military_crate', 9, 0, -40, 0.3, { solid: true }); A('old_military_crate', 9.1, 0.3, -40, 0.25, { solid: true });
+  A('old_military_crate', 8.6, 0, -35.9, 0.3, { solid: true }); A('old_military_crate', 8.7, 0.3, -35.9, 0.25, { solid: true });
   A('portable_generator', 14.6, 0, -48, 0.2, { solid: true });
   for (const [x, z] of [[-18, -35], [-17.4, -35.4], [3, -47]]) A('old_tyre', x, 0.1, z, rnd() * 6, { tilt: 1.55 });
   // 工場沿用本關的掃描素材，不另載入模型。

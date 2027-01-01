@@ -28,6 +28,7 @@ import { VehicleOps } from './vehicle-ops.mjs';
 import { belowStreet, openServiceStairs, cutCurbs } from './service-levels.mjs';
 import { createNvg } from './nvg.mjs';
 import { createRooftops } from './rooftops.mjs';
+import { Assault } from './assault.mjs';
 import { footWeather } from './foot-weather.mjs';
 import { cleanupTargets } from './cleanup.mjs';
 import { LightVolume } from '../light-volume.mjs';
@@ -478,6 +479,8 @@ G.spawnFoe = spawn;   // 跳上拖車的敵人由關卡自己放
 warmTitles([...S.CHAPTERS.map(c => c.name), ...S.INTRO?.flatMap(s => s.say) || []]);
 const patrols = new Patrols(G, [...encounters, ...(S.OUTPOSTS || [])], spawn);
 G.contacts = new Contacts(); G.scout = new Scout(G); G.scout.rig(vScene); G.nvg = createNvg(scene, post, audio); G.roofs = createRooftops(scene, solid, map.b.mats, { campaign: demo ? 'demo' : campaign ? 'lastline' : 'zero', models: MODELS, lens: () => Math.tan(vCam.fov * Math.PI / 360) / Math.tan(camera.fov * Math.PI / 360) }); G.onScoutLost = bodyCamera; G.onScoutShot = scoutShoot; G.shake = shake;
+G.arriveFoe = (d) => arrive(d); G.mountShot = (s) => vehicleShoot(s);
+G.assault = new Assault({ G, scene, mats: { car: carMaterials }, plans: S.ASSAULTS, feel, loadArt: async (post) => (await import('./assault-art.mjs')).dress(post, map.b.mats, MODELS) });   // 突擊戰：運兵車、戰車、機槍座
 G.onScoutBlast = (kill, hit) => {
   if (!hit) return;
   G.lastHit = G.t; G.stats.hits += hit; G.stats.kills += kill; audio.hitmark(kill ? 'kill' : 'hit'); hud.marker(kill ? 'kill' : 'hit');
@@ -702,17 +705,18 @@ function toCockpit() {
 function startChapter(n, announce = true) {
   if ($('tScout')) $('tScout').style.display = '';
   pickedItems.clear();
-  clearEnemies(); D.clear(); active = []; checkpoint = null;
+  G.assault?.leave(); clearEnemies(); D.clear(); active = []; checkpoint = null;
   G.journeyState = {}; G.mechDone = false;
   crouchToggle = false; G.nvg?.reset();
   chapter = n;
   const C = S.CHAPTERS[n - 1];
   done.clear();
   for (const E of encounters) if (E.ch < n) markDone(E.id, true);
+  if (q.has('skip')) for (const E of encounters.filter((e) => e.ch === n)) { markDone(E.id, true); if (E.id === q.get('skip')) break; }   // 測試用：跳到某一段之後
   syncMissionProps(map, encounters, done, pickedItems);
   map.syncTargets?.(encounters, done);
   G.ground.reset();G.ground.chapter=n;G.ground.done=done;
-  G.roofs?.enter(n); journey?.reset(n, done, G);
+  G.roofs?.enter(n); journey?.reset(n, done, G); G.assault?.enter(n);
   player.reset(map.marks[C.start].clone(), C.yaw);
   G.nadeN = NADE_START;
   if (q.has('x')) player.reset(new THREE.Vector3(+q.get('x'), +(q.get('y') || 0), +q.get('z')), +(q.get('yaw') || 0));
@@ -991,13 +995,19 @@ function scoutShoot(shot) {
   }
 }
 function vehicleShoot(shot) {
-  const {origin:from,direction:d,damage:dmg,range}=shot,wh=shotRay(from,d,range);
+  const {origin:from,direction:d,damage:dmg,range,muzzle}=shot,wh=shotRay(from,d,range);
   let t=wh?.t??range,target=null,part=null;
   for(const e of G.enemies){const h=e.hitTest(from,d,t);if(h){t=h.t;target=e;part=h.part;}}
-  const end=from.clone().addScaledVector(d,t);fx.beam(from,end,'drone');fx.muzzle(from,d,[3.2,1.5,.5]);audio.enemyShot(from,'trooper');G.stats.shots++;
+  const end=from.clone().addScaledVector(d,t);if(muzzle)G.lastShot=G.t;if(shot.boom){gunShell(shot,end,wh);return;}fx.beam(muzzle||from,end,muzzle?'rifle':'drone');fx.muzzle(muzzle||from,d,muzzle?[6,3.4,1.2]:[3.2,1.5,.5],!!muzzle);if(muzzle&&audio.mg)audio.mg(muzzle);else audio.enemyShot(muzzle||from,muzzle?'heavy':'trooper');G.stats.shots++;
   if(target){const killed=target.damage(dmg*(part==='head'?1.6:part==='limb'?.75:1),d.clone(),part,from);G.contacts.reveal(target,G.contacts.now);G.stats.hits++;G.lastHit=G.t;fx.impact(end,d.clone().negate(),target.type==='drone'?'metal':target.T?.armor||part==='shield'?'armor':'body',[3,1.5,.6],.8);hud.marker(killed?'kill':part==='head'?'head':'hit');audio.hitmark(killed?'kill':'hit');if(killed){G.stats.kills++;if(part==='head')G.stats.heads++;}}
   else if(wh){fx.impact(end,wh.n,/metal|rust|corr/.test(wh.mat)?'metal':'concrete',[2,1.3,.6],.7);if(wh.b?.obj)D.hit(wh.b.obj,dmg,end,d);else D.wall(end,wh.n,wh.mat,dmg);}
   hearNoise(G,from,80,1);
+}
+// 架好的火砲：打到哪裡就在哪裡炸
+function gunShell({muzzle,direction:d,boom},end){
+  const before=new Map(G.enemies.filter(e=>!e.dead).map(e=>[e,e.hp]));G.stats.shots++;
+  fx.muzzle(muzzle,d,[7,3.2,1],true);for(const w of [.05,.12])fx.beams.push({a:muzzle.clone(),b:end.clone(),t:0,life:.18,w,c:[6,2.8,.9]});for(let i=0;i<5;i++)fx.puff(muzzle.clone().addScaledVector(d,1+i*.7).add(new THREE.Vector3(0,-.25,0)),[.5,.46,.4],.9);
+  if(audio.cannon)audio.cannon(muzzle);else audio.explosion(muzzle,.8);D.explode(end.clone().addScaledVector(d,-.3),boom);nadeHits(before);hearNoise(G,muzzle,80,1);
 }
 
 // 敵人光彈：移動、撞牆、打到玩家、擦身而過
@@ -1069,6 +1079,7 @@ function hurtPlayer(dmg, from) {
   if (q.has('god') || player.dead || finale || M6) return;
   if (G.t < G.graceT) dmg *= .2;   // 剛從檢查點回來：先讓人看清楚
   if(G.ground.occupied){G.ground.damage(dmg);G.stats.taken+=dmg;dmgFlash=Math.min(1,dmgFlash+dmg/50);audio.hurt(clamp(dmg/25,.2,1),0);return;}
+  if (G.assault.manned) dmg *= .3;   // 沙包和護板擋掉一半以上
   if (G.roofs.on) dmg *= .5;   // 屋頂居高臨下又有沙包：敵人的火力打折，才有時間瞄準
   const hpDmg = player.damage(dmg);
   G.stats.taken += dmg;
@@ -1110,7 +1121,7 @@ function respawn() {
   syncMissionProps(map, encounters, done, pickedItems);
   map.syncTargets?.(encounters, done);
   G.ground.restore(cp.vehicles);G.ground.chapter=chapter;G.ground.done=done;
-  G.roofs.enter(chapter); journey?.reset(chapter, done, G);
+  G.roofs.enter(chapter); journey?.reset(chapter, done, G); G.assault.enter(chapter);
   player.reset(cp.p, cp.yaw); G.graceT = G.t + 3; G.ground.resumeSeat(cp.vehicles); vm.refill(); G.nadeN = cp.nades ?? NADE_START;
   G.field.reset(cp.field);
   G.playerEye.copy(player.eye);
@@ -1566,7 +1577,7 @@ function frame(now = performance.now()) {
       touchUI.classList.toggle('driving', G.ground.occupied);
       $('tJump').textContent = G.ground.occupied ? '煞車' : '跳';
     }
-    journey?.update(dt, G, chapter, done, input, active);
+    journey?.update(dt, G, chapter, done, input, active); { const on = !!G.assault.manned; if (mounted && !on && !player.dead) bodyCamera(); mounted = on; }
     player.update(dt, G.scout.active || G.ground.occupied ? { mx: 0, my: 0, lookX: 0, lookY: 0, crouch: player.crouchK > .5 } : ctl);
     G.ground.blockFoot(player);
     // 後座造成的鏡頭上揚（大部分會回來）
@@ -1591,7 +1602,7 @@ function frame(now = performance.now()) {
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
   // 武器
-  if (stage === 'play' && !finale && !player.dead && !G.scout.active && !G.ground.occupied && !inCab && !journey?.hauler?.filming) {
+  if (stage === 'play' && !finale && !player.dead && !G.scout.active && !G.ground.occupied && !inCab && !mounted && !journey?.hauler?.filming) {
     if (!player.vault && (input.pressed('KeyG') || input.pressed('Tnade'))) { if (G.nadeN <= 0) hud.note('沒有手榴彈了', '#8aa3ab'); else if (vm.throwNade()) audio.throw(); }
     if (input.pressed('Digit4') || input.pressed('Tguard')) { if (guard.shield) guard.toggle(); else hud.note('還沒有防彈盾　打倒拿盾的敵人就能撿', '#8aa3ab'); }
     guard.update(dt);
@@ -1602,7 +1613,7 @@ function frame(now = performance.now()) {
     const shot = vm.update(dt * (journey?.night?.gunTime ?? 1), { interact, fire: !player.vault && trigger && !striking, ads: !player.vault && ctl.ads, reload: c.reload || input.pressed('Tshield'), swap: input.pressed('KeyQ') || input.pressed('Tcannon'), swapTo: input.pressed('Digit1') ? 'rifle' : input.pressed('Digit2') ? 'pistol' : input.pressed('Digit3') ? 'smg' : null, hold: run }, player, { x: c.lookX, y: c.lookY });
     if (shot) playerShoot(shot);
     if (vm.nadeGo) playerNade();
-  } else if (player.dead || inCab) { vm.holder.visible = false; vm.arms.root.visible = false; }
+  } else if (player.dead || inCab || mounted) { vm.holder.visible = false; vm.arms.root.visible = false; if (mounted) { vm.scoped = false; vm.ads = 0; } }
   if (guard.shield && !vm.arms.root.visible) guard.shield.root.visible = false;
   if (guardBtn) guardBtn.style.display = guard.shield ? '' : 'none';
   yard.tick(dt);
@@ -1627,7 +1638,7 @@ function frame(now = performance.now()) {
   updateGrenades(dt);
   D.update(dt); placer.update(camera, performance.now() / 1000);
   if (stage === 'play' && !finale) {
-    if(!G.ground.occupied){updateEncounters();updateHatch(dt);updateMissions(dt);updatePickup();updateLoot();G.field.update(input);updateShields();journey?.assist?.(dt,G,input,done);G.roofs.update(dt,G,chapter,input.pressed('KeyE')||input.pressed('Tlock'),!inCab&&!onTruck&&!G.scout.active);}
+    if(!G.ground.occupied){updateEncounters();updateHatch(dt);updateMissions(dt);G.assault.update(dt,{use:input.pressed('KeyE')||input.pressed('Tlock'),fire:K.has('M0')||K.has('Tfire')||!!ctl.fire,ctl,camera});updatePickup();updateLoot();G.field.update(input);updateShields();journey?.assist?.(dt,G,input,done);G.roofs.update(dt,G,chapter,input.pressed('KeyE')||input.pressed('Tlock'),!inCab&&!onTruck&&!G.scout.active);}
     else hud.prompt=null;
     if (!demo&&!finale) G.ground.update(dt,chapter,done);
     if(inCab||onTruck)G.ground.shortcuts.hidden=true;
@@ -1674,7 +1685,7 @@ function frame(now = performance.now()) {
 }
 if (lowGPU) shrinkScene(512, scene, vScene);
 // 著色器先在讀取畫面背景編好。燈的數量要跟實際遊玩一樣（標題的兩盞聚光燈關掉），不然進關卡又要整批重編，畫面會頓一兩秒
-const warmCast = [];
+const warmCast = []; let mounted = false;   // mounted＝正在操作架好的機槍
 async function warmShaders() {
   titleLighting.set(false); journey?.train?.prepare(G, true); journey?.blockade?.prepare(G); journey?.ward?.prepare(G); G.vScene = vScene; journey?.road?.prepare(G); if (journey?.road?.set) journey.road.set.root.visible = true; journey?.hauler?.warm(G, true);
   // 每種敵人各擺一個進場景一起編，編完收起來（留著參照，著色器才不會被回收）

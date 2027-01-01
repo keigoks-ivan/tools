@@ -70,7 +70,7 @@ export function createHauler(root, mats, solid) {
   function prepare(g) {
     if (set || !g?.world?.height || !g.hero) return; G = g; set = buildHauler(mats); root.add(set.root); set.root.visible = false; collide();
     const box = (y0, y1) => solid.add({ x0: 30, x1: 190, y0, y1, z0: HANGAR.z - HALF, z1: HANGAR.z + HALF, mat: 'metal', dead: true }); lane = [box(0, DECK), box(DECK, DECK + 7)]; lane[1].z0 = HANGAR.z - 4; lane[1].z1 = HANGAR.z + 4;
-    const materials = carMaterials(); for (let i = 0; i < 3; i++) { const m = createGroundVehicleModel('patrol', { materials }); m.root.visible = false; const b = new Builder(mats, { add: () => ({}) }); b.deco('lamp', -.62, .62, 2.06, 2.16, .82, .94, { tint: [3.4, .16, .05] }); for (const x of [-.72, .72]) { b.deco('lamp', x - .16, x + .16, .8, .98, 2.36, 2.42, { tint: [3.4, 3, 2.4] }); b.deco('lamp', x - .14, x + .14, .86, .98, -2.46, -2.4, { tint: [3, .1, .05] }); } b.build(m.root); root.add(m.root); pool.push(m); }
+    const materials = carMaterials(); for (let i = 0; i < 4; i++) { const m = createGroundVehicleModel('patrol', { materials }); m.root.visible = false; const b = new Builder(mats, { add: () => ({}) }); b.deco('lamp', -.62, .62, 2.06, 2.16, .82, .94, { tint: [3.4, .16, .05] }); for (const x of [-.72, .72]) { b.deco('lamp', x - .16, x + .16, .8, .98, 2.36, 2.42, { tint: [3.4, 3, 2.4] }); b.deco('lamp', x - .14, x + .14, .86, .98, -2.46, -2.4, { tint: [3, .1, .05] }); } b.build(m.root); root.add(m.root); pool.push(m); }
     let scene = root; while (scene.parent) scene = scene.parent; fleet = new ArmorFleet(scene, g.armorMaps || {}); fleet.root.visible = false; far = scene.children.filter((o) => o.name === 'kobe-bay');
     g.map.lights.push(...lamps, beacon);
     // 東邊的地下車道口：拖車從這裡開進隧道
@@ -175,10 +175,12 @@ export function createHauler(root, mats, solid) {
     // 車隊
     for (let i = 0; i < queue.length; i++) if (t > queue[i].at && !place) { const m = pool.find((q) => !jeeps.some((j) => j.m === q && !j.gone)); if (!m) break; const o = queue.splice(i--, 1)[0], j = new Jeep(G, m, o, api); jeeps.push(j); G.enemies.push(j); }
     for (let i = jeeps.length - 1; i >= 0; i--) { const j = jeeps[i], k = G.enemies.indexOf(j); if (k < 0) j.update(dt); if (j.dead && k >= 0 && j.t > .05) G.enemies.splice(k, 1); if (j.gone) jeeps.splice(i, 1); }
-    if (stage === 0) rear(dt); else if (stage === 1) sky(dt, s); if (stage === 3) say('up', ME, '走吧，蒼焰。');
+    if (stage === 0) rear(dt); else if (stage === 1) sky(dt, s); if (stage === 3 && done.has('G5')) say('up', ME, '走吧，蒼焰。'); wrecks(dt);
     tailCar(dt, s); swing(dt); turnTo(dt); for (let i = 0; i < 3; i++) if (set.open[i] > 0 && set.open[i] < 1) { set.open[i] = Math.min(1, set.open[i] + dt * .9); set.erect(risen ? lerp(TILT, STAND, smooth(risen)) : TILT); }
     fleet.draw(); if (slowT > 0) slowT -= dt / Math.max(.2, slow); else slow += (1 - slow) * damp(5, dt);
   }
+  // 打下來的直升機掉在路上，很快就被甩到後面
+  function wrecks(dt) { for (const u of G.assault?.units || []) if (u.type === 'heli' && u.dead && u.pos.x > AT.x - 240) { const d = (u.mode === 'wreck' ? SPEED : 9) * dt; u.crash.x -= d; if (u.mode === 'wreck') { u.pos.x -= d; u.aim.x -= d; u.box.dead = true; } } }
   function rear(dt) { void dt; if (!first && !place && t > .7) { first = true; for (const [k, x, z] of FIRST) foe(k, x, z, { alert: false }); } if (t > 5) say('on', EN, '有人在車上！'); if (t > 24) say('dog', DOG, '零號？把他丟下去。'); }
   // 拉桿之前：後面又跳上來一批；拉了桿，連人帶車甩掉
   function tailCar(dt, s) {
@@ -248,7 +250,7 @@ export function createHauler(root, mats, solid) {
   // 隧道裡把天光、陽光壓下來
   function light(scene, w) { if (mode !== 'ride' || shade < .004) return; const k = shade; scene.environmentIntensity *= 1 - .62 * k; w.hemi.intensity = lerp(w.hemi.intensity, .32, k); w.sun.intensity *= 1 - .97 * k; scene.fog.density = lerp(scene.fog.density, .0062, k); scene.fog.color.lerp(_fog, k); G.fx.setFog(scene.fog.color, scene.fog.density); }
   const _fog = new THREE.Color(.11, .06, .025);
-  const api = {
+  const api = { remain: () => left(), send: (o) => call([o], 0),
     reset, hide, prepare, warm, mark, update, act, light, view, film, get filming() { return filming; }, boom, jump, clear, seek(k, cut) { if (cut) G.journeyState.cut = true; aboard = true; ride(k); }, get active() { return mode === 'ride'; }, get mode() { return mode; }, get aboard() { return aboard; }, get set() { return set; }, get shade() { return mode === 'ride' ? shade : 0; }, get timeScale() { return mode === 'ride' ? slow : 1; }, get stage() { return stage; }, get tail() { return tail; }, get rolling() { return first; }, get heli() { return heli; }, get jeeps() { return jeeps; }, get queue() { return queue; }, get risen() { return risen; }, get portal() { return portal; }, set portal(z) { portal = z; }, get swat() { return swat; }, get left() { return left(); },
     // 存檔時主角記在機庫門口，讀檔才不會落在地圖外
     get keep() { return mode === 'ride' ? V(32, 0, 56) : null; }, get hatch() { return mode === 'ride' ? W(0, PLATE.y, PLATE.z1 - .5) : null; },

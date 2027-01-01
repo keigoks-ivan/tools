@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { garrison } from './muster.mjs?v=10';
 import { RIOT, F2 } from './blackout.mjs';
 import { PARK } from './highway-plan.mjs';
-import { toWorld, LEVER, CLAMPS } from './hauler-plan.mjs';
+import { toWorld, LEVER, CLAMPS, AT as HAUL, DECK as HAUL_DECK } from './hauler-plan.mjs';
 
 const V = (x, z, y = 0) => new THREE.Vector3(x, y, z);
 const OP = '白鷺（指揮所）', ME = '零號', EN = '獵犬軍團通訊', DOG = '黑犬（獵犬軍團）', NOISE = '通訊';
@@ -20,9 +20,9 @@ export const INTRO = [
 ];
 
 export const CHAPTERS = [
-  { n: 1, name: '陷落', en: 'FALLEN CITY', start: 'start', yaw: Math.PI / 2, music: 1, end: { after: 'C3', at: (p) => p.x > -58 && p.z > -48 && p.z < -36 } },
+  { n: 1, name: '陷落', en: 'FALLEN CITY', start: 'start', yaw: Math.PI / 2, music: 1, end: { after: 'C4', at: (p) => p.x > -58 && p.z > -48 && p.z < -36 } },
   { n: 2, name: '封鎖線', en: 'THE CHECKPOINT', start: 'ch2', yaw: Math.PI / 2 * -1 + Math.PI, music: 3, end: { after: 'D3', at: (p) => p.z > -30 && p.x > -14 && p.x < -6 } },
-  { n: 3, name: '北區', en: 'NORTH DISTRICT', start: 'ch3', yaw: 0, music: 2, end: { after: 'I2', at: (p) => p.x > -33.2 && p.z > 20 && p.z < 40 } },
+  { n: 3, name: '北區', en: 'NORTH DISTRICT', start: 'ch3', yaw: 0, music: 2, end: { after: 'I3', at: (p) => p.x > -34 && p.z > 20 && p.z < 40 } },
   { n: 4, name: '高架道路', en: 'THE OVERPASS', start: 'ch4', yaw: 0.4, music: 4, end: { after: 'E', at: (p) => p.z > 20.5 && p.x > 24 && p.x < 32 } },
   { n: 5, name: '第七機庫', en: 'HANGAR 7', start: 'ch5', yaw: 0, music: 5 },
   { n: 6, name: '蒼焰', en: 'IGNITION', mech: true },   // 開蒼焰（見 MECH6、mech6.js）
@@ -33,6 +33,8 @@ export const MECH_WALK = { ch: 4, after: 'J3', at: p => p.x > 14 && p.z > -34 };
 const go = (label, at, via = [], extra) => ({ label, at, via, ...extra });
 const use = (label, at, event, via = [], extra) => go(label, at, via, { use: .6, event, ...extra });
 const op = (success, steps, choice) => ({ bypass: true, success, choice, steps: typeof steps === 'function' ? steps : () => steps });
+// 突擊戰（assault.mjs、下面的 ASSAULTS）：全部打完才往下走
+const fight = (id, at) => ({ at, get label() { return ASSAULTS[id].live || ASSAULTS[id].obj; }, auto: (G) => G.assault.run(id) });
 const phase = (id, ch, obj, guide, enemies, operation, extra) =>
   ({ id, ch, obj, guide, enemies, operation, trigger: () => true, lines: [], done: [], ...extra });
 // 拖車上的位置（往左、往車頭、離甲板多高）換成地圖座標
@@ -40,6 +42,39 @@ const ride = (x, z, y = 0) => { const p = toWorld(x, y, z); return [p[0], p[2], 
 
 // 從車尾的鋼箱裡繞出來，沿街走到北門
 const fromVan = [[-43,-38.4],[-43,-42],[-24,-41.4],[-20.4,-43.9],[-12,-43.9],[-10,-42.4],[-10,-38]];
+
+// 突擊戰的計畫。truck＝運兵車 [種類, 第幾秒, 路線, 車上的兵]；tank [.., 路線, 血量]；heli [.., 出發點, 墜落點, 血量]；men＝從暗處跑出來的步兵
+const crew = (n, k = 'trooper') => Array.from({ length: n }, (_, i) => i ? 'trooper' : k);
+const eastIn = (...to) => [[92,-38.6],[74,-39.2],[56,-39.8],[22,-39.8],...to];
+export const ASSAULTS = {
+  platform: { ch: 1, obj: '守住月台', win: '月台清空了', slack: 1, stages: [
+    [['men', .2, [['trooper',48,-82,-5.6],['trooper',46,-85,-5.6],['trooper',52,-84,-5.6]]]],
+    [['men', .2, [['shield',46,-82,-5.6],['trooper',44,-84,-5.6],['trooper',50,-86,-5.6],['officer',42,-83,-5.6],['trooper',54,-82,-5.6]]]] ] },
+  convoy: { ch: 2, obj: '用無人機炸掉車隊', win: '車隊全滅', limit: 60, lines: [[EN,'車隊進城，把他輾過去。']], stages: [
+    [['truck', .3, eastIn([12.5,-38.9]), crew(4)], ['truck', 3.4, eastIn([17,-41.2],[13,-41.5]), crew(4)]],
+    [['truck', .3, eastIn([13,-40.2]), crew(4,'officer')], ['men', 1, [['drone',26,-41,12],['drone',30,-44,15],['drone',22,-38,13]]], ['tank', 4, [[90,-39],[56,-39.9],[23,-39.9]], 950]],
+    [['truck', .3, eastIn([13,-38.9]), crew(5,'heavy')], ['truck', 3, eastIn([18,-41.2],[14,-41.5]), crew(5,'shield')], ['tank', 7, [[90,-39],[56,-39.9],[24,-39.9]], 950], ['men', 8, [['drone',26,-41,12],['drone',30,-44,15]]]] ] },
+  lot: { ch: 3, obj: '打下直升機', win: '天空乾淨了', gun: { at: [-30.3,31], yaw: 1.57, kind: 'mg', up: .95 }, lines: [[EN,'他出來了。直升機，掃射！']],
+    route: (goal, focus, h) => { const a = (h.side > 0 ? .5 : 2.5) + Math.random() * .5; goal.set(-26 + Math.sin(a) * 27, 17 + Math.random() * 5, 29 + Math.cos(a) * 15); }, stages: [
+    [['heli', .3, [60,34,34], [-7,23.6], 900], ['men', 1.5, [['trooper',-8,38],['trooper',-15,42],['trooper',-22,46]]]],
+    [['men', .2, [['shield',-12,39],['trooper',-9,44],['trooper',-18,44],['officer',-22,38.5],['trooper',-6,38],['trooper',-24,46]]], ['heli', 5, [60,34,10], [-22,30], 1000]],
+    [['heli', .2, [60,36,50], [-9,30.6], 900], ['heli', 2.5, [60,34,8], [-20,36.5], 900], ['men', 3, [['heavy',-10,42],['trooper',-16,45],['trooper',-22,42],['trooper',-7,44]]]] ] },
+  field: { ch: 4, obj: '擋住戰車隊', win: '戰車隊全滅', gun: { at: [72,-8], yaw: Math.PI / 2, kind: 'cannon' }, lines: [[EN,'擋在機庫外面！戰車先上！']], stages: [
+    [['truck', .2, [[111,-60],[108,-44],[103,-37],[97,-36]], crew(4)], ['truck', 2, [[111,50],[106,36],[99,26],[95,20]], crew(4)], ['men', 3, [['trooper',102,-4],['trooper',104,2],['trooper',100,-9]]]],
+    [['tank', .2, [[80,-98],[80,-64],[82,-44]], 1000], ['truck', 2, [[111,2],[106,1],[100,0]], crew(5,'officer')], ['tank', 6, [[80,56],[80,46],[82,30]], 1000]],
+    [['tank', .2, [[111,-6],[105,-5],[99,-4]], 1000], ['tank', 2, [[111,-70],[106,-50],[98,-38]], 1000], ['truck', 4, [[111,52],[106,36],[98,24],[94,18]], crew(5)], ['tank', 7, [[84,56],[84,44],[86,34]], 1000], ['heli', 9, [130,36,-20], [88,4], 1000]] ],
+    route: (goal, focus, h) => goal.set(98 + Math.random() * 10, 19 + Math.random() * 5, -6 + h.side * 20) },
+  trailer: { ch: 5, ride: true, obj: '守住蒼焰', win: '甩掉他們了', slack: 2, limit: 40, gun: { at: [HAUL.x + 13.8, HAUL.z - 1.5, HAUL.y + HAUL_DECK], yaw: Math.PI / 2, arc: Math.PI, up: .85, kind: 'mg', wall: false }, lines: [[EN,'全部追上去！不准他開走！']],
+    route: (goal, focus, h) => goal.set(HAUL.x + 12 + Math.random() * 20 - 8, HAUL.y + HAUL_DECK + 6 + Math.random() * 6, HAUL.z + h.side * (17 + Math.random() * 7)), stages: [
+    [['jeep', .2, 1, 15, ['trooper','trooper']], ['jeep', 2, -1, 15, ['trooper','officer']], ['jeep', 5, 1, 1, ['trooper','trooper']]],
+    [['heli', .2, [HAUL.x - 60, HAUL.y + 26, HAUL.z - 40], [HAUL.x - 2, HAUL.z - 11, HAUL.y + .95], 900], ['jeep', 3, -1, 15, ['trooper','trooper']], ['jeep', 6, 1, 15, ['shield','trooper']]],
+    [['jeep', .2, 1, 15, ['heavy','trooper']], ['jeep', 1, -1, 15, ['shield','trooper']], ['jeep', 4, 1, 0, ['trooper','trooper']], ['jeep', 9, -1, 0, ['officer','trooper']]],
+    [['heli', .2, [HAUL.x - 60, HAUL.y + 24, HAUL.z + 40], [HAUL.x - 2, HAUL.z + 11, HAUL.y + .95], 900], ['jeep', 1, 1, 15, ['trooper','trooper']], ['jeep', 3, -1, 15, ['trooper','trooper']], ['heli', 7, [HAUL.x - 60, HAUL.y + 28, HAUL.z - 40], [HAUL.x - 2, HAUL.z - 11, HAUL.y + .95], 900], ['jeep', 12, -1, 1, ['officer','trooper']]] ] },
+  street: { ch: 1, obj: '守住街口', gun: { at: [-39.6,-41.8], yaw: Math.PI / 2, kind: 'mg' }, lines: [[EN,'他在街上！全部過去！']], stages: [
+    [['men', .2, [['trooper',-10,-38],['trooper',-6,-45],['trooper',-2,-41],['trooper',2,-44],['trooper',-12,-45]]], ['truck', 2.5, eastIn([12,-40.8],[2,-42],[-9,-42.6]), crew(4)]],
+    [['truck', .2, eastIn([12,-40.8],[2,-41.3],[-5,-39.4]), crew(5,'officer')], ['truck', 3, eastIn([12,-41],[4.5,-41.8]), crew(5)], ['men', 6, [['trooper',-7,-39],['trooper',4,-39],['drone',0,-42,8],['drone',8,-40,9]]]],
+    [['truck', .2, eastIn([14,-40.4],[6.5,-39.2]), crew(5,'shield')], ['truck', 2.6, eastIn([18,-41.2],[13,-41.4]), crew(5,'officer')], ['tank', 6, [[90,-39],[56,-39.9],[21,-39.9]], 900], ['men', 9, [['heavy',-4,-41],['trooper',-10,-44],['trooper',-7,-39],['trooper',0,-42.5]]]] ] },
+};
 
 export const ENCOUNTERS = [
   // 01  獨眼（one-eye.mjs）一路拆樓追過來：樓上→屋頂→巷子→市場→地下鐵。
@@ -98,16 +133,20 @@ export const ENCOUNTERS = [
       go('往列車跑',[-109,-87,-5.6],[[-105,-78,-5.6],[-108,-80,-5.6]],{event:'railSupply',checkpoint:true}),
       go('上車',[-102,-101,-5.6],[[-107,-93,-5.6],[-102,-96,-5.6]],{event:'railBoard',r:.9,checkpoint:true}),
       go('隧道在塌，抓緊',[73,-101,-5.6],[],{auto:(G,dt)=>G.map.journey.train.drive(G,dt),checkpoint:true}),
-      go('下車，往出口',[75,-83,-5.6],[[73,-95,-5.6],[75,-90,-5.6]],{r:1.5}),
+      go('下車，往出口',[75,-83,-5.6],[[73,-95,-5.6],[75,-90,-5.6]],{r:1.5,checkpoint:true}),
+      fight('platform',[75,-83,-5.6]),
       go('穿過月台',[36,-84,-5.6],[[66,-83,-5.6],[54,-81,-5.6],[43,-81,-5.6]],{checkpoint:true}),
       go('穿過車廂',[1,-89,-5.6],[[32,-84,-5.6],[29,-86,-5.6],[7,-86,-5.6],[4,-86,-5.6],[4,-88.6,-5.6]],{r:1.25}),
       go('往東口',[-23,-89,-5.6],[[-11,-89,-5.6],[-17,-89,-5.6]],{event:'railExit',checkpoint:true}),
       go('上樓',[-48.4,-68.4],[[-28,-89,-5.6],[-40,-86,-5.6],[-48.4,-83,-5.6],[-48.4,-80,-5.6],[-48.4,-70]],{r:1.18}),
       go('從商店後門出去',[-48.4,-48.7],[[-48.4,-65],[-48.4,-53.5]],{r:1}),
-    ]), { mark:V(-52,-42), nextRoute:[[-48.4,-42]], next:'走出商店',
+    ]), {
       stealth:{reinforce:[{type:'trooper',x:-63,z:-57,yaw:1.5},{type:'trooper',x:-67,z:-49,yaw:Math.PI}],lines:[]},
       done:[[EN,'獨眼，跟丟了就去高架道路等他。']],
     }),
+  phase('C4', 1, '守住街口', [-41.4,-41.6], [],
+    op('守住了', [go('搶下機槍',[-41.4,-41.6],[[-48.4,-44.5],[-46,-42.2]],{r:2.2,checkpoint:true}), fight('street',[-41.4,-41.6])]),
+    { noReserve:true }),
 
   // 02  封鎖線：先上屋頂狙擊清場（overwatch.mjs、rooftops.mjs）→ 搶無人機 → 炸兩台戰車 → 打下直升機，它撞開北門（blockade.mjs）。
   phase('S0', 2, '爬上屋頂', [-42.9,-35.1], [
@@ -154,13 +193,16 @@ export const ENCOUNTERS = [
     ],
     op('北門開了', [go('按 N 起飛，打下直升機', [-24,-41.4], fromVan.slice(0,2), {auto:G=>G.map.journey.blockade.heliDown(G)})]),
     { after:'D', wait:1, noReserve:true, lines:[[EN,'直升機，把那個修理工找出來。']] }),
+  phase('D1B', 2, '炸掉增援車隊', [-10,-41], [],
+    op('車隊全滅', [fight('convoy', [-24,-41.4])]),
+    { after:'D1', noReserve:true }),
   phase('D2', 2, '衝進北門', [-10,-35.3], [
       { type: 'shield', x: -9.2, z: -27, yaw: Math.PI },
       { type: 'trooper', x: -10.8, z: -24, yaw: Math.PI },
       { type: 'trooper', x: -9.4, z: -21, yaw: Math.PI },
     ],
     op('進去了', [go('衝進北門', [-10,-35.3], fromVan, {r:1.5})]),
-    { after:'D1', noReserve:true, lines:[[ME,'門開了。謝啦。']] }),
+    { after:'D1B', noReserve:true, lines:[[ME,'門開了。謝啦。']] }),
   phase('D3', 2, '穿過商店街', [-10,-30.8], [
       { type: 'trooper', x: -40, z: -44.5, yaw: Math.PI / 2 },
       { type: 'trooper', x: -38.5, z: -38.5, yaw: Math.PI / 2 },
@@ -231,7 +273,10 @@ export const ENCOUNTERS = [
       go('舉盾撐住', [-40,28.4], [], {auto:G=>G.map.journey.ward.wallOpen(),say:[ME,'又幫我開門。']}),
       go('從破洞衝出去', [-32.6,25], [[-38.6,26],[-37.4,24.9]], {r:1.6}),
     ]),
-    { after:'KEY', wait:1, mark:V(-22,28), next:'離開北區', lines:[[EN,'他在病房。封死整棟！']] }),
+    { after:'KEY', wait:1, lines:[[EN,'他在病房。封死整棟！']] }),
+  phase('I3', 3, '打下直升機', [-31.4,31], [],
+    op('天空乾淨了', [go('搶下機槍',[-31.4,31],[[-32.6,25],[-32.6,29]],{r:2.2,checkpoint:true}), fight('lot',[-31.4,31])]),
+    { noReserve:true }),
 
   // 04  開車逃命：上橋搶車，獨眼落在身後（highway.mjs）；公路跑完摔進貨場，走到第七機庫。
   phase('J1', 4, '上橋，搶那台車', [-30.75,41,6], [
@@ -246,6 +291,9 @@ export const ENCOUNTERS = [
     ]),{noReserve:true}),
   phase('J3', 4, '甩掉獨眼', PARK, [],
     op('甩掉了',[go('一路往東衝',PARK,[],{auto:G=>G.map.journey.road.finished})])),
+  phase('E0', 4, '擋住戰車隊', [70.4,-8], [],
+    op('戰車隊全滅', [go('搶下火砲',[70.4,-8],[[38,-20],[38,-12],[45,-9],[56,-8]],{r:2.2,checkpoint:true}), fight('field',[70.4,-8])]),
+    { noReserve:true }),
   phase('E', 4, '進第七機庫', [28,18.5], [
       { type: 'trooper', x: 23, z: 1, yaw: Math.PI, patrol: [[25, 0], [30, 4]] },
       { type: 'heavy', x: 24.6, z: 13.4, yaw: Math.PI },
@@ -254,7 +302,7 @@ export const ENCOUNTERS = [
       { type: 'drone', x: 30, z: 4, y: 7 },
     ],
     op('大門開了', [
-      use('打開大門',[18.3,7.8],'gate',[[38,-20],[38,-14.2],[26,-13],[26,-8],[25.6,-2.4],[18.42,1.68]],{checkpoint:true}),
+      use('打開大門',[18.3,7.8],'gate',[[56,-8.6],[46,-8.8],[38,-12.4],[26,-13],[26,-8],[25.6,-2.4],[18.42,1.68]],{checkpoint:true}),
       go('進機庫',[28,19.7],[[17.2,17.5],[21,18.5]]),
     ]),
     { mark:V(28,23),next:'進機庫' }),
@@ -292,6 +340,8 @@ export const ENCOUNTERS = [
       use('鬆開第二道鎖',ride(...CLAMP_AT[1]),'claw2',[],{r:1.4,use:.5,checkpoint:true}),
       use('鬆開第三道鎖',ride(...CLAMP_AT[2]),'claw3',[ride(-5.2,10.2),ride(-1,12)],{r:1.4,use:.5}),
     ]),{noReserve:true}),
+  phase('G5', 5, '守住蒼焰', ride(1.5,12.6), [],
+    op('甩掉他們了',[ go('搶下機槍',ride(1.5,12.6),[ride(-1,16)],{r:2.2,checkpoint:true}), fight('trailer',ride(1.5,12.6)) ]),{noReserve:true}),
   phase('G2', 5, '爬上去', ride(5.2,-3.6,9.9), [],
     op('進去吧',[ go('爬上去',ride(5.2,-3.6,9.9),[ride(0,12),ride(4.9,10.2),ride(5.2,7.6),ride(5.2,2,5)],{r:1.6}) ]),{noReserve:true}),
 ];
@@ -321,6 +371,14 @@ export const MECH6 = {
       reinforce: [['grunt', 330, -222, 0]],
       list: [['grunt', 330, -222, 0], ['grunt', 384, -226, 0], ['grunt', 384, -150, 0], ['heavy', 515, -180, 33],
         ['heli', 300, -250, 60], ['heli', 480, -300, 65], ['jet'], ['jet']] },
+    { go: [540, -240, 130], cp: [584, -236, -Math.PI / 2], repair: 0.6, obj: '追上獨眼', talk: [],
+      title: '空襲', sub: '直升機 ×5　戰機 ×4　敵機 ×1', boss: true, lines: [],
+      reinforce: [['grunt', 480, -240, 0]],
+      list: [['heli', 460, -330, 55], ['heli', 620, -320, 62], ['heli', 640, -170, 58], ['heli', 500, -150, 66], ['heli', 420, -240, 60], ['grunt', 480, -240, 0], ['jet'], ['jet'], ['jet'], ['jet']] },
+    { go: [240, -180, 130], cp: [240, -232, 0], repair: 0.6, obj: '追上獨眼', talk: [],
+      title: '重裝機', sub: '重裝機 ×2　敵機 ×1　戰車 ×3', boss: true, lines: [],
+      reinforce: [['grunt', 300, -120, 0]],
+      list: [['heavy', 240, -120, 0], ['heavy', 300, -240, 0], ['grunt', 300, -120, 0], ['tank', 360, -200], ['tank', 240, -60], ['tank', 120, -120]] },
     { go: [352, -306, 120], cp: [356, -262, Math.PI], repair: 0.6, obj: '牠撐不住了', talk: [[ME, '沒路了。', NOW]],
       title: '獨眼', sub: '最後一擊', boss: true, lines: [], list: [] },
   ],

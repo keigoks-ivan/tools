@@ -137,7 +137,7 @@ export function createBlackout(root, mats, solid, lights, lamp) {
   function reset(g, chapter, done) {
     if (live) hide(); G = g; if (chapter !== 3) return;
     prepare(g); live = true; set(true); t = flick = power = hold = boost = 0; racks = called = false;
-    const s = G.journeyState; if (done.has('H3')) s.dark = true; open = !!s.wallOpen; redo = open;
+    const s = G.journeyState; if (done.has('H3')) s.dark = true; if (done.has('I2')) s.wallOpen = true; open = !!s.wallOpen; redo = open;
     prop.root.visible = !s.dark; level = want = s.dark && !done.has('KEY') ? 1 : done.has('KEY') ? .55 : 0; power = done.has('KEY') ? 1 : 0; apply();
     G.dark = { sight, dazzle }; late = s.dark;
   }

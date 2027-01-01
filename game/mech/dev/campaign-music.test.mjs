@@ -39,8 +39,8 @@ test('key, power and alarm change the foot score after load as well as on pickup
 
 test('boss music starts at contact, the highway chase and the drydock have separate music', () => {
   assert.equal(mechCue(false, MECH6, 0, true), 'zHound');
-  assert.equal(mechCue(false, MECH6, 3, false), 'zPursuit');
-  assert.equal(mechCue(false, MECH6, 3, true), 'zDuel');
+  assert.equal(mechCue(false, MECH6, MECH6.waves.length - 1, false), 'zPursuit');
+  assert.equal(mechCue(false, MECH6, 3, true), 'zHound'); assert.equal(mechCue(false, MECH6, MECH6.waves.length - 1, true), 'zDuel');
   const convoy = MECH_CONFIGS[4];
   assert.equal(mechCue(true, drydockBreakoutConfig(convoy, {}), 1, true), 'lBreak');
   assert.equal(mechCue(true, convoy, 0, true), 'lRush'); assert.equal(mechCue(true, convoy, 2, true), 'lBreak');

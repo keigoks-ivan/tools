@@ -44,7 +44,7 @@ test('光束擦過的距離算得對', () => {
 });
 test('第六章戰鬥中的對白不超過六句，追的時候換追逐的音樂', () => {
   const n = MECH6.start.lines.length + MECH6.waves.reduce((a, w) => a + w.lines.length + (w.talk?.length || 0), 0); assert(n <= 6, `${n} 句`);
-  assert.equal(mechCue(false, MECH6, 1, false), 'zPursuit'); assert.equal(mechCue(false, MECH6, 1, true), 'zHound'); assert.equal(mechCue(false, MECH6, 3, true), 'zDuel');
+  assert.equal(mechCue(false, MECH6, 1, false), 'zPursuit'); assert.equal(mechCue(false, MECH6, 1, true), 'zHound'); assert.equal(mechCue(false, MECH6, MECH6.waves.length - 1, true), 'zDuel');
 });
 test('屋頂那段：離得夠遠才跳上去，貼近就換樓，不會拖太久', () => {
   assert(PERCH.near > PERCH.crowd * 1.5); assert(PERCH.far < PERCH.range); assert(PERCH.max <= 90); assert(PERCH.cd[0] > 2);

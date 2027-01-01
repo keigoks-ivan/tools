@@ -8,7 +8,8 @@ import { Models, Placer, PROPS } from '../models.js';
 import { buildMap } from '../map.js';
 import { Pilot } from '../player.js';
 import { Solid, SURFACES } from '../kit.js';
-import { CHAPTERS, ENCOUNTERS, MECH6 } from '../script.js';
+import { CHAPTERS, ENCOUNTERS, MECH6, ASSAULTS } from '../script.js';
+import { Assault } from '../assault.mjs';
 import { START } from '../eye-plan.mjs';
 import { createFootOperation } from '../zero-ops.mjs';
 import { sweepVehiclePose } from '../ground-vehicle.mjs';
@@ -44,7 +45,7 @@ const noop=()=>{};
 const player=new Pilot(solid),dt=1/60;
 const input={keys:new Set(['KeyE'])};
 const G={map,solid,scene,player,playerEye:new THREE.Vector3(),journeyState:{},contacts:{reset:noop},saveJourney:noop,
-  nextId:1,patrols:{spawn:()=>{const e={pos:new THREE.Vector3(),lastSeen:new THREE.Vector3(),home:new THREE.Vector3(),dispose:noop,id:G.nextId++};G.enemies.push(e);return e;}},hud:{pins:[],title:noop,say:noop,note:noop},audio:{radio:noop,door:noop,explosion:noop,mechBoot:noop},
+  nextId:1,assault:{run:()=>true,units:[]},patrols:{spawn:()=>{const e={pos:new THREE.Vector3(),lastSeen:new THREE.Vector3(),home:new THREE.Vector3(),dispose:noop,id:G.nextId++};G.enemies.push(e);return e;}},hud:{pins:[],title:noop,say:noop,note:noop},audio:{radio:noop,door:noop,explosion:noop,mechBoot:noop},
   routeObj:route=>({route}),ground:{ensureTransport:noop},shake:noop,fx:{explode:noop,flash:noop,puff:noop,flare:noop,smoke:{add:noop},sparks:{add:noop},add:{add:noop}},destruct:{explode:noop,smash:(p,d,half)=>{for(const b of solid.list)if(b.x0<p.x+.3&&b.x1>p.x-.6&&b.x1-b.x0<1&&b.z0<p.z+half&&b.z1>p.z-half)b.dead=true;},surfaces:[],debris:{spawn:noop}},camera:new THREE.PerspectiveCamera(),shieldYard:{items:[]},guard:{carry(s){this.shield=s;this.up=true;}},scout:{}};
 const at=([x,z,y=0])=>new THREE.Vector3(x,y,z);
 const E=id=>ENCOUNTERS.find(e=>e.id===id);
@@ -95,8 +96,7 @@ test('west workshop opens into the flats, fire stairs and diner before the alley
   assert(player.pos.x> -88 && player.grounded);
 });
 test('chapter one reaches the store via physical shutters and ticket gates',()=>{
-  play(['B','B2','C','C2','C3'],1,[-91.6,-91.6]);
-  walk([[-48.4,-42],[-52,-42]],'store');
+  play(['B','B2','C','C2','C3','C4'],1,[-91.6,-91.6]);
   assert(CHAPTERS[0].end.at(player.pos));
 });
 test('the armoured transport can cross the industrial street continuously',()=>{
@@ -116,13 +116,13 @@ test('搶到無人機後，沿街走到被撞開的北門再進商店街',()=>{
 });
 test('停電醫院：拿盾牌、上二樓、穿過病房、拿鑰匙，等牆打穿再走出去',()=>{
   globalThis.document=paper;
-  play(['H1','H3','H2','I0','I1','KEY','I2'],3,[-10,-30]);
+  play(['H1','H3','H2','I0','I1','KEY','I2','I3'],3,[-10,-30]);
   delete globalThis.document;
   assert(G.journeyState.dark&&G.journeyState.wallOpen);
   assert(CHAPTERS[2].end.at(player.pos));
 });
 test('上橋搶車、開到貨場，走到第七機庫',()=>{
-  play(['J1','J3','E'],4,[-33,27]);
+  play(['J1','J3','E0','E'],4,[-33,27]);
   walk([[28,23]],'gate');
   assert(CHAPTERS[3].end.at(player.pos));
 });
@@ -147,11 +147,36 @@ test('第七機庫：追上拖車、脫鉤、解三道鎖、爬上駕駛艙，�
     }done.add(id);};
     run('G1');const e=E('G3'),op=createFootOperation(e,G,input),lever=e.operation.steps(G)[0];tick=()=>{foes();map.journey.update(dt,G,5,done);};walk([...[[1.95,-27.6],[1.95,-25],[-2.3,-23.4]].map(([x,z])=>[620+z,1520-x,26.75]),...lever.via,lever.at],'拉桿');wait(()=>{op.update(dt);return op.task.index===1;},4,'脫鉤');
     assert(G.journeyState.cut);wait(()=>H.heli,30,'直升機沒來');H.heli.dead=true;wait(()=>G.journeyState.shot&&!H.swat,12,'直升機沒打下來');done.add('G3');step();assert.equal(H.stage,2);
-    run('G4');assert.equal(G.journeyState.claws,3);run('G2');
+    run('G4');assert.equal(G.journeyState.claws,3);run('G5');run('G2');
     assert(player.pos.distanceTo(H.hatch)<6&&Math.abs(player.pos.y-H.hatch.y)<.2);
     for(const [ids,stage] of [[['F2'],0],[['F2','G1'],1],[['F2','G1','G3'],2],[['F2','G1','G3','G4'],3]]){const d=new Set([...done].filter(k=>!['F2','G1','G3','G4','G2'].includes(k)).concat(ids));G.enemies=[];G.journeyState={};map.journey.reset(5,d,G);assert.equal(H.stage,stage);assert(!player.frozen||stage>=0);}
     map.journey.reset(1,new Set(),G);assert.equal(H.mode,'off');assert(!H.set.root.visible);assert.equal(G.haul,null);
   } finally {delete globalThis.document;map.journey.hauler.hide(G);G.hound=G.hero=undefined;G.enemies=[];}
+});
+
+const box=(x,z,y,r)=>!solid.list.some(b=>!b.dead&&!b.noWalk&&b.x0<x+r&&b.x1>x-r&&b.z0<z+r&&b.z1>z-r&&b.y0<y+1.6&&b.y1>y+.5);
+test('突擊戰：車開得過去、人站的地方是空的、機槍前後都有位子',()=>{
+  const bad=new Set(),ok=(v,s)=>{if(!v)bad.add(s);};
+  for(const [id,P] of Object.entries(ASSAULTS)){
+    assert(P.stages.length>=2,id);assert(ENCOUNTERS.filter(e=>e.ch===P.ch).some(e=>e.operation?.steps?.(G).some(s=>s.auto&&s.label===P.obj)),id+' 沒有排進流程');
+    if(P.ride)continue;
+    for(const k of P.stages.flat()){
+      if(k[0]==='men')for(const [type,x,z,y=0] of k[2]){if(type==='drone')continue;ok(Math.abs(solid.floorAt(x,z,y+.6)-y)<.5,`${id} ${type} ${x},${z} 地板 ${solid.floorAt(x,z,y+.6)}`);ok(box(x,z,y,.3),`${id} ${type} ${x},${z} 卡在牆裡`);}
+      if(k[0]!=='truck'&&k[0]!=='tank')continue;const p=k[2];
+      for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]);for(let s=0;s<=L;s+=1){const x=a[0]+(b[0]-a[0])*s/L,z=a[1]+(b[1]-a[1])*s/L;ok(box(x,z,0,1),`${id} ${k[0]} 在 ${x.toFixed(1)},${z.toFixed(1)} 撞到東西`);}}
+    }
+    if(P.gun){const [x,z,y=0]=P.gun.at,w=P.gun.yaw;ok(box(x,z,y,.5),id+' 機槍');ok(box(x-Math.sin(w)*.98,z-Math.cos(w)*.98,y,.32),id+' 射手');}
+  }
+  assert.deepEqual([...bad],[]);
+});
+test('突擊戰：一波打完換下一波，打完就結束；重來從頭打',()=>{
+  const g={enemies:[],player:{pos:new THREE.Vector3(),dead:false},playerEye:new THREE.Vector3(),hud:{pins:[],say:noop,note:noop},stats:{kills:0},fx:{quality:1},audio:{}};
+  g.arriveFoe=o=>{const e={...o,dead:false};g.enemies.push(e);return e;};
+  const A=new Assault({G:g,scene:new THREE.Scene(),mats:{},plans:{t:{ch:1,obj:'守住',slack:0,stages:[[['men',.1,[['trooper',0,0],['trooper',1,0]]]],[['men',.1,[['trooper',0,0]]]]]}}});
+  const go=(s)=>{for(let i=0;i<s*60;i++){if(A.run('t'))return true;A.update(1/60);}return false;};
+  A.enter(1);assert(!go(2));assert.equal(g.enemies.length,2);assert.match(A.status,/1／2/);for(const e of g.enemies)e.dead=true;
+  assert(!go(2));assert.equal(g.enemies.length,3);assert.match(A.status,/2／2/);for(const e of g.enemies)e.dead=true;assert(go(2));assert(A.run('t'));
+  A.enter(1);g.enemies.length=0;assert(!go(1));assert.equal(g.enemies.length,2,'重來要重新出兵');
 });
 
 test('the garage shutter moves with its collider and follows the checkpoint on reset',()=>{

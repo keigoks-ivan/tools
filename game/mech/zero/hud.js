@@ -143,7 +143,7 @@ export class HUD {
     // ---- 地上的手榴彈（敵人掉的）：15 m 內、還帶得下才標
     if (!vm.scoped && G.nadeN < 5) for (const L of G.loot) { const dd = P.pos.distanceTo(L.p); if (dd < 15) this._lootTag(W, H, L.p, dd, L.n); }
     // unarmed：1＝坐在機器上（只留血量），2＝手上沒槍、沒有敵人（全部收起來）
-    if (G.unarmed !== 2) { if (this.touchLayout) this._touchVitals(W, H, G, !!G.unarmed); else this._vitals(W, H, G, !!G.unarmed); }
+    if (G.unarmed !== 2) { if (this.touchLayout) this._touchVitals(W, H, G, !!G.unarmed || !!G.assault?.manned); else this._vitals(W, H, G, !!G.unarmed || !!G.assault?.manned); }
     // ---- 互動提示
     if (this.prompt) {
       x.textAlign = 'center'; x.font = `600 19px ${BODY}`;

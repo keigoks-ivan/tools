@@ -69,7 +69,8 @@ export function sortieSave({ S, resumeSave, readSave, writeSave }) {
 export async function startMech(X) {
   const { renderer, scene, camera, vScene, vCam, post, world, hero, audio, input, zhud, solid, D, fxl, G, S, $, pause, exit } = X;
   const M6 = { ...S.MECH6 };
-  const sortie = sortieSave(X);
+  const jump = +new URLSearchParams(location.search).get('wave') || 0;   // 測試用：直接從第幾波開始
+  const sortie = sortieSave(jump ? { ...X, resumeSave: true, readSave: (k) => k === 'checkpoint' ? { chapter: 6, wave: jump } : X.readSave(k) } : X);
   let mission = null;
   const sequel = S.SAVE_KEY === 'lastline';
   let scoredChoice;
