@@ -17,10 +17,13 @@ export const LEGS = [
   { title: '砸爛碉堡', salvos: ['lead', 'creep', 'line', 'lead', 'fan'], gap: 3.1, foes: [['tank', -80, 60, 1.5], ['tank', 4, 48, 2.2], ['grunt', -110, 0, 6], ['brawler', -30, -20, 12], ['grunt', 20, -10, 18], ['heavy', -70, -30, 24]] },
   { title: '搶下砲台', salvos: [], gap: 9, foes: [['grunt', -10, -400, .8], ['grunt', 20, -520, 1.6], ['heavy', 0, -470, 3], ['brawler', -30, -430, 10], ['ace', 10, -500, 16]] },
   { title: '轟回去', gun: true, reserve: ['destroyer', 'cruiser', 'destroyer', 'cruiser'] },
+  // 敵人從陸地那邊殺上來搶砲台，外海的船也照轟：把砲彈引到他們頭上
+  { title: '守住砲台', hold: true, salvos: ['lead', 'fan', 'lead', 'line'], gap: 4.4, foes: [['grunt', -24, -400, .6], ['grunt', 24, -545, 1.2], ['tank', 6, -318, 3], ['tank', -30, -300, 4], ['brawler', -24, -520, 11], ['grunt', 0, -400, 13], ['heavy', 0, -410, 20], ['ace', -26, -470, 22], ['tank', 20, -310, 30], ['grunt', -20, -550, 31], ['brawler', 10, -540, 32], ['heavy', -24, -440, 42], ['heavy', 10, -530, 44], ['ace', -10, -400, 52], ['grunt', 20, -400, 53]] },
   { title: '鐵幕', gun: true, boss: true },
 ];
 // 一開始就在外海的艦隊：[船, 離岸, z, 往哪邊開]；沉了幾艘之後補進來的從兩邊開進來
 export const LINE = [['destroyer', 560, 420, -1], ['cruiser', 660, 120, -1], ['destroyer', 540, -160, -1], ['cruiser', 780, -420, -1], ['battleship', 920, 250, -1]];
+export const FLAGSHIP = LEGS.length - 1;   // 打旗艦的那一段
 export const LANES = [[600, -1], [700, 1]];
 export const SHIP = { sail: 15, turn: 260, charge: 3.4, rest: [1.4, 2.8], fly: 2.1, dmg: 1250 };
 export const FLAG = { u: 780, z: -470, turret: 6, hull: 5, charge: 4.2, dmg: 1700 };

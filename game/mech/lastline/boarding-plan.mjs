@@ -30,9 +30,17 @@ export const LEGS = [
   { title: '跳上去', ship: 0, foes: [['grunt', 0, 44, 3.5, 0], ['grunt', 0, -40, 3, 1], ['grunt', 0, 44, 6, 1], ['grunt', 0, 44, 2.4, 2], ['brawler', 0, -30, 5.5, 2]] },
   { title: '兩艘巡洋艦', ship: 3, foes: [['grunt', 0, 64, 2, 3], ['brawler', 0, 30, 6, 3], ['grunt', 0, 64, 11, 3], ['grunt', 0, -60, 16, 3]], more: [['grunt', 0, 64, 5, 4], ['heavy', 0, -60, 7, 4], ['ace', 0, 80, 10, 4]] },
   { title: '航空母艦', ship: 5, foes: [['grunt', -8, 20, 1.5, 5], ['grunt', 8, -20, 2.4, 5], ['brawler', 0, 40, 8, 5], ['grunt', -10, -50, 13, 5], ['heavy', 0, -40, 18, 5], ['brawler', -10, 60, 22, 5], ['ace', 0, 0, 27, 5], ['grunt', 8, 70, 30, 5]] },
+  { title: '踩著飛機過去', ship: 5, sky: true, foes: [] },
   { title: '鐵幕', ship: 6, foes: [['grunt', 0, 100, 2, 6], ['heavy', 0, 90, 9, 6], ['grunt', 0, 110, 15, 6], ['brawler', 0, 110, 18, 6], ['ace', 0, 80, 22, 6]] },
   { title: '艦長', ship: 6, boss: true, foes: [] },
 ];
+export const AIR = 3, IRON = 4, LAST = 5;   // 第幾段：天上、鐵幕、艦長
+// 天上那條路：[u, 高, z, 大小]，最後一架是母機。deck＝母機上敵人可以走的範圍（母機自己的尺寸）；waves＝[種類, x, z, 第幾秒]
+export const SKY = {
+  road: [[62, 58, -1236, .5], [188, 78, -1322, .5], [276, 104, -1440, .55], [196, 138, -1560, .5], [64, 158, -1642, .55], [-74, 150, -1584, .5], [-176, 132, -1470, .55], [-62, 92, -1424, 1.3]],
+  fuse: 4.6, msl: [2.6, 3.8], dmg: 190, deck: [92, 60], pairs: [[], [0, 2], [1, 3]],
+  waves: [[['grunt', -28, 4, 1], ['grunt', 28, 4, 1.6], ['brawler', 16, -8, 4], ['grunt', -20, 10, 7]], [['heavy', -30, 0, 1.5], ['grunt', 30, 8, 3], ['grunt', 0, 14, 8]], [['ace', 24, 0, 1], ['brawler', -24, 6, 3], ['heavy', 30, 10, 9]]],
+};
 export const BOSS = { ap: 17, stomp: 1800, slam: { every: 6.5, up: 1.55, r: 17, dmg: 1350, stun: 2.2 }, split: .62, steep: .3, tilt: [.055, .12] };
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), smooth = (v, a, b) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };

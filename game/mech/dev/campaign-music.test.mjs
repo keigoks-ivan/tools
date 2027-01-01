@@ -43,10 +43,10 @@ test('boss music starts at contact, the highway chase and the drydock have separ
   assert.equal(mechCue(false, MECH6, 3, true), 'zHound'); assert.equal(mechCue(false, MECH6, MECH6.waves.length - 1, true), 'zDuel');
   const convoy = MECH_CONFIGS[4];
   assert.equal(mechCue(true, drydockBreakoutConfig(convoy, {}), 1, true), 'lBreak');
-  assert.equal(mechCue(true, convoy, 0, true), 'lRush'); assert.equal(mechCue(true, convoy, 2, true), 'lBreak');
-  assert.equal(mechCue(true, convoy, 3, false), 'lRush'); assert.equal(mechCue(true, convoy, 3, true), 'lWhale');
-  assert.equal(mechCue(true, MECH_CONFIGS[5], 0, true), 'lBarrage'); assert.equal(mechCue(true, MECH_CONFIGS[5], 3, true), 'lBarrage'); assert.equal(mechCue(true, MECH_CONFIGS[5], 4, true), 'lWhale'); assert.equal(mechCue(true, MECH_CONFIGS[6], 0, true), 'lLeap'); assert.equal(mechCue(true, MECH_CONFIGS[6], 3, true), 'lWhale'); assert.equal(mechCue(true, MECH_CONFIGS[6], 4, true), 'lCaptain');
+  assert.equal(mechCue(true, convoy, 0, true), 'lRush'); assert.equal(mechCue(true, convoy, 3, true), 'lBreak');
+  assert.equal(mechCue(true, convoy, 5, false), 'lRush'); assert.equal(mechCue(true, convoy, 5, true), 'lWhale');
+  assert.equal(mechCue(true, MECH_CONFIGS[5], 0, true), 'lBarrage'); assert.equal(mechCue(true, MECH_CONFIGS[5], 3, true), 'lBarrage'); assert.equal(mechCue(true, MECH_CONFIGS[5], 4, true), 'lBreak'); assert.equal(mechCue(true, MECH_CONFIGS[5], 5, true), 'lWhale'); assert.equal(mechCue(true, MECH_CONFIGS[6], 0, true), 'lLeap'); assert.equal(mechCue(true, MECH_CONFIGS[6], 3, true), 'lWhale'); assert.equal(mechCue(true, MECH_CONFIGS[6], 4, true), 'lWhale'); assert.equal(mechCue(true, MECH_CONFIGS[6], 5, true), 'lCaptain');
   const final = MECH_CONFIGS[7];
-  assert.equal(mechCue(true, final, 0, true), 'lBeast'); assert.equal(mechCue(true, final, 4, true), 'lBeast');
-  assert.equal(mechCue(true, final, 2, true), 'lWhale');
+  assert.equal(mechCue(true, final, 0, true), 'lBeast'); assert.equal(mechCue(true, final, 5, true), 'lBeast');
+  for (const k of [2, 3]) assert.equal(mechCue(true, final, k, true), 'lWhale');
 });

@@ -7,7 +7,8 @@ import { Solid, SURFACES } from '../zero/kit.js';
 import { Pilot } from '../zero/player.js';
 import { Models, Placer } from '../zero/models.js';
 import { buildMap } from '../lastline/map.js';
-import { ENCOUNTERS, HATCH_ROUTE } from '../lastline/script.js';
+import { ENCOUNTERS, HATCH_ROUTE, ASSAULTS, LAP } from '../lastline/script.js';
+import { Cab } from '../zero/assault.mjs';
 
 // 用實際 GLB 邊界和碰撞，不開 WebGL 或音效。
 const material=new THREE.MeshStandardMaterial(),models=new Models();
@@ -78,4 +79,24 @@ test('章節切換只保留一組動態景物和碰撞，重玩不重複配置',
   assert.equal(solid.list.length,count);
   map.journey.hide();
   assert(!scene.children.some(o=>o.name.startsWith('harbor-foot-')&&o.visible));
+});
+
+test('突擊戰：車開得過去、人站的地方是空的、黑犬開的那一圈不會撞牆',()=>{
+  const bad=new Set(),ok=(v,s)=>{if(!v)bad.add(s);},G={map,scene,solid,player:pilot,scout:{active:false},enemies:[],operationProps:map.operationProps,journeyState:{},hero:{root:new THREE.Group()},shake(){},fx:new Proxy({},{get:()=>()=>{}}),spawnFoe:()=>({dead:true,pos:new THREE.Vector3()}),hud:{note(){},say(){},pins:[]},audio:new Proxy({},{get:()=>()=>{}}),routeObj:r=>r,saveJourney(){},ground:{story:{}}};
+  const free=(x,z,y,r)=>!solid.list.some(b=>!b.dead&&!b.noWalk&&b.x0<x+r&&b.x1>x-r&&b.z0<z+r&&b.z1>z-r&&b.y0<y+1.6&&b.y1>y+.5);
+  for(const [id,P] of Object.entries(ASSAULTS)){
+    map.journey.reset(P.ch,new Set(),G);assert(ENCOUNTERS.filter(e=>e.ch===P.ch).some(e=>e.operation?.steps?.(G).some(s=>s.auto&&s.label===P.obj)),id);
+    for(const k of P.stages.flat()){
+      if(k[0]==='men')for(const [type,x,z] of k[2])if(type!=='drone')ok(free(x,z,0,.3),`${id} ${type} ${x},${z}`);
+      if(k[0]!=='truck'&&k[0]!=='tank')continue;const p=k[2];
+      for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]);for(let s=0;s<=L;s+=1){const x=a[0]+(b[0]-a[0])*s/L,z=a[1]+(b[1]-a[1])*s/L;ok(free(x,z,0,1.1),`${id} ${k[0]} 在 ${x.toFixed(0)},${z.toFixed(0)} 撞到東西`);}}
+    }
+    const [x,z]=P.gun.at,w=P.gun.yaw;ok(free(x,z,0,1.2),id+' 機槍');ok(free(x-Math.sin(w)*.98,z-Math.cos(w)*.98,0,.32),id+' 射手');
+    for(const [a,b] of P.car?.spots||[])ok(free(a,b,0,1.6),`${id} 直升機掉在 ${a},${b}`);
+  }
+  map.journey.reset(2,new Set(),G);const post={yaw:0,g:{at:[0,0,0]},root:new THREE.Group(),stand:new THREE.Vector3()},cab=new Cab(G,null,post,ASSAULTS.ride.car);cab.dispose();
+  for(let s=0;s<cab.len;s+=1)for(const u of [-3,0,3]){const p=cab.at(s,u);ok(free(p.x,p.z,0,.9),`第 ${s.toFixed(0)} 公尺偏 ${u}：${p.x.toFixed(0)},${p.z.toFixed(0)} 撞到東西`);}
+  assert(cab.len>300);assert.deepEqual([...bad],[]);
+  // 打完以後開回起點停好
+  cab.s=40;cab.v=11;for(let i=0;i<60*60&&!cab.over;i++)cab.update(1/60,true,true);assert(cab.over&&Math.hypot(cab.pos.x-LAP[0][0],cab.pos.z-LAP[0][1])<2.5);
 });

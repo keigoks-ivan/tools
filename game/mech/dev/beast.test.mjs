@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { PIER, BEAST, SLAM, SWEEP, RUN, RUNS, VENT, FINS, FIN, GUT, RINGS, LEGS, CHARGE, PALM, BOXES, solve, slamSpot, wristFor, gap, wrap } from '../lastline/beast-plan.mjs';
+import { PIER, BEAST, SLAM, SWEEP, RUN, RUNS, VENT, FINS, FIN, GUT, RINGS, LEGS, CHARGE, PALM, BOXES, SWARM, BACK, CRAWL, MOUTH, HEART, solve, slamSpot, wristFor, gap, wrap } from '../lastline/beast-plan.mjs';
 import { MECH_CONFIGS, CHAPTERS } from '../lastline/script.js';
 
 test('兩隻手合起來拍得到整條長堤，手腕搆得到、手肘的長度算得對', () => {
@@ -25,7 +25,7 @@ test('背後的散熱片排成一排、一片打得掉；貨櫃都在堤上、�
   for (const L of LEGS) assert(L.cp[0] > PIER.x0 && L.cp[0] < PIER.x1 && BOXES.every((b) => Math.hypot(b[0] - L.cp[0], b[1] - L.cp[1]) > 12));
 });
 test('五段都有檢查點；台詞最多六句；是最後一章；配樂在', () => {
-  const c = MECH_CONFIGS[7]; assert.equal(CHAPTERS.at(-1).n, 7); assert.equal(c.waves.length, 5); assert.equal(LEGS.length, 5); assert(c.dash && c.final && !c.next); for (const w of c.waves) assert(w.cp.every(Number.isFinite));
+  const c = MECH_CONFIGS[7]; assert.equal(CHAPTERS.at(-1).n, 7); assert.equal(c.waves.length, 6); assert.deepEqual([LEGS.length, BACK, CRAWL, MOUTH, HEART], [6, 2, 3, 4, 5]); assert(SWARM.alive(1) <= 18 && SWARM.dmg < 500 && SWARM.near > SWARM.r); assert(c.dash && c.final && !c.next); for (const w of c.waves) assert(w.cp.every(Number.isFinite));
   const src = readFileSync(new URL('../lastline/beast.mjs', import.meta.url), 'utf8'), n = (src.match(/zhud\?\.say/g) || []).length + c.start.lines.length + c.end.length + c.waves.reduce((a, w) => a + w.lines.length, 0); assert(n <= 6, `${n} 句`);
   for (const k of ['calm', 'drive', 'full']) assert(readFileSync(new URL(`../assets/music/lBeast-${k}.mp3`, import.meta.url)).length > 100000);
 });

@@ -55,7 +55,7 @@ test('讀檔：停過電、打掉燈、裝過無線電都記得', () => {
 });
 test('佈置：貨櫃和掩體不壓在敵人、路線、任務點上；巡邏在倉庫與貨場內', () => {
   const blocks = STACKS.map(([x, z, axis]) => axis === 'z' ? [x, z, 1.22, 6.1] : [x, z, 6.1, 1.22]), clear = (x, z, r, tag) => { for (const [a, b, w, d] of blocks) assert(Math.abs(x - a) > w + r || Math.abs(z - b) > d + r, `${tag} ${x},${z} 壓在貨櫃 ${a},${b}`); };
-  const list = ENCOUNTERS.filter((e) => e.ch === 1); assert.deepEqual(list.map((e) => e.id), ['N1', 'N2', 'N3', 'N4', 'N5']); assert.equal(CHAPTERS[0].end.after, 'N5');
+  const list = ENCOUNTERS.filter((e) => e.ch === 1); assert.deepEqual(list.map((e) => e.id), ['N1', 'N2', 'N3', 'N4', 'N5', 'N6']); assert.equal(CHAPTERS[0].end.after, 'N6');
   for (const E of list) {
     for (const e of [...E.enemies, ...(E.stealth?.reinforce || []), ...(E.hold?.waves || []).flat()]) { if (e.type === 'drone' || e.y > 1) continue; clear(e.x, e.z, .3, E.id); for (const [x, z] of e.patrol || []) clear(x, z, .3, E.id); }
     for (const s of E.operation?.steps?.({ enemies: [] }) || []) for (const [x, z] of [...(s.via || []), s.at]) clear(x, z, .3, E.id);

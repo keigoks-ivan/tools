@@ -1,7 +1,7 @@
 // 第五章後半：坐上岸砲，三門一起開，轟敵方艦隊；旗艦「鐵幕」出現後把它的砲塔一座一座打掉。
 import * as THREE from 'three';
 import { Ship, SHIPS } from './fleet.mjs';
-import { X0, SEA, GUN, GUNS, FORT, LINE, LANES, SHIP, FLAG, LEGS, wrap, clampAim, lead } from './barrage-plan.mjs';
+import { X0, SEA, GUN, GUNS, FORT, LINE, LANES, SHIP, FLAG, LEGS, FLAGSHIP, wrap, clampAim, lead } from './barrage-plan.mjs';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, smooth = THREE.MathUtils.smoothstep, rr = (a, b) => a + Math.random() * (b - a), damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const _a = V(), _b = V(), _c = V(), UP = V(0, 1, 0);
@@ -22,8 +22,13 @@ export class GunSeat {
   }
   // ---------------------------------------------------------------- 艦隊
   add(kind, u, z, dir) { const s = new Ship(this.set.root, this.set.mat, kind); s.u = u; s.dir = dir; s.z = z; s.root.rotation.y = dir < 0 ? 0 : Math.PI; s.v = SHIP.sail * dir; s.rest = rr(...SHIP.rest) + this.ships.length * 1.2; s.charge = 0; s.wake = 0; s.root.position.set(u, SEA, z); this.ships.push(s); return s; }
+  // 有人爬上砲台：先跳下來打，外海補兩艘船繼續轟
+  leave() {
+    if (this.on) this.player.flightAltitude = this.player.pos.y; this.on = this.fresh = false; this.done = false; this.mode = 'far'; this.lock = null; for (const g of this.set.guns) { g.M.lamp.color.setRGB(3, .5, .12); g.box.top = FORT.y + 11.4; }
+    this.add('cruiser', 720, FORT.z + 150, -1); this.add('destroyer', 610, FORT.z - 190, 1);
+  }
   begin(leg) {
-    this.mount(leg === 4 && !this.on && !this.fresh ? true : this.fresh); this.fresh = false; this.mode = leg === 4 ? 'flag' : 'fleet'; this.done = false;
+    const flag = leg === FLAGSHIP; this.mount(flag && !this.on && !this.fresh ? true : this.fresh); this.fresh = false; this.mode = flag ? 'flag' : 'fleet'; this.done = false;
     if (leg === 3) { this.queue = LEGS[3].reserve.slice(); this.sunk = 0; this.total = this.queue.length; for (const s of this.ships) if (s.kind === 'battleship') s.away = 1; else { this.total++; s.hp = s.S.hits; } }
     else { for (const s of this.ships) if (!s.dead) s.root.removeFromParent(); this.ships = this.ships.filter((s) => s.dead); const s = this.flag = this.add('battleship', FLAG.u + 240, FLAG.z - 420, -1); s.v = 0; s.root.rotation.y = Math.PI * .92; s.parts = s.guns.map(() => FLAG.turret); s.hull = FLAG.hull; s.rest = 3; s.enter = 0; s.which = 0; }
   }

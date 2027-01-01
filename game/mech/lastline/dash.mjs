@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { createConvoy } from './convoy.js';
 import { buildDash } from './dash-set.mjs';
 import { Prey, Convoy, Whale } from './dash-foes.mjs';
-import { X0, DECK, SEA, HALF, SPAN, PACE, TUBE, TALL, ARENA, TRUCKS, START, TOWER, BARS, LEGS, WHALE, squeeze, blocks, dodge, roof } from './dash-plan.mjs';
+import { X0, DECK, SEA, HALF, SPAN, PACE, TUBE, TALL, ARENA, TRUCKS, START, TOWER, BARS, LEGS, WHALE, RAM, squeeze, blocks, dodge, roof } from './dash-plan.mjs';
 
 const read = (k) => { try { return JSON.parse(localStorage.getItem('lastline.' + k)); } catch { return null; } }, write = (k, v) => { try { localStorage.setItem('lastline.' + k, JSON.stringify(v)); } catch {} };
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, rr = (a, b) => a + Math.random() * (b - a), damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -29,9 +29,10 @@ export function createMission({ scene, world, camera, player, hero, fx, config, 
   fx.wind?.set(0, 0, PACE * .92); fx.smokeColumn = () => {};   // 煙往後飄；不留不會動的煙柱
   const light = { sun: world.sun.intensity, hemi: world.hemi.intensity, env: scene.environmentIntensity, col: world.hemi.color.clone(), fog: scene.fog.density };
 
-  const S = { roll: 300, leg: 0, active: false, t: 0, hp: 100, door: null, gate: null, shore: Infinity, bridge: Infinity, noTower: false, bars: [], cars: [], haul: [], plan: [], readyAt: 0, dark: 0, edge: Infinity, shot: 6, dogT: 0, kick: 0, skim: 0, drops: new Map() };
+  const S = { roll: 300, leg: 0, active: false, t: 0, hp: 100, door: null, gate: null, shore: Infinity, bridge: Infinity, noTower: false, bars: [], cars: [], haul: [], plan: [], readyAt: 0, dark: 0, edge: Infinity, shot: 6, rams: [], dogT: 0, kick: 0, skim: 0, drops: new Map() };
   let film = null, finished = false, stopped = false, kills = 0, time = 0, checkpoint = null, startWave = 0, clock = 0, homing = 0;
-  const saved = resumeSave ? read('checkpoint') : null;
+  const jump = +new URLSearchParams(globalThis.location?.search || '').get('wave') || 0, saved = jump ? { chapter: 4, wave: jump, hp: 100 } : resumeSave ? read('checkpoint') : null;   // wave＝測試用：直接從第幾段開始
+ 
   if (saved?.chapter === 4 && !saved.breakout && Number.isInteger(saved.wave) && saved.wave >= 0 && saved.wave < LEGS.length) { startWave = saved.wave; S.hp = clamp(+saved.hp || 100, 55, 100); kills = +saved.kills || 0; time = +saved.time || 0; checkpoint = { ...saved }; }
   const Z = (s) => S.roll - s, local = (p) => [p.x - X0, p.y - DECK, p.z], put = (u, h, z, o = V()) => o.set(X0 + u, DECK + h, z);
 
@@ -118,12 +119,29 @@ export function createMission({ scene, world, camera, player, hero, fx, config, 
       e.script = (dt) => { at(); if (e.stagT > 0) e.stagT -= dt; e.los = true; e.vel.set(0, 0, 0); const pc = hero.bones.torso.getWorldPosition(V()), d = pc.distanceTo(e.pos), yaw = Math.atan2(pc.x - e.pos.x, pc.z - e.pos.z); e.face += Math.atan2(Math.sin(yaw - e.face), Math.cos(yaw - e.face)) * (1 - Math.exp(-dt * 5)); if (e.stagT <= 0 && !film) C.enemyFire(e, dt, d, pc); e.lunge = 0; const fire = e.charge > 0 || e.volley > 0; e.m.animate(dt, { vel: e.vel, grounded: true, contactRange: d, clearance: 0, groundAt: () => DECK + h.y + 1.96, boost: 0, flight: 0, torsoYaw: e.face, pitch: 0, thrust: 0, lookAt: pc, aim: pc, low: .5, guard: false, stagger: e.stagT, over: 0, plant: 0, brace: fire ? 1 : 0 }); return true; };
     } });
   }
+  // 迎面衝過來的拖車：在撞上車隊之前打爆它
+  function ram(u, t) {
+    const C = combat(); C.events.push({ spawn: true, t, fn: () => {
+      const h = { u, y: 0, z: RAM.from, ry: Math.PI, rz: 0, ram: true, state: 'run', t: 0 }; S.rams.push(h); audio.alert('lock');
+      h.e = new Prey(C.nextId++, { label: '油罐車', ap: RAM.ap, score: 120, r: RAM.r, half: 1.2, scale: .62, onKilled: () => { h.state = 'wreck'; h.t = 0; h.side = Math.sign(h.u) || (Math.random() < .5 ? -1 : 1); boom(put(h.u, 3, h.z), 2.6); boom(put(h.u, 3, h.z - 7), 1.6); C.slowmo = Math.max(C.slowmo, .1); S.cars.forEach((c) => { if (c.state === 'run' && Math.abs(c.z - h.z) < 18) C.damageEnemy(c.e, 9999, 0, c.e.pos.clone(), V(0, 0, 1)); }); } }); h.e.big = true; C.enemies.push(h.e); put(h.u, 3, h.z, h.e.pos);
+    } });
+  }
+  function rams(dt, C) {
+    for (const h of S.rams) {
+      h.t += dt; if (h.state === 'run') {
+        h.z += RAM.speed * dt; h.ry = Math.PI + Math.sin(h.t * 2.3) * .03; h.u += Math.sin(h.t * 1.7 + h.z * .01) * dt * .5; put(h.u, 3, h.z, h.e.pos); h.e.vel.set(0, 0, RAM.speed); if (Math.random() < dt * 24) fx.impact(put(h.u + rr(-2, 2), .8, h.z + 12), UP, 'metal');
+        if (h.z > -66) { C.damageEnemy(h.e, 99999, 0, h.e.pos.clone(), V(0, 0, 1)); if (!h.e.dead) h.e.dead = h.e.gone = true; h.state = 'wreck'; h.side ??= 1; hitFleet(RAM.hurt, 0); hitFleet(RAM.hurt * .5, 1); C.cockpit.kick('hit', 1.1, 0); C.note('撞上車隊了', 'am'); }
+      } else { h.z += Math.min(PACE, 30 + h.t * 50) * dt; h.u += h.side * 9 * dt * smooth(0, .4, h.t); h.ry += h.side * 1.6 * dt; h.rz = h.side * smooth(.1, .9, h.t) * 1.35; h.y = h.t < .5 ? Math.sin(h.t * 6.28) * 1.6 : Math.abs(h.u) > HALF + 2 ? h.y - 24 * dt : 0; if (Math.random() < dt * 40) fx.trail(put(h.u, 3, h.z)); if (h.y < -15 && !h.wet) { h.wet = true; plume(h.u, h.z, 1.2); } if (h.wet || h.z > 300) h.gone = true; }
+    }
+    S.rams = S.rams.filter((h) => !h.gone);
+  }
   function haulers(dt, C) {
+    rams(dt, C);
     S.haul.forEach((h) => {
       if (h.state === 'run') { h.z = damp(h.z, h.slot, .9, dt); h.u = Math.sign(h.u) * (8.2 + .4 * Math.sin(clock * .8 + h.slot)); h.ry = Math.cos(clock * .8 + h.slot) * .012; if (h.e?.dead) { h.state = 'brake'; h.t = 0; C.note('拖車失控', 'am'); boom(put(h.u, 2, h.z - 9), 1.3); } }
       else { h.t += dt; h.vv = Math.min(58, h.vv + 26 * dt); h.z += h.vv * dt; h.ry += Math.sign(h.u) * dt * .22; h.rz += Math.sign(h.u) * dt * .3 * smooth(.5, 1.6, h.t); h.u = Math.sign(h.u) * Math.min(12.5, Math.abs(h.u) + dt * 1.6); if (h.e && !h.e.gone) put(h.u, 1.96, h.z + .5, h.e.pos); if (Math.random() < dt * 26) fx.impact(put(h.u + Math.sign(h.u) * 2.6, 1, h.z + rr(-8, 8)), UP, 'metal'); if (Math.random() < dt * 20) fx.trail(put(h.u, 3, h.z)); if (!h.blow && h.t > 1.9) { h.blow = true; boom(put(h.u, 2.5, h.z), 2.4); boom(put(h.u, 3, h.z - 9), 1.6); } if (h.z > 300) h.gone = true; }
     });
-    S.haul = S.haul.filter((h) => !h.gone); for (let i = 0; i < 5; i++) { const h = S.haul[i]; fleet.haul.setMatrixAt(i, h ? _m.compose(_a.set(h.u, h.y, h.z), _q.setFromEuler(_e.set(0, h.ry, h.rz)), _s) : none); } fleet.haul.instanceMatrix.needsUpdate = true;
+    S.haul = S.haul.filter((h) => !h.gone); const row = [...S.haul, ...S.rams]; for (let i = 0; i < 9; i++) { const h = row[i]; fleet.haul.setMatrixAt(i, h ? _m.compose(_a.set(h.u, h.y, h.z), _q.setFromEuler(_e.set(0, h.ry, h.rz)), _s) : none); } fleet.haul.instanceMatrix.needsUpdate = true;
   }
 
   // ---------------------------------------------------------------- 水花
@@ -204,7 +222,7 @@ export function createMission({ scene, world, camera, player, hero, fx, config, 
   // ---------------------------------------------------------------- 一段一段
   function begin(k) {
     const L = LEGS[k], C = combat(); Object.assign(S, { leg: k, active: true, t: 0, shot: 7, carN: 0 }); C.skyFight = true;
-    for (const [kind, u, t] of L.jets || []) jet(kind, u, t); for (const [u, t] of L.cars || []) car(u, t); for (const [u, z, t] of L.haulers || []) hauler(u, z, t); S.plan = (L.bars || []).map(([kind, t]) => ({ kind, t }));
+    for (const [kind, u, t] of L.jets || []) jet(kind, u, t); for (const [u, t] of L.cars || []) car(u, t); for (const [u, z, t] of L.haulers || []) hauler(u, z, t); for (const [u, t] of L.rams || []) ram(u, t); S.plan = (L.bars || []).map(([kind, t]) => ({ kind, t }));
     if (L.whale) { S.shore = Math.min(S.shore, S.roll); call(16); startFilm('whale'); }
     if (checkpoint?.wave !== k) S.hp = Math.min(100, S.hp + (k ? 15 : 0)); kills += C.stats.kills; C.stats.kills = 0; checkpoint = { chapter: 4, wave: k, hp: S.hp, kills, time, customsClue: null, support: config.support }; write('checkpoint', checkpoint); saveChapter(4);
   }
@@ -212,13 +230,14 @@ export function createMission({ scene, world, camera, player, hero, fx, config, 
   function next(k) { // 這一段打完：安排下一段的路
     if (S.set === k) return; S.set = k; S.plan = []; S.active = false;
     if (k === 1) S.readyAt = S.roll + PACE * 3;
-    if (k === 2) { S.door = S.roll + 950; S.shore = S.door + 420; S.gate = null; S.readyAt = S.door + 70; S.bars = S.bars.filter((b) => b.s < S.door - 260); }
-    if (k === 3) { S.gate = S.roll + 620; S.readyAt = S.gate + 90; }
+    if (LEGS[k].tube) { S.door = S.roll + 950; S.shore = S.door + 420; S.gate = null; S.readyAt = S.door + 70; S.bars = S.bars.filter((b) => b.s < S.door - 260); }
+    else if (LEGS[k].out) { S.gate = S.roll + 620; S.readyAt = S.gate + 120; }
+    else if (k > 1) S.readyAt = S.roll + PACE * 2.4;
   }
   function scenery(k) {   // 從檢查點開始：直接擺好那一段的路
     for (const c of S.cars) audio.vehicleStop?.(c.e.id);
-    Object.assign(S, { door: null, gate: null, shore: Infinity, bridge: Infinity, noTower: false, bars: [], plan: [], cars: [], haul: [], edge: Infinity, active: false, set: undefined, leg: k, readyAt: 0, k: 0, sign: null }); set.fall.clear(); whale.reset(); spray.clear(); film = null; homing = 0;
-    if (k === 2) { S.door = S.roll - 600; S.shore = S.door; } if (k === 3) { S.door = S.roll - 2400; S.gate = S.roll - 420; S.shore = S.door; } S.set = k; S.readyAt = S.roll + PACE * .6;
+    Object.assign(S, { door: null, gate: null, shore: Infinity, bridge: Infinity, noTower: false, bars: [], plan: [], cars: [], haul: [], rams: [], edge: Infinity, active: false, set: undefined, leg: k, readyAt: 0, k: 0, sign: null }); set.fall.clear(); whale.reset(); spray.clear(); film = null; homing = 0;
+    if (LEGS[k].tube) { S.door = S.roll - 600; S.shore = S.door; } else if (LEGS[k].out || LEGS[k].whale) { S.door = S.roll - 2400; S.gate = S.roll - 420; S.shore = S.door; } S.set = k; S.readyAt = S.roll + PACE * .6;
   }
   function collapse(dt) { if (S.edge === Infinity) return; const base = Math.floor(S.roll / SPAN); for (let k = base - 9; k < base; k++) { const z = Z(k * SPAN + SPAN / 2); if (z < S.edge) continue; const f = S.drops.get(k) || { y: 0, v: 0 }; if (!f.v && z < 330) { const p = put(rr(-7, 7), 0, z); boom(p, 1.6); plume(rr(-12, 12), z, 1.3); } f.v += 26 * dt; f.y += f.v * dt; S.drops.set(k, f); set.fall.set(k, f.y); } }
   function lights(dt) {

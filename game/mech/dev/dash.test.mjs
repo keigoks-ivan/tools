@@ -1,7 +1,7 @@
 // 第四章「全速」的數字：橫桿一定閃得過、隧道會收窄、段落與台詞符合規定。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BARS, LEGS, TALL, TUBE, ARENA, WHALE, TOWER, HALF, PACE, squeeze, blocks, dodge, roof } from '../lastline/dash-plan.mjs';
+import { BARS, LEGS, TALL, TUBE, ARENA, WHALE, RAM, TOWER, HALF, PACE, squeeze, blocks, dodge, roof } from '../lastline/dash-plan.mjs';
 import { MECH_CONFIGS } from '../lastline/script.js';
 
 test('每一種橫桿照提示閃都過得去，而且提示的高度飛得到', () => {
@@ -16,7 +16,8 @@ test('隧道：洞口前開始收，洞裡全收，出口慢慢放開', () => {
   assert(roof(0) - TALL >= 12 && roof(14) - TALL > 7, '機體在隧道裡要有地方上下閃'); assert(roof(18) < TUBE.top);
 });
 test('每一段都有新東西；橫桿之間有時間反應；主塔避得開', () => {
-  assert.equal(LEGS.length, 4); assert(LEGS.at(-1).whale);
+  assert.equal(LEGS.length, 6); assert(LEGS.at(-1).whale); assert(LEGS.findIndex((L) => L.out) === LEGS.findIndex((L) => L.tube) + 1, '隧道後面要接出口');
+  const R = LEGS.find((L) => L.rams).rams; for (const [u] of R) assert(Math.abs(u) < HALF - 3); assert((-66 - RAM.from) / RAM.speed > 6, '拖車衝過來要有時間打');
   for (const L of LEGS) { const t = L.bars.map((b) => b[1]); for (let i = 1; i < t.length; i++) assert(t[i] - t[i - 1] >= 4, L.title); for (const [k] of L.bars) assert(BARS[k]); }
   for (const L of LEGS) for (const [, u] of L.jets || []) assert(u > ARENA.u0 && u < ARENA.u1);
   assert(TOWER.leg - TOWER.wide > HALF && TOWER.gap / PACE > 8 && TOWER.beam[0] > BARS.foot.y1);

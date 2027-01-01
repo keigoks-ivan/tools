@@ -24,8 +24,8 @@ export const INTRO = [
   shot('4-dawn', ['天亮以前', '全部帶走']),
 ];
 export const CHAPTERS = [
-  { n: 1, name: '無聲入港', en: 'QUIET HARBOR', start: 'start', yaw: 0, music: 1, end: { after: 'N5', at: p => Math.hypot(p.x + 105, p.z + 100) < 4 } },
-  { n: 2, name: '冷凍庫', en: 'DEEP FREEZE', start: 'ch2', yaw: Math.PI / 2, music: 3, end: { after: 'K5', at: p => Math.hypot(p.x, p.z - 5) < 4.6 } },
+  { n: 1, name: '無聲入港', en: 'QUIET HARBOR', start: 'start', yaw: 0, music: 1, end: { after: 'N6', at: p => Math.hypot(p.x + 105, p.z + 100) < 4 } },
+  { n: 2, name: '冷凍庫', en: 'DEEP FREEZE', start: 'ch2', yaw: Math.PI / 2, music: 3, end: { after: 'K6', at: p => Math.hypot(p.x, p.z - 5) < 4.6 } },
   { n: 3, name: '撞牆', en: 'BREAK THE WALL', start: 'ch3', yaw: 0, music: 5 },
   { n: 4, name: '全速', en: 'FULL THROTTLE', mech: true },
   { n: 5, name: '失落防線', en: 'LAST LINE', mech: true },
@@ -35,6 +35,31 @@ export const HATCH_ROUTE = [[4, 60], [4, 74, 7], [4, 90, 7], [4, 102, 12.4], [4,
 const soldier = (x, z, type = 'trooper', more = {}) => ({ type, x, z, yaw: Math.PI, ...more });
 const drone = (x, z, y = 7) => ({ type: 'drone', x, z, y });
 const encounter = (id, ch, obj, guide, enemies, more = {}) => ({ id, ch, obj, fight: obj, guide, enemies, trigger: p => Math.hypot(p.x - guide[0], p.z - guide[1]) < 4, lines: [], done: [], ...more });
+// 突擊戰（zero/assault.mjs）：全部打完才往下走
+const crew = (n, k = 'trooper') => Array.from({ length: n }, (_, i) => i ? 'trooper' : k);
+const fight = (id, at, more) => ({ at, get label() { return ASSAULTS[id].live || ASSAULTS[id].obj; }, auto: (G) => G.assault.run(id), ...more });
+const yardIn = (...to) => [[22.6, -92], [22.4, -74], [14, -71.6], [-20, -71], ...to];
+// 黑犬開車繞的那一圈：船塢門口出發，往東、繞過棚子、沿北邊往西，再從南邊回來
+export const LAP = [[2, 2], [20, 2], [40, -8], [46, -38], [44, -61], [34, -71.2], [16, -71.5], [-20, -71.5], [-52, -70.5], [-96, -69], [-105, -60], [-105, -36], [-97, -24], [-74, -20], [-36, -20], [-25, -8], [-12, 1.4]];
+export const ASSAULTS = {
+  yard: { ch: 1, obj: '守住出口', win: '路清空了', gun: { at: [-103, -67], yaw: Math.PI / 2, kind: 'mg', up: .8 }, lines: [[EN, '他在外面！整隊過去！']],
+    route: (goal, focus, h) => goal.set(-62 + Math.random() * 14, 17 + Math.random() * 5, -62 + h.side * 20), stages: [
+    [['men', .2, [['trooper', -62, -66], ['trooper', -58, -72], ['trooper', -70, -60], ['trooper', -66, -76]]], ['truck', 2, yardIn([-52, -70], [-74, -70]), crew(4)]],
+    [['truck', .2, yardIn([-52, -68], [-72, -63]), crew(5, 'officer')], ['truck', 3, yardIn([-52, -71], [-70, -74]), crew(5)], ['heli', 8, [40, 34, -60], [-70, -50], 900]],
+    [['tank', .2, yardIn([-52, -69], [-66, -69]), 900], ['truck', 2, [[20, -14], [-20, -18], [-52, -38], [-78, -50]], crew(5, 'shield')], ['men', 5, [['drone', -60, -66, 9], ['drone', -56, -70, 11], ['drone', -64, -60, 8]]]],
+    [['truck', .2, yardIn([-52, -72], [-76, -73]), crew(5, 'heavy')], ['tank', 1, [[20, -14], [-20, -18], [-52, -36], [-71, -43]], 900], ['heli', 5, [40, 34, -90], [-76, -60], 900], ['heli', 8, [40, 34, -20], [-64, -56], 900]] ] },
+  ride: { ch: 2, until: 'K6', obj: '上車', win: '甩掉他們了', slack: 1, limit: 30, car: { path: LAP, speed: 11.5, spots: [[-48, -34], [-80, -42], [-30, -44], [24, -14], [-84, -6], [30, 18], [55, -60], [-50, 4], [-20, -84.5], [-112, -14]] }, gun: { at: [2, 2], yaw: Math.PI / 2, kind: 'mg', up: .9, down: .5 }, lines: [[DOG, '上車！後面交給你。']], stages: [
+    [['chase', .5, -1.3, 11], ['chase', 2, 1.4, 17], ['chase', 7, 0, 13]],
+    [['ram', .5, 0, 480], ['chase', 1.5, 1.5, 10], ['chase', 3, -1.5, 16], ['heli', 5, [-60, 30, -45], [-48, -34], 800]],
+    [['chase', .3, -1.5, 9], ['chase', 1.2, 1.5, 14], ['ram', 4, .8, 480], ['ram', 9, -.8, 480], ['chase', 10, 0, 12]],
+    [['heli', .3, [-60, 30, -45], [-48, -34], 900], ['heli', 3, [60, 30, -45], [24, -14], 900], ['chase', 2, 1.3, 11], ['chase', 6, -1.4, 10], ['ram', 9, 0, 480], ['chase', 12, 1.4, 15, 700]],
+    [['ram', .3, -1, 480], ['ram', 1.5, 1, 480], ['chase', 1, -1.5, 9, 640], ['chase', 2, 1.5, 13, 640], ['chase', 4, 0, 17, 640], ['heli', 6, [-60, 30, -45], [-48, -34], 1000]] ] },
+  dock: { ch: 3, obj: '擋住追兵', win: '追兵沒了', gun: { at: [1, 2], yaw: Math.PI, kind: 'cannon' }, lines: [[DOG, '他們追來了。那門砲還能用。']],
+    route: (goal, focus, h) => goal.set(-8 + h.side * 20, 18 + Math.random() * 5, -44 + Math.random() * 8), stages: [
+    [['truck', .2, [[46, -66], [46, -34], [43, -14], [30, -12]], crew(4)], ['truck', 2, [[-104, -66], [-104, -32], [-72, -26], [-42, -24]], crew(4)], ['men', 3, [['trooper', -4, -44], ['trooper', 2, -48], ['trooper', -14, -44]]]],
+    [['tank', .2, [[22.5, -92], [22.5, -74], [4, -71], [-20, -70], [-26, -56]], 1000], ['truck', 2, [[46, -66], [46, -30], [40, -12], [26, -14]], crew(5, 'officer')], ['tank', 5, [[-104, -66], [-104, -34], [-76, -30], [-48, -34]], 1000]],
+    [['tank', .2, [[46, -72], [46, -44], [43, -18], [32, -9]], 1000], ['tank', 1, [[-104, -66], [-104, -30], [-70, -26], [-40, -26]], 1000], ['heli', 3, [20, 34, -110], [-16, -30], 1000], ['truck', 5, [[-66, -68], [-50, -69], [-37, -67], [-30, -46]], crew(5, 'shield')], ['tank', 9, [[22.5, -92], [22.5, -74], [4, -71], [-20, -70], [-26, -52]], 1000]] ] },
+};
 export const ENCOUNTERS = [
   // 第一章：背後貼近無聲解決；拉掉總電源；躲探照燈；最後一段才大聲打
   encounter('N1', 1, '從背後解決門口的守衛', [-177, -217], [soldier(-177.4, -212.5, 'trooper', { yaw: .15 }), soldier(-170.6, -209.6, 'trooper', { yaw: .5 })], {
@@ -63,13 +88,16 @@ export const ENCOUNTERS = [
       { at: [-141, -100], label: '清空無線電室', auto: (G) => G.enemies.every((e) => e.dead || e.pos.x < -149 || e.pos.x > -113 || e.pos.z < -122 || e.pos.z > -78) },
       { at: [-135, -105.4], label: '接無線電', use: true, event: 'radio' }] } }),
   encounter('N5', 1, '撐住', [-135, -100], [], {
-    trigger: () => true, after: 'N4', wait: 7.4, mark: V(-105, -100), next: '去冷凍庫', nextRoute: [[-120, -100]],
+    trigger: () => true, after: 'N4', wait: 7.4, mark: V(-104, -68), next: '殺出去', nextRoute: [[-120, -100], [-109, -100], [-106, -84]],
     hold: { t: 46, gap: 10, slack: 4, waves: [
       [soldier(-158, -99), soldier(-157, -103), soldier(-106, -98), soldier(-105, -103)],
       [soldier(-159, -101, 'shield'), soldier(-156, -98), soldier(-104, -100, 'officer'), drone(-107, -103, 5), drone(-153, -97, 5)],
       [soldier(-105, -97, 'heavy'), soldier(-107, -103), soldier(-158, -104), soldier(-157, -97), drone(-106, -96, 5)],
       [soldier(-159, -98, 'heavy'), soldier(-156, -104, 'shield'), soldier(-105, -102), soldier(-104, -97), drone(-152, -103, 5), drone(-108, -104, 5)]] },
     lines: [] }),
+  encounter('N6', 1, '守住出口', [-104, -68], [], {
+    trigger: p => Math.hypot(p.x + 104, p.z + 68) < 12, route: [[-120, -100], [-109, -100], [-106, -84]], noReserve: true, mark: V(-105, -100), next: '去冷凍庫', nextRoute: [[-106, -84]], operation: { bypass: true, steps: () => [
+      fight('yard', [-104, -68])] } }),
   // 第二章：打破氮氣管把人凍住；救出黑犬；開總閥；躲在他扛的鋼門後面推進
   encounter('K1', 2, '殺進冷凍庫', [-88, -104], [
     soldier(-79.4, -107.4, 'trooper', { yaw: -Math.PI / 2 }), soldier(-72.6, -107.6, 'trooper', { yaw: -Math.PI / 2 }), soldier(-69.4, -101.2, 'officer', { yaw: -Math.PI / 2 }), soldier(-78.4, -100.2, 'trooper', { yaw: -Math.PI / 2 }),
@@ -98,9 +126,13 @@ export const ENCOUNTERS = [
       { at: [-1, -103.2], label: '躲在鋼門後面', auto: (G) => G.ice.nestDown }] } }),
   encounter('K5', 2, '跑到船塢', [1.6, -3], [
     soldier(4.6, -84, 'trooper', { yaw: Math.PI }), soldier(-3.4, -72, 'shield', { yaw: Math.PI }), soldier(3.4, -56, 'trooper', { yaw: Math.PI }), soldier(-5.6, -50, 'officer', { yaw: Math.PI }), soldier(1.6, -36, 'trooper', { yaw: Math.PI }), soldier(-4.4, -25, 'trooper', { yaw: Math.PI }), soldier(2.6, -15, 'heavy', { yaw: Math.PI }), drone(8, -46, 6)], {
-    trigger: () => true, noReserve: true, mark: V(0, 5), next: '跑到船塢', lines: [['黑犬', '蒼焰在船塢。']], operation: { bypass: true, steps: () => [
+    trigger: () => true, noReserve: true, lines: [['黑犬', '蒼焰在船塢。']], operation: { bypass: true, steps: () => [
       { at: [.4, -6], via: [[1.6, -107.2], [7, -106.4], [5, -92], [5.4, -86], [5.8, -72], [0, -61], [.2, -44], [3.9, -31], [3.6, -23]], label: '跑到船塢', r: 4 }] } }),
+  encounter('K6', 2, '上車', [2, 2], [], {
+    trigger: () => true, noReserve: true, mark: V(0, 5), next: '進船塢', operation: { bypass: true, steps: () => [fight('ride', [2, 2])] } }),
   // 第三章：殺進修船棚；接電；守到蒼焰開機（按 E 叫它掃射、打敵機）；大門砸下來；上機
+  encounter('F0', 3, '擋住追兵', [1, 2], [], {
+    trigger: () => true, noReserve: true, operation: { bypass: true, steps: () => [fight('dock', [1, 2])] } }),
   encounter('F', 3, '殺進修船棚', [38, 52], [
     soldier(9, 36, 'trooper', { patrol: [[9, 36], [6, 31], [1, 31]], yaw: Math.PI / 2 }), soldier(18, 46, 'officer', { patrol: [[18, 46], [23, 46], [29, 46]], yaw: Math.PI / 2 }), soldier(-9, 34, 'trooper', { patrol: [[-9, 34], [-11, 27], [-11, 20]], yaw: 0 }),
     soldier(32, 58, 'shield', { yaw: Math.PI }), soldier(44, 61, 'trooper', { yaw: Math.PI }), soldier(36, 66, 'trooper', { yaw: Math.PI }), soldier(48, 74, 'officer', { yaw: Math.PI }), soldier(33, 80, 'trooper', { yaw: Math.PI, patrol: [[33, 80], [46, 79]] })], {
@@ -130,7 +162,7 @@ export const MECH_CONFIGS = {
   4: { ...common, chapter: 4, name: CHAPTERS[3].name, en: CHAPTERS[3].en, label: 'CHAPTER 4　全速', mission: new URL('./dash.mjs', import.meta.url).href, port: mission, dash: true, quick: true, next: 5,
     start: { x: X0, z: DASH_START.z, yaw: DASH_START.yaw, lines: [[DOG, '踩到底。誰都別停。']] }, restart: { ...DASH_START }, goal: null,
     waves: DASH_LEGS.map((L, i) => ({ title: L.title, sub: '', obj: '', go: [X0, 0, 999], cp: [X0, DASH_START.z, DASH_START.yaw], music: 1, list: [], repair: i ? .3 : 0, talk: [], boss: null,
-      lines: [[[EN, '追上去，一輛都不准放過。', true]], [[DOG, '前面有橋，看路。', true]], [[DOG, '進隧道。沒地方躲了。', true]], [[DOG, '……那是什麼東西。', true]]][i] })),
+      lines: [[[EN, '追上去，一輛都不准放過。', true]], [[DOG, '前面有橋，看路。', true]], [[DOG, '卡車！別讓它撞過來！', true]], [], [], [[DOG, '……那是什麼東西。', true]]][i] })),
     down: [[DOG, '起來。車還在跑。']], clear: ['甩掉了', ''], end: [[DOG, '五輛都在。']], fin: ['第 5 章', '砲火'] },
 };
 export const MECH6 = MECH_CONFIGS[4];
@@ -141,14 +173,14 @@ CHAPTERS.push({n:6,name:'跳船',en:'BOARDING',mech:true},{n:7,name:'巨獸',en:
 // 第五章「砲火」：流程在 barrage.mjs
 MECH_CONFIGS[5]={...common,chapter:5,name:CHAPTERS[4].name,en:CHAPTERS[4].en,label:'CHAPTER 5　砲火',mission:new URL('./barrage.mjs',import.meta.url).href,dash:true,quick:true,next:6,
   start:{...BARRAGE_START,lines:[[DOG,'艦隊在轟海岸。車隊過不來。']]},restart:{...BARRAGE_START},goal:null,
-  waves:BARRAGE_LEGS.map((L,i)=>({title:L.title,sub:'',obj:'',go:[X0,0,999],cp:[[X0-40,612],[X0-36,206],[X0-36,-178],[X0+26,-470],[X0+26,-470]][i].concat(i>2?Math.PI/2:Math.PI),music:1,list:[],repair:i?.35:0,talk:[],boss:null,
-    lines:[[[DOG,'他們的砲不長眼。站到門前去。',true]],[],[[ME,'那三門砲，我要了。',true]],[],[[DOG,'旗艦來了。先打砲塔。',true]]][i]})),
+  waves:BARRAGE_LEGS.map((L,i)=>({title:L.title,sub:'',obj:'',go:[X0,0,999],cp:[[X0-40,612],[X0-36,206],[X0-36,-178],[X0+26,-470],[X0+26,-470],[X0+26,-470]][i].concat(i>2?Math.PI/2:Math.PI),music:1,list:[],repair:i?.35:0,talk:[],boss:null,
+    lines:[[[DOG,'他們的砲不長眼。站到門前去。',true]],[],[[ME,'那三門砲，我要了。',true]],[],[],[[DOG,'旗艦來了。先打砲塔。',true]]][i]})),
   down:[[DOG,'起來。別停在原地。']],clear:['艦隊剩一半',''],end:[[DOG,'砲台沒了。'],[ME,'那就上船打。']],fin:['第 6 章','跳船']};
 // 第六章「跳船」：流程在 boarding.mjs
 MECH_CONFIGS[6]={...common,chapter:6,name:CHAPTERS[5].name,en:CHAPTERS[5].en,label:'CHAPTER 6　跳船',mission:new URL('./boarding.mjs',import.meta.url).href,dash:true,quick:true,next:7,
   start:{x:X0,z:102,yaw:Math.PI,lines:[[DOG,'看準了，按空白跳上去踩爛。']]},restart:{x:X0,z:102,yaw:Math.PI},goal:null,
-  waves:BOARDING_LEGS.map((L,i)=>({title:L.title,sub:'',obj:'',go:[X0,0,999],cp:[[X0,102,Math.PI],[X0+96,-461,Math.PI],[X0+115,-868,Math.PI],[X0+20,-1598,Math.PI],[X0+20,-1662,0]][i],music:1,list:[],repair:i?.35:0,talk:[],boss:null,
-    lines:[[],[],[],[],[['艦長','這艘船陪你一起沉。',true]]][i]})),
+  waves:BOARDING_LEGS.map((L,i)=>({title:L.title,sub:'',obj:'',go:[X0,0,999],cp:[[X0,102,Math.PI],[X0+96,-461,Math.PI],[X0+115,-868,Math.PI],[X0+62,-1236,Math.PI],[X0+20,-1598,Math.PI],[X0+20,-1662,0]][i],music:1,list:[],repair:i?.35:0,talk:[],boss:null,
+    lines:[[],[],[],[],[],[['艦長','這艘船陪你一起沉。',true]]][i]})),
   down:[[DOG,'起來。還有船。']],clear:['鐵幕沉了',''],end:[[ME,'……那是什麼？']],fin:['第 7 章','巨獸']};
 // 第七章「巨獸」：流程在 beast.mjs
 MECH_CONFIGS[7]={...common,chapter:7,name:CHAPTERS[6].name,en:CHAPTERS[6].en,label:'CHAPTER 7　巨獸',mission:new URL('./beast.mjs',import.meta.url).href,dash:true,quick:true,final:true,

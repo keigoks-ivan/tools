@@ -28,7 +28,7 @@ test('每一條路線都走得通：進冷庫、冷凍艙、總閥、貨櫃巷�
   const go = ([x, z]) => { for (let i = 0; i < 900 && Math.hypot(player.pos.x - x, player.pos.z - z) > .4; i++) { player.yaw = Math.atan2(x - player.pos.x, z - player.pos.z); player.update(dt, { mx: 0, my: 1, lookX: 0, lookY: 0 }); } assert(Math.hypot(player.pos.x - x, player.pos.z - z) < .5, `卡在 ${player.pos.toArray().map((n) => n.toFixed(1))} → ${x},${z}`); };
   for (const p of [[-94, -103], [-88, -103], [-80, -101.6], [-70, -107]]) go(p);
   for (const id of ['K2', 'K3', 'K4', 'K5']) { if (id === 'K5') { player.pos.set(-1, 0, -103.2); } for (const s of E(id).operation.steps(G)) for (const p of [...(s.via || []), s.at]) { if (id === 'K2' && p[1] > -118 && s.auto) continue; if (id === 'K4' && s.auto && p[0] > -10) continue; go(p); } }
-  go([0, 5]); assert(CHAPTERS[1].end.at(player.pos)); assert.equal(CHAPTERS[1].end.after, 'K5'); void done;
+  go([0, 5]); assert(CHAPTERS[1].end.at(player.pos)); assert.equal(CHAPTERS[1].end.after, 'K6'); void done;
 });
 
 test('敵人站得住、不擠在玩家起點旁邊、氮氣管附近有人可凍', () => {

@@ -3,12 +3,12 @@ import * as THREE from 'three';
 import { buildBarrage } from './barrage-set.mjs';
 import { GunSeat } from './barrage-gun.mjs';
 import { Prey } from './dash-foes.mjs';
-import { X0, SEA, START, SHELL, FLAK, GATES, WALL, BUNKER, FORT, GUNS, GUN, LEGS, ground, shore, salvo } from './barrage-plan.mjs';
+import { X0, SEA, START, SHELL, FLAK, GATES, WALL, BUNKER, FORT, GUNS, GUN, LEGS, FLAGSHIP, ground, shore, salvo } from './barrage-plan.mjs';
 
 const read = (k) => { try { return JSON.parse(localStorage.getItem('lastline.' + k)); } catch { return null; } }, write = (k, v) => { try { localStorage.setItem('lastline.' + k, JSON.stringify(v)); } catch {} };
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, rr = (a, b) => a + Math.random() * (b - a), smooth = THREE.MathUtils.smoothstep;
 const _a = V(), _b = V(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = V(1, 1, 1), none = new THREE.Matrix4().makeScale(0, 0, 0), Zf = V(0, 0, 1), page = new URL('./', import.meta.url);
-const BEGIN = [[-40, 612], [-36, 206], [-36, -178], [GUNS[1][0] - GUN.seat, GUNS[1][1]], [GUNS[1][0] - GUN.seat, GUNS[1][1]]];   // 每一段從哪裡重來
+const BEGIN = [[-40, 612], [-36, 206], [-36, -178], [GUNS[1][0] - GUN.seat, GUNS[1][1]], [GUNS[1][0] - GUN.seat, GUNS[1][1]], [GUNS[1][0] - GUN.seat, GUNS[1][1]]];   // 每一段從哪裡重來
 
 export function createMission({ scene, world, camera, player, hero, fx, config, combat, input, audio, resumeSave, saveChapter }) {
   const set = buildBarrage(scene, world); for (const n of ['lastline-sea']) { const o = scene.getObjectByName(n); if (o) o.visible = false; }
@@ -28,7 +28,8 @@ export function createMission({ scene, world, camera, player, hero, fx, config, 
 
   const S = { leg: 0, active: false, t: 0, next: 3, n: 0, flakT: 0, flakTold: false, flash: 0, near: 0, gateTold: false, shells: [], foesLeft: 0 };
   let film = null, finished = false, stopped = false, kills = 0, time = 0, checkpoint = null, startWave = 0, clock = 0, homing = 0;
-  const saved = resumeSave ? read('checkpoint') : null; if (saved?.chapter === 5 && Number.isInteger(saved.wave) && saved.wave > 0 && saved.wave < LEGS.length) { startWave = saved.wave; kills = +saved.kills || 0; time = +saved.time || 0; checkpoint = { ...saved }; }
+  const jump = +new URLSearchParams(globalThis.location?.search || '').get('wave') || 0, saved = jump ? { chapter: 5, wave: jump, hp: 100 } : resumeSave ? read('checkpoint') : null;   // wave＝測試用：直接從第幾段開始
+  if (saved?.chapter === 5 && Number.isInteger(saved.wave) && saved.wave > 0 && saved.wave < LEGS.length) { startWave = saved.wave; kills = +saved.kills || 0; time = +saved.time || 0; checkpoint = { ...saved }; }
   const seat = new GunSeat({ set, fx, audio, player, hero, C: combat, film: () => film, flash: (k) => { S.flash = Math.max(S.flash, k); } });
   const gy = (u, z) => Math.max(SEA, ground(u, z));
   function boom(p, k, loud = k) { fx.explosion(p.clone(), k); audio.explosion(p.clone(), Math.min(2.2, loud)); const d = p.distanceTo(player.pos); if (d < 190 && combat()) combat().cockpit.kick('hit', (1 - d / 190) * Math.min(1.1, k * .4), 0); }
@@ -81,14 +82,14 @@ export function createMission({ scene, world, camera, player, hero, fx, config, 
   function begin(k) {
     const L = LEGS[k], C = combat(); Object.assign(S, { leg: k, active: true, t: 0, next: k ? 2.2 : 1.2, n: 0 }); kills += C.stats.kills; C.stats.kills = 0; checkpoint = { chapter: 5, wave: k, hp: 100, kills, time, customsClue: null, support: config.support }; write('checkpoint', checkpoint); saveChapter(5); bounds();
     for (const [kind, u, z, t] of L.foes || []) C.events.push({ spawn: true, t, fn: () => { const e = C.spawn(kind, 0, 1, { x: X0 + u, z, tx: player.pos.x, tz: player.pos.z, ground: kind === 'tank' }); if (k === 2 && kind === 'ace') { e.ap = e.apMax *= 1.5; e.label = '砲台守將'; } } });
-    if (k === 1) arm(); if (L.gun) { seat.begin(k); if (L.boss) startFilm('flag'); }
+    if (k === 1) arm(); if (L.hold) { seat.leave(); C.note('他們搶上來了', 'rd'); } if (L.gun) { seat.begin(k); if (L.boss) startFilm('flag'); }
   }
   const alive = () => { const C = combat(); return C.enemies.some((e) => !e.dead && !e.gone && !e.bunker) || C.events.some((e) => e.spawn); };
-  function done() { if (!S.active) return true; if (S.leg === 0) return set.gates[0].open; if (S.leg === 1) return set.gates[1].open; return S.leg === 2 ? !alive() : seat.done; }
+  function done() { if (!S.active) return true; if (S.leg === 0) return set.gates[0].open; if (S.leg === 1) return set.gates[1].open; return S.leg === 2 || LEGS[S.leg]?.hold ? !alive() : seat.done; }
   function bounds() { const B = world.bounds; B.z0 = !set.gates[0].open ? GATES[0].z + 14 : !set.gates[1].open ? GATES[1].z + 14 : FORT.z - FORT.hz + 6; B.x0 = X0 - 140; B.x1 = X0 + (player.pos.z < -260 ? FORT.u + FORT.hu : shore(player.pos.z) + 26); B.z1 = S.leg >= 2 && S.active ? -210 : 640; }
   function scenery(k) {   // 從檢查點開始：前面的門已經開了、碉堡已經垮了
     const C = combat(); S.shells.length = 0; pills.length = 0; set.clear(); Object.assign(S, { leg: k, active: false, t: 0, flakT: 0, flash: 0, near: 0 }); film = null; homing = 0; set.gates.forEach((g, i) => g.reset(k > i)); set.bunkers.forEach((b) => b.set(k < 2)); for (const p of set.props) { p.st = 0; p.k = 0; p.hp = p.hpMax; p.box.top = p.gy + set.KIND[p.kind].h; set.drawProp(p); }
-    seat.reset(); if (k < 4) seat.far(k); if (k >= 3) { const [u, z] = BEGIN[3]; player.pos.set(X0 + u, FORT.y + .3, z); seat.fresh = true; } void C; bounds();
+    seat.reset(); if (k < 4) seat.far(k); S.near = 0; if (k >= 3) { const [u, z] = BEGIN[3]; player.pos.set(X0 + u, FORT.y + .3, z); seat.fresh = true; } void C; bounds();
   }
   function lights(dt) { S.flash = Math.max(0, S.flash - dt * 2.6); world.hemi.intensity = light.hemi * (1 + S.flash * 2.2); }
 
@@ -139,21 +140,22 @@ export function createMission({ scene, world, camera, player, hero, fx, config, 
     pilot: (inp) => seat.pilot(inp), eye: (dt, cam) => seat.eye(dt, cam),
     ready(k) {
       if (this.blocked || film) return false; const p = player.pos; if (k === 0) return true; if (k === 1) return set.gates[0].open && p.z < GATES[0].z - 14; if (k === 2) return set.gates[1].open && p.z < GATES[1].z - 14;
-      if (k === 3) { if (startWave === 3 && !S.active || seat.fresh) return true; S.near = 1; return Math.hypot(p.x - X0 - GUNS[1][0], p.z - GUNS[1][1]) < 27 && p.y < FORT.y + 60; } return true;
+      if (k === 3 || k === FLAGSHIP) { if (startWave === k && !S.active || seat.fresh) return true; S.near = 1; return Math.hypot(p.x - X0 - GUNS[1][0], p.z - GUNS[1][1]) < 27 && p.y < FORT.y + 60; } return true;
     },
     onWave(k) { begin(k); },
     restart() { close(); finished = false; const k = checkpoint?.wave ?? 0; scenery(k); return k; },
     tick(dt) {
       tuck(); clock += dt; if (stopped) return; const C = combat(); S.t += dt; if (!C.dead && C.phase === 'fight') time += dt; bounds(); if (set.gates[S.leg]?.open && S.active && S.leg < 2) S.active = false;
       gunnery(dt); seat.tick(dt); shells(dt); if (S.leg === 1) pillbox(dt, C); flak(dt, C); set.tick(dt, clock); lights(dt);
-      if (S.leg === 4 && seat.done && !film && !S.over && !C.dead) startFilm('end');
+      if (S.leg === FLAGSHIP && seat.done && !film && !S.over && !C.dead) startFilm('end');
+      if (S.leg >= 2 && S.active && !seat.on) { const n = C.enemies.filter((e) => !e.dead && !e.gone).length, w = C.events.filter((e) => e.spawn && !e.now); if (w.length && n < 2) { const t = Math.min(...w.map((e) => e.t)) - .8; if (t > 0) for (const e of w) e.t -= t; } else if (n >= 7) for (const e of w) e.t += dt; }   // 打得快就早點來下一批
       if (S.leg < 2 && S.active) { const n = C.enemies.filter((e) => !e.dead && !e.gone).length, w = C.events.filter((e) => e.spawn && !e.now); if (w.length && n - pills.filter((e) => !e.dead).length < 1) { const t = Math.min(...w.map((e) => e.t)) - 1.4; if (t > 0) for (const e of w) e.t -= t; } if (!w.length && n < 2 + pills.filter((e) => !e.dead).length && S.t > 40) { S.t = 20; const z = Math.max(GATES[S.leg].z + 40, player.pos.z - 130); C.events.push({ spawn: true, t: 1, fn: () => C.spawn('grunt', 0, 1, { x: X0 - 60, z, tx: player.pos.x, tz: player.pos.z }) }); } }
     },
     cinematic() {},
     draw(h) {
       const C = combat(); if (film || homing || C.dead) return; const X = h.x, W = h.w, s = Math.max(.85, h.s);
       const g = set.gates[S.leg]; if (S.active && g && !g.open) { if (g.need) pin(h, V(X0 + WALL.at, g.gy + 30, g.z), player.pos.z - g.z < 46 ? '等砲彈' : '到門前', g.hits ? `${g.hits}／${g.need}` : ''); } else if (!S.active && S.leg < 2 && g?.open) pin(h, V(X0 + WALL.at, g.gy + 20, g.z - 20), '往前');
-      else if (S.leg === 2 && !seat.on && C.phase === 'fight' && !alive()) pin(h, _b.copy(set.guns[1].pivot).setY(FORT.y + 24), '跳上巨砲'); else if (S.leg === 2 && player.pos.z > -330) pin(h, V(X0 + 30, FORT.y + 26, FORT.z), '砲台');
+      else if ((S.leg === 2 || LEGS[S.leg]?.hold) && !seat.on && C.phase === 'fight' && !alive()) pin(h, _b.copy(set.guns[1].pivot).setY(FORT.y + 24), '跳上巨砲'); else if (S.leg === 2 && player.pos.z > -330) pin(h, V(X0 + 30, FORT.y + 26, FORT.z), '砲台');
       if (!seat.on) return; X.save(); X.globalAlpha = 1; const cx = W / 2, cy = h.h / 2, r = clamp(1 - seat.cd / GUN.reload, 0, 1);
       // 準心：裝填的弧；鎖到的船畫框
       X.lineCap = 'butt'; X.strokeStyle = 'rgba(8,16,20,.6)'; X.lineWidth = 7 * s; X.beginPath(); X.arc(cx, cy, 46 * s, Math.PI * .75, Math.PI * 2.25); X.stroke(); X.strokeStyle = r >= 1 ? '#8ff0c4' : '#ffc46b'; X.lineWidth = 4 * s; X.beginPath(); X.arc(cx, cy, 46 * s, Math.PI * .75, Math.PI * (.75 + 1.5 * r)); X.stroke(); X.lineWidth = 2 * s; for (const [a, b] of [[-1, 0], [1, 0], [0, 1]]) { X.beginPath(); X.moveTo(cx + a * 14 * s, cy + b * 14 * s); X.lineTo(cx + a * 32 * s, cy + b * 32 * s); X.stroke(); } X.fillStyle = '#fff'; X.fillRect(cx - 1.5 * s, cy - 1.5 * s, 3 * s, 3 * s);

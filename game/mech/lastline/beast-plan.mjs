@@ -23,9 +23,13 @@ export const LEGS = [
   { title: '巨獸', cp: [20, 40, Math.PI], foes: [] },
   { title: '另一隻手', cp: [-20, 40, Math.PI], foes: [['grunt', -90, 10, 3], ['grunt', 90, 20, 4.5], ['brawler', 0, 30, 13], ['grunt', -60, 40, 20], ['ace', 80, 20, 27]] },
   { title: '背後', cp: [0, 50, Math.PI], foes: [] },
+  { title: '爬上來了', cp: [0, 50, Math.PI], foes: [['brawler', -80, 20, 12], ['grunt', 80, 20, 20], ['ace', 0, 20, 32]] },
   { title: '嘴巴', cp: [0, 40, Math.PI], foes: [['grunt', -70, 20, 1], ['grunt', 70, 20, 2]] },
   { title: '心臟', cp: [0, 40, Math.PI], foes: [] },
 ];
+export const BACK = 2, CRAWL = 3, MOUTH = 4, HEART = 5;   // 第幾段：背後、爪牙、嘴巴、心臟
+// 爪牙：一共幾隻、同時幾隻、跑多快、離多近就撲過來；chain＝打爆一隻會炸到多遠的同伴
+export const SWARM = { total: 90, alive: (k) => Math.round(8 + 8 * k), ap: 700, speed: [25, 35], near: 17, r: 12, dmg: 330, chain: 13, beam: 13 };
 export const CHARGE = 34;   // 牠張嘴蓄力，幾秒之後轟掉整條海岸
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), TAU = Math.PI * 2;
 export const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));

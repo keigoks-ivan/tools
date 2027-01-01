@@ -716,7 +716,7 @@ function startChapter(n, announce = true) {
   syncMissionProps(map, encounters, done, pickedItems);
   map.syncTargets?.(encounters, done);
   G.ground.reset();G.ground.chapter=n;G.ground.done=done;
-  G.roofs?.enter(n); journey?.reset(n, done, G); G.assault?.enter(n);
+  G.roofs?.enter(n); journey?.reset(n, done, G); G.assault?.enter(n, done);
   player.reset(map.marks[C.start].clone(), C.yaw);
   G.nadeN = NADE_START;
   if (q.has('x')) player.reset(new THREE.Vector3(+q.get('x'), +(q.get('y') || 0), +q.get('z')), +(q.get('yaw') || 0));
@@ -816,6 +816,9 @@ function nextChapter(n) {
   chapter = n;
   G.ground.chapter=n;
   G.chapterTag = `CHAPTER ${String(n).padStart(2,'0')}　${C.name}`;
+  G.assault.enter(n, done);   // 一路玩過來也要把這一章的機槍、火砲擺好
+  // 上一章還在追的人：離得遠的就不跟過來了
+  for (let i = G.enemies.length - 1; i >= 0; i--) { const e = G.enemies[i]; if (!e.dead && e.s && !e.resident && e.state === 'combat' && e.pos.distanceTo(player.pos) > 24) { e.dispose(); G.enemies.splice(i, 1); } }
   const L = S.LINES['ch' + n]; if (L) { audio.radio('in'); for (const [w, t] of L) hud.say(w, t, 3.8); }
   const first = objective();
   G.objText = first ? first.obj : ''; hud.obj = first ? guideObj(first) : null;
@@ -1121,7 +1124,7 @@ function respawn() {
   syncMissionProps(map, encounters, done, pickedItems);
   map.syncTargets?.(encounters, done);
   G.ground.restore(cp.vehicles);G.ground.chapter=chapter;G.ground.done=done;
-  G.roofs.enter(chapter); journey?.reset(chapter, done, G); G.assault.enter(chapter);
+  G.roofs.enter(chapter); journey?.reset(chapter, done, G); G.assault.enter(chapter, done);
   player.reset(cp.p, cp.yaw); G.graceT = G.t + 3; G.ground.resumeSeat(cp.vehicles); vm.refill(); G.nadeN = cp.nades ?? NADE_START;
   G.field.reset(cp.field);
   G.playerEye.copy(player.eye);
@@ -1451,7 +1454,7 @@ function begin(n, replayBreakout = false) {
   saveFoot();
   if (q.has('final')) {
     for (const E of encounters) done.add(E.id);
-    G.roofs.enter(chapter);journey?.reset(chapter,done,G);
+    G.roofs.enter(chapter);journey?.reset(chapter,done,G);G.assault.enter(chapter,done);
     player.reset(new THREE.Vector3(14, 0, 90), 0); toCockpit();
   }
   state = 'play'; stage = 'play'; G.playing = true;
@@ -1554,7 +1557,7 @@ function frame(now = performance.now()) {
   if (!inCab && !G.scout.active && (input.pressed('KeyC') || input.pressed('Tod') || input.pressed('ControlLeft') && player.sprintK > .5)) { const low = player.slide(); crouchToggle = input.pressed('ControlLeft') ? false : low || !crouchToggle; }
   if (player.sprintK > .95 && !store.get('slidetip', 0) && stage === 'play') { store.set('slidetip', 1); hud.note(input.touch.on ? '跑步中點蹲　滑鏟' : '跑步中按 C　滑鏟', '#7ff3ff'); }
   vm.far = !!G.roofs.on; post.gain = vm.far && vm.scoped ? 1.55 : 1;   // 屋頂開鏡：放大、集光，看得清楚街上的人
-  G.scout.locked = droneLocked(campaign, chapter, G.journeyState, done); { const spare = !campaign && chapter === 2; G.scout.repair = spare ? 5 : 0; G.scout.tough = spare ? .55 : 1; }   // 第二章整條街都在打它：耐打一點，車上有備品修得快
+  G.scout.locked = droneLocked(campaign, chapter, G.journeyState, done) || !!G.assault.cab && !!G.assault.manned; { const spare = !campaign && chapter === 2; G.scout.repair = spare ? 5 : 0; G.scout.tough = spare ? .55 : 1; }   // 第二章整條街都在打它：耐打一點，車上有備品修得快
   if (input.touch.on) $('tScout').style.visibility = G.scout.locked ? 'hidden' : '';
   if (stage === 'play' && !finale && !player.vault && !inCab && !G.ground.occupied && (input.pressed('KeyN') || input.pressed('Tscout'))) { const flown = G.scout.active; G.scout.toggle(); if (flown) bodyCamera(); }
   // 夜視鏡：過場、無人機鏡頭、陣亡時收起來，回到第一人稱自動恢復
@@ -1577,7 +1580,7 @@ function frame(now = performance.now()) {
       touchUI.classList.toggle('driving', G.ground.occupied);
       $('tJump').textContent = G.ground.occupied ? '煞車' : '跳';
     }
-    journey?.update(dt, G, chapter, done, input, active); { const on = !!G.assault.manned; if (mounted && !on && !player.dead) bodyCamera(); mounted = on; }
+    journey?.update(dt, G, chapter, done, input, active); G.assault.drive(dt); { const on = !!G.assault.manned; if (mounted && !on && !player.dead) bodyCamera(); mounted = on; }
     player.update(dt, G.scout.active || G.ground.occupied ? { mx: 0, my: 0, lookX: 0, lookY: 0, crouch: player.crouchK > .5 } : ctl);
     G.ground.blockFoot(player);
     // 後座造成的鏡頭上揚（大部分會回來）

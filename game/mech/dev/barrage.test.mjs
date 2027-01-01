@@ -23,7 +23,7 @@ test('三門砲打得到整支艦隊；提前量算得準', () => {
   const L = lead({ x: 0, y: 0, z: 0 }, { x: 600, y: 10, z: 0 }, 15); assert(Math.abs(L.z - 15 * L.t) < .5); assert(SHIP.charge > GUN.reload * 1.5, '開砲之前來得及打斷');
 });
 test('五段都有自己的檢查點；台詞最多六句；接第六章', () => {
-  const c = MECH_CONFIGS[5]; assert.equal(c.waves.length, LEGS.length); assert.equal(LEGS.length, 5); assert.equal(c.next, 6); assert(c.dash && FLAK.h > 40);
+  const c = MECH_CONFIGS[5]; assert.equal(c.waves.length, LEGS.length); assert.equal(LEGS.length, 6); assert(LEGS[4].hold && LEGS[5].boss); assert.equal(c.next, 6); assert(c.dash && FLAK.h > 40);
   const n = c.start.lines.length + c.waves.reduce((a, w) => a + w.lines.length, 0) + c.end.length; assert(n <= 6, `${n} 句`); for (const w of c.waves) assert(w.cp?.every(Number.isFinite));
   for (const L of LEGS) for (const [, u, z] of L.foes || []) assert(u < shore(z) + 5 && u > -138);
 });

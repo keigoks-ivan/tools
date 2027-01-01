@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { FLEET, LEAP, LEGS, HATCH, PAD, LAUNCH, BRIDGE, CAT, JETS, SOLID, SCALE, BOSS, SEA, GUN, leapOf, leapAt, toWorld, toShip } from '../lastline/boarding-plan.mjs';
+import { FLEET, LEAP, LEGS, HATCH, PAD, LAUNCH, BRIDGE, CAT, JETS, SOLID, SCALE, BOSS, SEA, GUN, SKY, AIR, IRON, LAST, leapOf, leapAt, toWorld, toShip } from '../lastline/boarding-plan.mjs';
 import { SHIPS, beam, deckAt } from '../lastline/fleet.mjs';
 import { MECH_CONFIGS } from '../lastline/script.js';
 
@@ -26,11 +26,16 @@ test('起點、敵人、彈藥庫、飛彈箱都站在甲板上，沒有塞進�
   LEGS.forEach((L) => { for (const [kind, x, z, , i] of [...L.foes, ...L.more || []]) { const v = ship(i); assert(onDeck(v, x, z), `${kind} ${i} ${x},${z}`); } });
   const b = ship(6); for (const [x, y, z] of LAUNCH) assert(onDeck(b, x, z) && y >= deckAt(b.S, z) - 8); assert(BRIDGE[1] > 40 && CAT[1] > 20 && SEA < 0);
 });
+test('天上那條路：每一架都跳得到、站得住，母機下得來', () => {
+  const R = SKY.road; for (let i = 1; i < R.length; i++) { const d = Math.hypot(R[i][0] - R[i - 1][0], R[i][2] - R[i - 1][2]); assert(d > 90 && d < 220, `${i} ${d.toFixed(0)}`); assert(leapOf(d, R[i][1] - R[i - 1][1]).T < SKY.fuse - 1.5); }
+  const m = R.at(-1), b = ship(6), [x, z] = toWorld(b, LAUNCH[0][0], LAUNCH[0][2]); assert(Math.hypot(x - 2600 - m[0], z - m[2] + 60 * m[3]) < LEAP.far); assert.deepEqual([...SKY.pairs[1], ...SKY.pairs[2]].sort(), [0, 1, 2, 3]);
+  for (const w of SKY.waves) for (const [, lx, lz] of w) assert(Math.abs(lx) < 46 && Math.abs(lz) < 24);
+});
 test('座標換算來回一致；砲塔開火前看得到', () => {
   for (let i = 0; i < 7; i++) { const v = ship(i), [x, z] = toWorld(v, 7, -33), [a, b] = toShip(v, x, z); assert(Math.abs(a - 7) < 1e-6 && Math.abs(b + 33) < 1e-6); } assert(GUN.charge >= 1.2 && BOSS.slam.up >= 1.2 && BOSS.split > BOSS.steep);
 });
 test('五段都有自己的檢查點；台詞最多六句；接第七章；配樂在', () => {
-  const c = MECH_CONFIGS[6]; assert.equal(c.waves.length, LEGS.length); assert.equal(LEGS.length, 5); assert.equal(c.next, 7); assert(c.dash); for (const w of c.waves) assert(w.cp?.every(Number.isFinite));
+  const c = MECH_CONFIGS[6]; assert.equal(c.waves.length, LEGS.length); assert.equal(LEGS.length, 6); assert(LEGS[AIR].sky && LEGS[IRON].ship === 6 && LEGS[LAST].boss); assert.equal(c.next, 7); assert(c.dash); for (const w of c.waves) assert(w.cp?.every(Number.isFinite));
   const live = (readFileSync(new URL('../lastline/boarding.mjs', import.meta.url), 'utf8').match(/zhud\?\.say/g) || []).length, n = c.start.lines.length + c.waves.reduce((a, w) => a + w.lines.length, 0) + c.end.length + live; assert(n <= 6, `${n} 句`);
   for (const k of ['calm', 'drive', 'full']) assert(readFileSync(new URL(`../assets/music/lLeap-${k}.mp3`, import.meta.url)).length > 100000);
 });
