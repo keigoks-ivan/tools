@@ -22,4 +22,11 @@ export const FOES = [
 ];
 export const BASKETS = FOES.filter((w) => w.air).flatMap((w) => w.foes.filter((f) => Math.abs(f[1]) > 8).map((f) => [f[1], f[2]]));
 export const CLOCK = { start: 95, zip: 75, far: 60 }, ARENA = { z0: 262, z1: 294, x: 4.7 }, BREAK = [18, 20], RUN = { from: 262, to: 208 };
-export const ORDER = ['start', 'under', 'zip', 'far', 'duel', 'run'];
+export const ORDER = ['start', 'hatch', 'under', 'zip', 'far', 'sky', 'duel', 'run'];
+// 守住橋頭：敵人從南邊的路上來，裝甲車停在 to 開火。foes＝[種類, x, z]
+export const HEAD = { bags: [[-3.3, 1.6, 0], [3.3, 1.9, 0], [0, 3.6, 0], [-4.4, 9.5, .1], [4.4, 9.8, -.1]], waves: [
+  { foes: [['trooper', -3, -52], ['trooper', 3, -55], ['trooper', -6, -60], ['trooper', 6, -62], ['trooper', 0, -66]] },
+  { cars: [[1.6, -34]], foes: [['shield', -2, -54], ['trooper', 4, -58], ['trooper', -5, -60], ['officer', 0, -64], ['trooper', 7, -60]] },
+  { cars: [[-2.2, -30], [4.7, -44]], foes: [['trooper', -6, -56], ['trooper', 6, -56], ['shield', 0, -54], ['shield', 3, -58], ['trooper', -3, -64], ['officer', 2, -66]] }] };
+// 爬回橋面：攻擊機，最後一批人從橋上衝過來
+export const SKY = { hp: 2100, n: 3, foes: [['trooper', -2, 214], ['trooper', 2, 216], ['shield', 0, 219], ['trooper', -3, 222], ['officer', 2.6, 224], ['trooper', 0, 227]] };

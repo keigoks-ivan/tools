@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Stage, memoryGrade } from './stage.mjs';
 import { loadPack, solo } from './scrap.mjs';
 import { buildYard } from './yard.mjs';
+import { moveBox } from './hull.mjs';
 import { Crane, CRANE, homing, fall, fallTime } from './crane.mjs';
 import { RACE, pace, GANTRY, LADDER, WAVES, GATES, BOSS, CRUSHER, HAND, HUNT, RAID } from './yard-plan.mjs';
 import { LINES } from './script.mjs';
@@ -66,7 +67,7 @@ export async function build(ctx) {
     if (l.kind === 'truck') wreck(l); else if (inPit(p, -.4)) { l.p.set(p.x, .2, p.z); show(l); rebox(l); } else { show(l, rr(-.05, .05), rr(-.05, .05)); rebox(l); }
   }
   // 開動的車每一格搬一次碰撞盒；舊的從格子裡拿掉，不會越積越多
-  function slide(t) { const b = t.box; if (b) { const c = solid.cell; for (let gx = Math.floor(b.x0 / c); gx <= Math.floor(b.x1 / c); gx++) for (let gz = Math.floor(b.z0 / c); gz <= Math.floor(b.z1 / c); gz++) { const l = solid.grid.get(gx * 73856 + gz), i = l ? l.indexOf(b) : -1; if (i >= 0) l.splice(i, 1); } if (solid.list.at(-1) === b) solid.list.pop(); } rebox(t); t.box.noMove = t.box.noFloor = true; }
+  function slide(t) { const old = t.box, c = Math.abs(Math.cos(t.yaw)), d = Math.abs(Math.sin(t.yaw)), ex = .95 * c + 2.3 * d, ez = .95 * d + 2.3 * c; t.box = moveBox(solid, old, { x0: t.p.x - ex, x1: t.p.x + ex, y0: t.p.y, y1: t.p.y + t.h, z0: t.p.z - ez, z1: t.p.z + ez, mat: 'metal', obj: t.hull, noMove: true, noFloor: true, obb: { cx: t.p.x, cz: t.p.z, hx: .95, hz: 2.3, ry: t.yaw } }); }
   function wreck(t) { if (!t.on) return; S.wrecks++; t.on = false; audio.vehicleStop?.('gang' + t.i); t.gone = true; t.air = false; unbox(t); if (crane.held === t) crane.held = null; G.destruct.explode(t.p.clone().add(V(0, 1, 0)), 1.5); t.model.update({ destroyed: true }); t.mesh.position.y = Math.max(0, solid.floorAt(t.p.x, t.p.z, t.p.y + .5)); }
 
   // ---- 敵人進場：從大門跑進來，或坐卡車來
