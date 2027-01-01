@@ -175,6 +175,7 @@ export class Destruct {
   hit(obj, dmg, p, dir, from = 'player') {
     const G = this.G;
     if (!obj || !obj.alive) return;
+    if (obj.take) { obj.take(dmg, p, dir, from); return; }   // 會動的東西（車）自己算
     if (obj.kind === 'surface') { this._surfaceHit(obj, dmg, p, dir); return; }
     if (obj.kind === 'bagwall') {
       // 離命中點最近的 1～2 袋破掉

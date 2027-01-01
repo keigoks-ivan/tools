@@ -36,6 +36,13 @@ export const BALES = [[-7, -65.2, .1], [-5.2, -65, -.06], [-3.4, -65.2, .04], [-
 export const CARS = [[-12, 28, .4, 0], [10, 33, 2.2, 1], [-3, 31, 1.1, 0], [3.5, 46, 2.7, 3], [-10, 44, .2, 1], [-17, 46, 1.5, 0], [17, 27, .7, 3], [17.5, 47, 1.8, 0], [-6, 60, 2.9, 3], [1, 23, 2.1, 1]];
 // 每一波：人從哪個門進來。gate＝北門 0／東門 1
 export const GATES = [[0, 86], [54, 31]];
+// 核心被搶走：一路打到廢鐵場最南邊拿回來（foes 先在那裡等），拿到之後再打回去（back：z 走到多北才出來）
+export const HUNT = { core: [0.6, 0, -82], home: 4, foes: [
+  ['trooper', -3, -29], ['trooper', 5, -27.5], ['trooper', 9.8, -23], ['trooper', -2.6, -35.5], ['officer', 3.4, -46], ['trooper', -3, -55], ['trooper', 2.4, -59], ['trooper', -10.4, -41.9, 2.6],
+  ['trooper', -5, -68.5], ['trooper', 4.6, -68.5], ['shield', .4, -72], ['trooper', -2.6, -78], ['officer', 3, -80]],
+  back: [{ at: -99, foes: [['trooper', -3, -55], ['trooper', 2.4, -58], ['shield', 0, -52], ['trooper', 4, -50]] }, { at: -58, foes: [['trooper', 5, -27], ['trooper', -3, -29], ['trooper', 9.8, -22], ['officer', 1.5, -26]] }, { at: -30, foes: [['trooper', -3, -2], ['trooper', 3, -1], ['shield', 0, 0], ['trooper', -8, 0], ['trooper', 9, -2]] }] };
+// 卡車衝進來：用槍打爆。trucks＝這一批幾台
+export const RAID = { hp: 560, speed: 11.5, total: 7, waves: [{ trucks: 2, foes: [['trooper', 0], ['trooper', 1]] }, { trucks: 2, foes: [['shield', 0], ['trooper', 0], ['trooper', 1]] }, { trucks: 3, foes: [['officer', 0], ['trooper', 1], ['trooper', 1]] }] };
 export const WAVES = {
   ground: [
     { foes: [['trooper', 0], ['trooper', 0], ['trooper', 0], ['trooper', 1], ['trooper', 1]] },
@@ -45,6 +52,8 @@ export const WAVES = {
     { foes: [['trooper', 0], ['trooper', 0], ['trooper', 0], ['trooper', 0], ['trooper', 1], ['trooper', 1]], trucks: 1 },
     { foes: [['shield', 0], ['shield', 0], ['shield', 0], ['trooper', 1], ['trooper', 1], ['trooper', 0]], trucks: 2 },
     { foes: [['trooper', 0], ['shield', 0], ['trooper', 0], ['officer', 0], ['trooper', 1], ['shield', 1], ['trooper', 1], ['officer', 1]], trucks: 2 },
+    { foes: [['trooper', 0], ['trooper', 1]], trucks: 4 },
+    { foes: [['trooper', 0], ['trooper', 0], ['shield', 0], ['shield', 0], ['trooper', 1], ['trooper', 1], ['shield', 1], ['officer', 1]], trucks: 1 },
     { foes: [['trooper', 0], ['trooper', 0], ['trooper', 1], ['trooper', 1]], trucks: 1, boss: true },
   ],
 };
