@@ -141,7 +141,7 @@ export class BladeOnly {
     const C = this.C, S = this.s, p = C.player, f = _b.set(Math.sin(p.yaw), 0, Math.cos(p.yaw)).clone(); S.struck = true; this.cuts++; let n = 0, down = 0;
     for (const e of C.enemies.slice()) {
       if (e.dead || e.gone || e.dropping || e.frontFriendly) continue;
-      if (e !== S.e) { const dx = e.pos.x - p.pos.x, dz = e.pos.z - p.pos.z, d = Math.hypot(dx, dz); if (d > BLADE.sweep || Math.abs(e.pos.y - p.pos.y) > 14 || d > 7 && (dx * f.x + dz * f.z) / d < .1) continue; }
+      if (e !== S.e) { if (e.big) continue; const dx = e.pos.x - p.pos.x, dz = e.pos.z - p.pos.z, d = Math.hypot(dx, dz); if (d > BLADE.sweep || Math.abs(e.pos.y - p.pos.y) > 14 || d > 7 && (dx * f.x + dz * f.z) / d < .1) continue; }
       n++; if (this.wound(e, f)) down++;
     }
     for (const M of C.missiles) if (M.own === 'enemy' && M.pos.distanceTo(p.pos) < 34) M.life = 0;   // 飛彈、砲彈一起劈掉
@@ -155,7 +155,7 @@ export class BladeOnly {
     if (!big && e.lunge > 0 && !e.vehicle) {
       e.vel.set(f.x * 34, 0, f.z * 34); C.cq.stagger(e, boss ? 2.6 : 3, 'parry'); this.clash(at, f); C.callout = { text: '拼刀', sub: '再砍', color: 'cy', t: 1, T: 1 }; C.heat?.add('guard'); return false;
     }
-    const share = big ? (boss ? BLADE.great.boss : e.vehicle || e.kind === 'grunt' ? 1 : BLADE.great.other) : slashShare(e.kind, e.vehicle, boss, open);
+    const share = big ? (boss ? BLADE.great.boss : e.big ? e.share * 3 : e.vehicle || e.kind === 'grunt' ? 1 : BLADE.great.other) : e.big ? e.share : slashShare(e.kind, e.vehicle, boss, open);   // big＝戰艦、砲艦上的砲塔與爐心：一刀只砍掉 share 成
     const dmg = share >= 1 ? e.ap + 1 : e.apMax * share, dies = dmg >= e.ap && !e.fleeAt && !(boss && e.shiftT > 0);
     if (dies && !e.vehicle && e.m?.bones) e.cleave = { t: 0, side: this.side };
     C.damageEnemy(e, dmg, 0, at, f, true);

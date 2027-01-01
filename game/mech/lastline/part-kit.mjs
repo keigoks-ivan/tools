@@ -24,9 +24,9 @@ export function kit() {
   return { put, box, tube, bar, build() { const g = mergeGeometries(list); for (const q of list) q.dispose(); g.computeBoundingSphere(); return g; } };
 }
 // 鋼板與水泥共用一個材質：邊緣磨亮、接縫積灰、燈會發光
-export function skin(scene, stone = false, gain = { value: 1 }) {   // stone＝水泥；gain＝燈的亮度
+export function skin(scene, stone = false, gain = { value: 1 }, maps = null) {   // stone＝水泥；gain＝燈的亮度
   const T = (n, srgb) => { const t = new THREE.TextureLoader().load(new URL('../zero/assets/concrete_wall_008_' + n + '.webp', import.meta.url).href); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.setScalar(.62); t.anisotropy = 4; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
-  const src = stone ? { map: T('col', true), normalMap: T('nor') } : scene.getObjectByName('lvl-metal')?.material, m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: stone ? .92 : .66, metalness: stone ? 0 : .3, map: src?.map || null, normalMap: src?.normalMap || null, roughnessMap: src?.roughnessMap || null });
+  const src = stone ? { map: T('col', true), normalMap: T('nor') } : maps || scene.getObjectByName('lvl-metal')?.material, m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: stone ? .92 : .66, metalness: stone ? 0 : .3, map: src?.map || null, normalMap: src?.normalMap || null, roughnessMap: src?.roughnessMap || null });
   m.normalScale.setScalar(stone ? .9 : .5);
   m.onBeforeCompile = (sh) => { sh.uniforms.lampGain = gain;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 seam; varying vec2 vSeam;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSeam = seam;');

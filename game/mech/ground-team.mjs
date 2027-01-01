@@ -3,7 +3,7 @@ import { Soldier } from './zero/human.js';
 import { dressEvacuee } from './zero/evacuee.mjs';
 import { makeEnemyRifle } from './zero/guns.js';
 import { Mech } from './mechs.js';
-import { LANDING } from './landing-layout.mjs?v=6';
+import { LANDING } from './landing-layout.mjs?v=7';
 import { crewPath, distance } from './ground-routes.mjs';
 
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);

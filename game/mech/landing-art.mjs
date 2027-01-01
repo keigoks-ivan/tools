@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { fieldMaterial as material, PropBatch, signAtlas } from './front-scenery.mjs';
 import { buildBase, baseGates, bayDoors } from './base-art.mjs';
 import { BASE_OPS } from './base-layout.mjs';
-import { LANDING, SHORE_GLSL } from './landing-layout.mjs?v=6';
+import { LANDING, SHORE_GLSL } from './landing-layout.mjs?v=7';
 import { ingressArt } from './landing-ingress.mjs';
 
 function shoreWater() {

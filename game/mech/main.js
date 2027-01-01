@@ -340,7 +340,7 @@ async function game() {
   chaseD = Number.isFinite(chaseD) ? clamp(chaseD, 6, 40) : 9;   // 近背視角距離（公尺），滑鼠滾輪調整；舊版遠鏡頭設定不套用
   const store = { get: (k, d) => { try { const v = localStorage.getItem(saveKey(k)); const n = v === null ? d : +v; return Number.isFinite(n) ? n : d; } catch (e) { return d; } }, set: (k, v) => { try { localStorage.setItem(saveKey(k), v); } catch (e) {} } };
   let quality = store.get('q', 1);
-  const lite = new LiteMode(scene, { cockpit: cockScene, alive: () => [hero.root, ...(combat?.enemies || []).map((e) => e.m.root)] });
+  const lite = new LiteMode(scene, { cockpit: cockScene, alive: () => [hero.root, ...(combat?.enc?.extras ? [combat.enc.extras.root] : []), ...(combat?.enemies || []).map((e) => e.m.root)] });
   function setQuality(qv) {
     const level = qualityLevel(qv); store.set('q', level);
     qv = quality = Math.max(0, level); lite.set(level < 0, world.sun); cockpit.economy = level < 0;
@@ -940,7 +940,7 @@ async function game() {
   let t = 0, odV = 0, speedV = 0, flashV = 0, dangerV = 0;
   const fwd = new THREE.Vector3(), tmp = new THREE.Vector3(), foot = new THREE.Vector3();
   const idle = { mx: 0, my: 0, lookX: 0, lookY: 0 };
-  window.__game = { fake: null, titleVisual, launch: (n) => launch(n), toTitle: () => toTitle(), player, hero, world, post, cockpit, camera, get combat() { return combat; }, get ground() { return ground; }, get state() { return state; }, get coda() { return codaTarget(); }, get codaFilm() { return coda?.film || null; }, get airFight() { return coda?.air || null; }, fx, audio, input };
+  window.__game = { fake: null, titleVisual, launch: (n) => launch(n), replay: (n, cp) => replay(n, cp), stages: STAGES, toTitle: () => toTitle(), player, hero, world, post, cockpit, camera, get combat() { return combat; }, get ground() { return ground; }, get state() { return state; }, get coda() { return codaTarget(); }, get codaFilm() { return coda?.film || null; }, get airFight() { return coda?.air || null; }, fx, audio, input };
 
   // 配合螢幕更新率，每張間隔一樣長（見 frame-rate.mjs）；?fps=0 不限、?fps=30 之類可指定
   const FPS = q.has('fps') ? +q.get('fps') : 60, pace = new RefreshGate(); window.__game.pace = pace;

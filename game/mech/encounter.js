@@ -13,8 +13,9 @@ import { HillsideFront } from './hillside-front.mjs';
 import { GunSeat } from './siege-gun.mjs';
 import { HoundDuel } from './hound-duel.mjs';
 import { BlazeRun } from './blaze-run.mjs';
+import { Extras, parseExtra } from './extra-fights.mjs';
 import { LastDuel } from './last-duel.mjs';
-import { LandingFront } from './landing-front.mjs?v=12';
+import { LandingFront } from './landing-front.mjs?v=13';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = THREE.MathUtils.clamp;
@@ -52,7 +53,7 @@ export function parse(R, n) {
   const secs = R.secs.map((c, i) => {
     const a = P[c.at - 1], b = P[c.at], d = P[c.at + 1];
     const turn = !!d && Math.abs((b.x - a.x) * (d.z - b.z) - (b.z - a.z) * (d.x - b.x)) > 1;
-    return { i, at: c.at, s: b.s, turn, tip: c.tip, posts:c.posts?.map(preparePost), strike:c.strike, gun:c.gun, hound:c.hound, run:c.run, releaseFerry:c.releaseFerry, last: i === N - 1, trig: i === N - 1 ? R.fin : 58, pre: L(c.pre), waves: [c.amb, c.amb2, c.amb3, c.amb4].filter(Boolean).map(L),
+    return { i, at: c.at, s: b.s, turn, tip: c.tip, posts:c.posts?.map(preparePost), strike:c.strike, gun:c.gun, hound:c.hound, run:c.run, extra:c.extra, releaseFerry:c.releaseFerry, last: i === N - 1, trig: i === N - 1 ? R.fin : 58, pre: L(c.pre), waves: [c.amb, c.amb2, c.amb3, c.amb4].filter(Boolean).map(L),
       advance: R.advance?.[i], flight: c.flight, altitude: c.altitude, through: c.through, go: c.go, lines: c.lines, talkClear: c.clear, hold: c.hold, gap: c.gap, waveGap: c.waveGap ?? R.waveGap,
       boss: c.boss ? { ...c.boss, post: c.boss.post && preparePost(c.boss.post), halfWave: L(c.boss.halfWave), lowWave: L(c.boss.lowWave) } : null,
       beats: (c.beats || []).map(b => ({ ...b, spawn: L(b.spawn) })), targets: c.targets };
@@ -431,6 +432,7 @@ export class Encounter {
     if (dog >= 0 && !this.front && C.hero?.bones) this.hound = new HoundDuel(this, this.sec > dog);
     if (!this.front && C.scene?.add && C.hero?.bones && this.E.secs.some(c => c.hound === 'swords')) this.hound = new LastDuel(this);   // 跟黑犬拔刀單挑
     if (!this.front && C.scene?.add && this.E.secs.some(c => c.run)) this.blaze = new BlazeRun(this);   // 整座廠連環爆、往回飛
+    if (C.scene?.add && C.world?.nearBoxes && (this.E.secs.some(c => c.extra) || C.def?.route?.extras)) this.extras = new Extras(this);   // 清完一區接著來的大場面
   }
   // 敵機被打飛、追得太遠：離戰區和玩家都遠了幾秒，就噴射跳回來，免得要滿山找最後一台
   tether(dt, c) {
@@ -467,7 +469,7 @@ export class Encounter {
     this.B = markers(this.C.scene);
     this.B.root.visible = true; this.B.a = 0;
     this.B.flares[0].s.visible = true;
-    if (!this.front && !this.wantsTutorial) this.stock();
+    if (!this.front && !this.wantsTutorial && !this.C.cp?.extra) this.stock();
     this.fx(0);
   }
   begin() {
@@ -488,8 +490,26 @@ export class Encounter {
     C.say(`STAGE ${C.stage}　${D.name}`, this.sec ? `從檢查點繼續——區域 ${this.sec + 1}/${this.N}` : D.tip, 4, 'cy');
     C.audio.ui('wave');
     this.state = 'move';
+    if (C.cp?.extra && this.extras) return this.playExtra();   // 倒在加場戰裡：直接從那一場重來
     C.lines(this.cur.go);
   }
+  // 這一區的伏兵清光了，大場面接著來；記一個檢查點，倒下不用重打前面
+  playExtra() {
+    const C = this.C, p = C.player.pos; this.state = 'extra'; this.queue.length = 0;
+    if (!C.cp?.extra) C.cp = { ...C.cp, sec: this.sec, extra: true, ...(this.forkChoice===undefined?{}:{forkChoice:this.forkChoice}), ...this.extraSpot(), stats: JSON.parse(JSON.stringify(C.stats)), used: C.cp?.used || 0 };
+    else this.travel = this.prog = C.cp.s ?? this.cur.s;
+    this.extras.start(this.cur);
+  }
+  // 守線與登陸：指揮程式走到下一段時先問一聲，有安排就打完加場戰再接 then；回傳 true＝開打了
+  frontExtra(sec, then) {
+    const spec = this.C.def?.route?.extras?.[sec]; if (!spec || !this.extras || this.C.cp?.fought === sec) return false;
+    this.sec = sec; this.travel = this.cur?.s || 0; this.frontPlay = { sec, then }; this.state = 'extra'; this.front.phase = 'extra'; this.front.marker = null; this.extras.start({ extra: spec }); return true;
+  }
+  runFrontExtra(dt) {
+    this.updQueue(dt); this.front.idle(dt); if (!this.extras.update(dt)) return false;
+    const { sec, then } = this.frontPlay; this.frontPlay = null; this.state = 'fight'; if (this.C.cp) this.C.cp = { ...this.C.cp, fought: sec }; then(); return false;
+  }
+  extraSpot() { const s = clamp(this.travel, 0, this.E.len), q = pointAt(this.E, s); return { s, x: q.x, z: q.z, y: undefined, yaw: Math.atan2(q.dx, q.dz) }; }
   endTraining() {
     if (!this.training) return;
     this.training.finish(); this.training = null;
@@ -503,7 +523,7 @@ export class Encounter {
     if (this.C.def.battlefield === 'taipei' && this.tg.length !== (this.cur.targets?.length || 0)) return false;
     return this.tg.every(t => t.b.st !== 0);
   }
-  alive() { let n = 0; for (const e of this.C.enemies) if (!e.dead) n++; return n; }
+  alive() { let n = 0; for (const e of this.C.enemies) if (!e.dead && e.kind !== 'prop') n++; return n; }
 
   // 追敵時可能已經飛過下個路口。清區當下只選一次新的前進點，不能讓光柱跟著玩家跑。
   // 剩不到半條街時，在終點前的短路段重整。最後一區仍在原定的終點接戰。
@@ -541,7 +561,8 @@ export class Encounter {
       }
     }
     const E=this.E,c=this.cur;
-    if (this.front) return this.front.update(dt);
+    this.extras?.tick(dt);
+    if (this.front) return this.frontPlay ? this.runFrontExtra(dt) : this.front.update(dt);
     if (this.training) {
       if (this.training.update(dt)) this.endTraining();
       return false;
@@ -566,6 +587,7 @@ export class Encounter {
       this.reinforce(c.waves[0]);
     }
     this.updQueue(dt);
+    if (this.state === 'extra') return this.extras.update(dt) ? this.clear(c, true) : false;
     if (c.boss || this.hound) this.tether(dt, c);
     C.world?.mountainSite?.update(this,dt);
     if (c.gun && this.gunner) return this.gunner.update(dt) ? this.clear(c) : false;
@@ -813,8 +835,9 @@ export class Encounter {
     }
     return best;
   }
-  clear(c) {
+  clear(c, played = false) {
     const C = this.C, pl = C.player, E = this.E;
+    if (c.extra && this.extras && !played) { this.playExtra(); return false; }
     this.mine = []; this.used.clear(); this.warn.length = 0;
     this.escort = null; this.bossE = null; if (C.boss && C.boss.dead) C.boss = null;
     C.lines(c.talkClear);
@@ -823,7 +846,7 @@ export class Encounter {
     else C.say('AREA CLEAR', `區域 ${c.i + 1}/${this.N} 壓制完成`, 2.4, 'gr');
     C.audio.ui('confirm');
     // 補給：AP、機體部位、彈匣
-    const checkpoint=[].concat(E.cp).includes(this.sec+1);
+    const checkpoint=played || [].concat(E.cp).includes(this.sec+1);
     const fieldRepair=C.def.battlefield==='kl';
     const heal=fieldRepair ? (checkpoint ? .13 : .05) : this.forkChoice===1 ? .28 : HEAL;
     const add = Math.floor(Math.min(pl.apMax - pl.ap, pl.apMax * heal));
@@ -1142,7 +1165,7 @@ export class Encounter {
     // 神戶街區的交戰要先抵達路口。避免移動中的敵機帶走導航，讓玩家飛過觸發點。
     const contact=guard || signal || priority || (this.bossE?.frontActor?.station && !this.bossE.dead ? this.bossE : lookout);
     this.approachContact=move && c?.advance ? contact : null;
-    const ranged=move && c?.advance ? null : contact;
+    const ranged=this.state === 'extra' || move && c?.advance ? null : contact;
     if (move && c?.advance && !this.training) {
       const action = c.flight && !C.player.flying ? (E.bayCrossing ? '起飛跨海' : '起飛') : c.through ? '突破' : gate.reverse ? '重整' : '前往';
       this.deviceHint = action + '・' + c.advance;
@@ -1155,7 +1178,8 @@ export class Encounter {
     }
     const seat = c?.gun && this.gunner && !this.gunner.done ? this.gunner : null;
     if (seat) this.deviceHint = seat.hint;
-    const target=this.training?.marker || this.front?.marker || (seat && !seat.on && seat.marker) || (c?.hound === 'ladder' && this.hound?.marker) || (c?.run && this.blaze?.marker) || (ranged && ranged.chest(this.strikeMarker));
+    if (this.state === 'extra') this.deviceHint = this.extras.label;
+    const target=this.training?.marker || this.front?.marker || (seat && !seat.on && seat.marker) || (c?.hound === 'ladder' && this.hound?.marker) || (c?.run && this.blaze?.marker) || (this.state === 'extra' && this.extras.marker) || (ranged && ranged.chest(this.strikeMarker));
     this.wp = seat?.on ? null : target || (move && wp && !this.front ? { x: wp.x, y: w.height(wp.x, wp.z) + 38, z: wp.z } : null);
     this.dist = target ? C.player.pos.distanceTo(target) : c ? Math.max(0, c.s - this.prog) : 0;
     const A = this.ahead; A.length = 0;
@@ -1207,7 +1231,7 @@ export class Encounter {
     }
   }
   dispose() {
-    this.hound?.dispose(); this.blaze?.dispose();
+    this.hound?.dispose(); this.blaze?.dispose(); this.extras?.dispose();
     this.front?.dispose?.();
     this.operation?.dispose();
     const B = this.B;

@@ -24,6 +24,7 @@ export class HillsideFront extends BattleLine {
     this.startLine(sec);
   }
   startLine(sec) {
+    if(this.enc.frontExtra?.(sec,()=>this.startLine(sec)))return;
     this.enc.sec=sec;
     this.line=HILL_LINES[sec];
     this.phase='deploy';this.echelon=-1;this.boss=null;this.leadPost=null;
@@ -199,6 +200,7 @@ export class HillsideFront extends BattleLine {
     if(planning)this.closeBehind();
     this.site.update(dt);return false;
   }
+  idle(dt){this.stepBattle(dt);this.site.update(dt);}   // 加場戰期間：友軍和救護車照常動
   // 車隊、友軍和玩家都離開上一段，而且玩家沒有回頭看，落石才封住來路。
   closeBehind() {
     // 車隊晚一段才跟上，所以每次都從頭檢查還沒封的那幾道。

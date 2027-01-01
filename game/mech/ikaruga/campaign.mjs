@@ -1,4 +1,4 @@
-import {LANDING_ROUTE} from '../landing-layout.mjs?v=6';
+import {LANDING_ROUTE} from '../landing-layout.mjs?v=7';
 import {stalk} from './stalk.mjs?v=2';
 
 const pilot='斑鳩', deck='三號艇・輪機長', dispatcher='江東救難隊';

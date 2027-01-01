@@ -1,5 +1,5 @@
 import { BattleLine } from './battle-line.mjs?v=10';
-import { LANDING, landingShore } from './landing-layout.mjs?v=6';
+import { LANDING, landingShore } from './landing-layout.mjs?v=7';
 
 import { BASE_OPS } from './base-layout.mjs';
 import { BREAK_IN } from './landing-ingress.mjs';
@@ -506,6 +506,7 @@ export class LandingFront extends BattleLine {
   nextBase() {
     const open=BASE_OPS.filter(op=>!this.secured.includes(op.id));
     this.enc.sec=3+this.secured.length;
+    if(this.enc.frontExtra?.(this.enc.sec,()=>this.nextBase()))return;
     if(open[0].id==='power'&&open[1]?.id==='motor'){
       this.phase='wings';this.marker=null;
       this.options=open.slice(0,2);
@@ -633,6 +634,7 @@ export class LandingFront extends BattleLine {
 
   }
 
+  idle(dt) { this.stepBattle(dt); }   // 加場戰期間：僚機照常跟著打
   update(dt) {
     const p=this.C.player.pos;
     if(this.phase==='beach'||this.phase==='beachCounter'||(this.leftWingPilot&&this.shoreCannon&&!this.ashore))this.escortFire();
